@@ -1,0 +1,109 @@
+slug: traefik
+name: Traefik
+displayName: "Traefik Reverse Proxy"
+description: "Cloud-native reverse proxy and load balancer. Automatically discovers services, manages SSL certificates with Let's Encrypt, and provides a dashboard for monitoring."
+version: "3.2.0"
+icon: "globe"
+category: core
+
+docs:
+  url: "https://doc.traefik.io/traefik/"
+  setup: |
+    Traefik is configured as a reverse proxy for all services.
+
+    Dashboard: https://<vm-ip>:8080/dashboard/
+
+    To add new services, create route configurations in /opt/traefik/dynamic/
+
+resources:
+  minCores: 1
+  minMemoryMB: 512
+  minDiskGB: 10
+  recommendedCores: 1
+  recommendedMemoryMB: 1024
+  recommendedDiskGB: 20
+
+dependencies: []
+
+dependents:
+  - keycloak
+  - apex-provisioner
+
+ports:
+  - port: 80
+    protocol: tcp
+    description: "HTTP"
+  - port: 443
+    protocol: tcp
+    description: "HTTPS"
+  - port: 8080
+    protocol: tcp
+    description: "Dashboard & API"
+
+variables:
+  - name: enable_dashboard
+    type: boolean
+    default: true
+    label: "Enable Dashboard"
+    description: "Enable Traefik dashboard for monitoring"
+
+  - name: dashboard_auth
+    type: boolean
+    default: true
+    label: "Dashboard Authentication"
+    description: "Require authentication for dashboard access"
+
+  - name: dashboard_user
+    type: string
+    default: "admin"
+    label: "Dashboard Username"
+    description: "Username for dashboard authentication"
+
+  - name: dashboard_password
+    type: password
+    required: false
+    label: "Dashboard Password"
+    description: "Password for dashboard (generated if empty)"
+    generate: true
+    generateLength: 16
+
+  - name: acme_email
+    type: string
+    required: false
+    label: "ACME Email"
+    description: "Email for Let's Encrypt certificate notifications"
+
+  - name: enable_cloudflare
+    type: boolean
+    default: false
+    label: "Enable Cloudflare Tunnel"
+    description: "Use Cloudflare Tunnel for external access (requires token)"
+
+  - name: cloudflare_token
+    type: password
+    required: false
+    label: "Cloudflare Tunnel Token"
+    description: "Token from Cloudflare Zero Trust dashboard"
+
+terraform:
+  module: "./terraform"
+  variableMapping:
+    enable_dashboard: traefik_enable_dashboard
+    dashboard_auth: traefik_dashboard_auth
+    dashboard_user: traefik_dashboard_user
+    dashboard_password: traefik_dashboard_password
+    acme_email: traefik_acme_email
+    enable_cloudflare: traefik_enable_cloudflare
+    cloudflare_token: cloudflare_tunnel_token
+  outputs:
+    - name: vm_ip
+      label: "VM IP Address"
+    - name: dashboard_url
+      label: "Dashboard URL"
+
+healthCheck:
+  type: http
+  path: "/ping"
+  port: 8080
+  interval: 15
+  timeout: 5

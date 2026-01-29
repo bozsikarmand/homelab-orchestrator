@@ -1,0 +1,111 @@
+slug: openbao
+name: OpenBao
+displayName: "OpenBao Secrets Manager"
+description: "Self-hosted secrets management solution - a community-driven HashiCorp Vault fork. Store and manage API keys, passwords, certificates, and other secrets securely."
+version: "2.4.4"
+icon: "lock"
+category: core
+
+docs:
+  url: "https://openbao.org/docs"
+  setup: |
+    After deployment, retrieve your credentials by SSH-ing into the VM:
+
+    1. Get AppRole credentials:
+       cat ~/.openbao/approle-credentials.json
+
+    2. Get root token (for initial setup only):
+       cat ~/.openbao/init-output.json
+
+    3. Access the Web UI at https://<vm-ip>:8200/ui
+
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+
+dependencies: []
+
+dependents:
+  - keycloak
+  - apex-provisioner
+
+ports:
+  - port: 8200
+    protocol: tcp
+    description: "API & Web UI"
+  - port: 8201
+    protocol: tcp
+    description: "Cluster communication (HA)"
+
+variables:
+  - name: enable_tls
+    type: boolean
+    default: true
+    label: "Enable TLS"
+    description: "Use HTTPS with self-signed certificate"
+
+  - name: enable_ui
+    type: boolean
+    default: true
+    label: "Enable Web UI"
+    description: "Enable the OpenBao web interface"
+
+  - name: storage_backend
+    type: select
+    default: "file"
+    label: "Storage Backend"
+    description: "Storage backend for secrets"
+    options:
+      - value: "file"
+        label: "File (single node)"
+      - value: "raft"
+        label: "Raft (HA cluster)"
+
+  - name: admin_password
+    type: password
+    required: false
+    label: "Admin Password"
+    description: "Password for admin user (leave empty to skip admin user creation)"
+    generate: true
+    generateLength: 24
+
+  - name: kv_mount_path
+    type: string
+    default: "secret"
+    label: "KV Mount Path"
+    description: "Path for KV v2 secrets engine"
+
+terraform:
+  module: "./terraform"
+  variableMapping:
+    enable_tls: openbao_enable_tls
+    enable_ui: openbao_enable_ui
+    storage_backend: openbao_storage_backend
+    admin_password: openbao_admin_password
+    kv_mount_path: openbao_kv_mount_path
+  outputs:
+    - name: api_addr
+      label: "API Address"
+    - name: vm_ip
+      label: "VM IP Address"
+    - name: credentials_info
+      label: "How to get credentials"
+
+healthCheck:
+  type: http
+  path: "/v1/sys/health"
+  port: 8200
+  interval: 30
+  timeout: 10
+
+postDeploy:
+  - type: ssh
+    command: "cat ~/.openbao/approle-credentials.json"
+    saveAs: "approle_credentials"
+  - type: ssh
+    command: "cat ~/.openbao/init-output.json"
+    saveAs: "init_output"

@@ -1,0 +1,125 @@
+slug: keycloak
+name: Keycloak
+displayName: "Keycloak Identity Provider"
+description: "Open source identity and access management solution. Provides SSO, social login, user federation, and fine-grained authorization for all your applications."
+version: "26.0.0"
+icon: "shield"
+category: core
+
+docs:
+  url: "https://www.keycloak.org/documentation"
+  setup: |
+    Access the admin console at https://<vm-ip>:8443/admin
+
+    Default credentials:
+    - Username: admin
+    - Password: (as configured during deployment)
+
+    Recommended first steps:
+    1. Create a new realm for your applications
+    2. Configure identity providers (Google, GitHub, etc.)
+    3. Create clients for each application
+
+resources:
+  minCores: 2
+  minMemoryMB: 2048
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 4096
+  recommendedDiskGB: 40
+
+dependencies:
+  - openbao  # For storing client secrets
+
+dependents:
+  - apex-provisioner
+
+ports:
+  - port: 8080
+    protocol: tcp
+    description: "HTTP"
+  - port: 8443
+    protocol: tcp
+    description: "HTTPS"
+
+variables:
+  - name: admin_user
+    type: string
+    default: "admin"
+    label: "Admin Username"
+    description: "Username for the Keycloak admin console"
+
+  - name: admin_password
+    type: password
+    required: true
+    label: "Admin Password"
+    description: "Password for the Keycloak admin user"
+    generate: true
+    generateLength: 24
+
+  - name: hostname
+    type: string
+    required: false
+    label: "Hostname"
+    description: "Public hostname for Keycloak (e.g., auth.example.com)"
+
+  - name: db_vendor
+    type: select
+    default: "postgres"
+    label: "Database"
+    description: "Database backend for Keycloak"
+    options:
+      - value: "postgres"
+        label: "PostgreSQL (recommended)"
+      - value: "h2"
+        label: "H2 (embedded, dev only)"
+
+  - name: db_password
+    type: password
+    required: false
+    label: "Database Password"
+    description: "PostgreSQL password (generated if empty)"
+    generate: true
+    generateLength: 24
+
+  - name: enable_metrics
+    type: boolean
+    default: true
+    label: "Enable Metrics"
+    description: "Enable Prometheus metrics endpoint"
+
+  - name: java_opts
+    type: string
+    default: "-Xms512m -Xmx1024m"
+    label: "Java Options"
+    description: "JVM options for Keycloak"
+
+terraform:
+  module: "./terraform"
+  variableMapping:
+    admin_user: keycloak_admin_user
+    admin_password: keycloak_admin_password
+    hostname: keycloak_hostname
+    db_vendor: keycloak_db_vendor
+    db_password: keycloak_db_password
+    enable_metrics: keycloak_enable_metrics
+    java_opts: keycloak_java_opts
+  outputs:
+    - name: vm_ip
+      label: "VM IP Address"
+    - name: admin_url
+      label: "Admin Console URL"
+    - name: realm_url
+      label: "Default Realm URL"
+
+healthCheck:
+  type: http
+  path: "/health/ready"
+  port: 8080
+  interval: 30
+  timeout: 10
+
+postDeploy:
+  - type: wait
+    seconds: 60
+    description: "Wait for Keycloak to fully start"

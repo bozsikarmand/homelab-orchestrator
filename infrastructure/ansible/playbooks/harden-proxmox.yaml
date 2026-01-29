@@ -1,0 +1,359 @@
+---
+# Proxmox VE 9 Hardening Playbook
+#
+# Based on: https://github.com/HomeSecExplorer/Proxmox-Hardening-Guide
+#
+# This playbook applies security hardening to Proxmox VE 9 servers.
+# Run with: ansible-playbook -i inventory.ini harden-proxmox.yaml
+#
+# Tags:
+#   - ssh: SSH hardening only
+#   - firewall: Firewall configuration only
+#   - updates: Automatic updates setup
+#   - users: User and authentication hardening
+#   - audit: Audit logging setup
+#   - all: Full hardening (default)
+
+- name: Harden Proxmox VE 9
+  hosts: proxmox
+  become: true
+  gather_facts: true
+
+  vars:
+    # SSH Configuration
+    ssh_permit_root_login: "prohibit-password"
+    ssh_password_auth: false
+    ssh_allowed_users: "root deploy"
+    ssh_management_subnet: "192.168.1.0/24"
+
+    # Firewall Configuration
+    pve_firewall_enabled: true
+    pve_firewall_default_input: "DROP"
+    pve_firewall_default_output: "ACCEPT"
+    pve_firewall_default_forward: "DROP"
+
+    # Allowed ports (customize per environment)
+    pve_allowed_ports:
+      - { port: 22, protocol: "tcp", comment: "SSH" }
+      - { port: 8006, protocol: "tcp", comment: "PVE Web UI" }
+      - { port: 3128, protocol: "tcp", comment: "SPICE Proxy" }
+      - { port: 5900:5999, protocol: "tcp", comment: "VNC" }
+
+    # Fail2Ban Configuration
+    fail2ban_enabled: true
+    fail2ban_bantime: "1h"
+    fail2ban_findtime: "10m"
+    fail2ban_maxretry: 5
+
+    # Automatic Updates
+    auto_updates_enabled: true
+    auto_updates_mail_to: "root"
+
+    # 2FA Configuration
+    pve_2fa_enabled: false  # Set to true to enforce 2FA
+    pve_2fa_type: "oath"    # oath or yubico
+
+    # Audit Configuration
+    audit_enabled: true
+    audit_pve_config: true
+
+  tasks:
+    # =========================================================================
+    # Pre-flight Checks
+    # =========================================================================
+    - name: Verify Proxmox VE installation
+      ansible.builtin.stat:
+        path: /etc/pve
+      register: pve_check
+      failed_when: not pve_check.stat.exists
+      tags: always
+
+    - name: Get Proxmox VE version
+      ansible.builtin.command: pveversion
+      register: pve_version
+      changed_when: false
+      tags: always
+
+    - name: Display Proxmox VE version
+      ansible.builtin.debug:
+        msg: "{{ pve_version.stdout }}"
+      tags: always
+
+    # =========================================================================
+    # Package Updates
+    # =========================================================================
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      tags: updates
+
+    - name: Install security packages
+      ansible.builtin.apt:
+        name:
+          - unattended-upgrades
+          - apt-listchanges
+          - fail2ban
+          - auditd
+          - libpam-google-authenticator
+        state: present
+      tags: updates
+
+    - name: Install CPU microcode (Intel)
+      ansible.builtin.apt:
+        name: intel-microcode
+        state: present
+      when: "'GenuineIntel' in ansible_processor[0]"
+      tags: updates
+
+    - name: Install CPU microcode (AMD)
+      ansible.builtin.apt:
+        name: amd64-microcode
+        state: present
+      when: "'AuthenticAMD' in ansible_processor[0]"
+      tags: updates
+
+    # =========================================================================
+    # Automatic Updates
+    # =========================================================================
+    - name: Configure unattended-upgrades
+      ansible.builtin.template:
+        src: ../templates/50unattended-upgrades.j2
+        dest: /etc/apt/apt.conf.d/50unattended-upgrades
+        mode: "0644"
+      when: auto_updates_enabled
+      tags: updates
+
+    - name: Enable automatic updates
+      ansible.builtin.template:
+        src: ../templates/20auto-upgrades.j2
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        mode: "0644"
+      when: auto_updates_enabled
+      tags: updates
+
+    # =========================================================================
+    # SSH Hardening
+    # =========================================================================
+    - name: Backup original sshd_config
+      ansible.builtin.copy:
+        src: /etc/ssh/sshd_config
+        dest: /etc/ssh/sshd_config.backup
+        remote_src: true
+        force: false
+        mode: "0600"
+      tags: ssh
+
+    - name: Configure SSH hardening
+      ansible.builtin.template:
+        src: ../templates/sshd_config.j2
+        dest: /etc/ssh/sshd_config
+        mode: "0600"
+        validate: "sshd -t -f %s"
+      notify: Restart SSH
+      tags: ssh
+
+    - name: Create SSH banner
+      ansible.builtin.copy:
+        content: |
+          ******************************************************************
+          *  AUTHORIZED ACCESS ONLY                                        *
+          *                                                                *
+          *  This system is for authorized users only. All activities      *
+          *  may be monitored and recorded. Unauthorized access will be    *
+          *  prosecuted to the full extent of the law.                     *
+          ******************************************************************
+        dest: /etc/ssh/banner
+        mode: "0644"
+      tags: ssh
+
+    # =========================================================================
+    # Fail2Ban Configuration
+    # =========================================================================
+    - name: Configure Fail2Ban for SSH
+      ansible.builtin.template:
+        src: ../templates/fail2ban-sshd.j2
+        dest: /etc/fail2ban/jail.d/sshd.local
+        mode: "0644"
+      when: fail2ban_enabled
+      notify: Restart Fail2Ban
+      tags: firewall
+
+    - name: Configure Fail2Ban for Proxmox Web UI
+      ansible.builtin.copy:
+        content: |
+          [proxmox]
+          enabled = true
+          port = 8006
+          filter = proxmox
+          logpath = /var/log/daemon.log
+          maxretry = {{ fail2ban_maxretry }}
+          bantime = {{ fail2ban_bantime }}
+          findtime = {{ fail2ban_findtime }}
+        dest: /etc/fail2ban/jail.d/proxmox.local
+        mode: "0644"
+      when: fail2ban_enabled
+      notify: Restart Fail2Ban
+      tags: firewall
+
+    - name: Create Fail2Ban Proxmox filter
+      ansible.builtin.copy:
+        content: |
+          [Definition]
+          failregex = pvedaemon\[.*authentication failure; rhost=<HOST> user=.* msg=.*
+          ignoreregex =
+        dest: /etc/fail2ban/filter.d/proxmox.conf
+        mode: "0644"
+      when: fail2ban_enabled
+      notify: Restart Fail2Ban
+      tags: firewall
+
+    - name: Enable and start Fail2Ban
+      ansible.builtin.systemd:
+        name: fail2ban
+        enabled: true
+        state: started
+      when: fail2ban_enabled
+      tags: firewall
+
+    # =========================================================================
+    # Proxmox Firewall
+    # =========================================================================
+    - name: Enable PVE Datacenter Firewall
+      ansible.builtin.lineinfile:
+        path: /etc/pve/firewall/cluster.fw
+        regexp: "^enable:"
+        line: "enable: 1"
+        create: true
+        mode: "0640"
+      when: pve_firewall_enabled
+      tags: firewall
+
+    - name: Configure PVE Firewall defaults
+      ansible.builtin.blockinfile:
+        path: /etc/pve/firewall/cluster.fw
+        block: |
+          [OPTIONS]
+          enable: 1
+          policy_in: {{ pve_firewall_default_input }}
+          policy_out: {{ pve_firewall_default_output }}
+
+          [RULES]
+          IN ACCEPT -source {{ ssh_management_subnet }} -p tcp -dport 22 -log nolog
+          IN ACCEPT -source {{ ssh_management_subnet }} -p tcp -dport 8006 -log nolog
+          IN ACCEPT -p icmp -log nolog
+        create: true
+        mode: "0640"
+      when: pve_firewall_enabled
+      tags: firewall
+
+    # =========================================================================
+    # Audit Logging
+    # =========================================================================
+    - name: Configure auditd for PVE config monitoring
+      ansible.builtin.copy:
+        content: |
+          # Monitor Proxmox VE configuration changes
+          -w /etc/pve -p wa -k pve_config
+          -w /etc/pve/user.cfg -p wa -k pve_users
+          -w /etc/pve/datacenter.cfg -p wa -k pve_datacenter
+          -w /etc/pve/corosync.conf -p wa -k pve_cluster
+        dest: /etc/audit/rules.d/pve.rules
+        mode: "0640"
+      when: audit_enabled and audit_pve_config
+      notify: Restart Auditd
+      tags: audit
+
+    - name: Enable and start auditd
+      ansible.builtin.systemd:
+        name: auditd
+        enabled: true
+        state: started
+      when: audit_enabled
+      tags: audit
+
+    # =========================================================================
+    # User Hardening
+    # =========================================================================
+    - name: Set password policy
+      ansible.builtin.lineinfile:
+        path: /etc/login.defs
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: "^PASS_MAX_DAYS", line: "PASS_MAX_DAYS 90" }
+        - { regexp: "^PASS_MIN_DAYS", line: "PASS_MIN_DAYS 1" }
+        - { regexp: "^PASS_WARN_AGE", line: "PASS_WARN_AGE 14" }
+      tags: users
+
+    - name: Disable unused system accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        shell: /usr/sbin/nologin
+      loop:
+        - games
+        - lp
+        - news
+        - uucp
+        - proxy
+        - www-data
+      ignore_errors: true
+      tags: users
+
+    # =========================================================================
+    # Kernel Hardening
+    # =========================================================================
+    - name: Apply kernel security parameters
+      ansible.builtin.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-security.conf
+        reload: true
+      loop:
+        # Network security
+        - { name: "net.ipv4.conf.all.accept_redirects", value: "0" }
+        - { name: "net.ipv4.conf.default.accept_redirects", value: "0" }
+        - { name: "net.ipv4.conf.all.send_redirects", value: "0" }
+        - { name: "net.ipv4.conf.default.send_redirects", value: "0" }
+        - { name: "net.ipv4.conf.all.accept_source_route", value: "0" }
+        - { name: "net.ipv4.conf.default.accept_source_route", value: "0" }
+        - { name: "net.ipv4.conf.all.log_martians", value: "1" }
+        - { name: "net.ipv4.icmp_echo_ignore_broadcasts", value: "1" }
+        - { name: "net.ipv4.icmp_ignore_bogus_error_responses", value: "1" }
+        - { name: "net.ipv4.tcp_syncookies", value: "1" }
+        # Kernel security
+        - { name: "kernel.randomize_va_space", value: "2" }
+        - { name: "kernel.kptr_restrict", value: "2" }
+        - { name: "kernel.dmesg_restrict", value: "1" }
+        - { name: "fs.protected_hardlinks", value: "1" }
+        - { name: "fs.protected_symlinks", value: "1" }
+      tags: kernel
+
+    # =========================================================================
+    # Final Steps
+    # =========================================================================
+    - name: Record hardening completion
+      ansible.builtin.copy:
+        content: |
+          Hardening completed: {{ ansible_date_time.iso8601 }}
+          Playbook version: 1.0.0
+          Proxmox version: {{ pve_version.stdout }}
+        dest: /etc/pve/.hardening-status
+        mode: "0644"
+      tags: always
+
+  handlers:
+    - name: Restart SSH
+      ansible.builtin.systemd:
+        name: sshd
+        state: restarted
+
+    - name: Restart Fail2Ban
+      ansible.builtin.systemd:
+        name: fail2ban
+        state: restarted
+
+    - name: Restart Auditd
+      ansible.builtin.systemd:
+        name: auditd
+        state: restarted

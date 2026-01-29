@@ -1,0 +1,29 @@
+version: "1.0"
+
+categories:
+  - slug: core
+    name: "Core Services"
+    description: "Essential infrastructure services"
+    order: 1
+
+  - slug: development
+    name: "Development"
+    description: "Development and deployment tools"
+    order: 2
+
+services:
+  - slug: openbao
+    path: ./openbao
+    featured: true
+
+  - slug: traefik
+    path: ./traefik
+    featured: true
+
+  - slug: keycloak
+    path: ./keycloak
+    featured: false
+
+  - slug: apex-provisioner
+    path: ./apex-provisioner
+    featured: true
