@@ -1,0 +1,148 @@
+import { readFile } from 'fs/promises';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
+import { parse as parseYaml } from 'yaml';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const SERVICES_DIR = join(__dirname, '../../../../packages/services');
+
+export interface ServiceVariable {
+  name: string;
+  type: 'string' | 'number' | 'boolean' | 'password' | 'select';
+  default?: any;
+  required?: boolean;
+  label: string;
+  description?: string;
+  options?: { value: string; label: string }[];
+  generate?: boolean;
+  generateLength?: number;
+}
+
+export interface ServicePort {
+  port: number;
+  protocol: 'tcp' | 'udp';
+  description: string;
+}
+
+export interface ServiceDefinition {
+  slug: string;
+  name: string;
+  displayName: string;
+  description: string;
+  version: string;
+  icon: string;
+  category: string;
+  docs?: {
+    url?: string;
+    setup?: string;
+  };
+  resources: {
+    minCores: number;
+    minMemoryMB: number;
+    minDiskGB: number;
+    recommendedCores: number;
+    recommendedMemoryMB: number;
+    recommendedDiskGB: number;
+  };
+  dependencies: string[];
+  dependents: string[];
+  ports: ServicePort[];
+  variables: ServiceVariable[];
+  terraform: {
+    module: string;
+    variableMapping: Record<string, string>;
+    outputs: { name: string; label: string }[];
+  };
+  healthCheck?: {
+    type: 'http' | 'tcp';
+    path?: string;
+    port: number;
+    interval: number;
+    timeout: number;
+  };
+}
+
+export interface CatalogCategory {
+  slug: string;
+  name: string;
+  description: string;
+  order: number;
+}
+
+export interface Catalog {
+  version: string;
+  categories: CatalogCategory[];
+  services: {
+    slug: string;
+    path: string;
+    featured: boolean;
+  }[];
+}
+
+let catalogCache: Catalog | null = null;
+let serviceCache: Map<string, ServiceDefinition> = new Map();
+
+export async function loadCatalog(): Promise<Catalog> {
+  if (catalogCache) {
+    return catalogCache;
+  }
+
+  try {
+    const catalogPath = join(SERVICES_DIR, 'catalog.yaml');
+    const content = await readFile(catalogPath, 'utf-8');
+    catalogCache = parseYaml(content) as Catalog;
+    return catalogCache;
+  } catch (err) {
+    // Return empty catalog if file doesn't exist
+    return {
+      version: '1.0',
+      categories: [],
+      services: [],
+    };
+  }
+}
+
+export async function getServiceDefinition(
+  slug: string
+): Promise<ServiceDefinition | null> {
+  if (serviceCache.has(slug)) {
+    return serviceCache.get(slug)!;
+  }
+
+  try {
+    const servicePath = join(SERVICES_DIR, slug, 'service.yaml');
+    const content = await readFile(servicePath, 'utf-8');
+    const service = parseYaml(content) as ServiceDefinition;
+    serviceCache.set(slug, service);
+    return service;
+  } catch (err) {
+    return null;
+  }
+}
+
+export async function getFullCatalog(): Promise<{
+  categories: CatalogCategory[];
+  services: (ServiceDefinition & { featured: boolean })[];
+}> {
+  const catalog = await loadCatalog();
+
+  const services = await Promise.all(
+    catalog.services.map(async (s) => {
+      const def = await getServiceDefinition(s.slug);
+      return def ? { ...def, featured: s.featured } : null;
+    })
+  );
+
+  return {
+    categories: catalog.categories,
+    services: services.filter(Boolean) as (ServiceDefinition & {
+      featured: boolean;
+    })[],
+  };
+}
+
+// Clear cache (useful for development)
+export function clearCatalogCache() {
+  catalogCache = null;
+  serviceCache.clear();
+}

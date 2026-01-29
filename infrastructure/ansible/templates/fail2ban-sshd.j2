@@ -1,0 +1,18 @@
+[sshd]
+enabled = true
+port = ssh
+filter = sshd
+logpath = /var/log/auth.log
+backend = systemd
+
+# Ban settings
+maxretry = {{ fail2ban_maxretry }}
+bantime = {{ fail2ban_bantime }}
+findtime = {{ fail2ban_findtime }}
+
+# Action - ban IP using iptables/nftables
+banaction = nftables-multiport
+banaction_allports = nftables-allports
+
+# Ignore local network (optional - uncomment and customize)
+# ignoreip = 127.0.0.1/8 ::1 192.168.1.0/24

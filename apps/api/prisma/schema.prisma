@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// Server Management
+// =============================================================================
+
+model Server {
+  id              String       @id @default(cuid())
+  name            String
+  ipAddress       String
+  sshUser         String       @default("root")
+  sshKeyPath      String?
+
+  // Proxmox connection
+  proxmoxEndpoint String?
+  proxmoxToken    String?      // encrypted
+
+  status          ServerStatus @default(PENDING)
+  hardened        Boolean      @default(false)
+  hardenedAt      DateTime?
+
+  // Resource info (cached from Proxmox)
+  cpuCores        Int?
+  memoryMB        Int?
+  diskGB          Int?
+  cpuUsage        Float?
+  memoryUsage     Float?
+  lastSyncAt      DateTime?
+
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  services        Service[]
+  jobs            Job[]
+
+  @@index([status])
+}
+
+enum ServerStatus {
+  PENDING     // Added but not connected
+  CONNECTING  // Testing connection
+  CONNECTED   // Proxmox accessible
+  HARDENING   // Running hardening playbook
+  READY       // Hardened and ready for services
+  ERROR       // Connection or other error
+}
+
+// =============================================================================
+// Service Management
+// =============================================================================
+
+model Service {
+  id              String        @id @default(cuid())
+  serverId        String
+  server          Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  catalogSlug     String        // Reference to service catalog
+  name            String        // User-friendly display name
+
+  // Proxmox VM info
+  vmId            Int?
+  ipAddress       String?
+
+  status          ServiceStatus @default(PENDING)
+  config          Json          // Service-specific configuration
+  outputs         Json?         // Terraform outputs
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  jobs            Job[]
+
+  @@index([serverId])
+  @@index([status])
+  @@index([catalogSlug])
+}
+
+enum ServiceStatus {
+  PENDING     // Queued for deployment
+  DEPLOYING   // Terraform running
+  RUNNING     // VM running, service healthy
+  STOPPED     // VM stopped
+  ERROR       // Deployment failed or unhealthy
+  DESTROYING  // Being destroyed
+}
+
+// =============================================================================
+// Job Queue
+// =============================================================================
+
+model Job {
+  id              String    @id @default(cuid())
+  type            JobType
+  status          JobStatus @default(PENDING)
+
+  // Relations (one of these should be set)
+  serverId        String?
+  server          Server?   @relation(fields: [serverId], references: [id], onDelete: SetNull)
+
+  serviceId       String?
+  service         Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  // Job data
+  payload         Json?     // Job-specific input parameters
+  result          Json?     // Job output/results
+  error           String?   // Error message if failed
+  progress        Int       @default(0) // 0-100
+  logPath         String?   // Path to log file
+
+  // Timing
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([status])
+  @@index([type])
+  @@index([serverId])
+  @@index([serviceId])
+  @@index([createdAt])
+}
+
+enum JobType {
+  // Server jobs
+  ADOPT_SERVER
+  HARDEN_SERVER
+  SYNC_SERVER_STATS
+
+  // Service jobs
+  DEPLOY_SERVICE
+  DESTROY_SERVICE
+  START_SERVICE
+  STOP_SERVICE
+  RESTART_SERVICE
+  UPDATE_SERVICE
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// =============================================================================
+// Configuration
+// =============================================================================
+
+model Setting {
+  key       String   @id
+  value     String   // JSON encoded value
+  encrypted Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+// =============================================================================
+// Authentication
+// =============================================================================
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(USER)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([email])
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
