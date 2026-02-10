@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
+import jwt from 'jsonwebtoken';
 
 import { authRouter } from './routes/auth.js';
 import { serversRouter } from './routes/servers.js';
@@ -16,8 +17,28 @@ import { setupJobProcessor } from './jobs/processor.js';
 const app = express();
 const server = createServer(app);
 
-// WebSocket server for real-time updates
-const wss = new WebSocketServer({ server, path: '/ws' });
+// WebSocket server for real-time updates (requires JWT auth via ?token= query param)
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  verifyClient: ({ req }, done) => {
+    const url = new URL(req.url || '', `http://${req.headers.host}`);
+    const token = url.searchParams.get('token');
+    const secret = process.env.JWT_SECRET;
+
+    if (!token || !secret) {
+      done(false, 401, 'Authentication required');
+      return;
+    }
+
+    try {
+      jwt.verify(token, secret);
+      done(true);
+    } catch {
+      done(false, 401, 'Invalid token');
+    }
+  },
+});
 
 wss.on('connection', (ws) => {
   console.log('WebSocket client connected');
@@ -31,7 +52,11 @@ wss.on('connection', (ws) => {
 export { wss };
 
 // Middleware
-app.use(cors());
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',');
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true,
+}));
 app.use(express.json());
 
 // Health check
