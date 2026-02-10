@@ -60,31 +60,27 @@ authRouter.post('/login', async (req, res, next) => {
   }
 });
 
-// Register (first user becomes admin)
+// Register (only allowed when no users exist — initial admin setup)
 authRouter.post('/register', async (req, res, next) => {
   try {
     const { email, password } = registerSchema.parse(req.body);
 
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
+    // Atomic check-and-create: only allow registration when no users exist
+    const user = await prisma.$transaction(async (tx) => {
+      const userCount = await tx.user.count();
+      if (userCount > 0) {
+        throw new AppError(403, 'Registration is closed. Contact an admin.', 'REGISTRATION_CLOSED');
+      }
 
-    if (existingUser) {
-      throw new AppError(409, 'Email already registered', 'EMAIL_EXISTS');
-    }
+      const passwordHash = await bcrypt.hash(password, 12);
 
-    // First user becomes admin
-    const userCount = await prisma.user.count();
-    const role = userCount === 0 ? 'ADMIN' : 'USER';
-
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    const user = await prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        role,
-      },
+      return tx.user.create({
+        data: {
+          email,
+          passwordHash,
+          role: 'ADMIN',
+        },
+      });
     });
 
     const secret = process.env.JWT_SECRET;
