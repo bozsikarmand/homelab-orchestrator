@@ -276,7 +276,10 @@ export class DeployEngine {
     if (config.vm_id !== undefined) vars['vm_id'] = Number(config.vm_id);
     if (config.ip_address) {
       let ip = String(config.ip_address);
-      if (ip && !ip.includes('/')) ip += '/24';
+      if (!ip.includes('/')) {
+        const subnet = String(config.subnet || '/24');
+        ip += subnet.startsWith('/') ? subnet : `/${subnet}`;
+      }
       vars['ip_address'] = ip;
     }
     if (config.gateway) vars['gateway'] = config.gateway;
