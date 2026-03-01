@@ -46,6 +46,18 @@ variable "ssh_jump_host" {
   default     = null
 }
 
+variable "ssh_bastion_user" {
+  description = "SSH user for the bastion/jump host"
+  type        = string
+  default     = "root"
+}
+
+variable "ssh_bastion_key_path" {
+  description = "Path to SSH private key for the bastion/jump host"
+  type        = string
+  default     = null
+}
+
 # ---------------------------------------------------------------------------
 # Service-specific variables (from user config via variableMapping)
 # ---------------------------------------------------------------------------
@@ -144,6 +156,8 @@ module "platform_vm" {
   disk_size            = "40G"
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_user     = var.ssh_bastion_user
+  ssh_bastion_key_path = var.ssh_bastion_key_path
 }
 
 module "provisioner" {
@@ -153,6 +167,7 @@ module "provisioner" {
   ssh_host             = module.platform_vm.ip_address
   ssh_private_key_path = var.ssh_private_key_path
   bastion_host         = var.ssh_jump_host
+  bastion_user         = var.ssh_bastion_user
   db_password          = var.db_password
   redis_password       = var.redis_password
   domain               = var.domain
