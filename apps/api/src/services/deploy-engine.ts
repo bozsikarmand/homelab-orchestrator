@@ -182,8 +182,10 @@ export class DeployEngine {
     if (!creds.sshPrivateKey) return;
 
     // Write SSH private key to file (Terraform reads via file() function)
+    // OpenSSH requires a trailing newline after -----END ... PRIVATE KEY-----
     const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
-    await fs.writeFile(keyPath, String(creds.sshPrivateKey), { mode: 0o600 });
+    const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
+    await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
 
     const username = String(creds.sshUsername || 'root');
     const providerTf = [
