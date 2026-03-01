@@ -274,7 +274,11 @@ export class DeployEngine {
 
     // Inject infrastructure variables from config (VM ID, IP, gateway)
     if (config.vm_id !== undefined) vars['vm_id'] = Number(config.vm_id);
-    if (config.ip_address) vars['ip_address'] = config.ip_address;
+    if (config.ip_address) {
+      let ip = String(config.ip_address);
+      if (ip && !ip.includes('/')) ip += '/24';
+      vars['ip_address'] = ip;
+    }
     if (config.gateway) vars['gateway'] = config.gateway;
 
     // Inject ephemeral SSH key pair (generated per-deployment)
