@@ -1,4 +1,6 @@
 import type { Service, Provider } from '@prisma/client';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
@@ -41,11 +43,14 @@ export class DeployEngine {
       service.catalogSlug,
     );
 
-    // 2. Generate ephemeral SSH key pair (per-deployment, destroyed after provisioning)
+    // 2. Write provider configuration (SSH access to Proxmox host)
+    await this.writeProviderConfig(workspacePath, provider);
+
+    // 3. Generate ephemeral SSH key pair (per-deployment, destroyed after provisioning)
     await logger.info('Generating ephemeral SSH key pair...');
     const ephemeralKey = await generateEphemeralKeyPair(workspacePath);
 
-    // 3. Write tfvars
+    // 4. Write tfvars
     await logger.info('Generating terraform variables...');
     await logger.progress(10);
     const tfvars = this.buildTfVars(
@@ -57,7 +62,7 @@ export class DeployEngine {
     await runner.writeTfvars(workspacePath, tfvars);
 
     try {
-      // 4. Init
+      // 5. Init
       await logger.info('Running terraform init...');
       await logger.progress(15);
       const initResult = await runner.init(workspacePath);
@@ -65,7 +70,7 @@ export class DeployEngine {
         throw new Error(`Terraform init failed: ${initResult.error}`);
       }
 
-      // 5. Apply
+      // 6. Apply
       await logger.info('Running terraform apply...');
       await logger.progress(30);
       const applyResult = await runner.apply(workspacePath);
@@ -73,12 +78,12 @@ export class DeployEngine {
         throw new Error(`Terraform apply failed: ${applyResult.error}`);
       }
 
-      // 6. Read outputs
+      // 7. Read outputs
       await logger.info('Reading terraform outputs...');
       await logger.progress(90);
       const outputs = await runner.getOutput(workspacePath);
 
-      // 7. Extract IP and VM ID from outputs
+      // 8. Extract IP and VM ID from outputs
       let ipAddress: string | null = null;
       let vmId: number | null = null;
 
@@ -97,7 +102,7 @@ export class DeployEngine {
         vmId = typeof raw === 'number' ? raw : parseInt(String(raw), 10) || null;
       }
 
-      // 8. Update service
+      // 9. Update service
       await prisma.service.update({
         where: { id: service.id },
         data: {
@@ -132,6 +137,9 @@ export class DeployEngine {
     if (!service.tfStatePath) {
       await logger.warn('No terraform state path found — skipping terraform destroy');
     } else {
+      // Regenerate provider config (credentials may have changed since deploy)
+      await this.writeProviderConfig(service.tfStatePath, provider);
+
       // Generate ephemeral key for destroy (provisioners may need it for dependency graph)
       const ephemeralKey = await generateEphemeralKeyPair(service.tfStatePath);
 
@@ -155,6 +163,35 @@ export class DeployEngine {
   }
 
   /**
+   * Write a provider.tf file to the workspace for Proxmox SSH access.
+   * The bpg/proxmox provider needs SSH to upload cloud-init files to the node.
+   * Env vars for SSH are unreliable, so we use an explicit provider block.
+   */
+  private async writeProviderConfig(workspacePath: string, provider: Provider): Promise<void> {
+    if (provider.type !== 'PROXMOX') return;
+
+    const creds = provider.credentials as Record<string, unknown>;
+    if (!creds.sshPrivateKey) return;
+
+    // Write SSH private key to file (Terraform reads via file() function)
+    const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
+    await fs.writeFile(keyPath, String(creds.sshPrivateKey), { mode: 0o600 });
+
+    const username = String(creds.sshUsername || 'root');
+    const providerTf = [
+      'provider "proxmox" {',
+      '  ssh {',
+      `    username    = "${username}"`,
+      `    private_key = file(".proxmox-ssh-key")`,
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+
+    await fs.writeFile(path.join(workspacePath, 'provider.tf'), providerTf);
+  }
+
+  /**
    * Build provider-specific environment variables for Terraform.
    */
   private buildTfEnv(provider: Provider): Record<string, string> {
@@ -173,9 +210,7 @@ export class DeployEngine {
           env.PROXMOX_VE_API_TOKEN = String(creds.apiToken);
         }
 
-        // SSH access to Proxmox host (needed for file uploads, cloud-init)
-        if (creds.sshUsername) env.PROXMOX_VE_SSH_USERNAME = String(creds.sshUsername);
-        if (creds.sshPrivateKey) env.PROXMOX_VE_SSH_PRIVATE_KEY = String(creds.sshPrivateKey);
+        // SSH config is handled via writeProviderConfig() (provider.tf file in workspace)
 
         // Skip TLS verification for self-signed certs (common in homelab)
         env.PROXMOX_VE_INSECURE = '1';
