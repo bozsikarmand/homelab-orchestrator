@@ -20,6 +20,8 @@
     "next": "Tovabb",
     "search": "Kereses",
     "noResults": "Nincs talalat",
+    "yes": "Igen",
+    "no": "Nem",
     "actions": "Muveletek",
     "status": "Statusz",
     "name": "Nev",
@@ -141,7 +143,9 @@
     "providerConnected": "Csatlakozva",
     "providerError": "Kapcsolódási hiba",
     "providerCreated": "Szolgáltató létrehozva",
+    "providerUpdated": "Szolgáltató frissítve",
     "providerDeleted": "Szolgáltató törölve",
+    "infraSettings": "Infrastruktúra beállítások",
     "noProviders": "Még nincsenek szolgáltatók konfigurálva."
   },
   "security": {

@@ -22,19 +22,16 @@ providersRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, r
 
     const providers = await prisma.provider.findMany({
       where: { orgId },
-      select: {
-        id: true,
-        type: true,
-        name: true,
-        status: true,
-        createdAt: true,
-        updatedAt: true,
+      include: {
         _count: { select: { servers: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json(providers);
+    res.json(providers.map((p) => ({
+      ...p,
+      credentials: maskCredentials(p.credentials as Record<string, unknown>),
+    })));
   } catch (error) {
     console.error('Failed to list providers:', error);
     res.status(500).json({ error: 'Failed to list providers' });
@@ -178,6 +175,42 @@ providersRouter.get('/:orgId/:providerId/next-vmid', authenticate, requireOrg('V
   } catch (error) {
     console.error('Failed to get next VM ID:', error);
     res.status(500).json({ error: 'Failed to get next VM ID' });
+  }
+});
+
+// Update provider
+providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
+    const { name, credentials } = req.body;
+
+    const provider = await prisma.provider.findUnique({
+      where: { id: providerId },
+    });
+
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
+    }
+
+    const updated = await prisma.provider.update({
+      where: { id: providerId },
+      data: {
+        ...(name && { name }),
+        ...(credentials && { credentials }),
+      },
+    });
+
+    await auditRequest(req, {
+      action: 'PROVIDER_UPDATED',
+      resource: 'provider',
+      resourceId: providerId,
+      details: { name: updated.name },
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Failed to update provider:', error);
+    res.status(500).json({ error: 'Failed to update provider' });
   }
 });
 

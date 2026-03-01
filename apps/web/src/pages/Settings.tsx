@@ -5,7 +5,7 @@ import { useTheme } from '../lib/theme';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
-import { Sun, Moon, Monitor, Globe, Server, Plus, Trash2, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { Sun, Moon, Monitor, Globe, Server, Plus, Trash2, CheckCircle, XCircle, Loader2, Pencil } from 'lucide-react';
 import clsx from 'clsx';
 
 export default function Settings() {
@@ -127,6 +127,7 @@ function ProvidersSection({ orgId }: { orgId: string }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [providerType, setProviderType] = useState<string>('PROXMOX');
   const [name, setName] = useState('');
   const [credentials, setCredentials] = useState<Record<string, string>>({});
@@ -142,9 +143,7 @@ function ProvidersSection({ orgId }: { orgId: string }) {
     onSuccess: () => {
       toast.success(t('settings.providerCreated'));
       queryClient.invalidateQueries({ queryKey: ['providers'] });
-      setShowForm(false);
-      setName('');
-      setCredentials({});
+      resetForm();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -172,9 +171,40 @@ function ProvidersSection({ orgId }: { orgId: string }) {
     onError: (err) => toast.error(err.message),
   });
 
-  const handleCreate = (e: React.FormEvent) => {
+  const updateMutation = useMutation({
+    mutationFn: (data: { providerId: string; name: string; credentials: Record<string, string> }) =>
+      api.put(`/providers/${orgId}/${data.providerId}`, { name: data.name, credentials: data.credentials }),
+    onSuccess: () => {
+      toast.success(t('settings.providerUpdated'));
+      queryClient.invalidateQueries({ queryKey: ['providers'] });
+      resetForm();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const resetForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setName('');
+    setCredentials({});
+    setProviderType('PROXMOX');
+  };
+
+  const startEdit = (p: any) => {
+    setEditingId(p.id);
+    setShowForm(true);
+    setName(p.name);
+    setProviderType(p.type);
+    setCredentials(p.credentials || {});
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createMutation.mutate({ orgId, type: providerType, name, credentials });
+    if (editingId) {
+      updateMutation.mutate({ providerId: editingId, name, credentials });
+    } else {
+      createMutation.mutate({ orgId, type: providerType, name, credentials });
+    }
   };
 
   const updateCred = (key: string, value: string) => {
@@ -233,6 +263,12 @@ function ProvidersSection({ orgId }: { orgId: string }) {
                   {testMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : t('settings.providerTestConnection')}
                 </button>
                 <button
+                  onClick={() => startEdit(p)}
+                  className="text-gray-400 hover:text-brand-500"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+                <button
                   onClick={() => deleteMutation.mutate(p.id)}
                   disabled={deleteMutation.isPending}
                   className="text-gray-400 hover:text-red-500 disabled:opacity-50"
@@ -245,9 +281,9 @@ function ProvidersSection({ orgId }: { orgId: string }) {
         </div>
       )}
 
-      {/* Add provider form */}
+      {/* Add/Edit provider form */}
       {showForm && (
-        <form onSubmit={handleCreate} className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-4">
+        <form onSubmit={handleSubmit} className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -273,6 +309,7 @@ function ProvidersSection({ orgId }: { orgId: string }) {
                   setCredentials({});
                 }}
                 className={inputClass}
+                disabled={!!editingId}
               >
                 {PROVIDER_TYPES.map((type) => (
                   <option key={type} value={type}>{PROVIDER_LABELS[type]}</option>
@@ -292,17 +329,19 @@ function ProvidersSection({ orgId }: { orgId: string }) {
           <div className="flex justify-end gap-3">
             <button
               type="button"
-              onClick={() => { setShowForm(false); setCredentials({}); setName(''); }}
+              onClick={resetForm}
               className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
-              disabled={createMutation.isPending || !name}
+              disabled={createMutation.isPending || updateMutation.isPending || !name}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {createMutation.isPending ? t('common.loading') : t('settings.addProvider')}
+              {(createMutation.isPending || updateMutation.isPending)
+                ? t('common.loading')
+                : editingId ? t('common.save') : t('settings.addProvider')}
             </button>
           </div>
         </form>
@@ -341,18 +380,88 @@ function CredentialFields({
               required
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              {t('settings.providerApiToken')}
-            </label>
-            <input
-              type="password"
-              value={credentials.apiToken || ''}
-              onChange={(e) => onChange('apiToken', e.target.value)}
-              className={inputClass}
-              placeholder="user@pam!tokenid=secret"
-              required
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Token ID
+              </label>
+              <input
+                type="text"
+                value={credentials.tokenId || ''}
+                onChange={(e) => onChange('tokenId', e.target.value)}
+                className={inputClass}
+                placeholder="user@pam!tokenname"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Token Secret
+              </label>
+              <input
+                type="password"
+                value={credentials.tokenSecret || ''}
+                onChange={(e) => onChange('tokenSecret', e.target.value)}
+                className={inputClass}
+                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-2">
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">{t('settings.infraSettings')}</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Proxmox Node
+                </label>
+                <input
+                  type="text"
+                  value={credentials.defaultNode || ''}
+                  onChange={(e) => onChange('defaultNode', e.target.value)}
+                  className={inputClass}
+                  placeholder="pve"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  SSH Jump Host
+                </label>
+                <input
+                  type="text"
+                  value={credentials.sshJumpHost || ''}
+                  onChange={(e) => onChange('sshJumpHost', e.target.value)}
+                  className={inputClass}
+                  placeholder="root@192.168.1.156"
+                />
+              </div>
+            </div>
+            <div className="mt-3">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                SSH Public Key
+              </label>
+              <textarea
+                value={credentials.sshPublicKey || ''}
+                onChange={(e) => onChange('sshPublicKey', e.target.value)}
+                className={inputClass + ' h-16 font-mono text-xs'}
+                placeholder="ssh-ed25519 AAAA..."
+                required
+              />
+            </div>
+            <div className="mt-3">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                SSH Private Key
+              </label>
+              <textarea
+                value={credentials.sshPrivateKey || ''}
+                onChange={(e) => onChange('sshPrivateKey', e.target.value)}
+                className={inputClass + ' h-24 font-mono text-xs'}
+                placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                required
+              />
+            </div>
           </div>
         </>
       );
