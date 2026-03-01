@@ -1,9 +1,8 @@
 import type { Service, Provider } from '@prisma/client';
-import * as fs from 'fs/promises';
-import * as path from 'path';
 import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
+import { generateEphemeralKeyPair, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
 import type { ServiceDefinition } from './catalog.js';
 
 /**
@@ -25,7 +24,6 @@ export class DeployEngine {
     provider: Provider,
     logger: JobLogger,
   ): Promise<void> {
-    const creds = provider.credentials as Record<string, unknown>;
     const tfEnv = this.buildTfEnv(provider);
     const runner = new TerraformRunner(tfEnv);
 
@@ -43,12 +41,9 @@ export class DeployEngine {
       service.catalogSlug,
     );
 
-    // 2. Write SSH private key to temp file (provisioners need a file path)
-    let sshKeyPath: string | null = null;
-    if (creds.sshPrivateKey) {
-      sshKeyPath = path.join(workspacePath, '.deploy-key');
-      await fs.writeFile(sshKeyPath, String(creds.sshPrivateKey).trim() + '\n', { mode: 0o600 });
-    }
+    // 2. Generate ephemeral SSH key pair (per-deployment, destroyed after provisioning)
+    await logger.info('Generating ephemeral SSH key pair...');
+    const ephemeralKey = await generateEphemeralKeyPair(workspacePath);
 
     // 3. Write tfvars
     await logger.info('Generating terraform variables...');
@@ -57,7 +52,7 @@ export class DeployEngine {
       definition,
       service.config as Record<string, unknown>,
       provider,
-      sshKeyPath,
+      ephemeralKey,
     );
     await runner.writeTfvars(workspacePath, tfvars);
 
@@ -117,10 +112,9 @@ export class DeployEngine {
       await logger.info('Deployment complete');
       await logger.progress(100);
     } finally {
-      // Clean up SSH key temp file
-      if (sshKeyPath) {
-        await fs.unlink(sshKeyPath).catch(() => {});
-      }
+      // Clean up ephemeral SSH key pair
+      await cleanupEphemeralKeyPair(ephemeralKey.privateKeyPath);
+      await logger.info('Ephemeral SSH key pair destroyed');
     }
   }
 
@@ -128,7 +122,6 @@ export class DeployEngine {
    * Destroy a deployed service.
    */
   async destroy(service: Service, provider: Provider, logger: JobLogger): Promise<void> {
-    const creds = provider.credentials as Record<string, unknown>;
     const tfEnv = this.buildTfEnv(provider);
     const runner = new TerraformRunner(tfEnv);
 
@@ -139,12 +132,8 @@ export class DeployEngine {
     if (!service.tfStatePath) {
       await logger.warn('No terraform state path found — skipping terraform destroy');
     } else {
-      // Write SSH key for destroy too (provisioners may need it for dependency graph)
-      let sshKeyPath: string | null = null;
-      if (creds.sshPrivateKey) {
-        sshKeyPath = path.join(service.tfStatePath, '.deploy-key');
-        await fs.writeFile(sshKeyPath, String(creds.sshPrivateKey).trim() + '\n', { mode: 0o600 });
-      }
+      // Generate ephemeral key for destroy (provisioners may need it for dependency graph)
+      const ephemeralKey = await generateEphemeralKeyPair(service.tfStatePath);
 
       try {
         await logger.info('Running terraform destroy...');
@@ -154,9 +143,7 @@ export class DeployEngine {
           throw new Error(`Terraform destroy failed: ${result.error}`);
         }
       } finally {
-        if (sshKeyPath) {
-          await fs.unlink(sshKeyPath).catch(() => {});
-        }
+        await cleanupEphemeralKeyPair(ephemeralKey.privateKeyPath);
       }
     }
 
@@ -217,7 +204,7 @@ export class DeployEngine {
     definition: ServiceDefinition,
     config: Record<string, unknown>,
     provider: Provider,
-    sshKeyPath: string | null,
+    ephemeralKey: EphemeralKeyPair,
   ): Record<string, unknown> {
     const vars: Record<string, unknown> = {};
     const creds = provider.credentials as Record<string, unknown>;
@@ -245,12 +232,14 @@ export class DeployEngine {
     if (config.ip_address) vars['ip_address'] = config.ip_address;
     if (config.gateway) vars['gateway'] = config.gateway;
 
+    // Inject ephemeral SSH key pair (generated per-deployment)
+    vars['ssh_public_keys'] = [ephemeralKey.publicKey];
+    vars['ssh_private_key_path'] = ephemeralKey.privateKeyPath;
+
     // Inject provider-specific infrastructure variables
     switch (provider.type) {
       case 'PROXMOX': {
         if (creds.defaultNode) vars['proxmox_node'] = creds.defaultNode;
-        if (creds.sshPublicKey) vars['ssh_public_keys'] = [String(creds.sshPublicKey)];
-        if (sshKeyPath) vars['ssh_private_key_path'] = sshKeyPath;
 
         // SSH jump host for accessing VMs on private networks
         if (creds.sshJumpHost) {
