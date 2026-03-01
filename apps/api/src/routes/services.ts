@@ -130,7 +130,7 @@ servicesRouter.post('/', async (req, res, next) => {
       serverId: data.serverId,
       catalogSlug: data.catalogSlug,
       config: data.config,
-    });
+    }, { attempts: 1 });
 
     await prisma.service.update({
       where: { id: service.id },
@@ -174,7 +174,7 @@ servicesRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, ne
     await jobQueue.add('destroy-service', {
       jobId: job.id,
       serviceId: service.id,
-    });
+    }, { attempts: 1 });
 
     await prisma.service.update({
       where: { id: service.id },
