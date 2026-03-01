@@ -1,23 +1,31 @@
 # Traefik Service - Terraform Module
 #
-# This module deploys Traefik as a reverse proxy service.
-# Based on homelab-core proxy module patterns.
+# Wraps homelab-core modules for orchestrator-managed deployment.
+# Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
 
-variable "server_ip" {
-  description = "Target Proxmox server IP"
+# ---------------------------------------------------------------------------
+# Infrastructure variables (injected by DeployEngine)
+# ---------------------------------------------------------------------------
+
+variable "proxmox_node" {
+  description = "Proxmox node name"
   type        = string
 }
 
-variable "proxmox_api_token" {
-  description = "Proxmox API token"
+variable "ssh_public_keys" {
+  description = "SSH public keys for VM access"
+  type        = list(string)
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key for provisioners"
   type        = string
-  sensitive   = true
 }
 
 variable "vm_id" {
   description = "VM ID for Traefik"
   type        = number
-  default     = 121
+  default     = null
 }
 
 variable "ip_address" {
@@ -25,6 +33,22 @@ variable "ip_address" {
   type        = string
   default     = "192.168.100.21/24"
 }
+
+variable "gateway" {
+  description = "Network gateway IP"
+  type        = string
+  default     = "192.168.100.1"
+}
+
+variable "ssh_jump_host" {
+  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
+  type        = string
+  default     = null
+}
+
+# ---------------------------------------------------------------------------
+# Service-specific variables (from user config via variableMapping)
+# ---------------------------------------------------------------------------
 
 variable "traefik_enable_dashboard" {
   description = "Enable Traefik dashboard"
@@ -70,7 +94,10 @@ variable "cloudflare_tunnel_token" {
   sensitive   = true
 }
 
-# Reference to homelab-core modules
+# ---------------------------------------------------------------------------
+# Modules
+# ---------------------------------------------------------------------------
+
 module "cloud_init_proxy" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/cloud-init-proxy"
 
@@ -82,31 +109,42 @@ module "cloud_init_proxy" {
 module "traefik_vm" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name     = "homelab-traefik"
-  vm_id       = var.vm_id
-  target_node = var.proxmox_node
-  ip_address  = var.ip_address
-  cpu_cores   = 1
-  memory_mb   = 1024
-  disk_size   = "20G"
+  vm_name              = "homelab-traefik"
+  vm_id                = var.vm_id
+  target_node          = var.proxmox_node
+  ip_address           = var.ip_address
+  gateway              = var.gateway
+  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_user_data = module.cloud_init_proxy.user_data
+  cpu_cores            = 1
+  memory_mb            = 1024
+  disk_size            = "20G"
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
 }
 
 module "provisioner_proxy" {
   source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-proxy"
   depends_on = [module.traefik_vm]
 
-  ssh_host                = module.traefik_vm.ip_address
-  traefik_version         = "3.2.0"
-  enable_dashboard        = var.traefik_enable_dashboard
-  dashboard_auth          = var.traefik_dashboard_auth
-  dashboard_user          = var.traefik_dashboard_user
-  dashboard_password      = var.traefik_dashboard_password
-  acme_email              = var.traefik_acme_email
-  cloudflare_tunnel_token = var.cloudflare_tunnel_token
+  ssh_host                  = module.traefik_vm.ip_address
+  ssh_private_key_path      = var.ssh_private_key_path
+  bastion_host              = var.ssh_jump_host
+  traefik_version           = "3.2.3"
+  cloudflare_tunnel_enabled = var.traefik_enable_cloudflare
+  cloudflare_tunnel_token   = var.cloudflare_tunnel_token
 }
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
 
 output "vm_ip" {
   value = module.traefik_vm.ip_address
+}
+
+output "vm_id" {
+  value = module.traefik_vm.vm_id
 }
 
 output "dashboard_url" {

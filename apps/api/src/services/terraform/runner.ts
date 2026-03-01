@@ -95,7 +95,31 @@ export class TerraformRunner extends EventEmitter {
       throw new Error(`Terraform source not found for service "${catalogSlug}": ${tfSourceDir}`);
     }
 
+    // Resolve relative module sources to absolute paths (they break after copy to /tmp)
+    await this.resolveModuleSources(workspacePath, tfSourceDir);
+
     return workspacePath;
+  }
+
+  /**
+   * Resolve relative module source paths to absolute paths.
+   * When .tf files are copied from packages/services/ to /tmp, relative paths
+   * like "../../../../../homelab-core/..." no longer resolve correctly.
+   */
+  private async resolveModuleSources(workspacePath: string, sourceDir: string): Promise<void> {
+    const files = await fs.readdir(workspacePath);
+    for (const file of files) {
+      if (!file.endsWith('.tf')) continue;
+      const filePath = path.join(workspacePath, file);
+      let content = await fs.readFile(filePath, 'utf-8');
+      const updated = content.replace(
+        /source\s*=\s*"(\.\.\/[^"]+)"/g,
+        (_, relPath) => `source = "${path.resolve(sourceDir, relPath)}"`,
+      );
+      if (updated !== content) {
+        await fs.writeFile(filePath, updated);
+      }
+    }
   }
 
   /**

@@ -1,23 +1,31 @@
 # APEX Provisioner Service - Terraform Module
 #
-# This module deploys the APEX Provisioner Platform.
-# Source: /var/home/abozsik/Projects/apex-provisioner-platform/infrastructure/terraform/
+# Wraps apex-provisioner-platform modules for orchestrator-managed deployment.
+# Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
 
-variable "server_ip" {
-  description = "Target Proxmox server IP"
+# ---------------------------------------------------------------------------
+# Infrastructure variables (injected by DeployEngine)
+# ---------------------------------------------------------------------------
+
+variable "proxmox_node" {
+  description = "Proxmox node name"
   type        = string
 }
 
-variable "proxmox_api_token" {
-  description = "Proxmox API token"
+variable "ssh_public_keys" {
+  description = "SSH public keys for VM access"
+  type        = list(string)
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key for provisioners"
   type        = string
-  sensitive   = true
 }
 
 variable "vm_id" {
   description = "VM ID for APEX Provisioner"
   type        = number
-  default     = 115
+  default     = null
 }
 
 variable "ip_address" {
@@ -25,6 +33,22 @@ variable "ip_address" {
   type        = string
   default     = "192.168.100.15/24"
 }
+
+variable "gateway" {
+  description = "Network gateway IP"
+  type        = string
+  default     = "192.168.100.1"
+}
+
+variable "ssh_jump_host" {
+  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
+  type        = string
+  default     = null
+}
+
+# ---------------------------------------------------------------------------
+# Service-specific variables (from user config via variableMapping)
+# ---------------------------------------------------------------------------
 
 variable "domain" {
   description = "Domain for the platform"
@@ -93,7 +117,10 @@ variable "git_deploy_key_b64" {
   sensitive   = true
 }
 
-# Reference to apex-provisioner-platform modules
+# ---------------------------------------------------------------------------
+# Modules
+# ---------------------------------------------------------------------------
+
 module "cloud_init" {
   source = "../../../../../apex-provisioner-platform/infrastructure/terraform/modules/cloud-init"
 
@@ -105,29 +132,44 @@ module "cloud_init" {
 module "platform_vm" {
   source = "../../../../../apex-provisioner-platform/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name     = "apex-provisioner"
-  vm_id       = var.vm_id
-  target_node = var.proxmox_node
-  ip_address  = var.ip_address
-  cpu_cores   = 2
-  memory_mb   = 2048
-  disk_size   = "40G"
+  vm_name              = "apex-provisioner"
+  vm_id                = var.vm_id
+  target_node          = var.proxmox_node
+  ip_address           = var.ip_address
+  gateway              = var.gateway
+  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_user_data = module.cloud_init.user_data
+  cpu_cores            = 2
+  memory_mb            = 2048
+  disk_size            = "40G"
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
 }
 
 module "provisioner" {
   source     = "../../../../../apex-provisioner-platform/infrastructure/terraform/modules/provisioner"
   depends_on = [module.platform_vm]
 
-  ssh_host       = module.platform_vm.ip_address
-  db_password    = var.db_password
-  redis_password = var.redis_password
-  domain         = var.domain
-  app_git_repo   = var.app_git_repo
-  git_deploy_key = var.git_deploy_key_b64 != "" ? base64decode(var.git_deploy_key_b64) : ""
+  ssh_host             = module.platform_vm.ip_address
+  ssh_private_key_path = var.ssh_private_key_path
+  bastion_host         = var.ssh_jump_host
+  db_password          = var.db_password
+  redis_password       = var.redis_password
+  domain               = var.domain
+  app_git_repo         = var.app_git_repo
+  git_deploy_key       = var.git_deploy_key_b64 != "" ? base64decode(var.git_deploy_key_b64) : ""
 }
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
 
 output "vm_ip" {
   value = module.platform_vm.ip_address
+}
+
+output "vm_id" {
+  value = module.platform_vm.vm_id
 }
 
 output "web_url" {

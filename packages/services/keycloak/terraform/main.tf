@@ -1,23 +1,31 @@
 # Keycloak Service - Terraform Module
 #
-# This module deploys Keycloak identity provider.
-# Based on homelab-core keycloak module patterns.
+# Wraps homelab-core modules for orchestrator-managed deployment.
+# Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
 
-variable "server_ip" {
-  description = "Target Proxmox server IP"
+# ---------------------------------------------------------------------------
+# Infrastructure variables (injected by DeployEngine)
+# ---------------------------------------------------------------------------
+
+variable "proxmox_node" {
+  description = "Proxmox node name"
   type        = string
 }
 
-variable "proxmox_api_token" {
-  description = "Proxmox API token"
+variable "ssh_public_keys" {
+  description = "SSH public keys for VM access"
+  type        = list(string)
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key for provisioners"
   type        = string
-  sensitive   = true
 }
 
 variable "vm_id" {
   description = "VM ID for Keycloak"
   type        = number
-  default     = 122
+  default     = null
 }
 
 variable "ip_address" {
@@ -25,6 +33,22 @@ variable "ip_address" {
   type        = string
   default     = "192.168.100.22/24"
 }
+
+variable "gateway" {
+  description = "Network gateway IP"
+  type        = string
+  default     = "192.168.100.1"
+}
+
+variable "ssh_jump_host" {
+  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
+  type        = string
+  default     = null
+}
+
+# ---------------------------------------------------------------------------
+# Service-specific variables (from user config via variableMapping)
+# ---------------------------------------------------------------------------
 
 variable "keycloak_admin_user" {
   description = "Admin username"
@@ -36,6 +60,7 @@ variable "keycloak_admin_password" {
   description = "Admin password"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "keycloak_hostname" {
@@ -69,7 +94,10 @@ variable "keycloak_java_opts" {
   default     = "-Xms512m -Xmx1024m"
 }
 
-# Reference to homelab-core modules
+# ---------------------------------------------------------------------------
+# Modules
+# ---------------------------------------------------------------------------
+
 module "cloud_init_keycloak" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/cloud-init-keycloak"
 
@@ -81,31 +109,43 @@ module "cloud_init_keycloak" {
 module "keycloak_vm" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name     = "homelab-keycloak"
-  vm_id       = var.vm_id
-  target_node = var.proxmox_node
-  ip_address  = var.ip_address
-  cpu_cores   = 2
-  memory_mb   = 4096
-  disk_size   = "40G"
+  vm_name              = "homelab-keycloak"
+  vm_id                = var.vm_id
+  target_node          = var.proxmox_node
+  ip_address           = var.ip_address
+  gateway              = var.gateway
+  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_user_data = module.cloud_init_keycloak.user_data
+  cpu_cores            = 2
+  memory_mb            = 4096
+  disk_size            = "40G"
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
 }
 
 module "provisioner_keycloak" {
   source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-keycloak"
   depends_on = [module.keycloak_vm]
 
-  ssh_host       = module.keycloak_vm.ip_address
-  admin_user     = var.keycloak_admin_user
-  admin_password = var.keycloak_admin_password
-  hostname       = var.keycloak_hostname
-  db_vendor      = var.keycloak_db_vendor
-  db_password    = var.keycloak_db_password
-  enable_metrics = var.keycloak_enable_metrics
-  java_opts      = var.keycloak_java_opts
+  ssh_host             = module.keycloak_vm.ip_address
+  ssh_private_key_path = var.ssh_private_key_path
+  bastion_host         = var.ssh_jump_host
+  domain               = var.keycloak_hostname
+  admin_user           = var.keycloak_admin_user
+  admin_password       = var.keycloak_admin_password
+  db_password          = var.keycloak_db_password
 }
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
 
 output "vm_ip" {
   value = module.keycloak_vm.ip_address
+}
+
+output "vm_id" {
+  value = module.keycloak_vm.vm_id
 }
 
 output "admin_url" {

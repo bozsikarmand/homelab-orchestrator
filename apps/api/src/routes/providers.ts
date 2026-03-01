@@ -151,6 +151,36 @@ providersRouter.post('/:orgId/:providerId/test', authenticate, requireOrg('ADMIN
   }
 });
 
+// Get next available VM ID (Proxmox only)
+providersRouter.get('/:orgId/:providerId/next-vmid', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
+
+    const provider = await prisma.provider.findUnique({
+      where: { id: providerId },
+    });
+
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
+    }
+
+    if (provider.type !== 'PROXMOX') {
+      return res.status(400).json({ error: 'Only Proxmox providers support VM ID allocation' });
+    }
+
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+    try {
+      const vmId = await (infra as any).getNextVmId();
+      res.json({ vmId });
+    } finally {
+      infra.disconnect();
+    }
+  } catch (error) {
+    console.error('Failed to get next VM ID:', error);
+    res.status(500).json({ error: 'Failed to get next VM ID' });
+  }
+});
+
 // Delete provider
 providersRouter.delete('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {
