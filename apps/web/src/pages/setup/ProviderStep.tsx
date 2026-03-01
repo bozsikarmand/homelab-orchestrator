@@ -52,6 +52,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
       if (!result.success) {
         setError(result.message);
       }
+      // Auto-fill defaultNode from test response (Proxmox returns node names)
+      if (result.success && result.nodes?.length && !config.credentials.defaultNode) {
+        setConfig((prev) => ({
+          ...prev,
+          credentials: { ...prev.credentials, defaultNode: result.nodes![0] },
+        }));
+      }
     } catch (err) {
       setTestResult(false);
       setError(err instanceof Error ? err.message : 'Connection test failed');
@@ -123,6 +130,71 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
               />
             </div>
+
+            {/* Infrastructure settings (shown after successful test) */}
+            {testResult === true && (
+              <>
+                <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-2">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                    Infrastructure Settings
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="defaultNode" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Proxmox Node
+                    </label>
+                    <input
+                      id="defaultNode"
+                      type="text"
+                      value={(config.credentials.defaultNode as string) || ''}
+                      onChange={(e) => updateCredential('defaultNode', e.target.value)}
+                      placeholder="pve"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="sshJumpHost" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      SSH Jump Host
+                    </label>
+                    <input
+                      id="sshJumpHost"
+                      type="text"
+                      value={(config.credentials.sshJumpHost as string) || ''}
+                      onChange={(e) => updateCredential('sshJumpHost', e.target.value)}
+                      placeholder="root@192.168.1.100"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="sshPublicKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    SSH Public Key
+                  </label>
+                  <textarea
+                    id="sshPublicKey"
+                    rows={2}
+                    value={(config.credentials.sshPublicKey as string) || ''}
+                    onChange={(e) => updateCredential('sshPublicKey', e.target.value)}
+                    placeholder="ssh-ed25519 AAAA..."
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sshPrivateKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    SSH Private Key
+                  </label>
+                  <textarea
+                    id="sshPrivateKey"
+                    rows={4}
+                    value={(config.credentials.sshPrivateKey as string) || ''}
+                    onChange={(e) => updateCredential('sshPrivateKey', e.target.value)}
+                    placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 font-mono text-xs"
+                  />
+                </div>
+              </>
+            )}
           </>
         );
 

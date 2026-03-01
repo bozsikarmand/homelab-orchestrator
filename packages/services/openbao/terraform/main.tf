@@ -1,23 +1,31 @@
 # OpenBao Service - Terraform Module
 #
-# This module wraps the homelab-core OpenBao modules for use with the orchestrator.
-# Source modules: /var/home/abozsik/Projects/homelab-core/infrastructure/terraform/modules/
+# Wraps homelab-core modules for orchestrator-managed deployment.
+# Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
 
-variable "server_ip" {
-  description = "Target Proxmox server IP"
+# ---------------------------------------------------------------------------
+# Infrastructure variables (injected by DeployEngine)
+# ---------------------------------------------------------------------------
+
+variable "proxmox_node" {
+  description = "Proxmox node name"
   type        = string
 }
 
-variable "proxmox_api_token" {
-  description = "Proxmox API token"
+variable "ssh_public_keys" {
+  description = "SSH public keys for VM access"
+  type        = list(string)
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key for provisioners"
   type        = string
-  sensitive   = true
 }
 
 variable "vm_id" {
   description = "VM ID for OpenBao"
   type        = number
-  default     = 120
+  default     = null
 }
 
 variable "ip_address" {
@@ -25,6 +33,22 @@ variable "ip_address" {
   type        = string
   default     = "192.168.100.20/24"
 }
+
+variable "gateway" {
+  description = "Network gateway IP"
+  type        = string
+  default     = "192.168.100.1"
+}
+
+variable "ssh_jump_host" {
+  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
+  type        = string
+  default     = null
+}
+
+# ---------------------------------------------------------------------------
+# Service-specific variables (from user config via variableMapping)
+# ---------------------------------------------------------------------------
 
 variable "openbao_enable_tls" {
   description = "Enable TLS"
@@ -57,8 +81,9 @@ variable "openbao_kv_mount_path" {
   default     = "secret"
 }
 
-# Reference to homelab-core modules
-# In production, these would be actual module calls
+# ---------------------------------------------------------------------------
+# Modules
+# ---------------------------------------------------------------------------
 
 module "cloud_init_openbao" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/cloud-init-openbao"
@@ -71,28 +96,45 @@ module "cloud_init_openbao" {
 module "openbao_vm" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name     = "homelab-openbao"
-  vm_id       = var.vm_id
-  target_node = var.proxmox_node
-  ip_address  = var.ip_address
-  # ... other variables
+  vm_name              = "homelab-openbao"
+  vm_id                = var.vm_id
+  target_node          = var.proxmox_node
+  ip_address           = var.ip_address
+  gateway              = var.gateway
+  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_user_data = module.cloud_init_openbao.user_data
+  cpu_cores            = 1
+  memory_mb            = 2048
+  disk_size            = "20G"
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
 }
 
 module "provisioner_openbao" {
   source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-openbao"
   depends_on = [module.openbao_vm]
 
-  ssh_host        = module.openbao_vm.ip_address
-  api_addr        = "http://${module.openbao_vm.ip_address}:8200"
-  enable_tls      = var.openbao_enable_tls
-  enable_ui       = var.openbao_enable_ui
-  storage_backend = var.openbao_storage_backend
-  admin_password  = var.openbao_admin_password
-  kv_mount_path   = var.openbao_kv_mount_path
+  ssh_host             = module.openbao_vm.ip_address
+  ssh_private_key_path = var.ssh_private_key_path
+  bastion_host         = var.ssh_jump_host
+  api_addr             = "${var.openbao_enable_tls ? "https" : "http"}://${module.openbao_vm.ip_address}:8200"
+  enable_tls           = var.openbao_enable_tls
+  enable_ui            = var.openbao_enable_ui
+  storage_backend      = var.openbao_storage_backend
+  admin_password       = var.openbao_admin_password
+  kv_mount_path        = var.openbao_kv_mount_path
 }
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
 
 output "vm_ip" {
   value = module.openbao_vm.ip_address
+}
+
+output "vm_id" {
+  value = module.openbao_vm.vm_id
 }
 
 output "api_addr" {

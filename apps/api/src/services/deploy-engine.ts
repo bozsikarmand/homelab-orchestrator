@@ -1,7 +1,8 @@
 import type { Service, Provider } from '@prisma/client';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
-import { createProvider } from '../providers/registry.js';
 import { JobLogger } from '../jobs/log.js';
 import type { ServiceDefinition } from './catalog.js';
 
@@ -24,6 +25,7 @@ export class DeployEngine {
     provider: Provider,
     logger: JobLogger,
   ): Promise<void> {
+    const creds = provider.credentials as Record<string, unknown>;
     const tfEnv = this.buildTfEnv(provider);
     const runner = new TerraformRunner(tfEnv);
 
@@ -41,73 +43,92 @@ export class DeployEngine {
       service.catalogSlug,
     );
 
-    // 2. Write tfvars
+    // 2. Write SSH private key to temp file (provisioners need a file path)
+    let sshKeyPath: string | null = null;
+    if (creds.sshPrivateKey) {
+      sshKeyPath = path.join(workspacePath, '.deploy-key');
+      await fs.writeFile(sshKeyPath, String(creds.sshPrivateKey).trim() + '\n', { mode: 0o600 });
+    }
+
+    // 3. Write tfvars
     await logger.info('Generating terraform variables...');
     await logger.progress(10);
-    const tfvars = this.buildTfVars(definition, service.config as Record<string, unknown>, provider);
+    const tfvars = this.buildTfVars(
+      definition,
+      service.config as Record<string, unknown>,
+      provider,
+      sshKeyPath,
+    );
     await runner.writeTfvars(workspacePath, tfvars);
 
-    // 3. Init
-    await logger.info('Running terraform init...');
-    await logger.progress(15);
-    const initResult = await runner.init(workspacePath);
-    if (!initResult.success) {
-      throw new Error(`Terraform init failed: ${initResult.error}`);
+    try {
+      // 4. Init
+      await logger.info('Running terraform init...');
+      await logger.progress(15);
+      const initResult = await runner.init(workspacePath);
+      if (!initResult.success) {
+        throw new Error(`Terraform init failed: ${initResult.error}`);
+      }
+
+      // 5. Apply
+      await logger.info('Running terraform apply...');
+      await logger.progress(30);
+      const applyResult = await runner.apply(workspacePath);
+      if (!applyResult.success) {
+        throw new Error(`Terraform apply failed: ${applyResult.error}`);
+      }
+
+      // 6. Read outputs
+      await logger.info('Reading terraform outputs...');
+      await logger.progress(90);
+      const outputs = await runner.getOutput(workspacePath);
+
+      // 7. Extract IP and VM ID from outputs
+      let ipAddress: string | null = null;
+      let vmId: number | null = null;
+
+      const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'] ?? outputs['public_ip'];
+      if (ipOutput) {
+        ipAddress = typeof ipOutput === 'object' && ipOutput !== null
+          ? (ipOutput as any).value
+          : String(ipOutput);
+      }
+
+      const vmIdOutput = outputs['vm_id'] ?? outputs['vmid'];
+      if (vmIdOutput) {
+        const raw = typeof vmIdOutput === 'object' && vmIdOutput !== null
+          ? (vmIdOutput as any).value
+          : vmIdOutput;
+        vmId = typeof raw === 'number' ? raw : parseInt(String(raw), 10) || null;
+      }
+
+      // 8. Update service
+      await prisma.service.update({
+        where: { id: service.id },
+        data: {
+          status: 'RUNNING',
+          ipAddress,
+          vmId,
+          outputs: outputs as any,
+          tfStatePath: workspacePath,
+        },
+      });
+
+      await logger.info('Deployment complete');
+      await logger.progress(100);
+    } finally {
+      // Clean up SSH key temp file
+      if (sshKeyPath) {
+        await fs.unlink(sshKeyPath).catch(() => {});
+      }
     }
-
-    // 4. Apply
-    await logger.info('Running terraform apply...');
-    await logger.progress(30);
-    const applyResult = await runner.apply(workspacePath);
-    if (!applyResult.success) {
-      throw new Error(`Terraform apply failed: ${applyResult.error}`);
-    }
-
-    // 5. Read outputs
-    await logger.info('Reading terraform outputs...');
-    await logger.progress(90);
-    const outputs = await runner.getOutput(workspacePath);
-
-    // 6. Extract IP from outputs or provider
-    let ipAddress: string | null = null;
-    let vmId: number | null = null;
-
-    // Try to get from terraform outputs
-    const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'] ?? outputs['public_ip'];
-    if (ipOutput) {
-      ipAddress = typeof ipOutput === 'object' && ipOutput !== null
-        ? (ipOutput as any).value
-        : String(ipOutput);
-    }
-
-    const vmIdOutput = outputs['vm_id'] ?? outputs['vmid'];
-    if (vmIdOutput) {
-      const raw = typeof vmIdOutput === 'object' && vmIdOutput !== null
-        ? (vmIdOutput as any).value
-        : vmIdOutput;
-      vmId = typeof raw === 'number' ? raw : parseInt(String(raw), 10) || null;
-    }
-
-    // 7. Update service
-    await prisma.service.update({
-      where: { id: service.id },
-      data: {
-        status: 'RUNNING',
-        ipAddress,
-        vmId,
-        outputs: outputs as any,
-        tfStatePath: workspacePath,
-      },
-    });
-
-    await logger.info('Deployment complete');
-    await logger.progress(100);
   }
 
   /**
    * Destroy a deployed service.
    */
   async destroy(service: Service, provider: Provider, logger: JobLogger): Promise<void> {
+    const creds = provider.credentials as Record<string, unknown>;
     const tfEnv = this.buildTfEnv(provider);
     const runner = new TerraformRunner(tfEnv);
 
@@ -118,11 +139,24 @@ export class DeployEngine {
     if (!service.tfStatePath) {
       await logger.warn('No terraform state path found — skipping terraform destroy');
     } else {
-      await logger.info('Running terraform destroy...');
-      await logger.progress(20);
-      const result = await runner.destroy(service.tfStatePath);
-      if (!result.success) {
-        throw new Error(`Terraform destroy failed: ${result.error}`);
+      // Write SSH key for destroy too (provisioners may need it for dependency graph)
+      let sshKeyPath: string | null = null;
+      if (creds.sshPrivateKey) {
+        sshKeyPath = path.join(service.tfStatePath, '.deploy-key');
+        await fs.writeFile(sshKeyPath, String(creds.sshPrivateKey).trim() + '\n', { mode: 0o600 });
+      }
+
+      try {
+        await logger.info('Running terraform destroy...');
+        await logger.progress(20);
+        const result = await runner.destroy(service.tfStatePath);
+        if (!result.success) {
+          throw new Error(`Terraform destroy failed: ${result.error}`);
+        }
+      } finally {
+        if (sshKeyPath) {
+          await fs.unlink(sshKeyPath).catch(() => {});
+        }
       }
     }
 
@@ -142,9 +176,13 @@ export class DeployEngine {
 
     switch (provider.type) {
       case 'PROXMOX': {
-        // Proxmox provider for Terraform uses these env vars
         if (creds.endpoint) env.PM_API_URL = `${creds.endpoint}/api2/json`;
-        if (creds.apiToken) {
+
+        // Handle both tokenId+tokenSecret (from setup wizard) and combined apiToken
+        if (creds.tokenId && creds.tokenSecret) {
+          env.PM_API_TOKEN_ID = String(creds.tokenId);
+          env.PM_API_TOKEN_SECRET = String(creds.tokenSecret);
+        } else if (creds.apiToken) {
           const token = String(creds.apiToken);
           const eqIdx = token.indexOf('=');
           if (eqIdx !== -1) {
@@ -152,6 +190,7 @@ export class DeployEngine {
             env.PM_API_TOKEN_SECRET = token.substring(eqIdx + 1);
           }
         }
+
         // Skip TLS verification for self-signed certs (common in homelab)
         env.PM_TLS_INSECURE = '1';
         break;
@@ -178,31 +217,47 @@ export class DeployEngine {
     definition: ServiceDefinition,
     config: Record<string, unknown>,
     provider: Provider,
+    sshKeyPath: string | null,
   ): Record<string, unknown> {
     const vars: Record<string, unknown> = {};
+    const creds = provider.credentials as Record<string, unknown>;
 
-    // Map user config to terraform variables using the definition's variable mapping
+    // Map user config to terraform variables using the definition's variable mapping.
+    // YAML format: { configKey: terraformVarName }
     if (definition.terraform?.variableMapping) {
-      for (const [tfVar, configKey] of Object.entries(definition.terraform.variableMapping)) {
+      for (const [configKey, tfVar] of Object.entries(definition.terraform.variableMapping)) {
         if (config[configKey] !== undefined) {
-          vars[tfVar] = config[configKey];
+          vars[tfVar as string] = config[configKey];
         }
       }
     }
 
     // Also pass any config values that match terraform variable names directly
     for (const variable of definition.variables ?? []) {
-      if (config[variable.name] !== undefined && !(variable.name in vars)) {
-        vars[variable.name] = config[variable.name];
+      const tfName = variable.name;
+      if (config[tfName] !== undefined && !(tfName in vars)) {
+        vars[tfName] = config[tfName];
       }
     }
 
-    // Inject provider-specific variables
-    const creds = provider.credentials as Record<string, unknown>;
+    // Inject infrastructure variables from config (VM ID, IP, gateway)
+    if (config.vm_id !== undefined) vars['vm_id'] = Number(config.vm_id);
+    if (config.ip_address) vars['ip_address'] = config.ip_address;
+    if (config.gateway) vars['gateway'] = config.gateway;
+
+    // Inject provider-specific infrastructure variables
     switch (provider.type) {
-      case 'PROXMOX':
+      case 'PROXMOX': {
         if (creds.defaultNode) vars['proxmox_node'] = creds.defaultNode;
+        if (creds.sshPublicKey) vars['ssh_public_keys'] = [String(creds.sshPublicKey)];
+        if (sshKeyPath) vars['ssh_private_key_path'] = sshKeyPath;
+
+        // SSH jump host for accessing VMs on private networks
+        if (creds.sshJumpHost) {
+          vars['ssh_jump_host'] = String(creds.sshJumpHost);
+        }
         break;
+      }
     }
 
     return vars;

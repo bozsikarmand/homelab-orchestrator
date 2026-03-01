@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -55,6 +55,22 @@ export default function Marketplace() {
   );
 
   const deployingService = services.find((s: any) => s.slug === deploySlug);
+
+  // Find selected server's provider info to determine infra fields
+  const selectedServer = servers.find((s: any) => s.id === deployForm.serverId);
+
+  // Fetch next VM ID when server is selected (Proxmox only)
+  useEffect(() => {
+    if (!selectedServer?.providerId || !orgId) return;
+    api.get<{ vmId: number }>(`/providers/${orgId}/${selectedServer.providerId}/next-vmid`)
+      .then((res) => {
+        setDeployForm((f) => ({
+          ...f,
+          config: { ...f.config, vm_id: f.config.vm_id || String(res.vmId) },
+        }));
+      })
+      .catch(() => {}); // silently fail for non-Proxmox providers
+  }, [selectedServer?.providerId, orgId]);
 
   return (
     <div>
@@ -181,20 +197,83 @@ export default function Marketplace() {
                 </select>
               </div>
 
+              {/* Infrastructure fields (Proxmox) */}
+              {deployForm.serverId && (
+                <>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">VM ID</label>
+                      <input
+                        type="number"
+                        value={deployForm.config.vm_id ?? ''}
+                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, vm_id: e.target.value } }))}
+                        placeholder="Auto"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">IP Address</label>
+                      <input
+                        type="text"
+                        value={deployForm.config.ip_address ?? ''}
+                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
+                        placeholder="192.168.100.20/24"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Gateway</label>
+                      <input
+                        type="text"
+                        value={deployForm.config.gateway ?? '192.168.100.1'}
+                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, gateway: e.target.value } }))}
+                        placeholder="192.168.100.1"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                        required
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
               {/* Dynamic config variables */}
               {deployingService.variables?.map((v: any) => (
                 <div key={v.name}>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     {v.label}{v.required && <span className="text-red-500"> *</span>}
                   </label>
-                  <input
-                    type={v.type === 'password' ? 'password' : v.type === 'number' ? 'number' : 'text'}
-                    value={deployForm.config[v.name] ?? v.default ?? ''}
-                    onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
-                    placeholder={v.description}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                    required={v.required}
-                  />
+                  {v.type === 'select' ? (
+                    <select
+                      value={deployForm.config[v.name] ?? v.default ?? ''}
+                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                      required={v.required}
+                    >
+                      {!v.default && <option value="">--</option>}
+                      {v.options?.map((opt: string) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  ) : v.type === 'boolean' ? (
+                    <select
+                      value={String(deployForm.config[v.name] ?? v.default ?? 'true')}
+                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    >
+                      <option value="true">{t('common.yes')}</option>
+                      <option value="false">{t('common.no')}</option>
+                    </select>
+                  ) : (
+                    <input
+                      type={v.type === 'password' ? 'password' : v.type === 'number' ? 'number' : 'text'}
+                      value={deployForm.config[v.name] ?? v.default ?? ''}
+                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
+                      placeholder={v.description}
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                      required={v.required}
+                    />
+                  )}
                 </div>
               ))}
 

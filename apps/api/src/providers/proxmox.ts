@@ -96,12 +96,14 @@ export class ProxmoxProvider implements InfraProvider {
   // Connection
   // ---------------------------------------------------------------------------
 
-  async testConnection(): Promise<{ success: boolean; message: string }> {
+  async testConnection(): Promise<{ success: boolean; message: string; nodes?: string[] }> {
     try {
       const nodes = await this.request<any[]>('/nodes');
+      const nodeNames = nodes.map((n) => n.node as string);
       return {
         success: true,
         message: `Connected to Proxmox cluster with ${nodes.length} node(s)`,
+        nodes: nodeNames,
       };
     } catch (err: any) {
       return {
@@ -109,6 +111,11 @@ export class ProxmoxProvider implements InfraProvider {
         message: `Connection failed: ${err.message}`,
       };
     }
+  }
+
+  async getNextVmId(): Promise<number> {
+    const data = await this.request<number>('/cluster/nextid');
+    return data;
   }
 
   // ---------------------------------------------------------------------------
