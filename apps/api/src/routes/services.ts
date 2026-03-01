@@ -90,6 +90,18 @@ servicesRouter.post('/', async (req, res, next) => {
       throw new AppError(400, 'Server not ready for deployments', 'SERVER_NOT_READY');
     }
 
+    // Prevent duplicate deploys of the same catalog service
+    const existingDeploy = await prisma.service.findFirst({
+      where: {
+        orgId: data.orgId,
+        catalogSlug: data.catalogSlug,
+        status: { in: ['PENDING', 'DEPLOYING'] },
+      },
+    });
+    if (existingDeploy) {
+      throw new AppError(409, 'A deployment for this service is already in progress', 'DEPLOY_IN_PROGRESS');
+    }
+
     const service = await prisma.service.create({
       data: {
         orgId: data.orgId,
