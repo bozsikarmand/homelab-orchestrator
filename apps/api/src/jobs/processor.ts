@@ -79,6 +79,13 @@ export function setupJobProcessor() {
             where: { id: jobId },
             data: { status: 'CANCELLED', completedAt: new Date() },
           });
+          // Mark associated service as FAILED so it doesn't block future deploys
+          if (job.data.serviceId) {
+            await prisma.service.updateMany({
+              where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
+              data: { status: 'FAILED' },
+            });
+          }
           emitJobStatus(jobId, 'CANCELLED');
           await sendJobStatusEmail(jobId, 'CANCELLED');
           return;
@@ -117,6 +124,14 @@ export function setupJobProcessor() {
             error: errorMessage,
           },
         });
+
+        // Mark associated service as FAILED so it doesn't block future deploys
+        if (job.data.serviceId) {
+          await prisma.service.updateMany({
+            where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
+            data: { status: 'FAILED' },
+          });
+        }
 
         emitJobStatus(jobId, 'FAILED', { error: errorMessage });
 
