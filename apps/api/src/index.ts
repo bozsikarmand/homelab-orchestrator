@@ -3,36 +3,46 @@ import express from 'express';
 import cors from 'cors';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
-import jwt from 'jsonwebtoken';
+import { verifyAccessToken } from './utils/jwt.js';
 
 import { authRouter } from './routes/auth.js';
+import { orgsRouter } from './routes/orgs.js';
+import { providersRouter } from './routes/providers.js';
 import { serversRouter } from './routes/servers.js';
 import { servicesRouter } from './routes/services.js';
 import { catalogRouter } from './routes/catalog.js';
 import { jobsRouter } from './routes/jobs.js';
 import { settingsRouter } from './routes/settings.js';
+import { auditRouter } from './routes/audit.js';
+import { eventsRouter } from './routes/events.js';
+import { mfaRouter } from './routes/mfa.js';
+import { ssoRouter } from './routes/sso.js';
+import { apiKeysRouter } from './routes/api-keys.js';
+import { billingRouter, stripeWebhookRouter } from './routes/billing.js';
+import { setupRouter } from './routes/setup.js';
 import { errorHandler } from './middleware/error.js';
+import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
+import { requestLogger, getRequestMetrics } from './middleware/requestLogger.js';
 import { setupJobProcessor } from './jobs/processor.js';
 
 const app = express();
 const server = createServer(app);
 
-// WebSocket server for real-time updates (requires JWT auth via ?token= query param)
+// WebSocket server for real-time updates
 const wss = new WebSocketServer({
   server,
   path: '/ws',
   verifyClient: ({ req }, done) => {
     const url = new URL(req.url || '', `http://${req.headers.host}`);
     const token = url.searchParams.get('token');
-    const secret = process.env.JWT_SECRET;
 
-    if (!token || !secret) {
+    if (!token) {
       done(false, 401, 'Authentication required');
       return;
     }
 
     try {
-      jwt.verify(token, secret);
+      verifyAccessToken(token);
       done(true);
     } catch {
       done(false, 401, 'Invalid token');
@@ -42,35 +52,48 @@ const wss = new WebSocketServer({
 
 wss.on('connection', (ws) => {
   console.log('WebSocket client connected');
-
   ws.on('close', () => {
     console.log('WebSocket client disconnected');
   });
 });
 
-// Export for use in job processor
 export { wss };
 
 // Middleware
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',');
-app.use(cors({
-  origin: allowedOrigins,
-  credentials: true,
-}));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+
+// Request logger (before routes, after CORS)
+app.use(requestLogger);
+
+// Stripe webhook (raw body — must be before express.json())
+app.use('/api/webhooks/stripe', stripeWebhookRouter);
+
 app.use(express.json());
 
-// Health check
+// Health check + metrics (public)
 app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), metrics: getRequestMetrics() });
 });
 
+// Setup routes (public — needed before auth)
+app.use('/api/setup', setupRouter);
+
 // API routes
-app.use('/api/auth', authRouter);
-app.use('/api/servers', serversRouter);
-app.use('/api/services', servicesRouter);
-app.use('/api/catalog', catalogRouter);
-app.use('/api/jobs', jobsRouter);
-app.use('/api/settings', settingsRouter);
+app.use('/api/auth', authRateLimit, authRouter);
+app.use('/api/orgs', apiRateLimit, orgsRouter);
+app.use('/api/providers', apiRateLimit, providersRouter);
+app.use('/api/servers', apiRateLimit, serversRouter);
+app.use('/api/services', apiRateLimit, servicesRouter);
+app.use('/api/catalog', apiRateLimit, catalogRouter);
+app.use('/api/jobs', apiRateLimit, jobsRouter);
+app.use('/api/settings', apiRateLimit, settingsRouter);
+app.use('/api/audit', apiRateLimit, auditRouter);
+app.use('/api/events', eventsRouter); // SSE — no rate limit (long-lived connections)
+app.use('/api/mfa', apiRateLimit, mfaRouter);
+app.use('/api/sso', authRateLimit, ssoRouter);
+app.use('/api/api-keys', apiRateLimit, apiKeysRouter);
+app.use('/api/billing', apiRateLimit, billingRouter);
 
 // Error handler
 app.use(errorHandler);
@@ -79,7 +102,6 @@ app.use(errorHandler);
 const PORT = parseInt(process.env.API_PORT || '3001', 10);
 const HOST = process.env.API_HOST || '127.0.0.1';
 
-// Setup job processor
 setupJobProcessor();
 
 server.listen(PORT, HOST, () => {

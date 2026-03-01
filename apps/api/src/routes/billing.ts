@@ -1,0 +1,220 @@
+import { Router, raw } from 'express';
+import Stripe from 'stripe';
+import { authenticate } from '../middleware/auth.js';
+import { requireOrg } from '../middleware/rbac.js';
+import {
+  isBillingEnabled,
+  createCheckoutSession,
+  createPortalSession,
+  handleStripeWebhook,
+  getPlanInfo,
+  PLAN_LIMITS,
+} from '../services/billing.js';
+import {
+  isSelfHosted,
+  getLicenseStatus,
+  activateLicense,
+  generateLicenseKey,
+  checkPlanLimit,
+} from '../services/license.js';
+import { requirePlatformAdmin } from '../middleware/auth.js';
+import { audit, getAuditContext } from '../services/audit.js';
+
+export const billingRouter: Router = Router();
+
+// Get plan info for current org
+billingRouter.get('/plan', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const orgId = req.user!.orgId!;
+    const planInfo = await getPlanInfo(orgId);
+    res.json(planInfo);
+  } catch (error) {
+    console.error('Failed to get plan info:', error);
+    res.status(500).json({ error: 'Failed to get plan info' });
+  }
+});
+
+// Get plan limits reference
+billingRouter.get('/plans', (_req, res) => {
+  res.json({
+    plans: Object.entries(PLAN_LIMITS).map(([plan, limits]) => ({
+      plan,
+      ...limits,
+    })),
+  });
+});
+
+// Create checkout session (SaaS mode)
+billingRouter.post('/checkout', authenticate, requireOrg('OWNER'), async (req, res) => {
+  try {
+    if (!isBillingEnabled()) {
+      return res.status(400).json({ error: 'Billing is not enabled (self-hosted mode)' });
+    }
+
+    const { plan } = req.body;
+    if (!plan || !['PRO', 'ENTERPRISE'].includes(plan)) {
+      return res.status(400).json({ error: 'Invalid plan' });
+    }
+
+    const orgId = req.user!.orgId!;
+    const appUrl = process.env.APP_URL || 'http://localhost:5173';
+
+    const url = await createCheckoutSession(
+      orgId,
+      plan,
+      `${appUrl}/settings?billing=success`,
+      `${appUrl}/settings?billing=cancelled`,
+    );
+
+    res.json({ url });
+  } catch (error) {
+    console.error('Failed to create checkout session:', error);
+    res.status(500).json({ error: 'Failed to create checkout session' });
+  }
+});
+
+// Create portal session (SaaS mode — manage subscription)
+billingRouter.post('/portal', authenticate, requireOrg('OWNER'), async (req, res) => {
+  try {
+    if (!isBillingEnabled()) {
+      return res.status(400).json({ error: 'Billing is not enabled' });
+    }
+
+    const orgId = req.user!.orgId!;
+    const appUrl = process.env.APP_URL || 'http://localhost:5173';
+    const url = await createPortalSession(orgId, `${appUrl}/settings`);
+
+    res.json({ url });
+  } catch (error) {
+    console.error('Failed to create portal session:', error);
+    res.status(500).json({ error: 'Failed to create portal session' });
+  }
+});
+
+// Check plan limits
+billingRouter.get('/limits/:resource', authenticate, requireOrg('MEMBER'), async (req, res) => {
+  try {
+    const resource = req.params.resource as string;
+    if (resource !== 'servers' && resource !== 'services') {
+      return res.status(400).json({ error: 'Invalid resource type' });
+    }
+
+    const orgId = req.user!.orgId!;
+    const result = await checkPlanLimit(orgId, resource);
+    res.json(result);
+  } catch (error) {
+    console.error('Failed to check plan limit:', error);
+    res.status(500).json({ error: 'Failed to check plan limit' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Self-hosted license endpoints
+// ---------------------------------------------------------------------------
+
+// Get license status
+billingRouter.get('/license', authenticate, requireOrg('ADMIN'), async (_req, res) => {
+  try {
+    if (!isSelfHosted()) {
+      return res.json({ mode: 'saas', message: 'Running in SaaS mode (Stripe billing)' });
+    }
+
+    const status = await getLicenseStatus();
+    res.json({ mode: 'self-hosted', ...status });
+  } catch (error) {
+    console.error('Failed to get license status:', error);
+    res.status(500).json({ error: 'Failed to get license status' });
+  }
+});
+
+// Activate license
+billingRouter.post('/license/activate', authenticate, requireOrg('OWNER'), async (req, res) => {
+  try {
+    const { key } = req.body;
+    if (!key) {
+      return res.status(400).json({ error: 'License key required' });
+    }
+
+    const status = await activateLicense(key);
+
+    await audit(getAuditContext(req), {
+      action: 'CONFIG_UPDATED',
+      resource: 'license',
+      details: { plan: status.plan, valid: status.valid },
+    });
+
+    res.json(status);
+  } catch (error) {
+    console.error('Failed to activate license:', error);
+    res.status(500).json({ error: 'Failed to activate license' });
+  }
+});
+
+// Generate license key (platform admin only — for issuing licenses)
+billingRouter.post('/license/generate', authenticate, requirePlatformAdmin, async (req, res) => {
+  try {
+    const { orgName, plan, expiresInDays } = req.body;
+
+    if (!orgName || !plan || !['PRO', 'ENTERPRISE'].includes(plan)) {
+      return res.status(400).json({ error: 'Invalid parameters' });
+    }
+
+    const limits = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS];
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + (expiresInDays || 365) * 24 * 60 * 60 * 1000);
+
+    const key = generateLicenseKey({
+      orgName,
+      plan: plan as 'PRO' | 'ENTERPRISE',
+      features: limits.features,
+      maxServers: limits.maxServers,
+      maxServices: limits.maxServices,
+      issuedAt: now.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+    });
+
+    res.json({ key, expiresAt: expiresAt.toISOString() });
+  } catch (error) {
+    console.error('Failed to generate license:', error);
+    res.status(500).json({ error: 'Failed to generate license' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Stripe webhook (raw body required)
+// ---------------------------------------------------------------------------
+
+export const stripeWebhookRouter: Router = Router();
+
+stripeWebhookRouter.post(
+  '/',
+  raw({ type: 'application/json' }),
+  async (req, res) => {
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      return res.status(400).json({ error: 'Webhook secret not configured' });
+    }
+
+    const sig = req.headers['stripe-signature'] as string;
+    if (!sig) {
+      return res.status(400).json({ error: 'Missing stripe-signature header' });
+    }
+
+    let event: Stripe.Event;
+    try {
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    } catch (err) {
+      console.error('Webhook signature verification failed:', err);
+      return res.status(400).json({ error: 'Invalid signature' });
+    }
+
+    try {
+      await handleStripeWebhook(event);
+      res.json({ received: true });
+    } catch (error) {
+      console.error('Webhook handler error:', error);
+      res.status(500).json({ error: 'Webhook handler failed' });
+    }
+  },
+);

@@ -1,21 +1,31 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from './hooks/useAuth';
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { useAuth } from './lib/auth';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import Setup from './pages/Setup';
 import Dashboard from './pages/Dashboard';
 import Servers from './pages/Servers';
 import ServerDetail from './pages/ServerDetail';
 import AddServer from './pages/AddServer';
 import Marketplace from './pages/Marketplace';
 import Jobs from './pages/Jobs';
+import ServiceDetail from './pages/ServiceDetail';
+import Audit from './pages/Audit';
+import Settings from './pages/Settings';
+import Security from './pages/Security';
+import Billing from './pages/Billing';
+import SsoCallback from './pages/SsoCallback';
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+function ProtectedRoute() {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-gray-500">Loading...</div>
+      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+          <span className="text-sm text-gray-500 dark:text-gray-400">Loading...</span>
+        </div>
       </div>
     );
   }
@@ -24,30 +34,30 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
-  return <>{children}</>;
+  return <Outlet />;
 }
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route
-        path="/*"
-        element={
-          <ProtectedRoute>
-            <Layout>
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/servers" element={<Servers />} />
-                <Route path="/servers/add" element={<AddServer />} />
-                <Route path="/servers/:id" element={<ServerDetail />} />
-                <Route path="/marketplace" element={<Marketplace />} />
-                <Route path="/jobs" element={<Jobs />} />
-              </Routes>
-            </Layout>
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/setup" element={<Setup />} />
+      <Route path="/auth/sso/complete" element={<SsoCallback />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/servers" element={<Servers />} />
+          <Route path="/servers/add" element={<AddServer />} />
+          <Route path="/servers/:id" element={<ServerDetail />} />
+          <Route path="/marketplace" element={<Marketplace />} />
+          <Route path="/services/:id" element={<ServiceDetail />} />
+          <Route path="/jobs" element={<Jobs />} />
+          <Route path="/audit" element={<Audit />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/security" element={<Security />} />
+          <Route path="/settings/billing" element={<Billing />} />
+        </Route>
+      </Route>
     </Routes>
   );
 }

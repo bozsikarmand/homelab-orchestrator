@@ -8,30 +8,254 @@ datasource db {
 }
 
 // =============================================================================
+// Organization (Multi-tenancy)
+// =============================================================================
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+
+  // Subscription (SaaS mode)
+  plan      OrgPlan  @default(FREE)
+  stripeCustomerId    String?  @unique
+  stripeSubscriptionId String?
+
+  // Org-level settings (JSON)
+  settings  Json     @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members   OrgMember[]
+  teams     Team[]
+  providers Provider[]
+  servers   Server[]
+  services  Service[]
+  jobs      Job[]
+  apiKeys   ApiKey[]
+  auditLogs AuditLog[]
+
+  @@index([slug])
+  @@map("organizations")
+}
+
+enum OrgPlan {
+  FREE        // 1 server, 3 services
+  PRO         // Unlimited servers/services
+  ENTERPRISE  // SSO, SAML, priority support
+}
+
+model OrgMember {
+  id     String  @id @default(cuid())
+  orgId  String
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId String
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role   OrgRole @default(MEMBER)
+
+  createdAt DateTime @default(now())
+
+  @@unique([orgId, userId])
+  @@index([userId])
+  @@map("org_members")
+}
+
+enum OrgRole {
+  OWNER    // Full access, can delete org
+  ADMIN    // Manage members, providers, servers, services
+  MEMBER   // Deploy services, view servers
+  VIEWER   // Read-only access
+}
+
+model Team {
+  id    String @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members TeamMember[]
+
+  @@unique([orgId, name])
+  @@map("teams")
+}
+
+model TeamMember {
+  id     String @id @default(cuid())
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@map("team_members")
+}
+
+// =============================================================================
+// Authentication & Users
+// =============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  password      String?   // Nullable for OIDC-only users
+  oidcSubject   String?   @unique  // OIDC 'sub' claim
+
+  isActive      Boolean   @default(true)
+  isPlatformAdmin Boolean @default(false)  // SaaS operator
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  orgMemberships OrgMember[]
+  teamMemberships TeamMember[]
+  sessions       Session[]
+  mfaMethods     MfaMethod[]
+  apiKeys        ApiKey[]
+
+  @@index([email])
+  @@index([oidcSubject])
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  refreshToken String   @unique
+  expiresAt    DateTime
+
+  userAgent    String?
+  ipAddress    String?
+
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model MfaMethod {
+  id       String  @id @default(cuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type     MfaType
+  secret   String   // Encrypted TOTP secret or WebAuthn credential
+  verified Boolean  @default(false)
+  name     String?  // User-friendly label (e.g., "My YubiKey")
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("mfa_methods")
+}
+
+enum MfaType {
+  TOTP
+  WEBAUTHN
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name      String
+  keyHash   String   @unique  // SHA-256 hash of the key
+  keyPrefix String             // First 8 chars for identification (ho_live_xxx...)
+  scopes    String[]           // e.g., ["servers:read", "services:write"]
+
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+
+  createdAt  DateTime @default(now())
+
+  @@index([orgId])
+  @@index([keyHash])
+  @@map("api_keys")
+}
+
+// =============================================================================
+// Infrastructure Providers
+// =============================================================================
+
+model Provider {
+  id     String       @id @default(cuid())
+  orgId  String
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  type   ProviderType
+  name   String
+
+  // Encrypted JSON with provider-specific credentials
+  // Proxmox: { endpoint, apiToken, sshUser, sshKeyPath }
+  // Hetzner: { apiToken }
+  // AWS: { accessKeyId, secretAccessKey, region }
+  credentials Json
+
+  status ProviderStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  servers Server[]
+
+  @@unique([orgId, name])
+  @@index([orgId])
+  @@map("providers")
+}
+
+enum ProviderType {
+  PROXMOX
+  HETZNER
+  DIGITALOCEAN
+  AWS
+  BARE_METAL  // SSH-only, no cloud API
+}
+
+enum ProviderStatus {
+  PENDING     // Not yet tested
+  CONNECTED   // Connection verified
+  ERROR       // Connection failed
+}
+
+// =============================================================================
 // Server Management
 // =============================================================================
 
 model Server {
   id              String       @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  providerId      String
+  provider        Provider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
   name            String
   ipAddress       String
   sshUser         String       @default("root")
-  sshKeyPath      String?
-
-  // Proxmox connection
-  proxmoxEndpoint String?
-  proxmoxToken    String?      // encrypted
 
   status          ServerStatus @default(PENDING)
   hardened        Boolean      @default(false)
   hardenedAt      DateTime?
 
-  // Resource info (cached from Proxmox)
+  // Resource info (cached from provider API)
   cpuCores        Int?
   memoryMB        Int?
   diskGB          Int?
   cpuUsage        Float?
   memoryUsage     Float?
+  diskUsage       Float?
   lastSyncAt      DateTime?
 
   createdAt       DateTime     @default(now())
@@ -40,14 +264,18 @@ model Server {
   services        Service[]
   jobs            Job[]
 
+  @@unique([orgId, name])
+  @@index([orgId])
+  @@index([providerId])
   @@index([status])
+  @@map("servers")
 }
 
 enum ServerStatus {
   PENDING     // Added but not connected
   CONNECTING  // Testing connection
-  CONNECTED   // Proxmox accessible
-  HARDENING   // Running hardening playbook
+  CONNECTED   // API accessible
+  HARDENING   // Running hardening
   READY       // Hardened and ready for services
   ERROR       // Connection or other error
 }
@@ -58,13 +286,15 @@ enum ServerStatus {
 
 model Service {
   id              String        @id @default(cuid())
+  orgId           String
+  org             Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
   serverId        String
   server          Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
-  catalogSlug     String        // Reference to service catalog
+  catalogSlug     String        // Reference to service catalog YAML
   name            String        // User-friendly display name
 
-  // Proxmox VM info
+  // VM info (from provider)
   vmId            Int?
   ipAddress       String?
 
@@ -72,14 +302,19 @@ model Service {
   config          Json          // Service-specific configuration
   outputs         Json?         // Terraform outputs
 
+  // Terraform state path
+  tfStatePath     String?
+
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   jobs            Job[]
 
+  @@index([orgId])
   @@index([serverId])
   @@index([status])
   @@index([catalogSlug])
+  @@map("services")
 }
 
 enum ServiceStatus {
@@ -97,6 +332,9 @@ enum ServiceStatus {
 
 model Job {
   id              String    @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
   type            JobType
   status          JobStatus @default(PENDING)
 
@@ -107,23 +345,29 @@ model Job {
   serviceId       String?
   service         Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
 
+  // Who triggered it
+  triggeredById   String?
+
   // Job data
   payload         Json?     // Job-specific input parameters
   result          Json?     // Job output/results
   error           String?   // Error message if failed
   progress        Int       @default(0) // 0-100
-  logPath         String?   // Path to log file
 
   // Timing
   startedAt       DateTime?
   completedAt     DateTime?
   createdAt       DateTime  @default(now())
 
+  logs            JobLog[]
+
+  @@index([orgId])
   @@index([status])
   @@index([type])
   @@index([serverId])
   @@index([serviceId])
   @@index([createdAt])
+  @@map("jobs")
 }
 
 enum JobType {
@@ -149,34 +393,137 @@ enum JobStatus {
   CANCELLED
 }
 
+model JobLog {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  level     LogLevel @default(INFO)
+  message   String
+  metadata  Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([jobId])
+  @@index([jobId, createdAt])
+  @@map("job_logs")
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
+
 // =============================================================================
-// Configuration
+// Audit Log
 // =============================================================================
 
-model Setting {
-  key       String   @id
-  value     String   // JSON encoded value
+model AuditLog {
+  id         String      @id @default(cuid())
+
+  orgId      String?
+  org        Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+
+  // Who performed the action
+  userId     String?
+  userEmail  String?
+
+  // What action was performed
+  action     AuditAction
+  resource   String       // e.g., "server", "service", "provider"
+  resourceId String?
+
+  // Additional context
+  details    Json?
+  ipAddress  String?
+  userAgent  String?
+
+  // Result
+  success    Boolean @default(true)
+  error      String?
+
+  createdAt  DateTime @default(now())
+
+  @@index([orgId])
+  @@index([userId])
+  @@index([action])
+  @@index([resource, resourceId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+enum AuditAction {
+  // Auth
+  LOGIN
+  LOGOUT
+  LOGIN_FAILED
+  PASSWORD_CHANGED
+  MFA_ENROLLED
+  MFA_REMOVED
+
+  // Organizations
+  ORG_CREATED
+  ORG_UPDATED
+  ORG_DELETED
+  ORG_MEMBER_ADDED
+  ORG_MEMBER_REMOVED
+  ORG_MEMBER_ROLE_CHANGED
+
+  // Providers
+  PROVIDER_CREATED
+  PROVIDER_UPDATED
+  PROVIDER_DELETED
+  PROVIDER_TESTED
+
+  // Servers
+  SERVER_CREATED
+  SERVER_UPDATED
+  SERVER_DELETED
+  SERVER_ADOPTED
+  SERVER_HARDENED
+
+  // Services
+  SERVICE_DEPLOYED
+  SERVICE_DESTROYED
+  SERVICE_STARTED
+  SERVICE_STOPPED
+  SERVICE_RESTARTED
+  SERVICE_UPDATED
+
+  // Jobs
+  JOB_CREATED
+  JOB_CANCELLED
+
+  // Platform
+  SETUP_STARTED
+  SETUP_COMPLETED
+  SETUP_STEP_COMPLETED
+  CONFIG_UPDATED
+
+  // API Keys
+  API_KEY_CREATED
+  API_KEY_DELETED
+
+  // Users
+  USER_CREATED
+  USER_UPDATED
+  USER_DELETED
+}
+
+// =============================================================================
+// System Configuration
+// =============================================================================
+
+model SystemConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   // JSON-encoded value
   encrypted Boolean  @default(false)
+
+  createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
 
-// =============================================================================
-// Authentication
-// =============================================================================
-
-model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  role         UserRole @default(USER)
-
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  @@index([email])
-}
-
-enum UserRole {
-  ADMIN
-  USER
+  @@map("system_config")
 }

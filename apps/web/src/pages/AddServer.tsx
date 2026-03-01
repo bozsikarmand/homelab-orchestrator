@@ -1,205 +1,164 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
+import { useToast } from '../lib/toast';
+import { ArrowLeft } from 'lucide-react';
+import clsx from 'clsx';
 
 export default function AddServer() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const { currentOrg } = useAuth();
+  const toast = useToast();
   const queryClient = useQueryClient();
+  const orgId = currentOrg?.id;
 
-  const [formData, setFormData] = useState({
+  const [step, setStep] = useState(1);
+  const [serverId, setServerId] = useState<string | null>(null);
+  const [form, setForm] = useState({
     name: '',
     ipAddress: '',
     sshUser: 'root',
-    proxmoxEndpoint: '',
-    proxmoxToken: '',
+    providerId: '',
   });
 
-  const [step, setStep] = useState(1);
+  // Get providers for this org
+  const { data: providersData } = useQuery({
+    queryKey: ['providers', orgId],
+    queryFn: () => api.get<any[]>(`/providers/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const providers = providersData || [];
 
   const createMutation = useMutation({
-    mutationFn: (data: typeof formData) => api.post('/servers', data),
-    onSuccess: () => {
+    mutationFn: (data: typeof form & { orgId: string }) => api.post<{ server: any }>('/servers', data),
+    onSuccess: (res) => {
+      setServerId(res.server.id);
+      setStep(2);
       queryClient.invalidateQueries({ queryKey: ['servers'] });
     },
+    onError: (err) => toast.error(err.message),
   });
 
   const adoptMutation = useMutation({
-    mutationFn: (serverId: string) => api.post(`/servers/${serverId}/adopt`),
+    mutationFn: (id: string) => api.post(`/servers/${id}/adopt`),
+    onSuccess: () => {
+      toast.success('Server adoption started');
+      navigate('/servers');
+    },
+    onError: (err) => toast.error(err.message),
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleStep1 = (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (step === 1) {
-      // Create server
-      const result = await createMutation.mutateAsync(formData);
-      const serverId = (result as any).server.id;
-
-      // Auto-generate Proxmox endpoint
-      setFormData((prev) => ({
-        ...prev,
-        proxmoxEndpoint: `https://${prev.ipAddress}:8006`,
-      }));
-
-      setStep(2);
-    } else {
-      // Adopt server (connect to Proxmox)
-      const servers = await api.get<{ servers: any[] }>('/servers');
-      const server = servers.servers.find((s) => s.ipAddress === formData.ipAddress);
-
-      if (server) {
-        await api.put(`/servers/${server.id}`, {
-          proxmoxEndpoint: formData.proxmoxEndpoint,
-          proxmoxToken: formData.proxmoxToken,
-        });
-        await adoptMutation.mutateAsync(server.id);
-      }
-
-      navigate('/servers');
-    }
+    if (!orgId) return;
+    createMutation.mutate({ ...form, orgId });
   };
+
+  const handleStep2 = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (serverId) adoptMutation.mutate(serverId);
+  };
+
+  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-8 text-2xl font-bold text-gray-900">Add Server</h1>
+      <button onClick={() => navigate('/servers')} className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 mb-6">
+        <ArrowLeft className="w-4 h-4" />
+        {t('common.back')}
+      </button>
 
-      {/* Steps */}
+      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('servers.addServer')}</h1>
+
+      {/* Steps indicator */}
       <div className="mb-8 flex gap-4">
-        <div
-          className={`flex-1 rounded-lg p-4 ${step === 1 ? 'bg-blue-50 border-2 border-blue-500' : 'bg-gray-100'}`}
-        >
-          <div className="text-sm font-medium text-gray-500">Step 1</div>
-          <div className="font-medium text-gray-900">Server Details</div>
-        </div>
-        <div
-          className={`flex-1 rounded-lg p-4 ${step === 2 ? 'bg-blue-50 border-2 border-blue-500' : 'bg-gray-100'}`}
-        >
-          <div className="text-sm font-medium text-gray-500">Step 2</div>
-          <div className="font-medium text-gray-900">Proxmox Connection</div>
-        </div>
+        {[1, 2].map((s) => (
+          <div
+            key={s}
+            className={clsx(
+              'flex-1 rounded-lg p-4 border-2 transition-colors',
+              step === s
+                ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                : step > s
+                  ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
+                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900',
+            )}
+          >
+            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">Step {s}</div>
+            <div className="text-sm font-medium text-gray-900 dark:text-white">
+              {s === 1 ? 'Server Details' : 'Connect & Adopt'}
+            </div>
+          </div>
+        ))}
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-lg bg-white p-6 shadow">
-        {step === 1 && (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Server Name
-              </label>
-              <input
-                type="text"
-                value={formData.name}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, name: e.target.value }))
-                }
-                placeholder="my-homelab-server"
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                IP Address
-              </label>
-              <input
-                type="text"
-                value={formData.ipAddress}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, ipAddress: e.target.value }))
-                }
-                placeholder="192.168.1.100"
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                SSH User
-              </label>
-              <input
-                type="text"
-                value={formData.sshUser}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, sshUser: e.target.value }))
-                }
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                required
-              />
-            </div>
+      {step === 1 && (
+        <form onSubmit={handleStep1} className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.name')}</label>
+            <input type="text" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className={inputClass} placeholder="my-proxmox" required />
           </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Proxmox API Endpoint
-              </label>
-              <input
-                type="url"
-                value={formData.proxmoxEndpoint}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    proxmoxEndpoint: e.target.value,
-                  }))
-                }
-                placeholder="https://192.168.1.100:8006"
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Proxmox API Token
-              </label>
-              <input
-                type="password"
-                value={formData.proxmoxToken}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    proxmoxToken: e.target.value,
-                  }))
-                }
-                placeholder="user@pam!tokenid=xxxx-xxxx-xxxx"
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                required
-              />
-              <p className="mt-1 text-sm text-gray-500">
-                Create token in Proxmox: Datacenter → Permissions → API Tokens
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.ip')}</label>
+            <input type="text" value={form.ipAddress} onChange={(e) => setForm((f) => ({ ...f, ipAddress: e.target.value }))} className={inputClass} placeholder="192.168.1.100" required />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.sshUser')}</label>
+            <input type="text" value={form.sshUser} onChange={(e) => setForm((f) => ({ ...f, sshUser: e.target.value }))} className={inputClass} required />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.provider')}</label>
+            <select value={form.providerId} onChange={(e) => setForm((f) => ({ ...f, providerId: e.target.value }))} className={inputClass} required>
+              <option value="">-- Select provider --</option>
+              {providers.map((p: any) => (
+                <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
+              ))}
+            </select>
+            {providers.length === 0 && (
+              <p className="mt-1 text-sm text-yellow-600 dark:text-yellow-400">
+                No providers configured. Add one in Settings first.
               </p>
-            </div>
+            )}
           </div>
-        )}
 
-        <div className="mt-6 flex justify-end gap-3">
-          {step > 1 && (
+          <div className="pt-2 flex justify-end">
             <button
-              type="button"
-              onClick={() => setStep(step - 1)}
-              className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              type="submit"
+              disabled={createMutation.isPending || !form.providerId}
+              className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              Back
+              {createMutation.isPending ? t('common.loading') : t('common.next')}
             </button>
-          )}
-          <button
-            type="submit"
-            disabled={createMutation.isPending || adoptMutation.isPending}
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {createMutation.isPending || adoptMutation.isPending
-              ? 'Processing...'
-              : step === 1
-                ? 'Next'
-                : 'Connect'}
-          </button>
-        </div>
-      </form>
+          </div>
+        </form>
+      )}
+
+      {step === 2 && (
+        <form onSubmit={handleStep2} className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Server <strong className="text-gray-900 dark:text-white">{form.name}</strong> created.
+            Click below to test the connection and fetch server stats.
+          </p>
+
+          <div className="pt-2 flex justify-between">
+            <button type="button" onClick={() => setStep(1)} className="text-sm text-gray-500 hover:text-gray-700">
+              {t('common.back')}
+            </button>
+            <button
+              type="submit"
+              disabled={adoptMutation.isPending}
+              className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {adoptMutation.isPending ? t('common.loading') : t('servers.adopt')}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

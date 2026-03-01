@@ -1,89 +1,217 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
-import { Lock, Globe, Shield, Database } from 'lucide-react';
-
-const iconMap: Record<string, any> = {
-  lock: Lock,
-  globe: Globe,
-  shield: Shield,
-  database: Database,
-};
+import { useToast } from '../lib/toast';
+import { CardSkeleton } from '../components/Skeleton';
+import { Search, Database, X, Cpu, MemoryStick, HardDrive } from 'lucide-react';
 
 export default function Marketplace() {
-  const { data, isLoading } = useQuery({
+  const { t } = useTranslation();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
+  const toast = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const [search, setSearch] = useState('');
+  const [deploySlug, setDeploySlug] = useState<string | null>(null);
+  const [deployForm, setDeployForm] = useState<{ serverId: string; name: string; config: Record<string, any> }>({
+    serverId: '',
+    name: '',
+    config: {},
+  });
+
+  const { data: catalogData, isLoading } = useQuery({
     queryKey: ['catalog'],
     queryFn: () => api.get<{ catalog: any }>('/catalog'),
   });
 
-  if (isLoading) {
-    return <div className="text-gray-500">Loading...</div>;
-  }
+  const { data: serversData } = useQuery({
+    queryKey: ['servers', orgId],
+    queryFn: () => api.get<{ servers: any[] }>(`/servers/org/${orgId}`),
+    enabled: !!orgId,
+  });
 
-  const catalog = data?.catalog;
+  const deployMutation = useMutation({
+    mutationFn: (data: any) => api.post('/services', data),
+    onSuccess: (res: any) => {
+      toast.success('Deployment started');
+      queryClient.invalidateQueries({ queryKey: ['services'] });
+      setDeploySlug(null);
+      if (res.job?.id) navigate(`/jobs`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const catalog = catalogData?.catalog;
+  const services = catalog?.services || [];
+  const servers = (serversData?.servers || []).filter((s: any) => s.status === 'READY' || s.status === 'CONNECTED');
+
+  const filtered = services.filter((s: any) =>
+    !search || (s.displayName || s.name || '').toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const deployingService = services.find((s: any) => s.slug === deploySlug);
 
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Marketplace</h1>
-        <p className="text-gray-500">
-          Browse and deploy services to your servers
-        </p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('marketplace.title')}</h1>
+        <div className="mt-4 relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('marketplace.searchPlaceholder')}
+            className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+          />
+        </div>
       </div>
 
-      {!catalog?.services?.length ? (
-        <div className="rounded-lg bg-white p-8 text-center shadow">
-          <p className="text-gray-500">
-            No services available in the catalog yet.
-          </p>
-          <p className="mt-2 text-sm text-gray-400">
-            Add service definitions to packages/services/
-          </p>
+      {isLoading ? (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
+          <Database className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
+          <p className="mt-3 text-gray-500 dark:text-gray-400">{t('common.noResults')}</p>
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {catalog.services.map((service: any) => {
-            const Icon = iconMap[service.icon] || Database;
-
-            return (
-              <div
-                key={service.slug}
-                className="rounded-lg bg-white p-6 shadow hover:shadow-md"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="rounded-lg bg-blue-100 p-3">
-                    <Icon className="h-6 w-6 text-blue-600" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900">
-                      {service.displayName || service.name}
-                    </h3>
-                    <p className="mt-1 text-sm text-gray-500">
-                      {service.description}
-                    </p>
-                  </div>
+          {filtered.map((service: any) => (
+            <div
+              key={service.slug}
+              className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 flex flex-col"
+            >
+              <div className="flex items-start gap-4 mb-4">
+                <div className="rounded-lg bg-brand-100 dark:bg-brand-900/40 p-3 shrink-0">
+                  <Database className="h-6 w-6 text-brand-600 dark:text-brand-400" />
                 </div>
-
-                <div className="mt-4 flex items-center justify-between text-sm">
-                  <span className="text-gray-500">
-                    {service.resources?.recommendedMemoryMB
-                      ? `${Math.round(service.resources.recommendedMemoryMB / 1024)}GB RAM`
-                      : 'N/A'}
-                  </span>
-                  <span className="text-gray-500">v{service.version}</span>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-gray-900 dark:text-white">
+                    {service.displayName || service.name}
+                  </h3>
+                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
+                    {service.description}
+                  </p>
                 </div>
+              </div>
 
+              {service.resources && (
+                <div className="flex gap-3 text-xs text-gray-500 dark:text-gray-400 mb-4">
+                  <span className="flex items-center gap-1"><Cpu className="w-3 h-3" />{service.resources.minCores} cores</span>
+                  <span className="flex items-center gap-1"><MemoryStick className="w-3 h-3" />{Math.round((service.resources.minMemoryMB || 0) / 1024)}G</span>
+                  <span className="flex items-center gap-1"><HardDrive className="w-3 h-3" />{service.resources.minDiskGB}G</span>
+                </div>
+              )}
+
+              <div className="mt-auto flex items-center justify-between">
+                <span className="text-xs text-gray-400">v{service.version}</span>
                 <button
-                  className="mt-4 w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
                   onClick={() => {
-                    // TODO: Open deploy modal
-                    alert('Deploy modal coming soon!');
+                    setDeploySlug(service.slug);
+                    setDeployForm({ serverId: '', name: service.displayName || service.name, config: {} });
                   }}
+                  className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
                 >
-                  Deploy
+                  {t('marketplace.deploy')}
                 </button>
               </div>
-            );
-          })}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Deploy Modal */}
+      {deploySlug && deployingService && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 w-full max-w-md p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                {t('common.deploy')} {deployingService.displayName || deployingService.name}
+              </h2>
+              <button onClick={() => setDeploySlug(null)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                deployMutation.mutate({
+                  orgId,
+                  serverId: deployForm.serverId,
+                  catalogSlug: deploySlug,
+                  name: deployForm.name,
+                  config: deployForm.config,
+                });
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('common.name')}</label>
+                <input
+                  type="text"
+                  value={deployForm.name}
+                  onChange={(e) => setDeployForm((f) => ({ ...f, name: e.target.value }))}
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.selectServer')}</label>
+                <select
+                  value={deployForm.serverId}
+                  onChange={(e) => setDeployForm((f) => ({ ...f, serverId: e.target.value }))}
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                  required
+                >
+                  <option value="">--</option>
+                  {servers.map((s: any) => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.ipAddress})</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Dynamic config variables */}
+              {deployingService.variables?.map((v: any) => (
+                <div key={v.name}>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    {v.label}{v.required && <span className="text-red-500"> *</span>}
+                  </label>
+                  <input
+                    type={v.type === 'password' ? 'password' : v.type === 'number' ? 'number' : 'text'}
+                    value={deployForm.config[v.name] ?? v.default ?? ''}
+                    onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
+                    placeholder={v.description}
+                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    required={v.required}
+                  />
+                </div>
+              ))}
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setDeploySlug(null)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={deployMutation.isPending}
+                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {deployMutation.isPending ? t('marketplace.deploying') : t('common.deploy')}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

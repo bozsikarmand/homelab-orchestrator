@@ -1,45 +1,55 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma.js';
-import { authenticate, requireAdmin } from '../middleware/auth.js';
+import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
+import { getConfigService } from '../services/config.js';
+import { auditRequest } from '../services/audit.js';
 
-export const settingsRouter = Router();
+export const settingsRouter: Router = Router();
 
 settingsRouter.use(authenticate);
 
-// Get all settings
-settingsRouter.get('/', async (_req, res, next) => {
+// Get all settings (masked)
+settingsRouter.get('/', requirePlatformAdmin, async (_req, res, next) => {
   try {
-    const settings = await prisma.setting.findMany();
-
-    // Mask encrypted values
-    const masked = settings.map((s) => ({
-      key: s.key,
-      value: s.encrypted ? '********' : s.value,
-      encrypted: s.encrypted,
-      updatedAt: s.updatedAt,
-    }));
-
-    res.json({ settings: masked });
+    const configService = getConfigService();
+    const config = await configService.getAllConfig();
+    res.json({ settings: config });
   } catch (err) {
     next(err);
   }
 });
 
 // Update settings
-settingsRouter.put('/', requireAdmin, async (req, res, next) => {
+settingsRouter.put('/', requirePlatformAdmin, async (req, res, next) => {
   try {
     const updates = z.record(z.any()).parse(req.body);
+    const configService = getConfigService();
+
+    const sensitiveKeys = ['password', 'secret', 'token', 'key'];
 
     for (const [key, value] of Object.entries(updates)) {
-      await prisma.setting.upsert({
-        where: { key },
-        update: { value: JSON.stringify(value) },
-        create: { key, value: JSON.stringify(value) },
-      });
+      const isSensitive = sensitiveKeys.some((s) => key.toLowerCase().includes(s));
+      await configService.setConfig(key, value, isSensitive);
     }
 
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'system_config',
+      details: { keys: Object.keys(updates) },
+    });
+
     res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get setup status (public — needed before auth)
+settingsRouter.get('/setup/status', async (_req, res, next) => {
+  try {
+    const configService = getConfigService();
+    const status = await configService.getSetupStatus();
+    res.json(status);
   } catch (err) {
     next(err);
   }

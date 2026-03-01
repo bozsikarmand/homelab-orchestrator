@@ -1,0 +1,504 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../lib/auth';
+import { api } from '../lib/api';
+import { useToast } from '../lib/toast';
+import { ShieldCheck, Key, Trash2, Plus, Copy, Eye, EyeOff } from 'lucide-react';
+import clsx from 'clsx';
+
+export default function Security() {
+  const { t } = useTranslation();
+  const { user, currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
+  const isAdmin = currentOrg?.role === 'OWNER' || currentOrg?.role === 'ADMIN';
+
+  return (
+    <div className="max-w-3xl">
+      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('security.title')}</h1>
+
+      <div className="space-y-8">
+        <MfaSection userId={user?.id} />
+        {isAdmin && orgId && <ApiKeysSection orgId={orgId} />}
+        {isAdmin && orgId && <SsoSection orgId={orgId} />}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// MFA Section
+// ---------------------------------------------------------------------------
+
+function MfaSection({ userId }: { userId?: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [enrolling, setEnrolling] = useState(false);
+  const [enrollData, setEnrollData] = useState<{ methodId: string; secret: string; qrCode: string } | null>(null);
+  const [code, setCode] = useState('');
+
+  const { data } = useQuery({
+    queryKey: ['mfa-methods'],
+    queryFn: () => api.get<{ methods: any[] }>('/mfa'),
+    enabled: !!userId,
+  });
+
+  const enrollMutation = useMutation({
+    mutationFn: () => api.post<any>('/mfa/totp/enroll', { name: 'Authenticator' }),
+    onSuccess: (res) => {
+      setEnrollData(res);
+      setEnrolling(true);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (data: { methodId: string; code: string }) =>
+      api.post('/mfa/totp/verify', data),
+    onSuccess: () => {
+      toast.success(t('security.mfaEnabled'));
+      setEnrolling(false);
+      setEnrollData(null);
+      setCode('');
+      queryClient.invalidateQueries({ queryKey: ['mfa-methods'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (methodId: string) => api.delete(`/mfa/${methodId}`),
+    onSuccess: () => {
+      toast.success(t('security.mfaRemoved'));
+      queryClient.invalidateQueries({ queryKey: ['mfa-methods'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const methods = data?.methods || [];
+  const verifiedMethods = methods.filter((m: any) => m.verified);
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center gap-2 mb-4">
+        <ShieldCheck className="w-5 h-5 text-brand-600" />
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.mfa')}</h2>
+      </div>
+
+      {enrolling && enrollData ? (
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('security.mfaScanQR')}</p>
+
+          <div className="flex justify-center">
+            <img src={enrollData.qrCode} alt="QR Code" className="w-48 h-48 rounded-lg" />
+          </div>
+
+          <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('security.mfaManualKey')}</p>
+            <code className="text-sm font-mono text-gray-900 dark:text-white break-all">{enrollData.secret}</code>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('security.mfaEnterCode')}
+            </label>
+            <input
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white text-center text-xl tracking-[0.3em] font-mono"
+              placeholder="000000"
+              maxLength={6}
+              autoFocus
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              onClick={() => { setEnrolling(false); setEnrollData(null); setCode(''); }}
+              className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              onClick={() => verifyMutation.mutate({ methodId: enrollData.methodId, code })}
+              disabled={code.length !== 6 || verifyMutation.isPending}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {verifyMutation.isPending ? t('common.loading') : t('auth.verify')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {verifiedMethods.length > 0 ? (
+            <>
+              {verifiedMethods.map((method: any) => (
+                <div key={method.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">{method.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      TOTP — {t('security.mfaAdded')} {new Date(method.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => removeMutation.mutate(method.id)}
+                    disabled={removeMutation.isPending}
+                    className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              <p className="text-xs text-green-600 dark:text-green-400">{t('security.mfaActive')}</p>
+            </>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t('security.mfaNotEnabled')}</p>
+          )}
+
+          <button
+            onClick={() => enrollMutation.mutate()}
+            disabled={enrollMutation.isPending}
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            <Plus className="w-4 h-4" />
+            {enrollMutation.isPending ? t('common.loading') : t('security.mfaSetup')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// API Keys Section
+// ---------------------------------------------------------------------------
+
+function ApiKeysSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const [newKeyName, setNewKeyName] = useState('');
+  const [newKeyScopes, setNewKeyScopes] = useState<string[]>(['servers:read', 'services:read']);
+  const [newKeyExpiry, setNewKeyExpiry] = useState('90');
+  const [createdKey, setCreatedKey] = useState<string | null>(null);
+  const [showKey, setShowKey] = useState(false);
+
+  const { data } = useQuery({
+    queryKey: ['api-keys', orgId],
+    queryFn: () => api.get<{ apiKeys: any[] }>('/api-keys'),
+  });
+
+  const { data: scopesData } = useQuery({
+    queryKey: ['api-key-scopes'],
+    queryFn: () => api.get<{ scopes: string[] }>('/api-keys/scopes'),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => api.post<any>('/api-keys', data),
+    onSuccess: (res) => {
+      setCreatedKey(res.key);
+      setCreating(false);
+      setNewKeyName('');
+      queryClient.invalidateQueries({ queryKey: ['api-keys'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (keyId: string) => api.delete(`/api-keys/${keyId}`),
+    onSuccess: () => {
+      toast.success(t('security.apiKeyDeleted'));
+      queryClient.invalidateQueries({ queryKey: ['api-keys'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const apiKeys = data?.apiKeys || [];
+  const availableScopes = scopesData?.scopes || [];
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <Key className="w-5 h-5 text-brand-600" />
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.apiKeys')}</h2>
+        </div>
+        <button
+          onClick={() => setCreating(true)}
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+        >
+          <Plus className="w-4 h-4" />
+          {t('security.createApiKey')}
+        </button>
+      </div>
+
+      {/* Created key warning */}
+      {createdKey && (
+        <div className="mb-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 p-4 border border-yellow-200 dark:border-yellow-800">
+          <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200 mb-2">
+            {t('security.apiKeyCopyWarning')}
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 text-xs font-mono bg-white dark:bg-gray-800 rounded px-2 py-1 text-gray-900 dark:text-white overflow-hidden">
+              {showKey ? createdKey : '••••••••••••••••••••••••'}
+            </code>
+            <button onClick={() => setShowKey(!showKey)} className="p-1 text-gray-500 hover:text-gray-700">
+              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => { navigator.clipboard.writeText(createdKey); toast.success('Copied!'); }}
+              className="p-1 text-gray-500 hover:text-gray-700"
+            >
+              <Copy className="w-4 h-4" />
+            </button>
+          </div>
+          <button
+            onClick={() => { setCreatedKey(null); setShowKey(false); }}
+            className="mt-2 text-xs text-yellow-700 dark:text-yellow-300 hover:underline"
+          >
+            {t('common.dismiss')}
+          </button>
+        </div>
+      )}
+
+      {/* Create form */}
+      {creating && (
+        <div className="mb-4 rounded-lg bg-gray-50 dark:bg-gray-800 p-4 space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('common.name')}
+            </label>
+            <input
+              type="text"
+              value={newKeyName}
+              onChange={(e) => setNewKeyName(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              placeholder="CI/CD Pipeline"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('security.scopes')}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {availableScopes.map((scope: string) => (
+                <button
+                  key={scope}
+                  type="button"
+                  onClick={() => {
+                    setNewKeyScopes((s) =>
+                      s.includes(scope) ? s.filter((x) => x !== scope) : [...s, scope],
+                    );
+                  }}
+                  className={clsx(
+                    'px-2 py-1 rounded text-xs font-medium border transition-colors',
+                    newKeyScopes.includes(scope)
+                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
+                      : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400',
+                  )}
+                >
+                  {scope}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('security.expiresIn')}
+            </label>
+            <select
+              value={newKeyExpiry}
+              onChange={(e) => setNewKeyExpiry(e.target.value)}
+              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            >
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+              <option value="180">180 days</option>
+              <option value="365">1 year</option>
+              <option value="">No expiry</option>
+            </select>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              onClick={() => setCreating(false)}
+              className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              onClick={() =>
+                createMutation.mutate({
+                  name: newKeyName,
+                  scopes: newKeyScopes,
+                  expiresInDays: newKeyExpiry ? parseInt(newKeyExpiry) : undefined,
+                })
+              }
+              disabled={!newKeyName || newKeyScopes.length === 0 || createMutation.isPending}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {createMutation.isPending ? t('common.loading') : t('security.createApiKey')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Key list */}
+      {apiKeys.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t('security.noApiKeys')}</p>
+      ) : (
+        <div className="space-y-2">
+          {apiKeys.map((key: any) => (
+            <div key={key.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{key.name}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <code>{key.keyPrefix}...</code>
+                  {' — '}
+                  {key.scopes.join(', ')}
+                  {key.lastUsedAt && ` — Last used: ${new Date(key.lastUsedAt).toLocaleDateString()}`}
+                </p>
+              </div>
+              <button
+                onClick={() => deleteMutation.mutate(key.id)}
+                disabled={deleteMutation.isPending}
+                className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SSO Section
+// ---------------------------------------------------------------------------
+
+function SsoSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    issuerUrl: '',
+    clientId: '',
+    clientSecret: '',
+    label: '',
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (data: any) => api.put('/sso/config', { ...data, orgId }),
+    onSuccess: () => {
+      toast.success(t('security.ssoSaved'));
+      setEditing(false);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: () => api.delete(`/sso/config/${orgId}`),
+    onSuccess: () => {
+      toast.success(t('security.ssoRemoved'));
+      setForm({ issuerUrl: '', clientId: '', clientSecret: '', label: '' });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white';
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('security.sso')}</h2>
+
+      {editing ? (
+        <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Issuer URL
+            </label>
+            <input
+              type="url"
+              value={form.issuerUrl}
+              onChange={(e) => setForm((f) => ({ ...f, issuerUrl: e.target.value }))}
+              className={inputClass}
+              placeholder="https://auth.example.com/realms/myorg"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Client ID
+            </label>
+            <input
+              type="text"
+              value={form.clientId}
+              onChange={(e) => setForm((f) => ({ ...f, clientId: e.target.value }))}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Client Secret
+            </label>
+            <input
+              type="password"
+              value={form.clientSecret}
+              onChange={(e) => setForm((f) => ({ ...f, clientSecret: e.target.value }))}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Button Label
+            </label>
+            <input
+              type="text"
+              value={form.label}
+              onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
+              className={inputClass}
+              placeholder="Sign in with Corporate SSO"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">
+              {t('common.cancel')}
+            </button>
+            <button
+              onClick={() => saveMutation.mutate(form)}
+              disabled={!form.issuerUrl || !form.clientId || !form.clientSecret || saveMutation.isPending}
+              className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {saveMutation.isPending ? t('common.loading') : t('common.save')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t('security.ssoDescription')}</p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setEditing(true)}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            >
+              {t('security.ssoSetup')}
+            </button>
+            <button
+              onClick={() => removeMutation.mutate()}
+              disabled={removeMutation.isPending}
+              className="rounded-lg border border-red-300 dark:border-red-800 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+            >
+              {t('security.ssoRemoveConfig')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

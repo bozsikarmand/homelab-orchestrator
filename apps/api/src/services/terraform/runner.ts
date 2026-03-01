@@ -1,0 +1,255 @@
+import { spawn, ChildProcess } from 'child_process';
+import { EventEmitter } from 'events';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+
+export interface TerraformResult {
+  success: boolean;
+  exitCode: number;
+  output: string;
+  error?: string;
+}
+
+export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
+
+export interface LogEntry {
+  timestamp: Date;
+  level: LogLevel;
+  message: string;
+}
+
+const WORKSPACE_BASE = process.env.TF_WORKSPACE_DIR || '/tmp/homelab-terraform';
+const SERVICES_DIR = path.join(
+  path.dirname(new URL(import.meta.url).pathname),
+  '../../../../../packages/services',
+);
+
+/**
+ * Terraform/OpenTofu runner with streaming output.
+ * Each instance manages a single workspace.
+ *
+ * Events:
+ *  - 'log' (LogEntry) — each line of output
+ *  - 'complete' (TerraformResult) — when a command finishes
+ */
+export class TerraformRunner extends EventEmitter {
+  private process: ChildProcess | null = null;
+  private output: string[] = [];
+  private isRunning = false;
+
+  private env: Record<string, string>;
+
+  constructor(extraEnv: Record<string, string> = {}) {
+    super();
+    this.env = extraEnv;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Executable detection
+  // ---------------------------------------------------------------------------
+
+  static async getExecutable(): Promise<string> {
+    const { exec } = await import('child_process');
+    const { promisify } = await import('util');
+    const execAsync = promisify(exec);
+
+    try {
+      await execAsync('tofu --version');
+      return 'tofu';
+    } catch {
+      try {
+        await execAsync('terraform --version');
+        return 'terraform';
+      } catch {
+        throw new Error('Neither tofu nor terraform found in PATH');
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Workspace management
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Create an org-scoped workspace for a service deployment.
+   * Copies .tf files from the service's terraform directory in the catalog.
+   */
+  async prepareWorkspace(orgId: string, serviceId: string, catalogSlug: string): Promise<string> {
+    const workspacePath = path.join(WORKSPACE_BASE, orgId, serviceId);
+    await fs.mkdir(workspacePath, { recursive: true });
+
+    // Copy terraform files from service definition
+    const tfSourceDir = path.join(SERVICES_DIR, catalogSlug, 'terraform');
+
+    try {
+      const files = await fs.readdir(tfSourceDir);
+      for (const file of files) {
+        if (file.endsWith('.tf') || file.endsWith('.tf.json') || file.endsWith('.hcl')) {
+          await fs.copyFile(
+            path.join(tfSourceDir, file),
+            path.join(workspacePath, file),
+          );
+        }
+      }
+    } catch (err) {
+      throw new Error(`Terraform source not found for service "${catalogSlug}": ${tfSourceDir}`);
+    }
+
+    return workspacePath;
+  }
+
+  /**
+   * Write terraform.tfvars to the workspace.
+   */
+  async writeTfvars(workspacePath: string, vars: Record<string, unknown>): Promise<void> {
+    const lines: string[] = [];
+
+    for (const [key, value] of Object.entries(vars)) {
+      if (typeof value === 'string') {
+        lines.push(`${key} = "${value.replace(/"/g, '\\"')}"`);
+      } else if (typeof value === 'number' || typeof value === 'boolean') {
+        lines.push(`${key} = ${value}`);
+      } else if (value != null) {
+        lines.push(`${key} = ${JSON.stringify(value)}`);
+      }
+    }
+
+    await fs.writeFile(path.join(workspacePath, 'terraform.tfvars'), lines.join('\n'));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Core Terraform commands
+  // ---------------------------------------------------------------------------
+
+  async init(workspacePath: string): Promise<TerraformResult> {
+    return this.run(['init', '-no-color'], workspacePath);
+  }
+
+  async plan(workspacePath: string): Promise<TerraformResult> {
+    return this.run(['plan', '-no-color', '-input=false'], workspacePath);
+  }
+
+  async apply(workspacePath: string): Promise<TerraformResult> {
+    return this.run(['apply', '-no-color', '-input=false', '-auto-approve'], workspacePath);
+  }
+
+  async destroy(workspacePath: string): Promise<TerraformResult> {
+    return this.run(['destroy', '-no-color', '-input=false', '-auto-approve'], workspacePath);
+  }
+
+  async getOutput(workspacePath: string): Promise<Record<string, unknown>> {
+    const result = await this.run(['output', '-json'], workspacePath);
+    if (result.success) {
+      try {
+        return JSON.parse(result.output) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  }
+
+  // ---------------------------------------------------------------------------
+  // Control
+  // ---------------------------------------------------------------------------
+
+  cancel(): void {
+    if (this.process) {
+      this.process.kill('SIGTERM');
+      this.emit('log', { timestamp: new Date(), level: 'WARN', message: 'Operation cancelled' } satisfies LogEntry);
+    }
+  }
+
+  get running(): boolean {
+    return this.isRunning;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Internal runner
+  // ---------------------------------------------------------------------------
+
+  private async run(args: string[], workspacePath: string): Promise<TerraformResult> {
+    if (this.isRunning) {
+      throw new Error('Another terraform operation is already running');
+    }
+
+    const executable = await TerraformRunner.getExecutable();
+    this.isRunning = true;
+    this.output = [];
+
+    return new Promise((resolve) => {
+      this.emit('log', {
+        timestamp: new Date(),
+        level: 'INFO',
+        message: `Running: ${executable} ${args.join(' ')}`,
+      } satisfies LogEntry);
+
+      this.process = spawn(executable, args, {
+        cwd: workspacePath,
+        env: { ...process.env, ...this.env },
+      });
+
+      this.process.stdout?.on('data', (data: Buffer) => {
+        const text = data.toString();
+        this.output.push(text);
+        this.parseAndEmitLogs(text);
+      });
+
+      this.process.stderr?.on('data', (data: Buffer) => {
+        const text = data.toString();
+        this.output.push(text);
+        this.emit('log', { timestamp: new Date(), level: 'ERROR', message: text } satisfies LogEntry);
+      });
+
+      this.process.on('close', (code) => {
+        this.isRunning = false;
+        this.process = null;
+
+        const result: TerraformResult = {
+          success: code === 0,
+          exitCode: code ?? 1,
+          output: this.output.join(''),
+        };
+        if (code !== 0) result.error = `Process exited with code ${code}`;
+
+        this.emit('complete', result);
+        resolve(result);
+      });
+
+      this.process.on('error', (err) => {
+        this.isRunning = false;
+        this.process = null;
+
+        const result: TerraformResult = {
+          success: false,
+          exitCode: 1,
+          output: this.output.join(''),
+          error: err.message,
+        };
+
+        this.emit('complete', result);
+        resolve(result);
+      });
+    });
+  }
+
+  private parseAndEmitLogs(text: string): void {
+    const lines = text.split('\n').filter((l) => l.trim());
+
+    for (const line of lines) {
+      let level: LogLevel = 'INFO';
+
+      if (line.includes('Error:') || line.includes('error:')) {
+        level = 'ERROR';
+      } else if (line.includes('Warning:') || line.includes('warning:')) {
+        level = 'WARN';
+      } else if (line.includes('Plan:') || line.includes('Apply complete')) {
+        level = 'INFO';
+      } else if (line.startsWith('  ') || line.includes('->')) {
+        level = 'DEBUG';
+      }
+
+      this.emit('log', { timestamp: new Date(), level, message: line } satisfies LogEntry);
+    }
+  }
+}

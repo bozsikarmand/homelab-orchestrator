@@ -1,32 +1,83 @@
 import { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
+import { createProvider } from '../../providers/registry.js';
+import { JobLogger } from '../log.js';
 
 export async function handleAdoptServer(job: Job): Promise<void> {
-  const { serverId } = job.data;
+  const { jobId, serverId } = job.data;
+  const logger = new JobLogger(jobId);
 
   const server = await prisma.server.findUnique({
     where: { id: serverId },
+    include: { provider: true },
   });
 
-  if (!server) {
-    throw new Error('Server not found');
-  }
+  if (!server) throw new Error('Server not found');
 
-  // TODO: Implement Proxmox connection test
-  // 1. Test SSH connection
-  // 2. Verify Proxmox API access
-  // 3. Get server stats (CPU, memory, disk)
+  await logger.info(`Adopting server: ${server.name} (${server.ipAddress})`);
+  await logger.progress(10);
 
-  // For now, just mark as connected
   await prisma.server.update({
     where: { id: serverId },
-    data: {
-      status: 'CONNECTED',
-      // Mock stats
-      cpuCores: 8,
-      memoryMB: 32768,
-      diskGB: 500,
-      lastSyncAt: new Date(),
-    },
+    data: { status: 'CONNECTING' },
   });
+
+  // Test provider connection
+  await logger.info(`Testing ${server.provider.type} provider connection...`);
+  await logger.progress(30);
+
+  const infra = createProvider(
+    server.provider.type,
+    server.provider.credentials as Record<string, unknown>,
+  );
+
+  const connResult = await infra.testConnection();
+  if (!connResult.success) {
+    await prisma.server.update({
+      where: { id: serverId },
+      data: { status: 'ERROR' },
+    });
+    throw new Error(`Provider connection failed: ${connResult.message}`);
+  }
+
+  await logger.info(`Provider connected: ${connResult.message}`);
+  await logger.progress(50);
+
+  // Get node stats
+  try {
+    const nodes = await infra.listNodes();
+    await logger.info(`Found ${nodes.length} node(s) in cluster`);
+
+    const node = nodes.find((n) => n.name === server.name) ?? nodes[0];
+    if (node) {
+      await logger.info(`Fetching stats for node: ${node.name}`);
+      const stats = await infra.getNodeStats(node.id);
+
+      await prisma.server.update({
+        where: { id: serverId },
+        data: {
+          cpuCores: stats.maxCpu,
+          memoryMB: Math.round(stats.maxMem / 1024 / 1024),
+          diskGB: Math.round(stats.maxDisk / 1024 / 1024 / 1024),
+          cpuUsage: stats.cpu,
+          memoryUsage: stats.maxMem > 0 ? stats.mem / stats.maxMem : 0,
+          diskUsage: stats.maxDisk > 0 ? stats.disk / stats.maxDisk : 0,
+          lastSyncAt: new Date(),
+        },
+      });
+      await logger.progress(80);
+    }
+  } catch (err) {
+    await logger.warn(`Could not fetch node stats: ${err instanceof Error ? err.message : 'Unknown error'}`);
+  }
+
+  infra.disconnect();
+
+  await prisma.server.update({
+    where: { id: serverId },
+    data: { status: 'CONNECTED' },
+  });
+
+  await logger.info('Server adopted successfully');
+  await logger.progress(100);
 }

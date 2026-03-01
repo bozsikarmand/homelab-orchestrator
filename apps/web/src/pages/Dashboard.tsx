@@ -1,198 +1,197 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
-import { Server, Box, Activity, Plus } from 'lucide-react';
+import { StatusBadge } from '../components/StatusBadge';
+import { CardSkeleton } from '../components/Skeleton';
+import { Server, Box, Activity, Plus, ArrowRight } from 'lucide-react';
+import { formatDistanceToNow } from '../lib/utils';
 
 export default function Dashboard() {
-  const { data: serversData } = useQuery({
-    queryKey: ['servers'],
-    queryFn: () => api.get<{ servers: any[] }>('/servers'),
+  const { t } = useTranslation();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
+
+  const { data: serversData, isLoading: serversLoading } = useQuery({
+    queryKey: ['servers', orgId],
+    queryFn: () => api.get<{ servers: any[] }>(`/servers/org/${orgId}`),
+    enabled: !!orgId,
   });
 
-  const { data: servicesData } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => api.get<{ services: any[] }>('/services'),
+  const { data: servicesData, isLoading: servicesLoading } = useQuery({
+    queryKey: ['services', orgId],
+    queryFn: () => api.get<{ services: any[] }>(`/services/org/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const { data: jobsData } = useQuery({
+    queryKey: ['jobs-recent'],
+    queryFn: () => api.get<{ jobs: any[] }>('/jobs?limit=5'),
+    refetchInterval: 5000,
   });
 
   const servers = serversData?.servers || [];
   const services = servicesData?.services || [];
+  const jobs = jobsData?.jobs || [];
 
-  const runningServices = services.filter((s) => s.status === 'RUNNING').length;
-  const readyServers = servers.filter((s) => s.status === 'READY').length;
+  const readyServers = servers.filter((s: any) => s.status === 'READY' || s.status === 'CONNECTED').length;
+  const runningServices = services.filter((s: any) => s.status === 'RUNNING').length;
+
+  if (serversLoading || servicesLoading) {
+    return (
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-8">{t('dashboard.title')}</h1>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 mb-8">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-        <Link
-          to="/servers/add"
-          className="flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          Add Server
-        </Link>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('dashboard.title')}</h1>
+        <div className="flex gap-3">
+          <Link
+            to="/servers/add"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            {t('dashboard.addServer')}
+          </Link>
+        </div>
       </div>
 
       {/* Stats */}
       <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
-        <div className="rounded-lg bg-white p-6 shadow">
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
-            <div className="rounded-full bg-blue-100 p-3">
-              <Server className="h-6 w-6 text-blue-600" />
+            <div className="rounded-lg bg-blue-100 dark:bg-blue-900/40 p-3">
+              <Server className="h-6 w-6 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <div className="text-2xl font-bold text-gray-900">
+              <div className="text-2xl font-bold text-gray-900 dark:text-white">
                 {readyServers}/{servers.length}
               </div>
-              <div className="text-sm text-gray-500">Servers Ready</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400">
+                {t('dashboard.servers')} {t('dashboard.serversReady')}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="rounded-lg bg-white p-6 shadow">
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
-            <div className="rounded-full bg-green-100 p-3">
-              <Box className="h-6 w-6 text-green-600" />
+            <div className="rounded-lg bg-green-100 dark:bg-green-900/40 p-3">
+              <Box className="h-6 w-6 text-green-600 dark:text-green-400" />
             </div>
             <div>
-              <div className="text-2xl font-bold text-gray-900">
+              <div className="text-2xl font-bold text-gray-900 dark:text-white">
                 {runningServices}/{services.length}
               </div>
-              <div className="text-sm text-gray-500">Services Running</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400">
+                {t('dashboard.services')} {t('dashboard.servicesRunning')}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="rounded-lg bg-white p-6 shadow">
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
-            <div className="rounded-full bg-purple-100 p-3">
-              <Activity className="h-6 w-6 text-purple-600" />
+            <div className="rounded-lg bg-purple-100 dark:bg-purple-900/40 p-3">
+              <Activity className="h-6 w-6 text-purple-600 dark:text-purple-400" />
             </div>
             <div>
-              <div className="text-2xl font-bold text-gray-900">
-                {servers.reduce((acc, s) => acc + (s.cpuUsage || 0), 0).toFixed(0)}%
+              <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                {servers.length > 0
+                  ? (servers.reduce((acc: number, s: any) => acc + ((s.cpuUsage || 0) * 100), 0) / servers.length).toFixed(0)
+                  : 0}%
               </div>
-              <div className="text-sm text-gray-500">Avg CPU Usage</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400">
+                Avg CPU
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Servers */}
-      <div className="mb-8">
-        <h2 className="mb-4 text-lg font-semibold text-gray-900">Servers</h2>
-        {servers.length === 0 ? (
-          <div className="rounded-lg bg-white p-8 text-center shadow">
-            <Server className="mx-auto h-12 w-12 text-gray-400" />
-            <p className="mt-2 text-gray-500">No servers added yet</p>
-            <Link
-              to="/servers/add"
-              className="mt-4 inline-block text-blue-600 hover:underline"
-            >
-              Add your first server
+      <div className="grid gap-8 lg:grid-cols-2">
+        {/* Servers */}
+        <div>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.servers')}</h2>
+            <Link to="/servers" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
+              View all <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {servers.map((server) => (
-              <Link
-                key={server.id}
-                to={`/servers/${server.id}`}
-                className="rounded-lg bg-white p-4 shadow hover:shadow-md"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="font-medium text-gray-900">{server.name}</h3>
-                  <span
-                    className={`rounded-full px-2 py-1 text-xs font-medium ${
-                      server.status === 'READY'
-                        ? 'bg-green-100 text-green-700'
-                        : server.status === 'ERROR'
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-yellow-100 text-yellow-700'
-                    }`}
-                  >
-                    {server.status}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-gray-500">{server.ipAddress}</p>
-                <div className="mt-2 text-xs text-gray-400">
-                  {server._count?.services || 0} services
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
+          {servers.length === 0 ? (
+            <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
+              <Server className="mx-auto h-10 w-10 text-gray-400 dark:text-gray-600" />
+              <p className="mt-2 text-gray-500 dark:text-gray-400">{t('servers.noServers')}</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {servers.slice(0, 5).map((server: any) => (
+                <Link
+                  key={server.id}
+                  to={`/servers/${server.id}`}
+                  className="block rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-medium text-gray-900 dark:text-white">{server.name}</h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">{server.ipAddress}</p>
+                    </div>
+                    <StatusBadge status={server.status} />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
 
-      {/* Services */}
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-gray-900">Services</h2>
-        {services.length === 0 ? (
-          <div className="rounded-lg bg-white p-8 text-center shadow">
-            <Box className="mx-auto h-12 w-12 text-gray-400" />
-            <p className="mt-2 text-gray-500">No services deployed yet</p>
-            <Link
-              to="/marketplace"
-              className="mt-4 inline-block text-blue-600 hover:underline"
-            >
-              Browse marketplace
+        {/* Recent Jobs */}
+        <div>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.recentJobs')}</h2>
+            <Link to="/jobs" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
+              View all <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-        ) : (
-          <div className="rounded-lg bg-white shadow">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    Service
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    Server
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    IP
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 bg-white">
-                {services.map((service) => (
-                  <tr key={service.id}>
-                    <td className="whitespace-nowrap px-6 py-4">
-                      <div className="font-medium text-gray-900">
-                        {service.name}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {service.catalogSlug}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
-                      {service.server?.name}
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-4">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-medium ${
-                          service.status === 'RUNNING'
-                            ? 'bg-green-100 text-green-700'
-                            : service.status === 'ERROR'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-yellow-100 text-yellow-700'
-                        }`}
-                      >
-                        {service.status}
+          {jobs.length === 0 ? (
+            <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
+              <p className="text-gray-500 dark:text-gray-400">{t('jobs.noJobs')}</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {jobs.map((job: any) => (
+                <div
+                  key={job.id}
+                  className="rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-sm font-medium text-gray-900 dark:text-white">
+                        {job.type.replace(/_/g, ' ')}
                       </span>
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
-                      {service.ipAddress || '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {job.service?.name || job.server?.name || '-'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusBadge status={job.status} />
+                      <span className="text-xs text-gray-400">{formatDistanceToNow(new Date(job.createdAt))}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

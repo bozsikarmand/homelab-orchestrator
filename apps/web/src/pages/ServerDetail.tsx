@@ -1,9 +1,17 @@
-import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useParams, Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
+import { useToast } from '../lib/toast';
+import { StatusBadge } from '../components/StatusBadge';
+import { CardSkeleton } from '../components/Skeleton';
+import { ArrowLeft, Play, Shield } from 'lucide-react';
 
 export default function ServerDetail() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ['server', id],
@@ -11,110 +19,137 @@ export default function ServerDetail() {
     enabled: !!id,
   });
 
+  const adoptMutation = useMutation({
+    mutationFn: () => api.post(`/servers/${id}/adopt`),
+    onSuccess: () => {
+      toast.success('Server adoption started');
+      queryClient.invalidateQueries({ queryKey: ['server', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const hardenMutation = useMutation({
+    mutationFn: () => api.post(`/servers/${id}/harden`),
+    onSuccess: () => {
+      toast.success('Server hardening started');
+      queryClient.invalidateQueries({ queryKey: ['server', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   if (isLoading) {
-    return <div className="text-gray-500">Loading...</div>;
+    return (
+      <div className="space-y-6">
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+    );
   }
 
   const server = data?.server;
-
   if (!server) {
-    return <div className="text-gray-500">Server not found</div>;
+    return <p className="text-gray-500 dark:text-gray-400">Server not found</p>;
   }
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">{server.name}</h1>
-        <p className="text-gray-500">{server.ipAddress}</p>
+      <Link to="/servers" className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-6">
+        <ArrowLeft className="w-4 h-4" />
+        {t('common.back')}
+      </Link>
+
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{server.name}</h1>
+          <p className="text-gray-500 dark:text-gray-400">{server.ipAddress}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {server.status === 'PENDING' && (
+            <button
+              onClick={() => adoptMutation.mutate()}
+              disabled={adoptMutation.isPending}
+              className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              <Play className="w-4 h-4" />
+              {t('servers.adopt')}
+            </button>
+          )}
+          {server.status === 'CONNECTED' && !server.hardened && (
+            <button
+              onClick={() => hardenMutation.mutate()}
+              disabled={hardenMutation.isPending}
+              className="flex items-center gap-2 rounded-lg bg-yellow-600 px-4 py-2 text-sm font-medium text-white hover:bg-yellow-700 disabled:opacity-50"
+            >
+              <Shield className="w-4 h-4" />
+              {t('servers.harden')}
+            </button>
+          )}
+          <StatusBadge status={server.status} />
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Server Info */}
-        <div className="rounded-lg bg-white p-6 shadow">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900">
-            Server Info
-          </h2>
-          <dl className="space-y-2">
-            <div className="flex justify-between">
-              <dt className="text-gray-500">Status</dt>
-              <dd>
-                <span
-                  className={`rounded-full px-2 py-1 text-xs font-medium ${
-                    server.status === 'READY'
-                      ? 'bg-green-100 text-green-700'
-                      : server.status === 'ERROR'
-                        ? 'bg-red-100 text-red-700'
-                        : 'bg-yellow-100 text-yellow-700'
-                  }`}
-                >
-                  {server.status}
-                </span>
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-gray-500">SSH User</dt>
-              <dd className="text-gray-900">{server.sshUser}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-gray-500">Hardened</dt>
-              <dd className="text-gray-900">{server.hardened ? 'Yes' : 'No'}</dd>
-            </div>
-            {server.cpuCores && (
-              <>
-                <div className="flex justify-between">
-                  <dt className="text-gray-500">CPU Cores</dt>
-                  <dd className="text-gray-900">{server.cpuCores}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-gray-500">Memory</dt>
-                  <dd className="text-gray-900">
-                    {Math.round(server.memoryMB / 1024)}GB
-                  </dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-gray-500">Disk</dt>
-                  <dd className="text-gray-900">{server.diskGB}GB</dd>
-                </div>
-              </>
-            )}
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">Server Info</h2>
+          <dl className="space-y-3">
+            {[
+              ['SSH User', server.sshUser],
+              ['Hardened', server.hardened ? 'Yes' : 'No'],
+              ...(server.cpuCores ? [
+                [t('servers.cores'), server.cpuCores],
+                [t('servers.memory'), `${Math.round((server.memoryMB || 0) / 1024)} GB`],
+                [t('servers.disk'), `${server.diskGB} GB`],
+              ] : []),
+            ].map(([label, value]) => (
+              <div key={String(label)} className="flex justify-between">
+                <dt className="text-sm text-gray-500 dark:text-gray-400">{label}</dt>
+                <dd className="text-sm font-medium text-gray-900 dark:text-white">{value}</dd>
+              </div>
+            ))}
           </dl>
         </div>
 
         {/* Services */}
-        <div className="rounded-lg bg-white p-6 shadow">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900">Services</h2>
-          {server.services?.length === 0 ? (
-            <p className="text-gray-500">No services deployed</p>
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('servers.services')}</h2>
+          {!server.services?.length ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noServices')}</p>
           ) : (
             <ul className="space-y-2">
-              {server.services?.map((service: any) => (
-                <li
-                  key={service.id}
-                  className="flex items-center justify-between rounded-md bg-gray-50 p-3"
-                >
-                  <div>
-                    <div className="font-medium text-gray-900">
-                      {service.name}
-                    </div>
-                    <div className="text-sm text-gray-500">
-                      {service.ipAddress}
-                    </div>
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-1 text-xs font-medium ${
-                      service.status === 'RUNNING'
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-yellow-100 text-yellow-700'
-                    }`}
+              {server.services.map((svc: any) => (
+                <li key={svc.id}>
+                  <Link
+                    to={`/services/${svc.id}`}
+                    className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-gray-800 p-3 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
-                    {service.status}
-                  </span>
+                    <div>
+                      <div className="text-sm font-medium text-gray-900 dark:text-white">{svc.name}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">{svc.ipAddress || svc.catalogSlug}</div>
+                    </div>
+                    <StatusBadge status={svc.status} />
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
         </div>
       </div>
+
+      {/* Recent Jobs */}
+      {server.jobs?.length > 0 && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.recentJobs')}</h2>
+          <div className="space-y-2">
+            {server.jobs.map((job: any) => (
+              <div key={job.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <span className="text-sm text-gray-700 dark:text-gray-300">{job.type.replace(/_/g, ' ')}</span>
+                <StatusBadge status={job.status} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
