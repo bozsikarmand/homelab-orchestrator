@@ -46,6 +46,18 @@ variable "ssh_jump_host" {
   default     = null
 }
 
+variable "ssh_bastion_user" {
+  description = "SSH user for the bastion/jump host"
+  type        = string
+  default     = "root"
+}
+
+variable "ssh_bastion_key_path" {
+  description = "Path to SSH private key for the bastion/jump host"
+  type        = string
+  default     = null
+}
+
 # ---------------------------------------------------------------------------
 # Service-specific variables (from user config via variableMapping)
 # ---------------------------------------------------------------------------
@@ -121,6 +133,8 @@ module "keycloak_vm" {
   disk_size            = "40G"
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_user     = var.ssh_bastion_user
+  ssh_bastion_key_path = var.ssh_bastion_key_path
 }
 
 module "provisioner_keycloak" {
@@ -130,6 +144,7 @@ module "provisioner_keycloak" {
   ssh_host             = module.keycloak_vm.ip_address
   ssh_private_key_path = var.ssh_private_key_path
   bastion_host         = var.ssh_jump_host
+  bastion_user         = var.ssh_bastion_user
   domain               = var.keycloak_hostname
   admin_user           = var.keycloak_admin_user
   admin_password       = var.keycloak_admin_password

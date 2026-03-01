@@ -41,7 +41,19 @@ variable "gateway" {
 }
 
 variable "ssh_jump_host" {
-  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
+  description = "SSH bastion/jump host IP or hostname"
+  type        = string
+  default     = null
+}
+
+variable "ssh_bastion_user" {
+  description = "SSH user for the bastion/jump host"
+  type        = string
+  default     = "root"
+}
+
+variable "ssh_bastion_key_path" {
+  description = "Path to SSH private key for the bastion/jump host"
   type        = string
   default     = null
 }
@@ -108,6 +120,8 @@ module "openbao_vm" {
   disk_size            = "20G"
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_user     = var.ssh_bastion_user
+  ssh_bastion_key_path = var.ssh_bastion_key_path
 }
 
 module "provisioner_openbao" {
@@ -117,6 +131,7 @@ module "provisioner_openbao" {
   ssh_host             = module.openbao_vm.ip_address
   ssh_private_key_path = var.ssh_private_key_path
   bastion_host         = var.ssh_jump_host
+  bastion_user         = var.ssh_bastion_user
   api_addr             = "${var.openbao_enable_tls ? "https" : "http"}://${module.openbao_vm.ip_address}:8200"
   enable_tls           = var.openbao_enable_tls
   enable_ui            = var.openbao_enable_ui

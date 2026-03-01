@@ -59,6 +59,14 @@ export class DeployEngine {
       provider,
       ephemeralKey,
     );
+
+    // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
+    // The .proxmox-ssh-key is written by writeProviderConfig() above
+    const creds = provider.credentials as Record<string, unknown>;
+    if (provider.type === 'PROXMOX' && creds.sshPrivateKey && creds.sshJumpHost) {
+      tfvars['ssh_bastion_key_path'] = path.join(workspacePath, '.proxmox-ssh-key');
+    }
+
     await runner.writeTfvars(workspacePath, tfvars);
 
     try {
@@ -294,8 +302,16 @@ export class DeployEngine {
         if (creds.defaultNode) vars['proxmox_node'] = creds.defaultNode;
 
         // SSH jump host for accessing VMs on private networks
+        // Format: "user@host" or just "host" — split for the module's separate variables
         if (creds.sshJumpHost) {
-          vars['ssh_jump_host'] = String(creds.sshJumpHost);
+          const jumpHost = String(creds.sshJumpHost);
+          const atIdx = jumpHost.indexOf('@');
+          if (atIdx !== -1) {
+            vars['ssh_bastion_user'] = jumpHost.substring(0, atIdx);
+            vars['ssh_jump_host'] = jumpHost.substring(atIdx + 1);
+          } else {
+            vars['ssh_jump_host'] = jumpHost;
+          }
         }
         break;
       }
