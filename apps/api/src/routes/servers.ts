@@ -3,32 +3,32 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireOrg, requireServerAccess } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
+import { auditRequest } from '../services/audit.js';
 
-export const serversRouter = Router();
+export const serversRouter: Router = Router();
 
-// All routes require authentication
 serversRouter.use(authenticate);
 
 const createServerSchema = z.object({
+  orgId: z.string(),
+  providerId: z.string(),
   name: z.string().min(1).max(100),
-  ipAddress: z.string().ip(),
+  ipAddress: z.string(),
   sshUser: z.string().default('root'),
-  sshKeyPath: z.string().optional(),
-  proxmoxEndpoint: z.string().url().optional(),
-  proxmoxToken: z.string().optional(),
 });
 
-const updateServerSchema = createServerSchema.partial();
-
-// List all servers
-serversRouter.get('/', async (_req, res, next) => {
+// List servers for org
+serversRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
+    const orgId = (req.params as Record<string, string>).orgId;
+
     const servers = await prisma.server.findMany({
+      where: { orgId },
       include: {
-        _count: {
-          select: { services: true },
-        },
+        provider: { select: { id: true, name: true, type: true } },
+        _count: { select: { services: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -40,18 +40,14 @@ serversRouter.get('/', async (_req, res, next) => {
 });
 
 // Get single server
-serversRouter.get('/:id', async (req, res, next) => {
+serversRouter.get('/:id', requireServerAccess('VIEWER'), async (req, res, next) => {
   try {
     const server = await prisma.server.findUnique({
-      where: { id: req.params.id },
+      where: { id: (req.params as Record<string, string>).id },
       include: {
-        services: {
-          orderBy: { createdAt: 'desc' },
-        },
-        jobs: {
-          take: 10,
-          orderBy: { createdAt: 'desc' },
-        },
+        provider: { select: { id: true, name: true, type: true } },
+        services: { orderBy: { createdAt: 'desc' } },
+        jobs: { take: 10, orderBy: { createdAt: 'desc' } },
       },
     });
 
@@ -70,11 +66,40 @@ serversRouter.post('/', async (req, res, next) => {
   try {
     const data = createServerSchema.parse(req.body);
 
+    // Verify org access
+    const member = await prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
+    });
+
+    if (!member || !['OWNER', 'ADMIN', 'MEMBER'].includes(member.role)) {
+      throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
+    }
+
+    // Verify provider belongs to org
+    const provider = await prisma.provider.findUnique({
+      where: { id: data.providerId },
+    });
+
+    if (!provider || provider.orgId !== data.orgId) {
+      throw new AppError(400, 'Invalid provider', 'INVALID_PROVIDER');
+    }
+
     const server = await prisma.server.create({
       data: {
-        ...data,
+        orgId: data.orgId,
+        providerId: data.providerId,
+        name: data.name,
+        ipAddress: data.ipAddress,
+        sshUser: data.sshUser,
         status: 'PENDING',
       },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVER_CREATED',
+      resource: 'server',
+      resourceId: server.id,
+      details: { name: data.name, ipAddress: data.ipAddress },
     });
 
     res.status(201).json({ server });
@@ -83,44 +108,31 @@ serversRouter.post('/', async (req, res, next) => {
   }
 });
 
-// Update server
-serversRouter.put('/:id', async (req, res, next) => {
-  try {
-    const data = updateServerSchema.parse(req.body);
-
-    const server = await prisma.server.update({
-      where: { id: req.params.id },
-      data,
-    });
-
-    res.json({ server });
-  } catch (err) {
-    next(err);
-  }
-});
-
 // Delete server
-serversRouter.delete('/:id', async (req, res, next) => {
+serversRouter.delete('/:id', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
+    const serverId = (req.params as Record<string, string>).id;
+
     const server = await prisma.server.findUnique({
-      where: { id: req.params.id },
-      include: { services: true },
+      where: { id: serverId },
+      include: { _count: { select: { services: true } } },
     });
 
     if (!server) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
     }
 
-    if (server.services.length > 0) {
-      throw new AppError(
-        400,
-        'Cannot delete server with active services',
-        'HAS_SERVICES'
-      );
+    if (server._count.services > 0) {
+      throw new AppError(400, 'Cannot delete server with active services', 'HAS_SERVICES');
     }
 
-    await prisma.server.delete({
-      where: { id: req.params.id },
+    await prisma.server.delete({ where: { id: serverId } });
+
+    await auditRequest(req, {
+      action: 'SERVER_DELETED',
+      resource: 'server',
+      resourceId: serverId,
+      details: { name: server.name },
     });
 
     res.json({ success: true });
@@ -129,36 +141,40 @@ serversRouter.delete('/:id', async (req, res, next) => {
   }
 });
 
-// Adopt existing Proxmox
-serversRouter.post('/:id/adopt', async (req, res, next) => {
+// Adopt server
+serversRouter.post('/:id/adopt', requireServerAccess('MEMBER'), async (req, res, next) => {
   try {
-    const server = await prisma.server.findUnique({
-      where: { id: req.params.id },
-    });
+    const serverId = (req.params as Record<string, string>).id;
 
+    const server = await prisma.server.findUnique({ where: { id: serverId } });
     if (!server) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
     }
 
-    // Create job
     const job = await prisma.job.create({
       data: {
         type: 'ADOPT_SERVER',
+        orgId: server.orgId,
         serverId: server.id,
+        triggeredById: req.user!.userId,
         payload: {},
       },
     });
 
-    // Queue job
     await jobQueue.add('adopt-server', {
       jobId: job.id,
       serverId: server.id,
     });
 
-    // Update server status
     await prisma.server.update({
       where: { id: server.id },
       data: { status: 'CONNECTING' },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVER_ADOPTED',
+      resource: 'server',
+      resourceId: server.id,
     });
 
     res.json({ job });
@@ -167,44 +183,44 @@ serversRouter.post('/:id/adopt', async (req, res, next) => {
   }
 });
 
-// Run hardening playbook
-serversRouter.post('/:id/harden', async (req, res, next) => {
+// Harden server
+serversRouter.post('/:id/harden', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
-    const server = await prisma.server.findUnique({
-      where: { id: req.params.id },
-    });
+    const serverId = (req.params as Record<string, string>).id;
 
+    const server = await prisma.server.findUnique({ where: { id: serverId } });
     if (!server) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
     }
 
     if (server.status !== 'CONNECTED' && server.status !== 'READY') {
-      throw new AppError(
-        400,
-        'Server must be connected before hardening',
-        'INVALID_STATUS'
-      );
+      throw new AppError(400, 'Server must be connected before hardening', 'INVALID_STATUS');
     }
 
-    // Create job
     const job = await prisma.job.create({
       data: {
         type: 'HARDEN_SERVER',
+        orgId: server.orgId,
         serverId: server.id,
+        triggeredById: req.user!.userId,
         payload: req.body.options || {},
       },
     });
 
-    // Queue job
     await jobQueue.add('harden-server', {
       jobId: job.id,
       serverId: server.id,
     });
 
-    // Update server status
     await prisma.server.update({
       where: { id: server.id },
       data: { status: 'HARDENING' },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVER_HARDENED',
+      resource: 'server',
+      resourceId: server.id,
     });
 
     res.json({ job });
@@ -214,16 +230,17 @@ serversRouter.post('/:id/harden', async (req, res, next) => {
 });
 
 // Get server stats
-serversRouter.get('/:id/stats', async (req, res, next) => {
+serversRouter.get('/:id/stats', requireServerAccess('VIEWER'), async (req, res, next) => {
   try {
     const server = await prisma.server.findUnique({
-      where: { id: req.params.id },
+      where: { id: (req.params as Record<string, string>).id },
       select: {
         cpuCores: true,
         memoryMB: true,
         diskGB: true,
         cpuUsage: true,
         memoryUsage: true,
+        diskUsage: true,
         lastSyncAt: true,
       },
     });

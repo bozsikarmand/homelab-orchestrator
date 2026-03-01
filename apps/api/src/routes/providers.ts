@@ -1,0 +1,198 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+import { authenticate } from '../middleware/auth.js';
+import { requireOrg } from '../middleware/rbac.js';
+import { auditRequest } from '../services/audit.js';
+import { createProvider, isProviderSupported } from '../providers/registry.js';
+
+export const providersRouter: Router = Router();
+
+const createProviderSchema = z.object({
+  orgId: z.string(),
+  type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
+  name: z.string().min(1).max(100),
+  credentials: z.record(z.unknown()),
+});
+
+// List providers for org
+providersRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+
+    const providers = await prisma.provider.findMany({
+      where: { orgId },
+      select: {
+        id: true,
+        type: true,
+        name: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: { select: { servers: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    res.json(providers);
+  } catch (error) {
+    console.error('Failed to list providers:', error);
+    res.status(500).json({ error: 'Failed to list providers' });
+  }
+});
+
+// Get provider details
+providersRouter.get('/:orgId/:providerId', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
+
+    const provider = await prisma.provider.findUnique({
+      where: { id: providerId },
+      include: {
+        _count: { select: { servers: true } },
+      },
+    });
+
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
+    }
+
+    // Mask credentials
+    res.json({
+      ...provider,
+      credentials: maskCredentials(provider.credentials as Record<string, unknown>),
+    });
+  } catch (error) {
+    console.error('Failed to get provider:', error);
+    res.status(500).json({ error: 'Failed to get provider' });
+  }
+});
+
+// Create provider
+providersRouter.post('/', authenticate, async (req, res) => {
+  try {
+    const data = createProviderSchema.parse(req.body);
+
+    // Check org access
+    const member = await prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
+    });
+
+    if (!member || !['OWNER', 'ADMIN'].includes(member.role)) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    const provider = await prisma.provider.create({
+      data: {
+        orgId: data.orgId,
+        type: data.type,
+        name: data.name,
+        credentials: data.credentials as any,
+      },
+    });
+
+    await auditRequest(req, {
+      action: 'PROVIDER_CREATED',
+      resource: 'provider',
+      resourceId: provider.id,
+      details: { type: data.type, name: data.name },
+    });
+
+    res.status(201).json({
+      ...provider,
+      credentials: maskCredentials(provider.credentials as Record<string, unknown>),
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+    }
+    console.error('Failed to create provider:', error);
+    res.status(500).json({ error: 'Failed to create provider' });
+  }
+});
+
+// Test provider connection
+providersRouter.post('/:orgId/:providerId/test', authenticate, requireOrg('ADMIN'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
+
+    const provider = await prisma.provider.findUnique({
+      where: { id: providerId },
+    });
+
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
+    }
+
+    if (!isProviderSupported(provider.type)) {
+      return res.status(400).json({ error: `Provider type ${provider.type} is not yet supported` });
+    }
+
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+    const result = await infra.testConnection();
+    infra.disconnect();
+
+    await prisma.provider.update({
+      where: { id: providerId },
+      data: { status: result.success ? 'CONNECTED' : 'ERROR' },
+    });
+
+    await auditRequest(req, {
+      action: 'PROVIDER_TESTED',
+      resource: 'provider',
+      resourceId: providerId,
+      details: { success: result.success, message: result.message },
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error('Failed to test provider:', error);
+    res.status(500).json({ error: 'Failed to test provider connection' });
+  }
+});
+
+// Delete provider
+providersRouter.delete('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
+
+    const provider = await prisma.provider.findUnique({
+      where: { id: providerId },
+      include: { _count: { select: { servers: true } } },
+    });
+
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
+    }
+
+    if (provider._count.servers > 0) {
+      return res.status(400).json({ error: 'Cannot delete provider with active servers' });
+    }
+
+    await prisma.provider.delete({ where: { id: providerId } });
+
+    await auditRequest(req, {
+      action: 'PROVIDER_DELETED',
+      resource: 'provider',
+      resourceId: providerId,
+      details: { name: provider.name, type: provider.type },
+    });
+
+    res.json({ message: 'Provider deleted' });
+  } catch (error) {
+    console.error('Failed to delete provider:', error);
+    res.status(500).json({ error: 'Failed to delete provider' });
+  }
+});
+
+function maskCredentials(creds: Record<string, unknown>): Record<string, unknown> {
+  const masked: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(creds)) {
+    if (typeof value === 'string' && (key.includes('token') || key.includes('secret') || key.includes('password') || key.includes('key'))) {
+      masked[key] = value.substring(0, 4) + '********';
+    } else {
+      masked[key] = value;
+    }
+  }
+  return masked;
+}

@@ -1,86 +1,148 @@
-import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../lib/auth';
+import { useTheme } from '../lib/theme';
+import clsx from 'clsx';
 import {
   LayoutDashboard,
   Server,
   Store,
-  ClipboardList,
+  ListTodo,
+  Shield,
+  ShieldCheck,
   Settings,
+  CreditCard,
   LogOut,
+  Moon,
+  Sun,
+  ChevronDown,
 } from 'lucide-react';
-import clsx from 'clsx';
+import { useState } from 'react';
 
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Servers', href: '/servers', icon: Server },
-  { name: 'Marketplace', href: '/marketplace', icon: Store },
-  { name: 'Jobs', href: '/jobs', icon: ClipboardList },
-];
-
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default function Layout() {
+  const { t } = useTranslation();
+  const { user, currentOrg, orgs, logout, switchOrg } = useAuth();
+  const { resolved, setTheme } = useTheme();
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const [orgMenuOpen, setOrgMenuOpen] = useState(false);
+
+  const navItems = [
+    { path: '/', icon: LayoutDashboard, label: t('nav.dashboard') },
+    { path: '/servers', icon: Server, label: t('nav.servers') },
+    { path: '/marketplace', icon: Store, label: t('nav.marketplace') },
+    { path: '/jobs', icon: ListTodo, label: t('nav.jobs') },
+    { path: '/audit', icon: Shield, label: t('nav.audit') },
+    { path: '/settings', icon: Settings, label: t('nav.settings') },
+    { path: '/settings/security', icon: ShieldCheck, label: t('nav.security') },
+    { path: '/settings/billing', icon: CreditCard, label: t('nav.billing') },
+  ];
+
+  const isActive = (path: string) => {
+    if (path === '/') return location.pathname === '/';
+    return location.pathname.startsWith(path);
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
       {/* Sidebar */}
-      <div className="fixed inset-y-0 left-0 w-64 bg-gray-900">
-        <div className="flex h-16 items-center px-6">
-          <h1 className="text-xl font-bold text-white">Homelab</h1>
-        </div>
+      <aside className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col">
+        {/* Org switcher */}
+        <div className="p-4 border-b border-gray-200 dark:border-gray-800">
+          <div className="relative">
+            <button
+              onClick={() => setOrgMenuOpen(!orgMenuOpen)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              <div className="text-left min-w-0">
+                <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                  {currentOrg?.name || 'Homelab'}
+                </div>
+                <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                  {currentOrg?.plan || 'FREE'}
+                </div>
+              </div>
+              <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+            </button>
 
-        <nav className="mt-6 px-3">
-          {navigation.map((item) => {
-            const isActive =
-              item.href === '/'
-                ? location.pathname === '/'
-                : location.pathname.startsWith(item.href);
-
-            return (
-              <Link
-                key={item.name}
-                to={item.href}
-                className={clsx(
-                  'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-gray-800 text-white'
-                    : 'text-gray-400 hover:bg-gray-800 hover:text-white'
-                )}
-              >
-                <item.icon className="h-5 w-5" />
-                {item.name}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="absolute bottom-0 left-0 right-0 p-4">
-          <div className="rounded-lg bg-gray-800 p-3">
-            <div className="text-sm text-gray-400">{user?.email}</div>
-            <div className="mt-2 flex gap-2">
-              <Link
-                to="/settings"
-                className="flex items-center gap-1 text-xs text-gray-500 hover:text-white"
-              >
-                <Settings className="h-3 w-3" />
-                Settings
-              </Link>
-              <button
-                onClick={logout}
-                className="flex items-center gap-1 text-xs text-gray-500 hover:text-white"
-              >
-                <LogOut className="h-3 w-3" />
-                Logout
-              </button>
-            </div>
+            {orgMenuOpen && orgs.length > 1 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-50">
+                {orgs.map((org) => (
+                  <button
+                    key={org.id}
+                    onClick={() => {
+                      switchOrg(org.id);
+                      setOrgMenuOpen(false);
+                    }}
+                    className={clsx(
+                      'w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 first:rounded-t-lg last:rounded-b-lg',
+                      org.id === currentOrg?.id
+                        ? 'text-brand-600 font-medium'
+                        : 'text-gray-700 dark:text-gray-300',
+                    )}
+                  >
+                    {org.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-      </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 p-3 space-y-1">
+          {navItems.map(({ path, icon: Icon, label }) => (
+            <Link
+              key={path}
+              to={path}
+              className={clsx(
+                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                isActive(path)
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
+                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800',
+              )}
+            >
+              <Icon className="w-5 h-5" />
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        {/* Footer */}
+        <div className="p-3 border-t border-gray-200 dark:border-gray-800 space-y-2">
+          <button
+            onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          >
+            {resolved === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            {resolved === 'dark' ? t('settings.themeLight') : t('settings.themeDark')}
+          </button>
+
+          <div className="flex items-center justify-between px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                {user?.name}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                {user?.email}
+              </p>
+            </div>
+            <button
+              onClick={logout}
+              className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+              title={t('auth.logout')}
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
 
       {/* Main content */}
-      <div className="pl-64">
-        <main className="p-8">{children}</main>
-      </div>
+      <main className="flex-1 overflow-y-auto">
+        <div className="max-w-7xl mx-auto p-6">
+          <Outlet />
+        </div>
+      </main>
     </div>
   );
 }

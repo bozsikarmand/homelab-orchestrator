@@ -24,6 +24,8 @@ export interface ServicePort {
   description: string;
 }
 
+export type ServiceTier = 'FREE' | 'PRO' | 'ENTERPRISE';
+
 export interface ServiceDefinition {
   slug: string;
   name: string;
@@ -32,6 +34,13 @@ export interface ServiceDefinition {
   version: string;
   icon: string;
   category: string;
+
+  // Provider compatibility — which provider types can run this service
+  providers?: ('PROXMOX' | 'HETZNER' | 'DIGITALOCEAN' | 'AWS' | 'BARE_METAL')[];
+
+  // Billing tier (which plan is required to deploy this)
+  tier?: ServiceTier;
+
   docs?: {
     url?: string;
     setup?: string;

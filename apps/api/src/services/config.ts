@@ -1,0 +1,202 @@
+import { prisma } from '../lib/prisma.js';
+import crypto from 'crypto';
+
+const isProduction = process.env.NODE_ENV === 'production';
+const envKey = process.env.CONFIG_ENCRYPTION_KEY;
+
+if (isProduction && !envKey) {
+  throw new Error(
+    'CONFIG_ENCRYPTION_KEY environment variable is required in production. ' +
+    'Generate a secure 32+ character key for encrypting sensitive configuration.'
+  );
+}
+
+if (!envKey) {
+  console.warn(
+    'WARNING: CONFIG_ENCRYPTION_KEY not set. Using default key for development only.'
+  );
+}
+
+const ENCRYPTION_KEY = envKey || 'homelab-orchestrator-dev-key-32b!';
+
+function encrypt(text: string): string {
+  const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+
+  let encrypted = cipher.update(text, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  const authTag = cipher.getAuthTag();
+
+  return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
+}
+
+function decrypt(encryptedText: string): string {
+  const [ivHex, authTagHex, encrypted] = encryptedText.split(':');
+  const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
+  const iv = Buffer.from(ivHex, 'hex');
+  const authTag = Buffer.from(authTagHex, 'hex');
+
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+
+  let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+  decrypted += decipher.final('utf8');
+  return decrypted;
+}
+
+export interface SetupStatus {
+  isComplete: boolean;
+  currentStep: 'welcome' | 'provider' | 'email' | 'admin' | 'complete';
+  completedSteps: string[];
+  providers: {
+    provider: boolean;
+    email: boolean;
+  };
+  hasAdmin: boolean;
+}
+
+export class ConfigService {
+  async getConfig<T = any>(key: string): Promise<T | null> {
+    const config = await prisma.systemConfig.findUnique({ where: { key } });
+    if (!config) return null;
+
+    let value = config.value;
+    if (config.encrypted) {
+      try {
+        value = decrypt(value);
+      } catch (error) {
+        console.error(`Failed to decrypt config key: ${key}`, error);
+        return null;
+      }
+    }
+
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return value as T;
+    }
+  }
+
+  async setConfig(key: string, value: any, encrypted = false): Promise<void> {
+    let stringValue = typeof value === 'string' ? value : JSON.stringify(value);
+    if (encrypted) {
+      stringValue = encrypt(stringValue);
+    }
+
+    await prisma.systemConfig.upsert({
+      where: { key },
+      update: { value: stringValue, encrypted },
+      create: { key, value: stringValue, encrypted },
+    });
+  }
+
+  async deleteConfig(key: string): Promise<void> {
+    await prisma.systemConfig.delete({ where: { key } }).catch(() => {});
+  }
+
+  async isSetupComplete(): Promise<boolean> {
+    const complete = await this.getConfig<boolean>('setup.complete');
+    return complete === true;
+  }
+
+  async getSetupStatus(): Promise<SetupStatus> {
+    const isComplete = await this.isSetupComplete();
+    const completedSteps = (await this.getConfig<string[]>('setup.completedSteps')) || [];
+
+    const providerConfigured = !!(await this.getConfig('setup.provider'));
+    const emailConfigured = !!(await this.getConfig('smtp.host'));
+
+    const adminCount = await prisma.user.count({
+      where: { isPlatformAdmin: true },
+    });
+
+    let currentStep: SetupStatus['currentStep'] = 'welcome';
+    if (isComplete) {
+      currentStep = 'complete';
+    } else if (!completedSteps.includes('welcome')) {
+      currentStep = 'welcome';
+    } else if (!completedSteps.includes('provider')) {
+      currentStep = 'provider';
+    } else if (!completedSteps.includes('email')) {
+      currentStep = 'email';
+    } else if (!completedSteps.includes('admin')) {
+      currentStep = 'admin';
+    } else {
+      currentStep = 'complete';
+    }
+
+    return {
+      isComplete,
+      currentStep,
+      completedSteps,
+      providers: {
+        provider: providerConfigured,
+        email: emailConfigured,
+      },
+      hasAdmin: adminCount > 0,
+    };
+  }
+
+  async markStepComplete(step: string): Promise<void> {
+    const completedSteps = (await this.getConfig<string[]>('setup.completedSteps')) || [];
+    if (!completedSteps.includes(step)) {
+      completedSteps.push(step);
+      await this.setConfig('setup.completedSteps', completedSteps);
+    }
+  }
+
+  async completeSetup(): Promise<void> {
+    await this.setConfig('setup.complete', true);
+  }
+
+  async getAllConfig(): Promise<Record<string, any>> {
+    const configs = await prisma.systemConfig.findMany();
+    const result: Record<string, any> = {};
+
+    for (const config of configs) {
+      if (config.encrypted) {
+        result[config.key] = '********';
+      } else {
+        try {
+          result[config.key] = JSON.parse(config.value);
+        } catch {
+          result[config.key] = config.value;
+        }
+      }
+    }
+    return result;
+  }
+
+  async testSmtpConnection(config: {
+    host: string;
+    port: number;
+    user?: string;
+    password?: string;
+    from: string;
+    secure?: boolean;
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const nodemailer = await import('nodemailer');
+      const transporter = nodemailer.default.createTransport({
+        host: config.host,
+        port: config.port,
+        secure: config.secure ?? config.port === 465,
+        auth: config.user && config.password ? { user: config.user, pass: config.password } : undefined,
+      });
+      await transporter.verify();
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+}
+
+let configService: ConfigService | null = null;
+
+export function getConfigService(): ConfigService {
+  if (!configService) {
+    configService = new ConfigService();
+  }
+  return configService;
+}

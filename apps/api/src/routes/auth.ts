@@ -1,118 +1,543 @@
 import { Router } from 'express';
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { AppError } from '../middleware/error.js';
+import { hashPassword, verifyPassword } from '../utils/password.js';
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  getRefreshTokenExpiry,
+} from '../utils/jwt.js';
 import { authenticate } from '../middleware/auth.js';
+import { audit, getAuditContext } from '../services/audit.js';
+import { hasMfaEnabled } from '../services/mfa.js';
 
-export const authRouter = Router();
-
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-});
+export const authRouter: Router = Router();
 
 const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
+  name: z.string().min(1),
 });
 
-// Login
-authRouter.post('/login', async (req, res, next) => {
-  try {
-    const { email, password } = loginSchema.parse(req.body);
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string(),
+});
 
-    const user = await prisma.user.findUnique({
-      where: { email },
+// Register — first user becomes platform admin + creates default org
+authRouter.post('/register', async (req, res) => {
+  try {
+    const data = registerSchema.parse(req.body);
+
+    const userCount = await prisma.user.count();
+    const isFirstUser = userCount === 0;
+
+    if (!isFirstUser) {
+      return res.status(403).json({ error: 'Registration is disabled. Ask an admin for an invite.' });
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email: data.email },
     });
 
-    if (!user) {
-      throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
+    if (existingUser) {
+      return res.status(400).json({ error: 'Email already registered' });
     }
 
-    const validPassword = await bcrypt.compare(password, user.passwordHash);
-    if (!validPassword) {
-      throw new AppError(401, 'Invalid credentials', 'INVALID_CREDENTIALS');
-    }
+    const hashedPassword = await hashPassword(data.password);
 
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      throw new AppError(500, 'JWT secret not configured', 'CONFIG_ERROR');
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: data.email,
+          password: hashedPassword,
+          name: data.name,
+          isPlatformAdmin: true,
+        },
+      });
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      secret,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
-    );
+      const org = await tx.organization.create({
+        data: {
+          name: 'My Homelab',
+          slug: 'default',
+        },
+      });
 
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
+      await tx.orgMember.create({
+        data: {
+          orgId: org.id,
+          userId: user.id,
+          role: 'OWNER',
+        },
+      });
+
+      return { user, org };
+    });
+
+    // Auto-login after registration
+    const accessToken = generateAccessToken({
+      userId: result.user.id,
+      email: result.user.email,
+      orgId: result.org.id,
+      orgRole: 'OWNER',
+    });
+
+    const refreshToken = generateRefreshToken();
+
+    await prisma.session.create({
+      data: {
+        userId: result.user.id,
+        refreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
       },
     });
-  } catch (err) {
-    next(err);
+
+    res.status(201).json({
+      accessToken,
+      refreshToken,
+      user: {
+        id: result.user.id,
+        email: result.user.email,
+        name: result.user.name,
+        isPlatformAdmin: true,
+      },
+      orgs: [{
+        id: result.org.id,
+        name: result.org.name,
+        slug: result.org.slug,
+        role: 'OWNER',
+      }],
+      currentOrg: {
+        id: result.org.id,
+        name: result.org.name,
+        slug: result.org.slug,
+        role: 'OWNER',
+      },
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+    }
+    console.error('Registration failed:', error);
+    res.status(500).json({ error: 'Registration failed' });
   }
 });
 
-// Register (only allowed when no users exist — initial admin setup)
-authRouter.post('/register', async (req, res, next) => {
+// Login
+authRouter.post('/login', async (req, res) => {
   try {
-    const { email, password } = registerSchema.parse(req.body);
+    const data = loginSchema.parse(req.body);
 
-    // Atomic check-and-create: only allow registration when no users exist
-    const user = await prisma.$transaction(async (tx) => {
-      const userCount = await tx.user.count();
-      if (userCount > 0) {
-        throw new AppError(403, 'Registration is closed. Contact an admin.', 'REGISTRATION_CLOSED');
-      }
-
-      const passwordHash = await bcrypt.hash(password, 12);
-
-      return tx.user.create({
-        data: {
-          email,
-          passwordHash,
-          role: 'ADMIN',
+    const user = await prisma.user.findUnique({
+      where: { email: data.email },
+      include: {
+        orgMemberships: {
+          include: { org: { select: { id: true, name: true, slug: true } } },
         },
-      });
+      },
     });
 
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      throw new AppError(500, 'JWT secret not configured', 'CONFIG_ERROR');
+    const auditContext = { ...getAuditContext(req), userEmail: data.email };
+
+    if (!user) {
+      await audit(auditContext, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'User not found' },
+        success: false,
+      });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      secret,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
-    );
+    if (!user.isActive) {
+      await audit({ ...auditContext, userId: user.id }, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'Account disabled' },
+        success: false,
+      });
+      return res.status(401).json({ error: 'Account is disabled' });
+    }
 
-    res.status(201).json({
-      token,
+    if (!user.password) {
+      return res.status(401).json({ error: 'Please use SSO to sign in' });
+    }
+
+    const isValid = await verifyPassword(user.password, data.password);
+    if (!isValid) {
+      await audit({ ...auditContext, userId: user.id }, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'Invalid password' },
+        success: false,
+      });
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    // Check if MFA is required
+    const mfaEnabled = await hasMfaEnabled(user.id);
+    if (mfaEnabled) {
+      // Return a temporary token that requires MFA verification
+      const mfaToken = generateAccessToken({
+        userId: user.id,
+        email: user.email,
+      });
+
+      return res.json({
+        mfaRequired: true,
+        mfaToken,
+      });
+    }
+
+    const defaultOrg = user.orgMemberships[0];
+
+    const accessToken = generateAccessToken({
+      userId: user.id,
+      email: user.email,
+      orgId: defaultOrg?.org.id,
+      orgRole: defaultOrg?.role,
+    });
+
+    const refreshToken = generateRefreshToken();
+
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      },
+    });
+
+    await audit({ ...auditContext, userId: user.id, orgId: defaultOrg?.org.id }, {
+      action: 'LOGIN',
+      resource: 'auth',
+      resourceId: user.id,
+    });
+
+    res.json({
+      accessToken,
+      refreshToken,
       user: {
         id: user.id,
         email: user.email,
-        role: user.role,
+        name: user.name,
+        isPlatformAdmin: user.isPlatformAdmin,
+      },
+      orgs: user.orgMemberships.map((m) => ({
+        id: m.org.id,
+        name: m.org.name,
+        slug: m.org.slug,
+        role: m.role,
+      })),
+      currentOrg: defaultOrg ? {
+        id: defaultOrg.org.id,
+        name: defaultOrg.org.name,
+        slug: defaultOrg.org.slug,
+        role: defaultOrg.role,
+      } : null,
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+    }
+    console.error('Login failed:', error);
+    res.status(500).json({ error: 'Login failed' });
+  }
+});
+
+// MFA verify (complete login after MFA challenge)
+authRouter.post('/mfa-verify', authenticate, async (req, res) => {
+  try {
+    const schema = z.object({
+      code: z.string().length(6),
+    });
+
+    const { code } = schema.parse(req.body);
+    const { validateTotp } = await import('../services/mfa.js');
+    const valid = await validateTotp(req.user!.userId, code);
+
+    if (!valid) {
+      return res.status(400).json({ error: 'Invalid MFA code' });
+    }
+
+    // MFA verified — issue full session
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: req.user!.userId },
+      include: {
+        orgMemberships: {
+          include: { org: { select: { id: true, name: true, slug: true } } },
+        },
       },
     });
-  } catch (err) {
-    next(err);
+
+    const defaultOrg = user.orgMemberships[0];
+
+    const accessToken = generateAccessToken({
+      userId: user.id,
+      email: user.email,
+      orgId: defaultOrg?.org.id,
+      orgRole: defaultOrg?.role,
+    });
+
+    const refreshToken = generateRefreshToken();
+
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      },
+    });
+
+    await audit(getAuditContext(req), {
+      action: 'LOGIN',
+      resource: 'auth',
+      resourceId: user.id,
+      details: { mfa: true },
+    });
+
+    res.json({
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        isPlatformAdmin: user.isPlatformAdmin,
+      },
+      orgs: user.orgMemberships.map((m) => ({
+        id: m.org.id,
+        name: m.org.name,
+        slug: m.org.slug,
+        role: m.role,
+      })),
+      currentOrg: defaultOrg ? {
+        id: defaultOrg.org.id,
+        name: defaultOrg.org.name,
+        slug: defaultOrg.org.slug,
+        role: defaultOrg.role,
+      } : null,
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+    }
+    console.error('MFA verification failed:', error);
+    res.status(500).json({ error: 'MFA verification failed' });
+  }
+});
+
+// Switch org context
+authRouter.post('/switch-org', authenticate, async (req, res) => {
+  try {
+    const { orgId } = req.body;
+    if (!orgId) {
+      return res.status(400).json({ error: 'orgId is required' });
+    }
+
+    const member = await prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId, userId: req.user!.userId } },
+      include: { org: { select: { id: true, name: true, slug: true } } },
+    });
+
+    if (!member) {
+      return res.status(403).json({ error: 'Not a member of this organization' });
+    }
+
+    const accessToken = generateAccessToken({
+      userId: req.user!.userId,
+      email: req.user!.email,
+      orgId: member.org.id,
+      orgRole: member.role,
+    });
+
+    res.json({
+      accessToken,
+      currentOrg: {
+        id: member.org.id,
+        name: member.org.name,
+        slug: member.org.slug,
+        role: member.role,
+      },
+    });
+  } catch (error) {
+    console.error('Org switch failed:', error);
+    res.status(500).json({ error: 'Failed to switch organization' });
+  }
+});
+
+// Refresh token
+authRouter.post('/refresh', async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+      return res.status(400).json({ error: 'Refresh token required' });
+    }
+
+    const session = await prisma.session.findUnique({
+      where: { refreshToken },
+      include: {
+        user: {
+          include: {
+            orgMemberships: {
+              include: { org: { select: { id: true, name: true, slug: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      return res.status(401).json({ error: 'Invalid refresh token' });
+    }
+
+    if (session.expiresAt < new Date()) {
+      await prisma.session.delete({ where: { id: session.id } });
+      return res.status(401).json({ error: 'Refresh token expired' });
+    }
+
+    if (!session.user.isActive) {
+      return res.status(401).json({ error: 'Account is disabled' });
+    }
+
+    const defaultOrg = session.user.orgMemberships[0];
+
+    const accessToken = generateAccessToken({
+      userId: session.user.id,
+      email: session.user.email,
+      orgId: defaultOrg?.org.id,
+      orgRole: defaultOrg?.role,
+    });
+
+    const newRefreshToken = generateRefreshToken();
+    await prisma.session.update({
+      where: { id: session.id },
+      data: {
+        refreshToken: newRefreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+      },
+    });
+
+    res.json({ accessToken, refreshToken: newRefreshToken });
+  } catch (error) {
+    console.error('Token refresh failed:', error);
+    res.status(500).json({ error: 'Token refresh failed' });
+  }
+});
+
+// Logout
+authRouter.post('/logout', authenticate, async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+
+    if (refreshToken) {
+      await prisma.session.deleteMany({
+        where: { refreshToken, userId: req.user!.userId },
+      });
+    } else {
+      await prisma.session.deleteMany({
+        where: { userId: req.user!.userId },
+      });
+    }
+
+    await audit(getAuditContext(req), {
+      action: 'LOGOUT',
+      resource: 'auth',
+      resourceId: req.user!.userId,
+    });
+
+    res.json({ message: 'Logged out successfully' });
+  } catch (error) {
+    console.error('Logout failed:', error);
+    res.status(500).json({ error: 'Logout failed' });
   }
 });
 
 // Get current user
 authRouter.get('/me', authenticate, async (req, res) => {
-  res.json({ user: req.user });
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        isPlatformAdmin: true,
+        createdAt: true,
+        orgMemberships: {
+          include: { org: { select: { id: true, name: true, slug: true } } },
+        },
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({
+      ...user,
+      orgs: user.orgMemberships.map((m) => ({
+        id: m.org.id,
+        name: m.org.name,
+        slug: m.org.slug,
+        role: m.role,
+      })),
+    });
+  } catch (error) {
+    console.error('Failed to get user:', error);
+    res.status(500).json({ error: 'Failed to get user' });
+  }
 });
 
-// Logout (client-side token removal, but we can add token blacklist later)
-authRouter.post('/logout', (_req, res) => {
-  res.json({ success: true });
+// Change password
+authRouter.post('/change-password', authenticate, async (req, res) => {
+  try {
+    const schema = z.object({
+      currentPassword: z.string(),
+      newPassword: z.string().min(8),
+    });
+
+    const { currentPassword, newPassword } = schema.parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.userId },
+    });
+
+    if (!user || !user.password) {
+      return res.status(400).json({ error: 'Cannot change password for SSO accounts' });
+    }
+
+    const isValid = await verifyPassword(user.password, currentPassword);
+    if (!isValid) {
+      return res.status(400).json({ error: 'Current password is incorrect' });
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword },
+    });
+
+    await prisma.session.deleteMany({ where: { userId: user.id } });
+
+    await audit(getAuditContext(req), {
+      action: 'PASSWORD_CHANGED',
+      resource: 'user',
+      resourceId: user.id,
+    });
+
+    res.json({ message: 'Password changed successfully' });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+    }
+    console.error('Password change failed:', error);
+    res.status(500).json({ error: 'Password change failed' });
+  }
 });

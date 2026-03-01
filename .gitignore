@@ -4,6 +4,19 @@ node_modules/
 # Build outputs
 dist/
 .next/
+*.tsbuildinfo
+
+# TypeScript build artifacts (emitted alongside source)
+**/*.d.ts
+**/*.d.ts.map
+**/*.js.map
+!vite.config.js
+!tailwind.config.js
+!postcss.config.js
+
+# Compiled JS in src dirs (should be in dist/)
+apps/*/src/**/*.js
+packages/*/src/**/*.js
 
 # Environment files
 .env

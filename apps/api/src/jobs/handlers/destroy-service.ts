@@ -1,23 +1,23 @@
 import { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
+import { getDeployEngine } from '../../services/deploy-engine.js';
+import { JobLogger } from '../log.js';
 
 export async function handleDestroyService(job: Job): Promise<void> {
-  const { serviceId } = job.data;
+  const { jobId, serviceId } = job.data;
+  const logger = new JobLogger(jobId);
 
   const service = await prisma.service.findUnique({
     where: { id: serviceId },
+    include: {
+      server: { include: { provider: true } },
+    },
   });
 
-  if (!service) {
-    throw new Error('Service not found');
-  }
+  if (!service) throw new Error('Service not found');
 
-  // TODO: Implement Terraform destroy
-  // 1. Run terraform destroy
-  // 2. Cleanup any leftover resources
+  await logger.info(`Destroying service: ${service.name}`);
 
-  // Delete the service record
-  await prisma.service.delete({
-    where: { id: serviceId },
-  });
+  const engine = getDeployEngine();
+  await engine.destroy(service, service.server.provider, logger);
 }

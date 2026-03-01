@@ -1,6 +1,9 @@
 import { Worker, Job } from 'bullmq';
 import { redis } from '../lib/redis.js';
 import { prisma } from '../lib/prisma.js';
+import { emitJobStatus } from '../routes/events.js';
+import { sendJobStatusEmail, initializeEmail } from '../services/email.js';
+import { audit } from '../services/audit.js';
 
 // Import job handlers
 import { handleAdoptServer } from './handlers/adopt-server.js';
@@ -9,6 +12,7 @@ import { handleDeployService } from './handlers/deploy-service.js';
 import { handleDestroyService } from './handlers/destroy-service.js';
 import { handleStartService } from './handlers/start-service.js';
 import { handleStopService } from './handlers/stop-service.js';
+import { handleRestartService } from './handlers/restart-service.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -19,9 +23,26 @@ const handlers: Record<string, JobHandler> = {
   'destroy-service': handleDestroyService,
   'start-service': handleStartService,
   'stop-service': handleStopService,
+  'restart-service': handleRestartService,
 };
 
+// Track running jobs for cancellation
+const runningJobs = new Map<string, { cancel: () => void }>();
+
+export function cancelRunningJob(jobId: string): boolean {
+  const entry = runningJobs.get(jobId);
+  if (entry) {
+    entry.cancel();
+    runningJobs.delete(jobId);
+    return true;
+  }
+  return false;
+}
+
 export function setupJobProcessor() {
+  // Initialize email transport for notifications
+  initializeEmail();
+
   const worker = new Worker(
     'orchestrator-jobs',
     async (job: Job) => {
@@ -31,7 +52,13 @@ export function setupJobProcessor() {
         throw new Error(`Unknown job type: ${job.name}`);
       }
 
-      const { jobId } = job.data;
+      const { jobId, orgId } = job.data;
+
+      // Register for cancellation
+      let cancelled = false;
+      runningJobs.set(jobId, {
+        cancel: () => { cancelled = true; },
+      });
 
       // Update job status to running
       await prisma.job.update({
@@ -42,8 +69,20 @@ export function setupJobProcessor() {
         },
       });
 
+      emitJobStatus(jobId, 'RUNNING');
+
       try {
         await handler(job);
+
+        if (cancelled) {
+          await prisma.job.update({
+            where: { id: jobId },
+            data: { status: 'CANCELLED', completedAt: new Date() },
+          });
+          emitJobStatus(jobId, 'CANCELLED');
+          await sendJobStatusEmail(jobId, 'CANCELLED');
+          return;
+        }
 
         // Mark job as completed
         await prisma.job.update({
@@ -54,23 +93,53 @@ export function setupJobProcessor() {
             progress: 100,
           },
         });
+
+        emitJobStatus(jobId, 'COMPLETED');
+
+        // Audit + email on success
+        await audit({ orgId }, {
+          action: 'SERVICE_DEPLOYED',
+          resource: 'job',
+          resourceId: jobId,
+          details: { type: job.name, status: 'COMPLETED' },
+        });
+
+        await sendJobStatusEmail(jobId, 'COMPLETED');
       } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+
         // Mark job as failed
         await prisma.job.update({
           where: { id: jobId },
           data: {
             status: 'FAILED',
             completedAt: new Date(),
-            error: err instanceof Error ? err.message : 'Unknown error',
+            error: errorMessage,
           },
         });
+
+        emitJobStatus(jobId, 'FAILED', { error: errorMessage });
+
+        // Audit + email on failure
+        await audit({ orgId }, {
+          action: 'SERVICE_DEPLOYED',
+          resource: 'job',
+          resourceId: jobId,
+          details: { type: job.name, status: 'FAILED' },
+          error: errorMessage,
+          success: false,
+        });
+
+        await sendJobStatusEmail(jobId, 'FAILED', errorMessage);
         throw err;
+      } finally {
+        runningJobs.delete(jobId);
       }
     },
     {
       connection: redis,
       concurrency: 5,
-    }
+    },
   );
 
   worker.on('completed', (job) => {

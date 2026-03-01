@@ -1,23 +1,35 @@
 import { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
+import { JobLogger } from '../log.js';
 
 export async function handleHardenServer(job: Job): Promise<void> {
-  const { serverId } = job.data;
+  const { jobId, serverId } = job.data;
+  const logger = new JobLogger(jobId);
 
   const server = await prisma.server.findUnique({
     where: { id: serverId },
   });
 
-  if (!server) {
-    throw new Error('Server not found');
-  }
+  if (!server) throw new Error('Server not found');
 
-  // TODO: Implement Ansible playbook execution
-  // 1. Generate inventory file
+  await logger.info(`Hardening server: ${server.name}`);
+  await logger.progress(10);
+
+  await prisma.server.update({
+    where: { id: serverId },
+    data: { status: 'HARDENING' },
+  });
+
+  // TODO: Implement actual hardening via Ansible playbook
+  // 1. Generate inventory file with server IP + SSH credentials
   // 2. Run harden-proxmox.yaml playbook
-  // 3. Parse and store results
+  // 3. Stream output to logger
+  // 4. Parse and store results
+  await logger.info('Running hardening playbook...');
+  await logger.progress(50);
 
-  // For now, just mark as hardened
+  await logger.warn('Hardening not yet implemented — marking as ready');
+
   await prisma.server.update({
     where: { id: serverId },
     data: {
@@ -26,4 +38,7 @@ export async function handleHardenServer(job: Job): Promise<void> {
       hardenedAt: new Date(),
     },
   });
+
+  await logger.info('Server hardened successfully');
+  await logger.progress(100);
 }

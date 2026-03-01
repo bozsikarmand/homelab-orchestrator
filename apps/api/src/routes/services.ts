@@ -3,30 +3,35 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireOrg, requireServiceAccess } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
+import { auditRequest } from '../services/audit.js';
 
-export const servicesRouter = Router();
+export const servicesRouter: Router = Router();
 
 servicesRouter.use(authenticate);
 
 const deployServiceSchema = z.object({
-  serverId: z.string().cuid(),
+  orgId: z.string(),
+  serverId: z.string(),
   catalogSlug: z.string().min(1),
   name: z.string().min(1).max(100),
   config: z.record(z.any()).default({}),
 });
 
-// List all services
-servicesRouter.get('/', async (req, res, next) => {
+// List services for org
+servicesRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
+    const orgId = (req.params as Record<string, string>).orgId;
     const { serverId } = req.query;
 
+    const where: Record<string, unknown> = { orgId };
+    if (serverId) where.serverId = serverId;
+
     const services = await prisma.service.findMany({
-      where: serverId ? { serverId: serverId as string } : undefined,
+      where,
       include: {
-        server: {
-          select: { id: true, name: true, ipAddress: true },
-        },
+        server: { select: { id: true, name: true, ipAddress: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -38,16 +43,13 @@ servicesRouter.get('/', async (req, res, next) => {
 });
 
 // Get single service
-servicesRouter.get('/:id', async (req, res, next) => {
+servicesRouter.get('/:id', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const service = await prisma.service.findUnique({
-      where: { id: req.params.id },
+      where: { id: (req.params as Record<string, string>).id },
       include: {
         server: true,
-        jobs: {
-          take: 10,
-          orderBy: { createdAt: 'desc' },
-        },
+        jobs: { take: 10, orderBy: { createdAt: 'desc' } },
       },
     });
 
@@ -64,61 +66,70 @@ servicesRouter.get('/:id', async (req, res, next) => {
 // Deploy new service
 servicesRouter.post('/', async (req, res, next) => {
   try {
-    const { serverId, catalogSlug, name, config } = deployServiceSchema.parse(
-      req.body
-    );
+    const data = deployServiceSchema.parse(req.body);
 
-    // Verify server exists and is ready
-    const server = await prisma.server.findUnique({
-      where: { id: serverId },
+    // Verify org access
+    const member = await prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
     });
 
-    if (!server) {
+    if (!member || !['OWNER', 'ADMIN', 'MEMBER'].includes(member.role)) {
+      throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
+    }
+
+    // Verify server belongs to org and is ready
+    const server = await prisma.server.findUnique({
+      where: { id: data.serverId },
+    });
+
+    if (!server || server.orgId !== data.orgId) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
     }
 
     if (server.status !== 'READY' && server.status !== 'CONNECTED') {
-      throw new AppError(
-        400,
-        'Server not ready for deployments',
-        'SERVER_NOT_READY'
-      );
+      throw new AppError(400, 'Server not ready for deployments', 'SERVER_NOT_READY');
     }
 
-    // Create service
     const service = await prisma.service.create({
       data: {
-        serverId,
-        catalogSlug,
-        name,
-        config,
+        orgId: data.orgId,
+        serverId: data.serverId,
+        catalogSlug: data.catalogSlug,
+        name: data.name,
+        config: data.config,
         status: 'PENDING',
       },
     });
 
-    // Create deploy job
     const job = await prisma.job.create({
       data: {
         type: 'DEPLOY_SERVICE',
+        orgId: data.orgId,
         serviceId: service.id,
-        serverId,
-        payload: { config },
+        serverId: data.serverId,
+        triggeredById: req.user!.userId,
+        payload: { config: data.config },
       },
     });
 
-    // Queue job
     await jobQueue.add('deploy-service', {
       jobId: job.id,
       serviceId: service.id,
-      serverId,
-      catalogSlug,
-      config,
+      serverId: data.serverId,
+      catalogSlug: data.catalogSlug,
+      config: data.config,
     });
 
-    // Update service status
     await prisma.service.update({
       where: { id: service.id },
       data: { status: 'DEPLOYING' },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { catalogSlug: data.catalogSlug, name: data.name },
     });
 
     res.status(201).json({ service, job });
@@ -128,36 +139,40 @@ servicesRouter.post('/', async (req, res, next) => {
 });
 
 // Destroy service
-servicesRouter.delete('/:id', async (req, res, next) => {
+servicesRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
-    const service = await prisma.service.findUnique({
-      where: { id: req.params.id },
-    });
+    const serviceId = (req.params as Record<string, string>).id;
 
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
     if (!service) {
       throw new AppError(404, 'Service not found', 'NOT_FOUND');
     }
 
-    // Create destroy job
     const job = await prisma.job.create({
       data: {
         type: 'DESTROY_SERVICE',
+        orgId: service.orgId,
         serviceId: service.id,
         serverId: service.serverId,
+        triggeredById: req.user!.userId,
         payload: {},
       },
     });
 
-    // Queue job
     await jobQueue.add('destroy-service', {
       jobId: job.id,
       serviceId: service.id,
     });
 
-    // Update service status
     await prisma.service.update({
       where: { id: service.id },
       data: { status: 'DESTROYING' },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DESTROYED',
+      resource: 'service',
+      resourceId: service.id,
     });
 
     res.json({ job });
@@ -167,32 +182,27 @@ servicesRouter.delete('/:id', async (req, res, next) => {
 });
 
 // Start service
-servicesRouter.post('/:id/start', async (req, res, next) => {
+servicesRouter.post('/:id/start', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
-    const service = await prisma.service.findUnique({
-      where: { id: req.params.id },
-    });
+    const serviceId = (req.params as Record<string, string>).id;
 
-    if (!service) {
-      throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    }
-
-    if (service.status !== 'STOPPED') {
-      throw new AppError(400, 'Service is not stopped', 'INVALID_STATUS');
-    }
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.status !== 'STOPPED') throw new AppError(400, 'Service is not stopped', 'INVALID_STATUS');
 
     const job = await prisma.job.create({
       data: {
         type: 'START_SERVICE',
+        orgId: service.orgId,
         serviceId: service.id,
         serverId: service.serverId,
+        triggeredById: req.user!.userId,
       },
     });
 
-    await jobQueue.add('start-service', {
-      jobId: job.id,
-      serviceId: service.id,
-    });
+    await jobQueue.add('start-service', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, { action: 'SERVICE_STARTED', resource: 'service', resourceId: service.id });
 
     res.json({ job });
   } catch (err) {
@@ -201,32 +211,27 @@ servicesRouter.post('/:id/start', async (req, res, next) => {
 });
 
 // Stop service
-servicesRouter.post('/:id/stop', async (req, res, next) => {
+servicesRouter.post('/:id/stop', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
-    const service = await prisma.service.findUnique({
-      where: { id: req.params.id },
-    });
+    const serviceId = (req.params as Record<string, string>).id;
 
-    if (!service) {
-      throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    }
-
-    if (service.status !== 'RUNNING') {
-      throw new AppError(400, 'Service is not running', 'INVALID_STATUS');
-    }
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.status !== 'RUNNING') throw new AppError(400, 'Service is not running', 'INVALID_STATUS');
 
     const job = await prisma.job.create({
       data: {
         type: 'STOP_SERVICE',
+        orgId: service.orgId,
         serviceId: service.id,
         serverId: service.serverId,
+        triggeredById: req.user!.userId,
       },
     });
 
-    await jobQueue.add('stop-service', {
-      jobId: job.id,
-      serviceId: service.id,
-    });
+    await jobQueue.add('stop-service', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, { action: 'SERVICE_STOPPED', resource: 'service', resourceId: service.id });
 
     res.json({ job });
   } catch (err) {
@@ -235,28 +240,26 @@ servicesRouter.post('/:id/stop', async (req, res, next) => {
 });
 
 // Restart service
-servicesRouter.post('/:id/restart', async (req, res, next) => {
+servicesRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
-    const service = await prisma.service.findUnique({
-      where: { id: req.params.id },
-    });
+    const serviceId = (req.params as Record<string, string>).id;
 
-    if (!service) {
-      throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    }
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const job = await prisma.job.create({
       data: {
         type: 'RESTART_SERVICE',
+        orgId: service.orgId,
         serviceId: service.id,
         serverId: service.serverId,
+        triggeredById: req.user!.userId,
       },
     });
 
-    await jobQueue.add('restart-service', {
-      jobId: job.id,
-      serviceId: service.id,
-    });
+    await jobQueue.add('restart-service', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, { action: 'SERVICE_RESTARTED', resource: 'service', resourceId: service.id });
 
     res.json({ job });
   } catch (err) {

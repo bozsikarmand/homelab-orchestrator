@@ -1,12 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
-import { Plus, Server } from 'lucide-react';
+import { StatusBadge } from '../components/StatusBadge';
+import { CardSkeleton } from '../components/Skeleton';
+import { Plus, Server, Cpu, MemoryStick, HardDrive } from 'lucide-react';
 
 export default function Servers() {
+  const { t } = useTranslation();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
+
   const { data, isLoading } = useQuery({
-    queryKey: ['servers'],
-    queryFn: () => api.get<{ servers: any[] }>('/servers'),
+    queryKey: ['servers', orgId],
+    queryFn: () => api.get<{ servers: any[] }>(`/servers/org/${orgId}`),
+    enabled: !!orgId,
   });
 
   const servers = data?.servers || [];
@@ -14,80 +23,73 @@ export default function Servers() {
   return (
     <div>
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Servers</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('servers.title')}</h1>
         <Link
           to="/servers/add"
-          className="flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
         >
           <Plus className="h-4 w-4" />
-          Add Server
+          {t('servers.addServer')}
         </Link>
       </div>
 
       {isLoading ? (
-        <div className="text-gray-500">Loading...</div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
       ) : servers.length === 0 ? (
-        <div className="rounded-lg bg-white p-8 text-center shadow">
-          <Server className="mx-auto h-12 w-12 text-gray-400" />
-          <p className="mt-2 text-gray-500">No servers added yet</p>
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
+          <Server className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
+          <p className="mt-3 text-gray-500 dark:text-gray-400">{t('servers.noServers')}</p>
+          <p className="mt-1 text-sm text-gray-400 dark:text-gray-500">{t('servers.noServersDesc')}</p>
           <Link
             to="/servers/add"
-            className="mt-4 inline-block text-blue-600 hover:underline"
+            className="mt-4 inline-flex items-center gap-2 text-brand-600 hover:text-brand-500"
           >
-            Add your first server
+            <Plus className="w-4 h-4" />
+            {t('servers.addServer')}
           </Link>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {servers.map((server) => (
+          {servers.map((server: any) => (
             <Link
               key={server.id}
               to={`/servers/${server.id}`}
-              className="rounded-lg bg-white p-6 shadow hover:shadow-md"
+              className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-gray-900">
-                  {server.name}
-                </h3>
-                <span
-                  className={`rounded-full px-2 py-1 text-xs font-medium ${
-                    server.status === 'READY'
-                      ? 'bg-green-100 text-green-700'
-                      : server.status === 'ERROR'
-                        ? 'bg-red-100 text-red-700'
-                        : 'bg-yellow-100 text-yellow-700'
-                  }`}
-                >
-                  {server.status}
-                </span>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{server.name}</h3>
+                <StatusBadge status={server.status} />
               </div>
-              <p className="mt-1 text-gray-500">{server.ipAddress}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{server.ipAddress}</p>
 
               {server.cpuCores && (
-                <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-                  <div>
-                    <div className="font-medium text-gray-900">
-                      {server.cpuCores}
-                    </div>
-                    <div className="text-xs text-gray-500">Cores</div>
+                <div className="grid grid-cols-3 gap-3 text-center text-sm">
+                  <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-2">
+                    <Cpu className="w-4 h-4 mx-auto text-gray-400 mb-1" />
+                    <div className="font-medium text-gray-900 dark:text-white">{server.cpuCores}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{t('servers.cores')}</div>
                   </div>
-                  <div>
-                    <div className="font-medium text-gray-900">
-                      {Math.round(server.memoryMB / 1024)}GB
+                  <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-2">
+                    <MemoryStick className="w-4 h-4 mx-auto text-gray-400 mb-1" />
+                    <div className="font-medium text-gray-900 dark:text-white">
+                      {Math.round((server.memoryMB || 0) / 1024)}G
                     </div>
-                    <div className="text-xs text-gray-500">RAM</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{t('servers.memory')}</div>
                   </div>
-                  <div>
-                    <div className="font-medium text-gray-900">
-                      {server.diskGB}GB
-                    </div>
-                    <div className="text-xs text-gray-500">Disk</div>
+                  <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-2">
+                    <HardDrive className="w-4 h-4 mx-auto text-gray-400 mb-1" />
+                    <div className="font-medium text-gray-900 dark:text-white">{server.diskGB}G</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{t('servers.disk')}</div>
                   </div>
                 </div>
               )}
 
-              <div className="mt-4 text-sm text-gray-400">
-                {server._count?.services || 0} services deployed
+              <div className="mt-4 text-sm text-gray-400 dark:text-gray-500">
+                {server._count?.services || 0} {t('servers.services').toLowerCase()}
               </div>
             </Link>
           ))}

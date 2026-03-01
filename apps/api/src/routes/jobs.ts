@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 
-export const jobsRouter = Router();
+export const jobsRouter: Router = Router();
 
 jobsRouter.use(authenticate);
 
@@ -59,7 +59,7 @@ jobsRouter.get('/:id/logs', async (req, res, next) => {
   try {
     const job = await prisma.job.findUnique({
       where: { id: req.params.id },
-      select: { logPath: true },
+      select: { id: true },
     });
 
     if (!job) {

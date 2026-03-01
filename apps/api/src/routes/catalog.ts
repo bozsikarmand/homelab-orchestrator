@@ -3,7 +3,7 @@ import { loadCatalog, getServiceDefinition } from '../services/catalog.js';
 import { authenticate } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 
-export const catalogRouter = Router();
+export const catalogRouter: Router = Router();
 
 catalogRouter.use(authenticate);
 

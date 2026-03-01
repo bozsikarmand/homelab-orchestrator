@@ -1,0 +1,252 @@
+import nodemailer from 'nodemailer';
+import { prisma } from '../lib/prisma.js';
+
+interface EmailConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  auth?: { user: string; pass: string };
+  from: string;
+}
+
+let transporter: nodemailer.Transporter | null = null;
+let emailConfig: EmailConfig | null = null;
+
+export function initializeEmail(): void {
+  const host = process.env.SMTP_HOST;
+  const port = parseInt(process.env.SMTP_PORT || '587', 10);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const from = process.env.SMTP_FROM || 'Homelab Orchestrator <noreply@homelab.local>';
+
+  if (!host) {
+    console.log('Email notifications disabled: SMTP_HOST not configured');
+    return;
+  }
+
+  emailConfig = {
+    host,
+    port,
+    secure: port === 465,
+    auth: user && pass ? { user, pass } : undefined,
+    from,
+  };
+
+  transporter = nodemailer.createTransport({
+    host: emailConfig.host,
+    port: emailConfig.port,
+    secure: emailConfig.secure,
+    auth: emailConfig.auth,
+  });
+
+  console.log(`Email notifications enabled via ${host}:${port}`);
+}
+
+export function isEmailEnabled(): boolean {
+  return transporter !== null;
+}
+
+/**
+ * Send a job status notification email
+ */
+export async function sendJobStatusEmail(
+  jobId: string,
+  status: 'COMPLETED' | 'FAILED' | 'CANCELLED',
+  error?: string,
+): Promise<void> {
+  if (!transporter || !emailConfig) return;
+
+  try {
+    const job = await prisma.job.findUnique({
+      where: { id: jobId },
+      include: { org: { select: { name: true } } },
+    });
+
+    if (!job) return;
+
+    // Look up the user who triggered the job
+    let recipientEmail: string | null = null;
+    if (job.triggeredById) {
+      const user = await prisma.user.findUnique({
+        where: { id: job.triggeredById },
+        select: { email: true },
+      });
+      recipientEmail = user?.email || null;
+    }
+
+    if (!recipientEmail) return;
+
+    const statusText =
+      status === 'COMPLETED' ? 'completed successfully'
+      : status === 'FAILED' ? 'failed'
+      : 'was cancelled';
+
+    const subject = `${STATUS_EMOJI[status]} Job ${status}: ${job.type} for ${job.org.name}`;
+
+    const html = buildEmailHtml(`
+      <p>Your job ${escapeHtml(statusText)}.</p>
+      ${detailRow('Status', `<span class="status-badge status-${status.toLowerCase()}">${status}</span>`)}
+      ${detailRow('Job Type', escapeHtml(job.type))}
+      ${detailRow('Organization', escapeHtml(job.org.name))}
+      ${detailRow('Job ID', `<span style="font-family: monospace; font-size: 12px;">${job.id}</span>`)}
+      ${detailRow('Started', job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A')}
+      ${detailRow('Completed', job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A')}
+      ${error ? `
+      <div class="error-box">
+        <div class="error-title">Error Details</div>
+        <div class="error-message">${escapeHtml(error)}</div>
+      </div>` : ''}
+    `);
+
+    const text = [
+      `Homelab Orchestrator - Job ${status}`,
+      '',
+      `Your job ${statusText}.`,
+      '',
+      `Status: ${status}`,
+      `Job Type: ${job.type}`,
+      `Organization: ${job.org.name}`,
+      `Job ID: ${job.id}`,
+      `Started: ${job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A'}`,
+      `Completed: ${job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A'}`,
+      error ? `\nError: ${error}` : '',
+      '',
+      'This is an automated message from Homelab Orchestrator.',
+    ].join('\n').trim();
+
+    await transporter.sendMail({
+      from: emailConfig.from,
+      to: recipientEmail,
+      subject,
+      text,
+      html,
+    });
+
+    console.log(`Email notification sent to ${recipientEmail} for job ${jobId}`);
+  } catch (err) {
+    console.error('Failed to send email notification:', err);
+  }
+}
+
+/**
+ * Send a service lifecycle notification email
+ */
+export async function sendServiceStatusEmail(
+  serviceId: string,
+  action: 'DEPLOYED' | 'DESTROYED' | 'FAILED',
+  error?: string,
+): Promise<void> {
+  if (!transporter || !emailConfig) return;
+
+  try {
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: {
+        org: { select: { name: true } },
+        server: { select: { name: true } },
+      },
+    });
+
+    if (!service) return;
+
+    // Get org owner email
+    const owner = await prisma.orgMember.findFirst({
+      where: { orgId: service.orgId, role: 'OWNER' },
+      include: { user: { select: { email: true, name: true } } },
+    });
+
+    if (!owner?.user?.email) return;
+
+    const messages: Record<string, { body: string }> = {
+      DEPLOYED: { body: `Service "${service.name}" has been deployed successfully on ${service.server.name}.` },
+      DESTROYED: { body: `Service "${service.name}" has been removed from ${service.server.name}.` },
+      FAILED: { body: `Service "${service.name}" deployment failed.${error ? ` Error: ${error}` : ''}` },
+    };
+
+    const msg = messages[action];
+    if (!msg) return;
+
+    const subject = `${STATUS_EMOJI[action] || ''} Service ${action}: ${service.name}`;
+
+    const html = buildEmailHtml(`
+      <p>Hi ${escapeHtml(owner.user.name)},</p>
+      <p>${escapeHtml(msg.body)}</p>
+      ${detailRow('Service', escapeHtml(service.name))}
+      ${detailRow('Server', escapeHtml(service.server.name))}
+      ${detailRow('Organization', escapeHtml(service.org.name))}
+      ${error ? `
+      <div class="error-box">
+        <div class="error-title">Error Details</div>
+        <div class="error-message">${escapeHtml(error)}</div>
+      </div>` : ''}
+    `);
+
+    const text = `Hi ${owner.user.name},\n\n${msg.body}\n\nService: ${service.name}\nServer: ${service.server.name}\nOrganization: ${service.org.name}\n${error ? `Error: ${error}\n` : ''}\nThis is an automated message from Homelab Orchestrator.`;
+
+    await transporter.sendMail({
+      from: emailConfig.from,
+      to: owner.user.email,
+      subject,
+      text,
+      html,
+    });
+
+    console.log(`Service email sent to ${owner.user.email}: ${action}`);
+  } catch (err) {
+    console.error('Failed to send service email:', err);
+  }
+}
+
+// =============================================================================
+// HTML template helpers
+// =============================================================================
+
+const STATUS_EMOJI: Record<string, string> = {
+  COMPLETED: '✅',
+  DEPLOYED: '🚀',
+  FAILED: '❌',
+  CANCELLED: '⚪',
+  DESTROYED: '🗑️',
+};
+
+function escapeHtml(text: string): string {
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return text.replace(/[&<>"']/g, (c) => entities[c]);
+}
+
+function detailRow(label: string, value: string): string {
+  return `<div class="detail"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+}
+
+function buildEmailHtml(content: string): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background: #1f2937; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+    .content { background: #f9fafb; padding: 20px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px; }
+    .status-badge { display: inline-block; padding: 4px 12px; border-radius: 9999px; font-size: 14px; font-weight: 500; }
+    .status-completed, .status-deployed { background: #d1fae5; color: #065f46; }
+    .status-failed { background: #fee2e2; color: #991b1b; }
+    .status-cancelled, .status-destroyed { background: #f3f4f6; color: #374151; }
+    .detail { margin: 10px 0; }
+    .label { color: #6b7280; font-size: 12px; text-transform: uppercase; }
+    .value { font-weight: 500; }
+    .error-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 12px; margin-top: 16px; }
+    .error-title { color: #991b1b; font-weight: 600; margin-bottom: 4px; }
+    .error-message { color: #b91c1c; font-family: monospace; font-size: 14px; }
+    .footer { text-align: center; margin-top: 20px; color: #9ca3af; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header"><h1 style="margin: 0; font-size: 18px;">Homelab Orchestrator</h1></div>
+    <div class="content">${content}</div>
+    <div class="footer"><p>This is an automated message from Homelab Orchestrator.</p></div>
+  </div>
+</body>
+</html>`.trim();
+}
