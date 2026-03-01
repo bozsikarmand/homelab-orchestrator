@@ -20,6 +20,8 @@
     "next": "Next",
     "search": "Search",
     "noResults": "No results found",
+    "yes": "Yes",
+    "no": "No",
     "actions": "Actions",
     "status": "Status",
     "name": "Name",
@@ -141,7 +143,9 @@
     "providerConnected": "Connected",
     "providerError": "Connection Error",
     "providerCreated": "Provider created",
+    "providerUpdated": "Provider updated",
     "providerDeleted": "Provider deleted",
+    "infraSettings": "Infrastructure Settings",
     "noProviders": "No providers configured yet."
   },
   "security": {
