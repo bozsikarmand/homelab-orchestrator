@@ -60,12 +60,13 @@ export function setupJobProcessor() {
         cancel: () => { cancelled = true; },
       });
 
-      // Update job status to running
+      // Update job status to running (clear any error from previous attempt)
       await prisma.job.update({
         where: { id: jobId },
         data: {
           status: 'RUNNING',
           startedAt: new Date(),
+          error: null,
         },
       });
 
@@ -83,7 +84,7 @@ export function setupJobProcessor() {
           if (job.data.serviceId) {
             await prisma.service.updateMany({
               where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
-              data: { status: 'FAILED' },
+              data: { status: 'ERROR' },
             });
           }
           emitJobStatus(jobId, 'CANCELLED');
@@ -125,11 +126,11 @@ export function setupJobProcessor() {
           },
         });
 
-        // Mark associated service as FAILED so it doesn't block future deploys
+        // Mark associated service as ERROR so it doesn't block future deploys
         if (job.data.serviceId) {
           await prisma.service.updateMany({
             where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
-            data: { status: 'FAILED' },
+            data: { status: 'ERROR' },
           });
         }
 
