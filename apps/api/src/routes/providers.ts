@@ -192,11 +192,25 @@ providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), as
       return res.status(404).json({ error: 'Provider not found' });
     }
 
+    // Merge credentials: keep original values for masked fields (containing ********)
+    let mergedCredentials: Record<string, unknown> | undefined = undefined;
+    if (credentials) {
+      const existing = (provider.credentials as Record<string, unknown>) || {};
+      mergedCredentials = { ...existing };
+      for (const [key, value] of Object.entries(credentials)) {
+        if (typeof value === 'string' && value.includes('********')) {
+          // Keep original value — user didn't change this field
+          continue;
+        }
+        mergedCredentials[key] = value;
+      }
+    }
+
     const updated = await prisma.provider.update({
       where: { id: providerId },
       data: {
         ...(name && { name }),
-        ...(credentials && { credentials }),
+        ...(mergedCredentials && { credentials: mergedCredentials }),
       },
     });
 
