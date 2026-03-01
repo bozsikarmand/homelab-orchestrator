@@ -173,6 +173,10 @@ export class DeployEngine {
           env.PROXMOX_VE_API_TOKEN = String(creds.apiToken);
         }
 
+        // SSH access to Proxmox host (needed for file uploads, cloud-init)
+        if (creds.sshUsername) env.PROXMOX_VE_SSH_USERNAME = String(creds.sshUsername);
+        if (creds.sshPrivateKey) env.PROXMOX_VE_SSH_PRIVATE_KEY = String(creds.sshPrivateKey);
+
         // Skip TLS verification for self-signed certs (common in homelab)
         env.PROXMOX_VE_INSECURE = '1';
         break;
