@@ -163,23 +163,18 @@ export class DeployEngine {
 
     switch (provider.type) {
       case 'PROXMOX': {
-        if (creds.endpoint) env.PM_API_URL = `${creds.endpoint}/api2/json`;
+        // bpg/proxmox provider uses PROXMOX_VE_* env vars
+        if (creds.endpoint) env.PROXMOX_VE_ENDPOINT = String(creds.endpoint);
 
-        // Handle both tokenId+tokenSecret (from setup wizard) and combined apiToken
+        // Handle both tokenId+tokenSecret and combined apiToken
         if (creds.tokenId && creds.tokenSecret) {
-          env.PM_API_TOKEN_ID = String(creds.tokenId);
-          env.PM_API_TOKEN_SECRET = String(creds.tokenSecret);
+          env.PROXMOX_VE_API_TOKEN = `${creds.tokenId}=${creds.tokenSecret}`;
         } else if (creds.apiToken) {
-          const token = String(creds.apiToken);
-          const eqIdx = token.indexOf('=');
-          if (eqIdx !== -1) {
-            env.PM_API_TOKEN_ID = token.substring(0, eqIdx);
-            env.PM_API_TOKEN_SECRET = token.substring(eqIdx + 1);
-          }
+          env.PROXMOX_VE_API_TOKEN = String(creds.apiToken);
         }
 
         // Skip TLS verification for self-signed certs (common in homelab)
-        env.PM_TLS_INSECURE = '1';
+        env.PROXMOX_VE_INSECURE = '1';
         break;
       }
 
@@ -220,9 +215,11 @@ export class DeployEngine {
     }
 
     // Also pass any config values that match terraform variable names directly
+    // (skip keys that are already handled by variableMapping)
+    const mappedKeys = new Set(Object.keys(definition.terraform?.variableMapping ?? {}));
     for (const variable of definition.variables ?? []) {
       const tfName = variable.name;
-      if (config[tfName] !== undefined && !(tfName in vars)) {
+      if (config[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName)) {
         vars[tfName] = config[tfName];
       }
     }

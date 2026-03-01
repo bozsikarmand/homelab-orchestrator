@@ -251,9 +251,11 @@ export default function Marketplace() {
                       required={v.required}
                     >
                       {!v.default && <option value="">--</option>}
-                      {v.options?.map((opt: string) => (
-                        <option key={opt} value={opt}>{opt}</option>
-                      ))}
+                      {v.options?.map((opt: any) => {
+                        const val = typeof opt === 'string' ? opt : opt.value;
+                        const label = typeof opt === 'string' ? opt : opt.label;
+                        return <option key={val} value={val}>{label}</option>;
+                      })}
                     </select>
                   ) : v.type === 'boolean' ? (
                     <select
