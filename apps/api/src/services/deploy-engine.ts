@@ -179,6 +179,15 @@ export class DeployEngine {
 
     const username = String(creds.sshUsername || 'root');
     const providerTf = [
+      'terraform {',
+      '  required_providers {',
+      '    proxmox = {',
+      '      source  = "bpg/proxmox"',
+      '      version = ">= 0.70.0"',
+      '    }',
+      '  }',
+      '}',
+      '',
       'provider "proxmox" {',
       '  ssh {',
       `    username    = "${username}"`,
