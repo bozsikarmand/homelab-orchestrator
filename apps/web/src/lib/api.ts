@@ -75,15 +75,15 @@ class ApiClient {
       headers.Authorization = `Bearer ${this.accessToken}`;
       const retry = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
       if (!retry.ok) {
-        const err = await retry.json().catch(() => ({}));
-        throw new ApiError(retry.status, err.error || err.message || 'Request failed', err.code);
+        const body = await retry.json().catch(() => ({}));
+        throw new ApiError(retry.status, parseErrorMessage(body), parseErrorCode(body));
       }
       return retry.json();
     }
 
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new ApiError(response.status, err.error || err.message || 'Request failed', err.code);
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(response.status, parseErrorMessage(body), parseErrorCode(body));
     }
 
     return response.json();
@@ -161,6 +161,19 @@ class ApiClient {
 
     return this.refreshPromise;
   }
+}
+
+// Parse error message from various API response formats:
+// { error: { message, code } } or { error: "string" } or { message: "string" }
+function parseErrorMessage(body: any): string {
+  if (typeof body.error === 'string') return body.error;
+  if (body.error?.message) return body.error.message;
+  if (body.message) return body.message;
+  return 'Request failed';
+}
+
+function parseErrorCode(body: any): string | undefined {
+  return body.error?.code || body.code;
 }
 
 export class ApiError extends Error {
