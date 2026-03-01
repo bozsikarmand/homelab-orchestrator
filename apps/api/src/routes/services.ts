@@ -90,7 +90,18 @@ servicesRouter.post('/', async (req, res, next) => {
       throw new AppError(400, 'Server not ready for deployments', 'SERVER_NOT_READY');
     }
 
-    // Prevent duplicate deploys of the same catalog service
+    // Prevent duplicate deploys — but auto-clean stale ones (stuck > 15 min)
+    const staleThreshold = new Date(Date.now() - 15 * 60 * 1000);
+    await prisma.service.updateMany({
+      where: {
+        orgId: data.orgId,
+        catalogSlug: data.catalogSlug,
+        status: { in: ['PENDING', 'DEPLOYING'] },
+        updatedAt: { lt: staleThreshold },
+      },
+      data: { status: 'FAILED' },
+    });
+
     const existingDeploy = await prisma.service.findFirst({
       where: {
         orgId: data.orgId,
