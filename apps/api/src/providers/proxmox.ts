@@ -26,20 +26,29 @@ export class ProxmoxProvider implements InfraProvider {
 
   constructor(credentials: ProviderCredentials) {
     const creds = credentials as ProxmoxCredentials;
-    if (!creds.endpoint || !creds.apiToken) {
-      throw new Error('Proxmox provider requires endpoint and apiToken');
+    if (!creds.endpoint) {
+      throw new Error('Proxmox provider requires endpoint');
     }
 
     this.endpoint = creds.endpoint.replace(/\/+$/, '');
     this.defaultNode = creds.defaultNode;
 
-    // Parse token: user@realm!tokenid=secret
-    const eqIndex = creds.apiToken.indexOf('=');
-    if (eqIndex === -1) {
-      throw new Error('Invalid Proxmox API token format. Expected: user@realm!tokenid=secret');
+    // Support both formats:
+    // 1. Separate tokenId + tokenSecret fields (from setup UI)
+    // 2. Combined apiToken = "user@realm!tokenid=secret"
+    if (creds.tokenId && creds.tokenSecret) {
+      this.tokenId = creds.tokenId;
+      this.tokenSecret = creds.tokenSecret;
+    } else if (creds.apiToken) {
+      const eqIndex = creds.apiToken.indexOf('=');
+      if (eqIndex === -1) {
+        throw new Error('Invalid Proxmox API token format. Expected: user@realm!tokenid=secret');
+      }
+      this.tokenId = creds.apiToken.substring(0, eqIndex);
+      this.tokenSecret = creds.apiToken.substring(eqIndex + 1);
+    } else {
+      throw new Error('Proxmox provider requires tokenId + tokenSecret or apiToken');
     }
-    this.tokenId = creds.apiToken.substring(0, eqIndex);
-    this.tokenSecret = creds.apiToken.substring(eqIndex + 1);
   }
 
   disconnect(): void {
@@ -53,22 +62,34 @@ export class ProxmoxProvider implements InfraProvider {
   private async request<T = any>(path: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.endpoint}/api2/json${path}`;
 
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-    });
+    // Proxmox typically uses self-signed certificates
+    const prevTLS = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
-    if (!response.ok) {
-      const body = await response.text();
-      throw new Error(`Proxmox API error ${response.status}: ${body}`);
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers: {
+          Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
+          'Content-Type': 'application/json',
+          ...options.headers,
+        },
+      });
+
+      if (!response.ok) {
+        const body = await response.text();
+        throw new Error(`Proxmox API error ${response.status}: ${body}`);
+      }
+
+      const json = (await response.json()) as { data: T };
+      return json.data;
+    } finally {
+      if (prevTLS !== undefined) {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevTLS;
+      } else {
+        delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      }
     }
-
-    const json = (await response.json()) as { data: T };
-    return json.data;
   }
 
   // ---------------------------------------------------------------------------
