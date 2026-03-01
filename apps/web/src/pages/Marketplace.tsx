@@ -202,22 +202,12 @@ export default function Marketplace() {
                 <>
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">VM ID</label>
-                      <input
-                        type="number"
-                        value={deployForm.config.vm_id ?? ''}
-                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, vm_id: e.target.value } }))}
-                        placeholder="Auto"
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">IP Address</label>
                       <input
                         type="text"
                         value={deployForm.config.ip_address ?? ''}
                         onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
-                        placeholder="192.168.100.20/24"
+                        placeholder="192.168.100.20"
                         className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
                         required
                       />
@@ -233,7 +223,45 @@ export default function Marketplace() {
                         required
                       />
                     </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">VM ID</label>
+                      <input
+                        type="number"
+                        value={deployForm.config.vm_id ?? ''}
+                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, vm_id: e.target.value } }))}
+                        placeholder="Auto"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                      />
+                    </div>
                   </div>
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
+                      {t('marketplace.advancedSettings')}
+                    </summary>
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subnet</label>
+                        <select
+                          value={deployForm.config.subnet ?? '/24'}
+                          onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, subnet: e.target.value } }))}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                        >
+                          <option value="/8">/8 (16M hosts)</option>
+                          <option value="/16">/16 (65K hosts)</option>
+                          <option value="/20">/20 (4K hosts)</option>
+                          <option value="/22">/22 (1K hosts)</option>
+                          <option value="/23">/23 (510 hosts)</option>
+                          <option value="/24">/24 (254 hosts)</option>
+                          <option value="/25">/25 (126 hosts)</option>
+                          <option value="/26">/26 (62 hosts)</option>
+                          <option value="/27">/27 (30 hosts)</option>
+                          <option value="/28">/28 (14 hosts)</option>
+                          <option value="/29">/29 (6 hosts)</option>
+                          <option value="/30">/30 (2 hosts)</option>
+                        </select>
+                      </div>
+                    </div>
+                  </details>
                 </>
               )}
 

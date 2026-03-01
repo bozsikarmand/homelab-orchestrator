@@ -89,7 +89,8 @@
     "selectServer": "Celszerver valasztasa",
     "configure": "Konfiguralas",
     "summary": "Osszefoglalas",
-    "deploying": "Telepites folyamatban..."
+    "deploying": "Telepites folyamatban...",
+    "advancedSettings": "Haladó beállítások"
   },
   "services": {
     "title": "Szolgaltatasok",

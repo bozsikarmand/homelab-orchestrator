@@ -89,7 +89,8 @@
     "selectServer": "Select Target Server",
     "configure": "Configure",
     "summary": "Summary",
-    "deploying": "Deploying..."
+    "deploying": "Deploying...",
+    "advancedSettings": "Advanced settings"
   },
   "services": {
     "title": "Services",
