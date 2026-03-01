@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { loadCatalog, getServiceDefinition } from '../services/catalog.js';
+import { getFullCatalog, getServiceDefinition } from '../services/catalog.js';
 import { authenticate } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 
@@ -10,7 +10,7 @@ catalogRouter.use(authenticate);
 // List all available services
 catalogRouter.get('/', async (_req, res, next) => {
   try {
-    const catalog = await loadCatalog();
+    const catalog = await getFullCatalog();
     res.json({ catalog });
   } catch (err) {
     next(err);
