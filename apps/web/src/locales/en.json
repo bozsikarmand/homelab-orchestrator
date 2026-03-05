@@ -7,7 +7,8 @@
     "audit": "Audit Log",
     "settings": "Settings",
     "security": "Security",
-    "billing": "Billing"
+    "billing": "Billing",
+    "services": "Services"
   },
   "common": {
     "loading": "Loading...",
@@ -95,6 +96,7 @@
   "services": {
     "title": "Services",
     "noServices": "No services deployed",
+    "details": "Details",
     "configuration": "Configuration",
     "outputs": "Outputs",
     "recentJobs": "Recent Jobs"
