@@ -58,6 +58,12 @@ variable "ssh_bastion_key_path" {
   default     = null
 }
 
+variable "network_bridge" {
+  description = "Proxmox network bridge for the VM"
+  type        = string
+  default     = "vmbr1"
+}
+
 # ---------------------------------------------------------------------------
 # Service-specific variables (from user config via variableMapping)
 # ---------------------------------------------------------------------------
@@ -122,6 +128,7 @@ module "openbao_vm" {
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
+  network_bridge       = var.network_bridge
 }
 
 module "provisioner_openbao" {
