@@ -11,6 +11,7 @@ import ServerDetail from './pages/ServerDetail';
 import AddServer from './pages/AddServer';
 import Marketplace from './pages/Marketplace';
 import Jobs from './pages/Jobs';
+import Services from './pages/Services';
 import ServiceDetail from './pages/ServiceDetail';
 import Audit from './pages/Audit';
 import Settings from './pages/Settings';
@@ -85,6 +86,7 @@ export default function App() {
           <Route path="/servers/add" element={<AddServer />} />
           <Route path="/servers/:id" element={<ServerDetail />} />
           <Route path="/marketplace" element={<Marketplace />} />
+          <Route path="/services" element={<Services />} />
           <Route path="/services/:id" element={<ServiceDetail />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/audit" element={<Audit />} />
