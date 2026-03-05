@@ -135,10 +135,11 @@ module "provisioner_openbao" {
   source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-openbao"
   depends_on = [module.openbao_vm]
 
-  ssh_host             = module.openbao_vm.ip_address
-  ssh_private_key_path = var.ssh_private_key_path
-  bastion_host         = var.ssh_jump_host
-  bastion_user         = var.ssh_bastion_user
+  ssh_host                 = module.openbao_vm.ip_address
+  ssh_private_key_path     = var.ssh_private_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
   api_addr             = "${var.openbao_enable_tls ? "https" : "http"}://${module.openbao_vm.ip_address}:8200"
   enable_tls           = var.openbao_enable_tls
   enable_ui            = var.openbao_enable_ui
