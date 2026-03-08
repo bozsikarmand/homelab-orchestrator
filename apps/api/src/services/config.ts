@@ -19,7 +19,7 @@ if (!envKey) {
 
 const ENCRYPTION_KEY = envKey || 'homelab-orchestrator-dev-key-32b!';
 
-function encrypt(text: string): string {
+export function encrypt(text: string): string {
   const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
   const iv = crypto.randomBytes(16);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -31,7 +31,7 @@ function encrypt(text: string): string {
   return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
 }
 
-function decrypt(encryptedText: string): string {
+export function decrypt(encryptedText: string): string {
   const [ivHex, authTagHex, encrypted] = encryptedText.split(':');
   const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
   const iv = Buffer.from(ivHex, 'hex');

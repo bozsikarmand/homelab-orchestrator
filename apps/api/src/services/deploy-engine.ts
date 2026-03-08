@@ -2,12 +2,17 @@ import type { Service, Provider } from '@prisma/client';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomBytes } from 'crypto';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { sha512 } from 'sha512-crypt-ts';
 import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
 import { generateEphemeralKeyPair, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
+import { encrypt } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
+
+const execFileAsync = promisify(execFile);
 
 /**
  * Orchestrates service deployments via Terraform.
@@ -123,7 +128,25 @@ export class DeployEngine {
         vmId = typeof raw === 'number' ? raw : parseInt(String(raw), 10) || null;
       }
 
-      // 9. Update service
+      // 9. Run postDeploy steps (collect credentials via SSH before key is destroyed)
+      let encryptedCredentials: string | null = null;
+      if (definition.postDeploy?.length && ipAddress) {
+        await logger.info('Running post-deploy credential collection...');
+        await logger.progress(92);
+        const creds = await this.runPostDeploy(
+          definition.postDeploy,
+          ipAddress,
+          ephemeralKey,
+          provider,
+          logger,
+        );
+        if (Object.keys(creds).length > 0) {
+          encryptedCredentials = encrypt(JSON.stringify(creds));
+          await logger.info(`Collected ${Object.keys(creds).length} credential(s)`);
+        }
+      }
+
+      // 10. Update service
       await prisma.service.update({
         where: { id: service.id },
         data: {
@@ -131,6 +154,7 @@ export class DeployEngine {
           ipAddress,
           vmId,
           outputs: outputs as any,
+          credentials: encryptedCredentials,
           tfStatePath: workspacePath,
         },
       });
@@ -251,6 +275,65 @@ export class DeployEngine {
     }
 
     await logger.info(`VM ${vmId} destroyed via Proxmox API`);
+  }
+
+  /**
+   * Run postDeploy SSH commands to collect credentials from the VM.
+   * Uses the ephemeral SSH key before it's destroyed.
+   */
+  private async runPostDeploy(
+    steps: Array<{ type: string; command: string; saveAs: string }>,
+    ipAddress: string,
+    ephemeralKey: EphemeralKeyPair,
+    provider: Provider,
+    logger: JobLogger,
+  ): Promise<Record<string, unknown>> {
+    const creds = provider.credentials as Record<string, unknown>;
+    const credentials: Record<string, unknown> = {};
+
+    // Build SSH args (same pattern as terraform provisioners)
+    const sshArgs = [
+      '-o', 'StrictHostKeyChecking=no',
+      '-o', 'UserKnownHostsFile=/dev/null',
+      '-o', 'ConnectTimeout=10',
+      '-o', 'BatchMode=yes',
+      '-i', ephemeralKey.privateKeyPath,
+    ];
+
+    // Add bastion/jump host if configured
+    if (creds.sshJumpHost) {
+      const jumpHost = String(creds.sshJumpHost);
+      const bastionKeyPath = path.join(path.dirname(ephemeralKey.privateKeyPath), '.proxmox-ssh-key');
+      sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ${bastionKeyPath} -W %h:%p ${jumpHost}`);
+    }
+
+    // Strip CIDR suffix from IP
+    const ip = ipAddress.includes('/') ? ipAddress.split('/')[0] : ipAddress;
+
+    for (const step of steps) {
+      if (step.type !== 'ssh') continue;
+
+      try {
+        const { stdout } = await execFileAsync('ssh', [
+          ...sshArgs,
+          `deploy@${ip}`,
+          step.command,
+        ], { timeout: 30000 });
+
+        // Try to parse as JSON, fall back to raw string
+        try {
+          credentials[step.saveAs] = JSON.parse(stdout.trim());
+        } catch {
+          credentials[step.saveAs] = stdout.trim();
+        }
+
+        await logger.info(`Collected: ${step.saveAs}`);
+      } catch (err: any) {
+        await logger.warn(`PostDeploy step '${step.saveAs}' failed: ${err.message}`);
+      }
+    }
+
+    return credentials;
   }
 
   /**

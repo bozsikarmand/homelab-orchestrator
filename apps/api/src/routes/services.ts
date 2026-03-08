@@ -6,6 +6,7 @@ import { authenticate } from '../middleware/auth.js';
 import { requireOrg, requireServiceAccess } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
+import { decrypt } from '../services/config.js';
 
 export const servicesRouter: Router = Router();
 
@@ -145,6 +146,38 @@ servicesRouter.post('/', async (req, res, next) => {
     });
 
     res.status(201).json({ service, job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get service credentials (encrypted, admin only)
+servicesRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      select: { credentials: true },
+    });
+
+    if (!service) {
+      throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    }
+
+    if (!service.credentials) {
+      res.json({ credentials: null });
+      return;
+    }
+
+    const decrypted = JSON.parse(decrypt(service.credentials));
+
+    await auditRequest(req, {
+      action: 'CREDENTIALS_VIEWED',
+      resource: 'service',
+      resourceId: serviceId,
+    });
+
+    res.json({ credentials: decrypted });
   } catch (err) {
     next(err);
   }

@@ -1,7 +1,7 @@
 # APEX Provisioner Service - Terraform Module
 #
-# Wraps apex-provisioner-platform modules for orchestrator-managed deployment.
-# Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
+# Deploys the APEX Provisioner Platform as a VM via the orchestrator.
+# Uses homelab-core proxmox-vm module and apex-provisioner-platform provisioner.
 
 # ---------------------------------------------------------------------------
 # Infrastructure variables (injected by DeployEngine)
@@ -29,7 +29,7 @@ variable "vm_id" {
 }
 
 variable "ip_address" {
-  description = "IP address for APEX Provisioner VM (CIDR format)"
+  description = "IP address for VM (CIDR format)"
   type        = string
   default     = "192.168.100.15/24"
 }
@@ -41,7 +41,7 @@ variable "gateway" {
 }
 
 variable "ssh_jump_host" {
-  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
+  description = "SSH bastion/jump host"
   type        = string
   default     = null
 }
@@ -142,7 +142,7 @@ module "cloud_init" {
 }
 
 module "platform_vm" {
-  source = "../../../../../apex-provisioner-platform/infrastructure/terraform/modules/proxmox-vm"
+  source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
   vm_name              = "apex-provisioner"
   vm_id                = var.vm_id
@@ -152,7 +152,7 @@ module "platform_vm" {
   cloud_init_ssh_keys  = var.ssh_public_keys
   cloud_init_user_data = module.cloud_init.user_data
   cpu_cores            = 2
-  memory_mb            = 2048
+  memory_mb            = 4096
   disk_size            = "40G"
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
@@ -164,10 +164,12 @@ module "provisioner" {
   source     = "../../../../../apex-provisioner-platform/infrastructure/terraform/modules/provisioner"
   depends_on = [module.platform_vm]
 
+  vm_id                = module.platform_vm.vm_id
   ssh_host             = module.platform_vm.ip_address
   ssh_private_key_path = var.ssh_private_key_path
   bastion_host         = var.ssh_jump_host
   bastion_user         = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
   db_password          = var.db_password
   redis_password       = var.redis_password
   domain               = var.domain
