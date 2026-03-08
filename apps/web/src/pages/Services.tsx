@@ -1,42 +1,52 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
+import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
-import { Boxes, ExternalLink, Globe } from 'lucide-react';
+import { Boxes, ExternalLink, Globe, Trash2, AlertTriangle } from 'lucide-react';
+
+const ACTIVE_STATUSES = ['DEPLOYING', 'DESTROYING', 'CONNECTING', 'HARDENING'];
+
+const TRAEFIK_DOMAIN = import.meta.env.VITE_TRAEFIK_DOMAIN || 'armands.dev';
 
 function getAdminUrl(service: any): string | null {
-  const outputs = service.outputs as Record<string, any> | null;
-  if (!outputs) return null;
-
-  // Try common output keys for admin/web URLs
-  for (const key of ['api_addr', 'admin_url', 'web_url', 'url']) {
-    const val = outputs[key];
-    if (val) {
-      const url = typeof val === 'object' ? val.value : String(val);
-      if (typeof url === 'string' && url.startsWith('http')) return url;
-    }
-  }
-
-  // Fallback: if we have an IP, link to it
-  if (service.ipAddress) {
-    return `http://${service.ipAddress}`;
-  }
-
-  return null;
+  if (!service.catalogSlug) return null;
+  return `https://${service.catalogSlug}.${TRAEFIK_DOMAIN}`;
 }
 
 export default function Services() {
   const { t } = useTranslation();
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['services', orgId],
     queryFn: () => api.get<{ services: any[] }>(`/services/org/${orgId}`),
     enabled: !!orgId,
+    refetchInterval: (query) => {
+      const services = query.state.data?.services || [];
+      return services.some((s: any) => ACTIVE_STATUSES.includes(s.status)) ? 3000 : false;
+    },
+  });
+
+  const destroyMutation = useMutation({
+    mutationFn: (serviceId: string) => api.del(`/services/${serviceId}`),
+    onSuccess: () => {
+      toast.success('Destroy started');
+      setConfirmId(null);
+      queryClient.invalidateQueries({ queryKey: ['services', orgId] });
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+      setConfirmId(null);
+    },
   });
 
   const services = data?.services || [];
@@ -115,21 +125,69 @@ export default function Services() {
                     {t('services.details')}
                   </Link>
 
-                  {adminUrl && service.status === 'RUNNING' && (
-                    <a
-                      href={adminUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-auto flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700 transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Admin
-                    </a>
-                  )}
+                  <div className="ml-auto flex items-center gap-2">
+                    {adminUrl && service.status === 'RUNNING' && (
+                      <a
+                        href={adminUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Admin
+                      </a>
+                    )}
+                    {service.status !== 'DESTROYING' && (
+                      <button
+                        onClick={() => setConfirmId(service.id)}
+                        className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {t('common.destroy')}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Destroy confirmation modal */}
+      {confirmId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setConfirmId(null)}>
+          <div
+            className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
+                <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                {t('common.destroy')}
+              </h3>
+            </div>
+            <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+              {t('services.destroyConfirm', 'This will permanently destroy the service and its VM. This action cannot be undone.')}
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmId(null)}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={() => destroyMutation.mutate(confirmId)}
+                disabled={destroyMutation.isPending}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {destroyMutation.isPending ? t('common.loading') : t('common.destroy')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

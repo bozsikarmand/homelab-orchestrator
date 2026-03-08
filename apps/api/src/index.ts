@@ -19,6 +19,7 @@ import { mfaRouter } from './routes/mfa.js';
 import { ssoRouter } from './routes/sso.js';
 import { apiKeysRouter } from './routes/api-keys.js';
 import { billingRouter, stripeWebhookRouter } from './routes/billing.js';
+import { traefikRouter } from './routes/traefik.js';
 import { setupRouter } from './routes/setup.js';
 import { errorHandler } from './middleware/error.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
@@ -78,6 +79,9 @@ app.get('/health', (_req, res) => {
 
 // Setup routes (public — needed before auth)
 app.use('/api/setup', setupRouter);
+
+// Traefik HTTP provider (public — secured by shared secret)
+app.use('/api/traefik', traefikRouter);
 
 // API routes
 app.use('/api/auth', authRateLimit, authRouter);

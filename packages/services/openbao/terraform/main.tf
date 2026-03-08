@@ -99,6 +99,13 @@ variable "openbao_kv_mount_path" {
   default     = "secret"
 }
 
+variable "console_password_hash" {
+  description = "Hashed password for console login (optional, for debugging)"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 # ---------------------------------------------------------------------------
 # Modules
 # ---------------------------------------------------------------------------
@@ -109,6 +116,7 @@ module "cloud_init_openbao" {
   hostname            = "homelab-openbao"
   username            = "deploy"
   ssh_authorized_keys = var.ssh_public_keys
+  password_hash       = var.console_password_hash
 }
 
 module "openbao_vm" {

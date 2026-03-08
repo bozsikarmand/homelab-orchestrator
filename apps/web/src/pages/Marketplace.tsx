@@ -287,8 +287,8 @@ export default function Marketplace() {
                     </select>
                   ) : v.type === 'boolean' ? (
                     <select
-                      value={String(deployForm.config[v.name] ?? v.default ?? 'true')}
-                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
+                      value={String(deployForm.config[v.name] ?? v.default ?? false)}
+                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value === 'true' } }))}
                       className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
                     >
                       <option value="true">{t('common.yes')}</option>
