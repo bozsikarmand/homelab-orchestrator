@@ -299,6 +299,7 @@ module "db_vm" {
   target_node          = var.proxmox_node
   ip_address           = var.db_ip_address
   gateway              = var.gateway
+  network_bridge       = "vmbr1"
   cloud_init_ssh_keys  = var.ssh_public_keys
   cloud_init_user_data = module.cloud_init_db.user_data
   cpu_cores            = var.db_cpu_cores
@@ -322,6 +323,7 @@ module "web_vm" {
   target_node          = var.proxmox_node
   ip_address           = var.web_ip_address
   gateway              = var.gateway
+  network_bridge       = "vmbr1"
   cloud_init_ssh_keys  = var.ssh_public_keys
   cloud_init_user_data = module.cloud_init_web.user_data
   cpu_cores            = var.web_cpu_cores
