@@ -460,17 +460,31 @@ export class DeployEngine {
       }
     }
 
-    // Inject infrastructure variables from config (VM ID, IP, gateway)
-    if (config.vm_id !== undefined) vars['vm_id'] = Number(config.vm_id);
-    if (config.ip_address) {
-      let ip = String(config.ip_address);
-      if (!ip.includes('/')) {
-        const subnet = String(config.subnet || '/24');
-        ip += subnet.startsWith('/') ? subnet : `/${subnet}`;
+    // Inject standard infrastructure variables from config (VM ID, IP, gateway)
+    // Only inject these if the service doesn't define its own IP/VM variables
+    const hasOwnIpVars = (definition.variables ?? []).some(v => v.name.includes('ip_address'));
+    if (!hasOwnIpVars) {
+      if (config.vm_id !== undefined) vars['vm_id'] = Number(config.vm_id);
+      if (config.ip_address) {
+        let ip = String(config.ip_address);
+        if (!ip.includes('/')) {
+          const subnet = String(config.subnet || '/24');
+          ip += subnet.startsWith('/') ? subnet : `/${subnet}`;
+        }
+        vars['ip_address'] = ip;
       }
-      vars['ip_address'] = ip;
+      if (config.gateway) vars['gateway'] = config.gateway;
     }
-    if (config.gateway) vars['gateway'] = config.gateway;
+
+    // Auto-append /24 to any IP address variables that are missing CIDR notation
+    for (const key of Object.keys(vars)) {
+      if (key.includes('ip_address') && typeof vars[key] === 'string') {
+        const ip = vars[key] as string;
+        if (ip && !ip.includes('/')) {
+          vars[key] = ip + '/24';
+        }
+      }
+    }
 
     // Inject ephemeral SSH key pair (generated per-deployment)
     vars['ssh_public_keys'] = [ephemeralKey.publicKey];
