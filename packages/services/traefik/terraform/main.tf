@@ -58,6 +58,25 @@ variable "ssh_bastion_key_path" {
   default     = null
 }
 
+variable "network_bridge" {
+  description = "Proxmox network bridge for the VM"
+  type        = string
+  default     = "vmbr1"
+}
+
+variable "console_password_hash" {
+  description = "Hashed password for console login (optional, for debugging)"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "orchestrator_api_url" {
+  description = "Orchestrator API URL for Traefik HTTP provider"
+  type        = string
+  default     = ""
+}
+
 # ---------------------------------------------------------------------------
 # Service-specific variables (from user config via variableMapping)
 # ---------------------------------------------------------------------------
@@ -116,6 +135,7 @@ module "cloud_init_proxy" {
   hostname            = "homelab-traefik"
   username            = "deploy"
   ssh_authorized_keys = var.ssh_public_keys
+  password_hash       = var.console_password_hash
 }
 
 module "traefik_vm" {
@@ -131,6 +151,7 @@ module "traefik_vm" {
   cpu_cores            = 1
   memory_mb            = 1024
   disk_size            = "20G"
+  network_bridge       = var.network_bridge
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
@@ -145,9 +166,11 @@ module "provisioner_proxy" {
   ssh_private_key_path      = var.ssh_private_key_path
   bastion_host              = var.ssh_jump_host
   bastion_user              = var.ssh_bastion_user
+  bastion_private_key_path  = var.ssh_bastion_key_path
   traefik_version           = "3.2.3"
   cloudflare_tunnel_enabled = var.traefik_enable_cloudflare
   cloudflare_tunnel_token   = var.cloudflare_tunnel_token
+  http_provider_url         = var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/api/traefik/config" : ""
 }
 
 # ---------------------------------------------------------------------------

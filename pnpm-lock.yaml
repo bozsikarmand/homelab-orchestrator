@@ -59,6 +59,9 @@ importers:
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
+      sha512-crypt-ts:
+        specifier: ^0.1.27
+        version: 0.1.27
       ssh2:
         specifier: ^1.16.0
         version: 1.17.0
@@ -2392,6 +2395,9 @@ packages:
 
   setprototypeof@1.2.0:
     resolution: {integrity: sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw==}
+
+  sha512-crypt-ts@0.1.27:
+    resolution: {integrity: sha512-S/7vb0rJ3ZM6Y1oILqFXM+MGusE3f9SXlEB47qhkVZc2KneF1n6aHd0L1Grl3EKU8nJ44GXY69yRlWfbJXppZg==}
 
   shebang-command@2.0.0:
     resolution: {integrity: sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==}
@@ -5135,6 +5141,8 @@ snapshots:
   set-cookie-parser@2.7.2: {}
 
   setprototypeof@1.2.0: {}
+
+  sha512-crypt-ts@0.1.27: {}
 
   shebang-command@2.0.0:
     dependencies:

@@ -21,19 +21,46 @@ import SsoCallback from './pages/SsoCallback';
 
 function useSetupCheck() {
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
+  const [apiError, setApiError] = useState(false);
 
   useEffect(() => {
     api
       .get<{ isComplete: boolean }>('/setup/status')
-      .then((data) => setSetupComplete(data.isComplete))
-      .catch(() => setSetupComplete(false));
+      .then((data) => {
+        setSetupComplete(data.isComplete);
+        setApiError(false);
+      })
+      .catch(() => {
+        // API unreachable — don't redirect to setup, show error instead
+        setApiError(true);
+      });
   }, []);
 
-  return setupComplete;
+  return { setupComplete, apiError };
 }
 
 function SetupGuard({ children }: { children: React.ReactNode }) {
-  const setupComplete = useSetupCheck();
+  const { setupComplete, apiError } = useSetupCheck();
+
+  if (apiError) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="text-4xl">&#x26A0;</div>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">API Unreachable</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Cannot connect to the backend API. Please check that the server is running.
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (setupComplete === null) {
     return (

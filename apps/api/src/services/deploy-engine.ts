@@ -1,6 +1,8 @@
 import type { Service, Provider } from '@prisma/client';
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { randomBytes } from 'crypto';
+import { sha512 } from 'sha512-crypt-ts';
 import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
@@ -65,6 +67,17 @@ export class DeployEngine {
     const creds = provider.credentials as Record<string, unknown>;
     if (provider.type === 'PROXMOX' && creds.sshPrivateKey && creds.sshJumpHost) {
       tfvars['ssh_bastion_key_path'] = path.join(workspacePath, '.proxmox-ssh-key');
+    }
+
+    // Inject orchestrator API URL for services that need callback (e.g., Traefik HTTP provider)
+    if (process.env.ORCHESTRATOR_API_URL && definition.terraform?.injectOrchestratorUrl) {
+      tfvars['orchestrator_api_url'] = process.env.ORCHESTRATOR_API_URL;
+    }
+
+    // Inject console password hash if provided (for Proxmox serial console debugging)
+    const consolePassword = (service.config as Record<string, unknown>)?.console_password;
+    if (consolePassword && typeof consolePassword === 'string') {
+      tfvars['console_password_hash'] = hashPassword(consolePassword);
     }
 
     await runner.writeTfvars(workspacePath, tfvars);
@@ -133,18 +146,21 @@ export class DeployEngine {
 
   /**
    * Destroy a deployed service.
+   * Tries terraform destroy first, falls back to Proxmox API if that fails.
    */
   async destroy(service: Service, provider: Provider, logger: JobLogger): Promise<void> {
-    const tfEnv = this.buildTfEnv(provider);
-    const runner = new TerraformRunner(tfEnv);
-
-    runner.on('log', (entry) => {
-      logger.log(entry.level, entry.message).catch(() => {});
-    });
+    let tfDestroyed = false;
 
     if (!service.tfStatePath) {
       await logger.warn('No terraform state path found — skipping terraform destroy');
     } else {
+      const tfEnv = this.buildTfEnv(provider);
+      const runner = new TerraformRunner(tfEnv);
+
+      runner.on('log', (entry) => {
+        logger.log(entry.level, entry.message).catch(() => {});
+      });
+
       // Regenerate provider config (credentials may have changed since deploy)
       await this.writeProviderConfig(service.tfStatePath, provider);
 
@@ -155,11 +171,29 @@ export class DeployEngine {
         await logger.info('Running terraform destroy...');
         await logger.progress(20);
         const result = await runner.destroy(service.tfStatePath);
-        if (!result.success) {
-          throw new Error(`Terraform destroy failed: ${result.error}`);
+        if (result.success) {
+          tfDestroyed = true;
+        } else {
+          await logger.warn(`Terraform destroy failed: ${result.error}`);
         }
       } finally {
         await cleanupEphemeralKeyPair(ephemeralKey.privateKeyPath);
+      }
+    }
+
+    // Fallback: destroy VM directly via Proxmox API
+    if (!tfDestroyed && provider.type === 'PROXMOX' && service.vmId) {
+      await logger.info(`Falling back to Proxmox API to destroy VM ${service.vmId}...`);
+      await logger.progress(60);
+      await this.destroyViaProxmox(provider, service.vmId, logger);
+    }
+
+    // Clean up terraform workspace
+    if (service.tfStatePath) {
+      try {
+        await fs.rm(service.tfStatePath, { recursive: true, force: true });
+      } catch {
+        // Ignore cleanup errors
       }
     }
 
@@ -168,6 +202,55 @@ export class DeployEngine {
 
     await logger.info('Service destroyed');
     await logger.progress(100);
+  }
+
+  /**
+   * Destroy a VM directly via Proxmox API (fallback when terraform state is unavailable).
+   */
+  private async destroyViaProxmox(provider: Provider, vmId: number, logger: JobLogger): Promise<void> {
+    const creds = provider.credentials as Record<string, unknown>;
+    const endpoint = String(creds.endpoint || '').replace(/\/$/, '');
+    const node = String(creds.defaultNode || 'pve');
+
+    let token: string;
+    if (creds.tokenId && creds.tokenSecret) {
+      token = `${creds.tokenId}=${creds.tokenSecret}`;
+    } else if (creds.apiToken) {
+      token = String(creds.apiToken);
+    } else {
+      await logger.error('No Proxmox API credentials available for fallback destroy');
+      throw new Error('Missing Proxmox API credentials');
+    }
+
+    const headers = {
+      'Authorization': `PVEAPIToken=${token}`,
+    };
+
+    // Stop VM first (ignore errors if already stopped)
+    try {
+      await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`, {
+        method: 'POST',
+        headers,
+      });
+      // Wait for VM to stop
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    } catch {
+      // VM may already be stopped
+    }
+
+    // Destroy VM with purge
+    const res = await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`, {
+      method: 'DELETE',
+      headers,
+    });
+
+    if (!res.ok) {
+      const body = await res.text();
+      await logger.error(`Proxmox API destroy failed (${res.status}): ${body}`);
+      throw new Error(`Proxmox API destroy failed: ${res.status}`);
+    }
+
+    await logger.info(`VM ${vmId} destroyed via Proxmox API`);
   }
 
   /**
@@ -273,11 +356,12 @@ export class DeployEngine {
     }
 
     // Also pass any config values that match terraform variable names directly
-    // (skip keys that are already handled by variableMapping)
+    // (skip keys that are already handled by variableMapping or processed separately)
     const mappedKeys = new Set(Object.keys(definition.terraform?.variableMapping ?? {}));
+    const internalKeys = new Set(['console_password', 'vm_id', 'ip_address', 'gateway', 'subnet']);
     for (const variable of definition.variables ?? []) {
       const tfName = variable.name;
-      if (config[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName)) {
+      if (config[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName) && !internalKeys.has(tfName)) {
         vars[tfName] = config[tfName];
       }
     }
@@ -321,6 +405,14 @@ export class DeployEngine {
 
     return vars;
   }
+}
+
+/**
+ * Generate SHA-512 crypt password hash for cloud-init ($6$ format).
+ */
+function hashPassword(password: string): string {
+  const salt = randomBytes(12).toString('base64url').substring(0, 16);
+  return sha512.crypt(password, salt);
 }
 
 // Singleton
