@@ -6,7 +6,66 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { CardSkeleton } from '../components/Skeleton';
-import { Search, Database, X, Cpu, MemoryStick, HardDrive } from 'lucide-react';
+import { Search, Database, X, Cpu, MemoryStick, HardDrive, ChevronDown } from 'lucide-react';
+
+function ConfigField({ v, deployForm, setDeployForm, t }: { v: any; deployForm: any; setDeployForm: any; t: any }) {
+  const inputClass = "w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white";
+
+  if (v.type === 'select') {
+    return (
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          {v.label}{v.required && <span className="text-red-500"> *</span>}
+        </label>
+        <select
+          value={deployForm.config[v.name] ?? v.default ?? ''}
+          onChange={(e) => setDeployForm((f: any) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
+          className={inputClass}
+          required={v.required}
+        >
+          {!v.default && <option value="">--</option>}
+          {v.options?.map((opt: any) => {
+            const val = typeof opt === 'string' ? opt : opt.value;
+            const label = typeof opt === 'string' ? opt : opt.label;
+            return <option key={val} value={val}>{label}</option>;
+          })}
+        </select>
+      </div>
+    );
+  }
+
+  if (v.type === 'boolean') {
+    return (
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{v.label}</label>
+        <select
+          value={String(deployForm.config[v.name] ?? v.default ?? false)}
+          onChange={(e) => setDeployForm((f: any) => ({ ...f, config: { ...f.config, [v.name]: e.target.value === 'true' } }))}
+          className={inputClass}
+        >
+          <option value="true">{t('common.yes')}</option>
+          <option value="false">{t('common.no')}</option>
+        </select>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        {v.label}{v.required && <span className="text-red-500"> *</span>}
+      </label>
+      <input
+        type={v.type === 'password' ? 'password' : v.type === 'number' ? 'number' : 'text'}
+        value={deployForm.config[v.name] ?? v.default ?? ''}
+        onChange={(e) => setDeployForm((f: any) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
+        placeholder={v.description}
+        className={inputClass}
+        required={v.required}
+      />
+    </div>
+  );
+}
 
 export default function Marketplace() {
   const { t } = useTranslation();
@@ -58,6 +117,18 @@ export default function Marketplace() {
 
   // Find selected server's provider info to determine infra fields
   const selectedServer = servers.find((s: any) => s.id === deployForm.serverId);
+
+  // Split service variables into visible vs auto-generated
+  const allVars: any[] = deployingService?.variables || [];
+  const autoGenVars = allVars.filter((v: any) => v.generate && v.type === 'password');
+  const visibleVars = allVars.filter((v: any) => !(v.generate && v.type === 'password'));
+  const requiredVars = visibleVars.filter((v: any) => v.required);
+  const optionalVars = visibleVars.filter((v: any) => !v.required);
+
+  // If service defines its own IP variables, hide the standard infra IP/VM ID fields
+  const hasOwnIpVars = allVars.some((v: any) => v.name.includes('ip_address'));
+
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Fetch next VM ID when server is selected (Proxmox only)
   useEffect(() => {
@@ -148,8 +219,8 @@ export default function Marketplace() {
       {/* Deploy Modal */}
       {deploySlug && deployingService && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 w-full max-w-md p-6">
-            <div className="flex items-center justify-between mb-6">
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 w-full max-w-lg max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between p-6 pb-0">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                 {t('common.deploy')} {deployingService.displayName || deployingService.name}
               </h2>
@@ -169,37 +240,37 @@ export default function Marketplace() {
                   config: deployForm.config,
                 });
               }}
-              className="space-y-4"
+              className="flex flex-col flex-1 min-h-0"
             >
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('common.name')}</label>
-                <input
-                  type="text"
-                  value={deployForm.name}
-                  onChange={(e) => setDeployForm((f) => ({ ...f, name: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                  required
-                />
-              </div>
+              <div className="overflow-y-auto flex-1 p-6 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('common.name')}</label>
+                  <input
+                    type="text"
+                    value={deployForm.name}
+                    onChange={(e) => setDeployForm((f) => ({ ...f, name: e.target.value }))}
+                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    required
+                  />
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.selectServer')}</label>
-                <select
-                  value={deployForm.serverId}
-                  onChange={(e) => setDeployForm((f) => ({ ...f, serverId: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                  required
-                >
-                  <option value="">--</option>
-                  {servers.map((s: any) => (
-                    <option key={s.id} value={s.id}>{s.name} ({s.ipAddress})</option>
-                  ))}
-                </select>
-              </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.selectServer')}</label>
+                  <select
+                    value={deployForm.serverId}
+                    onChange={(e) => setDeployForm((f) => ({ ...f, serverId: e.target.value }))}
+                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    required
+                  >
+                    <option value="">--</option>
+                    {servers.map((s: any) => (
+                      <option key={s.id} value={s.id}>{s.name} ({s.ipAddress})</option>
+                    ))}
+                  </select>
+                </div>
 
-              {/* Infrastructure fields (Proxmox) */}
-              {deployForm.serverId && (
-                <>
+                {/* Standard infrastructure fields — only for single-VM services */}
+                {deployForm.serverId && !hasOwnIpVars && (
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">IP Address</label>
@@ -207,7 +278,7 @@ export default function Marketplace() {
                         type="text"
                         value={deployForm.config.ip_address ?? ''}
                         onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
-                        placeholder="192.168.100.20"
+                        placeholder="192.168.100.20/24"
                         className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
                         required
                       />
@@ -234,80 +305,47 @@ export default function Marketplace() {
                       />
                     </div>
                   </div>
-                  <details className="text-sm">
-                    <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-                      {t('marketplace.advancedSettings')}
-                    </summary>
-                    <div className="mt-3 grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subnet</label>
-                        <select
-                          value={deployForm.config.subnet ?? '/24'}
-                          onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, subnet: e.target.value } }))}
-                          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                        >
-                          <option value="/8">/8 (16M hosts)</option>
-                          <option value="/16">/16 (65K hosts)</option>
-                          <option value="/20">/20 (4K hosts)</option>
-                          <option value="/22">/22 (1K hosts)</option>
-                          <option value="/23">/23 (510 hosts)</option>
-                          <option value="/24">/24 (254 hosts)</option>
-                          <option value="/25">/25 (126 hosts)</option>
-                          <option value="/26">/26 (62 hosts)</option>
-                          <option value="/27">/27 (30 hosts)</option>
-                          <option value="/28">/28 (14 hosts)</option>
-                          <option value="/29">/29 (6 hosts)</option>
-                          <option value="/30">/30 (2 hosts)</option>
-                        </select>
+                )}
+
+                {/* Auto-generated passwords notice */}
+                {autoGenVars.length > 0 && (
+                  <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2 text-sm text-blue-700 dark:text-blue-300">
+                    {autoGenVars.length} password{autoGenVars.length > 1 ? 's' : ''} will be auto-generated
+                  </div>
+                )}
+
+                {/* Required service variables */}
+                {requiredVars.length > 0 && (
+                  <>
+                    {requiredVars.map((v: any) => (
+                      <ConfigField key={v.name} v={v} deployForm={deployForm} setDeployForm={setDeployForm} t={t} />
+                    ))}
+                  </>
+                )}
+
+                {/* Optional service variables in collapsible section */}
+                {optionalVars.length > 0 && (
+                  <div className="border border-gray-200 dark:border-gray-700 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvanced(!showAdvanced)}
+                      className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+                    >
+                      <span>Advanced ({optionalVars.length})</span>
+                      <ChevronDown className={`w-4 h-4 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+                    </button>
+                    {showAdvanced && (
+                      <div className="px-3 pb-3 space-y-3">
+                        {optionalVars.map((v: any) => (
+                          <ConfigField key={v.name} v={v} deployForm={deployForm} setDeployForm={setDeployForm} t={t} />
+                        ))}
                       </div>
-                    </div>
-                  </details>
-                </>
-              )}
+                    )}
+                  </div>
+                )}
+              </div>
 
-              {/* Dynamic config variables */}
-              {deployingService.variables?.map((v: any) => (
-                <div key={v.name}>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    {v.label}{v.required && <span className="text-red-500"> *</span>}
-                  </label>
-                  {v.type === 'select' ? (
-                    <select
-                      value={deployForm.config[v.name] ?? v.default ?? ''}
-                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
-                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                      required={v.required}
-                    >
-                      {!v.default && <option value="">--</option>}
-                      {v.options?.map((opt: any) => {
-                        const val = typeof opt === 'string' ? opt : opt.value;
-                        const label = typeof opt === 'string' ? opt : opt.label;
-                        return <option key={val} value={val}>{label}</option>;
-                      })}
-                    </select>
-                  ) : v.type === 'boolean' ? (
-                    <select
-                      value={String(deployForm.config[v.name] ?? v.default ?? false)}
-                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value === 'true' } }))}
-                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                    >
-                      <option value="true">{t('common.yes')}</option>
-                      <option value="false">{t('common.no')}</option>
-                    </select>
-                  ) : (
-                    <input
-                      type={v.type === 'password' ? 'password' : v.type === 'number' ? 'number' : 'text'}
-                      value={deployForm.config[v.name] ?? v.default ?? ''}
-                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [v.name]: e.target.value } }))}
-                      placeholder={v.description}
-                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                      required={v.required}
-                    />
-                  )}
-                </div>
-              ))}
-
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex justify-end gap-3 p-6 pt-4 border-t border-gray-200 dark:border-gray-800">
                 <button type="button" onClick={() => setDeploySlug(null)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">
                   {t('common.cancel')}
                 </button>

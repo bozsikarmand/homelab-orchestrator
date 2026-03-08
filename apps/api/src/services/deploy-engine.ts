@@ -428,12 +428,23 @@ export class DeployEngine {
     const vars: Record<string, unknown> = {};
     const creds = provider.credentials as Record<string, unknown>;
 
+    // Auto-generate passwords for variables with generate: true that weren't provided
+    const effectiveConfig = { ...config };
+    for (const variable of definition.variables ?? []) {
+      if (variable.generate && !effectiveConfig[variable.name]) {
+        const len = variable.generateLength || 24;
+        effectiveConfig[variable.name] = randomBytes(Math.ceil(len * 3 / 4))
+          .toString('base64url')
+          .substring(0, len);
+      }
+    }
+
     // Map user config to terraform variables using the definition's variable mapping.
     // YAML format: { configKey: terraformVarName }
     if (definition.terraform?.variableMapping) {
       for (const [configKey, tfVar] of Object.entries(definition.terraform.variableMapping)) {
-        if (config[configKey] !== undefined) {
-          vars[tfVar as string] = config[configKey];
+        if (effectiveConfig[configKey] !== undefined) {
+          vars[tfVar as string] = effectiveConfig[configKey];
         }
       }
     }
@@ -444,8 +455,8 @@ export class DeployEngine {
     const internalKeys = new Set(['console_password', 'vm_id', 'ip_address', 'gateway', 'subnet']);
     for (const variable of definition.variables ?? []) {
       const tfName = variable.name;
-      if (config[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName) && !internalKeys.has(tfName)) {
-        vars[tfName] = config[tfName];
+      if (effectiveConfig[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName) && !internalKeys.has(tfName)) {
+        vars[tfName] = effectiveConfig[tfName];
       }
     }
 
