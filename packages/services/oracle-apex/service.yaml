@@ -1,0 +1,318 @@
+slug: oracle-apex
+name: Oracle APEX
+displayName: "Oracle APEX Stack"
+description: "Full Oracle APEX environment with dedicated Database and Web VMs. Includes Oracle Database (19c/21c/23ai/26ai), APEX, ORDS, and Tomcat."
+version: "1.0.0"
+icon: "database"
+category: development
+
+docs:
+  url: "https://apex.oracle.com"
+  setup: |
+    Two VMs are provisioned:
+    1. Database VM — Oracle Database + APEX
+    2. Web VM — Tomcat 9 + ORDS
+
+    After deployment, access APEX at:
+      http://<web-vm-ip>:8080/ords/apex
+
+    Default admin login:
+      Workspace: INTERNAL
+      Username: ADMIN
+      Password: (see credentials)
+
+    If a workspace was configured, access it at:
+      http://<web-vm-ip>:8080/ords/<workspace_name>
+
+resources:
+  minCores: 6
+  minMemoryMB: 12288
+  minDiskGB: 80
+  recommendedCores: 8
+  recommendedMemoryMB: 16384
+  recommendedDiskGB: 120
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 1521
+    protocol: tcp
+    description: "Oracle Database listener (DB VM)"
+  - port: 8080
+    protocol: tcp
+    description: "ORDS / APEX (Web VM)"
+
+variables:
+  # --- VM configuration ---
+  - name: db_ip_address
+    type: string
+    required: true
+    label: "Database VM IP"
+    description: "IP address for the database VM (CIDR format, e.g., 192.168.100.30/24)"
+
+  - name: web_ip_address
+    type: string
+    required: true
+    label: "Web VM IP"
+    description: "IP address for the web/ORDS VM (CIDR format, e.g., 192.168.100.31/24)"
+
+  - name: db_vm_id
+    type: number
+    required: false
+    label: "Database VM ID"
+    description: "Proxmox VM ID for the database (auto if empty)"
+
+  - name: web_vm_id
+    type: number
+    required: false
+    label: "Web VM ID"
+    description: "Proxmox VM ID for the web server (auto if empty)"
+
+  - name: db_cpu_cores
+    type: number
+    required: false
+    label: "DB CPU Cores"
+    description: "CPU cores for the database VM"
+    default: 4
+
+  - name: db_memory_mb
+    type: number
+    required: false
+    label: "DB Memory (MB)"
+    description: "Memory for the database VM (minimum 8192)"
+    default: 8192
+
+  - name: db_disk_size
+    type: string
+    required: false
+    label: "DB Disk Size"
+    description: "Disk size for the database VM"
+    default: "60G"
+
+  - name: web_cpu_cores
+    type: number
+    required: false
+    label: "Web CPU Cores"
+    description: "CPU cores for the web VM"
+    default: 2
+
+  - name: web_memory_mb
+    type: number
+    required: false
+    label: "Web Memory (MB)"
+    description: "Memory for the web VM"
+    default: 4096
+
+  - name: web_disk_size
+    type: string
+    required: false
+    label: "Web Disk Size"
+    description: "Disk size for the web VM"
+    default: "30G"
+
+  # --- Oracle Database ---
+  - name: oracle_version
+    type: select
+    required: false
+    label: "Oracle Version"
+    description: "Oracle Database version to install"
+    default: "26ai"
+    options:
+      - value: "26ai"
+        label: "Oracle 26ai (latest)"
+      - value: "23ai"
+        label: "Oracle 23ai"
+      - value: "21c"
+        label: "Oracle 21c"
+      - value: "19c"
+        label: "Oracle 19c"
+
+  - name: oracle_edition
+    type: select
+    required: false
+    label: "Oracle Edition"
+    description: "Oracle Database edition"
+    default: "free"
+    options:
+      - value: "free"
+        label: "Free"
+      - value: "xe"
+        label: "Express Edition (XE)"
+
+  - name: oracle_sys_password
+    type: password
+    required: false
+    label: "SYS Password"
+    description: "Oracle SYS/SYSTEM password"
+    generate: true
+    generateLength: 20
+
+  # --- APEX ---
+  - name: apex_version
+    type: string
+    required: false
+    label: "APEX Version"
+    description: "Oracle APEX version to install"
+    default: "24.2"
+
+  - name: apex_admin_password
+    type: password
+    required: false
+    label: "APEX Admin Password"
+    description: "APEX INTERNAL workspace ADMIN password"
+    generate: true
+    generateLength: 20
+
+  - name: apex_admin_email
+    type: string
+    required: false
+    label: "APEX Admin Email"
+    description: "Email for the APEX ADMIN account"
+    default: "admin@localhost"
+
+  - name: apex_public_user_password
+    type: password
+    required: false
+    label: "APEX_PUBLIC_USER Password"
+    description: "Password for APEX_PUBLIC_USER database account"
+    generate: true
+    generateLength: 24
+
+  - name: apex_listener_password
+    type: password
+    required: false
+    label: "APEX_LISTENER Password"
+    description: "Password for APEX_LISTENER database account"
+    generate: true
+    generateLength: 24
+
+  - name: apex_rest_public_user_password
+    type: password
+    required: false
+    label: "APEX_REST_PUBLIC_USER Password"
+    description: "Password for APEX_REST_PUBLIC_USER database account"
+    generate: true
+    generateLength: 24
+
+  # --- ORDS ---
+  - name: ords_version
+    type: string
+    required: false
+    label: "ORDS Version"
+    description: "Oracle REST Data Services version"
+    default: "25.1"
+
+  - name: ords_public_user_password
+    type: password
+    required: false
+    label: "ORDS_PUBLIC_USER Password"
+    description: "Password for ORDS_PUBLIC_USER database account"
+    generate: true
+    generateLength: 24
+
+  # --- Tomcat ---
+  - name: tomcat_version
+    type: string
+    required: false
+    label: "Tomcat Version"
+    description: "Apache Tomcat version (must be 9.x)"
+    default: "9.0.113"
+
+  # --- APEX Workspace (optional) ---
+  - name: workspace_name
+    type: string
+    required: false
+    label: "Workspace Name"
+    description: "APEX workspace to create (leave empty to skip)"
+
+  - name: workspace_password
+    type: password
+    required: false
+    label: "Workspace Schema Password"
+    description: "Password for the workspace schema"
+    generate: true
+    generateLength: 20
+
+  - name: dev_username
+    type: string
+    required: false
+    label: "Developer Username"
+    description: "Developer user for the workspace"
+
+  - name: dev_password
+    type: password
+    required: false
+    label: "Developer Password"
+    description: "Developer user password"
+    generate: true
+    generateLength: 20
+
+  - name: dev_email
+    type: string
+    required: false
+    label: "Developer Email"
+    description: "Developer user email"
+    default: "dev@localhost"
+
+  # --- Domain ---
+  - name: domain
+    type: string
+    required: false
+    label: "Domain"
+    description: "Domain for the APEX instance (e.g., apex.example.com)"
+
+terraform:
+  module: "./terraform"
+  variableMapping:
+    db_ip_address: db_ip_address
+    web_ip_address: web_ip_address
+    db_vm_id: db_vm_id
+    web_vm_id: web_vm_id
+    db_cpu_cores: db_cpu_cores
+    db_memory_mb: db_memory_mb
+    db_disk_size: db_disk_size
+    web_cpu_cores: web_cpu_cores
+    web_memory_mb: web_memory_mb
+    web_disk_size: web_disk_size
+    oracle_version: oracle_version
+    oracle_edition: oracle_edition
+    oracle_sys_password: oracle_sys_password
+    apex_version: apex_version
+    apex_admin_password: apex_admin_password
+    apex_admin_email: apex_admin_email
+    apex_public_user_password: apex_public_user_password
+    apex_listener_password: apex_listener_password
+    apex_rest_public_user_password: apex_rest_public_user_password
+    ords_version: ords_version
+    ords_public_user_password: ords_public_user_password
+    tomcat_version: tomcat_version
+    workspace_name: workspace_name
+    workspace_password: workspace_password
+    dev_username: dev_username
+    dev_password: dev_password
+    dev_email: dev_email
+    domain: domain
+  outputs:
+    - name: db_vm_ip
+      label: "Database VM IP"
+    - name: web_vm_ip
+      label: "Web VM IP"
+    - name: apex_url
+      label: "APEX URL"
+    - name: apex_admin_url
+      label: "APEX Admin URL"
+    - name: db_connection_string
+      label: "Database Connection String"
+
+postDeploy:
+  - type: ssh
+    command: "echo '{\"apex_admin_password\": \"'$(cat /tmp/.apex-admin-pw 2>/dev/null || echo 'see-config')'\"}'"
+    saveAs: apex_credentials
+
+healthCheck:
+  type: http
+  path: "/ords/apex"
+  port: 8080
+  interval: 60
+  timeout: 15
