@@ -298,6 +298,8 @@ terraform:
       label: "Database VM IP"
     - name: web_vm_ip
       label: "Web VM IP"
+    - name: web_url
+      label: "Web URL"
     - name: apex_url
       label: "APEX URL"
     - name: apex_admin_url

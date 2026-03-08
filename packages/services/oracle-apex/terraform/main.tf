@@ -425,6 +425,10 @@ output "web_vm_id" {
   value = module.web_vm.vm_id
 }
 
+output "web_url" {
+  value = "http://${module.web_vm.ip_address}:8080"
+}
+
 output "apex_url" {
   value = "http://${module.web_vm.ip_address}:8080/ords/apex"
 }
