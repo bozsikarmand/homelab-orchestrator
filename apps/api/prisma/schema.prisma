@@ -301,6 +301,7 @@ model Service {
   status          ServiceStatus @default(PENDING)
   config          Json          // Service-specific configuration
   outputs         Json?         // Terraform outputs
+  credentials     String?       // Encrypted JSON with service credentials (postDeploy)
 
   // Terraform state path
   tfStatePath     String?
@@ -491,6 +492,7 @@ enum AuditAction {
   SERVICE_STOPPED
   SERVICE_RESTARTED
   SERVICE_UPDATED
+  CREDENTIALS_VIEWED
 
   // Jobs
   JOB_CREATED

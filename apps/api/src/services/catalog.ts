@@ -59,9 +59,15 @@ export interface ServiceDefinition {
   variables: ServiceVariable[];
   terraform: {
     module: string;
+    injectOrchestratorUrl?: boolean;
     variableMapping: Record<string, string>;
     outputs: { name: string; label: string }[];
   };
+  postDeploy?: Array<{
+    type: 'ssh';
+    command: string;
+    saveAs: string;
+  }>;
   healthCheck?: {
     type: 'http' | 'tcp';
     path?: string;
