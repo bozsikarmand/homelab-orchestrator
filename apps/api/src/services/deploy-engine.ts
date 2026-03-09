@@ -205,11 +205,30 @@ export class DeployEngine {
       }
     }
 
-    // Fallback: destroy VM directly via Proxmox API
-    if (!tfDestroyed && provider.type === 'PROXMOX' && service.vmId) {
-      await logger.info(`Falling back to Proxmox API to destroy VM ${service.vmId}...`);
-      await logger.progress(60);
-      await this.destroyViaProxmox(provider, service.vmId, logger);
+    // Fallback: destroy VM(s) directly via Proxmox API
+    if (!tfDestroyed && provider.type === 'PROXMOX') {
+      // Collect all VM IDs from service record and outputs
+      const vmIds = new Set<number>();
+      if (service.vmId) vmIds.add(service.vmId);
+
+      const outputs = service.outputs as Record<string, unknown> | null;
+      if (outputs) {
+        for (const [key, val] of Object.entries(outputs)) {
+          if (key.includes('vm_id') && val != null) {
+            const raw = typeof val === 'object' ? (val as any).value : val;
+            const num = Number(raw);
+            if (!isNaN(num) && num > 0) vmIds.add(num);
+          }
+        }
+      }
+
+      if (vmIds.size > 0) {
+        await logger.info(`Falling back to Proxmox API to destroy ${vmIds.size} VM(s): ${[...vmIds].join(', ')}...`);
+        await logger.progress(60);
+        for (const vmId of vmIds) {
+          await this.destroyViaProxmox(provider, vmId, logger);
+        }
+      }
     }
 
     // Clean up terraform workspace
