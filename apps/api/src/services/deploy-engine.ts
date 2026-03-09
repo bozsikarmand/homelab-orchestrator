@@ -487,7 +487,10 @@ export class DeployEngine {
     }
 
     // Inject ephemeral SSH key pair (generated per-deployment)
-    vars['ssh_public_keys'] = [ephemeralKey.publicKey];
+    // Also include the operator's SSH public key for debug access after deploy
+    const sshKeys = [ephemeralKey.publicKey];
+    if (creds.sshPublicKey) sshKeys.push(String(creds.sshPublicKey));
+    vars['ssh_public_keys'] = sshKeys;
     vars['ssh_private_key_path'] = ephemeralKey.privateKeyPath;
 
     // Inject provider-specific infrastructure variables
