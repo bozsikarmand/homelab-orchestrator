@@ -307,6 +307,24 @@ export default function Marketplace() {
                   </div>
                 )}
 
+                {/* SSH Public Key for debug access */}
+                {deployForm.serverId && (
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
+                      SSH Public Key
+                    </summary>
+                    <div className="mt-2">
+                      <textarea
+                        value={deployForm.config.ssh_public_key ?? ''}
+                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ssh_public_key: e.target.value } }))}
+                        placeholder="ssh-ed25519 AAAA... (optional, for SSH access to the VM)"
+                        rows={2}
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-mono text-gray-900 dark:text-white"
+                      />
+                    </div>
+                  </details>
+                )}
+
                 {/* Auto-generated passwords notice */}
                 {autoGenVars.length > 0 && (
                   <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2 text-sm text-blue-700 dark:text-blue-300">
