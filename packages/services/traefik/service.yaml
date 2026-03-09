@@ -85,12 +85,6 @@ variables:
     label: "Cloudflare Tunnel Token"
     description: "Token from Cloudflare Zero Trust dashboard"
 
-  - name: console_password
-    type: password
-    required: false
-    label: "Console Password"
-    description: "Optional password for Proxmox serial console access (debugging)"
-
 terraform:
   module: "./terraform"
   injectOrchestratorUrl: true

@@ -42,6 +42,36 @@ export async function generateEphemeralKeyPair(dir: string): Promise<EphemeralKe
 }
 
 /**
+ * Generate multiple ephemeral key pairs, one per VM prefix.
+ * E.g. prefixes ['db', 'web'] → keys named .deploy-key-db, .deploy-key-web
+ */
+export async function generateEphemeralKeyPairs(
+  dir: string,
+  prefixes: string[],
+): Promise<Map<string, EphemeralKeyPair>> {
+  const keys = new Map<string, EphemeralKeyPair>();
+  for (const prefix of prefixes) {
+    const keyPath = path.join(dir, `.deploy-key-${prefix}`);
+
+    await fs.rm(keyPath, { force: true });
+    await fs.rm(keyPath + '.pub', { force: true });
+
+    await execFileAsync('ssh-keygen', [
+      '-t', 'ed25519',
+      '-f', keyPath,
+      '-N', '',
+      '-C', `deploy-${prefix}@homelab-orchestrator`,
+      '-q',
+    ]);
+
+    await fs.chmod(keyPath, 0o600);
+    const publicKey = (await fs.readFile(keyPath + '.pub', 'utf-8')).trim();
+    keys.set(prefix, { privateKeyPath: keyPath, publicKey });
+  }
+  return keys;
+}
+
+/**
  * Remove an ephemeral key pair from disk (private key + .pub).
  */
 export async function cleanupEphemeralKeyPair(privateKeyPath: string): Promise<void> {

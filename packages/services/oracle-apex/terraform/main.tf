@@ -17,13 +17,23 @@ variable "proxmox_node" {
   type        = string
 }
 
-variable "ssh_public_keys" {
-  description = "SSH public keys for VM access"
+variable "db_ssh_public_keys" {
+  description = "SSH public keys for the database VM"
   type        = list(string)
 }
 
-variable "ssh_private_key_path" {
-  description = "Path to SSH private key for provisioners"
+variable "db_ssh_private_key_path" {
+  description = "Path to SSH private key for the database VM"
+  type        = string
+}
+
+variable "web_ssh_public_keys" {
+  description = "SSH public keys for the web VM"
+  type        = list(string)
+}
+
+variable "web_ssh_private_key_path" {
+  description = "Path to SSH private key for the web VM"
   type        = string
 }
 
@@ -267,7 +277,7 @@ module "cloud_init_db" {
   vm_ip               = local.db_ip
   web_vm_ip           = local.web_ip
   vm_memory_mb        = var.db_memory_mb
-  ssh_authorized_keys = var.ssh_public_keys
+  ssh_authorized_keys = var.db_ssh_public_keys
   admin_ssh_source_ip = var.ssh_jump_host
   os_type             = "almalinux"
 }
@@ -283,7 +293,7 @@ module "cloud_init_web" {
   proxy_vm_ip         = "0.0.0.0/0"
   db_vm_ip            = local.db_ip
   gateway_ip          = var.gateway
-  ssh_authorized_keys = var.ssh_public_keys
+  ssh_authorized_keys = var.web_ssh_public_keys
   os_type             = "almalinux"
 }
 
@@ -300,12 +310,12 @@ module "db_vm" {
   ip_address           = var.db_ip_address
   gateway              = var.gateway
   network_bridge       = "vmbr1"
-  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_ssh_keys  = var.db_ssh_public_keys
   cloud_init_user_data = module.cloud_init_db.user_data
   cpu_cores            = var.db_cpu_cores
   memory_mb            = var.db_memory_mb
   disk_size            = var.db_disk_size
-  ssh_private_key_path = var.ssh_private_key_path
+  ssh_private_key_path = var.db_ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
@@ -324,12 +334,12 @@ module "web_vm" {
   ip_address           = var.web_ip_address
   gateway              = var.gateway
   network_bridge       = "vmbr1"
-  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_ssh_keys  = var.web_ssh_public_keys
   cloud_init_user_data = module.cloud_init_web.user_data
   cpu_cores            = var.web_cpu_cores
   memory_mb            = var.web_memory_mb
   disk_size            = var.web_disk_size
-  ssh_private_key_path = var.ssh_private_key_path
+  ssh_private_key_path = var.web_ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
@@ -344,7 +354,7 @@ module "provisioner_db" {
   depends_on = [module.db_vm]
 
   ssh_host             = module.db_vm.ip_address
-  ssh_private_key_path = var.ssh_private_key_path
+  ssh_private_key_path = var.db_ssh_private_key_path
   bastion_host         = var.ssh_jump_host
   bastion_user         = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
@@ -384,7 +394,7 @@ module "provisioner_web" {
   depends_on = [module.web_vm, module.provisioner_db]
 
   ssh_host             = module.web_vm.ip_address
-  ssh_private_key_path = var.ssh_private_key_path
+  ssh_private_key_path = var.web_ssh_private_key_path
   bastion_host         = var.ssh_jump_host
   bastion_user         = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path

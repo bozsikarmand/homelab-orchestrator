@@ -4,11 +4,10 @@ import * as path from 'path';
 import { randomBytes } from 'crypto';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { sha512 } from 'sha512-crypt-ts';
 import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
-import { generateEphemeralKeyPair, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
+import { generateEphemeralKeyPair, generateEphemeralKeyPairs, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
 import { encrypt } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
 
@@ -53,9 +52,18 @@ export class DeployEngine {
     // 2. Write provider configuration (SSH access to Proxmox host)
     await this.writeProviderConfig(workspacePath, provider);
 
-    // 3. Generate ephemeral SSH key pair (per-deployment, destroyed after provisioning)
-    await logger.info('Generating ephemeral SSH key pair...');
-    const ephemeralKey = await generateEphemeralKeyPair(workspacePath);
+    // 3. Generate ephemeral SSH key pair(s) — one per VM for multi-VM services
+    const vmPrefixes = this.getVmPrefixes(definition);
+    let ephemeralKeys: Map<string, EphemeralKeyPair>;
+
+    if (vmPrefixes.length > 0) {
+      await logger.info(`Generating ${vmPrefixes.length} ephemeral SSH key pairs (${vmPrefixes.join(', ')})...`);
+      ephemeralKeys = await generateEphemeralKeyPairs(workspacePath, vmPrefixes);
+    } else {
+      await logger.info('Generating ephemeral SSH key pair...');
+      const key = await generateEphemeralKeyPair(workspacePath);
+      ephemeralKeys = new Map([['', key]]);
+    }
 
     // 4. Write tfvars
     await logger.info('Generating terraform variables...');
@@ -64,7 +72,7 @@ export class DeployEngine {
       definition,
       service.config as Record<string, unknown>,
       provider,
-      ephemeralKey,
+      ephemeralKeys,
     );
 
     // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
@@ -77,12 +85,6 @@ export class DeployEngine {
     // Inject orchestrator API URL for services that need callback (e.g., Traefik HTTP provider)
     if (process.env.ORCHESTRATOR_API_URL && definition.terraform?.injectOrchestratorUrl) {
       tfvars['orchestrator_api_url'] = process.env.ORCHESTRATOR_API_URL;
-    }
-
-    // Inject console password hash if provided (for Proxmox serial console debugging)
-    const consolePassword = (service.config as Record<string, unknown>)?.console_password;
-    if (consolePassword && typeof consolePassword === 'string') {
-      tfvars['console_password_hash'] = hashPassword(consolePassword);
     }
 
     await runner.writeTfvars(workspacePath, tfvars);
@@ -130,13 +132,15 @@ export class DeployEngine {
 
       // 9. Run postDeploy steps (collect credentials via SSH before key is destroyed)
       let encryptedCredentials: string | null = null;
+      // For postDeploy SSH, use the first available ephemeral key
+      const firstKey = ephemeralKeys.values().next().value!;
       if (definition.postDeploy?.length && ipAddress) {
         await logger.info('Running post-deploy credential collection...');
         await logger.progress(92);
         const creds = await this.runPostDeploy(
           definition.postDeploy,
           ipAddress,
-          ephemeralKey,
+          firstKey,
           provider,
           logger,
         );
@@ -162,9 +166,11 @@ export class DeployEngine {
       await logger.info('Deployment complete');
       await logger.progress(100);
     } finally {
-      // Clean up ephemeral SSH key pair
-      await cleanupEphemeralKeyPair(ephemeralKey.privateKeyPath);
-      await logger.info('Ephemeral SSH key pair destroyed');
+      // Clean up ephemeral SSH key pair(s)
+      for (const key of ephemeralKeys.values()) {
+        await cleanupEphemeralKeyPair(key.privateKeyPath);
+      }
+      await logger.info('Ephemeral SSH key pair(s) destroyed');
     }
   }
 
@@ -188,8 +194,19 @@ export class DeployEngine {
       // Regenerate provider config (credentials may have changed since deploy)
       await this.writeProviderConfig(service.tfStatePath, provider);
 
-      // Generate ephemeral key for destroy (provisioners may need it for dependency graph)
-      const ephemeralKey = await generateEphemeralKeyPair(service.tfStatePath);
+      // Generate ephemeral key(s) for destroy (provisioners may need them for dependency graph)
+      // Read service definition to detect multi-VM prefixes
+      const { getServiceDefinition } = await import('./catalog.js');
+      const destroyDef = await getServiceDefinition(service.catalogSlug);
+      const destroyPrefixes = destroyDef ? this.getVmPrefixes(destroyDef) : [];
+
+      let destroyKeys: Map<string, EphemeralKeyPair>;
+      if (destroyPrefixes.length > 0) {
+        destroyKeys = await generateEphemeralKeyPairs(service.tfStatePath, destroyPrefixes);
+      } else {
+        const key = await generateEphemeralKeyPair(service.tfStatePath);
+        destroyKeys = new Map([['', key]]);
+      }
 
       try {
         await logger.info('Running terraform destroy...');
@@ -201,7 +218,9 @@ export class DeployEngine {
           await logger.warn(`Terraform destroy failed: ${result.error}`);
         }
       } finally {
-        await cleanupEphemeralKeyPair(ephemeralKey.privateKeyPath);
+        for (const key of destroyKeys.values()) {
+          await cleanupEphemeralKeyPair(key.privateKeyPath);
+        }
       }
     }
 
@@ -442,7 +461,7 @@ export class DeployEngine {
     definition: ServiceDefinition,
     config: Record<string, unknown>,
     provider: Provider,
-    ephemeralKey: EphemeralKeyPair,
+    ephemeralKeys: Map<string, EphemeralKeyPair>,
   ): Record<string, unknown> {
     const vars: Record<string, unknown> = {};
     const creds = provider.credentials as Record<string, unknown>;
@@ -471,7 +490,7 @@ export class DeployEngine {
     // Also pass any config values that match terraform variable names directly
     // (skip keys that are already handled by variableMapping or processed separately)
     const mappedKeys = new Set(Object.keys(definition.terraform?.variableMapping ?? {}));
-    const internalKeys = new Set(['console_password', 'vm_id', 'ip_address', 'gateway', 'subnet']);
+    const internalKeys = new Set(['vm_id', 'ip_address', 'gateway', 'subnet']);
     for (const variable of definition.variables ?? []) {
       const tfName = variable.name;
       if (effectiveConfig[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName) && !internalKeys.has(tfName)) {
@@ -505,13 +524,24 @@ export class DeployEngine {
       }
     }
 
-    // Inject ephemeral SSH key pair (generated per-deployment)
-    // Also include operator's and user-provided SSH public keys for access
-    const sshKeys = [ephemeralKey.publicKey];
-    if (creds.sshPublicKey) sshKeys.push(String(creds.sshPublicKey));
-    if (config.ssh_public_key) sshKeys.push(String(config.ssh_public_key));
-    vars['ssh_public_keys'] = sshKeys;
-    vars['ssh_private_key_path'] = ephemeralKey.privateKeyPath;
+    // Inject ephemeral SSH key pair(s) — per-VM for multi-VM services
+    // Shared keys (operator + user-provided) go to ALL VMs
+    const sharedSshKeys: string[] = [];
+    if (creds.sshPublicKey) sharedSshKeys.push(String(creds.sshPublicKey));
+    if (config.ssh_public_key) sharedSshKeys.push(String(config.ssh_public_key));
+
+    if (ephemeralKeys.has('')) {
+      // Single-VM service: standard variables
+      const key = ephemeralKeys.get('')!;
+      vars['ssh_public_keys'] = [key.publicKey, ...sharedSshKeys];
+      vars['ssh_private_key_path'] = key.privateKeyPath;
+    } else {
+      // Multi-VM service: per-VM prefixed variables
+      for (const [prefix, key] of ephemeralKeys) {
+        vars[`${prefix}_ssh_public_keys`] = [key.publicKey, ...sharedSshKeys];
+        vars[`${prefix}_ssh_private_key_path`] = key.privateKeyPath;
+      }
+    }
 
     // Inject provider-specific infrastructure variables
     switch (provider.type) {
@@ -536,14 +566,23 @@ export class DeployEngine {
 
     return vars;
   }
-}
 
-/**
- * Generate SHA-512 crypt password hash for cloud-init ($6$ format).
- */
-function hashPassword(password: string): string {
-  const salt = randomBytes(12).toString('base64url').substring(0, 16);
-  return sha512.crypt(password, salt);
+  /**
+   * Detect VM prefixes from service definition variables.
+   * Variables named "{prefix}_ip_address" indicate multi-VM services.
+   * Returns prefixes (e.g., ['db', 'web']) or empty array for single-VM.
+   */
+  private getVmPrefixes(definition: ServiceDefinition): string[] {
+    const prefixes: string[] = [];
+    for (const v of definition.variables ?? []) {
+      const match = v.name.match(/^(.+)_ip_address$/);
+      if (match) {
+        prefixes.push(match[1]);
+      }
+    }
+    // Only treat as multi-VM if there are 2+ IP address variables
+    return prefixes.length >= 2 ? prefixes : [];
+  }
 }
 
 // Singleton
