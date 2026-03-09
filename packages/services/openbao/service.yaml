@@ -79,12 +79,6 @@ variables:
     label: "KV Mount Path"
     description: "Path for KV v2 secrets engine"
 
-  - name: console_password
-    type: password
-    required: false
-    label: "Console Password"
-    description: "Optional password for Proxmox serial console access (debugging)"
-
 terraform:
   module: "./terraform"
   variableMapping:

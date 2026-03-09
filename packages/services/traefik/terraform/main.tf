@@ -64,13 +64,6 @@ variable "network_bridge" {
   default     = "vmbr1"
 }
 
-variable "console_password_hash" {
-  description = "Hashed password for console login (optional, for debugging)"
-  type        = string
-  default     = null
-  sensitive   = true
-}
-
 variable "orchestrator_api_url" {
   description = "Orchestrator API URL for Traefik HTTP provider"
   type        = string
@@ -135,7 +128,6 @@ module "cloud_init_proxy" {
   hostname            = "homelab-traefik"
   username            = "deploy"
   ssh_authorized_keys = var.ssh_public_keys
-  password_hash       = var.console_password_hash
 }
 
 module "traefik_vm" {
