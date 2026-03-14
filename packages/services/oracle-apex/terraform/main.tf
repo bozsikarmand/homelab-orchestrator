@@ -264,6 +264,10 @@ locals {
   # Oracle SID/PDB based on edition
   oracle_sid = var.oracle_edition == "xe" ? "XE" : "FREE"
   oracle_pdb = var.oracle_edition == "xe" ? "XEPDB1" : "FREEPDB1"
+
+  # Oracle home path based on version/edition
+  oracle_home_suffix = var.oracle_edition == "xe" ? "dbhomeXE" : "dbhomeFree"
+  oracle_home        = "/opt/oracle/product/${var.oracle_version}/${local.oracle_home_suffix}"
 }
 
 # ---------------------------------------------------------------------------
@@ -280,6 +284,8 @@ module "cloud_init_db" {
   ssh_authorized_keys = var.db_ssh_public_keys
   admin_ssh_source_ip = var.ssh_jump_host
   os_type             = "almalinux"
+  oracle_home         = local.oracle_home
+  oracle_sid          = local.oracle_sid
 }
 
 # ---------------------------------------------------------------------------
