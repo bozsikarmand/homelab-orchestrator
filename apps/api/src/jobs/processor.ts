@@ -13,6 +13,7 @@ import { handleDestroyService } from './handlers/destroy-service.js';
 import { handleStartService } from './handlers/start-service.js';
 import { handleStopService } from './handlers/stop-service.js';
 import { handleRestartService } from './handlers/restart-service.js';
+import { handleRotateCredentials } from './handlers/rotate-credentials.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -24,6 +25,7 @@ const handlers: Record<string, JobHandler> = {
   'start-service': handleStartService,
   'stop-service': handleStopService,
   'restart-service': handleRestartService,
+  'rotate-credentials': handleRotateCredentials,
 };
 
 // Track running jobs for cancellation

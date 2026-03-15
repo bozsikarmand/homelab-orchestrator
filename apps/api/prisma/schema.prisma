@@ -302,6 +302,7 @@ model Service {
   config          Json          // Service-specific configuration
   outputs         Json?         // Terraform outputs
   credentials     String?       // Encrypted JSON with service credentials (postDeploy)
+  secretsBackend  String        @default("local") // "local" or "openbao"
 
   // Terraform state path
   tfStatePath     String?
@@ -384,6 +385,7 @@ enum JobType {
   STOP_SERVICE
   RESTART_SERVICE
   UPDATE_SERVICE
+  ROTATE_CREDENTIALS
 }
 
 enum JobStatus {
@@ -512,6 +514,10 @@ enum AuditAction {
   USER_CREATED
   USER_UPDATED
   USER_DELETED
+
+  // OpenBao / Secrets
+  CREDENTIALS_ROTATED
+  DB_REGISTERED_WITH_OPENBAO
 }
 
 // =============================================================================
