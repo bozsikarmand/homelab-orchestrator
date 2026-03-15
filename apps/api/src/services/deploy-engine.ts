@@ -10,6 +10,7 @@ import { JobLogger } from '../jobs/log.js';
 import { generateEphemeralKeyPair, generateEphemeralKeyPairs, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
 import { encrypt } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
+import { getOpenBaoClient, extractSecrets } from './openbao.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -53,7 +54,8 @@ export class DeployEngine {
     await this.writeProviderConfig(workspacePath, provider);
 
     // 3. Generate ephemeral SSH key pair(s) — one per VM for multi-VM services
-    const vmPrefixes = this.getVmPrefixes(definition);
+    const config = (service.config as Record<string, unknown>) || {};
+    const vmPrefixes = this.getVmPrefixes(definition, config);
     let ephemeralKeys: Map<string, EphemeralKeyPair>;
 
     if (vmPrefixes.length > 0) {
@@ -150,7 +152,48 @@ export class DeployEngine {
         }
       }
 
-      // 10. Update service
+      // 10. Store secrets in OpenBao (if available)
+      let secretsBackend: 'openbao' | 'local' = 'local';
+      try {
+        const bao = await getOpenBaoClient();
+        if (bao) {
+          const health = await bao.healthCheck();
+          if (health.healthy) {
+            // Collect all password-type variables from effective config
+            const effectiveConfig = { ...config };
+            for (const variable of definition.variables ?? []) {
+              if (variable.generate && !effectiveConfig[variable.name]) {
+                // Re-derive from tfvars — passwords were generated in buildTfVars
+                const tfVarName = definition.terraform?.variableMapping?.[variable.name] ?? variable.name;
+                if (tfvars[tfVarName] !== undefined) {
+                  effectiveConfig[variable.name] = tfvars[tfVarName];
+                }
+              }
+            }
+            const secrets = extractSecrets(definition, effectiveConfig);
+
+            // Also include postDeploy-collected credentials
+            if (encryptedCredentials) {
+              const postDeployCreds = JSON.parse(
+                (await import('./config.js')).decrypt(encryptedCredentials),
+              );
+              for (const [k, v] of Object.entries(postDeployCreds)) {
+                secrets[`_postdeploy_${k}`] = typeof v === 'string' ? v : JSON.stringify(v);
+              }
+            }
+
+            if (Object.keys(secrets).length > 0) {
+              await bao.writeServiceSecrets(service.catalogSlug, service.id, secrets);
+              secretsBackend = 'openbao';
+              await logger.info(`Stored ${Object.keys(secrets).length} secret(s) in OpenBao`);
+            }
+          }
+        }
+      } catch (err: any) {
+        await logger.info(`OpenBao not available, using local encrypted storage: ${err.message}`);
+      }
+
+      // 11. Update service
       await prisma.service.update({
         where: { id: service.id },
         data: {
@@ -159,6 +202,7 @@ export class DeployEngine {
           vmId,
           outputs: outputs as any,
           credentials: encryptedCredentials,
+          secretsBackend,
           tfStatePath: workspacePath,
         },
       });
@@ -198,7 +242,8 @@ export class DeployEngine {
       // Read service definition to detect multi-VM prefixes
       const { getServiceDefinition } = await import('./catalog.js');
       const destroyDef = await getServiceDefinition(service.catalogSlug);
-      const destroyPrefixes = destroyDef ? this.getVmPrefixes(destroyDef) : [];
+      const destroyConfig = (service.config as Record<string, unknown>) || {};
+      const destroyPrefixes = destroyDef ? this.getVmPrefixes(destroyDef, destroyConfig) : [];
 
       let destroyKeys: Map<string, EphemeralKeyPair>;
       if (destroyPrefixes.length > 0) {
@@ -256,6 +301,19 @@ export class DeployEngine {
         await fs.rm(service.tfStatePath, { recursive: true, force: true });
       } catch {
         // Ignore cleanup errors
+      }
+    }
+
+    // Clean up OpenBao secrets
+    if (service.secretsBackend === 'openbao') {
+      try {
+        const bao = await getOpenBaoClient();
+        if (bao) {
+          await bao.deleteServiceSecrets(service.catalogSlug, service.id);
+          await logger.info('Secrets removed from OpenBao');
+        }
+      } catch (err: any) {
+        await logger.warn(`Failed to clean up OpenBao secrets: ${err.message}`);
       }
     }
 
@@ -514,6 +572,23 @@ export class DeployEngine {
       if (config.gateway) vars['gateway'] = config.gateway;
     }
 
+    // Single-VM mode: copy standard infra fields to per-VM variables
+    // When deployment_mode=single, the user provides a single IP/VM ID via standard fields,
+    // and we set both db_ and web_ IP to the same value for the terraform module
+    if (effectiveConfig.deployment_mode === 'single') {
+      vars['deployment_mode'] = 'single';
+      if (config.ip_address) {
+        let ip = String(config.ip_address);
+        if (!ip.includes('/')) ip += '/24';
+        vars['db_ip_address'] = ip;
+        vars['web_ip_address'] = ip;
+      }
+      if (config.vm_id !== undefined) {
+        vars['db_vm_id'] = Number(config.vm_id);
+      }
+      if (config.gateway) vars['gateway'] = config.gateway;
+    }
+
     // Auto-append /24 to any IP address variables that are missing CIDR notation
     for (const key of Object.keys(vars)) {
       if (key.includes('ip_address') && typeof vars[key] === 'string') {
@@ -525,20 +600,24 @@ export class DeployEngine {
     }
 
     // Inject ephemeral SSH key pair(s) — per-VM for multi-VM services
-    // Shared keys (operator + user-provided) go to ALL VMs
-    const sharedSshKeys: string[] = [];
-    if (creds.sshPublicKey) sharedSshKeys.push(String(creds.sshPublicKey));
-    if (config.ssh_public_key) sharedSshKeys.push(String(config.ssh_public_key));
+    // Provider-level shared key goes to ALL VMs
+    const providerSshKeys: string[] = [];
+    if (creds.sshPublicKey) providerSshKeys.push(String(creds.sshPublicKey));
 
     if (ephemeralKeys.has('')) {
       // Single-VM service: standard variables
       const key = ephemeralKeys.get('')!;
-      vars['ssh_public_keys'] = [key.publicKey, ...sharedSshKeys];
+      const extraKeys = config.ssh_public_key ? [String(config.ssh_public_key)] : [];
+      vars['ssh_public_keys'] = [key.publicKey, ...providerSshKeys, ...extraKeys];
       vars['ssh_private_key_path'] = key.privateKeyPath;
     } else {
       // Multi-VM service: per-VM prefixed variables
+      // Each VM can have its own user-provided SSH key ({prefix}_ssh_public_key)
+      // plus the shared provider key and the global ssh_public_key (if set)
+      const globalUserKey = config.ssh_public_key ? [String(config.ssh_public_key)] : [];
       for (const [prefix, key] of ephemeralKeys) {
-        vars[`${prefix}_ssh_public_keys`] = [key.publicKey, ...sharedSshKeys];
+        const perVmKey = config[`${prefix}_ssh_public_key`] ? [String(config[`${prefix}_ssh_public_key`])] : [];
+        vars[`${prefix}_ssh_public_keys`] = [key.publicKey, ...providerSshKeys, ...perVmKey, ...globalUserKey];
         vars[`${prefix}_ssh_private_key_path`] = key.privateKeyPath;
       }
     }
@@ -547,6 +626,7 @@ export class DeployEngine {
     switch (provider.type) {
       case 'PROXMOX': {
         if (creds.defaultNode) vars['proxmox_node'] = creds.defaultNode;
+        if (config.storage_pool) vars['storage_pool'] = String(config.storage_pool);
 
         // SSH jump host for accessing VMs on private networks
         // Format: "user@host" or just "host" — split for the module's separate variables
@@ -571,8 +651,12 @@ export class DeployEngine {
    * Detect VM prefixes from service definition variables.
    * Variables named "{prefix}_ip_address" indicate multi-VM services.
    * Returns prefixes (e.g., ['db', 'web']) or empty array for single-VM.
+   * When deployment_mode=single, returns empty (single-VM ephemeral key).
    */
-  private getVmPrefixes(definition: ServiceDefinition): string[] {
+  private getVmPrefixes(definition: ServiceDefinition, config?: Record<string, unknown>): string[] {
+    // Single-VM deployment mode overrides multi-VM detection
+    if (config?.deployment_mode === 'single') return [];
+
     const prefixes: string[] = [];
     for (const v of definition.variables ?? []) {
       const match = v.name.match(/^(.+)_ip_address$/);

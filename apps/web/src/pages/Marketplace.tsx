@@ -120,17 +120,39 @@ export default function Marketplace() {
 
   // Split service variables into visible vs auto-generated
   const allVars: any[] = deployingService?.variables || [];
-  const autoGenVars = allVars.filter((v: any) => v.generate && v.type === 'password');
-  const visibleVars = allVars.filter((v: any) => !(v.generate && v.type === 'password'));
+  const autoGenVars = allVars.filter((v: any) => {
+    if (!v.generate || v.type !== 'password') return false;
+    if (v.showWhen) {
+      const currentVal = deployForm.config[v.showWhen.field] ?? allVars.find((av: any) => av.name === v.showWhen.field)?.default;
+      if (currentVal !== v.showWhen.value) return false;
+    }
+    return true;
+  });
+  // Filter out variables with showWhen conditions that are not met
+  const isVarVisible = (v: any) => {
+    if (v.generate && v.type === 'password') return false;
+    if (v.showWhen) {
+      const currentVal = deployForm.config[v.showWhen.field] ?? allVars.find((av: any) => av.name === v.showWhen.field)?.default;
+      if (currentVal !== v.showWhen.value) return false;
+    }
+    return true;
+  };
+  const visibleVars = allVars.filter(isVarVisible);
   const requiredVars = visibleVars.filter((v: any) => v.required);
   const optionalVars = visibleVars.filter((v: any) => !v.required);
 
-  // If service defines its own IP variables, hide the standard infra IP/VM ID fields
-  const hasOwnIpVars = allVars.some((v: any) => v.name.includes('ip_address'));
+  // If service defines its own VISIBLE IP variables, hide the standard infra IP/VM ID fields
+  const hasOwnIpVars = visibleVars.some((v: any) => v.name.includes('ip_address'));
+
+  // Detect VM prefixes for per-VM SSH key fields based on VISIBLE variables
+  const vmPrefixes: string[] = visibleVars
+    .map((v: any) => v.name.match(/^(.+)_ip_address$/)?.[1])
+    .filter(Boolean);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Fetch next VM ID when server is selected (Proxmox only)
+  // Fetch next VM ID and storage pools when server is selected (Proxmox only)
+  const [storagePools, setStoragePools] = useState<{ id: string; type: string; availableGB: number; totalGB: number }[]>([]);
   useEffect(() => {
     if (!selectedServer?.providerId || !orgId) return;
     api.get<{ vmId: number }>(`/providers/${orgId}/${selectedServer.providerId}/next-vmid`)
@@ -140,7 +162,19 @@ export default function Marketplace() {
           config: { ...f.config, vm_id: f.config.vm_id || String(res.vmId) },
         }));
       })
-      .catch(() => {}); // silently fail for non-Proxmox providers
+      .catch(() => {});
+    api.get<{ pools: typeof storagePools }>(`/providers/${orgId}/${selectedServer.providerId}/storage-pools`)
+      .then((res) => {
+        const pools = res.pools || [];
+        setStoragePools(pools);
+        if (pools.length > 0) {
+          setDeployForm((f) => ({
+            ...f,
+            config: { ...f.config, storage_pool: f.config.storage_pool || pools[0].id },
+          }));
+        }
+      })
+      .catch(() => setStoragePools([]));
   }, [selectedServer?.providerId, orgId]);
 
   return (
@@ -269,6 +303,24 @@ export default function Marketplace() {
                   </select>
                 </div>
 
+                {/* Storage pool selector */}
+                {deployForm.serverId && storagePools.length > 0 && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Storage Pool</label>
+                    <select
+                      value={deployForm.config.storage_pool ?? ''}
+                      onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, storage_pool: e.target.value } }))}
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    >
+                      {storagePools.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.id} ({p.type} — {p.availableGB}GB free / {p.totalGB}GB)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 {/* Standard infrastructure fields — only for single-VM services */}
                 {deployForm.serverId && !hasOwnIpVars && (
                   <div className="grid grid-cols-3 gap-3">
@@ -307,20 +359,37 @@ export default function Marketplace() {
                   </div>
                 )}
 
-                {/* SSH Public Key for debug access */}
+                {/* SSH Public Key(s) for debug access */}
                 {deployForm.serverId && (
                   <details className="text-sm">
                     <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-                      SSH Public Key
+                      SSH Public Key{vmPrefixes.length >= 2 ? 's' : ''}
                     </summary>
-                    <div className="mt-2">
-                      <textarea
-                        value={deployForm.config.ssh_public_key ?? ''}
-                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ssh_public_key: e.target.value } }))}
-                        placeholder="ssh-ed25519 AAAA... (optional, for SSH access to the VM)"
-                        rows={2}
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-mono text-gray-900 dark:text-white"
-                      />
+                    <div className="mt-2 space-y-2">
+                      {vmPrefixes.length >= 2 ? (
+                        vmPrefixes.map((prefix) => (
+                          <div key={prefix}>
+                            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+                              {prefix.toUpperCase()} VM
+                            </label>
+                            <textarea
+                              value={deployForm.config[`${prefix}_ssh_public_key`] ?? ''}
+                              onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [`${prefix}_ssh_public_key`]: e.target.value } }))}
+                              placeholder={`ssh-ed25519 AAAA... (optional, for SSH access to ${prefix} VM)`}
+                              rows={2}
+                              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-mono text-gray-900 dark:text-white"
+                            />
+                          </div>
+                        ))
+                      ) : (
+                        <textarea
+                          value={deployForm.config.ssh_public_key ?? ''}
+                          onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ssh_public_key: e.target.value } }))}
+                          placeholder="ssh-ed25519 AAAA... (optional, for SSH access to the VM)"
+                          rows={2}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-mono text-gray-900 dark:text-white"
+                        />
+                      )}
                     </div>
                   </details>
                 )}
