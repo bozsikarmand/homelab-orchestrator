@@ -1,23 +1,16 @@
 import { prisma } from '../lib/prisma.js';
 import crypto from 'crypto';
 
-const isProduction = process.env.NODE_ENV === 'production';
 const envKey = process.env.CONFIG_ENCRYPTION_KEY;
 
-if (isProduction && !envKey) {
+if (!envKey) {
   throw new Error(
-    'CONFIG_ENCRYPTION_KEY environment variable is required in production. ' +
+    'CONFIG_ENCRYPTION_KEY environment variable is required. ' +
     'Generate a secure 32+ character key for encrypting sensitive configuration.'
   );
 }
 
-if (!envKey) {
-  console.warn(
-    'WARNING: CONFIG_ENCRYPTION_KEY not set. Using default key for development only.'
-  );
-}
-
-const ENCRYPTION_KEY = envKey || 'homelab-orchestrator-dev-key-32b!';
+const ENCRYPTION_KEY = envKey;
 
 export function encrypt(text: string): string {
   const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
