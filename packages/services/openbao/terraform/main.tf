@@ -12,6 +12,12 @@ variable "proxmox_node" {
   type        = string
 }
 
+variable "storage_pool" {
+  description = "Proxmox storage pool for VM disks"
+  type        = string
+  default     = "local-lvm"
+}
+
 variable "ssh_public_keys" {
   description = "SSH public keys for VM access"
   type        = list(string)
@@ -99,6 +105,30 @@ variable "openbao_kv_mount_path" {
   default     = "secret"
 }
 
+variable "openbao_enable_database_engine" {
+  description = "Enable Database secret engine"
+  type        = bool
+  default     = true
+}
+
+variable "openbao_enable_audit_log" {
+  description = "Enable audit logging"
+  type        = bool
+  default     = true
+}
+
+variable "openbao_shamir_shares" {
+  description = "Shamir key shares"
+  type        = number
+  default     = 1
+}
+
+variable "openbao_shamir_threshold" {
+  description = "Shamir threshold"
+  type        = number
+  default     = 1
+}
+
 # ---------------------------------------------------------------------------
 # Modules
 # ---------------------------------------------------------------------------
@@ -117,6 +147,7 @@ module "openbao_vm" {
   vm_name              = "homelab-openbao"
   vm_id                = var.vm_id
   target_node          = var.proxmox_node
+  storage_pool         = var.storage_pool
   ip_address           = var.ip_address
   gateway              = var.gateway
   cloud_init_ssh_keys  = var.ssh_public_keys
@@ -144,8 +175,12 @@ module "provisioner_openbao" {
   enable_tls           = var.openbao_enable_tls
   enable_ui            = var.openbao_enable_ui
   storage_backend      = var.openbao_storage_backend
-  admin_password       = var.openbao_admin_password
-  kv_mount_path        = var.openbao_kv_mount_path
+  admin_password         = var.openbao_admin_password
+  kv_mount_path          = var.openbao_kv_mount_path
+  enable_database_engine = var.openbao_enable_database_engine
+  enable_audit_log       = var.openbao_enable_audit_log
+  shamir_shares          = var.openbao_shamir_shares
+  shamir_threshold       = var.openbao_shamir_threshold
 }
 
 # ---------------------------------------------------------------------------
