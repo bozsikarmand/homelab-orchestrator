@@ -197,7 +197,12 @@ export class DeployEngine {
       // 11. Register database with OpenBao Database Engine (if applicable)
       await this.registerWithDatabaseEngine(service, definition, tfvars, outputs, logger);
 
-      // 12. Update service
+      // 12. Install OpenBao Agent on VMs (if OpenBao available)
+      if (secretsBackend === 'openbao') {
+        await this.installOpenBaoAgent(service, definition, outputs, ephemeralKeys, provider, logger);
+      }
+
+      // 13. Update service
       await prisma.service.update({
         where: { id: service.id },
         data: {
@@ -306,6 +311,19 @@ export class DeployEngine {
       } catch {
         // Ignore cleanup errors
       }
+    }
+
+    // Clean up OpenBao AppRoles for VMs
+    try {
+      const bao = await getOpenBaoClient();
+      if (bao) {
+        for (const role of ['db', 'web', 'proxy', 'app']) {
+          await bao.deleteVmAppRole(service.id, role);
+        }
+        await logger.info('VM AppRoles removed from OpenBao');
+      }
+    } catch (err: any) {
+      await logger.warn(`Failed to clean up AppRoles: ${err.message}`);
     }
 
     // Clean up OpenBao Database Engine registrations
@@ -752,6 +770,170 @@ export class DeployEngine {
       }
     } catch (err: any) {
       await logger.warn(`Database Engine registration failed (non-critical): ${err.message}`);
+    }
+  }
+
+  /**
+   * Install OpenBao Agent on deployed VMs for automatic secret templating.
+   * Creates per-VM AppRoles and runs install/configure scripts via SSH.
+   */
+  private async installOpenBaoAgent(
+    service: Service,
+    _definition: ServiceDefinition,
+    outputs: Record<string, unknown>,
+    ephemeralKeys: Map<string, EphemeralKeyPair>,
+    provider: Provider,
+    logger: JobLogger,
+  ): Promise<void> {
+    const bao = await getOpenBaoClient();
+    if (!bao) return;
+
+    const health = await bao.healthCheck();
+    if (!health.healthy) return;
+
+    // Determine OpenBao API address for the agent to connect to
+    const openbaoService = await prisma.service.findFirst({
+      where: { catalogSlug: 'openbao', status: 'RUNNING' },
+      select: { outputs: true, ipAddress: true },
+    });
+    if (!openbaoService) {
+      await logger.info('No running OpenBao service found — skipping Agent install');
+      return;
+    }
+
+    const baoOutputs = openbaoService.outputs as Record<string, any> | null;
+    const openbaoAddr = baoOutputs?.api_addr?.value ?? baoOutputs?.api_addr
+      ?? (openbaoService.ipAddress ? `https://${openbaoService.ipAddress}:8200` : null);
+    if (!openbaoAddr) return;
+
+    const creds = provider.credentials as Record<string, unknown>;
+
+    // Determine which VMs to install the agent on
+    const vmEntries: Array<{ role: string; ip: string; keyPath: string }> = [];
+
+    // Multi-VM: look for db_vm_ip, web_vm_ip in outputs
+    for (const [prefix, key] of ephemeralKeys) {
+      if (!prefix) continue; // single-VM handled below
+      const ipKey = `${prefix}_vm_ip`;
+      const ipOutput = outputs[ipKey];
+      if (ipOutput) {
+        const ip = typeof ipOutput === 'object' ? (ipOutput as any).value : String(ipOutput);
+        const stripped = ip.includes('/') ? ip.split('/')[0] : ip;
+        vmEntries.push({ role: prefix, ip: stripped, keyPath: key.privateKeyPath });
+      }
+    }
+
+    // Single-VM fallback
+    if (vmEntries.length === 0 && ephemeralKeys.has('')) {
+      const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'];
+      if (ipOutput) {
+        const ip = typeof ipOutput === 'object' ? (ipOutput as any).value : String(ipOutput);
+        const stripped = ip.includes('/') ? ip.split('/')[0] : ip;
+        vmEntries.push({ role: 'app', ip: stripped, keyPath: ephemeralKeys.get('')!.privateKeyPath });
+      }
+    }
+
+    for (const vm of vmEntries) {
+      try {
+        await logger.info(`Installing OpenBao Agent on ${vm.role} VM (${vm.ip})...`);
+
+        // Create scoped AppRole for this VM
+        const appRole = await bao.createVmAppRole({
+          serviceId: service.id,
+          vmRole: vm.role as 'db' | 'web' | 'proxy' | 'app',
+        });
+
+        // Build SSH args
+        const sshBase = [
+          '-o', 'StrictHostKeyChecking=accept-new',
+          '-o', 'UserKnownHostsFile=/dev/null',
+          '-o', 'ConnectTimeout=10',
+          '-o', 'BatchMode=yes',
+          '-i', vm.keyPath,
+        ];
+
+        if (creds.sshJumpHost) {
+          const jumpHost = String(creds.sshJumpHost);
+          const bastionKeyPath = path.join(path.dirname(vm.keyPath), '.proxmox-ssh-key');
+          sshBase.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath}' -W %h:%p ${jumpHost}`);
+        }
+
+        const target = `deploy@${vm.ip}`;
+
+        // Install agent binary
+        await execFileAsync('ssh', [...sshBase, target,
+          'curl -fSL https://github.com/openbao/openbao/releases/download/v2.1.0/bao_2.1.0_linux_amd64.tar.gz | sudo tar xz -C /usr/local/bin bao && sudo chmod 755 /usr/local/bin/bao',
+        ], { timeout: 120000 });
+
+        // Create agent user and directories
+        await execFileAsync('ssh', [...sshBase, target,
+          'sudo id openbao-agent &>/dev/null || sudo useradd --system --home-dir /etc/openbao-agent --shell /usr/sbin/nologin openbao-agent && ' +
+          'sudo mkdir -p /etc/openbao-agent /var/lib/openbao-agent/rendered && ' +
+          'sudo chown openbao-agent:openbao-agent /etc/openbao-agent /var/lib/openbao-agent /var/lib/openbao-agent/rendered && ' +
+          'sudo chmod 750 /etc/openbao-agent /var/lib/openbao-agent',
+        ], { timeout: 30000 });
+
+        // Write AppRole credentials
+        await execFileAsync('ssh', [...sshBase, target,
+          `sudo bash -c 'echo "${appRole.roleId}" > /etc/openbao-agent/role-id && echo "${appRole.secretId}" > /etc/openbao-agent/secret-id && chmod 600 /etc/openbao-agent/role-id /etc/openbao-agent/secret-id && chown openbao-agent:openbao-agent /etc/openbao-agent/role-id /etc/openbao-agent/secret-id'`,
+        ], { timeout: 15000 });
+
+        // Write agent.hcl config
+        const agentHcl = `pid_file = "/var/run/openbao-agent.pid"
+vault {
+  address = "${openbaoAddr}"
+  tls_skip_verify = true
+}
+auto_auth {
+  method "approle" {
+    config = {
+      role_id_file_path   = "/etc/openbao-agent/role-id"
+      secret_id_file_path = "/etc/openbao-agent/secret-id"
+      remove_secret_id_file_after_reading = false
+    }
+  }
+  sink "file" {
+    config = {
+      path = "/etc/openbao-agent/token"
+      mode = 0600
+    }
+  }
+}`;
+
+        await execFileAsync('ssh', [...sshBase, target,
+          `sudo bash -c 'cat > /etc/openbao-agent/agent.hcl << '"'"'EOHCL'"'"'\n${agentHcl}\nEOHCL\nchmod 640 /etc/openbao-agent/agent.hcl && chown openbao-agent:openbao-agent /etc/openbao-agent/agent.hcl'`,
+        ], { timeout: 15000 });
+
+        // Write systemd service
+        const serviceUnit = `[Unit]
+Description=OpenBao Agent
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=openbao-agent
+Group=openbao-agent
+ExecStart=/usr/local/bin/bao agent -config=/etc/openbao-agent/agent.hcl
+ExecReload=/bin/kill -HUP $MAINPID
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+ProtectSystem=full
+ProtectHome=true
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target`;
+
+        await execFileAsync('ssh', [...sshBase, target,
+          `sudo bash -c 'cat > /etc/systemd/system/openbao-agent.service << '"'"'EOUNIT'"'"'\n${serviceUnit}\nEOUNIT\nsystemctl daemon-reload && systemctl enable --now openbao-agent'`,
+        ], { timeout: 30000 });
+
+        await logger.info(`OpenBao Agent installed on ${vm.role} VM (${vm.ip})`);
+      } catch (err: any) {
+        await logger.warn(`OpenBao Agent install failed on ${vm.role} VM (non-critical): ${err.message}`);
+      }
     }
   }
 }
