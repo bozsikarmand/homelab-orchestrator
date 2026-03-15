@@ -378,27 +378,31 @@ SQLNET_EOF
             sleep 30
         done
 
-        # Verify database was created
-        sleep 10  # Give it a moment to settle
-        if ! $CONFIG_CMD status 2>/dev/null | grep -q "RUNNING"; then
-            # Try starting manually
-            log_info "Attempting to start Oracle Database manually..."
-            su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export ORACLE_SID=$ORACLE_SID; export PATH=\$ORACLE_HOME/bin:\$PATH; \
-                sqlplus -s / as sysdba <<SQL
-startup;
-exit;
-SQL"
-            sleep 5
-            su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export PATH=\$ORACLE_HOME/bin:\$PATH; lsnrctl start" || true
-            sleep 5
-        fi
+        # Start the database if DBCA didn't leave it running
+        log_info "Ensuring Oracle Database is running..."
+        su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export ORACLE_SID=$ORACLE_SID; export PATH=\$ORACLE_HOME/bin:\$PATH; \
+            sqlplus -s / as sysdba <<SQL
+startup
+exit
+SQL" 2>&1 || true
 
-        if ! $CONFIG_CMD status 2>/dev/null | grep -q "RUNNING"; then
-            log_error "Oracle Database configuration failed - service not running"
+        # Restart listener so it picks up the new database
+        su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export PATH=\$ORACLE_HOME/bin:\$PATH; lsnrctl stop" 2>/dev/null || true
+        sleep 2
+        su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export PATH=\$ORACLE_HOME/bin:\$PATH; lsnrctl start" || true
+        sleep 5
+
+        # Verify database is running
+        DB_STATUS=$(su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export ORACLE_SID=$ORACLE_SID; export PATH=\$ORACLE_HOME/bin:\$PATH; \
+            sqlplus -s / as sysdba <<< 'SELECT status FROM v\$instance;'" 2>/dev/null || true)
+        if echo "$DB_STATUS" | grep -q "OPEN"; then
+            log_success "Oracle Database is running and OPEN"
+        else
+            log_error "Oracle Database configuration failed - database not OPEN"
+            echo "$DB_STATUS"
             cat /opt/oracle/cfgtoollogs/dbca/*.log 2>/dev/null | tail -50
             exit 1
         fi
-        log_success "Oracle Database configuration completed successfully"
     else
         log_error "Configuration command not found: $CONFIG_CMD"
         exit 1
