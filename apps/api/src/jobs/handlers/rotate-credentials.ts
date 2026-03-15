@@ -5,11 +5,12 @@ import { getOpenBaoDatabaseService } from '../../services/openbao-database.js';
 import { JobLogger } from '../log.js';
 
 /**
- * Rotate credentials for a deployed service.
+ * Rotate credentials for a deployed service via the Database Secret Engine.
  *
- * Strategy:
- * 1. If the service has a registered Database Engine connection → rotate root credentials
- * 2. Fallback: generate new passwords and update KV secrets (does NOT update the actual DB)
+ * Only Database Engine rotation is supported — it rotates the actual DB root password
+ * so nobody (including us) knows it afterward. KV-only rotation is intentionally
+ * not offered because it would update the stored password without changing the
+ * actual database password, creating a dangerous mismatch.
  */
 export async function handleRotateCredentials(job: Job): Promise<void> {
   const { jobId, serviceId } = job.data;
@@ -33,54 +34,41 @@ export async function handleRotateCredentials(job: Job): Promise<void> {
 
   await logger.progress(30);
 
-  // Try Database Engine rotation (preferred — rotates actual DB passwords)
   const dbService = await getOpenBaoDatabaseService();
-  if (dbService) {
-    const connName = `svc-${serviceId}-oracle`;
+  if (!dbService) {
+    throw new Error('Database Secret Engine not available — credential rotation requires it');
+  }
+
+  // Try Oracle connection first, then PostgreSQL
+  const oracleConn = `svc-${serviceId}-oracle`;
+  const pgConn = `svc-${serviceId}-postgres`;
+
+  let rotated = false;
+
+  try {
+    await dbService.rotateRootCredentials(oracleConn);
+    await logger.info('Oracle root credentials rotated via Database Secret Engine');
+    rotated = true;
+  } catch {
+    // Not an Oracle service — try PostgreSQL
+  }
+
+  if (!rotated) {
     try {
-      await dbService.rotateRootCredentials(connName);
-      await logger.info('Root credentials rotated via Database Secret Engine');
-      await logger.progress(100);
-      return;
+      await dbService.rotateRootCredentials(pgConn);
+      await logger.info('PostgreSQL root credentials rotated via Database Secret Engine');
+      rotated = true;
     } catch {
-      await logger.info('No Database Engine connection found, trying PostgreSQL...');
-    }
-
-    const pgConnName = `svc-${serviceId}-postgres`;
-    try {
-      await dbService.rotateRootCredentials(pgConnName);
-      await logger.info('Root credentials rotated via Database Secret Engine (PostgreSQL)');
-      await logger.progress(100);
-      return;
-    } catch {
-      await logger.info('No Database Engine connection — falling back to KV rotation');
+      // Not a PostgreSQL service either
     }
   }
 
-  await logger.progress(50);
-
-  // Fallback: regenerate password-type secrets in KV
-  const { randomBytes } = await import('crypto');
-  const secrets = await bao.readServiceSecrets(service.catalogSlug, serviceId);
-
-  if (!secrets || Object.keys(secrets).length === 0) {
-    throw new Error('No secrets found for this service');
+  if (!rotated) {
+    throw new Error(
+      'No Database Engine connection registered for this service. ' +
+      'Register the database with OpenBao Database Engine first (deploy with enable_database_engine=true).',
+    );
   }
-
-  let rotatedCount = 0;
-  const updatedSecrets = { ...secrets };
-
-  for (const [key, _value] of Object.entries(secrets)) {
-    // Only rotate password-like keys (not postDeploy-collected metadata)
-    if (key.startsWith('_postdeploy_')) continue;
-
-    updatedSecrets[key] = randomBytes(18).toString('base64url').substring(0, 24);
-    rotatedCount++;
-  }
-
-  await bao.writeServiceSecrets(service.catalogSlug, serviceId, updatedSecrets);
-  await logger.info(`Rotated ${rotatedCount} secret(s) in OpenBao KV`);
-  await logger.info('NOTE: KV-only rotation does not update running database passwords. Use Database Engine for live rotation.');
 
   await logger.progress(100);
 }

@@ -18,7 +18,10 @@ export interface LogEntry {
   message: string;
 }
 
-const WORKSPACE_BASE = process.env.TF_WORKSPACE_DIR || '/tmp/homelab-terraform';
+// Use a secure, non-world-readable directory for Terraform workspaces.
+// /tmp/ is world-readable — tfstate files may contain sensitive data.
+const WORKSPACE_BASE = process.env.TF_WORKSPACE_DIR
+  || path.join(process.env.HOME || '/var/lib/homelab-orchestrator', '.homelab-orchestrator/tf-workspaces');
 const SERVICES_DIR = path.join(
   path.dirname(new URL(import.meta.url).pathname),
   '../../../../../packages/services',
@@ -76,7 +79,7 @@ export class TerraformRunner extends EventEmitter {
    */
   async prepareWorkspace(orgId: string, serviceId: string, catalogSlug: string): Promise<string> {
     const workspacePath = path.join(WORKSPACE_BASE, orgId, serviceId);
-    await fs.mkdir(workspacePath, { recursive: true });
+    await fs.mkdir(workspacePath, { recursive: true, mode: 0o700 });
 
     // Copy terraform files from service definition
     const tfSourceDir = path.join(SERVICES_DIR, catalogSlug, 'terraform');
