@@ -1,0 +1,203 @@
+/**
+ * Authentication Package for User Management
+ * Provides comprehensive authentication functions with enhanced security features
+ *
+ * References:
+ * - Integrates with lib_security_pkg for account lockout, session management
+ * - Integrates with lib_crypto_pkg for password hashing
+ * - Integrates with lib_mfa_pkg for multi-factor authentication
+ *
+ * @author Armand Bozsik
+ * @created 2025
+ */
+create or replace package lib_authentication_pkg
+as
+
+  /**
+   * Authenticates a user with username and password
+   * Handles account lockout, login tracking, and password expiry
+   *
+   * @example
+   * if lib_authentication_pkg.authenticate(
+   *   p_username => 'user@example.com'
+   *   , p_password => 'mypassword'
+   * ) then
+   *   dbms_output.put_line('Authentication successful');
+   * end if;
+   *
+   * @param p_username varchar2 User's email address
+   * @param p_password varchar2 User's password
+   * @return boolean TRUE if authentication successful, FALSE otherwise
+   */
+  function authenticate(
+    p_username in lib_users.email_address%type
+    , p_password in lib_users.password%type
+  ) return boolean;
+
+  /**
+   * Authenticates a user with application code
+   * For API or application-to-application authentication
+   *
+   * @example
+   * if lib_authentication_pkg.authentication_with_app_code(
+   *   p_username => 'user@example.com'
+   *   , p_app_code => 'APP001'
+   * ) then
+   *   dbms_output.put_line('App authentication successful');
+   * end if;
+   *
+   * @param p_username varchar2 User's email address
+   * @param p_app_code varchar2 Application authentication code
+   * @return boolean TRUE if authentication successful, FALSE otherwise
+   */
+  function authentication_with_app_code(
+    p_username in lib_users.email_address%type
+    , p_app_code in lib_applications.code%type
+  ) return boolean;
+
+  /**
+   * Authenticates a user using email and MFA token
+   * Handles account lockout and session creation
+   *
+   * @example
+   * if lib_authentication_pkg.authentication_with_email_token(
+   *   p_username => 'user@example.com'
+   *   , p_token => '123456'
+   * ) then
+   *   dbms_output.put_line('MFA authentication successful');
+   * end if;
+   *
+   * @param p_username varchar2 User's email address
+   * @param p_token varchar2 MFA token
+   * @return boolean TRUE if authentication successful, FALSE otherwise
+   */
+  function authentication_with_email_token(
+    p_username in lib_users.email_address%type
+    , p_token in varchar2
+  ) return boolean;
+
+  /**
+   * Authenticates a user using recovery code
+   * Used when primary MFA method is unavailable
+   *
+   * @example
+   * if lib_authentication_pkg.authentication_with_recovery_code(
+   *   p_username => 'user@example.com'
+   *   , p_recovery_code => 'ABCD-1234-EFGH'
+   * ) then
+   *   dbms_output.put_line('Recovery authentication successful');
+   * end if;
+   *
+   * @param p_username varchar2 User's email address
+   * @param p_recovery_code varchar2 Recovery code
+   * @return boolean TRUE if authentication successful, FALSE otherwise
+   */
+  function authentication_with_recovery_code(
+    p_username in lib_users.email_address%type
+    , p_recovery_code in varchar2
+  ) return boolean;
+
+  /**
+   * Hashes a password using the configured algorithm
+   *
+   * @example
+   * declare
+   *   l_hash varchar2(4000);
+   * begin
+   *   l_hash := lib_authentication_pkg.hash(p_password => 'mypassword');
+   * end;
+   *
+   * @param p_password varchar2 Plain text password
+   * @return varchar2 Hashed password
+   */
+  function hash(
+    p_password in varchar2
+  ) return varchar2;
+
+  /**
+   * Verifies a password against a hash
+   *
+   * @example
+   * if lib_authentication_pkg.verify(
+   *   p_password => 'mypassword'
+   *   , p_hashed_password => l_stored_hash
+   * ) then
+   *   dbms_output.put_line('Password matches');
+   * end if;
+   *
+   * @param p_password varchar2 Plain text password
+   * @param p_hashed_password varchar2 Hashed password to compare against
+   * @return boolean TRUE if password matches, FALSE otherwise
+   */
+  function verify(
+    p_password in varchar2
+    , p_hashed_password in varchar2
+  ) return boolean;
+
+  /**
+   * Post-authentication processing
+   * Creates session, logs activity, updates user data
+   *
+   * @example
+   * if lib_authentication_pkg.post_authentication(
+   *   p_user_id => 123
+   *   , p_ip_address => '192.168.1.1'
+   * ) then
+   *   dbms_output.put_line('Post-auth processing complete');
+   * end if;
+   *
+   * @param p_user_id number User ID
+   * @param p_ip_address varchar2 Client IP address
+   * @param p_user_agent varchar2 Client user agent string
+   * @return boolean TRUE if successful, FALSE otherwise
+   */
+  function post_authentication(
+    p_user_id in lib_users.id%type
+    , p_ip_address in varchar2 default null
+    , p_user_agent in varchar2 default null
+  ) return boolean;
+
+  /**
+   * Sets the authentication scheme for the current session
+   * Used by APEX authentication schemes
+   *
+   * @example
+   * if lib_authentication_pkg.set_authentication_scheme(
+   *   p_username => 'user@example.com'
+   *   , p_password => 'mypassword'
+   * ) then
+   *   dbms_output.put_line('Auth scheme set successfully');
+   * end if;
+   *
+   * @param p_username varchar2 User's email address
+   * @param p_password varchar2 User's password
+   * @return boolean TRUE if successful, FALSE otherwise
+   */
+  function set_authentication_scheme(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean;
+
+  /**
+   * Updates password hash for a user
+   * Used for password resets and changes
+   *
+   * @example
+   * if lib_authentication_pkg.update_hash(
+   *   p_user_id => 123
+   *   , p_new_password => 'newpassword'
+   * ) then
+   *   dbms_output.put_line('Password hash updated');
+   * end if;
+   *
+   * @param p_user_id number User ID
+   * @param p_new_password varchar2 New password to hash and store
+   * @return boolean TRUE if successful, FALSE otherwise
+   */
+  function update_hash(
+    p_user_id in lib_users.id%type
+    , p_new_password in varchar2
+  ) return boolean;
+
+end lib_authentication_pkg;
+/
