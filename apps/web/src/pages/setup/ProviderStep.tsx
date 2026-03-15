@@ -103,6 +103,17 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 placeholder="https://192.168.1.100:8006"
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
               />
+              <label className="flex items-center gap-2 mt-2">
+                <input
+                  type="checkbox"
+                  checked={config.credentials.insecureTls === true}
+                  onChange={(e) => updateCredential('insecureTls', e.target.checked)}
+                  className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-gray-600 dark:text-gray-400">
+                  {t('settings.skipTlsVerify', 'Skip TLS verification (self-signed certificates)')}
+                </span>
+              </label>
             </div>
             <div>
               <label htmlFor="tokenId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
