@@ -1,12 +1,26 @@
 # Oracle APEX Stack - Terraform Module
 #
-# Deploys a full Oracle APEX environment with 2 VMs:
-#   1. Database VM — Oracle Database + APEX
-#   2. Web VM — Tomcat 9 + ORDS
+# Deploys Oracle APEX in two modes:
+#   - "multi" (default): 2 VMs — Database VM + Web VM
+#   - "single": 1 VM — everything on a single VM
 #
 # Uses modules from:
 #   - homelab-core: proxmox-vm
-#   - apex-provisioner-platform: cloud-init-db, cloud-init-web, provisioner-db, provisioner-web
+#   - local modules: cloud-init-db, cloud-init-web, provisioner-db, provisioner-web
+
+# ---------------------------------------------------------------------------
+# Deployment mode
+# ---------------------------------------------------------------------------
+
+variable "deployment_mode" {
+  description = "single = all-in-one VM, multi = separate DB + Web VMs"
+  type        = string
+  default     = "multi"
+  validation {
+    condition     = contains(["single", "multi"], var.deployment_mode)
+    error_message = "deployment_mode must be 'single' or 'multi'"
+  }
+}
 
 # ---------------------------------------------------------------------------
 # Infrastructure variables (injected by DeployEngine)
@@ -17,24 +31,48 @@ variable "proxmox_node" {
   type        = string
 }
 
+variable "storage_pool" {
+  description = "Proxmox storage pool for VM disks"
+  type        = string
+  default     = "local-lvm"
+}
+
+# Single-VM mode: standard SSH keys
+variable "ssh_public_keys" {
+  description = "SSH public keys (single-VM mode)"
+  type        = list(string)
+  default     = []
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key (single-VM mode)"
+  type        = string
+  default     = ""
+}
+
+# Multi-VM mode: per-VM SSH keys
 variable "db_ssh_public_keys" {
   description = "SSH public keys for the database VM"
   type        = list(string)
+  default     = []
 }
 
 variable "db_ssh_private_key_path" {
   description = "Path to SSH private key for the database VM"
   type        = string
+  default     = ""
 }
 
 variable "web_ssh_public_keys" {
   description = "SSH public keys for the web VM"
   type        = list(string)
+  default     = []
 }
 
 variable "web_ssh_private_key_path" {
   description = "Path to SSH private key for the web VM"
   type        = string
+  default     = ""
 }
 
 variable "gateway" {
@@ -73,6 +111,7 @@ variable "db_ip_address" {
 variable "web_ip_address" {
   description = "IP address for the web VM (CIDR format)"
   type        = string
+  default     = ""
 }
 
 variable "db_vm_id" {
@@ -120,7 +159,7 @@ variable "web_memory_mb" {
 variable "web_disk_size" {
   description = "Disk size for the web VM"
   type        = string
-  default     = "30G"
+  default     = "40G"
 }
 
 # ---------------------------------------------------------------------------
@@ -247,6 +286,33 @@ variable "dev_email" {
 # Domain
 # ---------------------------------------------------------------------------
 
+variable "install_custom_app" {
+  description = "Install custom PL/SQL packages, Java libraries, schemas (LIB, LIB_LOG, PORTFOLIO)"
+  type        = bool
+  default     = false
+}
+
+variable "lib_password" {
+  description = "LIB schema password"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "lib_log_password" {
+  description = "LIB_LOG schema password"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "portfolio_schema_password" {
+  description = "PORTFOLIO schema password for public REST API"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "domain" {
   description = "Domain for the APEX instance"
   type        = string
@@ -258,8 +324,16 @@ variable "domain" {
 # ---------------------------------------------------------------------------
 
 locals {
+  is_single = var.deployment_mode == "single"
+
   db_ip  = split("/", var.db_ip_address)[0]
-  web_ip = split("/", var.web_ip_address)[0]
+  web_ip = local.is_single ? local.db_ip : (var.web_ip_address != "" ? split("/", var.web_ip_address)[0] : "")
+
+  # SSH keys: resolve single vs multi-VM mode
+  eff_db_ssh_keys     = local.is_single ? var.ssh_public_keys : var.db_ssh_public_keys
+  eff_db_ssh_key_path = local.is_single ? var.ssh_private_key_path : var.db_ssh_private_key_path
+  eff_web_ssh_keys     = local.is_single ? var.ssh_public_keys : var.web_ssh_public_keys
+  eff_web_ssh_key_path = local.is_single ? var.ssh_private_key_path : var.web_ssh_private_key_path
 
   # Oracle SID/PDB based on edition
   oracle_sid = var.oracle_edition == "xe" ? "XE" : "FREE"
@@ -275,32 +349,34 @@ locals {
 # ---------------------------------------------------------------------------
 
 module "cloud_init_db" {
-  source = "../../../../../apex-provisioner-platform/infrastructure/services/oracle-apex/dedicated/terraform/modules/cloud-init-db"
+  source = "./modules/cloud-init-db"
 
-  hostname            = "apex-db"
+  hostname            = local.is_single ? "apex" : "apex-db"
   vm_ip               = local.db_ip
   web_vm_ip           = local.web_ip
   vm_memory_mb        = var.db_memory_mb
-  ssh_authorized_keys = var.db_ssh_public_keys
+  ssh_authorized_keys = local.eff_db_ssh_keys
   admin_ssh_source_ip = var.ssh_jump_host
-  os_type             = "almalinux"
+  gateway_ip          = var.gateway
+  os_type             = "oracle"
   oracle_home         = local.oracle_home
   oracle_sid          = local.oracle_sid
 }
 
 # ---------------------------------------------------------------------------
-# Cloud-Init — Web VM
+# Cloud-Init — Web VM (multi-VM mode only)
 # ---------------------------------------------------------------------------
 
 module "cloud_init_web" {
-  source = "../../../../../apex-provisioner-platform/infrastructure/services/oracle-apex/dedicated/terraform/modules/cloud-init-web"
+  count  = local.is_single ? 0 : 1
+  source = "./modules/cloud-init-web"
 
   hostname            = "apex-web"
   proxy_vm_ip         = "0.0.0.0/0"
   db_vm_ip            = local.db_ip
   gateway_ip          = var.gateway
-  ssh_authorized_keys = var.web_ssh_public_keys
-  os_type             = "almalinux"
+  ssh_authorized_keys = local.eff_web_ssh_keys
+  os_type             = "oracle"
 }
 
 # ---------------------------------------------------------------------------
@@ -310,42 +386,49 @@ module "cloud_init_web" {
 module "db_vm" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name              = "apex-db"
+  vm_name              = local.is_single ? "apex" : "apex-db"
   vm_id                = var.db_vm_id
   target_node          = var.proxmox_node
+  os_type              = "oracle"
+  os_version           = "9"
   ip_address           = var.db_ip_address
   gateway              = var.gateway
+  storage_pool         = var.storage_pool
   network_bridge       = "vmbr1"
-  cloud_init_ssh_keys  = var.db_ssh_public_keys
+  cloud_init_ssh_keys  = local.eff_db_ssh_keys
   cloud_init_user_data = module.cloud_init_db.user_data
-  cpu_cores            = var.db_cpu_cores
-  memory_mb            = var.db_memory_mb
-  disk_size            = var.db_disk_size
-  ssh_private_key_path = var.db_ssh_private_key_path
+  cpu_cores            = local.is_single ? var.db_cpu_cores + var.web_cpu_cores : var.db_cpu_cores
+  memory_mb            = local.is_single ? var.db_memory_mb + var.web_memory_mb : var.db_memory_mb
+  disk_size            = local.is_single ? "${tonumber(trimsuffix(var.db_disk_size, "G")) + tonumber(trimsuffix(var.web_disk_size, "G"))}G" : var.db_disk_size
+  ssh_private_key_path = local.eff_db_ssh_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
 }
 
 # ---------------------------------------------------------------------------
-# Web VM
+# Web VM (multi-VM mode only)
 # ---------------------------------------------------------------------------
 
 module "web_vm" {
+  count  = local.is_single ? 0 : 1
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
   vm_name              = "apex-web"
   vm_id                = var.web_vm_id
   target_node          = var.proxmox_node
+  os_type              = "oracle"
+  os_version           = "9"
   ip_address           = var.web_ip_address
   gateway              = var.gateway
+  storage_pool         = var.storage_pool
   network_bridge       = "vmbr1"
-  cloud_init_ssh_keys  = var.web_ssh_public_keys
-  cloud_init_user_data = module.cloud_init_web.user_data
+  cloud_init_ssh_keys  = local.eff_web_ssh_keys
+  cloud_init_user_data = module.cloud_init_web[0].user_data
   cpu_cores            = var.web_cpu_cores
   memory_mb            = var.web_memory_mb
   disk_size            = var.web_disk_size
-  ssh_private_key_path = var.web_ssh_private_key_path
+  ssh_private_key_path = local.eff_web_ssh_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
@@ -356,11 +439,11 @@ module "web_vm" {
 # ---------------------------------------------------------------------------
 
 module "provisioner_db" {
-  source     = "../../../../../apex-provisioner-platform/infrastructure/services/oracle-apex/dedicated/terraform/modules/provisioner-db"
+  source     = "./modules/provisioner-db"
   depends_on = [module.db_vm]
 
   ssh_host             = module.db_vm.ip_address
-  ssh_private_key_path = var.db_ssh_private_key_path
+  ssh_private_key_path = local.eff_db_ssh_key_path
   bastion_host         = var.ssh_jump_host
   bastion_user         = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
@@ -380,7 +463,7 @@ module "provisioner_db" {
   apex_listener_password        = var.apex_listener_password
   apex_rest_public_user_password = var.apex_rest_public_user_password
 
-  # Network
+  # Network — single-VM: web provisioner connects to localhost, but DB still needs the IP for grants
   web_vm_ip = local.web_ip
 
   # Workspace (optional — only created if workspace_name is set)
@@ -389,6 +472,11 @@ module "provisioner_db" {
   dev_username       = var.dev_username
   dev_password       = var.dev_password
   dev_email          = var.dev_email
+
+  # Custom application (optional — only installed if install_custom_app is true)
+  lib_password              = var.install_custom_app ? var.lib_password : ""
+  lib_log_password          = var.install_custom_app ? var.lib_log_password : ""
+  portfolio_schema_password = var.install_custom_app ? var.portfolio_schema_password : ""
 }
 
 # ---------------------------------------------------------------------------
@@ -396,22 +484,24 @@ module "provisioner_db" {
 # ---------------------------------------------------------------------------
 
 module "provisioner_web" {
-  source     = "../../../../../apex-provisioner-platform/infrastructure/services/oracle-apex/dedicated/terraform/modules/provisioner-web"
-  depends_on = [module.web_vm, module.provisioner_db]
+  source     = "./modules/provisioner-web"
+  depends_on = [module.db_vm, module.web_vm, module.provisioner_db]
 
-  ssh_host             = module.web_vm.ip_address
-  ssh_private_key_path = var.web_ssh_private_key_path
+  # Single-VM: runs on the same host as the DB
+  ssh_host             = local.is_single ? module.db_vm.ip_address : module.web_vm[0].ip_address
+  ssh_private_key_path = local.is_single ? local.eff_db_ssh_key_path : local.eff_web_ssh_key_path
   bastion_host         = var.ssh_jump_host
   bastion_user         = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
 
-  # Database connection
-  db_vm_ip           = module.db_vm.ip_address
+  # Database connection — single-VM: localhost, multi-VM: DB VM IP
+  db_vm_ip           = local.is_single ? "127.0.0.1" : module.db_vm.ip_address
   oracle_pdb         = local.oracle_pdb
   oracle_sys_password = var.oracle_sys_password
 
-  # Tomcat
+  # Tomcat — bind to all interfaces (firewall restricts access)
   tomcat_version = var.tomcat_version
+  bind_address   = "0.0.0.0"
 
   # ORDS
   ords_version             = var.ords_version
@@ -419,6 +509,34 @@ module "provisioner_web" {
 
   # APEX static files
   apex_version = var.apex_version
+}
+
+# ---------------------------------------------------------------------------
+# Post-ORDS: Configure Portfolio REST endpoints on DB VM
+# (Runs after ORDS creates ORDS_PUBLIC_USER in the database)
+# ---------------------------------------------------------------------------
+
+resource "null_resource" "configure_portfolio_ords" {
+  count      = var.install_custom_app && var.portfolio_schema_password != "" ? 1 : 0
+  depends_on = [module.provisioner_db, module.provisioner_web]
+
+  connection {
+    type        = "ssh"
+    host        = module.db_vm.ip_address
+    user        = "deploy"
+    private_key = file(local.eff_db_ssh_key_path)
+    port        = 22
+
+    bastion_host        = var.ssh_jump_host
+    bastion_user        = var.ssh_bastion_user
+    bastion_private_key = var.ssh_jump_host != null ? (var.ssh_bastion_key_path != null ? file(var.ssh_bastion_key_path) : file(local.eff_db_ssh_key_path)) : null
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo PORTFOLIO_SCHEMA_PASSWORD='${var.portfolio_schema_password}' /opt/install/scripts/configure-portfolio-ords.sh '${local.oracle_sid}' '${local.oracle_pdb}' 'PORTFOLIO'",
+    ]
+  }
 }
 
 # ---------------------------------------------------------------------------
@@ -430,7 +548,7 @@ output "db_vm_ip" {
 }
 
 output "web_vm_ip" {
-  value = module.web_vm.ip_address
+  value = local.is_single ? module.db_vm.ip_address : module.web_vm[0].ip_address
 }
 
 output "db_vm_id" {
@@ -438,19 +556,19 @@ output "db_vm_id" {
 }
 
 output "web_vm_id" {
-  value = module.web_vm.vm_id
+  value = local.is_single ? module.db_vm.vm_id : module.web_vm[0].vm_id
 }
 
 output "web_url" {
-  value = "http://${module.web_vm.ip_address}:8080"
+  value = local.is_single ? "http://${module.db_vm.ip_address}:8080" : "http://${module.web_vm[0].ip_address}:8080"
 }
 
 output "apex_url" {
-  value = "http://${module.web_vm.ip_address}:8080/ords/apex"
+  value = local.is_single ? "http://${module.db_vm.ip_address}:8080/ords/apex" : "http://${module.web_vm[0].ip_address}:8080/ords/apex"
 }
 
 output "apex_admin_url" {
-  value = "http://${module.web_vm.ip_address}:8080/ords/apex_admin"
+  value = local.is_single ? "http://${module.db_vm.ip_address}:8080/ords/apex_admin" : "http://${module.web_vm[0].ip_address}:8080/ords/apex_admin"
 }
 
 output "db_connection_string" {

@@ -126,7 +126,7 @@ export class TerraformRunner extends EventEmitter {
       const filePath = path.join(workspacePath, file);
       let content = await fs.readFile(filePath, 'utf-8');
       const updated = content.replace(
-        /source\s*=\s*"(\.\.\/[^"]+)"/g,
+        /source\s*=\s*"(\.\.?\/[^"]+)"/g,
         (_, relPath) => `source = "${path.resolve(sourceDir, relPath)}"`,
       );
       if (updated !== content) {
