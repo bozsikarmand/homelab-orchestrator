@@ -7,6 +7,7 @@ import { requireOrg, requireServiceAccess } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { decrypt } from '../services/config.js';
+import { getOpenBaoClient } from '../services/openbao.js';
 
 export const servicesRouter: Router = Router();
 
@@ -157,19 +158,47 @@ servicesRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req
     const serviceId = (req.params as Record<string, string>).id;
     const service = await prisma.service.findUnique({
       where: { id: serviceId },
-      select: { credentials: true },
+      select: { credentials: true, secretsBackend: true, catalogSlug: true },
     });
 
     if (!service) {
       throw new AppError(404, 'Service not found', 'NOT_FOUND');
     }
 
-    if (!service.credentials) {
+    let credentials: Record<string, any> | null = null;
+
+    if (service.secretsBackend === 'openbao') {
+      // Read from OpenBao
+      const bao = await getOpenBaoClient();
+      if (bao) {
+        const secrets = await bao.readServiceSecrets(service.catalogSlug, serviceId);
+        if (secrets) {
+          // Separate postDeploy credentials (prefixed with _postdeploy_) from config passwords
+          const configSecrets: Record<string, string> = {};
+          const postDeploySecrets: Record<string, any> = {};
+          for (const [k, v] of Object.entries(secrets)) {
+            if (k.startsWith('_postdeploy_')) {
+              const key = k.replace('_postdeploy_', '');
+              try { postDeploySecrets[key] = JSON.parse(v); } catch { postDeploySecrets[key] = v; }
+            } else {
+              configSecrets[k] = v;
+            }
+          }
+          credentials = { ...postDeploySecrets, _passwords: configSecrets };
+        }
+      }
+      // Fallback to local if OpenBao is unreachable
+      if (!credentials && service.credentials) {
+        credentials = JSON.parse(decrypt(service.credentials));
+      }
+    } else if (service.credentials) {
+      credentials = JSON.parse(decrypt(service.credentials));
+    }
+
+    if (!credentials) {
       res.json({ credentials: null });
       return;
     }
-
-    const decrypted = JSON.parse(decrypt(service.credentials));
 
     await auditRequest(req, {
       action: 'CREDENTIALS_VIEWED',
@@ -177,7 +206,7 @@ servicesRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req
       resourceId: serviceId,
     });
 
-    res.json({ credentials: decrypted });
+    res.json({ credentials, backend: service.secretsBackend });
   } catch (err) {
     next(err);
   }
@@ -277,6 +306,39 @@ servicesRouter.post('/:id/stop', requireServiceAccess('MEMBER'), async (req, res
     await jobQueue.add('stop-service', { jobId: job.id, serviceId: service.id });
 
     await auditRequest(req, { action: 'SERVICE_STOPPED', resource: 'service', resourceId: service.id });
+
+    res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Rotate credentials for a service
+servicesRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.status !== 'RUNNING') throw new AppError(400, 'Service must be running', 'INVALID_STATUS');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'ROTATE_CREDENTIALS',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('rotate-credentials', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, {
+      action: 'CREDENTIALS_ROTATED',
+      resource: 'service',
+      resourceId: service.id,
+    });
 
     res.json({ job });
   } catch (err) {

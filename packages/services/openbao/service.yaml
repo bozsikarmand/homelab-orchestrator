@@ -79,6 +79,30 @@ variables:
     label: "KV Mount Path"
     description: "Path for KV v2 secrets engine"
 
+  - name: enable_database_engine
+    type: boolean
+    default: true
+    label: "Enable Database Engine"
+    description: "Enable dynamic credential generation for Oracle and PostgreSQL databases"
+
+  - name: enable_audit_log
+    type: boolean
+    default: true
+    label: "Enable Audit Logging"
+    description: "Log all API requests for compliance and security monitoring"
+
+  - name: shamir_shares
+    type: number
+    default: 1
+    label: "Shamir Key Shares"
+    description: "Number of unseal key shares (enterprise: 5)"
+
+  - name: shamir_threshold
+    type: number
+    default: 1
+    label: "Shamir Threshold"
+    description: "Number of shares required to unseal (enterprise: 3)"
+
 terraform:
   module: "./terraform"
   variableMapping:
@@ -87,6 +111,10 @@ terraform:
     storage_backend: openbao_storage_backend
     admin_password: openbao_admin_password
     kv_mount_path: openbao_kv_mount_path
+    enable_database_engine: openbao_enable_database_engine
+    enable_audit_log: openbao_enable_audit_log
+    shamir_shares: openbao_shamir_shares
+    shamir_threshold: openbao_shamir_threshold
   outputs:
     - name: api_addr
       label: "API Address"
