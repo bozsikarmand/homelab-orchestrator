@@ -12,6 +12,12 @@ variable "proxmox_node" {
   type        = string
 }
 
+variable "storage_pool" {
+  description = "Proxmox storage pool for VM disks"
+  type        = string
+  default     = "local-lvm"
+}
+
 variable "ssh_public_keys" {
   description = "SSH public keys for VM access"
   type        = list(string)
@@ -124,6 +130,7 @@ module "keycloak_vm" {
   vm_name              = "homelab-keycloak"
   vm_id                = var.vm_id
   target_node          = var.proxmox_node
+  storage_pool         = var.storage_pool
   ip_address           = var.ip_address
   gateway              = var.gateway
   cloud_init_ssh_keys  = var.ssh_public_keys

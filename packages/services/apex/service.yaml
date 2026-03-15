@@ -1,4 +1,4 @@
-slug: oracle-apex
+slug: apex
 name: Oracle APEX
 displayName: "Oracle APEX Stack"
 description: "Full Oracle APEX environment with dedicated Database and Web VMs. Includes Oracle Database (19c/21c/23ai/26ai), APEX, ORDS, and Tomcat."
@@ -44,30 +44,47 @@ ports:
     description: "ORDS / APEX (Web VM)"
 
 variables:
+  # --- Deployment mode ---
+  - name: deployment_mode
+    type: select
+    required: false
+    label: "Deployment Mode"
+    description: "Single VM (everything on one VM) or Multi VM (separate DB + Web VMs)"
+    default: "multi"
+    options:
+      - value: "single"
+        label: "Single VM (all-in-one)"
+      - value: "multi"
+        label: "Multi VM (DB + Web separate)"
+
   # --- VM configuration ---
   - name: db_ip_address
     type: string
     required: true
     label: "Database VM IP"
     description: "IP address for the database VM (CIDR format, e.g., 192.168.100.30/24)"
+    showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: web_ip_address
     type: string
     required: true
     label: "Web VM IP"
     description: "IP address for the web/ORDS VM (CIDR format, e.g., 192.168.100.31/24)"
+    showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: db_vm_id
     type: number
     required: false
     label: "Database VM ID"
     description: "Proxmox VM ID for the database (auto if empty)"
+    showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: web_vm_id
     type: number
     required: false
     label: "Web VM ID"
     description: "Proxmox VM ID for the web server (auto if empty)"
+    showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: db_cpu_cores
     type: number
@@ -96,6 +113,7 @@ variables:
     label: "Web CPU Cores"
     description: "CPU cores for the web VM"
     default: 2
+    showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: web_memory_mb
     type: number
@@ -103,13 +121,15 @@ variables:
     label: "Web Memory (MB)"
     description: "Memory for the web VM"
     default: 4096
+    showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: web_disk_size
     type: string
     required: false
     label: "Web Disk Size"
     description: "Disk size for the web VM"
-    default: "30G"
+    default: "40G"
+    showWhen: { field: "deployment_mode", value: "multi" }
 
   # --- Oracle Database ---
   - name: oracle_version
@@ -200,8 +220,8 @@ variables:
     type: string
     required: false
     label: "ORDS Version"
-    description: "Oracle REST Data Services version"
-    default: "25.1"
+    description: "Oracle REST Data Services version (full build number, e.g., 25.4.2.050.2119)"
+    default: "25.4.2.050.2119"
 
   - name: ords_public_user_password
     type: password
@@ -255,6 +275,41 @@ variables:
     description: "Developer user email"
     default: "dev@localhost"
 
+  # --- Custom Application ---
+  - name: install_custom_app
+    type: boolean
+    required: false
+    label: "Install Custom Application"
+    description: "Install custom PL/SQL packages, Java libraries, database schemas (LIB, LIB_LOG, PORTFOLIO), and REST API endpoints"
+    default: false
+
+  - name: lib_password
+    type: password
+    required: false
+    label: "LIB Schema Password"
+    description: "Password for the LIB schema"
+    generate: true
+    generateLength: 20
+    showWhen: { field: "install_custom_app", value: true }
+
+  - name: lib_log_password
+    type: password
+    required: false
+    label: "LIB_LOG Schema Password"
+    description: "Password for the LIB_LOG schema"
+    generate: true
+    generateLength: 20
+    showWhen: { field: "install_custom_app", value: true }
+
+  - name: portfolio_schema_password
+    type: password
+    required: false
+    label: "PORTFOLIO Schema Password"
+    description: "Password for the PORTFOLIO schema (REST API)"
+    generate: true
+    generateLength: 20
+    showWhen: { field: "install_custom_app", value: true }
+
   # --- Domain ---
   - name: domain
     type: string
@@ -265,6 +320,7 @@ variables:
 terraform:
   module: "./terraform"
   variableMapping:
+    deployment_mode: deployment_mode
     db_ip_address: db_ip_address
     web_ip_address: web_ip_address
     db_vm_id: db_vm_id
@@ -292,6 +348,10 @@ terraform:
     dev_username: dev_username
     dev_password: dev_password
     dev_email: dev_email
+    install_custom_app: install_custom_app
+    lib_password: lib_password
+    lib_log_password: lib_log_password
+    portfolio_schema_password: portfolio_schema_password
     domain: domain
   outputs:
     - name: db_vm_ip

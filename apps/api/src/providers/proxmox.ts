@@ -118,6 +118,23 @@ export class ProxmoxProvider implements InfraProvider {
     return data;
   }
 
+  async listStoragePools(node?: string): Promise<{ id: string; type: string; availableGB: number; totalGB: number; content: string[] }[]> {
+    const targetNode = node || this.defaultNode;
+    if (!targetNode) throw new Error('No node specified');
+
+    const storages = await this.request<any[]>(`/nodes/${targetNode}/storage`);
+    return storages
+      .filter((s) => s.active === 1 && s.enabled !== 0)
+      .map((s) => ({
+        id: s.storage,
+        type: s.type,
+        availableGB: Math.round((s.avail || 0) / 1073741824),
+        totalGB: Math.round((s.total || 0) / 1073741824),
+        content: (s.content || '').split(','),
+      }))
+      .filter((s) => s.content.includes('images') || s.content.includes('rootdir'));
+  }
+
   // ---------------------------------------------------------------------------
   // Nodes
   // ---------------------------------------------------------------------------

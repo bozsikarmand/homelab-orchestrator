@@ -17,6 +17,7 @@ export default function ServiceDetail() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [showCredentials, setShowCredentials] = useState(false);
   const [credentials, setCredentials] = useState<Record<string, any> | null>(null);
+  const [credentialsBackend, setCredentialsBackend] = useState<string>('local');
   const [credentialsLoading, setCredentialsLoading] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(new Set());
 
@@ -54,8 +55,9 @@ export default function ServiceDetail() {
     }
     setCredentialsLoading(true);
     try {
-      const res = await api.get<{ credentials: Record<string, any> | null }>(`/services/${id}/credentials`);
+      const res = await api.get<{ credentials: Record<string, any> | null; backend?: string }>(`/services/${id}/credentials`);
       setCredentials(res.credentials);
+      if (res.backend) setCredentialsBackend(res.backend);
       setShowCredentials(true);
     } catch (err: any) {
       toast.error(err.message);
@@ -158,6 +160,9 @@ export default function ServiceDetail() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
               <Key className="w-5 h-5" /> Credentials
+              {credentialsBackend === 'openbao' && (
+                <span className="text-xs font-normal text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">OpenBao</span>
+              )}
             </h2>
             <button
               onClick={fetchCredentials}
@@ -168,38 +173,59 @@ export default function ServiceDetail() {
               {credentialsLoading ? 'Loading...' : showCredentials ? 'Hide' : 'Show'}
             </button>
           </div>
-          {showCredentials && credentials && (
-            <div className="space-y-4">
-              {Object.entries(credentials).map(([key, value]) => (
-                <div key={key} className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{key.replace(/_/g, ' ')}</span>
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => toggleKeyVisibility(key)}
-                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                        title={visibleKeys.has(key) ? 'Hide' : 'Reveal'}
-                      >
-                        {visibleKeys.has(key) ? <EyeOff className="w-3.5 h-3.5 text-gray-500" /> : <Eye className="w-3.5 h-3.5 text-gray-500" />}
-                      </button>
-                      <button
-                        onClick={() => copyToClipboard(typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value))}
-                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                        title="Copy"
-                      >
-                        <Copy className="w-3.5 h-3.5 text-gray-500" />
-                      </button>
-                    </div>
+          {showCredentials && credentials && (() => {
+            // Separate _passwords (generated config secrets) from postDeploy credentials
+            const passwords = credentials._passwords as Record<string, string> | undefined;
+            const postDeployCreds = Object.fromEntries(
+              Object.entries(credentials).filter(([k]) => k !== '_passwords')
+            );
+
+            const renderCredItem = (key: string, value: any) => (
+              <div key={key} className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{key.replace(/_/g, ' ')}</span>
+                  <div className="flex gap-1">
+                    <button
+                      onClick={() => toggleKeyVisibility(key)}
+                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                      title={visibleKeys.has(key) ? 'Hide' : 'Reveal'}
+                    >
+                      {visibleKeys.has(key) ? <EyeOff className="w-3.5 h-3.5 text-gray-500" /> : <Eye className="w-3.5 h-3.5 text-gray-500" />}
+                    </button>
+                    <button
+                      onClick={() => copyToClipboard(typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value))}
+                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                      title="Copy"
+                    >
+                      <Copy className="w-3.5 h-3.5 text-gray-500" />
+                    </button>
                   </div>
-                  <pre className="text-xs font-mono text-gray-600 dark:text-gray-400 whitespace-pre-wrap break-all">
-                    {visibleKeys.has(key)
-                      ? (typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value))
-                      : '••••••••••••••••'}
-                  </pre>
                 </div>
-              ))}
-            </div>
-          )}
+                <pre className="text-xs font-mono text-gray-600 dark:text-gray-400 whitespace-pre-wrap break-all">
+                  {visibleKeys.has(key)
+                    ? (typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value))
+                    : '••••••••••••••••'}
+                </pre>
+              </div>
+            );
+
+            return (
+              <div className="space-y-4">
+                {passwords && Object.keys(passwords).length > 0 && (
+                  <>
+                    <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Passwords</h3>
+                    {Object.entries(passwords).map(([k, v]) => renderCredItem(k, v))}
+                  </>
+                )}
+                {Object.keys(postDeployCreds).length > 0 && (
+                  <>
+                    {passwords && <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-4">Service Data</h3>}
+                    {Object.entries(postDeployCreds).map(([k, v]) => renderCredItem(k, v))}
+                  </>
+                )}
+              </div>
+            );
+          })()}
           {showCredentials && !credentials && (
             <p className="text-sm text-gray-500 dark:text-gray-400">No credentials collected. Redeploy the service to collect credentials automatically.</p>
           )}

@@ -178,6 +178,36 @@ providersRouter.get('/:orgId/:providerId/next-vmid', authenticate, requireOrg('V
   }
 });
 
+// List storage pools (Proxmox only)
+providersRouter.get('/:orgId/:providerId/storage-pools', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
+
+    const provider = await prisma.provider.findUnique({
+      where: { id: providerId },
+    });
+
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
+    }
+
+    if (provider.type !== 'PROXMOX') {
+      return res.status(400).json({ error: 'Only Proxmox providers support storage pools' });
+    }
+
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+    try {
+      const pools = await (infra as any).listStoragePools();
+      res.json({ pools });
+    } finally {
+      infra.disconnect();
+    }
+  } catch (error) {
+    console.error('Failed to list storage pools:', error);
+    res.status(500).json({ error: 'Failed to list storage pools' });
+  }
+});
+
 // Update provider
 providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {
