@@ -357,7 +357,8 @@ SQLNET_EOF
             -J-Doracle.assistants.skipAvailableSharedMemoryCheck=true \
             -skipDatapatch true \
             -totalMemory $DB_MEM_MB \
-            -adminPassword '$ORACLE_PASSWORD' \
+            -sysPassword '$ORACLE_PASSWORD' \
+            -systemPassword '$ORACLE_PASSWORD' \
             -pdbAdminPassword '$ORACLE_PASSWORD'" 2>&1 | tee -a "$LOG_FILE"
 
         DBCA_EXIT=${PIPESTATUS[0]}
