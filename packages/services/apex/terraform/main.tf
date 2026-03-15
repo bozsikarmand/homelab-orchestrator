@@ -509,6 +509,9 @@ module "provisioner_web" {
 
   # APEX static files
   apex_version = var.apex_version
+
+  # Landing page (portfolio)
+  enable_landing_page = var.install_custom_app
 }
 
 # ---------------------------------------------------------------------------
