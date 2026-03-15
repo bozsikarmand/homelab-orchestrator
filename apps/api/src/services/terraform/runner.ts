@@ -20,8 +20,18 @@ export interface LogEntry {
 
 // Use a secure, non-world-readable directory for Terraform workspaces.
 // /tmp/ is world-readable — tfstate files may contain sensitive data.
-const WORKSPACE_BASE = process.env.TF_WORKSPACE_DIR
+const rawWorkspaceDir = process.env.TF_WORKSPACE_DIR
   || path.join(process.env.HOME || '/var/lib/homelab-orchestrator', '.homelab-orchestrator/tf-workspaces');
+
+const resolvedWorkspaceDir = path.resolve(rawWorkspaceDir);
+if (resolvedWorkspaceDir === '/tmp' || resolvedWorkspaceDir.startsWith('/tmp/')) {
+  throw new Error(
+    'TF_WORKSPACE_DIR must not be under /tmp — tfstate files may contain secrets. ' +
+    'Use a private directory such as ~/.homelab-orchestrator/tf-workspaces'
+  );
+}
+
+const WORKSPACE_BASE = resolvedWorkspaceDir;
 const SERVICES_DIR = path.join(
   path.dirname(new URL(import.meta.url).pathname),
   '../../../../../packages/services',
