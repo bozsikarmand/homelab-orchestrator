@@ -544,6 +544,17 @@ function CredentialFields({
               placeholder="https://192.168.1.156:8006"
               required
             />
+            <label className="flex items-center gap-2 mt-2">
+              <input
+                type="checkbox"
+                checked={credentials.insecureTls === true}
+                onChange={(e) => onChange('insecureTls', e.target.checked)}
+                className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
+              />
+              <span className="text-sm text-gray-600 dark:text-gray-400">
+                {t('settings.skipTlsVerify', 'Skip TLS verification (self-signed certificates)')}
+              </span>
+            </label>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
