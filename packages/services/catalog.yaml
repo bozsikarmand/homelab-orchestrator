@@ -24,6 +24,6 @@ services:
     path: ./keycloak
     featured: false
 
-  - slug: oracle-apex
-    path: ./oracle-apex
+  - slug: apex
+    path: ./apex
     featured: true
