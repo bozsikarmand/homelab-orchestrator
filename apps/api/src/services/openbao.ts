@@ -215,55 +215,26 @@ path "sys/leases/renew" {
     try { await this.request(`sys/policies/acl/${roleName}-policy`, { method: 'DELETE' }); } catch { /* ignore */ }
   }
 
-  // --- KV v2 low-level operations ---
+  // --- KV v2 low-level operations (delegate to request/requestOptional) ---
 
   private get mount(): string {
     return 'secret'; // default KV v2 mount path
   }
 
   private async kvPut(path: string, data: Record<string, string>): Promise<void> {
-    const res = await fetch(`${this.url}/v1/${this.mount}/data/${path}`, {
+    await this.request(`${this.mount}/data/${path}`, {
       method: 'POST',
-      headers: {
-        'X-Vault-Token': this.token,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ data }),
+      body: { data },
     });
-
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`OpenBao KV write failed (${res.status}): ${body}`);
-    }
   }
 
   private async kvGet(path: string): Promise<Record<string, string> | null> {
-    const res = await fetch(`${this.url}/v1/${this.mount}/data/${path}`, {
-      headers: { 'X-Vault-Token': this.token },
-    });
-
-    if (res.status === 404) return null;
-
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`OpenBao KV read failed (${res.status}): ${body}`);
-    }
-
-    const json = (await res.json()) as KvReadResponse;
-    return json.data.data;
+    const result = await this.requestOptional<KvReadResponse>(`${this.mount}/data/${path}`);
+    return result?.data?.data ?? null;
   }
 
   private async kvDeleteMetadata(path: string): Promise<void> {
-    const res = await fetch(`${this.url}/v1/${this.mount}/metadata/${path}`, {
-      method: 'DELETE',
-      headers: { 'X-Vault-Token': this.token },
-    });
-
-    // 404 is fine — secret may not exist
-    if (!res.ok && res.status !== 404) {
-      const body = await res.text();
-      throw new Error(`OpenBao KV delete failed (${res.status}): ${body}`);
-    }
+    await this.requestOptional(`${this.mount}/metadata/${path}`, { method: 'DELETE' });
   }
 }
 
