@@ -27,36 +27,40 @@ declare global {
  */
 export function requireOrg(minRole: OrgRole = 'VIEWER') {
   return async (req: Request, _res: Response, next: NextFunction) => {
-    const userId = req.user?.userId;
-    if (!userId) {
-      throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
+      }
+
+      const orgId = (req.params as Record<string, string>).orgId || req.user?.orgId;
+      if (!orgId) {
+        return next(new AppError(400, 'Organization context required', 'ORG_REQUIRED'));
+      }
+
+      // Platform admins bypass org checks
+      if (req.user?.isPlatformAdmin) {
+        req.orgMember = { orgId, role: 'OWNER' };
+        return next();
+      }
+
+      const member = await prisma.orgMember.findUnique({
+        where: { orgId_userId: { orgId, userId } },
+      });
+
+      if (!member) {
+        return next(new AppError(403, 'Not a member of this organization', 'FORBIDDEN'));
+      }
+
+      if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
+        return next(new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN'));
+      }
+
+      req.orgMember = { orgId, role: member.role };
+      next();
+    } catch (err) {
+      next(err);
     }
-
-    const orgId = (req.params as Record<string, string>).orgId || req.user?.orgId;
-    if (!orgId) {
-      throw new AppError(400, 'Organization context required', 'ORG_REQUIRED');
-    }
-
-    // Platform admins bypass org checks
-    if (req.user?.isPlatformAdmin) {
-      req.orgMember = { orgId, role: 'OWNER' };
-      return next();
-    }
-
-    const member = await prisma.orgMember.findUnique({
-      where: { orgId_userId: { orgId, userId } },
-    });
-
-    if (!member) {
-      throw new AppError(403, 'Not a member of this organization', 'FORBIDDEN');
-    }
-
-    if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
-      throw new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN');
-    }
-
-    req.orgMember = { orgId, role: member.role };
-    next();
   };
 }
 
@@ -66,45 +70,49 @@ export function requireOrg(minRole: OrgRole = 'VIEWER') {
  */
 export function requireServerAccess(minRole: OrgRole = 'VIEWER') {
   return async (req: Request, _res: Response, next: NextFunction) => {
-    const userId = req.user?.userId;
-    if (!userId) {
-      throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
+      }
+
+      const serverId = (req.params as Record<string, string>).serverId || (req.params as Record<string, string>).id;
+      if (!serverId) {
+        return next(new AppError(400, 'Server ID required', 'MISSING_PARAM'));
+      }
+
+      const server = await prisma.server.findUnique({
+        where: { id: serverId },
+        select: { orgId: true },
+      });
+
+      if (!server) {
+        return next(new AppError(404, 'Server not found', 'NOT_FOUND'));
+      }
+
+      // Platform admins bypass
+      if (req.user?.isPlatformAdmin) {
+        req.orgMember = { orgId: server.orgId, role: 'OWNER' };
+        return next();
+      }
+
+      const member = await prisma.orgMember.findUnique({
+        where: { orgId_userId: { orgId: server.orgId, userId } },
+      });
+
+      if (!member) {
+        return next(new AppError(403, 'No access to this server', 'FORBIDDEN'));
+      }
+
+      if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
+        return next(new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN'));
+      }
+
+      req.orgMember = { orgId: server.orgId, role: member.role };
+      next();
+    } catch (err) {
+      next(err);
     }
-
-    const serverId = (req.params as Record<string, string>).serverId || (req.params as Record<string, string>).id;
-    if (!serverId) {
-      throw new AppError(400, 'Server ID required', 'MISSING_PARAM');
-    }
-
-    const server = await prisma.server.findUnique({
-      where: { id: serverId },
-      select: { orgId: true },
-    });
-
-    if (!server) {
-      throw new AppError(404, 'Server not found', 'NOT_FOUND');
-    }
-
-    // Platform admins bypass
-    if (req.user?.isPlatformAdmin) {
-      req.orgMember = { orgId: server.orgId, role: 'OWNER' };
-      return next();
-    }
-
-    const member = await prisma.orgMember.findUnique({
-      where: { orgId_userId: { orgId: server.orgId, userId } },
-    });
-
-    if (!member) {
-      throw new AppError(403, 'No access to this server', 'FORBIDDEN');
-    }
-
-    if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
-      throw new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN');
-    }
-
-    req.orgMember = { orgId: server.orgId, role: member.role };
-    next();
   };
 }
 
@@ -113,44 +121,48 @@ export function requireServerAccess(minRole: OrgRole = 'VIEWER') {
  */
 export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
   return async (req: Request, _res: Response, next: NextFunction) => {
-    const userId = req.user?.userId;
-    if (!userId) {
-      throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
+      }
+
+      const serviceId = (req.params as Record<string, string>).serviceId || (req.params as Record<string, string>).id;
+      if (!serviceId) {
+        return next(new AppError(400, 'Service ID required', 'MISSING_PARAM'));
+      }
+
+      const service = await prisma.service.findUnique({
+        where: { id: serviceId },
+        select: { orgId: true },
+      });
+
+      if (!service) {
+        return next(new AppError(404, 'Service not found', 'NOT_FOUND'));
+      }
+
+      // Platform admins bypass
+      if (req.user?.isPlatformAdmin) {
+        req.orgMember = { orgId: service.orgId, role: 'OWNER' };
+        return next();
+      }
+
+      const member = await prisma.orgMember.findUnique({
+        where: { orgId_userId: { orgId: service.orgId, userId } },
+      });
+
+      if (!member) {
+        return next(new AppError(403, 'No access to this service', 'FORBIDDEN'));
+      }
+
+      if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
+        return next(new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN'));
+      }
+
+      req.orgMember = { orgId: service.orgId, role: member.role };
+      next();
+    } catch (err) {
+      next(err);
     }
-
-    const serviceId = (req.params as Record<string, string>).serviceId || (req.params as Record<string, string>).id;
-    if (!serviceId) {
-      throw new AppError(400, 'Service ID required', 'MISSING_PARAM');
-    }
-
-    const service = await prisma.service.findUnique({
-      where: { id: serviceId },
-      select: { orgId: true },
-    });
-
-    if (!service) {
-      throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    }
-
-    // Platform admins bypass
-    if (req.user?.isPlatformAdmin) {
-      req.orgMember = { orgId: service.orgId, role: 'OWNER' };
-      return next();
-    }
-
-    const member = await prisma.orgMember.findUnique({
-      where: { orgId_userId: { orgId: service.orgId, userId } },
-    });
-
-    if (!member) {
-      throw new AppError(403, 'No access to this service', 'FORBIDDEN');
-    }
-
-    if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
-      throw new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN');
-    }
-
-    req.orgMember = { orgId: service.orgId, role: member.role };
-    next();
   };
 }
