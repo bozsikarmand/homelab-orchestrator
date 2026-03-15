@@ -305,6 +305,8 @@ EOF
         chown -R oracle:oinstall /opt/oracle/cfgtoollogs
 
         log_info "Running Oracle configuration in silent mode (this may take 10-20 minutes)..."
+        # DISPLAY is required by netca even in silent mode (Oracle bug)
+        export DISPLAY=localhost:0.0
         # Use DB_PASSWORD environment variable and pipe password for silent configuration
         export DB_PASSWORD="$ORACLE_PASSWORD"
         # Run configure - it may return non-zero even on success, so we check the result separately
