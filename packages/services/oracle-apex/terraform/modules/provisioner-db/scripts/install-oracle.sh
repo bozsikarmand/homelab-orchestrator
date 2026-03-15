@@ -296,7 +296,7 @@ ORACLE_PWD=$ORACLE_PASSWORD
 ORACLE_CHARACTERSET=$ORACLE_CHARSET
 EOF
 
-    # Run configuration using silent mode with DB_PASSWORD environment variable
+    # Run configuration using silent mode
     # Reference: https://oracle-base.com/articles/26/oracle-ai-db-26-free-rpm-installation-on-oracle-linux-9
     if [[ -x "$CONFIG_CMD" ]]; then
         # Create log directories
@@ -304,16 +304,68 @@ EOF
         mkdir -p /opt/oracle/cfgtoollogs/dbca
         chown -R oracle:oinstall /opt/oracle/cfgtoollogs
 
-        log_info "Running Oracle configuration in silent mode (this may take 10-20 minutes)..."
-        # DISPLAY is required by netca even in silent mode (Oracle bug)
-        export DISPLAY=localhost:0.0
-        # Use DB_PASSWORD environment variable and pipe password for silent configuration
-        export DB_PASSWORD="$ORACLE_PASSWORD"
-        # Run configure - it may return non-zero even on success, so we check the result separately
-        (echo "$ORACLE_PASSWORD"; echo "$ORACLE_PASSWORD";) | "$CONFIG_CMD" configure || true
+        # Step 1: Create listener.ora manually (netca requires AWT/GUI even in silent mode)
+        log_info "Creating Oracle Net listener configuration..."
+        ADMIN_DIR="$ORACLE_HOME/network/admin"
+        mkdir -p "$ADMIN_DIR"
+        cat > "$ADMIN_DIR/listener.ora" << LSNR_EOF
+LISTENER =
+  (DESCRIPTION_LIST =
+    (DESCRIPTION =
+      (ADDRESS = (PROTOCOL = TCP)(HOST = 0.0.0.0)(PORT = 1521))
+      (ADDRESS = (PROTOCOL = IPC)(KEY = EXTPROC1521))
+    )
+  )
 
-        # Wait for DBCA to complete (it runs in background)
-        log_info "Waiting for database configuration to complete..."
+DEFAULT_SERVICE_LISTENER = ${ORACLE_SID}
+LSNR_EOF
+        cat > "$ADMIN_DIR/sqlnet.ora" << SQLNET_EOF
+NAMES.DIRECTORY_PATH = (TNSNAMES, EZCONNECT)
+SQLNET_EOF
+        chown -R oracle:oinstall "$ADMIN_DIR"
+        chmod 644 "$ADMIN_DIR/listener.ora" "$ADMIN_DIR/sqlnet.ora"
+
+        # Start listener
+        log_info "Starting Oracle listener..."
+        su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export PATH=\$ORACLE_HOME/bin:\$PATH; lsnrctl start" || true
+
+        # Step 2: Run DBCA directly (bypass the init.d configure script which calls netca)
+        log_info "Running Oracle DBCA in silent mode (this may take 10-20 minutes)..."
+
+        # Read configuration values
+        source /etc/sysconfig/${CONFIG_NAME} 2>/dev/null || true
+        CHARSET="${ORACLE_CHARACTERSET:-$ORACLE_CHARSET}"
+        TEMPLATE="${TEMPLATE_NAME:-${ORACLE_SID}_Database.dbc}"
+
+        # Calculate memory (40% of system memory, between 1GB and 2GB)
+        TOTAL_MEM_KB=$(grep MemTotal /proc/meminfo | awk '{print $2}')
+        DB_MEM_MB=$(( TOTAL_MEM_KB * 40 / 100 / 1024 ))
+        [[ $DB_MEM_MB -lt 1024 ]] && DB_MEM_MB=1024
+        [[ $DB_MEM_MB -gt 2048 ]] && DB_MEM_MB=2048
+
+        su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export PATH=\$ORACLE_HOME/bin:\$PATH; \
+            dbca -silent -createDatabase \
+            -templateName $TEMPLATE \
+            -gdbName $ORACLE_SID \
+            -sid $ORACLE_SID \
+            -characterSet $CHARSET \
+            -createAsContainerDatabase true \
+            -numberOfPDBs 1 \
+            -pdbName $ORACLE_PDB \
+            -J-Doracle.assistants.dbca.validate.DBCredentials=false \
+            -ignorePrereqs \
+            -J-Doracle.assistants.skipAvailableSharedMemoryCheck=true \
+            -skipDatapatch true \
+            -totalMemory $DB_MEM_MB \
+            -adminPassword '$ORACLE_PASSWORD' \
+            -pdbAdminPassword '$ORACLE_PASSWORD'" 2>&1 | tee -a "$LOG_FILE"
+
+        DBCA_EXIT=${PIPESTATUS[0]}
+        if [[ $DBCA_EXIT -ne 0 ]]; then
+            log_warn "DBCA exited with code $DBCA_EXIT - checking if database was created anyway..."
+        fi
+
+        # Wait for any background DBCA processes
         WAIT_COUNT=0
         MAX_WAIT=60  # 60 * 30s = 30 minutes max
         while pgrep -f "dbca.*-silent" > /dev/null 2>&1; do
@@ -328,8 +380,22 @@ EOF
 
         # Verify database was created
         sleep 10  # Give it a moment to settle
-        if ! $CONFIG_CMD status | grep -q "RUNNING"; then
+        if ! $CONFIG_CMD status 2>/dev/null | grep -q "RUNNING"; then
+            # Try starting manually
+            log_info "Attempting to start Oracle Database manually..."
+            su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export ORACLE_SID=$ORACLE_SID; export PATH=\$ORACLE_HOME/bin:\$PATH; \
+                sqlplus -s / as sysdba <<SQL
+startup;
+exit;
+SQL"
+            sleep 5
+            su - oracle -c "export ORACLE_HOME=$ORACLE_HOME; export PATH=\$ORACLE_HOME/bin:\$PATH; lsnrctl start" || true
+            sleep 5
+        fi
+
+        if ! $CONFIG_CMD status 2>/dev/null | grep -q "RUNNING"; then
             log_error "Oracle Database configuration failed - service not running"
+            cat /opt/oracle/cfgtoollogs/dbca/*.log 2>/dev/null | tail -50
             exit 1
         fi
         log_success "Oracle Database configuration completed successfully"
