@@ -25,10 +25,22 @@ log_error() { echo -e "${RED}[ERROR]${NC} $(date '+%H:%M:%S') $*" >&2; }
 LOG_FILE="/var/log/configure-portfolio-ords.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
+# Validate Oracle identifier (alphanumeric + underscore, max 128 chars)
+validate_oracle_identifier() {
+    if ! [[ "$1" =~ ^[A-Za-z][A-Za-z0-9_]{0,127}$ ]]; then
+        log_error "Invalid Oracle identifier: $1"
+        exit 1
+    fi
+}
+
 # Configuration
 ORACLE_SID="${1:-FREE}"
 ORACLE_PDB="${2:-FREEPDB1}"
 SCHEMA_NAME="${3:-PORTFOLIO}"
+
+validate_oracle_identifier "$ORACLE_SID"
+validate_oracle_identifier "$ORACLE_PDB"
+validate_oracle_identifier "$SCHEMA_NAME"
 
 # Read password from environment variable (not CLI args — avoids ps visibility)
 SCHEMA_PASSWORD="${PORTFOLIO_SCHEMA_PASSWORD:-}"

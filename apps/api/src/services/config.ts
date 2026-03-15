@@ -13,7 +13,8 @@ if (!envKey) {
 const ENCRYPTION_KEY = envKey;
 
 export function encrypt(text: string): string {
-  const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
+  const salt = crypto.randomBytes(16);
+  const key = crypto.scryptSync(ENCRYPTION_KEY, salt, 32);
   const iv = crypto.randomBytes(16);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
 
@@ -21,12 +22,29 @@ export function encrypt(text: string): string {
   encrypted += cipher.final('hex');
   const authTag = cipher.getAuthTag();
 
-  return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
+  // Format: salt:iv:authTag:encrypted (4 parts = new format)
+  return `${salt.toString('hex')}:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
 }
 
 export function decrypt(encryptedText: string): string {
-  const [ivHex, authTagHex, encrypted] = encryptedText.split(':');
-  const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
+  const parts = encryptedText.split(':');
+
+  let salt: Buffer;
+  let ivHex: string;
+  let authTagHex: string;
+  let encrypted: string;
+
+  if (parts.length === 4) {
+    // New format: salt:iv:authTag:encrypted
+    [, ivHex, authTagHex, encrypted] = parts;
+    salt = Buffer.from(parts[0], 'hex');
+  } else {
+    // Legacy format: iv:authTag:encrypted (static salt)
+    [ivHex, authTagHex, encrypted] = parts;
+    salt = Buffer.from('salt');
+  }
+
+  const key = crypto.scryptSync(ENCRYPTION_KEY, salt, 32);
   const iv = Buffer.from(ivHex, 'hex');
   const authTag = Buffer.from(authTagHex, 'hex');
 

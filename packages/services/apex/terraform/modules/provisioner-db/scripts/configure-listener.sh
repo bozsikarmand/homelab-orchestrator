@@ -21,8 +21,17 @@ log_error() { echo -e "${RED}[ERROR]${NC} $(date '+%H:%M:%S') $*" >&2; }
 LOG_FILE="/var/log/configure-listener.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
-# Default values
-BIND_ADDRESS="0.0.0.0"
+# Validate IP address format (IPv4 only, with optional /CIDR)
+validate_ip() {
+    local ip="${1%/*}" # strip CIDR suffix
+    if ! [[ "$ip" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
+        log_error "Invalid IP address: $1"
+        exit 1
+    fi
+}
+
+# Default values — bind to localhost for security, override with --bind-address
+BIND_ADDRESS="127.0.0.1"
 ALLOWED_CLIENT=""
 
 # Parse arguments
@@ -33,6 +42,12 @@ while [[ $# -gt 0 ]]; do
         *) log_error "Unknown option: $1"; exit 1 ;;
     esac
 done
+
+# Validate all IP inputs
+validate_ip "$BIND_ADDRESS"
+if [[ -n "$ALLOWED_CLIENT" ]]; then
+    validate_ip "$ALLOWED_CLIENT"
+fi
 
 log_info "Configuring Oracle Listener for remote connections"
 log_info "  Bind Address: $BIND_ADDRESS"
