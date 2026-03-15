@@ -42,14 +42,19 @@ function getServiceBackend(service: { ipAddress: string | null; outputs: unknown
 /**
  * Traefik HTTP Provider endpoint.
  * Returns dynamic configuration for all RUNNING services.
- * No auth — secured by shared secret in query param.
+ * Secured by Bearer token (TRAEFIK_PROVIDER_SECRET) or legacy query param.
  */
 traefikRouter.get('/config', async (req, res, next) => {
   try {
     const secret = process.env.TRAEFIK_PROVIDER_SECRET;
-    if (secret && req.query.secret !== secret) {
-      res.status(403).json({ error: 'Forbidden' });
-      return;
+    if (secret) {
+      const authHeader = req.headers.authorization;
+      const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+      const queryToken = req.query.secret as string | undefined;
+      if (bearerToken !== secret && queryToken !== secret) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
     }
 
     const services = await prisma.service.findMany({
@@ -65,6 +70,7 @@ traefikRouter.get('/config', async (req, res, next) => {
 
     const routers: Record<string, unknown> = {};
     const traefikServices: Record<string, unknown> = {};
+    let needsTransport = false;
 
     for (const service of services) {
       const routerName = `svc-${service.catalogSlug}`;
@@ -91,12 +97,15 @@ traefikRouter.get('/config', async (req, res, next) => {
         tls: {},
       };
 
-      traefikServices[routerName] = {
-        loadBalancer: {
-          servers: [{ url: backendUrl }],
-          serversTransport: 'insecure-skip-verify',
-        },
+      const lb: Record<string, unknown> = {
+        servers: [{ url: backendUrl }],
       };
+      // Only skip TLS verify for HTTPS backends (self-signed certs on internal network)
+      if (backendUrl.startsWith('https://')) {
+        lb.serversTransport = 'internal-tls';
+        needsTransport = true;
+      }
+      traefikServices[routerName] = { loadBalancer: lb };
     }
 
     // Build response — only include non-empty sections
@@ -109,12 +118,14 @@ traefikRouter.get('/config', async (req, res, next) => {
     if (Object.keys(traefikServices).length > 0) {
       http.services = traefikServices;
 
-      // Only include serversTransport when there are actual backend services
-      http.serversTransports = {
-        'insecure-skip-verify': {
-          insecureSkipVerify: true,
-        },
-      };
+      // Only include serversTransport when HTTPS backends exist
+      if (needsTransport) {
+        http.serversTransports = {
+          'internal-tls': {
+            insecureSkipVerify: true,
+          },
+        };
+      }
     }
 
     res.json({ http });

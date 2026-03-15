@@ -11,6 +11,7 @@ import { generateEphemeralKeyPair, generateEphemeralKeyPairs, cleanupEphemeralKe
 import { encrypt } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
 import { getOpenBaoClient, extractSecrets } from './openbao.js';
+import { getOpenBaoDatabaseService } from './openbao-database.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -193,7 +194,10 @@ export class DeployEngine {
         await logger.info(`OpenBao not available, using local encrypted storage: ${err.message}`);
       }
 
-      // 11. Update service
+      // 11. Register database with OpenBao Database Engine (if applicable)
+      await this.registerWithDatabaseEngine(service, definition, tfvars, outputs, logger);
+
+      // 12. Update service
       await prisma.service.update({
         where: { id: service.id },
         data: {
@@ -304,13 +308,24 @@ export class DeployEngine {
       }
     }
 
-    // Clean up OpenBao secrets
+    // Clean up OpenBao Database Engine registrations
+    try {
+      const dbService = await getOpenBaoDatabaseService();
+      if (dbService) {
+        await dbService.unregisterService(service.id);
+        await logger.info('Database Engine registrations removed from OpenBao');
+      }
+    } catch (err: any) {
+      await logger.warn(`Failed to clean up Database Engine: ${err.message}`);
+    }
+
+    // Clean up OpenBao KV secrets
     if (service.secretsBackend === 'openbao') {
       try {
         const bao = await getOpenBaoClient();
         if (bao) {
           await bao.deleteServiceSecrets(service.catalogSlug, service.id);
-          await logger.info('Secrets removed from OpenBao');
+          await logger.info('KV secrets removed from OpenBao');
         }
       } catch (err: any) {
         await logger.warn(`Failed to clean up OpenBao secrets: ${err.message}`);
@@ -493,8 +508,8 @@ export class DeployEngine {
 
         // SSH config is handled via writeProviderConfig() (provider.tf file in workspace)
 
-        // Skip TLS verification for self-signed certs (common in homelab)
-        env.PROXMOX_VE_INSECURE = '1';
+        // TLS verification: skip only if explicitly opted in (self-signed certs)
+        if (creds.insecureTls) env.PROXMOX_VE_INSECURE = '1';
         break;
       }
 
@@ -666,6 +681,78 @@ export class DeployEngine {
     }
     // Only treat as multi-VM if there are 2+ IP address variables
     return prefixes.length >= 2 ? prefixes : [];
+  }
+
+  /**
+   * Register the deployed database with OpenBao Database Secret Engine.
+   * Enables dynamic credential generation and root password rotation.
+   * Only applies to services that have an oracle_sys_password variable.
+   */
+  private async registerWithDatabaseEngine(
+    service: Service,
+    definition: ServiceDefinition,
+    tfvars: Record<string, unknown>,
+    outputs: Record<string, unknown>,
+    logger: JobLogger,
+  ): Promise<void> {
+    // Check if this service has a database password (Oracle or PostgreSQL)
+    const hasOracleDb = (definition.variables ?? []).some(v => v.name === 'oracle_sys_password');
+    if (!hasOracleDb) return;
+
+    const dbService = await getOpenBaoDatabaseService();
+    if (!dbService) {
+      await logger.info('OpenBao Database Engine not available — skipping DB registration');
+      return;
+    }
+
+    try {
+      // Extract DB VM IP from outputs
+      const dbIpOutput = outputs['db_vm_ip'] ?? outputs['vm_ip'];
+      const dbIp = dbIpOutput
+        ? typeof dbIpOutput === 'object' ? (dbIpOutput as any).value : String(dbIpOutput)
+        : null;
+
+      if (!dbIp) {
+        await logger.warn('No DB IP in terraform outputs — skipping Database Engine registration');
+        return;
+      }
+
+      // Strip CIDR suffix
+      const host = dbIp.includes('/') ? dbIp.split('/')[0] : dbIp;
+
+      const sysPassword = String(tfvars['oracle_sys_password'] || '');
+      if (!sysPassword) {
+        await logger.warn('No SYS password available — skipping Database Engine registration');
+        return;
+      }
+
+      // Determine PDB service name based on Oracle version
+      const oracleVersion = String(tfvars['oracle_version'] || '26ai');
+      const serviceName = oracleVersion === '19c' ? 'XEPDB1' : 'FREEPDB1';
+
+      await logger.info(`Registering Oracle DB (${host}:1521/${serviceName}) with OpenBao Database Engine...`);
+
+      await dbService.registerOracleDb({
+        serviceId: service.id,
+        host,
+        port: 1521,
+        serviceName,
+        sysPassword,
+      });
+
+      await logger.info('Oracle DB registered with Database Engine — dynamic credentials available');
+
+      // Rotate root credentials so the original SYS password is no longer valid
+      // Only OpenBao knows the new password from this point on
+      try {
+        await dbService.rotateRootCredentials(`svc-${service.id}-oracle`);
+        await logger.info('SYS root password rotated — original password invalidated');
+      } catch (err: any) {
+        await logger.warn(`Root rotation failed (non-critical): ${err.message}`);
+      }
+    } catch (err: any) {
+      await logger.warn(`Database Engine registration failed (non-critical): ${err.message}`);
+    }
   }
 }
 
