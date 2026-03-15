@@ -21,12 +21,12 @@ log_success() { echo -e "${GREEN}[SUCCESS]${NC} $(date '+%H:%M:%S') $*"; }
 log_warn() { echo -e "${YELLOW}[WARN]${NC} $(date '+%H:%M:%S') $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $(date '+%H:%M:%S') $*" >&2; }
 
-# Default values
-WORKSPACE_NAME=""
-WORKSPACE_PASSWORD=""
-DEV_USERNAME=""
-DEV_PASSWORD=""
-DEV_EMAIL="dev@localhost"
+# Default values (preserve env vars passed by Terraform)
+WORKSPACE_NAME="${WORKSPACE_NAME:-}"
+WORKSPACE_PASSWORD="${WORKSPACE_PASSWORD:-}"
+DEV_USERNAME="${DEV_USERNAME:-}"
+DEV_PASSWORD="${DEV_PASSWORD:-}"
+DEV_EMAIL="${DEV_EMAIL:-dev@localhost}"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
