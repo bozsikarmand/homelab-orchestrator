@@ -332,8 +332,8 @@ SQLNET_EOF
         # Step 2: Run DBCA directly (bypass the init.d configure script which calls netca)
         log_info "Running Oracle DBCA in silent mode (this may take 10-20 minutes)..."
 
-        # Read configuration values
-        source /etc/sysconfig/${CONFIG_NAME} 2>/dev/null || true
+        # Read configuration values from sysconfig (written by RPM install)
+        source "/etc/sysconfig/${SERVICE_NAME}.conf" 2>/dev/null || true
         CHARSET="${ORACLE_CHARACTERSET:-$ORACLE_CHARSET}"
         TEMPLATE="${TEMPLATE_NAME:-${ORACLE_SID}_Database.dbc}"
 
