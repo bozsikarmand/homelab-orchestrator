@@ -32,6 +32,21 @@ if (resolvedWorkspaceDir === '/tmp' || resolvedWorkspaceDir.startsWith('/tmp/'))
 }
 
 const WORKSPACE_BASE = resolvedWorkspaceDir;
+
+// Ensure workspace directory has restrictive permissions (owner-only)
+import { mkdirSync, chmodSync, statSync } from 'fs';
+try {
+  mkdirSync(WORKSPACE_BASE, { recursive: true, mode: 0o700 });
+  const stats = statSync(WORKSPACE_BASE);
+  const mode = stats.mode & 0o777;
+  if (mode & 0o077) {
+    chmodSync(WORKSPACE_BASE, 0o700);
+    console.warn(`WARNING: Fixed permissions on ${WORKSPACE_BASE} (was ${mode.toString(8)}, now 700)`);
+  }
+} catch {
+  // Will be created later if it doesn't exist
+}
+
 const SERVICES_DIR = path.join(
   path.dirname(new URL(import.meta.url).pathname),
   '../../../../../packages/services',
@@ -107,6 +122,23 @@ export class TerraformRunner extends EventEmitter {
     } catch (err) {
       throw new Error(`Terraform source not found for service "${catalogSlug}": ${tfSourceDir}`);
     }
+
+    // Copy shared infrastructure variable definitions (if present)
+    const sharedDir = path.join(SERVICES_DIR, '_shared');
+    try {
+      const sharedFiles = await fs.readdir(sharedDir);
+      for (const file of sharedFiles) {
+        if (file.endsWith('.tf')) {
+          // Only copy if the service doesn't already define the same file
+          const destPath = path.join(workspacePath, file);
+          try {
+            await fs.access(destPath);
+          } catch {
+            await fs.copyFile(path.join(sharedDir, file), destPath);
+          }
+        }
+      }
+    } catch { /* _shared dir missing — skip */ }
 
     // Resolve relative module sources to absolute paths (they break after copy to /tmp)
     await this.resolveModuleSources(workspacePath, tfSourceDir);

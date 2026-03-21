@@ -119,6 +119,8 @@ function SecretsBackendSection() {
   const toast = useToast();
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
+  const [cfAccessClientId, setCfAccessClientId] = useState('');
+  const [cfAccessClientSecret, setCfAccessClientSecret] = useState('');
   const [editing, setEditing] = useState(false);
 
   const { data: status, refetch } = useQuery({
@@ -133,7 +135,7 @@ function SecretsBackendSection() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: { url: string; token: string }) =>
+    mutationFn: (data: { url: string; token: string; cfAccessClientId?: string; cfAccessClientSecret?: string }) =>
       api.put<{ success: boolean; version?: string; error?: string }>('/settings/secrets', data),
     onSuccess: (res) => {
       if (res.success) {
@@ -251,6 +253,32 @@ function SecretsBackendSection() {
               required
             />
           </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
+              Cloudflare Access (optional)
+            </summary>
+            <div className="mt-2 space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">CF Access Client ID</label>
+                <input
+                  type="text"
+                  value={cfAccessClientId}
+                  onChange={(e) => setCfAccessClientId(e.target.value)}
+                  className={inputClass}
+                  placeholder="xxxxxxxx.access"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">CF Access Client Secret</label>
+                <input
+                  type="password"
+                  value={cfAccessClientSecret}
+                  onChange={(e) => setCfAccessClientSecret(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          </details>
           <div className="flex justify-end gap-3">
             <button
               type="button"
@@ -260,7 +288,11 @@ function SecretsBackendSection() {
               Cancel
             </button>
             <button
-              onClick={() => saveMutation.mutate({ url, token })}
+              onClick={() => saveMutation.mutate({
+                url,
+                token,
+                ...(cfAccessClientId && cfAccessClientSecret ? { cfAccessClientId, cfAccessClientSecret } : {}),
+              })}
               disabled={saveMutation.isPending || !url || !token}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
@@ -372,7 +404,7 @@ function ProvidersSection({ orgId }: { orgId: string }) {
     }
   };
 
-  const updateCred = (key: string, value: string) => {
+  const updateCred = (key: string, value: any) => {
     setCredentials((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -522,8 +554,8 @@ function CredentialFields({
   inputClass,
 }: {
   type: string;
-  credentials: Record<string, string>;
-  onChange: (key: string, value: string) => void;
+  credentials: Record<string, any>;
+  onChange: (key: string, value: any) => void;
   inputClass: string;
 }) {
   const { t } = useTranslation();

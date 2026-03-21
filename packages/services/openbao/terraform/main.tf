@@ -2,31 +2,13 @@
 #
 # Wraps homelab-core modules for orchestrator-managed deployment.
 # Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
+#
+# Common infrastructure variables (proxmox_node, ssh_*, network_bridge, etc.)
+# are injected via _shared/infra-variables.tf by the DeployEngine.
 
 # ---------------------------------------------------------------------------
-# Infrastructure variables (injected by DeployEngine)
+# Infrastructure variables (service-specific)
 # ---------------------------------------------------------------------------
-
-variable "proxmox_node" {
-  description = "Proxmox node name"
-  type        = string
-}
-
-variable "storage_pool" {
-  description = "Proxmox storage pool for VM disks"
-  type        = string
-  default     = "local-lvm"
-}
-
-variable "ssh_public_keys" {
-  description = "SSH public keys for VM access"
-  type        = list(string)
-}
-
-variable "ssh_private_key_path" {
-  description = "Path to SSH private key for provisioners"
-  type        = string
-}
 
 variable "vm_id" {
   description = "VM ID for OpenBao"
@@ -44,30 +26,6 @@ variable "gateway" {
   description = "Network gateway IP"
   type        = string
   default     = "192.168.100.1"
-}
-
-variable "ssh_jump_host" {
-  description = "SSH bastion/jump host IP or hostname"
-  type        = string
-  default     = null
-}
-
-variable "ssh_bastion_user" {
-  description = "SSH user for the bastion/jump host"
-  type        = string
-  default     = "root"
-}
-
-variable "ssh_bastion_key_path" {
-  description = "Path to SSH private key for the bastion/jump host"
-  type        = string
-  default     = null
-}
-
-variable "network_bridge" {
-  description = "Proxmox network bridge for the VM"
-  type        = string
-  default     = "vmbr1"
 }
 
 # ---------------------------------------------------------------------------
@@ -126,7 +84,13 @@ variable "openbao_shamir_shares" {
 variable "openbao_shamir_threshold" {
   description = "Shamir threshold"
   type        = number
-  default     = 1
+  default     = 2
+}
+
+variable "software_version" {
+  description = "OpenBao software version (injected from versions.json)"
+  type        = string
+  default     = "2.5.1"
 }
 
 # ---------------------------------------------------------------------------
@@ -154,7 +118,7 @@ module "openbao_vm" {
   cloud_init_user_data = module.cloud_init_openbao.user_data
   cpu_cores            = 1
   memory_mb            = 2048
-  disk_size            = "20G"
+  disk_size            = "40G"
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
@@ -181,6 +145,7 @@ module "provisioner_openbao" {
   enable_audit_log       = var.openbao_enable_audit_log
   shamir_shares          = var.openbao_shamir_shares
   shamir_threshold       = var.openbao_shamir_threshold
+  openbao_version        = var.software_version
 }
 
 # ---------------------------------------------------------------------------

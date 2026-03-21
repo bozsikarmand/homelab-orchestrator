@@ -8,7 +8,7 @@ import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
 import { generateEphemeralKeyPair, generateEphemeralKeyPairs, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
-import { encrypt } from './config.js';
+import { encrypt, getConfigService } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
 import { getOpenBaoClient, extractSecrets } from './openbao.js';
 import { getOpenBaoDatabaseService } from './openbao-database.js';
@@ -71,9 +71,16 @@ export class DeployEngine {
     // 4. Write tfvars
     await logger.info('Generating terraform variables...');
     await logger.progress(10);
+    // Inject global SSH key if configured
+    const serviceConfig = { ...(service.config as Record<string, unknown>) };
+    try {
+      const globalKey = await getConfigService().getConfig<string>('deploy.globalSshKey');
+      if (globalKey) serviceConfig._globalSshKey = globalKey;
+    } catch { /* not configured */ }
+
     const tfvars = this.buildTfVars(
       definition,
-      service.config as Record<string, unknown>,
+      serviceConfig,
       provider,
       ephemeralKeys,
     );
@@ -88,6 +95,20 @@ export class DeployEngine {
     // Inject orchestrator API URL for services that need callback (e.g., Traefik HTTP provider)
     if (process.env.ORCHESTRATOR_API_URL && definition.terraform?.injectOrchestratorUrl) {
       tfvars['orchestrator_api_url'] = process.env.ORCHESTRATOR_API_URL;
+    }
+
+    // Inject software version from centralized versions.json
+    if (!tfvars['software_version']) {
+      try {
+        const versionsPath = path.join(
+          path.dirname(new URL(import.meta.url).pathname),
+          '../../../../../packages/services/versions.json',
+        );
+        const versions = JSON.parse(await fs.readFile(versionsPath, 'utf-8'));
+        if (versions[service.catalogSlug]) {
+          tfvars['software_version'] = versions[service.catalogSlug];
+        }
+      } catch { /* versions.json missing or unreadable — use Terraform defaults */ }
     }
 
     await runner.writeTfvars(workspacePath, tfvars);
@@ -433,7 +454,7 @@ export class DeployEngine {
     if (creds.sshJumpHost) {
       const jumpHost = String(creds.sshJumpHost);
       const bastionKeyPath = path.join(path.dirname(ephemeralKey.privateKeyPath), '.proxmox-ssh-key');
-      sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ${bastionKeyPath} -W %h:%p ${jumpHost}`);
+      sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath.replace(/'/g, "'\\''")}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
     }
 
     // Strip CIDR suffix from IP
@@ -637,6 +658,9 @@ export class DeployEngine {
     const providerSshKeys: string[] = [];
     if (creds.sshPublicKey) providerSshKeys.push(String(creds.sshPublicKey));
 
+    // Global SSH key from setup (optional, user chose to add it)
+    if (config._globalSshKey) providerSshKeys.push(String(config._globalSshKey));
+
     if (ephemeralKeys.has('')) {
       // Single-VM service: standard variables
       const key = ephemeralKeys.get('')!;
@@ -790,6 +814,7 @@ export class DeployEngine {
 
     const health = await bao.healthCheck();
     if (!health.healthy) return;
+    const baoVersion = health.version || '2.5.1';
 
     // Determine OpenBao API address for the agent to connect to
     const openbaoService = await prisma.service.findFirst({
@@ -855,14 +880,14 @@ export class DeployEngine {
         if (creds.sshJumpHost) {
           const jumpHost = String(creds.sshJumpHost);
           const bastionKeyPath = path.join(path.dirname(vm.keyPath), '.proxmox-ssh-key');
-          sshBase.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath}' -W %h:%p ${jumpHost}`);
+          sshBase.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath.replace(/'/g, "'\\''")}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
         }
 
         const target = `deploy@${vm.ip}`;
 
         // Install agent binary
         await execFileAsync('ssh', [...sshBase, target,
-          'curl -fSL https://github.com/openbao/openbao/releases/download/v2.1.0/bao_2.1.0_linux_amd64.tar.gz | sudo tar xz -C /usr/local/bin bao && sudo chmod 755 /usr/local/bin/bao',
+          `curl -fSL https://github.com/openbao/openbao/releases/download/v${baoVersion}/bao_${baoVersion}_Linux_x86_64.tar.gz | sudo tar xz -C /usr/local/bin bao && sudo chmod 755 /usr/local/bin/bao`,
         ], { timeout: 120000 });
 
         // Create agent user and directories
@@ -873,9 +898,12 @@ export class DeployEngine {
           'sudo chmod 750 /etc/openbao-agent /var/lib/openbao-agent',
         ], { timeout: 30000 });
 
-        // Write AppRole credentials
+        // Write AppRole credentials via heredoc (roleId/secretId are UUIDs from OpenBao, safe for heredoc)
         await execFileAsync('ssh', [...sshBase, target,
-          `sudo bash -c 'echo "${appRole.roleId}" > /etc/openbao-agent/role-id && echo "${appRole.secretId}" > /etc/openbao-agent/secret-id && chmod 600 /etc/openbao-agent/role-id /etc/openbao-agent/secret-id && chown openbao-agent:openbao-agent /etc/openbao-agent/role-id /etc/openbao-agent/secret-id'`,
+          `sudo tee /etc/openbao-agent/role-id > /dev/null <<'ROLE'\n${appRole.roleId}\nROLE\n` +
+          `sudo tee /etc/openbao-agent/secret-id > /dev/null <<'SECRET'\n${appRole.secretId}\nSECRET\n` +
+          'sudo chmod 600 /etc/openbao-agent/role-id /etc/openbao-agent/secret-id && ' +
+          'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/role-id /etc/openbao-agent/secret-id',
         ], { timeout: 15000 });
 
         // Write agent.hcl config
@@ -901,7 +929,9 @@ auto_auth {
 }`;
 
         await execFileAsync('ssh', [...sshBase, target,
-          `sudo bash -c 'cat > /etc/openbao-agent/agent.hcl << '"'"'EOHCL'"'"'\n${agentHcl}\nEOHCL\nchmod 640 /etc/openbao-agent/agent.hcl && chown openbao-agent:openbao-agent /etc/openbao-agent/agent.hcl'`,
+          `sudo tee /etc/openbao-agent/agent.hcl > /dev/null <<'EOHCL'\n${agentHcl}\nEOHCL\n` +
+          'sudo chmod 640 /etc/openbao-agent/agent.hcl && ' +
+          'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/agent.hcl',
         ], { timeout: 15000 });
 
         // Write systemd service
@@ -927,7 +957,8 @@ PrivateTmp=true
 WantedBy=multi-user.target`;
 
         await execFileAsync('ssh', [...sshBase, target,
-          `sudo bash -c 'cat > /etc/systemd/system/openbao-agent.service << '"'"'EOUNIT'"'"'\n${serviceUnit}\nEOUNIT\nsystemctl daemon-reload && systemctl enable --now openbao-agent'`,
+          `sudo tee /etc/systemd/system/openbao-agent.service > /dev/null <<'EOUNIT'\n${serviceUnit}\nEOUNIT\n` +
+          'sudo systemctl daemon-reload && sudo systemctl enable --now openbao-agent',
         ], { timeout: 30000 });
 
         await logger.info(`OpenBao Agent installed on ${vm.role} VM (${vm.ip})`);

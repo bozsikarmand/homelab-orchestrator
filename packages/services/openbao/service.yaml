@@ -2,7 +2,7 @@ slug: openbao
 name: OpenBao
 displayName: "OpenBao Secrets Manager"
 description: "Self-hosted secrets management solution - a community-driven HashiCorp Vault fork. Store and manage API keys, passwords, certificates, and other secrets securely."
-version: "2.4.4"
+version: "2.5.1"
 icon: "lock"
 category: core
 
@@ -93,15 +93,15 @@ variables:
 
   - name: shamir_shares
     type: number
-    default: 1
+    default: 3
     label: "Shamir Key Shares"
-    description: "Number of unseal key shares (enterprise: 5)"
+    description: "Number of unseal key shares. Use 1 for single-operator, 3-5 for shared."
 
   - name: shamir_threshold
     type: number
-    default: 1
+    default: 2
     label: "Shamir Threshold"
-    description: "Number of shares required to unseal (enterprise: 3)"
+    description: "Number of shares required to unseal. Must be <= key shares."
 
 terraform:
   module: "./terraform"
