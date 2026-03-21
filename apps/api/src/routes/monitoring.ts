@@ -1,0 +1,157 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
+import { prisma } from '../lib/prisma.js';
+import { MonitorService } from '../services/monitor.js';
+
+export const monitoringRouter: Router = Router();
+
+monitoringRouter.use(authenticate);
+
+// Current health status (latest per target)
+monitoringRouter.get('/health', async (_req, res, next) => {
+  try {
+    // Get latest health check per target
+    const results = await prisma.$queryRaw<any[]>`
+      SELECT DISTINCT ON ("targetType", "targetId")
+        id, "targetType", "targetId", "targetName", status, "latencyMs", "statusCode", error, metadata, "checkedAt"
+      FROM health_check_results
+      ORDER BY "targetType", "targetId", "checkedAt" DESC
+    `;
+    res.json({ health: results });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Health history for a specific target
+monitoringRouter.get('/health/:targetType/:targetId', async (req, res, next) => {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 100, 1000);
+    const results = await prisma.healthCheckResult.findMany({
+      where: {
+        targetType: req.params.targetType as any,
+        targetId: req.params.targetId as string,
+      },
+      orderBy: { checkedAt: 'desc' },
+      take: limit,
+    });
+    res.json({ history: results });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Summary for dashboard widget
+monitoringRouter.get('/summary', async (_req, res, next) => {
+  try {
+    // Latest per target
+    const latest = await prisma.$queryRaw<any[]>`
+      SELECT DISTINCT ON ("targetType", "targetId")
+        "targetType", "targetId", "targetName", status, metadata, "checkedAt"
+      FROM health_check_results
+      ORDER BY "targetType", "targetId", "checkedAt" DESC
+    `;
+
+    const services = latest.filter((r) => r.targetType === 'SERVICE');
+    const servers = latest.filter((r) => r.targetType === 'SERVER');
+    const queue = latest.find((r) => r.targetType === 'QUEUE');
+    const backups = latest.filter((r) => r.targetType === 'BACKUP');
+    const certs = latest.filter((r) => r.targetType === 'CERTIFICATE');
+
+    const firingAlerts = await prisma.alert.count({ where: { status: 'FIRING' } });
+    const acknowledgedAlerts = await prisma.alert.count({ where: { status: 'ACKNOWLEDGED' } });
+
+    const hasDown = latest.some((r) => r.status === 'DOWN');
+    const hasDegraded = latest.some((r) => r.status === 'DEGRADED');
+
+    res.json({
+      overall: hasDown ? 'UNHEALTHY' : hasDegraded ? 'DEGRADED' : 'HEALTHY',
+      services: {
+        total: services.length,
+        up: services.filter((s) => s.status === 'UP').length,
+        down: services.filter((s) => s.status === 'DOWN').length,
+        degraded: services.filter((s) => s.status === 'DEGRADED').length,
+      },
+      servers: {
+        total: servers.length,
+        avgCpu: servers.length ? servers.reduce((a, s) => a + (s.metadata?.cpuUsage ?? 0), 0) / servers.length : 0,
+        avgMemory: servers.length ? servers.reduce((a, s) => a + (s.metadata?.memoryUsage ?? 0), 0) / servers.length : 0,
+        avgDisk: servers.length ? servers.reduce((a, s) => a + (s.metadata?.diskUsage ?? 0), 0) / servers.length : 0,
+      },
+      queue: queue?.metadata ?? { waiting: 0, active: 0, failed: 0, depth: 0 },
+      backups: Object.fromEntries(backups.map((b) => [b.targetId, b.metadata])),
+      certificates: certs.map((c) => ({ name: c.targetName, ...c.metadata })),
+      alerts: { firing: firingAlerts, acknowledged: acknowledgedAlerts },
+      lastCheck: latest.length ? latest[0].checkedAt : null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Alerts ---
+
+monitoringRouter.get('/alerts', async (req, res, next) => {
+  try {
+    const status = req.query.status as string | undefined;
+    const where: Record<string, unknown> = {};
+    if (status) where.status = status;
+
+    const alerts = await prisma.alert.findMany({
+      where,
+      orderBy: { firedAt: 'desc' },
+      take: 100,
+      include: { rule: { select: { name: true, targetType: true, metric: true } } },
+    });
+    res.json({ alerts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.post('/alerts/:id/acknowledge', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const alert = await prisma.alert.update({
+      where: { id: req.params.id as string },
+      data: {
+        status: 'ACKNOWLEDGED',
+        acknowledgedAt: new Date(),
+        acknowledgedBy: req.user!.userId,
+      },
+    });
+    res.json({ alert });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Alert Rules ---
+
+monitoringRouter.get('/rules', requirePlatformAdmin, async (_req, res, next) => {
+  try {
+    const rules = await prisma.alertRule.findMany({ orderBy: { name: 'asc' } });
+    res.json({ rules });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.put('/rules/:id', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const body = z.object({
+      enabled: z.boolean().optional(),
+      threshold: z.number().optional(),
+      cooldownMinutes: z.number().int().min(1).optional(),
+      channels: z.array(z.string()).optional(),
+    }).parse(req.body);
+
+    const rule = await prisma.alertRule.update({
+      where: { id: req.params.id as string },
+      data: body,
+    });
+    res.json({ rule });
+  } catch (err) {
+    next(err);
+  }
+});
