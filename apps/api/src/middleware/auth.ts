@@ -22,30 +22,40 @@ declare global {
  * Authenticate via JWT Bearer token or API key.
  * API keys use the same Bearer scheme: `Authorization: Bearer ho_live_xxx...`
  */
-export function authenticate(req: Request, _res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader?.startsWith('Bearer ')) {
-    throw new AppError(401, 'No token provided', 'UNAUTHORIZED');
-  }
-
-  const token = authHeader.substring(7);
-
-  // API key detection
-  if (token.startsWith('ho_live_')) {
-    return authenticateApiKey(token, req, next);
-  }
-
-  // JWT token
+export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader?.startsWith('Bearer ')) {
+      throw new AppError(401, 'No token provided', 'UNAUTHORIZED');
+    }
+
+    const token = authHeader.substring(7);
+
+    // API key detection
+    if (token.startsWith('ho_live_')) {
+      return authenticateApiKey(token, req, next);
+    }
+
+    // JWT token
     const payload = verifyAccessToken(token);
-    req.user = payload;
+    // Fetch isPlatformAdmin from DB (not stored in JWT)
+    const { prisma } = await import('../lib/prisma.js');
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { isPlatformAdmin: true, isActive: true },
+    });
+    if (!user || !user.isActive) {
+      throw new AppError(401, 'User not found or inactive', 'UNAUTHORIZED');
+    }
+    req.user = { ...payload, isPlatformAdmin: user.isPlatformAdmin };
     next();
   } catch (err) {
+    if (err instanceof AppError) return next(err);
     if (err instanceof Error && err.name === 'TokenExpiredError') {
-      throw new AppError(401, 'Token expired', 'TOKEN_EXPIRED');
+      return next(new AppError(401, 'Token expired', 'TOKEN_EXPIRED'));
     }
-    throw new AppError(401, 'Invalid token', 'INVALID_TOKEN');
+    next(new AppError(401, 'Invalid token', 'INVALID_TOKEN'));
   }
 }
 
