@@ -1,0 +1,271 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { api } from '../lib/api';
+import { useToast } from '../lib/toast';
+import clsx from 'clsx';
+import {
+  Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
+  Clock, RefreshCw, Loader2, ChevronDown,
+} from 'lucide-react';
+
+const TYPE_LABELS: Record<string, { label: string; icon: typeof Database }> = {
+  POSTGRES_DUMP: { label: 'PostgreSQL', icon: Database },
+  TF_STATE: { label: 'Terraform State', icon: HardDrive },
+  OPENBAO_SNAPSHOT: { label: 'OpenBao', icon: Shield },
+  VM_SNAPSHOT: { label: 'VM Snapshot', icon: Server },
+};
+
+const STATUS_STYLES: Record<string, string> = {
+  COMPLETED: 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300',
+  RUNNING: 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',
+  FAILED: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300',
+  PENDING: 'bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400',
+  EXPIRED: 'bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300',
+};
+
+function formatSize(bytes: string | null): string {
+  if (!bytes) return '-';
+  const n = Number(bytes);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
+}
+
+function formatDate(d: string | null): string {
+  if (!d) return '-';
+  return new Date(d).toLocaleString();
+}
+
+export default function Backups() {
+  useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [showSchedules, setShowSchedules] = useState(false);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['backups'],
+    queryFn: () => api.get<{ backups: any[]; total: number }>('/backups?limit=50'),
+    refetchInterval: 10000,
+  });
+
+  const { data: schedulesData } = useQuery({
+    queryKey: ['backup-schedules'],
+    queryFn: () => api.get<{ schedules: any[] }>('/backups/schedules/list'),
+  });
+
+  const triggerMutation = useMutation({
+    mutationFn: (type: string) => api.post('/backups', { type }),
+    onSuccess: () => {
+      toast.success('Backup started');
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/backups/${id}`),
+    onSuccess: () => {
+      toast.success('Backup deleted');
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (id: string) => api.post<{ valid: boolean }>(`/backups/${id}/verify`),
+    onSuccess: (res) => {
+      if (res.valid) toast.success('Checksum verified');
+      else toast.error('Checksum mismatch!');
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const toggleSchedule = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      api.put(`/backups/schedules/${id}`, { enabled }),
+    onSuccess: () => {
+      toast.success('Schedule updated');
+      queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const updateSchedule = useMutation({
+    mutationFn: ({ id, ...data }: { id: string; cronExpression?: string; retentionDays?: number }) =>
+      api.put(`/backups/schedules/${id}`, data),
+    onSuccess: () => {
+      toast.success('Schedule updated');
+      queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const backups = data?.backups ?? [];
+  const schedules = schedulesData?.schedules ?? [];
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <Archive className="w-6 h-6" />
+          Backups
+        </h1>
+        <div className="flex gap-2">
+          {Object.entries(TYPE_LABELS).map(([type, { label, icon: Icon }]) => (
+            <button
+              key={type}
+              onClick={() => triggerMutation.mutate(type)}
+              disabled={triggerMutation.isPending}
+              className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Schedules section */}
+      <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <button
+          onClick={() => setShowSchedules(!showSchedules)}
+          className="w-full flex items-center justify-between px-6 py-4 text-left"
+        >
+          <span className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+            <Clock className="w-4 h-4" />
+            Schedules ({schedules.filter((s: any) => s.enabled).length} active)
+          </span>
+          <ChevronDown className={clsx('w-4 h-4 text-gray-400 transition-transform', showSchedules && 'rotate-180')} />
+        </button>
+        {showSchedules && (
+          <div className="px-6 pb-4 space-y-3">
+            {schedules.map((s: any) => (
+              <div key={s.id} className="flex items-center justify-between py-2 border-t border-gray-100 dark:border-gray-800">
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</span>
+                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                    {TYPE_LABELS[s.type]?.label ?? s.type}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="text"
+                    value={s.cronExpression}
+                    onChange={(e) => updateSchedule.mutate({ id: s.id, cronExpression: e.target.value })}
+                    className="w-28 text-xs font-mono rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                    title="Cron expression"
+                  />
+                  <input
+                    type="number"
+                    value={s.retentionDays}
+                    onChange={(e) => updateSchedule.mutate({ id: s.id, retentionDays: Number(e.target.value) })}
+                    className="w-14 text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                    title="Retention (days)"
+                    min={1}
+                    max={365}
+                  />
+                  <span className="text-xs text-gray-500">days</span>
+                  <button
+                    onClick={() => toggleSchedule.mutate({ id: s.id, enabled: !s.enabled })}
+                    className={clsx(
+                      'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
+                      s.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600',
+                    )}
+                  >
+                    <span className={clsx(
+                      'inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform',
+                      s.enabled ? 'translate-x-4.5' : 'translate-x-0.5',
+                    )} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Backup list */}
+      <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 dark:border-gray-800">
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Size</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Expires</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                <Loader2 className="w-5 h-5 animate-spin mx-auto" />
+              </td></tr>
+            ) : backups.length === 0 ? (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">No backups yet</td></tr>
+            ) : backups.map((b: any) => {
+              const typeInfo = TYPE_LABELS[b.type] ?? { label: b.type, icon: Archive };
+              const Icon = typeInfo.icon;
+              return (
+                <tr key={b.id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
+                  <td className="px-4 py-3 flex items-center gap-2">
+                    <Icon className="w-4 h-4 text-gray-400" />
+                    <span className="text-gray-900 dark:text-white">{typeInfo.label}</span>
+                    {b.schedule && <span className="text-xs text-gray-400">({b.schedule.name})</span>}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', STATUS_STYLES[b.status] ?? '')}>
+                      {b.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{formatSize(b.sizeBytes)}</td>
+                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{formatDate(b.createdAt)}</td>
+                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{formatDate(b.expiresAt)}</td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      {b.status === 'COMPLETED' && b.checksum && (
+                        <button
+                          onClick={() => verifyMutation.mutate(b.id)}
+                          className="p-1 text-gray-400 hover:text-blue-600"
+                          title="Verify checksum"
+                        >
+                          {b.verifiedAt ? <CheckCircle className="w-4 h-4 text-green-500" /> : <RefreshCw className="w-4 h-4" />}
+                        </button>
+                      )}
+                      {b.status === 'COMPLETED' && (
+                        <button
+                          onClick={() => {
+                            if (confirm('Restore this backup? This may overwrite current data.')) {
+                              api.post(`/backups/${b.id}/restore`).then(() => toast.success('Restore started'));
+                            }
+                          }}
+                          className="p-1 text-gray-400 hover:text-yellow-600"
+                          title="Restore"
+                        >
+                          <Play className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          if (confirm('Delete this backup?')) deleteMutation.mutate(b.id);
+                        }}
+                        className="p-1 text-gray-400 hover:text-red-600"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
