@@ -13,12 +13,17 @@ import {
   ShieldCheck,
   Settings,
   CreditCard,
+  Archive,
+  Activity,
   LogOut,
   Moon,
   Sun,
   ChevronDown,
+  Bell,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
 
 export default function Layout() {
   const { t } = useTranslation();
@@ -33,6 +38,8 @@ export default function Layout() {
     { path: '/marketplace', icon: Store, label: t('nav.marketplace') },
     { path: '/services', icon: Boxes, label: t('nav.services') },
     { path: '/jobs', icon: ListTodo, label: t('nav.jobs') },
+    { path: '/monitoring', icon: Activity, label: t('nav.monitoring') },
+    { path: '/backups', icon: Archive, label: t('nav.backups') },
     { path: '/audit', icon: Shield, label: t('nav.audit') },
     { path: '/settings', icon: Settings, label: t('nav.settings') },
     { path: '/settings/security', icon: ShieldCheck, label: t('nav.security') },
@@ -128,6 +135,7 @@ export default function Layout() {
                 {user?.email}
               </p>
             </div>
+            <AlertBell />
             <button
               onClick={logout}
               className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
@@ -146,5 +154,30 @@ export default function Layout() {
         </div>
       </main>
     </div>
+  );
+}
+
+function AlertBell() {
+  const { data } = useQuery({
+    queryKey: ['firing-alerts-count'],
+    queryFn: () => api.get<{ alerts: any[] }>('/monitoring/alerts?status=FIRING'),
+    refetchInterval: 30000,
+  });
+
+  const count = data?.alerts?.length ?? 0;
+
+  return (
+    <Link
+      to="/monitoring"
+      className="relative p-1.5 text-gray-400 hover:text-yellow-500 transition-colors"
+      title={count > 0 ? `${count} active alert(s)` : 'No alerts'}
+    >
+      <Bell className="w-4 h-4" />
+      {count > 0 && (
+        <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white">
+          {count > 9 ? '9+' : count}
+        </span>
+      )}
+    </Link>
   );
 }

@@ -386,6 +386,14 @@ enum JobType {
   RESTART_SERVICE
   UPDATE_SERVICE
   ROTATE_CREDENTIALS
+
+  // Backup jobs
+  BACKUP_CREATE
+  BACKUP_RESTORE
+  BACKUP_CLEANUP
+
+  // Monitoring
+  HEALTH_CHECK
 }
 
 enum JobStatus {
@@ -518,6 +526,221 @@ enum AuditAction {
   // OpenBao / Secrets
   CREDENTIALS_ROTATED
   DB_REGISTERED_WITH_OPENBAO
+
+  // Backups
+  BACKUP_CREATED
+  BACKUP_RESTORED
+  BACKUP_DELETED
+  BACKUP_SCHEDULE_UPDATED
+
+  // Monitoring
+  ALERT_FIRED
+  ALERT_RESOLVED
+  ALERT_ACKNOWLEDGED
+}
+
+// =============================================================================
+// Monitoring & Alerting
+// =============================================================================
+
+model HealthCheckResult {
+  id          String            @id @default(cuid())
+  targetType  MonitorTargetType
+  targetId    String?
+  targetName  String
+  status      HealthStatus
+  latencyMs   Int?
+  statusCode  Int?
+  error       String?
+  metadata    Json?
+  checkedAt   DateTime          @default(now())
+
+  @@index([targetType, targetId])
+  @@index([checkedAt])
+  @@index([targetType, targetId, checkedAt])
+  @@map("health_check_results")
+}
+
+model AlertRule {
+  id              String            @id @default(cuid())
+  name            String
+  enabled         Boolean           @default(true)
+  targetType      MonitorTargetType
+  targetId        String?
+  metric          String            // status, cpu, memory, disk, queue_depth, backup_age, cert_expiry
+  operator        AlertOperator
+  threshold       Float
+  severity        AlertSeverity
+  cooldownMinutes Int               @default(60)
+  channels        String[]          // email, webhook, in_app
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  alerts          Alert[]
+
+  @@unique([targetType, targetId, metric])
+  @@map("alert_rules")
+}
+
+model Alert {
+  id             String        @id @default(cuid())
+  ruleId         String
+  rule           AlertRule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  status         AlertStatus   @default(FIRING)
+  severity       AlertSeverity
+  title          String
+  message        String
+  metadata       Json?
+  firedAt        DateTime      @default(now())
+  resolvedAt     DateTime?
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+
+  @@index([status])
+  @@index([ruleId])
+  @@index([firedAt])
+  @@map("alerts")
+}
+
+enum MonitorTargetType {
+  SERVICE
+  SERVER
+  ORCHESTRATOR
+  QUEUE
+  BACKUP
+  CERTIFICATE
+}
+
+enum HealthStatus {
+  UP
+  DOWN
+  DEGRADED
+}
+
+enum AlertOperator {
+  GT
+  LT
+  EQ
+  NEQ
+}
+
+enum AlertSeverity {
+  CRITICAL
+  WARNING
+  INFO
+}
+
+enum AlertStatus {
+  FIRING
+  RESOLVED
+  ACKNOWLEDGED
+}
+
+// =============================================================================
+// Backup System
+// =============================================================================
+
+model Backup {
+  id            String       @id @default(cuid())
+  orgId         String?
+
+  type          BackupType
+  status        BackupStatus @default(PENDING)
+
+  // Storage
+  storagePath   String?      // Relative path within backup target
+  targetId      String?
+  target        BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
+  checksum      String?      // SHA-256
+  sizeBytes     BigInt?
+
+  // Metadata
+  metadata      Json?        // Extra info (pg version, VM IDs, etc.)
+  error         String?
+
+  // Scheduling
+  scheduleId    String?
+  schedule      BackupSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+
+  // Timing
+  startedAt     DateTime?
+  completedAt   DateTime?
+  expiresAt     DateTime?
+  verifiedAt    DateTime?
+  createdAt     DateTime     @default(now())
+
+  @@index([type])
+  @@index([status])
+  @@index([scheduleId])
+  @@index([expiresAt])
+  @@index([createdAt])
+  @@map("backups")
+}
+
+model BackupSchedule {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  type            BackupType
+  cronExpression  String               // e.g., "0 2 * * *"
+  retentionDays   Int      @default(7)
+  enabled         Boolean  @default(true)
+
+  // Optional config (VM IDs to snapshot, paths to include, etc.)
+  config          Json     @default("{}")
+
+  targetId        String?
+  target          BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
+
+  lastRunAt       DateTime?
+  nextRunAt       DateTime?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  backups         Backup[]
+
+  @@map("backup_schedules")
+}
+
+model BackupTarget {
+  id        String           @id @default(cuid())
+  name      String           @unique
+  type      BackupTargetType @default(LOCAL)
+
+  // JSON config: local={path}, s3={bucket, endpoint, region, accessKeyId, secretAccessKey}
+  config    Json
+
+  isDefault Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  backups   Backup[]
+  schedules BackupSchedule[]
+
+  @@map("backup_targets")
+}
+
+enum BackupType {
+  POSTGRES_DUMP
+  TF_STATE
+  OPENBAO_SNAPSHOT
+  VM_SNAPSHOT
+  CONFIG_FILES
+}
+
+enum BackupStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+enum BackupTargetType {
+  LOCAL
+  S3
 }
 
 // =============================================================================

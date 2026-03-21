@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from './api';
 
-export type SetupStep = 'welcome' | 'provider' | 'email' | 'admin' | 'complete';
+export type SetupStep = 'welcome' | 'provider' | 'email' | 'admin' | 'security' | 'backups' | 'complete';
 
 export interface SmtpConfig {
   host: string;

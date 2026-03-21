@@ -4,6 +4,8 @@
     "servers": "Servers",
     "marketplace": "Marketplace",
     "jobs": "Jobs",
+    "monitoring": "Monitoring",
+    "backups": "Backups",
     "audit": "Audit Log",
     "settings": "Settings",
     "security": "Security",

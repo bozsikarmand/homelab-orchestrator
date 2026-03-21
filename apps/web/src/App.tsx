@@ -17,6 +17,8 @@ import Audit from './pages/Audit';
 import Settings from './pages/Settings';
 import Security from './pages/Security';
 import Billing from './pages/Billing';
+import Backups from './pages/Backups';
+import Monitoring from './pages/Monitoring';
 import SsoCallback from './pages/SsoCallback';
 
 function useSetupCheck() {
@@ -116,6 +118,8 @@ export default function App() {
           <Route path="/services" element={<Services />} />
           <Route path="/services/:id" element={<ServiceDetail />} />
           <Route path="/jobs" element={<Jobs />} />
+          <Route path="/backups" element={<Backups />} />
+          <Route path="/monitoring" element={<Monitoring />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/security" element={<Security />} />
