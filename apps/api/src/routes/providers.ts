@@ -293,10 +293,12 @@ providersRouter.delete('/:orgId/:providerId', authenticate, requireOrg('ADMIN'),
 });
 
 function maskCredentials(creds: Record<string, unknown>): Record<string, unknown> {
+  const sensitivePatterns = ['token', 'secret', 'password', 'key', 'credential'];
   const masked: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(creds)) {
-    if (typeof value === 'string' && (key.includes('token') || key.includes('secret') || key.includes('password') || key.includes('key'))) {
-      masked[key] = value.substring(0, 4) + '********';
+    const keyLower = key.toLowerCase();
+    if (typeof value === 'string' && sensitivePatterns.some((p) => keyLower.includes(p))) {
+      masked[key] = value.length > 4 ? value.substring(0, 2) + '••••••••' : '••••••••';
     } else {
       masked[key] = value;
     }

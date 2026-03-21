@@ -15,7 +15,10 @@ export const authRouter: Router = Router();
 
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8),
+  password: z.string().min(8).regex(
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
+    'Password must contain at least one uppercase letter, one lowercase letter, and one digit',
+  ),
   name: z.string().min(1),
 });
 
@@ -141,6 +144,11 @@ authRouter.post('/login', async (req, res) => {
 
     const auditContext = { ...getAuditContext(req), userEmail: data.email };
 
+    // Always run password verification to prevent timing-based user enumeration
+    const dummyHash = '$argon2id$v=19$m=65536,t=3,p=4$dummy$dummy';
+    const passwordToVerify = user?.password || dummyHash;
+    const isValid = await verifyPassword(passwordToVerify, data.password);
+
     if (!user) {
       await audit(auditContext, {
         action: 'LOGIN_FAILED',
@@ -165,7 +173,6 @@ authRouter.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Please use SSO to sign in' });
     }
 
-    const isValid = await verifyPassword(user.password, data.password);
     if (!isValid) {
       await audit({ ...auditContext, userId: user.id }, {
         action: 'LOGIN_FAILED',

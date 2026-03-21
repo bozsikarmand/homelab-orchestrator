@@ -78,10 +78,10 @@ export const apiRateLimit = rateLimit({
   maxRequests: 100,
 });
 
-// 10 attempts per 15 minutes
+// 5 attempts per 15 minutes for auth endpoints
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  maxRequests: 10,
+  maxRequests: 5,
   message: 'Too many authentication attempts, please try again later',
 });
 
