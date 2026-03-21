@@ -1,0 +1,70 @@
+import { describe, it, expect } from 'vitest';
+import { generateAccessToken, verifyAccessToken, generateRefreshToken, getRefreshTokenExpiry } from './jwt.js';
+import jwt from 'jsonwebtoken';
+
+describe('JWT utilities', () => {
+  const payload = { userId: 'user-1', email: 'test@example.com' };
+
+  describe('generateAccessToken', () => {
+    it('returns a valid JWT string', () => {
+      const token = generateAccessToken(payload);
+      expect(token).toBeTypeOf('string');
+      expect(token.split('.')).toHaveLength(3);
+    });
+
+    it('encodes the payload correctly', () => {
+      const token = generateAccessToken(payload);
+      const decoded = jwt.decode(token) as any;
+      expect(decoded.userId).toBe('user-1');
+      expect(decoded.email).toBe('test@example.com');
+    });
+  });
+
+  describe('verifyAccessToken', () => {
+    it('roundtrips with generateAccessToken', () => {
+      const token = generateAccessToken(payload);
+      const verified = verifyAccessToken(token);
+      expect(verified.userId).toBe('user-1');
+      expect(verified.email).toBe('test@example.com');
+    });
+
+    it('throws on tampered token', () => {
+      const token = generateAccessToken(payload);
+      const tampered = token.slice(0, -5) + 'XXXXX';
+      expect(() => verifyAccessToken(tampered)).toThrow();
+    });
+
+    it('throws on expired token', () => {
+      const token = jwt.sign(payload, process.env.JWT_SECRET!, { expiresIn: '-1s' });
+      expect(() => verifyAccessToken(token)).toThrow(/expired/i);
+    });
+
+    it('throws on wrong secret', () => {
+      const token = jwt.sign(payload, 'wrong-secret');
+      expect(() => verifyAccessToken(token)).toThrow();
+    });
+  });
+
+  describe('generateRefreshToken', () => {
+    it('returns a 128-char hex string', () => {
+      const token = generateRefreshToken();
+      expect(token).toMatch(/^[a-f0-9]{128}$/);
+    });
+
+    it('generates unique tokens', () => {
+      const t1 = generateRefreshToken();
+      const t2 = generateRefreshToken();
+      expect(t1).not.toBe(t2);
+    });
+  });
+
+  describe('getRefreshTokenExpiry', () => {
+    it('returns a date ~7 days from now', () => {
+      const expiry = getRefreshTokenExpiry();
+      const diff = expiry.getTime() - Date.now();
+      const days = diff / (1000 * 60 * 60 * 24);
+      expect(days).toBeGreaterThan(6.9);
+      expect(days).toBeLessThan(7.1);
+    });
+  });
+});
