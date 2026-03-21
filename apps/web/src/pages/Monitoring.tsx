@@ -1,0 +1,251 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/api';
+import { useToast } from '../lib/toast';
+import clsx from 'clsx';
+import {
+  Activity,
+  AlertTriangle, CheckCircle, XCircle, Bell, Loader2,
+} from 'lucide-react';
+
+const STATUS_COLORS = {
+  HEALTHY: 'text-green-600 dark:text-green-400',
+  DEGRADED: 'text-yellow-600 dark:text-yellow-400',
+  UNHEALTHY: 'text-red-600 dark:text-red-400',
+};
+
+const HEALTH_BADGE = {
+  UP: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300',
+  DOWN: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
+  DEGRADED: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300',
+};
+
+const SEVERITY_BADGE = {
+  CRITICAL: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
+  WARNING: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300',
+  INFO: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',
+};
+
+function formatAge(dateStr: string | null): string {
+  if (!dateStr) return '-';
+  const ms = Date.now() - new Date(dateStr).getTime();
+  if (ms < 60000) return 'just now';
+  if (ms < 3600000) return `${Math.floor(ms / 60000)}m ago`;
+  if (ms < 86400000) return `${Math.floor(ms / 3600000)}h ago`;
+  return `${Math.floor(ms / 86400000)}d ago`;
+}
+
+function ProgressBar({ value, max = 1, color }: { value: number; max?: number; color: string }) {
+  const pct = Math.min((value / max) * 100, 100);
+  return (
+    <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+      <div className={clsx('h-full rounded-full', color)} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+export default function Monitoring() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: summary, isLoading } = useQuery({
+    queryKey: ['monitoring-summary'],
+    queryFn: () => api.get<any>('/monitoring/summary'),
+    refetchInterval: 30000,
+  });
+
+  const { data: healthData } = useQuery({
+    queryKey: ['monitoring-health'],
+    queryFn: () => api.get<{ health: any[] }>('/monitoring/health'),
+    refetchInterval: 30000,
+  });
+
+  const { data: alertsData } = useQuery({
+    queryKey: ['monitoring-alerts'],
+    queryFn: () => api.get<{ alerts: any[] }>('/monitoring/alerts?status=FIRING'),
+    refetchInterval: 15000,
+  });
+
+  const { data: rulesData } = useQuery({
+    queryKey: ['monitoring-rules'],
+    queryFn: () => api.get<{ rules: any[] }>('/monitoring/rules'),
+  });
+
+  const ackMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/monitoring/alerts/${id}/acknowledge`),
+    onSuccess: () => {
+      toast.success('Alert acknowledged');
+      queryClient.invalidateQueries({ queryKey: ['monitoring-alerts'] });
+    },
+  });
+
+  const toggleRule = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      api.put(`/monitoring/rules/${id}`, { enabled }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['monitoring-rules'] });
+    },
+  });
+
+  const health = healthData?.health ?? [];
+  const alerts = alertsData?.alerts ?? [];
+  const rules = rulesData?.rules ?? [];
+
+  // Check if health data is stale (> 3 minutes old)
+  const isStale = summary?.lastCheck && (Date.now() - new Date(summary.lastCheck).getTime() > 180000);
+
+  if (isLoading) {
+    return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>;
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <Activity className="w-6 h-6" />
+          Monitoring
+        </h1>
+        {summary && (
+          <span className={clsx('text-sm font-semibold', STATUS_COLORS[summary.overall as keyof typeof STATUS_COLORS])}>
+            {summary.overall}
+          </span>
+        )}
+      </div>
+
+      {isStale && (
+        <div className="mb-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 px-4 py-2 text-sm text-yellow-700 dark:text-yellow-300 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4" />
+          Health checks are stale — the monitoring system may be down
+        </div>
+      )}
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
+          <div className="text-xs text-gray-500 mb-1">Services</div>
+          <div className="text-2xl font-bold text-gray-900 dark:text-white">
+            {summary?.services?.up ?? 0}/{summary?.services?.total ?? 0}
+          </div>
+          <div className="text-xs text-gray-400">up</div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
+          <div className="text-xs text-gray-500 mb-1">CPU</div>
+          <div className="text-2xl font-bold text-gray-900 dark:text-white">
+            {((summary?.servers?.avgCpu ?? 0) * 100).toFixed(0)}%
+          </div>
+          <ProgressBar value={summary?.servers?.avgCpu ?? 0} color={summary?.servers?.avgCpu > 0.8 ? 'bg-red-500' : 'bg-brand-500'} />
+        </div>
+        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
+          <div className="text-xs text-gray-500 mb-1">Memory</div>
+          <div className="text-2xl font-bold text-gray-900 dark:text-white">
+            {((summary?.servers?.avgMemory ?? 0) * 100).toFixed(0)}%
+          </div>
+          <ProgressBar value={summary?.servers?.avgMemory ?? 0} color={summary?.servers?.avgMemory > 0.8 ? 'bg-red-500' : 'bg-brand-500'} />
+        </div>
+        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
+          <div className="text-xs text-gray-500 mb-1">Alerts</div>
+          <div className={clsx('text-2xl font-bold', alerts.length > 0 ? 'text-red-600' : 'text-gray-900 dark:text-white')}>
+            {alerts.length}
+          </div>
+          <div className="text-xs text-gray-400">firing</div>
+        </div>
+      </div>
+
+      {/* Active alerts */}
+      {alerts.length > 0 && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
+            <Bell className="w-4 h-4 text-red-500" />
+            <span className="font-medium text-gray-900 dark:text-white">Active Alerts</span>
+          </div>
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {alerts.map((a: any) => (
+              <div key={a.id} className="px-4 py-3 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', SEVERITY_BADGE[a.severity as keyof typeof SEVERITY_BADGE])}>
+                    {a.severity}
+                  </span>
+                  <div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">{a.title}</div>
+                    <div className="text-xs text-gray-500">{a.message} — {formatAge(a.firedAt)}</div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => ackMutation.mutate(a.id)}
+                  className="text-xs text-brand-600 hover:text-brand-500"
+                >
+                  Acknowledge
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Health grid */}
+      <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden mb-6">
+        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
+          <span className="font-medium text-gray-900 dark:text-white">Health Status</span>
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 dark:border-gray-800">
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Target</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Latency</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Last Check</th>
+            </tr>
+          </thead>
+          <tbody>
+            {health.map((h: any) => (
+              <tr key={`${h.targetType}-${h.targetId}`} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
+                <td className="px-4 py-2 text-gray-900 dark:text-white">{h.targetName}</td>
+                <td className="px-4 py-2">
+                  <span className={clsx('inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full', HEALTH_BADGE[h.status as keyof typeof HEALTH_BADGE])}>
+                    {h.status === 'UP' ? <CheckCircle className="w-3 h-3" /> : h.status === 'DOWN' ? <XCircle className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                    {h.status}
+                  </span>
+                </td>
+                <td className="px-4 py-2 text-gray-500">{h.latencyMs ? `${h.latencyMs}ms` : '-'}</td>
+                <td className="px-4 py-2 text-gray-500">{formatAge(h.checkedAt)}</td>
+              </tr>
+            ))}
+            {health.length === 0 && (
+              <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-500">No health data yet — checks run every 60 seconds</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Alert Rules */}
+      <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
+          <span className="font-medium text-gray-900 dark:text-white">Alert Rules</span>
+        </div>
+        <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          {rules.map((r: any) => (
+            <div key={r.id} className="px-4 py-3 flex items-center justify-between">
+              <div>
+                <span className="text-sm font-medium text-gray-900 dark:text-white">{r.name}</span>
+                <span className="ml-2 text-xs text-gray-400">
+                  {r.metric} {r.operator} {r.threshold} — cooldown {r.cooldownMinutes}m
+                </span>
+              </div>
+              <button
+                onClick={() => toggleRule.mutate({ id: r.id, enabled: !r.enabled })}
+                className={clsx(
+                  'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
+                  r.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600',
+                )}
+              >
+                <span className={clsx(
+                  'inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform',
+                  r.enabled ? 'translate-x-4.5' : 'translate-x-0.5',
+                )} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

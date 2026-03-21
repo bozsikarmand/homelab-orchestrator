@@ -1,0 +1,420 @@
+import { prisma } from '../lib/prisma.js';
+import https from 'https';
+import http from 'http';
+import tls from 'tls';
+import net from 'net';
+import { getServiceDefinition, type ServiceDefinition } from './catalog.js';
+import { createProvider } from '../providers/registry.js';
+import type { HealthCheckResult, AlertRule, HealthStatus, MonitorTargetType } from '@prisma/client';
+
+const INSECURE_AGENT = new https.Agent({ rejectUnauthorized: false });
+
+// ---------------------------------------------------------------------------
+// Health Probes
+// ---------------------------------------------------------------------------
+
+async function httpProbe(
+  host: string,
+  port: number,
+  path: string,
+  timeoutMs: number,
+): Promise<{ status: HealthStatus; latencyMs: number; statusCode?: number; error?: string }> {
+  const start = Date.now();
+  const protocol = port === 443 || port === 8200 ? https : http;
+
+  return new Promise((resolve) => {
+    const req = protocol.get(
+      { hostname: host, port, path, timeout: timeoutMs, agent: port === 443 || port === 8200 ? INSECURE_AGENT : undefined },
+      (res) => {
+        res.resume();
+        const latencyMs = Date.now() - start;
+        const ok = (res.statusCode ?? 500) < 400;
+        resolve({
+          status: ok ? 'UP' : 'DEGRADED',
+          latencyMs,
+          statusCode: res.statusCode,
+        });
+      },
+    );
+    req.on('error', (err) => {
+      resolve({ status: 'DOWN', latencyMs: Date.now() - start, error: err.message });
+    });
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ status: 'DOWN', latencyMs: timeoutMs, error: 'timeout' });
+    });
+  });
+}
+
+async function tcpProbe(
+  host: string,
+  port: number,
+  timeoutMs: number,
+): Promise<{ status: HealthStatus; latencyMs: number; error?: string }> {
+  const start = Date.now();
+  return new Promise((resolve) => {
+    const sock = net.connect({ host, port, timeout: timeoutMs }, () => {
+      sock.destroy();
+      resolve({ status: 'UP', latencyMs: Date.now() - start });
+    });
+    sock.on('error', (err) => {
+      resolve({ status: 'DOWN', latencyMs: Date.now() - start, error: err.message });
+    });
+    sock.on('timeout', () => {
+      sock.destroy();
+      resolve({ status: 'DOWN', latencyMs: timeoutMs, error: 'timeout' });
+    });
+  });
+}
+
+async function certExpiryProbe(
+  host: string,
+  port: number,
+): Promise<{ daysUntilExpiry: number; expiresAt: string } | null> {
+  return new Promise((resolve) => {
+    const sock = tls.connect({ host, port, rejectUnauthorized: false, timeout: 5000 }, () => {
+      const cert = sock.getPeerCertificate();
+      sock.destroy();
+      if (cert?.valid_to) {
+        const expiresAt = new Date(cert.valid_to);
+        const daysUntilExpiry = Math.floor((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        resolve({ daysUntilExpiry, expiresAt: expiresAt.toISOString() });
+      } else {
+        resolve(null);
+      }
+    });
+    sock.on('error', () => resolve(null));
+    sock.on('timeout', () => { sock.destroy(); resolve(null); });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Monitor Service
+// ---------------------------------------------------------------------------
+
+export class MonitorService {
+
+  /**
+   * Run all health checks and return results.
+   */
+  async collectAll(): Promise<HealthCheckResult[]> {
+    const results: Array<Omit<HealthCheckResult, 'id'>> = [];
+
+    // 1. Service health checks
+    const services = await prisma.service.findMany({
+      where: { status: 'RUNNING' },
+      select: { id: true, catalogSlug: true, name: true, ipAddress: true },
+    });
+
+    for (const service of services) {
+      const def = await getServiceDefinition(service.catalogSlug);
+      if (!def?.healthCheck || !service.ipAddress) continue;
+
+      const hc = def.healthCheck;
+      const probe = hc.type === 'tcp'
+        ? await tcpProbe(service.ipAddress, hc.port, (hc.timeout ?? 5) * 1000)
+        : await httpProbe(service.ipAddress, hc.port, hc.path || '/', (hc.timeout ?? 5) * 1000);
+
+      results.push({
+        targetType: 'SERVICE',
+        targetId: service.id,
+        targetName: service.name,
+        status: probe.status,
+        latencyMs: probe.latencyMs,
+        statusCode: 'statusCode' in probe ? (probe as any).statusCode ?? null : null,
+        error: probe.error ?? null,
+        metadata: null,
+        checkedAt: new Date(),
+      } as any);
+    }
+
+    // 2. Server stats (Proxmox)
+    const servers = await prisma.server.findMany({
+      where: { status: { in: ['READY', 'CONNECTED'] } },
+      include: { provider: true },
+    });
+
+    for (const server of servers) {
+      try {
+        const infra = createProvider(server.provider.type, server.provider.credentials as Record<string, unknown>);
+        // Use first node for stats (most homelab setups have one node)
+        const nodes = await infra.listNodes();
+        const nodeId = nodes[0]?.id;
+        if (!nodeId) { infra.disconnect(); continue; }
+
+        const stats = await infra.getNodeStats(String(nodeId));
+        infra.disconnect();
+
+        if (stats) {
+          const cpuPct = stats.maxCpu > 0 ? stats.cpu / stats.maxCpu : 0;
+          const memPct = stats.maxMem > 0 ? stats.mem / stats.maxMem : 0;
+          const diskPct = stats.maxDisk > 0 ? stats.disk / stats.maxDisk : 0;
+
+          await prisma.server.update({
+            where: { id: server.id },
+            data: {
+              cpuUsage: cpuPct,
+              memoryUsage: memPct,
+              diskUsage: diskPct,
+              lastSyncAt: new Date(),
+            },
+          });
+
+          const degraded = cpuPct > 0.9 || memPct > 0.9 || diskPct > 0.85;
+          results.push({
+            targetType: 'SERVER',
+            targetId: server.id,
+            targetName: server.name,
+            status: degraded ? 'DEGRADED' : 'UP',
+            latencyMs: null,
+            statusCode: null,
+            error: null,
+            metadata: stats as any,
+            checkedAt: new Date(),
+          });
+        }
+      } catch (err: any) {
+        results.push({
+          targetType: 'SERVER',
+          targetId: server.id,
+          targetName: server.name,
+          status: 'DOWN',
+          latencyMs: null,
+          statusCode: null,
+          error: err.message,
+          metadata: null,
+          checkedAt: new Date(),
+        });
+      }
+    }
+
+    // 3. Queue health
+    try {
+      const { jobQueue } = await import('../lib/queue.js');
+      const [waiting, active, failed, delayed] = await Promise.all([
+        jobQueue.getWaitingCount(),
+        jobQueue.getActiveCount(),
+        jobQueue.getFailedCount(),
+        jobQueue.getDelayedCount(),
+      ]);
+
+      const queueDepth = waiting + delayed;
+      results.push({
+        targetType: 'QUEUE',
+        targetId: null,
+        targetName: 'Job Queue',
+        status: queueDepth > 50 ? 'DEGRADED' : 'UP',
+        latencyMs: null,
+        statusCode: null,
+        error: null,
+        metadata: { waiting, active, failed, delayed, depth: queueDepth } as any,
+        checkedAt: new Date(),
+      });
+    } catch (err: any) {
+      results.push({
+        targetType: 'QUEUE',
+        targetId: null,
+        targetName: 'Job Queue',
+        status: 'DOWN',
+        latencyMs: null,
+        statusCode: null,
+        error: err.message,
+        metadata: null,
+        checkedAt: new Date(),
+      });
+    }
+
+    // 4. Backup freshness
+    const backupTypes = ['POSTGRES_DUMP', 'TF_STATE', 'OPENBAO_SNAPSHOT'] as const;
+    for (const bt of backupTypes) {
+      const latest = await prisma.backup.findFirst({
+        where: { type: bt, status: 'COMPLETED' },
+        orderBy: { completedAt: 'desc' },
+        select: { completedAt: true },
+      });
+
+      const ageHours = latest?.completedAt
+        ? (Date.now() - latest.completedAt.getTime()) / (1000 * 60 * 60)
+        : Infinity;
+
+      results.push({
+        targetType: 'BACKUP',
+        targetId: bt,
+        targetName: `Backup: ${bt}`,
+        status: ageHours > 48 ? 'DOWN' : ageHours > 26 ? 'DEGRADED' : 'UP',
+        latencyMs: null,
+        statusCode: null,
+        error: ageHours === Infinity ? 'No backup found' : null,
+        metadata: { ageHours: Math.round(ageHours * 10) / 10, lastBackup: latest?.completedAt?.toISOString() ?? null } as any,
+        checkedAt: new Date(),
+      });
+    }
+
+    // 5. Certificate expiry
+    for (const service of services) {
+      if (!service.ipAddress) continue;
+
+      // Check TLS on known HTTPS ports
+      const tlsPort = service.catalogSlug === 'openbao' ? 8200 : service.catalogSlug === 'traefik' ? 443 : null;
+      if (!tlsPort) continue;
+
+      const certInfo = await certExpiryProbe(service.ipAddress, tlsPort);
+      if (certInfo) {
+        results.push({
+          targetType: 'CERTIFICATE',
+          targetId: service.id,
+          targetName: `Cert: ${service.name}`,
+          status: certInfo.daysUntilExpiry < 7 ? 'DOWN' : certInfo.daysUntilExpiry < 30 ? 'DEGRADED' : 'UP',
+          latencyMs: null,
+          statusCode: null,
+          error: null,
+          metadata: certInfo as any,
+          checkedAt: new Date(),
+        });
+      }
+    }
+
+    // Persist results
+    const saved = await Promise.all(
+      results.map((r) => prisma.healthCheckResult.create({ data: r as any })),
+    );
+
+    return saved;
+  }
+
+  /**
+   * Evaluate alert rules against latest health check results.
+   */
+  async evaluateAlerts(results: HealthCheckResult[]): Promise<void> {
+    const rules = await prisma.alertRule.findMany({ where: { enabled: true } });
+
+    for (const rule of rules) {
+      // Find matching result
+      const match = results.find((r) =>
+        r.targetType === rule.targetType &&
+        (rule.targetId === null || r.targetId === rule.targetId),
+      );
+      if (!match) continue;
+
+      // Extract metric value
+      const value = this.extractMetric(match, rule.metric);
+      if (value === null) continue;
+
+      // Evaluate condition
+      const triggered = this.evaluateCondition(value, rule.operator, rule.threshold);
+
+      // Find existing firing alert
+      const existingAlert = await prisma.alert.findFirst({
+        where: { ruleId: rule.id, status: 'FIRING' },
+      });
+
+      if (triggered) {
+        if (existingAlert) {
+          // Check cooldown
+          const cooldownMs = rule.cooldownMinutes * 60 * 1000;
+          if (Date.now() - existingAlert.firedAt.getTime() < cooldownMs) continue;
+        }
+
+        // Fire new alert (or re-fire after cooldown)
+        if (!existingAlert) {
+          const alert = await prisma.alert.create({
+            data: {
+              ruleId: rule.id,
+              severity: rule.severity,
+              title: `${rule.name}: ${match.targetName}`,
+              message: `${rule.metric} is ${value} (threshold: ${rule.operator} ${rule.threshold})`,
+              metadata: { value, threshold: rule.threshold, targetName: match.targetName } as any,
+            },
+          });
+
+          // Notify
+          const { notifyAlert } = await import('./alert-notifier.js');
+          await notifyAlert(alert, rule);
+        }
+      } else if (existingAlert) {
+        // Resolve
+        await prisma.alert.update({
+          where: { id: existingAlert.id },
+          data: { status: 'RESOLVED', resolvedAt: new Date() },
+        });
+
+        const { notifyAlertResolved } = await import('./alert-notifier.js');
+        await notifyAlertResolved(existingAlert);
+      }
+    }
+  }
+
+  private extractMetric(result: HealthCheckResult, metric: string): number | null {
+    const meta = result.metadata as Record<string, any> | null;
+
+    switch (metric) {
+      case 'status':
+        return result.status === 'DOWN' ? 0 : result.status === 'DEGRADED' ? 1 : 2;
+      case 'cpu':
+        return meta?.cpuUsage ?? null;
+      case 'memory':
+        return meta?.memoryUsage ?? null;
+      case 'disk':
+        return meta?.diskUsage ?? null;
+      case 'queue_depth':
+        return meta?.depth ?? null;
+      case 'backup_age':
+        return meta?.ageHours ?? null;
+      case 'cert_expiry':
+        return meta?.daysUntilExpiry ?? null;
+      case 'latency':
+        return result.latencyMs ?? null;
+      default:
+        return null;
+    }
+  }
+
+  private evaluateCondition(value: number, operator: string, threshold: number): boolean {
+    switch (operator) {
+      case 'GT': return value > threshold;
+      case 'LT': return value < threshold;
+      case 'EQ': return value === threshold;
+      case 'NEQ': return value !== threshold;
+      default: return false;
+    }
+  }
+
+  /**
+   * Seed default alert rules on first run.
+   */
+  async seedDefaultRules(): Promise<void> {
+    const count = await prisma.alertRule.count();
+    if (count > 0) return;
+
+    const defaults = [
+      { name: 'Service Down', targetType: 'SERVICE' as const, metric: 'status', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
+      { name: 'Server CPU > 90%', targetType: 'SERVER' as const, metric: 'cpu', operator: 'GT' as const, threshold: 0.9, severity: 'WARNING' as const, cooldownMinutes: 60, channels: ['in_app'] },
+      { name: 'Server Disk > 85%', targetType: 'SERVER' as const, metric: 'disk', operator: 'GT' as const, threshold: 0.85, severity: 'WARNING' as const, cooldownMinutes: 120, channels: ['email', 'in_app'] },
+      { name: 'Queue Depth > 50', targetType: 'QUEUE' as const, metric: 'queue_depth', operator: 'GT' as const, threshold: 50, severity: 'WARNING' as const, cooldownMinutes: 30, channels: ['in_app'] },
+      { name: 'Backup Stale > 48h', targetType: 'BACKUP' as const, metric: 'backup_age', operator: 'GT' as const, threshold: 48, severity: 'CRITICAL' as const, cooldownMinutes: 360, channels: ['email', 'in_app'] },
+      { name: 'Cert Expiry < 14 days', targetType: 'CERTIFICATE' as const, metric: 'cert_expiry', operator: 'LT' as const, threshold: 14, severity: 'WARNING' as const, cooldownMinutes: 1440, channels: ['email', 'in_app'] },
+    ];
+
+    for (const rule of defaults) {
+      await prisma.alertRule.create({ data: rule });
+    }
+  }
+
+  /**
+   * Prune old health check results (keep 7 days).
+   */
+  async cleanup(): Promise<number> {
+    const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const { count } = await prisma.healthCheckResult.deleteMany({
+      where: { checkedAt: { lt: cutoff } },
+    });
+
+    // Also clean resolved alerts older than 30 days
+    const alertCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    await prisma.alert.deleteMany({
+      where: { status: 'RESOLVED', resolvedAt: { lt: alertCutoff } },
+    });
+
+    return count;
+  }
+}
