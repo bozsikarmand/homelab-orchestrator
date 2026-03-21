@@ -1,0 +1,109 @@
+# =============================================================================
+# Stage 1: Base — pnpm setup
+# =============================================================================
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@9 --activate
+WORKDIR /app
+
+# =============================================================================
+# Stage 2: Dependencies — install all (including devDeps for build)
+# =============================================================================
+FROM base AS deps
+
+# Build tools for native modules (argon2, ssh2)
+RUN apk add --no-cache build-base python3 make g++
+
+# Copy workspace structure
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY packages/shared/package.json packages/shared/
+COPY packages/services/package.json packages/services/
+
+RUN pnpm install --frozen-lockfile
+
+# =============================================================================
+# Stage 3: Build — compile TypeScript
+# =============================================================================
+FROM deps AS build
+
+# Copy source
+COPY tsconfig.json ./
+COPY packages/shared/ packages/shared/
+COPY apps/api/src/ apps/api/src/
+COPY apps/api/tsconfig.json apps/api/
+COPY apps/api/prisma/ apps/api/prisma/
+
+# Build shared first, then generate Prisma, then build API
+RUN pnpm --filter @homelab/shared build
+RUN pnpm --filter @homelab/api exec prisma generate
+RUN pnpm --filter @homelab/api build
+
+# =============================================================================
+# Stage 4: Production — minimal runtime
+# =============================================================================
+FROM node:22-alpine AS production
+
+# Runtime dependencies only
+RUN apk add --no-cache \
+  openssh-client \
+  postgresql16-client \
+  curl \
+  unzip \
+  jq
+
+# Install OpenTofu (multi-arch)
+ARG TOFU_VERSION=1.11.5
+RUN ARCH=$(uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/') && \
+    curl -fSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_${ARCH}.zip" -o /tmp/tofu.zip && \
+    unzip /tmp/tofu.zip -d /usr/local/bin/ tofu && \
+    rm /tmp/tofu.zip && \
+    tofu version
+
+# Setup pnpm
+RUN corepack enable && corepack prepare pnpm@9 --activate
+
+WORKDIR /app
+
+# Copy workspace structure
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY packages/shared/package.json packages/shared/
+COPY packages/services/package.json packages/services/
+
+# Install all dependencies (prisma generate needs the CLI at install time)
+RUN pnpm install --frozen-lockfile
+
+# Copy built artifacts
+COPY --from=build /app/apps/api/dist/ apps/api/dist/
+COPY --from=build /app/apps/api/prisma/ apps/api/prisma/
+COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
+
+# Copy service catalog + terraform modules (needed at runtime)
+COPY packages/services/ packages/services/
+
+# Generate Prisma client for production platform, then prune dev deps
+RUN pnpm --filter @homelab/api exec prisma generate && \
+    pnpm prune --prod
+
+# Create data directories
+RUN mkdir -p /data/tf-workspaces /data/backups && \
+    chown -R node:node /data
+
+# Copy entrypoint
+COPY apps/api/docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Runtime configuration
+ENV NODE_ENV=production \
+    API_HOST=0.0.0.0 \
+    API_PORT=3001 \
+    TF_WORKSPACE_DIR=/data/tf-workspaces
+
+USER node
+EXPOSE 3001
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -f http://localhost:3001/health || exit 1
+
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["node", "apps/api/dist/index.js"]
