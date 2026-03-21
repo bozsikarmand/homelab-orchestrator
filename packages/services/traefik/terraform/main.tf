@@ -2,31 +2,13 @@
 #
 # Wraps homelab-core modules for orchestrator-managed deployment.
 # Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
+#
+# Common infrastructure variables (proxmox_node, ssh_*, network_bridge, etc.)
+# are injected via _shared/infra-variables.tf by the DeployEngine.
 
 # ---------------------------------------------------------------------------
-# Infrastructure variables (injected by DeployEngine)
+# Infrastructure variables (service-specific)
 # ---------------------------------------------------------------------------
-
-variable "proxmox_node" {
-  description = "Proxmox node name"
-  type        = string
-}
-
-variable "storage_pool" {
-  description = "Proxmox storage pool for VM disks"
-  type        = string
-  default     = "local-lvm"
-}
-
-variable "ssh_public_keys" {
-  description = "SSH public keys for VM access"
-  type        = list(string)
-}
-
-variable "ssh_private_key_path" {
-  description = "Path to SSH private key for provisioners"
-  type        = string
-}
 
 variable "vm_id" {
   description = "VM ID for Traefik"
@@ -46,30 +28,6 @@ variable "gateway" {
   default     = "192.168.100.1"
 }
 
-variable "ssh_jump_host" {
-  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
-  type        = string
-  default     = null
-}
-
-variable "ssh_bastion_user" {
-  description = "SSH user for the bastion/jump host"
-  type        = string
-  default     = "root"
-}
-
-variable "ssh_bastion_key_path" {
-  description = "Path to SSH private key for the bastion/jump host"
-  type        = string
-  default     = null
-}
-
-variable "network_bridge" {
-  description = "Proxmox network bridge for the VM"
-  type        = string
-  default     = "vmbr1"
-}
-
 variable "orchestrator_api_url" {
   description = "Orchestrator API URL for Traefik HTTP provider"
   type        = string
@@ -86,10 +44,10 @@ variable "traefik_enable_dashboard" {
   default     = true
 }
 
-variable "traefik_dashboard_auth" {
-  description = "Require dashboard authentication"
-  type        = bool
-  default     = true
+variable "traefik_dashboard_auth_mode" {
+  description = "Dashboard authentication mode: none, basic_auth, or cf_access"
+  type        = string
+  default     = "cf_access"
 }
 
 variable "traefik_dashboard_user" {
@@ -124,6 +82,12 @@ variable "cloudflare_tunnel_token" {
   sensitive   = true
 }
 
+variable "software_version" {
+  description = "Traefik software version (injected from versions.json)"
+  type        = string
+  default     = "3.6.11"
+}
+
 # ---------------------------------------------------------------------------
 # Modules
 # ---------------------------------------------------------------------------
@@ -149,7 +113,7 @@ module "traefik_vm" {
   cloud_init_user_data = module.cloud_init_proxy.user_data
   cpu_cores            = 1
   memory_mb            = 1024
-  disk_size            = "20G"
+  disk_size            = "40G"
   network_bridge       = var.network_bridge
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
@@ -166,7 +130,7 @@ module "provisioner_proxy" {
   bastion_host              = var.ssh_jump_host
   bastion_user              = var.ssh_bastion_user
   bastion_private_key_path  = var.ssh_bastion_key_path
-  traefik_version           = "3.2.3"
+  traefik_version           = var.software_version
   cloudflare_tunnel_enabled = var.traefik_enable_cloudflare
   cloudflare_tunnel_token   = var.cloudflare_tunnel_token
   http_provider_url         = var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/api/traefik/config" : ""

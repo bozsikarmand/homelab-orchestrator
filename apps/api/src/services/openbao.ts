@@ -5,6 +5,8 @@ import { decrypt } from './config.js';
 interface OpenBaoConfig {
   url: string;
   token: string;
+  cfAccessClientId?: string;
+  cfAccessClientSecret?: string;
 }
 
 interface KvReadResponse {
@@ -26,10 +28,24 @@ interface KvReadResponse {
 export class OpenBaoClient {
   private url: string;
   private token: string;
+  private cfAccessClientId?: string;
+  private cfAccessClientSecret?: string;
 
   constructor(config: OpenBaoConfig) {
     this.url = config.url.replace(/\/+$/, '');
     this.token = config.token;
+    this.cfAccessClientId = config.cfAccessClientId;
+    this.cfAccessClientSecret = config.cfAccessClientSecret;
+  }
+
+  private get cfAccessHeaders(): Record<string, string> {
+    if (this.cfAccessClientId && this.cfAccessClientSecret) {
+      return {
+        'CF-Access-Client-Id': this.cfAccessClientId,
+        'CF-Access-Client-Secret': this.cfAccessClientSecret,
+      };
+    }
+    return {};
   }
 
   /**
@@ -75,7 +91,7 @@ export class OpenBaoClient {
   async healthCheck(): Promise<{ healthy: boolean; version?: string; error?: string }> {
     try {
       const res = await fetch(`${this.url}/v1/sys/health`, {
-        headers: { 'X-Vault-Token': this.token },
+        headers: { 'X-Vault-Token': this.token, ...this.cfAccessHeaders },
       });
       if (res.ok) {
         const data = await res.json() as any;
@@ -104,6 +120,7 @@ export class OpenBaoClient {
       method: options.method || 'GET',
       headers: {
         'X-Vault-Token': this.token,
+        ...this.cfAccessHeaders,
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       },
     };
@@ -132,6 +149,7 @@ export class OpenBaoClient {
       method: options.method || 'GET',
       headers: {
         'X-Vault-Token': this.token,
+        ...this.cfAccessHeaders,
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       },
     };
@@ -258,6 +276,9 @@ export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
  * Try to detect OpenBao from a deployed service instance.
  * Looks for a running service with catalogSlug 'openbao' and extracts
  * the API address and root token from its outputs/credentials.
+ *
+ * Tries internal IP first, then falls back to public domain URL with
+ * CF Access service token if configured.
  */
 async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
   const service = await prisma.service.findFirst({
@@ -274,22 +295,13 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
 
   if (!service) return null;
 
-  // Get API URL from outputs or IP
-  const outputs = service.outputs as Record<string, any> | null;
-  let url = outputs?.api_addr?.value ?? outputs?.api_addr;
-  if (!url && service.ipAddress) {
-    url = `http://${service.ipAddress}:8200`;
-  }
-  if (!url) return null;
-
   // Get root token from collected credentials
   if (!service.credentials) return null;
 
+  let rootToken: string | undefined;
   try {
     const creds = JSON.parse(decrypt(service.credentials));
-    // postDeploy collects init_output which contains root_token
     const initOutput = creds.init_output;
-    let rootToken: string | undefined;
 
     if (typeof initOutput === 'string') {
       try {
@@ -301,17 +313,51 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
     } else if (initOutput?.root_token) {
       rootToken = initOutput.root_token;
     }
-
-    if (!rootToken) return null;
-
-    // Cache the auto-detected config so we don't parse credentials every time
-    const configService = getConfigService();
-    await configService.setConfig('secrets.openbao', { url, token: rootToken }, true);
-
-    return new OpenBaoClient({ url, token: rootToken });
   } catch {
     return null;
   }
+
+  if (!rootToken) return null;
+
+  // Load CF Access credentials if available
+  const configService = getConfigService();
+  const cfConfig = await configService.getConfig<{
+    cfAccessClientId?: string;
+    cfAccessClientSecret?: string;
+  }>('secrets.cfaccess');
+
+  // Build candidate URLs: internal first, then public domain
+  const outputs = service.outputs as Record<string, any> | null;
+  const internalUrl = outputs?.api_addr?.value ?? outputs?.api_addr
+    ?? (service.ipAddress ? `http://${service.ipAddress}:8200` : null);
+
+  const domain = process.env.TRAEFIK_DOMAIN || 'armands.dev';
+  const publicUrl = `https://openbao.${domain}`;
+
+  const candidates: Array<{ url: string; cfAccess: boolean }> = [];
+  if (internalUrl) candidates.push({ url: internalUrl, cfAccess: false });
+  candidates.push({ url: publicUrl, cfAccess: true });
+
+  for (const candidate of candidates) {
+    const config: OpenBaoConfig = {
+      url: candidate.url,
+      token: rootToken,
+      ...(candidate.cfAccess && cfConfig?.cfAccessClientId && cfConfig?.cfAccessClientSecret
+        ? { cfAccessClientId: cfConfig.cfAccessClientId, cfAccessClientSecret: cfConfig.cfAccessClientSecret }
+        : {}),
+    };
+
+    const client = new OpenBaoClient(config);
+    const health = await client.healthCheck();
+
+    if (health.healthy) {
+      // Cache the working config
+      await configService.setConfig('secrets.openbao', config, true);
+      return client;
+    }
+  }
+
+  return null;
 }
 
 /**

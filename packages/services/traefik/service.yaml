@@ -2,7 +2,7 @@ slug: traefik
 name: Traefik
 displayName: "Traefik Reverse Proxy"
 description: "Cloud-native reverse proxy and load balancer. Automatically discovers services, manages SSL certificates with Let's Encrypt, and provides a dashboard for monitoring."
-version: "3.2.0"
+version: "3.6.11"
 icon: "globe"
 category: core
 
@@ -47,17 +47,27 @@ variables:
     label: "Enable Dashboard"
     description: "Enable Traefik dashboard for monitoring"
 
-  - name: dashboard_auth
-    type: boolean
-    default: true
+  - name: dashboard_auth_mode
+    type: select
+    default: "cf_access"
     label: "Dashboard Authentication"
-    description: "Require authentication for dashboard access"
+    description: "How to protect the Traefik dashboard"
+    options:
+      - value: "none"
+        label: "None (open access)"
+      - value: "basic_auth"
+        label: "Basic Auth (username/password)"
+      - value: "cf_access"
+        label: "Cloudflare Access (Zero Trust)"
 
   - name: dashboard_user
     type: string
     default: "admin"
     label: "Dashboard Username"
     description: "Username for dashboard authentication"
+    showWhen:
+      field: dashboard_auth_mode
+      value: basic_auth
 
   - name: dashboard_password
     type: password
@@ -66,6 +76,9 @@ variables:
     description: "Password for dashboard (generated if empty)"
     generate: true
     generateLength: 16
+    showWhen:
+      field: dashboard_auth_mode
+      value: basic_auth
 
   - name: acme_email
     type: string
@@ -90,7 +103,7 @@ terraform:
   injectOrchestratorUrl: true
   variableMapping:
     enable_dashboard: traefik_enable_dashboard
-    dashboard_auth: traefik_dashboard_auth
+    dashboard_auth_mode: traefik_dashboard_auth_mode
     dashboard_user: traefik_dashboard_user
     dashboard_password: traefik_dashboard_password
     acme_email: traefik_acme_email

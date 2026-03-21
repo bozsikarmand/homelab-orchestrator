@@ -32,7 +32,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
   const [testMessage, setTestMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const updateCredential = (key: string, value: string | number) => {
+  const updateCredential = (key: string, value: string | number | boolean) => {
     setConfig((prev) => ({
       ...prev,
       credentials: { ...prev.credentials, [key]: value },

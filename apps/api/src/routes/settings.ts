@@ -62,7 +62,7 @@ settingsRouter.get('/setup/status', async (_req, res, next) => {
 settingsRouter.get('/secrets', requirePlatformAdmin, async (_req, res, next) => {
   try {
     const configService = getConfigService();
-    const config = await configService.getConfig<{ url: string; token: string }>('secrets.openbao');
+    const config = await configService.getConfig<{ url: string; token: string; cfAccessClientId?: string; cfAccessClientSecret?: string }>('secrets.openbao');
 
     if (!config) {
       res.json({ configured: false, healthy: false, autoDetected: false });
@@ -90,6 +90,8 @@ settingsRouter.put('/secrets', requirePlatformAdmin, async (req, res, next) => {
     const body = z.object({
       url: z.string().url(),
       token: z.string().min(1),
+      cfAccessClientId: z.string().optional(),
+      cfAccessClientSecret: z.string().optional(),
     }).parse(req.body);
 
     // Test connection before saving
@@ -106,6 +108,14 @@ settingsRouter.put('/secrets', requirePlatformAdmin, async (req, res, next) => {
 
     const configService = getConfigService();
     await configService.setConfig('secrets.openbao', body, true);
+
+    // Also persist CF Access credentials separately so auto-detect can use them
+    if (body.cfAccessClientId && body.cfAccessClientSecret) {
+      await configService.setConfig('secrets.cfaccess', {
+        cfAccessClientId: body.cfAccessClientId,
+        cfAccessClientSecret: body.cfAccessClientSecret,
+      }, true);
+    }
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',

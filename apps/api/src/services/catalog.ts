@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 import { parse as parseYaml } from 'yaml';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SERVICES_DIR = join(__dirname, '../../../../packages/services');
+const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../packages/services');
 
 export interface ServiceVariable {
   name: string;
