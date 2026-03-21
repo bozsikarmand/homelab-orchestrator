@@ -14,6 +14,10 @@ import { handleStartService } from './handlers/start-service.js';
 import { handleStopService } from './handlers/stop-service.js';
 import { handleRestartService } from './handlers/restart-service.js';
 import { handleRotateCredentials } from './handlers/rotate-credentials.js';
+import { handleBackupCreate } from './handlers/backup-create.js';
+import { handleBackupRestore } from './handlers/backup-restore.js';
+import { handleBackupCleanup } from './handlers/backup-cleanup.js';
+import { handleHealthCheck } from './handlers/health-check.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -26,6 +30,10 @@ const handlers: Record<string, JobHandler> = {
   'stop-service': handleStopService,
   'restart-service': handleRestartService,
   'rotate-credentials': handleRotateCredentials,
+  'backup-create': handleBackupCreate,
+  'backup-restore': handleBackupRestore,
+  'backup-cleanup': handleBackupCleanup,
+  'health-check': handleHealthCheck,
 };
 
 // Track running jobs for cancellation
@@ -169,4 +177,83 @@ export function setupJobProcessor() {
   });
 
   console.log('Job processor started');
+
+  // Initialize backup schedules
+  initializeBackupSchedules().catch((err) =>
+    console.error('Failed to initialize backup schedules:', err),
+  );
+}
+
+/**
+ * Seed default backup schedules and register BullMQ repeatable jobs.
+ */
+async function initializeBackupSchedules() {
+  const { Queue } = await import('bullmq');
+  const { jobQueue } = await import('../lib/queue.js');
+
+  // Default schedules (created on first run)
+  const defaults: Array<{
+    name: string;
+    type: 'POSTGRES_DUMP' | 'TF_STATE' | 'OPENBAO_SNAPSHOT' | 'VM_SNAPSHOT' | 'CONFIG_FILES';
+    cron: string;
+    retention: number;
+  }> = [
+    { name: 'postgres-daily', type: 'POSTGRES_DUMP', cron: '0 2 * * *', retention: 7 },
+    { name: 'tfstate-daily', type: 'TF_STATE', cron: '0 2 * * *', retention: 7 },
+    { name: 'openbao-daily', type: 'OPENBAO_SNAPSHOT', cron: '0 3 * * *', retention: 7 },
+    { name: 'vm-snapshots-weekly', type: 'VM_SNAPSHOT', cron: '0 4 * * 0', retention: 28 },
+  ];
+
+  for (const def of defaults) {
+    const existing = await prisma.backupSchedule.findUnique({ where: { name: def.name } });
+    if (!existing) {
+      await prisma.backupSchedule.create({
+        data: {
+          name: def.name,
+          type: def.type,
+          cronExpression: def.cron,
+          retentionDays: def.retention,
+          enabled: false, // Disabled by default — user enables in Settings
+        },
+      });
+    }
+  }
+
+  // Register repeatable jobs for enabled schedules
+  const schedules = await prisma.backupSchedule.findMany({ where: { enabled: true } });
+
+  for (const schedule of schedules) {
+    await jobQueue.add(
+      'backup-create',
+      { jobId: `sched-${schedule.id}`, backupType: schedule.type, scheduleId: schedule.id },
+      {
+        repeat: { pattern: schedule.cronExpression },
+        jobId: `backup-schedule-${schedule.id}`,
+      },
+    );
+  }
+
+  // Cleanup job — always enabled
+  await jobQueue.add(
+    'backup-cleanup',
+    { jobId: 'backup-cleanup' },
+    {
+      repeat: { pattern: '0 5 * * *' },
+      jobId: 'backup-cleanup-daily',
+    },
+  );
+
+  if (schedules.length > 0) {
+    console.log(`Backup scheduling: ${schedules.length} active schedule(s)`);
+  }
+
+  // --- Health check repeatable job ---
+  await jobQueue.add('health-check', { jobId: 'health-check' }, {
+    repeat: { every: 60_000 },
+    jobId: 'health-check-loop',
+  });
+
+  // Seed default alert rules
+  const { MonitorService } = await import('../services/monitor.js');
+  await new MonitorService().seedDefaultRules();
 }

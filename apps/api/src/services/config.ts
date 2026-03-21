@@ -58,7 +58,7 @@ export function decrypt(encryptedText: string): string {
 
 export interface SetupStatus {
   isComplete: boolean;
-  currentStep: 'welcome' | 'provider' | 'email' | 'admin' | 'complete';
+  currentStep: 'welcome' | 'provider' | 'email' | 'admin' | 'security' | 'backups' | 'complete';
   completedSteps: string[];
   providers: {
     provider: boolean;
@@ -133,6 +133,10 @@ export class ConfigService {
       currentStep = 'email';
     } else if (!completedSteps.includes('admin')) {
       currentStep = 'admin';
+    } else if (!completedSteps.includes('security')) {
+      currentStep = 'security';
+    } else if (!completedSteps.includes('backups')) {
+      currentStep = 'backups';
     } else {
       currentStep = 'complete';
     }

@@ -21,6 +21,8 @@ import { apiKeysRouter } from './routes/api-keys.js';
 import { billingRouter, stripeWebhookRouter } from './routes/billing.js';
 import { traefikRouter } from './routes/traefik.js';
 import { setupRouter } from './routes/setup.js';
+import { backupsRouter } from './routes/backups.js';
+import { monitoringRouter } from './routes/monitoring.js';
 import { errorHandler } from './middleware/error.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
 import { requestLogger, getRequestMetrics } from './middleware/requestLogger.js';
@@ -60,7 +62,20 @@ wss.on('connection', (ws) => {
 
 export { wss };
 
-// Middleware
+// Security headers
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '0');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+// CORS
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',');
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 
@@ -70,7 +85,7 @@ app.use(requestLogger);
 // Stripe webhook (raw body — must be before express.json())
 app.use('/api/webhooks/stripe', stripeWebhookRouter);
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 // Health check + metrics (public)
 app.get('/health', (_req, res) => {
@@ -98,6 +113,8 @@ app.use('/api/mfa', apiRateLimit, mfaRouter);
 app.use('/api/sso', authRateLimit, ssoRouter);
 app.use('/api/api-keys', apiRateLimit, apiKeysRouter);
 app.use('/api/billing', apiRateLimit, billingRouter);
+app.use('/api/backups', apiRateLimit, backupsRouter);
+app.use('/api/monitoring', apiRateLimit, monitoringRouter);
 
 // Error handler
 app.use(errorHandler);

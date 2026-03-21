@@ -286,7 +286,90 @@ setupRouter.post('/admin', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Step 5: Complete
+// Step 5: Security (optional — CF Access + global SSH key)
+// ---------------------------------------------------------------------------
+
+setupRouter.post('/security', async (req, res) => {
+  try {
+    const configService = getConfigService();
+
+    if (await configService.isSetupComplete()) {
+      return res.status(400).json({ error: 'Setup is already complete' });
+    }
+
+    const body = z.object({
+      cfAccessClientId: z.string().optional(),
+      cfAccessClientSecret: z.string().optional(),
+      globalSshKey: z.string().optional(),
+    }).parse(req.body);
+
+    // Save CF Access credentials
+    if (body.cfAccessClientId && body.cfAccessClientSecret) {
+      await configService.setConfig('secrets.cfaccess', {
+        cfAccessClientId: body.cfAccessClientId,
+        cfAccessClientSecret: body.cfAccessClientSecret,
+      }, true);
+    }
+
+    // Save global SSH key
+    if (body.globalSshKey) {
+      await configService.setConfig('deploy.globalSshKey', body.globalSshKey, false);
+    }
+
+    await configService.markStepComplete('security');
+    const status = await configService.getSetupStatus();
+    res.json({ success: true, status });
+  } catch (error) {
+    console.error('Failed to save security settings:', error);
+    res.status(500).json({ error: 'Failed to save security settings' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Step 6: Backups (optional — enable scheduled backups)
+// ---------------------------------------------------------------------------
+
+setupRouter.post('/backups', async (req, res) => {
+  try {
+    const configService = getConfigService();
+
+    if (await configService.isSetupComplete()) {
+      return res.status(400).json({ error: 'Setup is already complete' });
+    }
+
+    const body = z.object({
+      enabled: z.boolean(),
+      retentionDays: z.number().int().min(1).max(365).optional(),
+    }).parse(req.body);
+
+    if (body.enabled) {
+      // Enable all backup schedules with the configured retention
+      const retention = body.retentionDays ?? 7;
+      await prisma.backupSchedule.updateMany({
+        data: {
+          enabled: true,
+          retentionDays: retention,
+        },
+      });
+
+      // VM snapshots get longer retention (4x)
+      await prisma.backupSchedule.updateMany({
+        where: { type: 'VM_SNAPSHOT' },
+        data: { retentionDays: Math.min(retention * 4, 90) },
+      });
+    }
+
+    await configService.markStepComplete('backups');
+    const status = await configService.getSetupStatus();
+    res.json({ success: true, status });
+  } catch (error) {
+    console.error('Failed to configure backups:', error);
+    res.status(500).json({ error: 'Failed to configure backups' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Step 7: Complete
 // ---------------------------------------------------------------------------
 
 setupRouter.post('/complete', async (_req, res) => {
