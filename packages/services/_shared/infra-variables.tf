@@ -15,11 +15,13 @@ variable "storage_pool" {
 variable "ssh_public_keys" {
   description = "SSH public keys for VM access"
   type        = list(string)
+  default     = []
 }
 
 variable "ssh_private_key_path" {
   description = "Path to SSH private key for provisioners"
   type        = string
+  default     = ""
 }
 
 variable "ssh_jump_host" {

@@ -78,7 +78,7 @@ variable "openbao_enable_audit_log" {
 variable "openbao_shamir_shares" {
   description = "Shamir key shares"
   type        = number
-  default     = 1
+  default     = 3
 }
 
 variable "openbao_shamir_threshold" {
