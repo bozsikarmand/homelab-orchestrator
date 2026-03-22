@@ -23,32 +23,10 @@ variable "deployment_mode" {
 }
 
 # ---------------------------------------------------------------------------
-# Infrastructure variables (injected by DeployEngine)
+# Infrastructure variables (injected by DeployEngine via _shared/infra-variables.tf)
+# Only service-specific variables below — shared vars (proxmox_node, ssh_*, etc.)
+# come from _shared/infra-variables.tf which is auto-copied to the workspace.
 # ---------------------------------------------------------------------------
-
-variable "proxmox_node" {
-  description = "Proxmox node name"
-  type        = string
-}
-
-variable "storage_pool" {
-  description = "Proxmox storage pool for VM disks"
-  type        = string
-  default     = "local-lvm"
-}
-
-# Single-VM mode: standard SSH keys
-variable "ssh_public_keys" {
-  description = "SSH public keys (single-VM mode)"
-  type        = list(string)
-  default     = []
-}
-
-variable "ssh_private_key_path" {
-  description = "Path to SSH private key (single-VM mode)"
-  type        = string
-  default     = ""
-}
 
 # Multi-VM mode: per-VM SSH keys
 variable "db_ssh_public_keys" {
@@ -79,24 +57,6 @@ variable "gateway" {
   description = "Network gateway IP"
   type        = string
   default     = "192.168.100.1"
-}
-
-variable "ssh_jump_host" {
-  description = "SSH bastion/jump host"
-  type        = string
-  default     = null
-}
-
-variable "ssh_bastion_user" {
-  description = "SSH user for the bastion/jump host"
-  type        = string
-  default     = "root"
-}
-
-variable "ssh_bastion_key_path" {
-  description = "Path to SSH private key for the bastion/jump host"
-  type        = string
-  default     = null
 }
 
 # ---------------------------------------------------------------------------

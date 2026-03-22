@@ -86,17 +86,26 @@ export class DeployEngine {
     );
 
     // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
-    // Prefer the mounted secret file over the DB-stored key (avoids encrypt/decrypt artifacts)
+    // The Terraform remote-exec provisioner uses Go's SSH library which may not
+    // support OpenSSH format keys. We convert to PEM format using ssh-keygen.
     const creds = provider.credentials as Record<string, unknown>;
     if (provider.type === 'PROXMOX' && creds.sshJumpHost) {
       const mountedKey = '/run/secrets/ssh_key';
-      const dbKey = path.join(workspacePath, '.proxmox-ssh-key');
+      const bastionKeyPath = path.join(workspacePath, '.bastion-key');
       try {
         await fs.access(mountedKey);
-        tfvars['ssh_bastion_key_path'] = mountedKey;
+        // Copy and convert to PEM format for Go SSH compatibility
+        await fs.copyFile(mountedKey, bastionKeyPath);
+        await fs.chmod(bastionKeyPath, 0o600);
+        try {
+          await execFileAsync('ssh-keygen', ['-p', '-m', 'PEM', '-f', bastionKeyPath, '-N', '', '-P', '']);
+        } catch {
+          // If conversion fails (already PEM or no passphrase change needed), use as-is
+        }
+        tfvars['ssh_bastion_key_path'] = bastionKeyPath;
       } catch {
         if (creds.sshPrivateKey) {
-          tfvars['ssh_bastion_key_path'] = dbKey;
+          tfvars['ssh_bastion_key_path'] = path.join(workspacePath, '.proxmox-ssh-key');
         }
       }
     }
