@@ -231,6 +231,22 @@ export class DeployEngine {
         }
       } catch (err: any) {
         await logger.info(`OpenBao not available, using local encrypted storage: ${err.message}`);
+        // Fallback: encrypt secrets locally and store in DB
+        const effectiveConfig = { ...config };
+        for (const variable of definition.variables ?? []) {
+          if (variable.generate && !effectiveConfig[variable.name]) {
+            const tfVarName = definition.terraform?.variableMapping?.[variable.name] ?? variable.name;
+            if (tfvars[tfVarName] !== undefined) {
+              effectiveConfig[variable.name] = tfvars[tfVarName];
+            }
+          }
+        }
+        const localSecrets = extractSecrets(definition, effectiveConfig);
+        if (Object.keys(localSecrets).length > 0) {
+          const { encrypt } = await import('./config.js');
+          encryptedCredentials = encrypt(JSON.stringify(localSecrets));
+          await logger.info(`Stored ${Object.keys(localSecrets).length} secret(s) in local encrypted storage`);
+        }
       }
 
       // 11. Register database with OpenBao Database Engine (if applicable)
