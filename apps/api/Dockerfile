@@ -86,8 +86,7 @@ RUN pnpm --filter @homelab/api exec prisma generate && \
     pnpm prune --prod
 
 # Create data directories
-RUN mkdir -p /data/tf-workspaces /data/backups && \
-    chown -R node:node /data
+RUN mkdir -p /data/tf-workspaces /data/backups
 
 # Copy entrypoint
 COPY apps/api/docker-entrypoint.sh /usr/local/bin/
@@ -98,8 +97,6 @@ ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=3001 \
     TF_WORKSPACE_DIR=/data/tf-workspaces
-
-USER node
 EXPOSE 3001
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \

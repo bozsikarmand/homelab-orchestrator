@@ -30,7 +30,7 @@ services:
     image: redis:7-alpine
     container_name: homelab-redis
     restart: unless-stopped
-    command: redis-server ${REDIS_PASSWORD:+--requirepass ${REDIS_PASSWORD}}
+    command: redis-server
     volumes:
       - redis_data:/data
     healthcheck:
@@ -57,8 +57,13 @@ services:
       NODE_ENV: production
       API_HOST: "0.0.0.0"
       API_PORT: "3001"
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-orchestrator}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-homelab_orchestrator}"
-      REDIS_URL: "redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379"
+      # DATABASE_URL is built automatically by entrypoint from these vars (handles special chars)
+      POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: "redis://redis:6379"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:?Set CONFIG_ENCRYPTION_KEY in .env}
       TF_WORKSPACE_DIR: /data/tf-workspaces
@@ -73,8 +78,8 @@ services:
     volumes:
       - tf_workspaces:/data/tf-workspaces
       - backups:/data/backups
-      - ${HOMELAB_CORE_PATH:-../homelab-core}:/homelab-core:ro
-      - ${SSH_KEY_PATH:-~/.ssh/terraform-deploy}:/run/secrets/ssh_key:ro
+      - ${HOMELAB_CORE_PATH:-../homelab-core}:/homelab-core:ro,z
+      - ${SSH_KEY_PATH:-~/.ssh/terraform-deploy}:/run/secrets/ssh_key:ro,z
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
       interval: 15s

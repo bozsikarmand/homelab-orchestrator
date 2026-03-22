@@ -32,12 +32,18 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
   const [testMessage, setTestMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  // Connection credentials that require re-testing when changed
+  const connectionKeys = new Set(['endpoint', 'tokenId', 'tokenSecret', 'apiToken', 'accessKeyId', 'secretAccessKey', 'region', 'host', 'port', 'username', 'privateKey', 'insecureTls']);
+
   const updateCredential = (key: string, value: string | number | boolean) => {
     setConfig((prev) => ({
       ...prev,
       credentials: { ...prev.credentials, [key]: value },
     }));
-    setTestResult(null);
+    // Only reset test result when connection-critical fields change
+    if (connectionKeys.has(key)) {
+      setTestResult(null);
+    }
   };
 
   const handleTest = async () => {
@@ -386,7 +392,6 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             value={config.name}
             onChange={(e) => {
               setConfig((prev) => ({ ...prev, name: e.target.value }));
-              setTestResult(null);
             }}
             placeholder="My Server"
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"

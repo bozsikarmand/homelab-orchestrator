@@ -86,10 +86,19 @@ export class DeployEngine {
     );
 
     // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
-    // The .proxmox-ssh-key is written by writeProviderConfig() above
+    // Prefer the mounted secret file over the DB-stored key (avoids encrypt/decrypt artifacts)
     const creds = provider.credentials as Record<string, unknown>;
-    if (provider.type === 'PROXMOX' && creds.sshPrivateKey && creds.sshJumpHost) {
-      tfvars['ssh_bastion_key_path'] = path.join(workspacePath, '.proxmox-ssh-key');
+    if (provider.type === 'PROXMOX' && creds.sshJumpHost) {
+      const mountedKey = '/run/secrets/ssh_key';
+      const dbKey = path.join(workspacePath, '.proxmox-ssh-key');
+      try {
+        await fs.access(mountedKey);
+        tfvars['ssh_bastion_key_path'] = mountedKey;
+      } catch {
+        if (creds.sshPrivateKey) {
+          tfvars['ssh_bastion_key_path'] = dbKey;
+        }
+      }
     }
 
     // Inject orchestrator API URL for services that need callback (e.g., Traefik HTTP provider)
@@ -453,7 +462,9 @@ export class DeployEngine {
     // Add bastion/jump host if configured
     if (creds.sshJumpHost) {
       const jumpHost = String(creds.sshJumpHost);
-      const bastionKeyPath = path.join(path.dirname(ephemeralKey.privateKeyPath), '.proxmox-ssh-key');
+      const mountedKey = '/run/secrets/ssh_key';
+      const dbKey = path.join(path.dirname(ephemeralKey.privateKeyPath), '.proxmox-ssh-key');
+      const bastionKeyPath = await fs.access(mountedKey).then(() => mountedKey).catch(() => dbKey);
       sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath.replace(/'/g, "'\\''")}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
     }
 
@@ -503,7 +514,10 @@ export class DeployEngine {
     const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
     await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
 
-    const username = String(creds.sshUsername || 'root');
+    const nodeName = String(creds.node || 'pve');
+    const endpoint = String(creds.endpoint || '');
+    const sshHost = endpoint.replace(/^https?:\/\//, '').replace(/:\d+$/, '');
+
     const providerTf = [
       'terraform {',
       '  required_providers {',
@@ -516,8 +530,13 @@ export class DeployEngine {
       '',
       'provider "proxmox" {',
       '  ssh {',
-      `    username    = "${username}"`,
-      `    private_key = file(".proxmox-ssh-key")`,
+      '    username    = "root"',
+      '    private_key = file("/run/secrets/ssh_key")',
+      '    agent       = false',
+      '    node {',
+      `      name    = "${nodeName}"`,
+      `      address = "${sshHost}"`,
+      '    }',
       '  }',
       '}',
       '',
@@ -545,7 +564,10 @@ export class DeployEngine {
           env.PROXMOX_VE_API_TOKEN = String(creds.apiToken);
         }
 
-        // SSH config is handled via writeProviderConfig() (provider.tf file in workspace)
+        // SSH for Proxmox provider (needed for snippet upload, cloud image download)
+        if (creds.sshUsername) env.PROXMOX_VE_SSH_USERNAME = String(creds.sshUsername);
+        if (creds.sshPrivateKey) env.PROXMOX_VE_SSH_PRIVATE_KEY = String(creds.sshPrivateKey);
+        env.PROXMOX_VE_SSH_AGENT = 'false';
 
         // TLS verification: skip only if explicitly opted in (self-signed certs)
         if (creds.insecureTls) env.PROXMOX_VE_INSECURE = '1';
@@ -879,7 +901,9 @@ export class DeployEngine {
 
         if (creds.sshJumpHost) {
           const jumpHost = String(creds.sshJumpHost);
-          const bastionKeyPath = path.join(path.dirname(vm.keyPath), '.proxmox-ssh-key');
+          const mountedKey = '/run/secrets/ssh_key';
+          const dbKey = path.join(path.dirname(vm.keyPath), '.proxmox-ssh-key');
+          const bastionKeyPath = await fs.access(mountedKey).then(() => mountedKey).catch(() => dbKey);
           sshBase.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath.replace(/'/g, "'\\''")}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
         }
 
