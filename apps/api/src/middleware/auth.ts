@@ -155,7 +155,7 @@ async function authenticateKeycloak(
   // Determine org context (from Keycloak groups or first membership)
   const membership = await prisma.orgMember.findFirst({
     where: { userId: user.id },
-    include: { organization: true },
+    include: { org: true },
   });
 
   req.user = {

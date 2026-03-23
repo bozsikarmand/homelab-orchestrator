@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateAccessToken, verifyAccessToken, generateRefreshToken, getRefreshTokenExpiry } from './jwt.js';
+import { generateAccessToken, verifyBootstrapToken, generateRefreshToken, getRefreshTokenExpiry } from './jwt.js';
 import jwt from 'jsonwebtoken';
 
 describe('JWT utilities', () => {
@@ -20,10 +20,10 @@ describe('JWT utilities', () => {
     });
   });
 
-  describe('verifyAccessToken', () => {
+  describe('verifyBootstrapToken', () => {
     it('roundtrips with generateAccessToken', () => {
       const token = generateAccessToken(payload);
-      const verified = verifyAccessToken(token);
+      const verified = verifyBootstrapToken(token);
       expect(verified.userId).toBe('user-1');
       expect(verified.email).toBe('test@example.com');
     });
@@ -31,17 +31,17 @@ describe('JWT utilities', () => {
     it('throws on tampered token', () => {
       const token = generateAccessToken(payload);
       const tampered = token.slice(0, -5) + 'XXXXX';
-      expect(() => verifyAccessToken(tampered)).toThrow();
+      expect(() => verifyBootstrapToken(tampered)).toThrow();
     });
 
     it('throws on expired token', () => {
       const token = jwt.sign(payload, process.env.JWT_SECRET!, { expiresIn: '-1s' });
-      expect(() => verifyAccessToken(token)).toThrow(/expired/i);
+      expect(() => verifyBootstrapToken(token)).toThrow(/expired/i);
     });
 
     it('throws on wrong secret', () => {
       const token = jwt.sign(payload, 'wrong-secret');
-      expect(() => verifyAccessToken(token)).toThrow();
+      expect(() => verifyBootstrapToken(token)).toThrow();
     });
   });
 

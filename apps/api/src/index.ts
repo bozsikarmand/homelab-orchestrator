@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
-import { verifyAccessToken } from './utils/jwt.js';
+import { verifyBootstrapToken } from './utils/jwt.js';
 
 import { authRouter } from './routes/auth.js';
 import { orgsRouter } from './routes/orgs.js';
@@ -46,7 +46,7 @@ const wss = new WebSocketServer({
     }
 
     try {
-      verifyAccessToken(token);
+      verifyBootstrapToken(token);
       done(true);
     } catch {
       done(false, 401, 'Invalid token');
