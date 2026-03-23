@@ -7,7 +7,7 @@ import { Server, ShieldCheck } from 'lucide-react';
 export default function Login() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { login, verifyMfa, register } = useAuth();
+  const { login, verifyMfa, register, loginWithKeycloak, authMode } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -79,7 +79,38 @@ export default function Login() {
             </div>
           )}
 
-          {mfaChallenge ? (
+          {authMode.mode === 'keycloak' ? (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() => loginWithKeycloak()}
+                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+              >
+                Sign in with Keycloak
+              </button>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-300 dark:border-gray-700" /></div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-white dark:bg-gray-900 px-2 text-gray-500">Bootstrap mode</span>
+                </div>
+              </div>
+              <details className="text-sm text-gray-500">
+                <summary className="cursor-pointer hover:text-gray-700 dark:hover:text-gray-300">Use local credentials (bootstrap only)</summary>
+                <div className="mt-3 space-y-3">
+                  <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+                  <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
+                  <button
+                    type="button"
+                    onClick={async () => { setLoading(true); setError(''); try { await login(email, password); navigate('/'); } catch (e: any) { setError(e.message); } finally { setLoading(false); } }}
+                    disabled={loading}
+                    className="w-full rounded-lg bg-gray-600 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 transition-colors disabled:opacity-50"
+                  >
+                    {loading ? 'Signing in...' : 'Sign in (bootstrap)'}
+                  </button>
+                </div>
+              </details>
+            </div>
+          ) : mfaChallenge ? (
             <form onSubmit={handleMfaSubmit} className="space-y-4">
               <div className="flex items-center justify-center gap-2 text-brand-600 mb-2">
                 <ShieldCheck className="w-5 h-5" />

@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
-import { verifyAccessToken, JwtPayload } from '../utils/jwt.js';
+import { verifyBootstrapToken, verifyKeycloakToken, extractKeycloakProfile, JwtPayload } from '../utils/jwt.js';
 import { validateApiKey, hasScope } from '../services/api-keys.js';
 import { AppError } from './error.js';
 
 export interface AuthUser extends JwtPayload {
   isPlatformAdmin?: boolean;
-  // API key fields (set when authenticating via API key)
   isApiKey?: boolean;
   apiKeyScopes?: string[];
+  authMode?: 'bootstrap' | 'keycloak';
 }
 
 declare global {
@@ -18,9 +18,41 @@ declare global {
   }
 }
 
+// Cache auth mode to avoid DB lookup on every request
+let authModeCache: { mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string; cachedAt: number } | null = null;
+const AUTH_MODE_CACHE_TTL = 30_000; // 30 seconds
+
+async function getAuthMode(): Promise<{ mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string }> {
+  if (authModeCache && Date.now() - authModeCache.cachedAt < AUTH_MODE_CACHE_TTL) {
+    return authModeCache;
+  }
+
+  const { ConfigService } = await import('../services/config.js');
+  const configService = new ConfigService();
+  const keycloakConfig = await configService.getConfig('auth.keycloak');
+
+  if (keycloakConfig) {
+    const parsed = JSON.parse(keycloakConfig);
+    if (parsed.issuerUrl && parsed.enabled) {
+      authModeCache = { mode: 'keycloak', issuerUrl: parsed.issuerUrl, clientId: parsed.clientId, cachedAt: Date.now() };
+      return authModeCache;
+    }
+  }
+
+  authModeCache = { mode: 'bootstrap', cachedAt: Date.now() };
+  return authModeCache;
+}
+
+/** Invalidate the auth mode cache (called after Keycloak deploy/config change). */
+export function invalidateAuthModeCache(): void {
+  authModeCache = null;
+}
+
 /**
- * Authenticate via JWT Bearer token or API key.
- * API keys use the same Bearer scheme: `Authorization: Bearer ho_live_xxx...`
+ * Authenticate via:
+ * 1. API key (ho_live_* prefix)
+ * 2. Keycloak JWT (RS256, JWKS validated) — production mode
+ * 3. Bootstrap JWT (HS256, local secret) — before Keycloak is deployed
  */
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   try {
@@ -32,24 +64,19 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
     const token = authHeader.substring(7);
 
-    // API key detection
+    // API key detection (works in both modes)
     if (token.startsWith('ho_live_')) {
       return authenticateApiKey(token, req, next);
     }
 
-    // JWT token
-    const payload = verifyAccessToken(token);
-    // Fetch isPlatformAdmin from DB (not stored in JWT)
-    const { prisma } = await import('../lib/prisma.js');
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { isPlatformAdmin: true, isActive: true },
-    });
-    if (!user || !user.isActive) {
-      throw new AppError(401, 'User not found or inactive', 'UNAUTHORIZED');
+    const { mode, issuerUrl, clientId } = await getAuthMode();
+
+    if (mode === 'keycloak' && issuerUrl) {
+      return await authenticateKeycloak(token, issuerUrl, clientId, req, next);
     }
-    req.user = { ...payload, isPlatformAdmin: user.isPlatformAdmin };
-    next();
+
+    // Bootstrap mode: local JWT
+    return await authenticateBootstrap(token, req, next);
   } catch (err) {
     if (err instanceof AppError) return next(err);
     if (err instanceof Error && err.name === 'TokenExpiredError') {
@@ -57,6 +84,89 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     }
     next(new AppError(401, 'Invalid token', 'INVALID_TOKEN'));
   }
+}
+
+async function authenticateBootstrap(token: string, req: Request, next: NextFunction) {
+  const payload = verifyBootstrapToken(token);
+  const { prisma } = await import('../lib/prisma.js');
+  const user = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: { isPlatformAdmin: true, isActive: true },
+  });
+  if (!user || !user.isActive) {
+    throw new AppError(401, 'User not found or inactive', 'UNAUTHORIZED');
+  }
+  req.user = { ...payload, isPlatformAdmin: user.isPlatformAdmin, authMode: 'bootstrap' };
+  next();
+}
+
+async function authenticateKeycloak(
+  token: string,
+  issuerUrl: string,
+  clientId: string | undefined,
+  req: Request,
+  next: NextFunction,
+) {
+  const keycloakPayload = await verifyKeycloakToken(token, issuerUrl, clientId);
+  const profile = extractKeycloakProfile(keycloakPayload);
+
+  const { prisma } = await import('../lib/prisma.js');
+
+  // Auto-provision or find user by OIDC subject
+  let user = await prisma.user.findFirst({
+    where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
+    select: { id: true, email: true, isPlatformAdmin: true, isActive: true, oidcSubject: true },
+  });
+
+  if (user && !user.oidcSubject) {
+    // Link existing user to Keycloak (first login after migration)
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { oidcSubject: profile.sub, name: profile.name },
+    });
+  }
+
+  if (!user) {
+    // Auto-provision new user from Keycloak
+    user = await prisma.user.create({
+      data: {
+        email: profile.email,
+        name: profile.name,
+        oidcSubject: profile.sub,
+        isActive: true,
+        isPlatformAdmin: false,
+      },
+      select: { id: true, email: true, isPlatformAdmin: true, isActive: true, oidcSubject: true },
+    });
+
+    // Auto-add to default org if exists
+    const defaultOrg = await prisma.organization.findFirst({ where: { slug: 'default' } });
+    if (defaultOrg) {
+      await prisma.orgMember.create({
+        data: { orgId: defaultOrg.id, userId: user.id, role: 'MEMBER' },
+      }).catch(() => {}); // ignore if already exists
+    }
+  }
+
+  if (!user.isActive) {
+    throw new AppError(401, 'User account disabled', 'ACCOUNT_DISABLED');
+  }
+
+  // Determine org context (from Keycloak groups or first membership)
+  const membership = await prisma.orgMember.findFirst({
+    where: { userId: user.id },
+    include: { organization: true },
+  });
+
+  req.user = {
+    userId: user.id,
+    email: user.email,
+    orgId: membership?.orgId,
+    orgRole: membership?.role,
+    isPlatformAdmin: user.isPlatformAdmin,
+    authMode: 'keycloak',
+  };
+  next();
 }
 
 async function authenticateApiKey(key: string, req: Request, next: NextFunction) {
@@ -100,9 +210,6 @@ export function requirePlatformAdmin(req: Request, _res: Response, next: NextFun
   next();
 }
 
-/**
- * Require a specific API key scope. JWT users pass through.
- */
 export function requireScope(scope: string) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (req.user?.isApiKey) {

@@ -1,6 +1,13 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 
+// ============================================================================
+// Auth mode: 'bootstrap' (local JWT) or 'keycloak' (OIDC JWKS validation)
+// Bootstrap mode is only used before Keycloak is deployed.
+// Once Keycloak is configured, all auth goes through Keycloak.
+// ============================================================================
+
+// --- Bootstrap mode (local JWT signing) ---
 const INSECURE_DEFAULTS = ['change-me-in-production', 'secret', 'jwt-secret', 'changeme'];
 
 if (!process.env.JWT_SECRET) {
@@ -23,6 +30,8 @@ export interface JwtPayload {
   orgRole?: string;
 }
 
+// --- Bootstrap: local JWT generation (used ONLY before Keycloak is deployed) ---
+
 export function generateAccessToken(payload: JwtPayload): string {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] });
 }
@@ -31,10 +40,127 @@ export function generateRefreshToken(): string {
   return crypto.randomBytes(64).toString('hex');
 }
 
-export function verifyAccessToken(token: string): JwtPayload {
+export function verifyBootstrapToken(token: string): JwtPayload {
   return jwt.verify(token, JWT_SECRET) as JwtPayload;
 }
 
 export function getRefreshTokenExpiry(): Date {
   return new Date(Date.now() + REFRESH_TOKEN_EXPIRES_IN);
+}
+
+// --- Keycloak: JWKS-based JWT validation ---
+
+interface JwksKey {
+  kid: string;
+  kty: string;
+  alg: string;
+  use: string;
+  n: string;
+  e: string;
+}
+
+interface KeycloakTokenPayload {
+  sub: string;
+  email?: string;
+  preferred_username?: string;
+  name?: string;
+  given_name?: string;
+  family_name?: string;
+  realm_access?: { roles: string[] };
+  resource_access?: Record<string, { roles: string[] }>;
+  azp?: string; // authorized party (client_id)
+  exp: number;
+  iat: number;
+  iss: string;
+}
+
+// Cache JWKS keys (refreshed every 1 hour or on kid miss)
+let jwksCache: { keys: JwksKey[]; fetchedAt: number; issuer: string } | null = null;
+const JWKS_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+
+async function fetchJwks(issuerUrl: string): Promise<JwksKey[]> {
+  const wellKnown = `${issuerUrl.replace(/\/$/, '')}/.well-known/openid-configuration`;
+  const configRes = await fetch(wellKnown);
+  if (!configRes.ok) throw new Error(`OIDC discovery failed: ${configRes.status}`);
+  const config = await configRes.json() as { jwks_uri: string };
+
+  const jwksRes = await fetch(config.jwks_uri);
+  if (!jwksRes.ok) throw new Error(`JWKS fetch failed: ${jwksRes.status}`);
+  const jwks = await jwksRes.json() as { keys: JwksKey[] };
+  return jwks.keys;
+}
+
+async function getJwksKey(kid: string, issuerUrl: string): Promise<JwksKey> {
+  // Return from cache if fresh and kid exists
+  if (jwksCache && jwksCache.issuer === issuerUrl && Date.now() - jwksCache.fetchedAt < JWKS_CACHE_TTL) {
+    const key = jwksCache.keys.find((k) => k.kid === kid);
+    if (key) return key;
+  }
+
+  // Fetch (or re-fetch on kid miss)
+  const keys = await fetchJwks(issuerUrl);
+  jwksCache = { keys, fetchedAt: Date.now(), issuer: issuerUrl };
+  const key = keys.find((k) => k.kid === kid);
+  if (!key) throw new Error(`No matching JWKS key for kid: ${kid}`);
+  return key;
+}
+
+function jwkToPem(jwk: JwksKey): string {
+  // Convert RSA JWK to PEM using Node.js crypto
+  const keyObject = crypto.createPublicKey({
+    key: {
+      kty: jwk.kty,
+      n: jwk.n,
+      e: jwk.e,
+    },
+    format: 'jwk',
+  });
+  return keyObject.export({ type: 'spki', format: 'pem' }) as string;
+}
+
+/**
+ * Verify a Keycloak-issued JWT token using JWKS.
+ * Returns the decoded payload with standard OIDC claims.
+ */
+export async function verifyKeycloakToken(
+  token: string,
+  issuerUrl: string,
+  clientId?: string,
+): Promise<KeycloakTokenPayload> {
+  // Decode header to get kid
+  const decoded = jwt.decode(token, { complete: true });
+  if (!decoded || typeof decoded === 'string') {
+    throw new Error('Invalid JWT format');
+  }
+
+  const kid = decoded.header.kid;
+  if (!kid) throw new Error('JWT missing kid in header');
+
+  const jwk = await getJwksKey(kid, issuerUrl);
+  const pem = jwkToPem(jwk);
+
+  const payload = jwt.verify(token, pem, {
+    algorithms: ['RS256'],
+    issuer: issuerUrl,
+    ...(clientId ? { audience: clientId } : {}),
+  }) as KeycloakTokenPayload;
+
+  return payload;
+}
+
+/**
+ * Extract a normalized user profile from Keycloak token claims.
+ */
+export function extractKeycloakProfile(payload: KeycloakTokenPayload): {
+  sub: string;
+  email: string;
+  name: string;
+  roles: string[];
+} {
+  return {
+    sub: payload.sub,
+    email: payload.email || payload.preferred_username || '',
+    name: payload.name || `${payload.given_name || ''} ${payload.family_name || ''}`.trim() || payload.preferred_username || 'Unknown',
+    roles: payload.realm_access?.roles || [],
+  };
 }
