@@ -280,6 +280,34 @@ export class DeployEngine {
         }
       }
 
+      // 15. Auto-configure Keycloak auth after Keycloak service deploy
+      if (definition.slug === 'keycloak') {
+        try {
+          const keycloakUrl = (outputs as any)?.keycloak_url?.value || (outputs as any)?.url?.value;
+          const realm = (config as any).keycloak_realm || 'homelab';
+          if (keycloakUrl) {
+            const issuerUrl = `${keycloakUrl}/realms/${realm}`;
+            const clientId = 'homelab-orchestrator';
+            const { ConfigService } = await import('./config.js');
+            const configService = new ConfigService();
+            await configService.setConfig('auth.keycloak', {
+              enabled: true,
+              issuerUrl,
+              clientId,
+              realm,
+            }, true);
+
+            const { invalidateAuthModeCache } = await import('../middleware/auth.js');
+            invalidateAuthModeCache();
+
+            await logger.info(`Keycloak auth configured: ${issuerUrl} (client: ${clientId})`);
+            await logger.info('NOTE: Create the realm, client, and migrate the admin user in Keycloak admin console.');
+          }
+        } catch (err: any) {
+          await logger.warn(`Keycloak auto-config failed (non-critical): ${err.message}`);
+        }
+      }
+
       await logger.info('Deployment complete');
       await logger.progress(100);
     } finally {

@@ -13,6 +13,135 @@ import { hasMfaEnabled } from '../services/mfa.js';
 
 export const authRouter: Router = Router();
 
+// Get current auth mode (public — needed by frontend to decide login flow)
+authRouter.get('/mode', async (_req, res) => {
+  try {
+    const { ConfigService } = await import('../services/config.js');
+    const configService = new ConfigService();
+    const keycloakConfig = await configService.getConfig('auth.keycloak');
+
+    if (keycloakConfig) {
+      const parsed = JSON.parse(keycloakConfig);
+      if (parsed.enabled && parsed.issuerUrl && parsed.clientId) {
+        return res.json({
+          mode: 'keycloak',
+          issuerUrl: parsed.issuerUrl,
+          clientId: parsed.clientId,
+          realm: parsed.realm || 'homelab',
+        });
+      }
+    }
+
+    res.json({ mode: 'bootstrap' });
+  } catch {
+    res.json({ mode: 'bootstrap' });
+  }
+});
+
+// Keycloak token exchange — frontend sends Keycloak access token, gets user info + org context
+authRouter.post('/keycloak/exchange', async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (!token) {
+      return res.status(400).json({ error: 'Keycloak token required' });
+    }
+
+    const { ConfigService } = await import('../services/config.js');
+    const configService = new ConfigService();
+    const keycloakConfig = await configService.getConfig('auth.keycloak');
+    if (!keycloakConfig) {
+      return res.status(400).json({ error: 'Keycloak not configured' });
+    }
+
+    const parsed = JSON.parse(keycloakConfig);
+    const { verifyKeycloakToken, extractKeycloakProfile } = await import('../utils/jwt.js');
+    const payload = await verifyKeycloakToken(token, parsed.issuerUrl, parsed.clientId);
+    const profile = extractKeycloakProfile(payload);
+
+    // Find or create user
+    let user = await prisma.user.findFirst({
+      where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
+      include: {
+        orgMemberships: {
+          include: { org: { select: { id: true, name: true, slug: true } } },
+        },
+      },
+    });
+
+    if (user && !user.oidcSubject) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { oidcSubject: profile.sub, name: profile.name },
+      });
+    }
+
+    if (!user) {
+      const newUser = await prisma.user.create({
+        data: {
+          email: profile.email,
+          name: profile.name,
+          oidcSubject: profile.sub,
+          isActive: true,
+          isPlatformAdmin: false,
+        },
+      });
+
+      const defaultOrg = await prisma.organization.findFirst({ where: { slug: 'default' } });
+      if (defaultOrg) {
+        await prisma.orgMember.create({
+          data: { orgId: defaultOrg.id, userId: newUser.id, role: 'MEMBER' },
+        }).catch(() => {});
+      }
+
+      user = await prisma.user.findUniqueOrThrow({
+        where: { id: newUser.id },
+        include: {
+          orgMemberships: {
+            include: { org: { select: { id: true, name: true, slug: true } } },
+          },
+        },
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(401).json({ error: 'Account is disabled' });
+    }
+
+    const defaultOrg = user.orgMemberships[0];
+
+    await audit({ ...getAuditContext(req), userId: user.id, orgId: defaultOrg?.org.id }, {
+      action: 'LOGIN',
+      resource: 'auth',
+      resourceId: user.id,
+      details: { provider: 'keycloak' },
+    });
+
+    res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        isPlatformAdmin: user.isPlatformAdmin,
+      },
+      orgs: user.orgMemberships.map((m) => ({
+        id: m.org.id,
+        name: m.org.name,
+        slug: m.org.slug,
+        role: m.role,
+      })),
+      currentOrg: defaultOrg ? {
+        id: defaultOrg.org.id,
+        name: defaultOrg.org.name,
+        slug: defaultOrg.org.slug,
+        role: defaultOrg.role,
+      } : null,
+    });
+  } catch (error) {
+    console.error('Keycloak exchange failed:', error);
+    res.status(401).json({ error: 'Invalid Keycloak token' });
+  }
+});
+
 const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).regex(

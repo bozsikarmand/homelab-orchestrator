@@ -20,6 +20,7 @@ import Billing from './pages/Billing';
 import Backups from './pages/Backups';
 import Monitoring from './pages/Monitoring';
 import SsoCallback from './pages/SsoCallback';
+import KeycloakCallback from './pages/KeycloakCallback';
 
 function useSetupCheck() {
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
@@ -108,6 +109,7 @@ export default function App() {
       <Route path="/login" element={<SetupGuard><Login /></SetupGuard>} />
       <Route path="/setup" element={<Setup />} />
       <Route path="/auth/sso/complete" element={<SsoCallback />} />
+      <Route path="/auth/callback" element={<KeycloakCallback />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />

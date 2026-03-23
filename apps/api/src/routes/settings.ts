@@ -144,3 +144,103 @@ settingsRouter.post('/secrets/auto-detect', requirePlatformAdmin, async (_req, r
     next(err);
   }
 });
+
+// --- Keycloak authentication backend ---
+
+// Get Keycloak config status
+settingsRouter.get('/auth', requirePlatformAdmin, async (_req, res, next) => {
+  try {
+    const configService = getConfigService();
+    const config = await configService.getConfig<{
+      enabled: boolean;
+      issuerUrl: string;
+      clientId: string;
+      realm: string;
+    }>('auth.keycloak');
+
+    if (!config) {
+      res.json({ configured: false, enabled: false, mode: 'bootstrap' });
+      return;
+    }
+
+    res.json({
+      configured: true,
+      enabled: config.enabled,
+      mode: config.enabled ? 'keycloak' : 'bootstrap',
+      issuerUrl: config.issuerUrl,
+      clientId: config.clientId,
+      realm: config.realm,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Configure Keycloak
+settingsRouter.put('/auth', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const body = z.object({
+      enabled: z.boolean(),
+      issuerUrl: z.string().url(),
+      clientId: z.string().min(1),
+      realm: z.string().min(1).default('homelab'),
+    }).parse(req.body);
+
+    // Test connection — fetch OIDC discovery
+    try {
+      const wellKnown = `${body.issuerUrl.replace(/\/$/, '')}/.well-known/openid-configuration`;
+      const discoveryRes = await fetch(wellKnown);
+      if (!discoveryRes.ok) {
+        res.status(400).json({
+          success: false,
+          error: `Cannot reach Keycloak OIDC discovery: ${discoveryRes.status}`,
+        });
+        return;
+      }
+    } catch (err: any) {
+      res.status(400).json({
+        success: false,
+        error: `Cannot connect to Keycloak: ${err.message}`,
+      });
+      return;
+    }
+
+    const configService = getConfigService();
+    await configService.setConfig('auth.keycloak', body, true);
+
+    // Invalidate auth mode cache
+    const { invalidateAuthModeCache } = await import('../middleware/auth.js');
+    invalidateAuthModeCache();
+
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'system_config',
+      details: { keys: ['auth.keycloak'], enabled: body.enabled },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Disable Keycloak (revert to bootstrap mode)
+settingsRouter.delete('/auth', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const configService = getConfigService();
+    await configService.deleteConfig('auth.keycloak');
+
+    const { invalidateAuthModeCache } = await import('../middleware/auth.js');
+    invalidateAuthModeCache();
+
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'system_config',
+      details: { keys: ['auth.keycloak'], enabled: false },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
