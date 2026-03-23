@@ -1,0 +1,58 @@
+name: Prometheus + Grafana
+slug: prometheus
+description: Monitoring stack — Prometheus metrics collection + Grafana dashboards + Alertmanager
+icon: activity
+category: monitoring
+tags: [monitoring, metrics, alerting, grafana, prometheus]
+
+variables:
+  - name: vm_ip
+    label: VM IP Address
+    type: string
+    required: true
+    placeholder: "192.168.100.150"
+  - name: vm_gateway
+    label: Gateway
+    type: string
+    required: true
+    default: "192.168.100.1"
+  - name: vm_id
+    label: VM ID
+    type: number
+    required: true
+    default: 150
+  - name: prometheus_retention
+    label: Data Retention
+    type: string
+    default: "30d"
+    description: How long to keep metrics data
+  - name: grafana_admin_password
+    label: Grafana Admin Password
+    type: password
+    generate: true
+    length: 24
+  - name: operator_ssh_public_key
+    label: SSH Public Key (for debug access)
+    type: textarea
+    required: false
+
+terraform:
+  source: file:///app/packages/services/prometheus/terraform
+  variableMapping:
+    vm_ip: vm_ip
+    vm_gateway: vm_gateway
+    vm_id: vm_id
+    prometheus_retention: prometheus_retention
+    grafana_admin_password: grafana_admin_password
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - vm_ip
+    - vm_id
+    - grafana_url
+    - prometheus_url
+  injectOrchestratorUrl: true
+
+postDeploy:
+  - command: "cat /opt/grafana/admin-credentials.json"
+    host: "{{outputs.vm_ip}}"
+    user: deploy
