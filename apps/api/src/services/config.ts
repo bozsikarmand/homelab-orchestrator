@@ -1,6 +1,14 @@
 import { prisma } from '../lib/prisma.js';
 import crypto from 'crypto';
 
+// =============================================================================
+// Encryption: OpenBao Transit (production) with local AES fallback (bootstrap)
+//
+// - Transit engine: OpenBao handles key management, rotation, audit
+// - Local AES: used during bootstrap before OpenBao is deployed
+// - Format prefixes: "transit:" (Transit) or "local:" / no prefix (local AES)
+// =============================================================================
+
 const envKey = process.env.CONFIG_ENCRYPTION_KEY;
 
 if (!envKey) {
@@ -11,8 +19,45 @@ if (!envKey) {
 }
 
 const ENCRYPTION_KEY = envKey;
+const TRANSIT_KEY_NAME = 'config-encryption';
 
-export function encrypt(text: string): string {
+// --- Transit engine helpers ---
+
+async function getTransitClient(): Promise<{ encrypt: (plaintext: string) => Promise<string>; decrypt: (ciphertext: string) => Promise<string> } | null> {
+  try {
+    const { getOpenBaoClient } = await import('./openbao.js');
+    const bao = await getOpenBaoClient();
+    if (!bao) return null;
+
+    // Check if transit engine is mounted (cached check)
+    const health = await bao.healthCheck();
+    if (!health.healthy) return null;
+
+    return {
+      encrypt: async (plaintext: string): Promise<string> => {
+        const b64 = Buffer.from(plaintext, 'utf8').toString('base64');
+        const result = await bao.request<{ data: { ciphertext: string } }>(
+          `transit/encrypt/${TRANSIT_KEY_NAME}`,
+          { method: 'POST', body: { plaintext: b64 } },
+        );
+        return result.data.ciphertext;
+      },
+      decrypt: async (ciphertext: string): Promise<string> => {
+        const result = await bao.request<{ data: { plaintext: string } }>(
+          `transit/decrypt/${TRANSIT_KEY_NAME}`,
+          { method: 'POST', body: { ciphertext } },
+        );
+        return Buffer.from(result.data.plaintext, 'base64').toString('utf8');
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+// --- Local AES-256-GCM (bootstrap fallback) ---
+
+function localEncrypt(text: string): string {
   const salt = crypto.randomBytes(16);
   const key = crypto.scryptSync(ENCRYPTION_KEY, salt, 32);
   const iv = crypto.randomBytes(16);
@@ -22,12 +67,13 @@ export function encrypt(text: string): string {
   encrypted += cipher.final('hex');
   const authTag = cipher.getAuthTag();
 
-  // Format: salt:iv:authTag:encrypted (4 parts = new format)
-  return `${salt.toString('hex')}:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
+  return `local:${salt.toString('hex')}:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
 }
 
-export function decrypt(encryptedText: string): string {
-  const parts = encryptedText.split(':');
+function localDecrypt(encryptedText: string): string {
+  // Strip prefix if present
+  const raw = encryptedText.startsWith('local:') ? encryptedText.slice(6) : encryptedText;
+  const parts = raw.split(':');
 
   let salt: Buffer;
   let ivHex: string;
@@ -35,7 +81,6 @@ export function decrypt(encryptedText: string): string {
   let encrypted: string;
 
   if (parts.length === 4) {
-    // New format: salt:iv:authTag:encrypted
     [, ivHex, authTagHex, encrypted] = parts;
     salt = Buffer.from(parts[0], 'hex');
   } else {
@@ -54,6 +99,44 @@ export function decrypt(encryptedText: string): string {
   let decrypted = decipher.update(encrypted, 'hex', 'utf8');
   decrypted += decipher.final('utf8');
   return decrypted;
+}
+
+// --- Public API: auto-selects Transit or local ---
+
+export async function encryptAsync(text: string): Promise<string> {
+  const transit = await getTransitClient();
+  if (transit) {
+    try {
+      const ciphertext = await transit.encrypt(text);
+      return `transit:${ciphertext}`;
+    } catch {
+      // Transit unavailable — fall through to local
+    }
+  }
+  return localEncrypt(text);
+}
+
+export async function decryptAsync(encryptedText: string): Promise<string> {
+  if (encryptedText.startsWith('transit:')) {
+    const transit = await getTransitClient();
+    if (transit) {
+      return transit.decrypt(encryptedText.slice(8));
+    }
+    throw new Error('Transit-encrypted value but OpenBao Transit is unavailable');
+  }
+  return localDecrypt(encryptedText);
+}
+
+// Sync versions for backward compatibility (local-only, used in bootstrap)
+export function encrypt(text: string): string {
+  return localEncrypt(text);
+}
+
+export function decrypt(encryptedText: string): string {
+  if (encryptedText.startsWith('transit:')) {
+    throw new Error('Cannot decrypt Transit-encrypted value synchronously — use decryptAsync()');
+  }
+  return localDecrypt(encryptedText);
 }
 
 export interface SetupStatus {
@@ -75,7 +158,7 @@ export class ConfigService {
     let value = config.value;
     if (config.encrypted) {
       try {
-        value = decrypt(value);
+        value = await decryptAsync(value);
       } catch (error) {
         console.error(`Failed to decrypt config key: ${key}`, error);
         return null;
@@ -92,7 +175,7 @@ export class ConfigService {
   async setConfig(key: string, value: any, encrypted = false): Promise<void> {
     let stringValue = typeof value === 'string' ? value : JSON.stringify(value);
     if (encrypted) {
-      stringValue = encrypt(stringValue);
+      stringValue = await encryptAsync(stringValue);
     }
 
     await prisma.systemConfig.upsert({
