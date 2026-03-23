@@ -1,0 +1,98 @@
+import { Router, Request, Response } from 'express';
+import { prisma } from '../lib/prisma.js';
+
+export const metricsRouter: Router = Router();
+
+/**
+ * Prometheus-compatible /metrics endpoint.
+ *
+ * Exposes:
+ * - homelab_services_total{status} — count of services by status
+ * - homelab_servers_total — count of registered servers
+ * - homelab_jobs_total{status} — count of jobs by status
+ * - homelab_jobs_active — currently running jobs
+ * - homelab_backups_total{type,status} — backups by type and status
+ * - homelab_backup_last_success_timestamp — unix timestamp of last successful backup
+ * - homelab_api_uptime_seconds — API uptime
+ * - homelab_api_info{version,node_version} — build info gauge
+ */
+
+const startTime = Date.now();
+
+metricsRouter.get('/', async (_req: Request, res: Response) => {
+  try {
+    const lines: string[] = [];
+
+    // --- Services ---
+    const services = await prisma.service.groupBy({
+      by: ['status'],
+      _count: true,
+    });
+    lines.push('# HELP homelab_services_total Number of services by status');
+    lines.push('# TYPE homelab_services_total gauge');
+    for (const s of services) {
+      lines.push(`homelab_services_total{status="${s.status}"} ${s._count}`);
+    }
+
+    // --- Servers ---
+    const serverCount = await prisma.server.count();
+    lines.push('# HELP homelab_servers_total Number of registered servers');
+    lines.push('# TYPE homelab_servers_total gauge');
+    lines.push(`homelab_servers_total ${serverCount}`);
+
+    // --- Jobs ---
+    const jobs = await prisma.job.groupBy({
+      by: ['status'],
+      _count: true,
+    });
+    lines.push('# HELP homelab_jobs_total Number of jobs by status');
+    lines.push('# TYPE homelab_jobs_total gauge');
+    for (const j of jobs) {
+      lines.push(`homelab_jobs_total{status="${j.status}"} ${j._count}`);
+    }
+
+    const activeJobs = await prisma.job.count({
+      where: { status: 'RUNNING' },
+    });
+    lines.push('# HELP homelab_jobs_active Currently running jobs');
+    lines.push('# TYPE homelab_jobs_active gauge');
+    lines.push(`homelab_jobs_active ${activeJobs}`);
+
+    // --- Backups ---
+    const backups = await prisma.backup.groupBy({
+      by: ['type', 'status'],
+      _count: true,
+    }).catch(() => []);
+    if (backups.length > 0) {
+      lines.push('# HELP homelab_backups_total Number of backups by type and status');
+      lines.push('# TYPE homelab_backups_total gauge');
+      for (const b of backups) {
+        lines.push(`homelab_backups_total{type="${b.type}",status="${b.status}"} ${b._count}`);
+      }
+
+      const lastBackup = await prisma.backup.findFirst({
+        where: { status: 'COMPLETED' },
+        orderBy: { completedAt: 'desc' },
+        select: { completedAt: true },
+      }).catch(() => null);
+      lines.push('# HELP homelab_backup_last_success_timestamp Unix timestamp of last successful backup');
+      lines.push('# TYPE homelab_backup_last_success_timestamp gauge');
+      lines.push(`homelab_backup_last_success_timestamp ${lastBackup?.completedAt ? Math.floor(lastBackup.completedAt.getTime() / 1000) : 0}`);
+    }
+
+    // --- API info ---
+    const uptimeSeconds = Math.floor((Date.now() - startTime) / 1000);
+    lines.push('# HELP homelab_api_uptime_seconds API uptime in seconds');
+    lines.push('# TYPE homelab_api_uptime_seconds counter');
+    lines.push(`homelab_api_uptime_seconds ${uptimeSeconds}`);
+
+    lines.push('# HELP homelab_api_info API build information');
+    lines.push('# TYPE homelab_api_info gauge');
+    lines.push(`homelab_api_info{version="1.0.0",node_version="${process.version}"} 1`);
+
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.send(lines.join('\n') + '\n');
+  } catch (err) {
+    res.status(500).send('# Error generating metrics\n');
+  }
+});
