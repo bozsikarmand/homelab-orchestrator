@@ -192,68 +192,60 @@ export class DeployEngine {
         }
       }
 
-      // 10. Store secrets in OpenBao (if available)
-      let secretsBackend: 'openbao' | 'local' = 'local';
-      try {
-        const bao = await getOpenBaoClient();
-        if (bao) {
-          const health = await bao.healthCheck();
-          if (health.healthy) {
-            // Collect all password-type variables from effective config
-            const effectiveConfig = { ...config };
-            for (const variable of definition.variables ?? []) {
-              if (variable.generate && !effectiveConfig[variable.name]) {
-                // Re-derive from tfvars — passwords were generated in buildTfVars
-                const tfVarName = definition.terraform?.variableMapping?.[variable.name] ?? variable.name;
-                if (tfvars[tfVarName] !== undefined) {
-                  effectiveConfig[variable.name] = tfvars[tfVarName];
-                }
-              }
-            }
-            const secrets = extractSecrets(definition, effectiveConfig);
+      // 10. Store secrets in OpenBao (REQUIRED — no local fallback)
+      const secretsBackend: 'openbao' | 'local' = 'openbao';
+      const isOpenBaoService = definition.slug === 'openbao';
 
-            // Also include postDeploy-collected credentials
-            if (encryptedCredentials) {
-              const postDeployCreds = JSON.parse(
-                (await import('./config.js')).decrypt(encryptedCredentials),
-              );
-              for (const [k, v] of Object.entries(postDeployCreds)) {
-                secrets[`_postdeploy_${k}`] = typeof v === 'string' ? v : JSON.stringify(v);
-              }
-            }
-
-            if (Object.keys(secrets).length > 0) {
-              await bao.writeServiceSecrets(service.catalogSlug, service.id, secrets);
-              secretsBackend = 'openbao';
-              await logger.info(`Stored ${Object.keys(secrets).length} secret(s) in OpenBao`);
-            }
+      // Collect all password-type variables from effective config
+      const effectiveConfig = { ...config };
+      for (const variable of definition.variables ?? []) {
+        if (variable.generate && !effectiveConfig[variable.name]) {
+          const tfVarName = definition.terraform?.variableMapping?.[variable.name] ?? variable.name;
+          if (tfvars[tfVarName] !== undefined) {
+            effectiveConfig[variable.name] = tfvars[tfVarName];
           }
         }
-      } catch (err: any) {
-        await logger.info(`OpenBao not available, using local encrypted storage: ${err.message}`);
-        // Fallback: encrypt secrets locally and store in DB
-        const effectiveConfig = { ...config };
-        for (const variable of definition.variables ?? []) {
-          if (variable.generate && !effectiveConfig[variable.name]) {
-            const tfVarName = definition.terraform?.variableMapping?.[variable.name] ?? variable.name;
-            if (tfvars[tfVarName] !== undefined) {
-              effectiveConfig[variable.name] = tfvars[tfVarName];
-            }
-          }
+      }
+      const secrets = extractSecrets(definition, effectiveConfig);
+
+      // Also include postDeploy-collected credentials
+      if (encryptedCredentials) {
+        const postDeployCreds = JSON.parse(
+          (await import('./config.js')).decrypt(encryptedCredentials),
+        );
+        for (const [k, v] of Object.entries(postDeployCreds)) {
+          secrets[`_postdeploy_${k}`] = typeof v === 'string' ? v : JSON.stringify(v);
         }
-        const localSecrets = extractSecrets(definition, effectiveConfig);
-        if (Object.keys(localSecrets).length > 0) {
+        // Clear the temporary encrypted credentials — secrets go to OpenBao only
+        encryptedCredentials = null;
+      }
+
+      if (Object.keys(secrets).length > 0) {
+        if (isOpenBaoService) {
+          // OpenBao stores its own credentials locally (bootstrap — it can't write to itself)
           const { encrypt } = await import('./config.js');
-          encryptedCredentials = encrypt(JSON.stringify(localSecrets));
-          await logger.info(`Stored ${Object.keys(localSecrets).length} secret(s) in local encrypted storage`);
+          encryptedCredentials = encrypt(JSON.stringify(secrets));
+          await logger.info(`Stored ${Object.keys(secrets).length} OpenBao bootstrap secret(s) locally`);
+        } else {
+          // All other services MUST store in OpenBao
+          const bao = await getOpenBaoClient();
+          if (!bao) {
+            throw new Error('OpenBao is not configured. Deploy an OpenBao instance first and configure it in Settings → Secrets Backend.');
+          }
+          const health = await bao.healthCheck();
+          if (!health.healthy) {
+            throw new Error(`OpenBao is not healthy (${health.error}). Ensure OpenBao is running and unsealed before deploying services.`);
+          }
+          await bao.writeServiceSecrets(service.catalogSlug, service.id, secrets);
+          await logger.info(`Stored ${Object.keys(secrets).length} secret(s) in OpenBao`);
         }
       }
 
       // 11. Register database with OpenBao Database Engine (if applicable)
       await this.registerWithDatabaseEngine(service, definition, tfvars, outputs, logger);
 
-      // 12. Install OpenBao Agent on VMs (if OpenBao available)
-      if (secretsBackend === 'openbao') {
+      // 12. Install OpenBao Agent on VMs (if OpenBao available and not self)
+      if (secretsBackend === 'openbao' && !isOpenBaoService) {
         await this.installOpenBaoAgent(service, definition, outputs, ephemeralKeys, provider, logger);
       }
 
@@ -266,10 +258,27 @@ export class DeployEngine {
           vmId,
           outputs: outputs as any,
           credentials: encryptedCredentials,
-          secretsBackend,
+          secretsBackend: isOpenBaoService ? 'local' : secretsBackend,
           tfStatePath: workspacePath,
         },
       });
+
+      // 14. Auto-refresh OpenBao config after OpenBao (re)deploy
+      if (isOpenBaoService && encryptedCredentials) {
+        try {
+          const { decrypt, ConfigService } = await import('./config.js');
+          const creds = JSON.parse(decrypt(encryptedCredentials));
+          const rootToken = creds._postdeploy_root_token || creds.root_token;
+          if (rootToken) {
+            // Invalidate cached config so auto-detect picks up the new token
+            const configService = new ConfigService();
+            await configService.deleteConfig('secrets.openbao');
+            await logger.info('Cleared OpenBao config cache — auto-detect will use new root token');
+          }
+        } catch (err: any) {
+          await logger.warn(`Failed to refresh OpenBao config: ${err.message}`);
+        }
+      }
 
       await logger.info('Deployment complete');
       await logger.progress(100);
@@ -533,11 +542,14 @@ export class DeployEngine {
     const creds = provider.credentials as Record<string, unknown>;
     if (!creds.sshPrivateKey) return;
 
-    // Write SSH private key to file (Terraform reads via file() function)
-    // OpenSSH requires a trailing newline after -----END ... PRIVATE KEY-----
-    const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
-    const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
-    await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
+    // Write SSH private key to file as fallback (only needed if /run/secrets/ssh_key is unavailable)
+    // The mounted secret is preferred everywhere; this is only for non-containerized environments
+    const mountedKeyExists = await fs.access('/run/secrets/ssh_key').then(() => true).catch(() => false);
+    if (!mountedKeyExists) {
+      const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
+      const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
+      await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
+    }
 
     const nodeName = String(creds.node || 'pve');
     const endpoint = String(creds.endpoint || '');

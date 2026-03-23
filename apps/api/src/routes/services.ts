@@ -166,37 +166,36 @@ servicesRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req
     }
 
     let credentials: Record<string, any> | null = null;
+    const isOpenBaoService = service.catalogSlug === 'openbao';
 
-    if (service.secretsBackend === 'openbao') {
-      // Read from OpenBao
-      const bao = await getOpenBaoClient();
-      if (bao) {
-        const secrets = await bao.readServiceSecrets(service.catalogSlug, serviceId);
-        if (secrets) {
-          // Separate postDeploy credentials (prefixed with _postdeploy_) from config passwords
-          const configSecrets: Record<string, string> = {};
-          const postDeploySecrets: Record<string, any> = {};
-          for (const [k, v] of Object.entries(secrets)) {
-            if (k.startsWith('_postdeploy_')) {
-              const key = k.replace('_postdeploy_', '');
-              try { postDeploySecrets[key] = JSON.parse(v); } catch { postDeploySecrets[key] = v; }
-            } else {
-              configSecrets[k] = v;
-            }
-          }
-          credentials = { ...postDeploySecrets, _passwords: configSecrets };
-        }
-      }
-      // Fallback to local if OpenBao is unreachable
-      if (!credentials && service.credentials) {
-        credentials = JSON.parse(decrypt(service.credentials));
-      }
-    } else if (service.credentials) {
+    if (isOpenBaoService && service.credentials) {
+      // OpenBao bootstrap: its own credentials are stored locally (it can't read from itself)
       credentials = JSON.parse(decrypt(service.credentials));
+    } else {
+      // All other services: read exclusively from OpenBao
+      const bao = await getOpenBaoClient();
+      if (!bao) {
+        res.json({ credentials: null, backend: 'openbao', error: 'OpenBao not configured' });
+        return;
+      }
+      const secrets = await bao.readServiceSecrets(service.catalogSlug, serviceId);
+      if (secrets) {
+        const configSecrets: Record<string, string> = {};
+        const postDeploySecrets: Record<string, any> = {};
+        for (const [k, v] of Object.entries(secrets)) {
+          if (k.startsWith('_postdeploy_')) {
+            const key = k.replace('_postdeploy_', '');
+            try { postDeploySecrets[key] = JSON.parse(v); } catch { postDeploySecrets[key] = v; }
+          } else {
+            configSecrets[k] = v;
+          }
+        }
+        credentials = { ...postDeploySecrets, _passwords: configSecrets };
+      }
     }
 
     if (!credentials) {
-      res.json({ credentials: null });
+      res.json({ credentials: null, backend: isOpenBaoService ? 'local' : 'openbao' });
       return;
     }
 
