@@ -94,6 +94,24 @@ variables:
     label: "Java Options"
     description: "JVM options for Keycloak"
 
+  - name: realm
+    type: string
+    default: "homelab"
+    label: "Realm Name"
+    description: "Keycloak realm for orchestrator authentication"
+
+  - name: orchestrator_client_id
+    type: string
+    default: "homelab-orchestrator"
+    label: "Orchestrator Client ID"
+    description: "OIDC client ID for the orchestrator"
+
+  - name: operator_ssh_public_key
+    type: textarea
+    required: false
+    label: "SSH Public Key"
+    description: "Operator SSH public key for debug access"
+
 terraform:
   module: "./terraform"
   variableMapping:
@@ -104,6 +122,10 @@ terraform:
     db_password: keycloak_db_password
     enable_metrics: keycloak_enable_metrics
     java_opts: keycloak_java_opts
+    realm: keycloak_realm
+    orchestrator_client_id: keycloak_orchestrator_client_id
+    operator_ssh_public_key: operator_ssh_public_key
+  injectOrchestratorUrl: true
   outputs:
     - name: vm_ip
       label: "VM IP Address"
@@ -111,6 +133,8 @@ terraform:
       label: "Admin Console URL"
     - name: realm_url
       label: "Default Realm URL"
+    - name: keycloak_url
+      label: "Keycloak Base URL"
 
 healthCheck:
   type: http
