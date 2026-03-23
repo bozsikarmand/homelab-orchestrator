@@ -284,24 +284,25 @@ export class DeployEngine {
       if (definition.slug === 'keycloak') {
         try {
           const keycloakUrl = (outputs as any)?.keycloak_url?.value || (outputs as any)?.url?.value;
-          const realm = (config as any).keycloak_realm || 'homelab';
+          const realm = (config as any).realm || (config as any).keycloak_realm || 'homelab';
+          const clientId = (config as any).orchestrator_client_id || 'homelab-orchestrator';
           if (keycloakUrl) {
             const issuerUrl = `${keycloakUrl}/realms/${realm}`;
-            const clientId = 'homelab-orchestrator';
             const { ConfigService } = await import('./config.js');
             const configService = new ConfigService();
+
+            // Don't enable yet — wait for the OIDC discovery to be accessible
+            // The Traefik route may not be ready yet
             await configService.setConfig('auth.keycloak', {
-              enabled: true,
+              enabled: false,  // Admin must verify and enable manually
               issuerUrl,
               clientId,
               realm,
             }, true);
 
-            const { invalidateAuthModeCache } = await import('../middleware/auth.js');
-            invalidateAuthModeCache();
-
-            await logger.info(`Keycloak auth configured: ${issuerUrl} (client: ${clientId})`);
-            await logger.info('NOTE: Create the realm, client, and migrate the admin user in Keycloak admin console.');
+            await logger.info(`Keycloak auth pre-configured: ${issuerUrl} (client: ${clientId})`);
+            await logger.info('The realm, client, and admin user were auto-configured by the provisioner.');
+            await logger.info('Enable Keycloak auth in Settings → Authentication when ready.');
           }
         } catch (err: any) {
           await logger.warn(`Keycloak auto-config failed (non-critical): ${err.message}`);
