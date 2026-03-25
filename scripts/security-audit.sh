@@ -1,5 +1,5 @@
 #!/bin/bash
-set -euo pipefail
+set -uo pipefail
 
 echo "============================================"
 echo "  Homelab Orchestrator Security Audit"
