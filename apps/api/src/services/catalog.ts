@@ -8,7 +8,7 @@ const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../pa
 
 export interface ServiceVariable {
   name: string;
-  type: 'string' | 'number' | 'boolean' | 'password' | 'select';
+  type: 'string' | 'number' | 'boolean' | 'password' | 'select' | 'textarea';
   default?: any;
   required?: boolean;
   label: string;
@@ -16,6 +16,7 @@ export interface ServiceVariable {
   options?: { value: string; label: string }[];
   generate?: boolean;
   generateLength?: number;
+  showWhen?: { field: string; value: string };
 }
 
 export interface ServicePort {
