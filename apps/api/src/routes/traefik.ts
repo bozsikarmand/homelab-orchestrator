@@ -126,6 +126,26 @@ traefikRouter.get('/config', async (req, res, next) => {
           entryPoints: ['websecure'],
           tls: {},
         };
+      } else if (service.catalogSlug === 'prometheus') {
+        // Prometheus stack: prometheus.domain → :9090, grafana.domain → :3000
+        const ip = service.ipAddress;
+        if (ip) {
+          routers[routerName] = {
+            rule: `Host(\`${host}\`)`,
+            service: routerName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+          traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:9090` }] } };
+
+          routers[`svc-grafana`] = {
+            rule: `Host(\`grafana.${TRAEFIK_DOMAIN}\`)`,
+            service: `svc-grafana`,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+          traefikServices[`svc-grafana`] = { loadBalancer: { servers: [{ url: `http://${ip}:3000` }] } };
+        }
       } else {
         routers[routerName] = {
           rule: `Host(\`${host}\`)`,

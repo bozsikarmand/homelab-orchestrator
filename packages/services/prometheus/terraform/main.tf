@@ -32,7 +32,18 @@ variable "orchestrator_api_url" {
   default = ""
 }
 
+variable "domain" {
+  type    = string
+  default = "armands.dev"
+}
+
 # --- VM ---
+
+locals {
+  # Extract host:port from orchestrator URL for Prometheus scrape target
+  orchestrator_url_host = var.orchestrator_api_url != "" ? replace(replace(var.orchestrator_api_url, "http://", ""), "/api", "") : ""
+  domain = var.domain
+}
 
 module "monitoring_vm" {
   source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
@@ -46,6 +57,10 @@ module "monitoring_vm" {
   disk_size    = 60
   cloud_init   = templatefile("${path.module}/cloud-init.yaml", {
     operator_ssh_public_key = var.operator_ssh_public_key
+    orchestrator_api_url_host = local.orchestrator_url_host
+    prometheus_retention = var.prometheus_retention
+    grafana_admin_password = var.grafana_admin_password
+    domain = local.domain
   })
 }
 
