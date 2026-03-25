@@ -54,7 +54,7 @@ mfaRouter.post('/totp/verify', authenticate, async (req, res) => {
     res.json({ verified: true });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('TOTP verification failed:', error);
     res.status(500).json({ error: 'TOTP verification failed' });
@@ -78,7 +78,7 @@ mfaRouter.post('/totp/validate', authenticate, async (req, res) => {
     res.json({ valid: true });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('TOTP validation failed:', error);
     res.status(500).json({ error: 'TOTP validation failed' });

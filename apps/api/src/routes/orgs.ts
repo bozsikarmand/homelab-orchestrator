@@ -96,7 +96,7 @@ orgsRouter.post('/', authenticate, async (req, res) => {
     res.status(201).json(org);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Failed to create org:', error);
     res.status(500).json({ error: 'Failed to create organization' });
@@ -128,7 +128,7 @@ orgsRouter.patch('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) 
     res.json(org);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Failed to update org:', error);
     res.status(500).json({ error: 'Failed to update organization' });
@@ -195,7 +195,7 @@ orgsRouter.post('/:orgId/members', authenticate, requireOrg('ADMIN'), async (req
     res.status(201).json(member);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Failed to add member:', error);
     res.status(500).json({ error: 'Failed to add member' });

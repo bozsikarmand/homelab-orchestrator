@@ -1,14 +1,14 @@
-import type { ProviderType } from '@prisma/client';
 import type { InfraProvider, ProviderCredentials, ProviderFactory } from './types.js';
 import { ProxmoxProvider } from './proxmox.js';
 import { HetznerProvider } from './hetzner.js';
 import { DigitalOceanProvider } from './digitalocean.js';
-import { AWSProvider } from './aws.js';
 import { BareMetalProvider } from './bare-metal.js';
 
 // =============================================================================
 // Provider Registry — factory for creating provider instances
 // =============================================================================
+
+type ProviderType = string;
 
 const factories = new Map<ProviderType, ProviderFactory>();
 
@@ -16,7 +16,6 @@ const factories = new Map<ProviderType, ProviderFactory>();
 factories.set('PROXMOX', (creds) => new ProxmoxProvider(creds));
 factories.set('HETZNER', (creds) => new HetznerProvider(creds));
 factories.set('DIGITALOCEAN', (creds) => new DigitalOceanProvider(creds));
-factories.set('AWS', (creds) => new AWSProvider(creds));
 factories.set('BARE_METAL', (creds) => new BareMetalProvider(creds));
 
 /**

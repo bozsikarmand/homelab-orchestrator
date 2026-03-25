@@ -18,7 +18,7 @@ const deployServiceSchema = z.object({
   serverId: z.string(),
   catalogSlug: z.string().min(1),
   name: z.string().min(1).max(100),
-  config: z.record(z.any()).default({}),
+  config: z.record(z.string(), z.any()).default({}),
 });
 
 // List services for org
@@ -110,7 +110,7 @@ servicesRouter.post('/', async (req, res, next) => {
         serverId: data.serverId,
         catalogSlug: data.catalogSlug,
         name: data.name,
-        config: data.config,
+        config: data.config as any,
         status: 'PENDING',
       },
     });
@@ -122,7 +122,7 @@ servicesRouter.post('/', async (req, res, next) => {
         serviceId: service.id,
         serverId: data.serverId,
         triggeredById: req.user!.userId,
-        payload: { config: data.config },
+        payload: { config: data.config } as any,
       },
     });
 
