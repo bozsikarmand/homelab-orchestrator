@@ -1,0 +1,196 @@
+#cloud-config
+users:
+  - name: deploy
+    groups: [wheel]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - "${operator_ssh_public_key}"
+
+packages:
+  - podman
+  - firewalld
+  - jq
+  - curl
+
+runcmd:
+  # Enable and start firewall
+  - systemctl enable --now firewalld
+  - firewall-cmd --permanent --add-port=9090/tcp   # Prometheus
+  - firewall-cmd --permanent --add-port=3000/tcp   # Grafana
+  - firewall-cmd --permanent --add-port=9093/tcp   # Alertmanager
+  - firewall-cmd --reload
+
+  # Create directories
+  - mkdir -p /opt/prometheus/config /opt/prometheus/data
+  - mkdir -p /opt/grafana/config/provisioning/datasources /opt/grafana/config/provisioning/dashboards /opt/grafana/data
+  - mkdir -p /opt/alertmanager/config /opt/alertmanager/data
+
+  # Prometheus config
+  - |
+    cat > /opt/prometheus/config/prometheus.yml << 'PROMEOF'
+    global:
+      scrape_interval: 30s
+      evaluation_interval: 30s
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ['localhost:9093']
+
+    scrape_configs:
+      - job_name: 'prometheus'
+        static_configs:
+          - targets: ['localhost:9090']
+
+      - job_name: 'orchestrator'
+        metrics_path: '/api/metrics'
+        scrape_interval: 30s
+        static_configs:
+          - targets: ['${orchestrator_api_url_host}']
+
+      - job_name: 'node'
+        static_configs:
+          - targets: ['localhost:9100']
+    PROMEOF
+
+  # Alertmanager config
+  - |
+    cat > /opt/alertmanager/config/alertmanager.yml << 'AMEOF'
+    global:
+      resolve_timeout: 5m
+
+    route:
+      receiver: 'default'
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+
+    receivers:
+      - name: 'default'
+    AMEOF
+
+  # Grafana datasource provisioning
+  - |
+    cat > /opt/grafana/config/provisioning/datasources/prometheus.yml << 'DSEOF'
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://localhost:9090
+        isDefault: true
+        editable: false
+    DSEOF
+
+  # Grafana dashboard provisioning
+  - |
+    cat > /opt/grafana/config/provisioning/dashboards/default.yml << 'DBEOF'
+    apiVersion: 1
+    providers:
+      - name: 'default'
+        orgId: 1
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards
+          foldersFromFilesStructure: true
+    DBEOF
+
+  # Set permissions
+  - chown -R 65534:65534 /opt/prometheus/data  # nobody:nobody for prometheus
+  - chown -R 472:472 /opt/grafana/data          # grafana user
+
+  # Create systemd services
+  - |
+    cat > /etc/systemd/system/prometheus.service << 'SVCEOF'
+    [Unit]
+    Description=Prometheus Monitoring
+    After=network-online.target
+    Wants=network-online.target
+
+    [Service]
+    Type=simple
+    ExecStartPre=-/usr/bin/podman rm -f prometheus
+    ExecStart=/usr/bin/podman run --name prometheus --rm \
+      --network=host \
+      -v /opt/prometheus/config:/etc/prometheus:z \
+      -v /opt/prometheus/data:/prometheus:z \
+      docker.io/prom/prometheus:latest \
+      --config.file=/etc/prometheus/prometheus.yml \
+      --storage.tsdb.path=/prometheus \
+      --storage.tsdb.retention.time=${prometheus_retention} \
+      --web.enable-lifecycle
+    ExecStop=/usr/bin/podman stop prometheus
+    Restart=always
+    RestartSec=10
+
+    [Install]
+    WantedBy=multi-user.target
+    SVCEOF
+
+  - |
+    cat > /etc/systemd/system/grafana.service << 'SVCEOF'
+    [Unit]
+    Description=Grafana Dashboard
+    After=network-online.target prometheus.service
+    Wants=network-online.target
+
+    [Service]
+    Type=simple
+    ExecStartPre=-/usr/bin/podman rm -f grafana
+    ExecStart=/usr/bin/podman run --name grafana --rm \
+      --network=host \
+      -v /opt/grafana/config/provisioning:/etc/grafana/provisioning:z \
+      -v /opt/grafana/data:/var/lib/grafana:z \
+      -e GF_SECURITY_ADMIN_PASSWORD=${grafana_admin_password} \
+      -e GF_USERS_ALLOW_SIGN_UP=false \
+      -e GF_SERVER_ROOT_URL=https://grafana.${domain} \
+      docker.io/grafana/grafana:latest
+    ExecStop=/usr/bin/podman stop grafana
+    Restart=always
+    RestartSec=10
+
+    [Install]
+    WantedBy=multi-user.target
+    SVCEOF
+
+  - |
+    cat > /etc/systemd/system/alertmanager.service << 'SVCEOF'
+    [Unit]
+    Description=Prometheus Alertmanager
+    After=network-online.target
+    Wants=network-online.target
+
+    [Service]
+    Type=simple
+    ExecStartPre=-/usr/bin/podman rm -f alertmanager
+    ExecStart=/usr/bin/podman run --name alertmanager --rm \
+      --network=host \
+      -v /opt/alertmanager/config:/etc/alertmanager:z \
+      -v /opt/alertmanager/data:/alertmanager:z \
+      docker.io/prom/alertmanager:latest \
+      --config.file=/etc/alertmanager/alertmanager.yml \
+      --storage.path=/alertmanager
+    ExecStop=/usr/bin/podman stop alertmanager
+    Restart=always
+    RestartSec=10
+
+    [Install]
+    WantedBy=multi-user.target
+    SVCEOF
+
+  # Save Grafana credentials
+  - |
+    mkdir -p /opt/grafana
+    cat > /opt/grafana/admin-credentials.json << 'CREDEOF'
+    {"username": "admin", "password": "${grafana_admin_password}"}
+    CREDEOF
+    chmod 600 /opt/grafana/admin-credentials.json
+
+  # Start services
+  - systemctl daemon-reload
+  - systemctl enable --now prometheus
+  - systemctl enable --now grafana
+  - systemctl enable --now alertmanager
