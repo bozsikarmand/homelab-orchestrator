@@ -1,0 +1,183 @@
+stages:
+  - validate
+  - test
+  - build
+  - container
+  - security
+
+variables:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "9"
+
+# Cache pnpm store across jobs
+.pnpm-cache: &pnpm-cache
+  cache:
+    key:
+      files:
+        - pnpm-lock.yaml
+    paths:
+      - .pnpm-store/
+    policy: pull-push
+
+.node-setup: &node-setup
+  image: node:${NODE_VERSION}-alpine
+  before_script:
+    - corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install --frozen-lockfile
+    - pnpm --filter @homelab/api exec prisma generate
+
+# ---------------------------------------------------------------------------
+# Stage: validate
+# ---------------------------------------------------------------------------
+typecheck:
+  stage: validate
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm --filter @homelab/shared build
+    - pnpm --filter @homelab/api exec tsc --noEmit
+    - pnpm --filter @homelab/web exec tsc -b --noEmit
+
+# ---------------------------------------------------------------------------
+# Stage: test
+# ---------------------------------------------------------------------------
+unit-tests:
+  stage: test
+  <<: *node-setup
+  <<: *pnpm-cache
+  variables:
+    JWT_SECRET: "ci-test-secret-at-least-32-characters-long"
+    CONFIG_ENCRYPTION_KEY: "ci-test-encryption-key-at-least-32-chars"
+  script:
+    - pnpm --filter @homelab/api test -- --run
+  coverage: '/All files\s*\|\s*(\d+\.?\d*)\s*\|/'
+  artifacts:
+    when: always
+    reports:
+      junit: apps/api/test-results.xml
+
+# ---------------------------------------------------------------------------
+# Stage: build
+# ---------------------------------------------------------------------------
+build-api:
+  stage: build
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm --filter @homelab/shared build
+    - pnpm --filter @homelab/api build
+  artifacts:
+    paths:
+      - apps/api/dist/
+      - packages/shared/dist/
+    expire_in: 1 hour
+
+build-web:
+  stage: build
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm --filter @homelab/shared build
+    - pnpm --filter @homelab/web build
+  artifacts:
+    paths:
+      - apps/web/dist/
+    expire_in: 1 hour
+
+# ---------------------------------------------------------------------------
+# Stage: container
+# ---------------------------------------------------------------------------
+container-api:
+  stage: container
+  image: docker:27
+  services:
+    - docker:27-dind
+  needs: [build-api]
+  only:
+    - main
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
+    - docker push $CI_REGISTRY_IMAGE/api:latest
+    - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+
+container-web:
+  stage: container
+  image: docker:27
+  services:
+    - docker:27-dind
+  needs: [build-web]
+  only:
+    - main
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $CI_REGISTRY_IMAGE/web:latest -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
+    - docker push $CI_REGISTRY_IMAGE/web:latest
+    - docker push $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
+
+# ---------------------------------------------------------------------------
+# Stage: security (weekly + manual)
+# ---------------------------------------------------------------------------
+dependency-audit:
+  stage: security
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm audit --audit-level=high
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - pnpm-lock.yaml
+
+trivy-api:
+  stage: security
+  image: docker:27
+  services:
+    - docker:27-dind
+  needs: [container-api]
+  only:
+    - main
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker pull $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+  allow_failure: true
+
+trivy-web:
+  stage: security
+  image: docker:27
+  services:
+    - docker:27-dind
+  needs: [container-web]
+  only:
+    - main
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker pull $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
+  allow_failure: true
+
+secret-scan:
+  stage: security
+  image: docker:27
+  services:
+    - docker:27-dind
+  script:
+    - docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:latest filesystem /repo --only-verified
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "main"
