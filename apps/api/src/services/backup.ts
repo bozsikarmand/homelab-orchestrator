@@ -5,163 +5,238 @@ import * as path from 'path';
 import * as os from 'os';
 import { prisma } from '../lib/prisma.js';
 import { createProvider } from '../providers/registry.js';
-import { encryptFile, computeChecksum, getFileSize } from './backup-crypto.js';
-import { getDefaultStorage, type BackupStorage } from './backup-storage.js';
 import { JobLogger } from '../jobs/log.js';
-import type { BackupType, BackupTarget } from '@prisma/client';
+import type { BackupType } from '@prisma/client';
 
 const execFileAsync = promisify(execFile);
 
 const TF_WORKSPACE_DIR = process.env.TF_WORKSPACE_DIR
   || path.join(process.env.HOME || '/var/lib/homelab-orchestrator', '.homelab-orchestrator/tf-workspaces');
 
+const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
+const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '';
+
 interface BackupResult {
+  snapshotId: string;
   storagePath: string;
-  checksum: string;
   sizeBytes: bigint;
+}
+
+/**
+ * Run a restic command with the configured repo and password.
+ */
+async function restic(args: string[], opts?: { timeout?: number; env?: Record<string, string> }): Promise<string> {
+  const env = {
+    ...process.env,
+    RESTIC_REPOSITORY: RESTIC_REPO,
+    RESTIC_PASSWORD: RESTIC_PASSWORD,
+    ...opts?.env,
+  };
+
+  const { stdout } = await execFileAsync('restic', args, {
+    timeout: opts?.timeout || 300000,
+    env,
+  });
+  return stdout;
+}
+
+/**
+ * Ensure the restic repository is initialized.
+ */
+async function ensureRepo(): Promise<void> {
+  try {
+    await restic(['snapshots', '--json', '--latest', '1']);
+  } catch {
+    // Repository doesn't exist — init it
+    await restic(['init']);
+  }
 }
 
 export class BackupService {
 
   /**
-   * PostgreSQL database dump (custom format, compressed, encrypted).
+   * PostgreSQL database dump via pg_dump → restic backup.
+   * Restic handles encryption and deduplication.
    */
-  async backupPostgres(
-    storage: BackupStorage,
-    logger: JobLogger,
-  ): Promise<BackupResult> {
+  async backupPostgres(logger: JobLogger): Promise<BackupResult> {
     const dbUrl = process.env.DATABASE_URL;
     if (!dbUrl) throw new Error('DATABASE_URL not configured');
 
+    await ensureRepo();
+
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const tmpDump = path.join(os.tmpdir(), `pg-${timestamp}.dump`);
-    const tmpEnc = `${tmpDump}.enc`;
-    const storageKey = `postgres/${timestamp}.dump.enc`;
+    const tmpDir = path.join(os.tmpdir(), `pg-backup-${timestamp}`);
+    const dumpFile = path.join(tmpDir, 'orchestrator.dump');
 
     try {
+      await fs.mkdir(tmpDir, { recursive: true });
+
       await logger.info('Running pg_dump...');
-      await execFileAsync('pg_dump', [dbUrl, '-Fc', '-f', tmpDump], { timeout: 120000 });
+      await execFileAsync('pg_dump', [dbUrl, '-Fc', '-f', dumpFile], { timeout: 120000 });
 
-      await logger.info('Encrypting backup...');
-      await encryptFile(tmpDump, tmpEnc);
+      const stat = await fs.stat(dumpFile);
 
-      const checksum = await computeChecksum(tmpEnc);
-      const { sizeBytes } = await storage.write(storageKey, tmpEnc);
+      await logger.info('Backing up to restic repository...');
+      const output = await restic([
+        'backup', tmpDir,
+        '--tag', 'postgres',
+        '--tag', `ts:${timestamp}`,
+        '--json',
+      ]);
 
-      return { storagePath: storageKey, checksum, sizeBytes };
+      const snapshotId = extractSnapshotId(output);
+
+      return {
+        snapshotId,
+        storagePath: `restic:${snapshotId}`,
+        sizeBytes: BigInt(stat.size),
+      };
     } finally {
-      await fs.unlink(tmpDump).catch(() => {});
-      await fs.unlink(tmpEnc).catch(() => {});
+      await fs.rm(tmpDir, { recursive: true, force: true });
     }
   }
 
   /**
-   * Terraform state backup (tar.gz of all workspaces, encrypted).
+   * Terraform state backup via restic.
    */
-  async backupTfState(
-    storage: BackupStorage,
-    logger: JobLogger,
-  ): Promise<BackupResult> {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const tmpTar = path.join(os.tmpdir(), `tf-state-${timestamp}.tar.gz`);
-    const tmpEnc = `${tmpTar}.enc`;
-    const storageKey = `tf-state/${timestamp}.tar.gz.enc`;
+  async backupTfState(logger: JobLogger): Promise<BackupResult> {
+    await ensureRepo();
 
     try {
-      // Check if workspace dir exists and has content
-      try {
-        await fs.access(TF_WORKSPACE_DIR);
-      } catch {
-        throw new Error(`Terraform workspace directory not found: ${TF_WORKSPACE_DIR}`);
+      await fs.access(TF_WORKSPACE_DIR);
+    } catch {
+      throw new Error(`Terraform workspace directory not found: ${TF_WORKSPACE_DIR}`);
+    }
+
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+
+    await logger.info('Backing up Terraform state to restic...');
+    const output = await restic([
+      'backup', TF_WORKSPACE_DIR,
+      '--tag', 'tf-state',
+      '--tag', `ts:${timestamp}`,
+      '--json',
+    ]);
+
+    const snapshotId = extractSnapshotId(output);
+
+    // Get approximate size from restic stats
+    let sizeBytes = BigInt(0);
+    try {
+      const stats = await restic(['stats', snapshotId, '--json']);
+      const parsed = JSON.parse(stats);
+      sizeBytes = BigInt(parsed.total_size || 0);
+    } catch { /* non-critical */ }
+
+    return {
+      snapshotId,
+      storagePath: `restic:${snapshotId}`,
+      sizeBytes,
+    };
+  }
+
+  /**
+   * OpenBao snapshot via API (raft snapshot).
+   * Falls back to SSH tar if API unavailable.
+   */
+  async backupOpenBao(logger: JobLogger): Promise<BackupResult> {
+    await ensureRepo();
+
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const tmpDir = path.join(os.tmpdir(), `openbao-backup-${timestamp}`);
+    const snapshotFile = path.join(tmpDir, 'openbao-snapshot.gz');
+
+    try {
+      await fs.mkdir(tmpDir, { recursive: true });
+
+      // Try OpenBao API raft snapshot first
+      const { getOpenBaoClient } = await import('./openbao.js');
+      const bao = await getOpenBaoClient();
+
+      if (bao) {
+        try {
+          await logger.info('Taking OpenBao raft snapshot via API...');
+          const result = await bao.request<ArrayBuffer>(
+            'sys/storage/raft/snapshot',
+            { method: 'GET' },
+          );
+          await fs.writeFile(snapshotFile, Buffer.from(result as any));
+        } catch (err: any) {
+          await logger.warn(`Raft snapshot failed: ${err.message}, falling back to SSH...`);
+          await this.sshBackupOpenBao(snapshotFile, logger);
+        }
+      } else {
+        await this.sshBackupOpenBao(snapshotFile, logger);
       }
 
-      await logger.info('Archiving Terraform state...');
-      await execFileAsync('tar', [
-        '-czf', tmpTar,
-        '-C', path.dirname(TF_WORKSPACE_DIR),
-        path.basename(TF_WORKSPACE_DIR),
-      ], { timeout: 120000 });
+      await logger.info('Backing up to restic repository...');
+      const output = await restic([
+        'backup', tmpDir,
+        '--tag', 'openbao',
+        '--tag', `ts:${timestamp}`,
+        '--json',
+      ]);
 
-      await logger.info('Encrypting backup...');
-      await encryptFile(tmpTar, tmpEnc);
+      const snapshotId = extractSnapshotId(output);
+      const stat = await fs.stat(snapshotFile);
 
-      const checksum = await computeChecksum(tmpEnc);
-      const { sizeBytes } = await storage.write(storageKey, tmpEnc);
-
-      return { storagePath: storageKey, checksum, sizeBytes };
+      return {
+        snapshotId,
+        storagePath: `restic:${snapshotId}`,
+        sizeBytes: BigInt(stat.size),
+      };
     } finally {
-      await fs.unlink(tmpTar).catch(() => {});
-      await fs.unlink(tmpEnc).catch(() => {});
+      await fs.rm(tmpDir, { recursive: true, force: true });
     }
   }
 
   /**
-   * OpenBao data backup via SSH (tar of /opt/openbao/data on the VM, encrypted).
+   * SSH-based OpenBao backup (fallback when API raft snapshot unavailable).
    */
-  async backupOpenBao(
-    storage: BackupStorage,
-    logger: JobLogger,
-  ): Promise<BackupResult> {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const tmpTar = path.join(os.tmpdir(), `openbao-${timestamp}.tar.gz`);
-    const tmpEnc = `${tmpTar}.enc`;
-    const storageKey = `openbao/${timestamp}.tar.gz.enc`;
+  private async sshBackupOpenBao(targetFile: string, logger: JobLogger): Promise<void> {
+    const openbaoService = await prisma.service.findFirst({
+      where: { catalogSlug: 'openbao', status: 'RUNNING' },
+      include: { server: { include: { provider: true } } },
+    });
 
-    try {
-      // Find running OpenBao service
-      const openbaoService = await prisma.service.findFirst({
-        where: { catalogSlug: 'openbao', status: 'RUNNING' },
-        include: { server: { include: { provider: true } } },
-      });
-
-      if (!openbaoService?.ipAddress) {
-        throw new Error('No running OpenBao service found');
-      }
-
-      const creds = openbaoService.server.provider.credentials as Record<string, unknown>;
-      const sshKeyPath = String(creds.sshPrivateKey ? '' : creds.sshKeyPath || '');
-
-      // Build SSH command to tar the data dir on the remote VM
-      const sshTarget = `deploy@${openbaoService.ipAddress}`;
-      const sshArgs = [
-        '-o', 'StrictHostKeyChecking=no',
-        '-o', 'UserKnownHostsFile=/dev/null',
-        '-o', 'BatchMode=yes',
-        '-o', 'ConnectTimeout=10',
-      ];
-
-      // Add bastion if needed
-      if (creds.sshJumpHost) {
-        const jumpHost = String(creds.sshJumpHost);
-        sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
-      }
-
-      await logger.info(`Backing up OpenBao data from ${openbaoService.ipAddress}...`);
-
-      // Stream tar from remote VM to local file
-      await execFileAsync('ssh', [
-        ...sshArgs,
-        sshTarget,
-        'sudo tar -czf - -C /opt/openbao data',
-      ], {
-        timeout: 300000,
-        maxBuffer: 500 * 1024 * 1024, // 500MB
-        encoding: 'buffer' as any,
-      }).then(async ({ stdout }) => {
-        await fs.writeFile(tmpTar, stdout as unknown as Buffer);
-      });
-
-      await logger.info('Encrypting backup...');
-      await encryptFile(tmpTar, tmpEnc);
-
-      const checksum = await computeChecksum(tmpEnc);
-      const { sizeBytes } = await storage.write(storageKey, tmpEnc);
-
-      return { storagePath: storageKey, checksum, sizeBytes };
-    } finally {
-      await fs.unlink(tmpTar).catch(() => {});
-      await fs.unlink(tmpEnc).catch(() => {});
+    if (!openbaoService?.ipAddress) {
+      throw new Error('No running OpenBao service found');
     }
+
+    const creds = openbaoService.server.provider.credentials as Record<string, unknown>;
+    const sshArgs = [
+      '-o', 'StrictHostKeyChecking=no',
+      '-o', 'UserKnownHostsFile=/dev/null',
+      '-o', 'BatchMode=yes',
+      '-o', 'ConnectTimeout=10',
+    ];
+
+    // Prefer mounted key
+    const mountedKey = '/run/secrets/ssh_key';
+    try {
+      await fs.access(mountedKey);
+      sshArgs.push('-i', mountedKey);
+    } catch { /* no mounted key */ }
+
+    if (creds.sshJumpHost) {
+      const jumpHost = String(creds.sshJumpHost);
+      const bastionKey = mountedKey;
+      sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKey}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
+    }
+
+    await logger.info(`SSH backup from ${openbaoService.ipAddress}...`);
+
+    const { stdout } = await execFileAsync('ssh', [
+      ...sshArgs,
+      `deploy@${openbaoService.ipAddress}`,
+      'sudo tar -czf - -C /opt/openbao data',
+    ], {
+      timeout: 300000,
+      maxBuffer: 500 * 1024 * 1024,
+      encoding: 'buffer' as any,
+    });
+
+    await fs.writeFile(targetFile, stdout as unknown as Buffer);
   }
 
   /**
@@ -174,15 +249,13 @@ export class BackupService {
     const timestamp = new Date().toISOString().replace(/[:.T]/g, '').slice(0, 15);
     const snapshotName = `backup-${timestamp}`;
 
-    // Find all running services with VM IDs, or use config-specified VMs
     let vmIds: number[] = config?.vmIds ?? [];
 
     if (vmIds.length === 0) {
       const services = await prisma.service.findMany({
         where: { status: 'RUNNING', vmId: { not: null } },
-        select: { vmId: true, server: { include: { provider: true } } },
+        select: { vmId: true },
       });
-
       vmIds = services.map((s) => s.vmId!);
     }
 
@@ -190,7 +263,6 @@ export class BackupService {
       throw new Error('No VMs to snapshot');
     }
 
-    // Get provider (assume single Proxmox provider for now)
     const provider = await prisma.provider.findFirst({
       where: { type: 'PROXMOX', status: 'CONNECTED' },
     });
@@ -219,36 +291,55 @@ export class BackupService {
   }
 
   /**
-   * Cleanup expired backups based on retention policy.
+   * Restore a restic snapshot.
+   */
+  async restore(snapshotId: string, targetDir: string, logger: JobLogger): Promise<void> {
+    await logger.info(`Restoring restic snapshot ${snapshotId} to ${targetDir}...`);
+    await restic(['restore', snapshotId, '--target', targetDir]);
+    await logger.info('Restore complete.');
+  }
+
+  /**
+   * List restic snapshots, optionally filtered by tag.
+   */
+  async listSnapshots(tag?: string): Promise<any[]> {
+    const args = ['snapshots', '--json'];
+    if (tag) args.push('--tag', tag);
+    const output = await restic(args);
+    try {
+      return JSON.parse(output);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Cleanup expired backups + prune restic repository.
    */
   async cleanupExpired(logger: JobLogger): Promise<number> {
+    // Mark expired DB records
     const expired = await prisma.backup.findMany({
       where: {
         status: 'COMPLETED',
         expiresAt: { lt: new Date() },
       },
-      include: { target: true },
     });
 
     let cleaned = 0;
-
     for (const backup of expired) {
-      try {
-        if (backup.target && backup.storagePath) {
-          const { createStorageFromTarget } = await import('./backup-storage.js');
-          const storage = createStorageFromTarget(backup.target);
-          await storage.delete(backup.storagePath);
-        }
+      await prisma.backup.update({
+        where: { id: backup.id },
+        data: { status: 'EXPIRED' },
+      });
+      cleaned++;
+    }
 
-        await prisma.backup.update({
-          where: { id: backup.id },
-          data: { status: 'EXPIRED' },
-        });
-
-        cleaned++;
-      } catch (err: any) {
-        await logger.warn(`Failed to clean backup ${backup.id}: ${err.message}`);
-      }
+    // Prune restic (remove unreferenced data)
+    try {
+      await logger.info('Pruning restic repository...');
+      await restic(['forget', '--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '6', '--prune']);
+    } catch (err: any) {
+      await logger.warn(`Restic prune failed: ${err.message}`);
     }
 
     // Cleanup old VM snapshots
@@ -295,4 +386,19 @@ export class BackupService {
     await logger.info(`Cleaned up ${cleaned} expired backup(s)`);
     return cleaned;
   }
+}
+
+/**
+ * Extract snapshot ID from restic JSON output.
+ */
+function extractSnapshotId(jsonOutput: string): string {
+  // Restic outputs one JSON object per line, the last line with "snapshot_id" is what we need
+  const lines = jsonOutput.trim().split('\n');
+  for (const line of lines.reverse()) {
+    try {
+      const obj = JSON.parse(line);
+      if (obj.snapshot_id) return obj.snapshot_id;
+    } catch { /* not json */ }
+  }
+  return 'unknown';
 }

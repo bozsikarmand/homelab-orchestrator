@@ -47,6 +47,7 @@ FROM node:22-alpine AS production
 RUN apk add --no-cache \
   openssh-client \
   postgresql16-client \
+  restic \
   curl \
   unzip \
   jq
