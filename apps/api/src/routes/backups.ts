@@ -4,8 +4,7 @@ import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
 import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { auditRequest } from '../services/audit.js';
-import { computeChecksum } from '../services/backup-crypto.js';
-import { createStorageFromTarget } from '../services/backup-storage.js';
+import { BackupService } from '../services/backup.js';
 
 export const backupsRouter: Router = Router();
 
@@ -134,11 +133,8 @@ backupsRouter.delete('/:id', async (req, res, next) => {
     });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
 
-    // Delete file from storage
-    if (backup.target && backup.storagePath) {
-      const storage = createStorageFromTarget(backup.target);
-      await storage.delete(backup.storagePath);
-    }
+    // Restic handles storage — backup record deletion is sufficient
+    // The restic forget/prune in cleanup will handle orphaned data
 
     await prisma.backup.delete({ where: { id: backup.id } });
 
@@ -167,23 +163,26 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
       return res.status(400).json({ error: 'Backup has no verifiable data' });
     }
 
-    const storage = createStorageFromTarget(backup.target);
-    const tmpPath = `/tmp/verify-${backup.id}`;
+    // With Restic, verify by checking snapshot existence
+    const meta = backup.metadata as any;
+    const snapshotId = meta?.resticSnapshotId;
+    if (!snapshotId) {
+      return res.status(400).json({ error: 'No restic snapshot ID' });
+    }
 
     try {
-      await storage.read(backup.storagePath, tmpPath);
-      const currentChecksum = await computeChecksum(tmpPath);
-      const valid = currentChecksum === backup.checksum;
+      const service = new BackupService();
+      const snapshots = await service.listSnapshots();
+      const valid = snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId));
 
       await prisma.backup.update({
         where: { id: backup.id },
-        data: { verifiedAt: new Date(), metadata: { ...(backup.metadata as any || {}), lastVerification: { valid, at: new Date() } } },
+        data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
       });
 
-      res.json({ valid, expectedChecksum: backup.checksum, actualChecksum: currentChecksum });
+      res.json({ valid, snapshotId });
     } finally {
-      const fs = await import('fs/promises');
-      await fs.unlink(tmpPath).catch(() => {});
+      // No temp files with restic verify
     }
   } catch (err) {
     next(err);

@@ -250,7 +250,7 @@ authRouter.post('/register', async (req, res) => {
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Registration failed:', error);
     res.status(500).json({ error: 'Registration failed' });
@@ -378,7 +378,7 @@ authRouter.post('/login', async (req, res) => {
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Login failed:', error);
     res.status(500).json({ error: 'Login failed' });
@@ -462,7 +462,7 @@ authRouter.post('/mfa-verify', authenticate, async (req, res) => {
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('MFA verification failed:', error);
     res.status(500).json({ error: 'MFA verification failed' });
@@ -671,7 +671,7 @@ authRouter.post('/change-password', authenticate, async (req, res) => {
     res.json({ message: 'Password changed successfully' });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Password change failed:', error);
     res.status(500).json({ error: 'Password change failed' });

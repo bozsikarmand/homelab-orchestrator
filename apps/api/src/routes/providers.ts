@@ -12,7 +12,7 @@ const createProviderSchema = z.object({
   orgId: z.string(),
   type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
   name: z.string().min(1).max(100),
-  credentials: z.record(z.unknown()),
+  credentials: z.record(z.string(), z.unknown()),
 });
 
 // List providers for org
@@ -101,7 +101,7 @@ providersRouter.post('/', authenticate, async (req, res) => {
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Failed to create provider:', error);
     res.status(500).json({ error: 'Failed to create provider' });

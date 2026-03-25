@@ -17,7 +17,7 @@ export const setupRouter: Router = Router();
 const providerConfigSchema = z.object({
   type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
   name: z.string().min(1).max(100),
-  credentials: z.record(z.unknown()),
+  credentials: z.record(z.string(), z.unknown()),
 });
 
 const smtpConfigSchema = z.object({
@@ -80,7 +80,7 @@ setupRouter.post('/provider/test', async (req, res) => {
   try {
     const parsed = providerConfigSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0].message });
+      return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
     if (!isProviderSupported(parsed.data.type)) {
@@ -112,7 +112,7 @@ setupRouter.post('/provider', async (req, res) => {
 
     const parsed = providerConfigSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0].message });
+      return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
     // Test connection first
@@ -148,7 +148,7 @@ setupRouter.post('/email/test', async (req, res) => {
   try {
     const parsed = smtpConfigSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0].message });
+      return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
     const configService = getConfigService();
@@ -177,7 +177,7 @@ setupRouter.post('/email', async (req, res) => {
 
     const parsed = smtpConfigSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0].message });
+      return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
     await configService.setConfig('smtp.host', parsed.data.host);
@@ -209,7 +209,7 @@ setupRouter.post('/admin', async (req, res) => {
 
     const parsed = adminSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0].message });
+      return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
     const { name, email, password, orgName } = parsed.data;

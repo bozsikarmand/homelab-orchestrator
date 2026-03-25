@@ -134,7 +134,7 @@ ssoRouter.put('/config', authenticate, requireOrg('ADMIN'), async (req, res) => 
       clientSecret: z.string().min(1),
       redirectUri: z.string().url().optional(),
       scopes: z.array(z.string()).optional(),
-      roleMapping: z.record(z.string()).optional(),
+      roleMapping: z.record(z.string(), z.string()).optional(),
       label: z.string().optional(),
     });
 
@@ -177,7 +177,7 @@ ssoRouter.put('/config', authenticate, requireOrg('ADMIN'), async (req, res) => 
     res.json({ message: 'OIDC configuration updated' });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Failed to update OIDC config:', error);
     res.status(500).json({ error: 'Failed to update OIDC configuration' });

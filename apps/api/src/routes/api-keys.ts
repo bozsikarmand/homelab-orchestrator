@@ -48,7 +48,7 @@ apiKeysRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res) => {
     res.status(201).json(result);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.errors });
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
     console.error('Failed to create API key:', error);
     res.status(500).json({ error: 'Failed to create API key' });
