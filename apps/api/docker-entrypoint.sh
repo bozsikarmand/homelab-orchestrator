@@ -13,8 +13,18 @@ fi
 
 # Run Prisma migrations on startup
 echo "Running database migrations..."
-cd /app && npx prisma db push --accept-data-loss 2>&1 || \
+cd /app/apps/api && npx prisma db push --accept-data-loss 2>&1 || \
   echo "Migration warning (non-fatal)"
+cd /app
+
+# Fix workspace permissions
+if [ -d "/data/tf-workspaces" ]; then
+  PERMS=$(stat -c %a /data/tf-workspaces 2>/dev/null || echo "700")
+  if [ "$PERMS" != "700" ]; then
+    chmod 700 /data/tf-workspaces
+    echo "WARNING: Fixed permissions on /data/tf-workspaces (was $PERMS, now 700)"
+  fi
+fi
 
 echo "Starting API server..."
 exec "$@"

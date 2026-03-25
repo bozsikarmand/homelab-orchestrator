@@ -90,13 +90,6 @@ traefikRouter.get('/config', async (req, res, next) => {
       const backendUrl = getServiceBackend(service);
       if (!backendUrl) continue;
 
-      routers[routerName] = {
-        rule: `Host(\`${host}\`)`,
-        service: routerName,
-        entryPoints: ['websecure'],
-        tls: {},
-      };
-
       const lb: Record<string, unknown> = {
         servers: [{ url: backendUrl }],
       };
@@ -106,6 +99,41 @@ traefikRouter.get('/config', async (req, res, next) => {
         needsTransport = true;
       }
       traefikServices[routerName] = { loadBalancer: lb };
+
+      if (service.catalogSlug === 'apex') {
+        // Public route: apex.domain — allowlist: only root + public ORDS app paths
+        // Everything else (admin, workspace, ords landing) is NOT routed on this subdomain
+        routers[routerName] = {
+          rule: `Host(\`${host}\`) && (Path(\`/\`) || PathPrefix(\`/ords/r/\`) || PathPrefix(\`/ords/apex_public\`) || PathPrefix(\`/i/\`) || PathPrefix(\`/favicon\`))`,
+          service: routerName,
+          entryPoints: ['websecure'],
+          tls: {},
+          priority: 20,
+        };
+
+        // apex-admin.domain → CF Access protected, full access
+        routers[`svc-apex-admin`] = {
+          rule: `Host(\`apex-admin.${TRAEFIK_DOMAIN}\`)`,
+          service: routerName,
+          entryPoints: ['websecure'],
+          tls: {},
+        };
+
+        // apex-ws.domain → CF Access protected, full access
+        routers[`svc-apex-ws`] = {
+          rule: `Host(\`apex-ws.${TRAEFIK_DOMAIN}\`)`,
+          service: routerName,
+          entryPoints: ['websecure'],
+          tls: {},
+        };
+      } else {
+        routers[routerName] = {
+          rule: `Host(\`${host}\`)`,
+          service: routerName,
+          entryPoints: ['websecure'],
+          tls: {},
+        };
+      }
     }
 
     // Build response — only include non-empty sections

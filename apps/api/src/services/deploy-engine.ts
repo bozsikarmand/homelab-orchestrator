@@ -227,17 +227,28 @@ export class DeployEngine {
           encryptedCredentials = encrypt(JSON.stringify(secrets));
           await logger.info(`Stored ${Object.keys(secrets).length} OpenBao bootstrap secret(s) locally`);
         } else {
-          // All other services MUST store in OpenBao
+          // Try to store in OpenBao — required for services that actually generated passwords
           const bao = await getOpenBaoClient();
+          const hasActualPasswords = Object.keys(secrets).some(k =>
+            k.toLowerCase().includes('password') || k.toLowerCase().includes('secret')
+          );
           if (!bao) {
-            throw new Error('OpenBao is not configured. Deploy an OpenBao instance first and configure it in Settings → Secrets Backend.');
+            if (hasActualPasswords) {
+              throw new Error('OpenBao is not configured. Deploy an OpenBao instance first and configure it in Settings → Secrets Backend.');
+            }
+            await logger.info('OpenBao not configured — no password secrets to store for this service');
+          } else {
+            const health = await bao.healthCheck();
+            if (!health.healthy) {
+              if (hasActualPasswords) {
+                throw new Error(`OpenBao is not healthy (${health.error}). Ensure OpenBao is running and unsealed before deploying services.`);
+              }
+              await logger.info(`OpenBao not healthy — no password secrets to store for this service`);
+            } else {
+              await bao.writeServiceSecrets(service.catalogSlug, service.id, secrets);
+              await logger.info(`Stored ${Object.keys(secrets).length} secret(s) in OpenBao`);
+            }
           }
-          const health = await bao.healthCheck();
-          if (!health.healthy) {
-            throw new Error(`OpenBao is not healthy (${health.error}). Ensure OpenBao is running and unsealed before deploying services.`);
-          }
-          await bao.writeServiceSecrets(service.catalogSlug, service.id, secrets);
-          await logger.info(`Stored ${Object.keys(secrets).length} secret(s) in OpenBao`);
         }
       }
 
@@ -667,9 +678,17 @@ export class DeployEngine {
     const creds = provider.credentials as Record<string, unknown>;
 
     // Auto-generate passwords for variables with generate: true that weren't provided
+    // Respect showWhen conditions — don't generate if the condition isn't met
     const effectiveConfig = { ...config };
     for (const variable of definition.variables ?? []) {
       if (variable.generate && !effectiveConfig[variable.name]) {
+        // Check showWhen condition
+        if (variable.showWhen) {
+          const conditionValue = effectiveConfig[variable.showWhen.field];
+          if (conditionValue !== variable.showWhen.value) {
+            continue; // Skip generation — the field isn't visible/relevant
+          }
+        }
         const len = variable.generateLength || 24;
         effectiveConfig[variable.name] = randomBytes(Math.ceil(len * 3 / 4))
           .toString('base64url')
