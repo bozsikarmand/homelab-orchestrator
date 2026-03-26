@@ -37,7 +37,7 @@ typecheck:
   script:
     - pnpm --filter @homelab/shared build
     - pnpm --filter @homelab/api exec tsc --noEmit
-    - pnpm --filter @homelab/web exec tsc -b --noEmit
+    - pnpm --filter @homelab/web exec tsc --noEmit
 
 # ---------------------------------------------------------------------------
 # Stage: test
