@@ -78,11 +78,13 @@ export const apiRateLimit = rateLimit({
   maxRequests: 100,
 });
 
-// 5 attempts per 15 minutes for auth endpoints
+// 10 attempts per 15 minutes for auth endpoints (login, register)
+// Excludes /mode (public read-only) and /refresh (token renewal)
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  maxRequests: 5,
+  maxRequests: 10,
   message: 'Too many authentication attempts, please try again later',
+  skip: (req) => req.path === '/mode' || req.path === '/refresh',
 });
 
 // 5 per minute for sensitive operations

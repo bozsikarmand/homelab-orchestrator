@@ -2,31 +2,13 @@
 #
 # Wraps homelab-core modules for orchestrator-managed deployment.
 # Provider credentials come from environment variables (PM_API_URL, PM_API_TOKEN_ID, PM_API_TOKEN_SECRET).
+#
+# Common infrastructure variables (proxmox_node, ssh_*, network_bridge, etc.)
+# are injected via _shared/infra-variables.tf by the DeployEngine.
 
 # ---------------------------------------------------------------------------
-# Infrastructure variables (injected by DeployEngine)
+# Infrastructure variables (service-specific)
 # ---------------------------------------------------------------------------
-
-variable "proxmox_node" {
-  description = "Proxmox node name"
-  type        = string
-}
-
-variable "storage_pool" {
-  description = "Proxmox storage pool for VM disks"
-  type        = string
-  default     = "local-lvm"
-}
-
-variable "ssh_public_keys" {
-  description = "SSH public keys for VM access"
-  type        = list(string)
-}
-
-variable "ssh_private_key_path" {
-  description = "Path to SSH private key for provisioners"
-  type        = string
-}
 
 variable "vm_id" {
   description = "VM ID for Keycloak"
@@ -44,24 +26,6 @@ variable "gateway" {
   description = "Network gateway IP"
   type        = string
   default     = "192.168.100.1"
-}
-
-variable "ssh_jump_host" {
-  description = "SSH bastion/jump host (e.g. root@proxmox-ip)"
-  type        = string
-  default     = null
-}
-
-variable "ssh_bastion_user" {
-  description = "SSH user for the bastion/jump host"
-  type        = string
-  default     = "root"
-}
-
-variable "ssh_bastion_key_path" {
-  description = "Path to SSH private key for the bastion/jump host"
-  type        = string
-  default     = null
 }
 
 # ---------------------------------------------------------------------------
@@ -112,6 +76,36 @@ variable "keycloak_java_opts" {
   default     = "-Xms512m -Xmx1024m"
 }
 
+variable "keycloak_realm" {
+  description = "Keycloak realm name"
+  type        = string
+  default     = "homelab"
+}
+
+variable "keycloak_orchestrator_client_id" {
+  description = "OIDC client ID for the orchestrator"
+  type        = string
+  default     = "homelab-orchestrator"
+}
+
+variable "operator_ssh_public_key" {
+  description = "Operator SSH public key for debug access"
+  type        = string
+  default     = ""
+}
+
+variable "orchestrator_api_url" {
+  description = "Orchestrator API URL for redirect URI configuration"
+  type        = string
+  default     = ""
+}
+
+variable "software_version" {
+  description = "Keycloak version (injected from versions.json)"
+  type        = string
+  default     = "26.0.0"
+}
+
 # ---------------------------------------------------------------------------
 # Modules
 # ---------------------------------------------------------------------------
@@ -142,6 +136,7 @@ module "keycloak_vm" {
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
+  network_bridge       = var.network_bridge
 }
 
 module "provisioner_keycloak" {
@@ -150,12 +145,20 @@ module "provisioner_keycloak" {
 
   ssh_host             = module.keycloak_vm.ip_address
   ssh_private_key_path = var.ssh_private_key_path
-  bastion_host         = var.ssh_jump_host
-  bastion_user         = var.ssh_bastion_user
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
   domain               = var.keycloak_hostname
   admin_user           = var.keycloak_admin_user
   admin_password       = var.keycloak_admin_password
   db_password          = var.keycloak_db_password
+  keycloak_version     = var.software_version
+  realm_name           = var.keycloak_realm
+  client_id            = var.keycloak_orchestrator_client_id
+  client_redirect_uris = compact([
+    var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/auth/callback" : "",
+    "http://localhost:8080/auth/callback",
+  ])
 }
 
 # ---------------------------------------------------------------------------
@@ -170,10 +173,18 @@ output "vm_id" {
   value = module.keycloak_vm.vm_id
 }
 
+locals {
+  keycloak_base_url = var.keycloak_hostname != "" ? "https://${var.keycloak_hostname}" : "https://${module.keycloak_vm.ip_address}:8443"
+}
+
 output "admin_url" {
-  value = "https://${module.keycloak_vm.ip_address}:8443/admin"
+  value = "${local.keycloak_base_url}/admin"
 }
 
 output "realm_url" {
-  value = "https://${module.keycloak_vm.ip_address}:8443/realms/master"
+  value = "${local.keycloak_base_url}/realms/${var.keycloak_realm}"
+}
+
+output "keycloak_url" {
+  value = local.keycloak_base_url
 }

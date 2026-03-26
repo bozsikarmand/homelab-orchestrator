@@ -32,7 +32,7 @@ async function getAuthMode(): Promise<{ mode: 'bootstrap' | 'keycloak'; issuerUr
   const keycloakConfig = await configService.getConfig('auth.keycloak');
 
   if (keycloakConfig) {
-    const parsed = JSON.parse(keycloakConfig);
+    const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
     if (parsed.issuerUrl && parsed.enabled) {
       authModeCache = { mode: 'keycloak', issuerUrl: parsed.issuerUrl, clientId: parsed.clientId, cachedAt: Date.now() };
       return authModeCache;
