@@ -1,15 +1,18 @@
-variable "vm_ip" {
-  type = string
+variable "ip_address" {
+  description = "IP address for monitoring VM (CIDR format)"
+  type        = string
 }
 
-variable "vm_gateway" {
-  type    = string
-  default = "192.168.100.1"
+variable "gateway" {
+  description = "Network gateway"
+  type        = string
+  default     = "192.168.100.1"
 }
 
 variable "vm_id" {
-  type    = number
-  default = 150
+  description = "VM ID"
+  type        = number
+  default     = null
 }
 
 variable "prometheus_retention" {
@@ -43,6 +46,8 @@ locals {
   # Extract host:port from orchestrator URL for Prometheus scrape target
   orchestrator_url_host = var.orchestrator_api_url != "" ? replace(replace(var.orchestrator_api_url, "http://", ""), "/api", "") : ""
   domain = var.domain
+  # Strip CIDR suffix for outputs
+  ip_bare = replace(var.ip_address, "/\\/\\d+$/", "")
 }
 
 module "monitoring_vm" {
@@ -50,24 +55,24 @@ module "monitoring_vm" {
 
   vm_name      = "homelab-monitoring"
   vm_id        = var.vm_id
-  vm_ip        = var.vm_ip
-  vm_gateway   = var.vm_gateway
-  cores        = 2
-  memory       = 2048
+  ip_address   = var.ip_address
+  gateway      = var.gateway
+  cpu_cores    = 2
+  memory_mb    = 2048
   disk_size    = 60
-  cloud_init   = templatefile("${path.module}/cloud-init.yaml", {
-    operator_ssh_public_key = var.operator_ssh_public_key
+  cloud_init_user_data = templatefile("${path.module}/cloud-init.yaml", {
+    operator_ssh_public_key   = var.operator_ssh_public_key
     orchestrator_api_url_host = local.orchestrator_url_host
-    prometheus_retention = var.prometheus_retention
-    grafana_admin_password = var.grafana_admin_password
-    domain = local.domain
+    prometheus_retention      = var.prometheus_retention
+    grafana_admin_password    = var.grafana_admin_password
+    domain                    = local.domain
   })
 }
 
 # --- Outputs ---
 
 output "vm_ip" {
-  value = var.vm_ip
+  value = local.ip_bare
 }
 
 output "vm_id" {
@@ -75,9 +80,9 @@ output "vm_id" {
 }
 
 output "grafana_url" {
-  value = "http://${var.vm_ip}:3000"
+  value = "http://${local.ip_bare}:3000"
 }
 
 output "prometheus_url" {
-  value = "http://${var.vm_ip}:9090"
+  value = "http://${local.ip_bare}:9090"
 }
