@@ -1,5 +1,5 @@
-#!/bin/bash
-set -uo pipefail
+#!/bin/sh
+set -u
 
 echo "============================================"
 echo "  Homelab Orchestrator Security Audit"
@@ -9,8 +9,8 @@ echo ""
 ERRORS=0
 WARNINGS=0
 
-error() { echo "  [FAIL] $1"; ((ERRORS++)); }
-warn()  { echo "  [WARN] $1"; ((WARNINGS++)); }
+error() { echo "  [FAIL] $1"; ERRORS=$((ERRORS + 1)); }
+warn()  { echo "  [WARN] $1"; WARNINGS=$((WARNINGS + 1)); }
 pass()  { echo "  [PASS] $1"; }
 
 # --- 1. Dependency audit ---
@@ -143,6 +143,6 @@ echo "============================================"
 echo "  Results: $ERRORS errors, $WARNINGS warnings"
 echo "============================================"
 
-if [ $ERRORS -gt 0 ]; then
+if [ "$ERRORS" -gt 0 ]; then
   exit 1
 fi
