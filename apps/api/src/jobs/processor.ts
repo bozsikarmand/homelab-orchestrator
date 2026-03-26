@@ -64,6 +64,19 @@ export function setupJobProcessor() {
 
       const { jobId, orgId } = job.data;
 
+      // System jobs (health-check, backup-cleanup, scheduled backups) don't have DB records
+      const isSystemJob = ['health-check', 'backup-cleanup'].includes(job.name)
+        || jobId?.startsWith('sched-');
+
+      if (isSystemJob) {
+        try {
+          await handler(job);
+        } catch (err) {
+          console.error(`System job ${job.name} failed:`, err instanceof Error ? err.message : err);
+        }
+        return;
+      }
+
       // Register for cancellation
       let cancelled = false;
       runningJobs.set(jobId, {

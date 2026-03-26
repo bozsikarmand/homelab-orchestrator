@@ -24,6 +24,7 @@ export default function ServerDetail() {
     onSuccess: () => {
       toast.success('Server adoption started');
       queryClient.invalidateQueries({ queryKey: ['server', id] });
+      queryClient.invalidateQueries({ queryKey: ['servers'] });
     },
     onError: (err) => toast.error(err.message),
   });
