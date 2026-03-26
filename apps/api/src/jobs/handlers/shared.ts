@@ -1,6 +1,6 @@
 import type { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
-import type { ProviderType } from '@prisma/client';
+import type { ProviderType } from '../../generated/prisma/client.js';
 import { createProvider } from '../../providers/registry.js';
 import type { InfraProvider } from '../../providers/types.js';
 import { JobLogger } from '../log.js';

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MonitorService } from './monitor.js';
-import type { HealthCheckResult } from '@prisma/client';
+import type { HealthCheckResult } from '../generated/prisma/client.js';
 
 // Test the pure logic methods via (service as any) accessor
 const service = new MonitorService();

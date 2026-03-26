@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { OrgRole } from '@prisma/client';
+import { OrgRole } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from './error.js';
 

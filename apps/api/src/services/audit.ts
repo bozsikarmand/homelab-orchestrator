@@ -1,4 +1,4 @@
-import { AuditAction, Prisma } from '@prisma/client';
+import { AuditAction, Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { Request } from 'express';
 

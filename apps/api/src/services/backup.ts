@@ -6,7 +6,7 @@ import * as os from 'os';
 import { prisma } from '../lib/prisma.js';
 import { createProvider } from '../providers/registry.js';
 import { JobLogger } from '../jobs/log.js';
-import type { BackupType } from '@prisma/client';
+import type { BackupType } from '../generated/prisma/client.js';
 
 const execFileAsync = promisify(execFile);
 

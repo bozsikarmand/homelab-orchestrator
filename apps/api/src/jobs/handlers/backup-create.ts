@@ -2,7 +2,7 @@ import { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { BackupService } from '../../services/backup.js';
-import type { BackupType } from '@prisma/client';
+import type { BackupType } from '../../generated/prisma/client.js';
 
 export async function handleBackupCreate(job: Job): Promise<void> {
   const { jobId, backupType, scheduleId } = job.data as {

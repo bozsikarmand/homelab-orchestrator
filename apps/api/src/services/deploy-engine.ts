@@ -1,4 +1,4 @@
-import type { Service, Provider } from '@prisma/client';
+import type { Service, Provider } from '../generated/prisma/client.js';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomBytes } from 'crypto';

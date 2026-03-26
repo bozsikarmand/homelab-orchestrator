@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma.js';
-import { OrgPlan } from '@prisma/client';
+import { OrgPlan } from '../generated/prisma/client.js';
 import { PLAN_LIMITS } from './billing.js';
 
 /**
