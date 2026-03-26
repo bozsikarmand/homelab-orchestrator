@@ -39,21 +39,6 @@ ports:
     description: "Alertmanager"
 
 variables:
-  - name: vm_ip
-    label: VM IP Address
-    type: string
-    required: true
-    placeholder: "192.168.100.150"
-  - name: vm_gateway
-    label: Gateway
-    type: string
-    required: true
-    default: "192.168.100.1"
-  - name: vm_id
-    label: VM ID
-    type: number
-    required: true
-    default: 150
   - name: prometheus_retention
     label: Data Retention
     type: string
