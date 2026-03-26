@@ -194,7 +194,6 @@ security-audit:
 e2e-tests:
   stage: test
   image: mcr.microsoft.com/playwright:v1.52.0-noble
-  needs: [build-api, build-web]
   services:
     - postgres:16-alpine
     - redis:7-alpine
