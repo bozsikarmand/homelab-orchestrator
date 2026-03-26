@@ -1,6 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 import { emitJobLog, emitJobStatus } from '../routes/events.js';
-import type { LogLevel } from '@prisma/client';
+import type { LogLevel } from '../generated/prisma/client.js';
 
 /**
  * Helper for job handlers to write logs that are persisted AND streamed via SSE.

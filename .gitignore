@@ -11,8 +11,6 @@ dist/
 **/*.d.ts.map
 **/*.js.map
 !vite.config.js
-!tailwind.config.js
-!postcss.config.js
 
 # Compiled JS in src dirs (should be in dist/)
 apps/*/src/**/*.js
@@ -46,3 +44,4 @@ coverage/
 # Prisma
 *.db
 *.db-journal
+apps/api/src/generated/

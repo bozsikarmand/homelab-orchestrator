@@ -1,4 +1,4 @@
-import type { Alert, AlertRule } from '@prisma/client';
+import type { Alert, AlertRule } from '../generated/prisma/client.js';
 import { getConfigService } from './config.js';
 
 /**

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { AuditAction } from '@prisma/client';
+import { AuditAction } from '../generated/prisma/client.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { queryAuditLogs } from '../services/audit.js';

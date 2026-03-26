@@ -1,6 +1,6 @@
 import Stripe from 'stripe';
 import { prisma } from '../lib/prisma.js';
-import { OrgPlan } from '@prisma/client';
+import { OrgPlan } from '../generated/prisma/client.js';
 
 // Plan limits
 export const PLAN_LIMITS: Record<OrgPlan, { maxServers: number; maxServices: number; features: string[] }> = {

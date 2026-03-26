@@ -5,7 +5,7 @@ import tls from 'tls';
 import net from 'net';
 import { getServiceDefinition, type ServiceDefinition } from './catalog.js';
 import { createProvider } from '../providers/registry.js';
-import type { HealthCheckResult, AlertRule, HealthStatus, MonitorTargetType } from '@prisma/client';
+import type { HealthCheckResult, AlertRule, HealthStatus, MonitorTargetType } from '../generated/prisma/client.js';
 
 const INSECURE_AGENT = new https.Agent({ rejectUnauthorized: false });
 

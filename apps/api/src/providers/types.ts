@@ -1,4 +1,4 @@
-import type { ProviderType } from '@prisma/client';
+import type { ProviderType } from '../generated/prisma/client.js';
 
 // =============================================================================
 // Shared types for all infrastructure providers
