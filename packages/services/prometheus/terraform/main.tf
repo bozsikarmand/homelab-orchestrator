@@ -1,3 +1,8 @@
+# Prometheus + Grafana Monitoring Stack
+#
+# Common infrastructure variables (proxmox_node, ssh_*, network_bridge, etc.)
+# are injected via _shared/infra-variables.tf by the DeployEngine.
+
 variable "ip_address" {
   description = "IP address for monitoring VM (CIDR format)"
   type        = string
@@ -43,23 +48,24 @@ variable "domain" {
 # --- VM ---
 
 locals {
-  # Extract host:port from orchestrator URL for Prometheus scrape target
   orchestrator_url_host = var.orchestrator_api_url != "" ? replace(replace(var.orchestrator_api_url, "http://", ""), "/api", "") : ""
-  domain = var.domain
-  # Strip CIDR suffix for outputs
-  ip_bare = replace(var.ip_address, "/\\/\\d+$/", "")
+  domain                = var.domain
+  ip_bare               = replace(var.ip_address, "/\\/\\d+$/", "")
 }
 
 module "monitoring_vm" {
   source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name      = "homelab-monitoring"
-  vm_id        = var.vm_id
-  ip_address   = var.ip_address
-  gateway      = var.gateway
-  cpu_cores    = 2
-  memory_mb    = 2048
-  disk_size    = 60
+  vm_name              = "homelab-monitoring"
+  vm_id                = var.vm_id
+  target_node          = var.proxmox_node
+  storage_pool         = var.storage_pool
+  ip_address           = var.ip_address
+  gateway              = var.gateway
+  cloud_init_ssh_keys  = var.ssh_public_keys
+  cpu_cores            = 2
+  memory_mb            = 2048
+  disk_size            = 60
   cloud_init_user_data = templatefile("${path.module}/cloud-init.yaml", {
     operator_ssh_public_key   = var.operator_ssh_public_key
     orchestrator_api_url_host = local.orchestrator_url_host
