@@ -17,12 +17,14 @@ export default function Dashboard() {
     queryKey: ['servers', orgId],
     queryFn: () => api.get<{ servers: any[] }>(`/servers/org/${orgId}`),
     enabled: !!orgId,
+    refetchInterval: 10_000,
   });
 
   const { data: servicesData, isLoading: servicesLoading } = useQuery({
     queryKey: ['services', orgId],
     queryFn: () => api.get<{ services: any[] }>(`/services/org/${orgId}`),
     enabled: !!orgId,
+    refetchInterval: 10_000,
   });
 
   const { data: jobsData } = useQuery({
