@@ -31,6 +31,7 @@ RUN pnpm --filter @homelab/web build
 # Stage 3: Runtime — nginx
 # =============================================================================
 FROM nginx:1.27-alpine
+RUN apk upgrade --no-cache
 
 COPY --from=build /app/apps/web/dist/ /usr/share/nginx/html/
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf

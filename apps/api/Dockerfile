@@ -31,6 +31,7 @@ COPY tsconfig.json ./
 COPY packages/shared/ packages/shared/
 COPY apps/api/src/ apps/api/src/
 COPY apps/api/tsconfig.json apps/api/
+COPY apps/api/prisma.config.ts apps/api/
 COPY apps/api/prisma/ apps/api/prisma/
 
 # Build shared first, then generate Prisma, then build API
@@ -43,8 +44,8 @@ RUN pnpm --filter @homelab/api build
 # =============================================================================
 FROM node:22-alpine AS production
 
-# Runtime dependencies only
-RUN apk add --no-cache \
+# Security patches + runtime dependencies
+RUN apk upgrade --no-cache && apk add --no-cache \
   openssh-client \
   postgresql16-client \
   restic \
@@ -77,6 +78,7 @@ RUN pnpm install --frozen-lockfile
 # Copy built artifacts
 COPY --from=build /app/apps/api/dist/ apps/api/dist/
 COPY --from=build /app/apps/api/prisma/ apps/api/prisma/
+COPY apps/api/prisma.config.ts apps/api/
 COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
 
 # Copy service catalog + terraform modules (needed at runtime)

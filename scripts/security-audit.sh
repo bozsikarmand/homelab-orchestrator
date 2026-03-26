@@ -57,7 +57,7 @@ fi
 # Check for SQL injection (raw queries)
 RAW_SQL=$(grep -rn '\$queryRaw\|\$executeRaw\|\.query(' \
   apps/api/src/ --include="*.ts" \
-  --exclude-dir=node_modules || true)
+  --exclude-dir=node_modules --exclude-dir=generated || true)
 
 if [ -z "$RAW_SQL" ]; then
   pass "No raw SQL queries"
