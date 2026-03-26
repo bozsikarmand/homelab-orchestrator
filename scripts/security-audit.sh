@@ -13,6 +13,20 @@ error() { echo "  [FAIL] $1"; ERRORS=$((ERRORS + 1)); }
 warn()  { echo "  [WARN] $1"; WARNINGS=$((WARNINGS + 1)); }
 pass()  { echo "  [PASS] $1"; }
 
+# Helper: grep TypeScript source files (excludes node_modules, dist, generated)
+grep_ts() {
+  find apps/api/src apps/web/src -name '*.ts' -o -name '*.tsx' \
+    | grep -v node_modules | grep -v '/dist/' | grep -v '/generated/' \
+    | xargs grep -n -E "$@" 2>/dev/null
+}
+
+# Helper: grep only API source
+grep_api() {
+  find apps/api/src -name '*.ts' \
+    | grep -v node_modules | grep -v '/dist/' | grep -v '/generated/' \
+    | xargs grep -n -E "$@" 2>/dev/null
+}
+
 # --- 1. Dependency audit ---
 echo "=== Dependency Audit ==="
 if pnpm audit --audit-level=high 2>/dev/null; then
@@ -24,11 +38,10 @@ echo ""
 
 # --- 2. Hardcoded secrets ---
 echo "=== Hardcoded Secrets Check ==="
-SECRETS_FOUND=$(grep -rn -E \
-  "password\s*=\s*[\"'][^\"']{8,}|secret\s*=\s*[\"'][^\"']{8,}|token\s*=\s*[\"'][^\"']{8,}" \
-  apps/api/src/ apps/web/src/ packages/services/ \
-  --include="*.ts" --include="*.tsx" --include="*.yaml" \
-  --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=generated \
+SECRETS_FOUND=$(find apps/api/src apps/web/src packages/services \
+  \( -name '*.ts' -o -name '*.tsx' -o -name '*.yaml' \) \
+  | grep -v node_modules | grep -v '/dist/' | grep -v '/generated/' \
+  | xargs grep -n -E "password\s*=\s*[\"'][^\"']{8,}|secret\s*=\s*[\"'][^\"']{8,}|token\s*=\s*[\"'][^\"']{8,}" 2>/dev/null \
   | grep -v -E 'test|spec|example|placeholder|TODO|generate|process\.env|\.env' \
   || true)
 
@@ -42,10 +55,7 @@ echo ""
 
 # --- 3. eval/exec patterns ---
 echo "=== Dangerous Code Patterns ==="
-EVAL_FOUND=$(grep -rn -E '\beval\(|new Function\(' \
-  apps/api/src/ apps/web/src/ \
-  --include="*.ts" --include="*.tsx" \
-  --exclude-dir=node_modules --exclude-dir=generated || true)
+EVAL_FOUND=$(grep_ts '\beval\(|new Function\(' || true)
 
 if [ -z "$EVAL_FOUND" ]; then
   pass "No eval() or new Function() usage"
@@ -55,9 +65,7 @@ else
 fi
 
 # Check for SQL injection (raw queries)
-RAW_SQL=$(grep -rn -E '\$queryRaw|\$executeRaw|\.query\(' \
-  apps/api/src/ --include="*.ts" \
-  --exclude-dir=node_modules --exclude-dir=generated || true)
+RAW_SQL=$(grep_api '\$queryRaw|\$executeRaw|\.query\(' || true)
 
 if [ -z "$RAW_SQL" ]; then
   pass "No raw SQL queries"
@@ -66,11 +74,8 @@ else
   echo "$RAW_SQL" | head -5
 fi
 
-# Check for command injection (template literals in exec)
-CMD_INJECTION=$(grep -rn -E 'execFile|exec\(' \
-  apps/api/src/ --include="*.ts" \
-  --exclude-dir=node_modules --exclude-dir=generated \
-  | grep -v -E 'execFileAsync|promisify|import' || true)
+# Check for command injection
+CMD_INJECTION=$(grep_api 'execFile|exec\(' | grep -v -E 'execFileAsync|promisify|import' || true)
 
 if [ -z "$CMD_INJECTION" ]; then
   pass "No direct exec() calls (using execFile is safer)"
@@ -82,9 +87,7 @@ echo ""
 
 # --- 4. Security headers ---
 echo "=== Security Headers ==="
-HEADERS_FOUND=$(grep -rn -E \
-  'X-Content-Type-Options|X-Frame-Options|Strict-Transport-Security|Referrer-Policy' \
-  apps/api/src/ --include="*.ts" --exclude-dir=generated || true)
+HEADERS_FOUND=$(grep_api 'X-Content-Type-Options|X-Frame-Options|Strict-Transport-Security|Referrer-Policy' || true)
 
 if [ -n "$HEADERS_FOUND" ]; then
   pass "Security headers configured"
@@ -95,8 +98,8 @@ echo ""
 
 # --- 5. Authentication checks ---
 echo "=== Authentication ==="
-JWT_VERIFY=$(grep -rn -E 'verifyBootstrapToken|verifyKeycloakToken|authenticate' \
-  apps/api/src/middleware/ --include="*.ts" || true)
+JWT_VERIFY=$(find apps/api/src/middleware -name '*.ts' \
+  | xargs grep -n -E 'verifyBootstrapToken|verifyKeycloakToken|authenticate' 2>/dev/null || true)
 
 if [ -n "$JWT_VERIFY" ]; then
   pass "JWT verification in auth middleware"
@@ -104,8 +107,7 @@ else
   error "No JWT verification found in middleware"
 fi
 
-RATE_LIMIT=$(grep -rn -E 'rateLimit|rateLimiter' \
-  apps/api/src/ --include="*.ts" --exclude-dir=generated || true)
+RATE_LIMIT=$(grep_api 'rateLimit|rateLimiter' || true)
 
 if [ -n "$RATE_LIMIT" ]; then
   pass "Rate limiting configured"
@@ -116,8 +118,7 @@ echo ""
 
 # --- 6. Encryption ---
 echo "=== Encryption ==="
-ENCRYPTION=$(grep -rn -E 'encryptAsync|decryptAsync|transit|aes-256' \
-  apps/api/src/ --include="*.ts" --exclude-dir=generated || true)
+ENCRYPTION=$(grep_api 'encryptAsync|decryptAsync|transit|aes-256' || true)
 
 if [ -n "$ENCRYPTION" ]; then
   pass "Encryption in use (Transit + AES fallback)"

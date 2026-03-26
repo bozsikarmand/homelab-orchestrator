@@ -215,11 +215,15 @@ e2e-tests:
     - pnpm --filter @homelab/api build
     - pnpm --filter @homelab/web build
     # Start API in background
-    - API_HOST=0.0.0.0 node apps/api/dist/index.js &
+    - API_HOST=0.0.0.0 node apps/api/dist/index.js > /tmp/api.log 2>&1 &
     - sleep 3
+    - cat /tmp/api.log || true
+    - "curl -sf http://localhost:3001/health && echo ' API is up' || echo 'API failed to start'"
     # Start web preview server with proxy to API
-    - pnpm --filter @homelab/web exec vite preview --port 8080 --host 127.0.0.1 &
+    - pnpm --filter @homelab/web exec vite preview --port 8080 --host 127.0.0.1 > /tmp/web.log 2>&1 &
     - sleep 2
+    - cat /tmp/web.log || true
+    - "curl -sf http://localhost:8080/ > /dev/null && echo 'Web is up' || echo 'Web failed to start'"
     # Run Playwright E2E tests
     - cd apps/web && pnpm exec playwright test --reporter=junit > ../../e2e-results.xml 2>&1; cd ../..; true
   artifacts:
