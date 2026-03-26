@@ -140,7 +140,7 @@ dependency-audit:
 trivy-api:
   stage: security
   image:
-    name: aquasec/trivy:latest
+    name: ghcr.io/aquasecurity/trivy:latest
     entrypoint: [""]
   needs: [container-api]
   only:
@@ -155,7 +155,7 @@ trivy-api:
 trivy-web:
   stage: security
   image:
-    name: aquasec/trivy:latest
+    name: ghcr.io/aquasecurity/trivy:latest
     entrypoint: [""]
   needs: [container-web]
   only:
@@ -215,14 +215,13 @@ e2e-tests:
     - pnpm --filter @homelab/api build
     - pnpm --filter @homelab/web build
     # Start API in background
-    - node apps/api/dist/index.js &
+    - API_HOST=0.0.0.0 node apps/api/dist/index.js &
     - sleep 3
     # Start web preview server with proxy to API
-    - cd apps/web && npx vite preview --port 8080 --host 127.0.0.1 &
-    - cd .
+    - npx --prefix apps/web vite preview --port 8080 --host 127.0.0.1 &
     - sleep 2
     # Run Playwright E2E tests
-    - cd apps/web && npx playwright test --reporter=junit > ../../e2e-results.xml || true
+    - npx --prefix apps/web playwright test --reporter=junit > e2e-results.xml 2>&1 || true
   artifacts:
     when: always
     reports:
