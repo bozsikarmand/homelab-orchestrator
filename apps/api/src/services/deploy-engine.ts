@@ -338,7 +338,17 @@ export class DeployEngine {
   async destroy(service: Service, provider: Provider, logger: JobLogger): Promise<void> {
     let tfDestroyed = false;
 
-    if (!service.tfStatePath) {
+    let workspaceExists = false;
+    if (service.tfStatePath) {
+      try {
+        await fs.access(service.tfStatePath);
+        workspaceExists = true;
+      } catch {
+        await logger.warn(`Workspace not found at ${service.tfStatePath} — skipping terraform destroy`);
+      }
+    }
+
+    if (!service.tfStatePath || !workspaceExists) {
       await logger.warn('No terraform state path found — skipping terraform destroy');
     } else {
       const tfEnv = this.buildTfEnv(provider);
