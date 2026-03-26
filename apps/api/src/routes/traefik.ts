@@ -65,6 +65,7 @@ traefikRouter.get('/config', async (req, res, next) => {
         name: true,
         ipAddress: true,
         outputs: true,
+        config: true,
       },
     });
 
@@ -74,7 +75,9 @@ traefikRouter.get('/config', async (req, res, next) => {
 
     for (const service of services) {
       const routerName = `svc-${service.catalogSlug}`;
-      const host = `${service.catalogSlug}.${TRAEFIK_DOMAIN}`;
+      const config = service.config as Record<string, unknown> | null;
+      const customHostname = config?.hostname as string | undefined;
+      const host = customHostname || `${service.catalogSlug}.${TRAEFIK_DOMAIN}`;
 
       // Traefik dashboard uses the built-in api@internal service
       if (service.catalogSlug === 'traefik') {
