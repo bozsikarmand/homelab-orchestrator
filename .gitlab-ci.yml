@@ -218,10 +218,11 @@ e2e-tests:
     - API_HOST=0.0.0.0 node apps/api/dist/index.js &
     - sleep 3
     # Start web preview server with proxy to API
-    - npx --prefix apps/web vite preview --port 8080 --host 127.0.0.1 &
+    - pnpm --filter @homelab/web exec vite preview --port 8080 --host 127.0.0.1 &
     - sleep 2
     # Run Playwright E2E tests
-    - npx --prefix apps/web playwright test --reporter=junit > e2e-results.xml 2>&1 || true
+    - cd apps/web && pnpm exec playwright test --reporter=junit > ../../e2e-results.xml 2>&1; cd ../..
+    - true
   artifacts:
     when: always
     reports:

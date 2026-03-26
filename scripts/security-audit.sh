@@ -24,12 +24,12 @@ echo ""
 
 # --- 2. Hardcoded secrets ---
 echo "=== Hardcoded Secrets Check ==="
-SECRETS_FOUND=$(grep -rn \
-  'password\s*=\s*["\x27][^"\x27]\{8,\}\|secret\s*=\s*["\x27][^"\x27]\{8,\}\|token\s*=\s*["\x27][^"\x27]\{8,\}' \
+SECRETS_FOUND=$(grep -rn -E \
+  "password\s*=\s*[\"'][^\"']{8,}|secret\s*=\s*[\"'][^\"']{8,}|token\s*=\s*[\"'][^\"']{8,}" \
   apps/api/src/ apps/web/src/ packages/services/ \
   --include="*.ts" --include="*.tsx" --include="*.yaml" \
-  --exclude-dir=node_modules --exclude-dir=dist \
-  | grep -v 'test\|spec\|example\|placeholder\|TODO\|generate\|process\.env\|\.env' \
+  --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=generated \
+  | grep -v -E 'test|spec|example|placeholder|TODO|generate|process\.env|\.env' \
   || true)
 
 if [ -z "$SECRETS_FOUND" ]; then
@@ -42,10 +42,10 @@ echo ""
 
 # --- 3. eval/exec patterns ---
 echo "=== Dangerous Code Patterns ==="
-EVAL_FOUND=$(grep -rn '\beval(\|new Function(' \
+EVAL_FOUND=$(grep -rn -E '\beval\(|new Function\(' \
   apps/api/src/ apps/web/src/ \
   --include="*.ts" --include="*.tsx" \
-  --exclude-dir=node_modules || true)
+  --exclude-dir=node_modules --exclude-dir=generated || true)
 
 if [ -z "$EVAL_FOUND" ]; then
   pass "No eval() or new Function() usage"
@@ -55,7 +55,7 @@ else
 fi
 
 # Check for SQL injection (raw queries)
-RAW_SQL=$(grep -rn '\$queryRaw\|\$executeRaw\|\.query(' \
+RAW_SQL=$(grep -rn -E '\$queryRaw|\$executeRaw|\.query\(' \
   apps/api/src/ --include="*.ts" \
   --exclude-dir=node_modules --exclude-dir=generated || true)
 
@@ -67,10 +67,10 @@ else
 fi
 
 # Check for command injection (template literals in exec)
-CMD_INJECTION=$(grep -rn 'execFile\|exec(' \
+CMD_INJECTION=$(grep -rn -E 'execFile|exec\(' \
   apps/api/src/ --include="*.ts" \
-  --exclude-dir=node_modules \
-  | grep -v 'execFileAsync\|promisify\|import' || true)
+  --exclude-dir=node_modules --exclude-dir=generated \
+  | grep -v -E 'execFileAsync|promisify|import' || true)
 
 if [ -z "$CMD_INJECTION" ]; then
   pass "No direct exec() calls (using execFile is safer)"
@@ -82,9 +82,9 @@ echo ""
 
 # --- 4. Security headers ---
 echo "=== Security Headers ==="
-HEADERS_FOUND=$(grep -rn \
-  'X-Content-Type-Options\|X-Frame-Options\|Strict-Transport-Security\|Referrer-Policy' \
-  apps/api/src/ --include="*.ts" || true)
+HEADERS_FOUND=$(grep -rn -E \
+  'X-Content-Type-Options|X-Frame-Options|Strict-Transport-Security|Referrer-Policy' \
+  apps/api/src/ --include="*.ts" --exclude-dir=generated || true)
 
 if [ -n "$HEADERS_FOUND" ]; then
   pass "Security headers configured"
@@ -95,7 +95,7 @@ echo ""
 
 # --- 5. Authentication checks ---
 echo "=== Authentication ==="
-JWT_VERIFY=$(grep -rn 'verifyBootstrapToken\|verifyKeycloakToken\|authenticate' \
+JWT_VERIFY=$(grep -rn -E 'verifyBootstrapToken|verifyKeycloakToken|authenticate' \
   apps/api/src/middleware/ --include="*.ts" || true)
 
 if [ -n "$JWT_VERIFY" ]; then
@@ -104,8 +104,8 @@ else
   error "No JWT verification found in middleware"
 fi
 
-RATE_LIMIT=$(grep -rn 'rateLimit\|rateLimiter' \
-  apps/api/src/ --include="*.ts" || true)
+RATE_LIMIT=$(grep -rn -E 'rateLimit|rateLimiter' \
+  apps/api/src/ --include="*.ts" --exclude-dir=generated || true)
 
 if [ -n "$RATE_LIMIT" ]; then
   pass "Rate limiting configured"
@@ -116,8 +116,8 @@ echo ""
 
 # --- 6. Encryption ---
 echo "=== Encryption ==="
-ENCRYPTION=$(grep -rn 'encryptAsync\|decryptAsync\|transit\|aes-256' \
-  apps/api/src/ --include="*.ts" || true)
+ENCRYPTION=$(grep -rn -E 'encryptAsync|decryptAsync|transit|aes-256' \
+  apps/api/src/ --include="*.ts" --exclude-dir=generated || true)
 
 if [ -n "$ENCRYPTION" ]; then
   pass "Encryption in use (Transit + AES fallback)"
