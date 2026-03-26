@@ -51,6 +51,12 @@ export class DeployEngine {
       service.catalogSlug,
     );
 
+    // Save workspace path early so destroy can find terraform state if deploy fails midway
+    await prisma.service.update({
+      where: { id: service.id },
+      data: { tfStatePath: workspacePath },
+    });
+
     // 2. Write provider configuration (SSH access to Proxmox host)
     await this.writeProviderConfig(workspacePath, provider);
 
@@ -171,6 +177,16 @@ export class DeployEngine {
           : vmIdOutput;
         vmId = typeof raw === 'number' ? raw : parseInt(String(raw), 10) || null;
       }
+
+      // Save VM ID and outputs early so destroy can use Proxmox API fallback if later steps fail
+      await prisma.service.update({
+        where: { id: service.id },
+        data: {
+          vmId,
+          ipAddress,
+          outputs: outputs as any,
+        },
+      });
 
       // 9. Run postDeploy steps (collect credentials via SSH before key is destroyed)
       let encryptedCredentials: string | null = null;
