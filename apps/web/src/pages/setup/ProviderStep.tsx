@@ -31,6 +31,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
   const [testResult, setTestResult] = useState<boolean | null>(null);
   const [testMessage, setTestMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [showInfra, setShowInfra] = useState(false);
 
   // Connection credentials that require re-testing when changed
   const connectionKeys = new Set(['endpoint', 'tokenId', 'tokenSecret', 'apiToken', 'accessKeyId', 'secretAccessKey', 'region', 'host', 'port', 'username', 'privateKey', 'insecureTls']);
@@ -55,6 +56,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
       const result = await testProvider(config);
       setTestResult(result.success);
       setTestMessage(result.message);
+      if (result.success) setShowInfra(true);
       if (!result.success) {
         setError(result.message);
       }
@@ -148,8 +150,8 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               />
             </div>
 
-            {/* Infrastructure settings (shown after successful test) */}
-            {testResult === true && (
+            {/* Infrastructure settings (shown after first successful test, persists across re-tests) */}
+            {showInfra && (
               <>
                 <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-2">
                   <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
@@ -408,6 +410,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             onChange={(e) => {
               setConfig({ type: e.target.value, name: config.name, credentials: {} });
               setTestResult(null);
+              setShowInfra(false);
             }}
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
           >
