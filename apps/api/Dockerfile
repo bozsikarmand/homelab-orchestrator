@@ -85,10 +85,10 @@ COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
 COPY packages/services/ packages/services/
 
 # Generate Prisma client for production platform, then prune dev deps
+# Clean up test fixtures with SSH keys (trivy flags these)
 RUN pnpm --filter @homelab/api exec prisma generate && \
     pnpm prune --prod && \
-    find /app/node_modules -path '*/test/fixtures*' -type d -exec rm -rf {} + 2>/dev/null; \
-    find /app/node_modules -type f \( -name "*.pem" -o -name "*.key" \) -delete 2>/dev/null; \
+    rm -rf /app/node_modules/.pnpm/ssh2@*/node_modules/ssh2/test 2>/dev/null; \
     rm -rf /etc/ssh/ssh_host_* 2>/dev/null; true
 
 # Create data directories

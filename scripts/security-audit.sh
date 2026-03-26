@@ -15,16 +15,18 @@ pass()  { echo "  [PASS] $1"; }
 
 # Helper: grep TypeScript source files (excludes node_modules, dist, generated)
 grep_ts() {
-  find apps/api/src apps/web/src -name '*.ts' -o -name '*.tsx' \
+  find apps/api/src apps/web/src \( -name '*.ts' -o -name '*.tsx' \) \
+    2>/dev/null \
     | grep -v node_modules | grep -v '/dist/' | grep -v '/generated/' \
-    | xargs grep -n -E "$@" 2>/dev/null
+    | xargs -r grep -n -E "$@" 2>/dev/null
 }
 
 # Helper: grep only API source
 grep_api() {
-  find apps/api/src -name '*.ts' \
+  find apps/api/src \( -name '*.ts' -o -name '*.tsx' \) \
+    2>/dev/null \
     | grep -v node_modules | grep -v '/dist/' | grep -v '/generated/' \
-    | xargs grep -n -E "$@" 2>/dev/null
+    | xargs -r grep -n -E "$@" 2>/dev/null
 }
 
 # --- 1. Dependency audit ---
@@ -40,8 +42,9 @@ echo ""
 echo "=== Hardcoded Secrets Check ==="
 SECRETS_FOUND=$(find apps/api/src apps/web/src packages/services \
   \( -name '*.ts' -o -name '*.tsx' -o -name '*.yaml' \) \
+  2>/dev/null \
   | grep -v node_modules | grep -v '/dist/' | grep -v '/generated/' \
-  | xargs grep -n -E "password\s*=\s*[\"'][^\"']{8,}|secret\s*=\s*[\"'][^\"']{8,}|token\s*=\s*[\"'][^\"']{8,}" 2>/dev/null \
+  | xargs -r grep -n -E "password\s*=\s*[\"'][^\"']{8,}|secret\s*=\s*[\"'][^\"']{8,}|token\s*=\s*[\"'][^\"']{8,}" 2>/dev/null \
   | grep -v -E 'test|spec|example|placeholder|TODO|generate|process\.env|\.env' \
   || true)
 
@@ -98,8 +101,8 @@ echo ""
 
 # --- 5. Authentication checks ---
 echo "=== Authentication ==="
-JWT_VERIFY=$(find apps/api/src/middleware -name '*.ts' \
-  | xargs grep -n -E 'verifyBootstrapToken|verifyKeycloakToken|authenticate' 2>/dev/null || true)
+JWT_VERIFY=$(find apps/api/src/middleware -name '*.ts' 2>/dev/null \
+  | xargs -r grep -n -E 'verifyBootstrapToken|verifyKeycloakToken|authenticate' 2>/dev/null || true)
 
 if [ -n "$JWT_VERIFY" ]; then
   pass "JWT verification in auth middleware"
