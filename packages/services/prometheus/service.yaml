@@ -1,9 +1,42 @@
-name: Prometheus + Grafana
 slug: prometheus
-description: Monitoring stack — Prometheus metrics collection + Grafana dashboards + Alertmanager
-icon: activity
+name: Prometheus + Grafana
+displayName: "Prometheus + Grafana Monitoring Stack"
+description: "Full monitoring stack — Prometheus metrics collection, Grafana dashboards, and Alertmanager alerts. Auto-configured to scrape the orchestrator API."
+version: "3.10.0"
+icon: "activity"
 category: monitoring
 tags: [monitoring, metrics, alerting, grafana, prometheus]
+
+docs:
+  url: "https://prometheus.io/docs"
+  setup: |
+    After deployment:
+
+    1. Access Grafana at https://grafana.armands.dev (admin / generated password)
+    2. Access Prometheus at https://prometheus.armands.dev
+    3. Prometheus auto-scrapes the orchestrator /api/metrics endpoint
+
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 40
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 60
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 9090
+    protocol: tcp
+    description: "Prometheus Web UI & API"
+  - port: 3000
+    protocol: tcp
+    description: "Grafana Web UI"
+  - port: 9093
+    protocol: tcp
+    description: "Alertmanager"
 
 variables:
   - name: vm_ip
@@ -30,14 +63,15 @@ variables:
     label: Grafana Admin Password
     type: password
     generate: true
-    length: 24
+    generateLength: 24
   - name: operator_ssh_public_key
     label: SSH Public Key (for debug access)
     type: textarea
     required: false
 
 terraform:
-  source: file:///app/packages/services/prometheus/terraform
+  module: file:///app/packages/services/prometheus/terraform
+  injectOrchestratorUrl: true
   variableMapping:
     vm_ip: vm_ip
     vm_gateway: vm_gateway
@@ -46,13 +80,23 @@ terraform:
     grafana_admin_password: grafana_admin_password
     operator_ssh_public_key: operator_ssh_public_key
   outputs:
-    - vm_ip
-    - vm_id
-    - grafana_url
-    - prometheus_url
-  injectOrchestratorUrl: true
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+    - name: grafana_url
+      label: Grafana URL
+    - name: prometheus_url
+      label: Prometheus URL
 
 postDeploy:
-  - command: "cat /opt/grafana/admin-credentials.json"
-    host: "{{outputs.vm_ip}}"
-    user: deploy
+  - type: ssh
+    command: "cat /opt/grafana/admin-credentials.json"
+    saveAs: grafana_credentials
+
+healthCheck:
+  type: http
+  path: /-/healthy
+  port: 9090
+  interval: 30
+  timeout: 5
