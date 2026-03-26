@@ -117,7 +117,7 @@ runcmd:
       --network=host \
       -v /opt/prometheus/config:/etc/prometheus:z \
       -v /opt/prometheus/data:/prometheus:z \
-      docker.io/prom/prometheus:latest \
+      docker.io/prom/prometheus:v3.10.0 \
       --config.file=/etc/prometheus/prometheus.yml \
       --storage.tsdb.path=/prometheus \
       --storage.tsdb.retention.time=${prometheus_retention} \
@@ -147,7 +147,7 @@ runcmd:
       -e GF_SECURITY_ADMIN_PASSWORD=${grafana_admin_password} \
       -e GF_USERS_ALLOW_SIGN_UP=false \
       -e GF_SERVER_ROOT_URL=https://grafana.${domain} \
-      docker.io/grafana/grafana:latest
+      docker.io/grafana/grafana:12.4.2
     ExecStop=/usr/bin/podman stop grafana
     Restart=always
     RestartSec=10
@@ -170,7 +170,7 @@ runcmd:
       --network=host \
       -v /opt/alertmanager/config:/etc/alertmanager:z \
       -v /opt/alertmanager/data:/alertmanager:z \
-      docker.io/prom/alertmanager:latest \
+      docker.io/prom/alertmanager:v0.31.1 \
       --config.file=/etc/alertmanager/alertmanager.yml \
       --storage.path=/alertmanager
     ExecStop=/usr/bin/podman stop alertmanager

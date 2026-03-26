@@ -6,10 +6,15 @@ categories:
     description: "Essential infrastructure services"
     order: 1
 
+  - slug: monitoring
+    name: "Monitoring"
+    description: "Observability and monitoring tools"
+    order: 2
+
   - slug: development
     name: "Development"
     description: "Development and deployment tools"
-    order: 2
+    order: 3
 
 services:
   - slug: openbao
@@ -23,6 +28,10 @@ services:
   - slug: keycloak
     path: ./keycloak
     featured: false
+
+  - slug: prometheus
+    path: ./prometheus
+    featured: true
 
   - slug: apex
     path: ./apex
