@@ -58,9 +58,6 @@ terraform:
   module: file:///app/packages/services/prometheus/terraform
   injectOrchestratorUrl: true
   variableMapping:
-    vm_ip: vm_ip
-    vm_gateway: vm_gateway
-    vm_id: vm_id
     prometheus_retention: prometheus_retention
     grafana_admin_password: grafana_admin_password
     operator_ssh_public_key: operator_ssh_public_key
