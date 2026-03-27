@@ -63,6 +63,10 @@ module "monitoring_vm" {
   ip_address           = var.ip_address
   gateway              = var.gateway
   cloud_init_ssh_keys  = var.ssh_public_keys
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_user     = var.ssh_bastion_user
+  ssh_bastion_key_path = var.ssh_bastion_key_path
   cpu_cores            = 2
   memory_mb            = 2048
   disk_size            = 60
