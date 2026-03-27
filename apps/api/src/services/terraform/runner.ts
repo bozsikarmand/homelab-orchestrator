@@ -112,7 +112,7 @@ export class TerraformRunner extends EventEmitter {
     try {
       const files = await fs.readdir(tfSourceDir);
       for (const file of files) {
-        if (file.endsWith('.tf') || file.endsWith('.tf.json') || file.endsWith('.hcl')) {
+        if (file.endsWith('.tf') || file.endsWith('.tf.json') || file.endsWith('.hcl') || file.endsWith('.yaml') || file.endsWith('.yml') || file.endsWith('.tpl')) {
           await fs.copyFile(
             path.join(tfSourceDir, file),
             path.join(workspacePath, file),
