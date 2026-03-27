@@ -67,6 +67,7 @@ module "monitoring_vm" {
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
+  network_bridge       = var.network_bridge
   cpu_cores            = 2
   memory_mb            = 2048
   disk_size            = 60
