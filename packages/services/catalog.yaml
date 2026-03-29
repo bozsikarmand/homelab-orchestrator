@@ -11,10 +11,15 @@ categories:
     description: "Observability and monitoring tools"
     order: 2
 
+  - slug: gaming
+    name: "Gaming"
+    description: "Game server management"
+    order: 3
+
   - slug: development
     name: "Development"
     description: "Development and deployment tools"
-    order: 3
+    order: 4
 
 services:
   - slug: openbao
@@ -31,6 +36,10 @@ services:
 
   - slug: prometheus
     path: ./prometheus
+    featured: true
+
+  - slug: pelican
+    path: ./pelican
     featured: true
 
   - slug: apex
