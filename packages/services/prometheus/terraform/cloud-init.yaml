@@ -197,7 +197,8 @@ runcmd:
     cat > /opt/grafana/admin-credentials.json << 'CREDEOF'
     {"username": "${grafana_admin_user}", "password": "${grafana_admin_password}"}
     CREDEOF
-    chmod 600 /opt/grafana/admin-credentials.json
+    chmod 640 /opt/grafana/admin-credentials.json
+    chown root:wheel /opt/grafana/admin-credentials.json
 
   # Start services
   - systemctl daemon-reload
