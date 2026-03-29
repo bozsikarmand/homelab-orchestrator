@@ -103,9 +103,12 @@ runcmd:
           foldersFromFilesStructure: true
     DBEOF
 
+  # Create dashboards directory for provisioning
+  - mkdir -p /opt/grafana/dashboards
+
   # Set permissions
   - chown -R 65534:65534 /opt/prometheus/data  # nobody:nobody for prometheus
-  - chown -R 472:472 /opt/grafana/data          # grafana user
+  - chown -R 472:472 /opt/grafana/data /opt/grafana/dashboards  # grafana user
 
   # Create systemd services
   - |
@@ -149,6 +152,7 @@ runcmd:
       --network=host \
       -v /opt/grafana/config/provisioning:/etc/grafana/provisioning:z \
       -v /opt/grafana/data:/var/lib/grafana:z \
+      -v /opt/grafana/dashboards:/var/lib/grafana/dashboards:z \
       -e GF_SECURITY_ADMIN_PASSWORD=${grafana_admin_password} \
       -e GF_USERS_ALLOW_SIGN_UP=false \
       -e GF_SERVER_ROOT_URL=https://grafana.${domain} \
