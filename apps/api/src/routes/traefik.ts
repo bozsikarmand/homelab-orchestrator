@@ -129,23 +129,6 @@ traefikRouter.get('/config', async (req, res, next) => {
           entryPoints: ['websecure'],
           tls: {},
         };
-      } else if (service.catalogSlug === 'pelican') {
-        // Pelican: pelican.domain → :443 (nginx with self-signed cert)
-        const ip = service.ipAddress;
-        if (ip) {
-          routers[routerName] = {
-            rule: `Host(\`${host}\`)`,
-            service: routerName,
-            entryPoints: ['websecure'],
-            tls: {},
-          };
-          traefikServices[routerName] = {
-            loadBalancer: {
-              servers: [{ url: `https://${ip}:443` }],
-              serversTransport: 'internal-tls',
-            },
-          };
-        }
       } else if (service.catalogSlug === 'prometheus') {
         // Prometheus stack: prometheus.domain → :9090, grafana.domain → :3000
         const ip = service.ipAddress;

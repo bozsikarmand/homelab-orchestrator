@@ -38,8 +38,8 @@ services:
     path: ./prometheus
     featured: true
 
-  - slug: pelican
-    path: ./pelican
+  - slug: game-server
+    path: ./game-server
     featured: true
 
   - slug: apex

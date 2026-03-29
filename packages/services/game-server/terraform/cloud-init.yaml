@@ -1,0 +1,85 @@
+#cloud-config
+users:
+  - name: deploy
+    groups: [wheel]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+%{for key in ssh_authorized_keys~}
+      - ${key}
+%{endfor~}
+%{if operator_ssh_public_key != ""~}
+      - ${operator_ssh_public_key}
+%{endif~}
+
+packages:
+  - podman
+  - firewalld
+  - jq
+  - curl
+
+runcmd:
+  # Enable firewall
+  - systemctl enable --now firewalld
+  - firewall-cmd --permanent --add-port=${game_port}/${game_proto}
+%{if game_type == "valheim"~}
+  - firewall-cmd --permanent --add-port=2457/udp
+  - firewall-cmd --permanent --add-port=2458/udp
+%{endif~}
+  - firewall-cmd --reload
+
+  # Enable lingering for rootless podman (so containers survive logout)
+  - loginctl enable-linger deploy
+
+  # Create data directory
+  - mkdir -p /opt/game-server/data
+  - chown -R deploy:deploy /opt/game-server
+
+  # Pull container image as deploy user
+  - sudo -u deploy podman pull ${container_image}
+
+  # Create systemd user service for rootless podman
+  - mkdir -p /home/deploy/.config/systemd/user
+  - |
+    cat > /home/deploy/.config/systemd/user/game-server.service << 'SVCEOF'
+    [Unit]
+    Description=Game Server (${game_type})
+    After=network-online.target
+    Wants=network-online.target
+
+    [Service]
+    Type=simple
+    Restart=on-failure
+    RestartSec=10
+
+    ExecStartPre=-/usr/bin/podman rm -f game-server
+    ExecStart=/usr/bin/podman run --name game-server \
+      --rm \
+      --network=host \
+%{for key, val in env_vars~}
+      -e ${key}=${val} \
+%{endfor~}
+      -v /opt/game-server/data:/data:z \
+      ${container_image}
+
+    ExecStop=/usr/bin/podman stop -t 30 game-server
+
+    [Install]
+    WantedBy=default.target
+    SVCEOF
+
+  - chown -R deploy:deploy /home/deploy/.config
+
+  # Enable and start as deploy user (rootless)
+  - |
+    sudo -u deploy XDG_RUNTIME_DIR=/run/user/$(id -u deploy) \
+      systemctl --user daemon-reload
+    sudo -u deploy XDG_RUNTIME_DIR=/run/user/$(id -u deploy) \
+      systemctl --user enable --now game-server
+
+  # Save connection info
+  - |
+    cat > /opt/game-server/connection-info.json << 'INFOEOF'
+    {"game_type": "${game_type}", "port": ${game_port}, "protocol": "${game_proto}"}
+    INFOEOF
+    chmod 644 /opt/game-server/connection-info.json
