@@ -1,0 +1,117 @@
+slug: game-server
+name: Game Server
+displayName: "Game Server"
+description: "Deploy game servers with rootless Podman — secure, no root containers. Supports Minecraft (PaperMC/Vanilla), Valheim, Terraria, and more."
+version: "1.0.0"
+icon: "gamepad-2"
+category: gaming
+tags: [gaming, minecraft, valheim, terraria, game-server]
+
+docs:
+  url: "https://docker-minecraft-server.readthedocs.io"
+  setup: |
+    After deployment, the game server starts automatically.
+
+    Connect with your game client:
+    - Minecraft: server address is the VM IP on port 25565
+    - Valheim: server address is the VM IP on port 2456
+
+    To manage the server:
+      ssh deploy@<vm-ip>
+      podman logs -f game-server
+      podman exec -it game-server rcon-cli   # Minecraft console
+
+    Server data is in /opt/game-server/data (persisted across restarts).
+
+resources:
+  minCores: 2
+  minMemoryMB: 4096
+  minDiskGB: 40
+  recommendedCores: 4
+  recommendedMemoryMB: 8192
+  recommendedDiskGB: 60
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 25565
+    protocol: tcp
+    description: "Minecraft (Java Edition)"
+  - port: 19132
+    protocol: udp
+    description: "Minecraft (Bedrock Edition)"
+  - port: 2456
+    protocol: udp
+    description: "Valheim"
+  - port: 7777
+    protocol: tcp
+    description: "Terraria"
+
+variables:
+  - name: game_type
+    label: Game Type
+    type: select
+    required: true
+    default: "minecraft-paper"
+    options:
+      - value: minecraft-paper
+        label: "Minecraft — PaperMC (recommended)"
+      - value: minecraft-vanilla
+        label: "Minecraft — Vanilla"
+      - value: minecraft-forge
+        label: "Minecraft — Forge (modded)"
+      - value: minecraft-fabric
+        label: "Minecraft — Fabric (modded)"
+      - value: minecraft-bedrock
+        label: "Minecraft — Bedrock Edition"
+      - value: valheim
+        label: "Valheim"
+      - value: terraria
+        label: "Terraria"
+  - name: server_name
+    label: Server Name
+    type: string
+    default: "Homelab Server"
+    description: "Displayed in the server list"
+  - name: max_players
+    label: Max Players
+    type: number
+    default: 10
+  - name: server_memory
+    label: Server Memory (MB)
+    type: number
+    default: 4096
+    description: "RAM allocated to the game server"
+  - name: server_password
+    label: Server Password (optional)
+    type: password
+    required: false
+    description: "Required for Valheim, optional for others"
+  - name: operator_ssh_public_key
+    label: SSH Public Key (for debug access)
+    type: textarea
+    required: false
+
+terraform:
+  module: file:///app/packages/services/game-server/terraform
+  variableMapping:
+    game_type: game_type
+    server_name: server_name
+    max_players: max_players
+    server_memory: server_memory
+    server_password: server_password
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+    - name: connect_info
+      label: How to Connect
+
+healthCheck:
+  type: tcp
+  port: 25565
+  interval: 60
+  timeout: 5
