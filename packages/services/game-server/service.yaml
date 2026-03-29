@@ -56,19 +56,141 @@ variables:
     default: "minecraft-paper"
     options:
       - value: minecraft-paper
-        label: "Minecraft — PaperMC (recommended)"
+        label: "Minecraft — PaperMC"
       - value: minecraft-vanilla
         label: "Minecraft — Vanilla"
       - value: minecraft-forge
-        label: "Minecraft — Forge (modded)"
+        label: "Minecraft — Forge"
       - value: minecraft-fabric
-        label: "Minecraft — Fabric (modded)"
+        label: "Minecraft — Fabric"
+      - value: minecraft-neoforge
+        label: "Minecraft — NeoForge"
+      - value: minecraft-purpur
+        label: "Minecraft — Purpur"
+      - value: minecraft-spigot
+        label: "Minecraft — Spigot"
+      - value: minecraft-quilt
+        label: "Minecraft — Quilt"
+      - value: minecraft-folia
+        label: "Minecraft — Folia"
+      - value: minecraft-curseforge
+        label: "Minecraft — CurseForge Modpack"
+      - value: minecraft-modrinth
+        label: "Minecraft — Modrinth Modpack"
+      - value: minecraft-ftb
+        label: "Minecraft — Feed The Beast"
+      - value: minecraft-sponge
+        label: "Minecraft — SpongeForge"
       - value: minecraft-bedrock
         label: "Minecraft — Bedrock Edition"
+      - value: minecraft-bungeecord
+        label: "Minecraft — BungeeCord Proxy"
+      - value: minecraft-velocity
+        label: "Minecraft — Velocity Proxy"
+      - value: minecraft-waterfall
+        label: "Minecraft — Waterfall Proxy"
       - value: valheim
         label: "Valheim"
       - value: terraria
-        label: "Terraria"
+        label: "Terraria — Vanilla"
+      - value: terraria-tmodloader
+        label: "Terraria — tModLoader (modded)"
+      - value: rust
+        label: "Rust"
+      - value: ark-se
+        label: "ARK: Survival Evolved"
+      - value: ark-sa
+        label: "ARK: Survival Ascended"
+      - value: conan-exiles
+        label: "Conan Exiles"
+      - value: dayz
+        label: "DayZ"
+      - value: project-zomboid
+        label: "Project Zomboid"
+      - value: v-rising
+        label: "V Rising"
+      - value: enshrouded
+        label: "Enshrouded"
+      - value: palworld
+        label: "Palworld"
+      - value: sons-of-the-forest
+        label: "Sons of the Forest"
+      - value: the-forest
+        label: "The Forest"
+      - value: satisfactory
+        label: "Satisfactory"
+      - value: factorio
+        label: "Factorio"
+      - value: dont-starve-together
+        label: "Don't Starve Together"
+      - value: eco
+        label: "Eco"
+      - value: stationeers
+        label: "Stationeers"
+      - value: core-keeper
+        label: "Core Keeper"
+      - value: 7dtd
+        label: "7 Days to Die"
+      - value: barotrauma
+        label: "Barotrauma"
+      - value: cs2
+        label: "Counter-Strike 2"
+      - value: tf2
+        label: "Team Fortress 2"
+      - value: css
+        label: "Counter-Strike: Source"
+      - value: gmod
+        label: "Garry's Mod"
+      - value: insurgency-sandstorm
+        label: "Insurgency: Sandstorm"
+      - value: squad
+        label: "Squad"
+      - value: left4dead2
+        label: "Left 4 Dead 2"
+      - value: pavlov-vr
+        label: "Pavlov VR"
+      - value: mordhau
+        label: "Mordhau"
+      - value: killing-floor-2
+        label: "Killing Floor 2"
+      - value: risk-of-rain-2
+        label: "Risk of Rain 2"
+      - value: assetto-corsa
+        label: "Assetto Corsa"
+      - value: euro-truck-sim
+        label: "Euro Truck Simulator 2"
+      - value: beammp
+        label: "BeamMP (BeamNG.drive)"
+      - value: wreckfest
+        label: "Wreckfest"
+      - value: space-engineers
+        label: "Space Engineers"
+      - value: stormworks
+        label: "Stormworks: Build and Rescue"
+      - value: unturned
+        label: "Unturned"
+      - value: starbound
+        label: "Starbound"
+      - value: vintage-story
+        label: "Vintage Story"
+      - value: openttd
+        label: "OpenTTD"
+      - value: minetest
+        label: "Minetest"
+      - value: space-station-14
+        label: "Space Station 14"
+      - value: subnautica
+        label: "Subnautica (Nitrox)"
+      - value: hurtworld
+        label: "Hurtworld"
+      - value: fivem
+        label: "FiveM (GTA V)"
+      - value: altv
+        label: "alt:V (GTA V)"
+      - value: teamspeak
+        label: "TeamSpeak 3"
+      - value: mumble
+        label: "Mumble Server"
   - name: server_name
     label: Server Name
     type: string

@@ -1,0 +1,504 @@
+# Game Server Eggs — each entry defines a deployable game server
+# Format: image, ports, env vars, category
+# Based on Pelican eggs catalog: https://pelican-eggs.github.io/pelican/
+
+# =============================================================================
+# MINECRAFT
+# =============================================================================
+minecraft-paper:
+  name: "Minecraft — PaperMC"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: PAPER, EULA: "TRUE"}
+
+minecraft-vanilla:
+  name: "Minecraft — Vanilla"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: VANILLA, EULA: "TRUE"}
+
+minecraft-forge:
+  name: "Minecraft — Forge"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: FORGE, EULA: "TRUE"}
+
+minecraft-fabric:
+  name: "Minecraft — Fabric"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: FABRIC, EULA: "TRUE"}
+
+minecraft-neoforge:
+  name: "Minecraft — NeoForge"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: NEOFORGE, EULA: "TRUE"}
+
+minecraft-purpur:
+  name: "Minecraft — Purpur"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: PURPUR, EULA: "TRUE"}
+
+minecraft-spigot:
+  name: "Minecraft — Spigot"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: SPIGOT, EULA: "TRUE"}
+
+minecraft-quilt:
+  name: "Minecraft — Quilt"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: QUILT, EULA: "TRUE"}
+
+minecraft-folia:
+  name: "Minecraft — Folia"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: FOLIA, EULA: "TRUE"}
+
+minecraft-curseforge:
+  name: "Minecraft — CurseForge Modpack"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: AUTO_CURSEFORGE, EULA: "TRUE"}
+
+minecraft-modrinth:
+  name: "Minecraft — Modrinth Modpack"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: MODRINTH, EULA: "TRUE"}
+
+minecraft-ftb:
+  name: "Minecraft — Feed The Beast"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: FTBA, EULA: "TRUE"}
+
+minecraft-sponge:
+  name: "Minecraft — SpongeForge"
+  category: minecraft
+  image: docker.io/itzg/minecraft-server:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {TYPE: SPONGEFORGE, EULA: "TRUE"}
+
+minecraft-bedrock:
+  name: "Minecraft — Bedrock Edition"
+  category: minecraft
+  image: docker.io/itzg/minecraft-bedrock-server:latest
+  ports: [{port: 19132, proto: udp}]
+  env: {EULA: "TRUE"}
+
+minecraft-bungeecord:
+  name: "Minecraft — BungeeCord Proxy"
+  category: minecraft
+  image: docker.io/itzg/bungeecord:latest
+  ports: [{port: 25577, proto: tcp}]
+  env: {TYPE: BUNGEECORD}
+
+minecraft-velocity:
+  name: "Minecraft — Velocity Proxy"
+  category: minecraft
+  image: docker.io/itzg/bungeecord:latest
+  ports: [{port: 25577, proto: tcp}]
+  env: {TYPE: VELOCITY}
+
+minecraft-waterfall:
+  name: "Minecraft — Waterfall Proxy"
+  category: minecraft
+  image: docker.io/itzg/bungeecord:latest
+  ports: [{port: 25577, proto: tcp}]
+  env: {TYPE: WATERFALL}
+
+# =============================================================================
+# SURVIVAL / SANDBOX
+# =============================================================================
+valheim:
+  name: "Valheim"
+  category: survival
+  image: docker.io/lloesche/valheim-server:latest
+  ports: [{port: 2456, proto: udp}, {port: 2457, proto: udp}, {port: 2458, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}", WORLD_NAME: Homelab, SERVER_PASS: "{{server_password}}"}
+
+terraria:
+  name: "Terraria — Vanilla"
+  category: survival
+  image: docker.io/ryshe/terraria:latest
+  ports: [{port: 7777, proto: tcp}]
+  env: {WORLD_FILENAME: homelab.wld}
+  data_path: /root/.local/share/Terraria/Worlds
+
+terraria-tmodloader:
+  name: "Terraria — tModLoader (modded)"
+  category: survival
+  image: docker.io/jacobsmile/tmodloader1.4:latest
+  ports: [{port: 7777, proto: tcp}]
+  env: {WORLD_FILENAME: homelab.wld}
+
+rust:
+  name: "Rust"
+  category: survival
+  image: docker.io/didstopia/rust-server:latest
+  ports: [{port: 28015, proto: tcp}, {port: 28016, proto: tcp}]
+  env: {RUST_SERVER_NAME: "{{server_name}}", RUST_SERVER_MAXPLAYERS: "{{max_players}}"}
+
+ark-se:
+  name: "ARK: Survival Evolved"
+  category: survival
+  image: docker.io/hermsi/ark-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 7778, proto: udp}, {port: 27015, proto: udp}]
+  env: {SESSION_NAME: "{{server_name}}", MAX_PLAYERS: "{{max_players}}"}
+
+ark-sa:
+  name: "ARK: Survival Ascended"
+  category: survival
+  image: docker.io/acekorneya/asa_server:latest
+  ports: [{port: 7777, proto: udp}, {port: 7778, proto: udp}, {port: 27015, proto: udp}]
+  env: {SESSION_NAME: "{{server_name}}", MAX_PLAYERS: "{{max_players}}"}
+
+conan-exiles:
+  name: "Conan Exiles"
+  category: survival
+  image: docker.io/alinmear/docker-conanexiles:latest
+  ports: [{port: 7777, proto: udp}, {port: 7778, proto: udp}, {port: 27015, proto: udp}]
+  env: {CONANEXILES_SERVER_NAME: "{{server_name}}"}
+
+dayz:
+  name: "DayZ"
+  category: survival
+  image: docker.io/didstopia/dayz-server:latest
+  ports: [{port: 2302, proto: udp}, {port: 27016, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+project-zomboid:
+  name: "Project Zomboid"
+  category: survival
+  image: docker.io/renegademaster/zomboid-dedicated-server:latest
+  ports: [{port: 16261, proto: udp}, {port: 16262, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}", MAX_PLAYERS: "{{max_players}}"}
+
+v-rising:
+  name: "V Rising"
+  category: survival
+  image: docker.io/trueosiris/vrising:latest
+  ports: [{port: 9876, proto: udp}, {port: 9877, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}", MAX_USERS: "{{max_players}}"}
+
+enshrouded:
+  name: "Enshrouded"
+  category: survival
+  image: docker.io/sknnr/enshrouded-dedicated-server:latest
+  ports: [{port: 15636, proto: udp}, {port: 15637, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}", SERVER_PASSWORD: "{{server_password}}", SERVER_MAXPLAYERS: "{{max_players}}"}
+
+palworld:
+  name: "Palworld"
+  category: survival
+  image: docker.io/thijsvanloef/palworld-server-docker:latest
+  ports: [{port: 8211, proto: udp}, {port: 27015, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}", MAX_PLAYERS: "{{max_players}}", ADMIN_PASSWORD: "{{server_password}}"}
+
+sons-of-the-forest:
+  name: "Sons of the Forest"
+  category: survival
+  image: docker.io/jammsen/sons-of-the-forest-dedicated-server:latest
+  ports: [{port: 8766, proto: udp}, {port: 27016, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+the-forest:
+  name: "The Forest"
+  category: survival
+  image: docker.io/jammsen/the-forest-dedicated-server:latest
+  ports: [{port: 27015, proto: udp}, {port: 27016, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+satisfactory:
+  name: "Satisfactory"
+  category: survival
+  image: docker.io/wolveix/satisfactory-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 15000, proto: udp}, {port: 15777, proto: udp}]
+  env: {MAXPLAYERS: "{{max_players}}"}
+
+factorio:
+  name: "Factorio"
+  category: survival
+  image: docker.io/factoriotools/factorio:latest
+  ports: [{port: 34197, proto: udp}]
+  env: {SAVE_NAME: homelab}
+
+dont-starve-together:
+  name: "Don't Starve Together"
+  category: survival
+  image: docker.io/jamesits/dst-server:latest
+  ports: [{port: 10999, proto: udp}, {port: 10998, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+eco:
+  name: "Eco"
+  category: survival
+  image: docker.io/strangeloopgames/eco-game-server:latest
+  ports: [{port: 3000, proto: tcp}, {port: 3001, proto: tcp}]
+  env: {}
+
+stationeers:
+  name: "Stationeers"
+  category: survival
+  image: docker.io/hetsh/stationeers:latest
+  ports: [{port: 27016, proto: udp}]
+  env: {WORLD_NAME: homelab}
+
+core-keeper:
+  name: "Core Keeper"
+  category: survival
+  image: docker.io/escaping/core-keeper-dedicated:latest
+  ports: [{port: 27015, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}", MAX_PLAYERS: "{{max_players}}"}
+
+# =============================================================================
+# FPS / SHOOTERS
+# =============================================================================
+cs2:
+  name: "Counter-Strike 2"
+  category: fps
+  image: docker.io/joedwards32/cs2:latest
+  ports: [{port: 27015, proto: tcp}, {port: 27015, proto: udp}, {port: 27020, proto: udp}]
+  env: {CS2_SERVERNAME: "{{server_name}}", CS2_MAXPLAYERS: "{{max_players}}"}
+
+tf2:
+  name: "Team Fortress 2"
+  category: fps
+  image: docker.io/cm2network/tf2:latest
+  ports: [{port: 27015, proto: tcp}, {port: 27015, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}", SRCDS_MAXPLAYERS: "{{max_players}}"}
+
+css:
+  name: "Counter-Strike: Source"
+  category: fps
+  image: docker.io/cm2network/css:latest
+  ports: [{port: 27015, proto: tcp}, {port: 27015, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}", SRCDS_MAXPLAYERS: "{{max_players}}"}
+
+gmod:
+  name: "Garry's Mod"
+  category: fps
+  image: docker.io/cm2network/gmod:latest
+  ports: [{port: 27015, proto: tcp}, {port: 27015, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}", SRCDS_MAXPLAYERS: "{{max_players}}"}
+
+insurgency-sandstorm:
+  name: "Insurgency: Sandstorm"
+  category: fps
+  image: docker.io/andrewmhub/insurgency-sandstorm:latest
+  ports: [{port: 27102, proto: udp}, {port: 27131, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+squad:
+  name: "Squad"
+  category: fps
+  image: docker.io/cm2network/squad:latest
+  ports: [{port: 7787, proto: udp}, {port: 27165, proto: udp}, {port: 21114, proto: tcp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}"}
+
+left4dead2:
+  name: "Left 4 Dead 2"
+  category: fps
+  image: docker.io/cm2network/l4d2:latest
+  ports: [{port: 27015, proto: tcp}, {port: 27015, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}", SRCDS_MAXPLAYERS: "{{max_players}}"}
+
+pavlov-vr:
+  name: "Pavlov VR"
+  category: fps
+  image: docker.io/cm2network/pavlov:latest
+  ports: [{port: 7777, proto: udp}, {port: 8177, proto: tcp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+mordhau:
+  name: "Mordhau"
+  category: fps
+  image: docker.io/cm2network/mordhau:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}, {port: 15000, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}"}
+
+# =============================================================================
+# RACING / SIMULATION
+# =============================================================================
+assetto-corsa:
+  name: "Assetto Corsa"
+  category: racing
+  image: docker.io/seejy/assetto-server-manager:latest
+  ports: [{port: 9600, proto: tcp}, {port: 9600, proto: udp}, {port: 8081, proto: tcp}]
+  env: {}
+
+euro-truck-sim:
+  name: "Euro Truck Simulator 2"
+  category: racing
+  image: docker.io/jammsen/euro-truck-simulator-2-dedicated-server:latest
+  ports: [{port: 27015, proto: udp}, {port: 27016, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+beammp:
+  name: "BeamMP (BeamNG.drive)"
+  category: racing
+  image: docker.io/rouhim/beammp-server:latest
+  ports: [{port: 30814, proto: tcp}, {port: 30814, proto: udp}]
+  env: {NAME: "{{server_name}}", MAX_PLAYERS: "{{max_players}}"}
+
+# =============================================================================
+# STRATEGY / SANDBOX
+# =============================================================================
+space-engineers:
+  name: "Space Engineers"
+  category: strategy
+  image: docker.io/mmmaxwwwell/space-engineers-dedicated-server:latest
+  ports: [{port: 27016, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+stormworks:
+  name: "Stormworks: Build and Rescue"
+  category: strategy
+  image: docker.io/aterfax/stormworks:latest
+  ports: [{port: 25564, proto: udp}]
+  env: {}
+
+unturned:
+  name: "Unturned"
+  category: strategy
+  image: docker.io/cm2network/unturned:latest
+  ports: [{port: 27015, proto: udp}, {port: 27016, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}"}
+
+starbound:
+  name: "Starbound"
+  category: strategy
+  image: docker.io/hetsh/starbound:latest
+  ports: [{port: 21025, proto: tcp}]
+  env: {}
+
+vintage-story:
+  name: "Vintage Story"
+  category: strategy
+  image: docker.io/devidian/vintagestory:latest
+  ports: [{port: 42420, proto: tcp}]
+  env: {SERVER_NAME: "{{server_name}}", MAX_CLIENTS: "{{max_players}}"}
+
+# =============================================================================
+# GTA / ROLEPLAY
+# =============================================================================
+fivem:
+  name: "FiveM (GTA V)"
+  category: roleplay
+  image: docker.io/spritsail/fivem:latest
+  ports: [{port: 30120, proto: tcp}, {port: 30120, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+altv:
+  name: "alt:V (GTA V)"
+  category: roleplay
+  image: docker.io/eisbaer66/altv:latest
+  ports: [{port: 7788, proto: tcp}, {port: 7788, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+# =============================================================================
+# VOICE / CHAT
+# =============================================================================
+teamspeak:
+  name: "TeamSpeak 3"
+  category: voice
+  image: docker.io/teamspeak:latest
+  ports: [{port: 9987, proto: udp}, {port: 10011, proto: tcp}, {port: 30033, proto: tcp}]
+  env: {TS3SERVER_LICENSE: accept}
+
+mumble:
+  name: "Mumble Server"
+  category: voice
+  image: docker.io/mumblevoip/mumble-server:latest
+  ports: [{port: 64738, proto: tcp}, {port: 64738, proto: udp}]
+  env: {}
+
+# =============================================================================
+# OTHER
+# =============================================================================
+7dtd:
+  name: "7 Days to Die"
+  category: survival
+  image: docker.io/vinanrra/7dtd-server:latest
+  ports: [{port: 26900, proto: tcp}, {port: 26900, proto: udp}, {port: 26901, proto: udp}, {port: 26902, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+barotrauma:
+  name: "Barotrauma"
+  category: survival
+  image: docker.io/cm2network/barotrauma:latest
+  ports: [{port: 27015, proto: udp}, {port: 27016, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+killing-floor-2:
+  name: "Killing Floor 2"
+  category: fps
+  image: docker.io/cm2network/kf2:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}, {port: 8080, proto: tcp}]
+  env: {KF_SERVER_NAME: "{{server_name}}"}
+
+openttd:
+  name: "OpenTTD"
+  category: strategy
+  image: docker.io/bateau/openttd:latest
+  ports: [{port: 3979, proto: tcp}, {port: 3979, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+risk-of-rain-2:
+  name: "Risk of Rain 2"
+  category: fps
+  image: docker.io/avivace/ror2server:latest
+  ports: [{port: 27015, proto: udp}, {port: 27016, proto: udp}]
+  env: {}
+
+wreckfest:
+  name: "Wreckfest"
+  category: racing
+  image: docker.io/cm2network/wreckfest:latest
+  ports: [{port: 27015, proto: tcp}, {port: 33540, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}"}
+
+subnautica:
+  name: "Subnautica (Nitrox)"
+  category: survival
+  image: docker.io/themodded/nitrox:latest
+  ports: [{port: 11000, proto: udp}]
+  env: {SERVER_NAME: "{{server_name}}"}
+
+hurtworld:
+  name: "Hurtworld"
+  category: survival
+  image: docker.io/cm2network/hurtworld:latest
+  ports: [{port: 12871, proto: udp}, {port: 12881, proto: udp}]
+  env: {SRCDS_HOSTNAME: "{{server_name}}"}
+
+minetest:
+  name: "Minetest"
+  category: survival
+  image: docker.io/linuxserver/minetest:latest
+  ports: [{port: 30000, proto: udp}]
+  env: {}
+
+space-station-14:
+  name: "Space Station 14"
+  category: strategy
+  image: docker.io/spacestation14/server:latest
+  ports: [{port: 1212, proto: udp}]
+  env: {}
