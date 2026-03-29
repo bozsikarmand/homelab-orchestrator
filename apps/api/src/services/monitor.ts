@@ -103,7 +103,10 @@ export class MonitorService {
     // 1. Service health checks
     const services = await prisma.service.findMany({
       where: { status: 'RUNNING' },
-      select: { id: true, catalogSlug: true, name: true, ipAddress: true },
+      select: {
+        id: true, catalogSlug: true, name: true, ipAddress: true, vmId: true,
+        server: { select: { provider: { select: { type: true, credentials: true } } } },
+      },
     });
 
     for (const service of services) {
@@ -111,9 +114,30 @@ export class MonitorService {
       if (!def?.healthCheck || !service.ipAddress) continue;
 
       const hc = def.healthCheck;
-      const probe = hc.type === 'tcp'
+
+      // Try direct HTTP/TCP probe first
+      let probe = hc.type === 'tcp'
         ? await tcpProbe(service.ipAddress, hc.port, (hc.timeout ?? 5) * 1000)
         : await httpProbe(service.ipAddress, hc.port, hc.path || '/', (hc.timeout ?? 5) * 1000);
+
+      // If direct probe fails and service has a VM ID, fall back to Proxmox API VM status check.
+      // This handles the case where the orchestrator can't directly reach the VM network
+      // (e.g., running on a developer machine outside the Proxmox subnet).
+      if (probe.status === 'DOWN' && service.vmId && service.server?.provider) {
+        try {
+          const provider = service.server.provider;
+          if (provider.type === 'PROXMOX') {
+            const infra = createProvider('PROXMOX', provider.credentials as Record<string, unknown>);
+            const vm = await infra.getVM(String(service.vmId));
+            infra.disconnect();
+            if (vm && vm.status === 'running') {
+              probe = { status: 'UP', latencyMs: 0, error: undefined };
+            }
+          }
+        } catch {
+          // Proxmox API also unreachable — keep DOWN status
+        }
+      }
 
       results.push({
         targetType: 'SERVICE',
