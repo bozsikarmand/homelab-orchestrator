@@ -111,7 +111,15 @@ resource "null_resource" "install_apex" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo APEX_ADMIN_PASSWORD='${var.apex_admin_password}' APEX_PUBLIC_USER_PASSWORD='${var.apex_public_user_password}' APEX_LISTENER_PASSWORD='${var.apex_listener_password}' APEX_REST_PUBLIC_USER_PASSWORD='${var.apex_rest_public_user_password}' /opt/install/scripts/install-apex.sh --version '${var.apex_version}' --tablespace '${var.apex_tablespace}' --admin-email '${var.apex_admin_email}'",
+      # Run APEX install in background with nohup, then poll the log file.
+      # This keeps the SSH session alive with regular output, preventing
+      # bastion/proxy timeout during the long (~30min) APEX SQL install.
+      "sudo bash -c 'APEX_ADMIN_PASSWORD=\"${var.apex_admin_password}\" APEX_PUBLIC_USER_PASSWORD=\"${var.apex_public_user_password}\" APEX_LISTENER_PASSWORD=\"${var.apex_listener_password}\" APEX_REST_PUBLIC_USER_PASSWORD=\"${var.apex_rest_public_user_password}\" nohup /opt/install/scripts/install-apex.sh --version \"${var.apex_version}\" --tablespace \"${var.apex_tablespace}\" --admin-email \"${var.apex_admin_email}\" > /var/log/apex-install.log 2>&1 &'",
+      "echo 'APEX install started in background, tailing log...'",
+      "sleep 5",
+      "tail -f /var/log/apex-install.log --pid=$(pgrep -f install-apex.sh) 2>/dev/null || true",
+      "wait_pid=$(pgrep -f install-apex.sh) && [ -n \"$wait_pid\" ] && tail --pid=$wait_pid -f /dev/null",
+      "grep -q 'APEX installation complete!' /var/log/apex-install.log || (echo 'APEX install failed — check /var/log/apex-install.log' && exit 1)",
     ]
   }
 }
