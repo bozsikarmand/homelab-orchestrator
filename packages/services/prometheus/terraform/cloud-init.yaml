@@ -5,7 +5,12 @@ users:
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash
     ssh_authorized_keys:
-      - "${operator_ssh_public_key}"
+%{for key in ssh_authorized_keys~}
+      - ${key}
+%{endfor~}
+%{if operator_ssh_public_key != ""~}
+      - ${operator_ssh_public_key}
+%{endif~}
 
 packages:
   - podman
