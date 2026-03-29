@@ -1,54 +1,46 @@
 # Game Server — Rootless Podman
 #
-# Deploys a game server in a rootless Podman container.
-# Common infrastructure variables are injected via _shared/infra-variables.tf.
+# Reads game definitions from eggs.yaml and deploys the selected game
+# in a rootless Podman container with systemd user service.
 
 variable "ip_address" {
-  description = "IP address for game server VM (CIDR format)"
-  type        = string
+  type = string
 }
 
 variable "gateway" {
-  description = "Network gateway"
-  type        = string
-  default     = "192.168.100.1"
+  type    = string
+  default = "192.168.100.1"
 }
 
 variable "vm_id" {
-  description = "VM ID"
-  type        = number
-  default     = null
+  type    = number
+  default = null
 }
 
 variable "game_type" {
-  description = "Game type to deploy"
-  type        = string
-  default     = "minecraft-paper"
+  type    = string
+  default = "minecraft-paper"
 }
 
 variable "server_name" {
-  description = "Server name shown in server list"
-  type        = string
-  default     = "Homelab Server"
+  type    = string
+  default = "Homelab Server"
 }
 
 variable "max_players" {
-  description = "Maximum number of players"
-  type        = number
-  default     = 10
+  type    = number
+  default = 10
 }
 
 variable "server_memory" {
-  description = "Server memory in MB"
-  type        = number
-  default     = 4096
+  type    = number
+  default = 4096
 }
 
 variable "server_password" {
-  description = "Server password (required for Valheim, optional for others)"
-  type        = string
-  default     = ""
-  sensitive   = true
+  type      = string
+  default   = ""
+  sensitive = true
 }
 
 variable "operator_ssh_public_key" {
@@ -56,97 +48,39 @@ variable "operator_ssh_public_key" {
   default = ""
 }
 
-# --- Computed ---
+# --- Read eggs catalog ---
 
 locals {
   ip_bare = replace(var.ip_address, "/\\/\\d+$/", "")
+  eggs    = yamldecode(file("${path.module}/../eggs.yaml"))
+  egg     = local.eggs[var.game_type]
 
-  # Map game type to container image and port
-  game_configs = {
-    "minecraft-paper" = {
-      image = "docker.io/itzg/minecraft-server:latest"
-      port  = 25565
-      proto = "tcp"
-      env = {
-        TYPE       = "PAPER"
-        EULA       = "TRUE"
-        MOTD       = var.server_name
-        MAX_PLAYERS = tostring(var.max_players)
-        MEMORY     = "${var.server_memory}M"
-        INIT_MEMORY = "${min(var.server_memory, 1024)}M"
-      }
-    }
-    "minecraft-vanilla" = {
-      image = "docker.io/itzg/minecraft-server:latest"
-      port  = 25565
-      proto = "tcp"
-      env = {
-        TYPE       = "VANILLA"
-        EULA       = "TRUE"
-        MOTD       = var.server_name
-        MAX_PLAYERS = tostring(var.max_players)
-        MEMORY     = "${var.server_memory}M"
-        INIT_MEMORY = "${min(var.server_memory, 1024)}M"
-      }
-    }
-    "minecraft-forge" = {
-      image = "docker.io/itzg/minecraft-server:latest"
-      port  = 25565
-      proto = "tcp"
-      env = {
-        TYPE       = "FORGE"
-        EULA       = "TRUE"
-        MOTD       = var.server_name
-        MAX_PLAYERS = tostring(var.max_players)
-        MEMORY     = "${var.server_memory}M"
-        INIT_MEMORY = "${min(var.server_memory, 1024)}M"
-      }
-    }
-    "minecraft-fabric" = {
-      image = "docker.io/itzg/minecraft-server:latest"
-      port  = 25565
-      proto = "tcp"
-      env = {
-        TYPE       = "FABRIC"
-        EULA       = "TRUE"
-        MOTD       = var.server_name
-        MAX_PLAYERS = tostring(var.max_players)
-        MEMORY     = "${var.server_memory}M"
-        INIT_MEMORY = "${min(var.server_memory, 1024)}M"
-      }
-    }
-    "minecraft-bedrock" = {
-      image = "docker.io/itzg/minecraft-bedrock-server:latest"
-      port  = 19132
-      proto = "udp"
-      env = {
-        EULA        = "TRUE"
-        SERVER_NAME = var.server_name
-        MAX_PLAYERS = tostring(var.max_players)
-      }
-    }
-    "valheim" = {
-      image = "docker.io/lloesche/valheim-server:latest"
-      port  = 2456
-      proto = "udp"
-      env = {
-        SERVER_NAME = var.server_name
-        WORLD_NAME  = "Homelab"
-        SERVER_PASS = var.server_password
-      }
-    }
-    "terraria" = {
-      image = "docker.io/ryshe/terraria:latest"
-      port  = 7777
-      proto = "tcp"
-      env = {
-        WORLD_FILENAME = "homelab.wld"
-        MAX_PLAYERS    = tostring(var.max_players)
-      }
-    }
+  # Resolve template variables in env values
+  env_resolved = {
+    for k, v in local.egg.env : k => replace(
+      replace(
+        replace(
+          replace(v, "{{server_name}}", var.server_name),
+          "{{max_players}}", tostring(var.max_players)
+        ),
+        "{{server_password}}", var.server_password
+      ),
+      "{{server_memory}}", tostring(var.server_memory)
+    )
   }
 
-  config = local.game_configs[var.game_type]
+  # Minecraft-specific env vars
+  minecraft_env = contains(["minecraft"], split("-", var.game_type)[0]) ? {
+    MOTD        = var.server_name
+    MAX_PLAYERS = tostring(var.max_players)
+    MEMORY      = "${var.server_memory}M"
+    INIT_MEMORY = "${min(var.server_memory, 1024)}M"
+  } : {}
+
+  final_env  = merge(local.env_resolved, local.minecraft_env)
+  primary_port  = local.egg.ports[0].port
+  primary_proto = local.egg.ports[0].proto
+  data_path     = try(local.egg.data_path, "/data")
 }
 
 # --- VM ---
@@ -173,10 +107,10 @@ module "game_vm" {
     ssh_authorized_keys     = var.ssh_public_keys
     operator_ssh_public_key = var.operator_ssh_public_key
     game_type               = var.game_type
-    container_image         = local.config.image
-    game_port               = local.config.port
-    game_proto              = local.config.proto
-    env_vars                = local.config.env
+    container_image         = local.egg.image
+    ports                   = local.egg.ports
+    env_vars                = local.final_env
+    data_path               = local.data_path
   })
 }
 
@@ -191,5 +125,5 @@ output "vm_id" {
 }
 
 output "connect_info" {
-  value = "${local.ip_bare}:${local.config.port} (${local.config.proto})"
+  value = "${local.ip_bare}:${local.primary_port} (${local.primary_proto})"
 }

@@ -19,16 +19,14 @@ packages:
   - curl
 
 runcmd:
-  # Enable firewall
+  # Enable firewall + open game ports
   - systemctl enable --now firewalld
-  - firewall-cmd --permanent --add-port=${game_port}/${game_proto}
-%{if game_type == "valheim"~}
-  - firewall-cmd --permanent --add-port=2457/udp
-  - firewall-cmd --permanent --add-port=2458/udp
-%{endif~}
+%{for p in ports~}
+  - firewall-cmd --permanent --add-port=${p.port}/${p.proto}
+%{endfor~}
   - firewall-cmd --reload
 
-  # Enable lingering for rootless podman (so containers survive logout)
+  # Enable lingering for rootless podman
   - loginctl enable-linger deploy
 
   # Create data directory
@@ -38,7 +36,7 @@ runcmd:
   # Pull container image as deploy user
   - sudo -u deploy podman pull ${container_image}
 
-  # Create systemd user service for rootless podman
+  # Create systemd user service
   - mkdir -p /home/deploy/.config/systemd/user
   - |
     cat > /home/deploy/.config/systemd/user/game-server.service << 'SVCEOF'
@@ -59,7 +57,7 @@ runcmd:
 %{for key, val in env_vars~}
       -e ${key}=${val} \
 %{endfor~}
-      -v /opt/game-server/data:/data:z \
+      -v /opt/game-server/data:${data_path}:z \
       ${container_image}
 
     ExecStop=/usr/bin/podman stop -t 30 game-server
@@ -80,6 +78,6 @@ runcmd:
   # Save connection info
   - |
     cat > /opt/game-server/connection-info.json << 'INFOEOF'
-    {"game_type": "${game_type}", "port": ${game_port}, "protocol": "${game_proto}"}
+    {"game_type": "${game_type}", "ports": [%{for i, p in ports}%{if i > 0}, %{endif}{"port": ${p.port}, "proto": "${p.proto}"}%{endfor}]}
     INFOEOF
     chmod 644 /opt/game-server/connection-info.json
