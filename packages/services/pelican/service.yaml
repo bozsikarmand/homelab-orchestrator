@@ -1,0 +1,104 @@
+slug: pelican
+name: Pelican Game Server Panel
+displayName: "Pelican Game Server Panel"
+description: "Game server management panel with web UI. Deploy and manage Minecraft, Valheim, CS2, Rust, and 100+ other game servers with Docker isolation, automatic backups, and user access control."
+version: "1.0.0"
+icon: "gamepad-2"
+category: development
+tags: [gaming, minecraft, game-server, pelican, pterodactyl]
+
+docs:
+  url: "https://pelican.dev/docs"
+  setup: |
+    After deployment:
+
+    1. Access the Panel at https://pelican.armands.dev
+    2. Log in with the admin credentials shown in the service details
+    3. Go to Admin → Nodes — Wings is pre-configured on the same VM
+    4. Create a game server from the Eggs catalog (Minecraft, Valheim, etc.)
+
+    Default Minecraft egg uses PaperMC. To migrate your existing server:
+    1. Create a new Minecraft server in the Panel
+    2. Upload your world data via the File Manager
+    3. Adjust server.properties as needed
+
+resources:
+  minCores: 2
+  minMemoryMB: 4096
+  minDiskGB: 60
+  recommendedCores: 4
+  recommendedMemoryMB: 8192
+  recommendedDiskGB: 120
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 443
+    protocol: tcp
+    description: "Panel Web UI (HTTPS)"
+  - port: 8080
+    protocol: tcp
+    description: "Wings API"
+  - port: 25565
+    protocol: tcp
+    description: "Minecraft (default)"
+  - port: 2456
+    protocol: udp
+    description: "Valheim (default)"
+  - port: 27015
+    protocol: tcp
+    description: "Source Engine (CS2, TF2)"
+
+variables:
+  - name: panel_admin_email
+    label: Admin Email
+    type: string
+    required: true
+    placeholder: "admin@example.com"
+  - name: panel_admin_user
+    label: Admin Username
+    type: string
+    default: "admin"
+  - name: panel_admin_password
+    label: Admin Password
+    type: password
+    generate: true
+    generateLength: 24
+  - name: panel_db_password
+    label: Database Password (internal)
+    type: password
+    generate: true
+    generateLength: 32
+  - name: operator_ssh_public_key
+    label: SSH Public Key (for debug access)
+    type: textarea
+    required: false
+
+terraform:
+  module: file:///app/packages/services/pelican/terraform
+  variableMapping:
+    panel_admin_email: panel_admin_email
+    panel_admin_user: panel_admin_user
+    panel_admin_password: panel_admin_password
+    panel_db_password: panel_db_password
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+    - name: panel_url
+      label: Panel URL
+
+postDeploy:
+  - type: ssh
+    command: "sudo cat /opt/pelican/admin-credentials.json"
+    saveAs: pelican_credentials
+
+healthCheck:
+  type: http
+  path: /
+  port: 443
+  interval: 30
+  timeout: 5
