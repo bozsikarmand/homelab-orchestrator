@@ -72,6 +72,7 @@ module "monitoring_vm" {
   memory_mb            = 2048
   disk_size            = 60
   cloud_init_user_data = templatefile("${path.module}/cloud-init.yaml", {
+    ssh_authorized_keys       = var.ssh_public_keys
     operator_ssh_public_key   = var.operator_ssh_public_key
     orchestrator_api_url_host = local.orchestrator_url_host
     prometheus_retention      = var.prometheus_retention
