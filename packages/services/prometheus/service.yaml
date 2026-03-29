@@ -78,7 +78,7 @@ terraform:
 
 postDeploy:
   - type: ssh
-    command: "cat /opt/grafana/admin-credentials.json"
+    command: "sudo cat /opt/grafana/admin-credentials.json"
     saveAs: grafana_credentials
 
 healthCheck:
