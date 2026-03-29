@@ -44,6 +44,10 @@ variables:
     type: string
     default: "30d"
     description: How long to keep metrics data
+  - name: grafana_admin_user
+    label: Grafana Admin Username
+    type: string
+    default: "admin"
   - name: grafana_admin_password
     label: Grafana Admin Password
     type: password
@@ -59,6 +63,7 @@ terraform:
   injectOrchestratorUrl: true
   variableMapping:
     prometheus_retention: prometheus_retention
+    grafana_admin_user: grafana_admin_user
     grafana_admin_password: grafana_admin_password
     operator_ssh_public_key: operator_ssh_public_key
   outputs:

@@ -153,6 +153,7 @@ runcmd:
       -v /opt/grafana/config/provisioning:/etc/grafana/provisioning:z \
       -v /opt/grafana/data:/var/lib/grafana:z \
       -v /opt/grafana/dashboards:/var/lib/grafana/dashboards:z \
+      -e GF_SECURITY_ADMIN_USER=${grafana_admin_user} \
       -e GF_SECURITY_ADMIN_PASSWORD=${grafana_admin_password} \
       -e GF_USERS_ALLOW_SIGN_UP=false \
       -e GF_SERVER_ROOT_URL=https://grafana.${domain} \
@@ -194,7 +195,7 @@ runcmd:
   - |
     mkdir -p /opt/grafana
     cat > /opt/grafana/admin-credentials.json << 'CREDEOF'
-    {"username": "admin", "password": "${grafana_admin_password}"}
+    {"username": "${grafana_admin_user}", "password": "${grafana_admin_password}"}
     CREDEOF
     chmod 600 /opt/grafana/admin-credentials.json
 

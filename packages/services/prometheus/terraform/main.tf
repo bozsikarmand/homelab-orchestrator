@@ -25,6 +25,11 @@ variable "prometheus_retention" {
   default = "30d"
 }
 
+variable "grafana_admin_user" {
+  type    = string
+  default = "admin"
+}
+
 variable "grafana_admin_password" {
   type      = string
   sensitive = true
@@ -76,6 +81,7 @@ module "monitoring_vm" {
     operator_ssh_public_key   = var.operator_ssh_public_key
     orchestrator_api_url_host = local.orchestrator_url_host
     prometheus_retention      = var.prometheus_retention
+    grafana_admin_user        = var.grafana_admin_user
     grafana_admin_password    = var.grafana_admin_password
     domain                    = local.domain
   })
