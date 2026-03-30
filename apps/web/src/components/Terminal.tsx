@@ -166,14 +166,22 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
              'Disconnected'}
           </span>
         </div>
-        {onClose && (
+        <div className="flex items-center gap-3">
           <button
-            onClick={onClose}
+            onClick={() => xtermRef.current?.clear()}
             className="text-gray-400 hover:text-white text-sm"
           >
-            Close
+            Clear
           </button>
-        )}
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-white text-sm"
+            >
+              Close
+            </button>
+          )}
+        </div>
       </div>
       <div ref={termRef} className="flex-1 bg-[#0f172a] p-1" />
     </div>
