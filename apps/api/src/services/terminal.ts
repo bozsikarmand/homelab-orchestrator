@@ -1,0 +1,200 @@
+import { Client as SSHClient } from 'ssh2';
+import { readFileSync } from 'fs';
+import type { WebSocket } from 'ws';
+import { prisma } from '../lib/prisma.js';
+
+const SSH_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+
+interface TerminalSession {
+  ssh: SSHClient;
+  ws: WebSocket;
+  serviceId: string;
+}
+
+const activeSessions = new Map<WebSocket, TerminalSession>();
+
+/**
+ * Start an interactive SSH terminal session to a service VM.
+ * Bridges WebSocket ↔ SSH shell (or specific command like rcon-cli).
+ */
+export async function createTerminalSession(
+  ws: WebSocket,
+  serviceId: string,
+  command?: string,
+): Promise<void> {
+  const service = await prisma.service.findUnique({
+    where: { id: serviceId },
+    include: { server: { include: { provider: true } } },
+  });
+
+  if (!service) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Service not found' }));
+    ws.close();
+    return;
+  }
+
+  if (!service.ipAddress) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Service has no IP address' }));
+    ws.close();
+    return;
+  }
+
+  const creds = service.server.provider.credentials as Record<string, unknown>;
+  const jumpHost = creds.sshJumpHost as string | undefined;
+
+  let privateKey: Buffer;
+  try {
+    privateKey = readFileSync(SSH_KEY_PATH);
+  } catch {
+    ws.send(JSON.stringify({ type: 'error', message: 'SSH key not available' }));
+    ws.close();
+    return;
+  }
+
+  const ssh = new SSHClient();
+  activeSessions.set(ws, { ssh, ws, serviceId });
+
+  const connectOpts: any = {
+    host: service.ipAddress,
+    port: 22,
+    username: 'deploy',
+    privateKey,
+    readyTimeout: 15000,
+    keepaliveInterval: 10000,
+  };
+
+  // If jump host is configured, connect through it
+  if (jumpHost) {
+    const bastion = new SSHClient();
+
+    bastion.on('ready', () => {
+      bastion.forwardOut('127.0.0.1', 0, service.ipAddress!, 22, (err, stream) => {
+        if (err) {
+          ws.send(JSON.stringify({ type: 'error', message: `Bastion forward failed: ${err.message}` }));
+          ws.close();
+          bastion.end();
+          return;
+        }
+
+        ssh.connect({ ...connectOpts, host: undefined, port: undefined, sock: stream });
+      });
+    });
+
+    bastion.on('error', (err) => {
+      ws.send(JSON.stringify({ type: 'error', message: `Bastion connection failed: ${err.message}` }));
+      ws.close();
+    });
+
+    const bastionUser = (creds.sshUsername as string) || 'root';
+    bastion.connect({
+      host: jumpHost.replace(/.*@/, ''),
+      port: 22,
+      username: bastionUser,
+      privateKey,
+      readyTimeout: 15000,
+    });
+
+    // Clean up bastion when SSH closes
+    ssh.on('close', () => bastion.end());
+  } else {
+    ssh.connect(connectOpts);
+  }
+
+  ssh.on('ready', () => {
+    ws.send(JSON.stringify({ type: 'connected' }));
+
+    // Determine shell command
+    const shellCmd = command || getDefaultCommand(service.catalogSlug);
+
+    if (shellCmd) {
+      // Run specific command (e.g., rcon-cli)
+      ssh.exec(shellCmd, { pty: true }, (err, stream) => {
+        if (err) {
+          ws.send(JSON.stringify({ type: 'error', message: err.message }));
+          ws.close();
+          return;
+        }
+
+        bridgeStream(ws, stream);
+      });
+    } else {
+      // Open interactive shell
+      ssh.shell({ term: 'xterm-256color', cols: 120, rows: 30 }, (err, stream) => {
+        if (err) {
+          ws.send(JSON.stringify({ type: 'error', message: err.message }));
+          ws.close();
+          return;
+        }
+
+        bridgeStream(ws, stream);
+      });
+    }
+  });
+
+  ssh.on('error', (err) => {
+    ws.send(JSON.stringify({ type: 'error', message: `SSH connection failed: ${err.message}` }));
+    ws.close();
+  });
+
+  ws.on('close', () => {
+    ssh.end();
+    activeSessions.delete(ws);
+  });
+}
+
+function bridgeStream(ws: WebSocket, stream: any) {
+  // SSH → WebSocket
+  stream.on('data', (data: Buffer) => {
+    if (ws.readyState === ws.OPEN) {
+      ws.send(JSON.stringify({ type: 'data', data: data.toString('base64') }));
+    }
+  });
+
+  stream.stderr?.on('data', (data: Buffer) => {
+    if (ws.readyState === ws.OPEN) {
+      ws.send(JSON.stringify({ type: 'data', data: data.toString('base64') }));
+    }
+  });
+
+  stream.on('close', () => {
+    if (ws.readyState === ws.OPEN) {
+      ws.send(JSON.stringify({ type: 'disconnected' }));
+      ws.close();
+    }
+  });
+
+  // WebSocket → SSH
+  ws.on('message', (msg: Buffer | string) => {
+    try {
+      const parsed = JSON.parse(msg.toString());
+      if (parsed.type === 'input') {
+        stream.write(Buffer.from(parsed.data, 'base64'));
+      } else if (parsed.type === 'resize') {
+        stream.setWindow(parsed.rows, parsed.cols, 0, 0);
+      }
+    } catch {
+      // Raw text input fallback
+      stream.write(msg);
+    }
+  });
+}
+
+/**
+ * Default command per service type.
+ * Returns null for a plain shell.
+ */
+function getDefaultCommand(catalogSlug: string): string | null {
+  if (catalogSlug === 'game-server') {
+    // For game servers, attach to the container's console
+    return 'podman exec -it game-server rcon-cli 2>/dev/null || podman attach game-server';
+  }
+  return null;
+}
+
+export function closeAllSessions() {
+  for (const session of activeSessions.values()) {
+    session.ssh.end();
+    session.ws.close();
+  }
+  activeSessions.clear();
+}

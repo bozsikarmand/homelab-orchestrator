@@ -6,8 +6,10 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare } from 'lucide-react';
+import { useState, lazy, Suspense } from 'react';
+
+const Terminal = lazy(() => import('../components/Terminal').then(m => ({ default: m.Terminal })));
 
 export default function ServiceDetail() {
   const { id } = useParams<{ id: string }>();
@@ -16,6 +18,7 @@ export default function ServiceDetail() {
   const queryClient = useQueryClient();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [showCredentials, setShowCredentials] = useState(false);
+  const [showTerminal, setShowTerminal] = useState(false);
   const [credentials, setCredentials] = useState<Record<string, any> | null>(null);
   const [credentialsBackend, setCredentialsBackend] = useState<string>('local');
   const [credentialsLoading, setCredentialsLoading] = useState(false);
@@ -107,6 +110,9 @@ export default function ServiceDetail() {
           )}
           {service.status === 'RUNNING' && (
             <>
+              <button onClick={() => setShowTerminal(!showTerminal)} className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600">
+                <TerminalSquare className="w-4 h-4" /> Console
+              </button>
               <button onClick={() => actionMutation.mutate({ action: 'stop' })} className="flex items-center gap-1 rounded-lg bg-yellow-600 px-3 py-1.5 text-sm text-white hover:bg-yellow-700">
                 <Square className="w-4 h-4" /> {t('common.stop')}
               </button>
@@ -229,6 +235,18 @@ export default function ServiceDetail() {
           {showCredentials && !credentials && (
             <p className="text-sm text-gray-500 dark:text-gray-400">No credentials collected. Redeploy the service to collect credentials automatically.</p>
           )}
+        </div>
+      )}
+
+      {/* Terminal */}
+      {showTerminal && service.status === 'RUNNING' && (
+        <div className="mt-6 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800" style={{ height: '400px' }}>
+          <Suspense fallback={<div className="p-4 text-gray-400">Loading terminal...</div>}>
+            <Terminal
+              serviceId={service.id}
+              onClose={() => setShowTerminal(false)}
+            />
+          </Suspense>
         </div>
       )}
 

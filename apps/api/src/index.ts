@@ -4,6 +4,7 @@ import cors from 'cors';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
 import { verifyBootstrapToken } from './utils/jwt.js';
+import { createTerminalSession } from './services/terminal.js';
 
 import { authRouter } from './routes/auth.js';
 import { orgsRouter } from './routes/orgs.js';
@@ -58,6 +59,45 @@ wss.on('connection', (ws) => {
   console.log('WebSocket client connected');
   ws.on('close', () => {
     console.log('WebSocket client disconnected');
+  });
+});
+
+// Terminal WebSocket server (SSH proxy for interactive console)
+const terminalWss = new WebSocketServer({
+  server,
+  path: '/ws/terminal',
+  verifyClient: ({ req }, done) => {
+    const url = new URL(req.url || '', `http://${req.headers.host}`);
+    const token = url.searchParams.get('token');
+
+    if (!token) {
+      done(false, 401, 'Authentication required');
+      return;
+    }
+
+    try {
+      verifyBootstrapToken(token);
+      done(true);
+    } catch {
+      done(false, 401, 'Invalid token');
+    }
+  },
+});
+
+terminalWss.on('connection', (ws, req) => {
+  const url = new URL(req.url || '', `http://${req.headers.host}`);
+  const serviceId = url.searchParams.get('serviceId');
+  const command = url.searchParams.get('command') || undefined;
+
+  if (!serviceId) {
+    ws.send(JSON.stringify({ type: 'error', message: 'serviceId required' }));
+    ws.close();
+    return;
+  }
+
+  createTerminalSession(ws, serviceId, command).catch((err) => {
+    ws.send(JSON.stringify({ type: 'error', message: err.message }));
+    ws.close();
   });
 });
 
