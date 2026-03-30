@@ -3,7 +3,6 @@ import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
-import { api } from '../lib/api';
 
 interface TerminalProps {
   serviceId: string;
@@ -16,12 +15,11 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
   const xtermRef = useRef<XTerm | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
-  const token = api.getAccessToken();
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('connecting');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
-    if (!termRef.current || !token) return;
+    if (!termRef.current) return;
 
     // Create terminal
     const xterm = new XTerm({
@@ -59,7 +57,8 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
 
     // Connect WebSocket
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const params = new URLSearchParams({ token, serviceId });
+    // Cookie auth — no token in URL needed
+    const params = new URLSearchParams({ serviceId });
     if (command) params.set('command', command);
     const wsUrl = `${protocol}//${window.location.host}/ws/terminal?${params}`;
 
@@ -148,7 +147,7 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
       xtermRef.current = null;
       wsRef.current = null;
     };
-  }, [serviceId, token]);
+  }, [serviceId]);
 
   return (
     <div className="flex flex-col h-full">

@@ -107,7 +107,7 @@ JAR_FILES=(
     "https://repo1.maven.org/maven2/com/blueconic/browscap-java/1.5.1/browscap-java-1.5.1.jar"
     "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar"
     "https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/1.7.36/slf4j-nop-1.7.36.jar"
-    "https://repo1.maven.org/maven2/com/password4j/password4j/1.8.4/password4j-1.8.4.jar"
+    "https://repo1.maven.org/maven2/com/password4j/password4j/1.8.2/password4j-1.8.2.jar"
 )
 
 ################################################################################

@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { api } from '../lib/api';
 
 interface LogEntry {
   id: string;
@@ -39,12 +38,8 @@ export function useJobLogs(jobId: string | null): UseJobLogsResult {
     setIsComplete(false);
     setError(null);
 
-    const token = api.getAccessToken();
-
     fetch(`/api/events/jobs/${jobId}/logs`, {
-      headers: {
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      credentials: 'include',
       signal: controller.signal,
     })
       .then(async (res) => {

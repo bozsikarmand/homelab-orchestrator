@@ -1,48 +1,24 @@
 const API_BASE = '/api';
 
-interface Tokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
 class ApiClient {
-  private accessToken: string | null = null;
-  private refreshToken: string | null = null;
   private refreshPromise: Promise<void> | null = null;
   private currentOrgId: string | null = null;
+  private authenticated = false;
 
   constructor() {
-    // Restore from localStorage for backward compatibility
-    // (cookies handle auth, but in-memory token used for WebSocket query params)
-    this.accessToken = localStorage.getItem('accessToken');
-    this.refreshToken = localStorage.getItem('refreshToken');
     this.currentOrgId = localStorage.getItem('currentOrgId');
   }
 
   // ---------------------------------------------------------------------------
-  // Token management
+  // Auth state (no tokens stored — httpOnly cookies handle auth)
   // ---------------------------------------------------------------------------
 
-  setTokens(tokens: Tokens | null) {
-    if (tokens) {
-      this.accessToken = tokens.accessToken;
-      this.refreshToken = tokens.refreshToken;
-      localStorage.setItem('accessToken', tokens.accessToken);
-      localStorage.setItem('refreshToken', tokens.refreshToken);
-    } else {
-      this.accessToken = null;
-      this.refreshToken = null;
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-    }
+  setAuthenticated(value: boolean) {
+    this.authenticated = value;
   }
 
-  getAccessToken() {
-    return this.accessToken;
-  }
-
-  getRefreshToken() {
-    return this.refreshToken;
+  isAuthenticated() {
+    return this.authenticated;
   }
 
   setCurrentOrg(orgId: string | null) {
@@ -71,13 +47,15 @@ class ApiClient {
     const response = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
       headers,
-      credentials: 'include', // Send httpOnly cookies
+      credentials: 'include',
     });
 
     // Auto-refresh on 401
     if (response.status === 401) {
-      await this.doRefresh();
-      // Retry — cookies are updated by refresh endpoint
+      const refreshed = await this.doRefresh();
+      if (!refreshed) {
+        throw new ApiError(401, 'Authentication required', 'UNAUTHORIZED');
+      }
       const retry = await fetch(`${API_BASE}${endpoint}`, {
         ...options,
         headers,
@@ -132,17 +110,18 @@ class ApiClient {
   }
 
   // ---------------------------------------------------------------------------
-  // Token refresh
+  // Token refresh (cookie-based, no tokens in JS)
   // ---------------------------------------------------------------------------
 
-  private async doRefresh(): Promise<void> {
+  private async doRefresh(): Promise<boolean> {
     if (this.refreshPromise) {
-      return this.refreshPromise;
+      await this.refreshPromise;
+      return this.authenticated;
     }
 
+    let success = false;
     this.refreshPromise = (async () => {
       try {
-        // Refresh uses httpOnly cookie — no body needed
         const res = await fetch(`${API_BASE}/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -150,29 +129,23 @@ class ApiClient {
           credentials: 'include',
         });
 
-        if (!res.ok) {
-          this.setTokens(null);
+        if (res.ok) {
+          this.authenticated = true;
+          success = true;
+        } else {
+          this.authenticated = false;
           window.location.href = '/login';
-          return;
-        }
-
-        const data = await res.json();
-        // Update in-memory token (used for WebSocket auth query param)
-        if (data.accessToken) {
-          this.setTokens({
-            accessToken: data.accessToken,
-            refreshToken: data.refreshToken,
-          });
         }
       } catch {
-        this.setTokens(null);
+        this.authenticated = false;
         window.location.href = '/login';
       } finally {
         this.refreshPromise = null;
       }
     })();
 
-    return this.refreshPromise;
+    await this.refreshPromise;
+    return success;
   }
 }
 
