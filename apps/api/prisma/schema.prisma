@@ -728,6 +728,7 @@ enum BackupType {
   OPENBAO_SNAPSHOT
   VM_SNAPSHOT
   CONFIG_FILES
+  SERVICE_DATA
 }
 
 enum BackupStatus {

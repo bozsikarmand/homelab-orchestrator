@@ -49,6 +49,10 @@ export async function handleBackupCreate(job: Job): Promise<void> {
         result = await service.backupOpenBao(logger);
         break;
 
+      case 'SERVICE_DATA':
+        result = await service.backupServiceData(logger, job.data.config);
+        break;
+
       case 'VM_SNAPSHOT': {
         const config = schedule?.config as { vmIds?: number[] } | undefined;
         const vmResult = await service.backupVmSnapshots(logger, config);
