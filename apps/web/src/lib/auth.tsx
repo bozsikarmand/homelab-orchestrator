@@ -100,16 +100,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Default to bootstrap if API unreachable
       }
 
-      // Check existing token
-      const token = api.getAccessToken();
-      if (!token) {
-        if (!cancelled) setState((s) => ({ ...s, isLoading: false }));
-        return;
-      }
-
+      // Check existing session via cookie (no token in JS needed)
       try {
         const { user, orgs } = await api.get<{ user: User; orgs: Org[] }>('/auth/me');
         if (cancelled) return;
+        api.setAuthenticated(true);
         const savedOrgId = api.getCurrentOrgId();
         const currentOrg = orgs.find((o) => o.id === savedOrgId) ?? orgs[0] ?? null;
         if (currentOrg) api.setCurrentOrg(currentOrg.id);
@@ -123,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       } catch {
         if (cancelled) return;
-        api.setTokens(null);
+        api.setAuthenticated(false);
         setState({
           user: null,
           orgs: [],
@@ -153,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { mfaRequired: true, mfaToken: data.mfaToken };
     }
 
-    api.setTokens({ accessToken: data.accessToken!, refreshToken: data.refreshToken! });
+    api.setAuthenticated(true);
     const org = data.currentOrg ?? data.orgs?.[0] ?? null;
     if (org) api.setCurrentOrg(org.id);
 
@@ -166,9 +161,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const verifyMfa = useCallback(async (mfaToken: string, code: string) => {
-    // Temporarily set the MFA token as bearer for the verify call
-    api.setTokens({ accessToken: mfaToken, refreshToken: '' });
+  const verifyMfa = useCallback(async (_mfaToken: string, code: string) => {
+    api.setAuthenticated(true);
 
     const data = await api.post<{
       accessToken: string;
@@ -178,7 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       currentOrg: Org | null;
     }>('/auth/mfa-verify', { code });
 
-    api.setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    api.setAuthenticated(true);
     const org = data.currentOrg ?? data.orgs[0] ?? null;
     if (org) api.setCurrentOrg(org.id);
 
@@ -191,8 +185,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const loginWithTokens = useCallback(async (accessToken: string, refreshToken: string) => {
-    api.setTokens({ accessToken, refreshToken });
+  const loginWithTokens = useCallback(async (_accessToken: string, _refreshToken: string) => {
+    api.setAuthenticated(true);
 
     const { user, orgs } = await api.get<{ user: User; orgs: Org[] }>('/auth/me');
     const savedOrgId = api.getCurrentOrgId();
@@ -272,7 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const tokens = await tokenRes.json();
 
     // Send Keycloak access token to our API for user provisioning
-    api.setTokens({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token || '' });
+    api.setAuthenticated(true);
 
     const data = await api.post<{
       user: User;
@@ -301,7 +295,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       currentOrg: Org | null;
     }>('/auth/register', { email, password, name });
 
-    api.setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    api.setAuthenticated(true);
     const org = data.currentOrg ?? data.orgs[0] ?? null;
     if (org) api.setCurrentOrg(org.id);
 
@@ -320,7 +314,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
-    api.setTokens(null);
+    api.setAuthenticated(false);
     api.setCurrentOrg(null);
     setState({
       user: null,
@@ -337,7 +331,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       org: Org;
     }>('/auth/switch-org', { orgId });
 
-    api.setTokens({ accessToken: data.accessToken, refreshToken: localStorage.getItem('refreshToken')! });
+    api.setAuthenticated(true);
     api.setCurrentOrg(orgId);
 
     setState((s) => ({
