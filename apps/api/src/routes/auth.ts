@@ -10,6 +10,7 @@ import {
 import { authenticate } from '../middleware/auth.js';
 import { audit, getAuditContext } from '../services/audit.js';
 import { hasMfaEnabled } from '../services/mfa.js';
+import { setAuthCookies, clearAuthCookies } from '../utils/cookies.js';
 
 export const authRouter: Router = Router();
 
@@ -226,6 +227,7 @@ authRouter.post('/register', async (req, res) => {
       },
     });
 
+    setAuthCookies(res, accessToken, refreshToken);
     res.status(201).json({
       accessToken,
       refreshToken,
@@ -354,6 +356,7 @@ authRouter.post('/login', async (req, res) => {
       resourceId: user.id,
     });
 
+    setAuthCookies(res, accessToken, refreshToken);
     res.json({
       accessToken,
       refreshToken,
@@ -438,6 +441,7 @@ authRouter.post('/mfa-verify', authenticate, async (req, res) => {
       details: { mfa: true },
     });
 
+    setAuthCookies(res, accessToken, refreshToken);
     res.json({
       accessToken,
       refreshToken,
@@ -493,6 +497,14 @@ authRouter.post('/switch-org', authenticate, async (req, res) => {
       orgRole: member.role,
     });
 
+    // Set access token cookie (refresh token stays the same)
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 15 * 60 * 1000,
+      path: '/',
+    });
     res.json({
       accessToken,
       currentOrg: {
@@ -511,7 +523,8 @@ authRouter.post('/switch-org', authenticate, async (req, res) => {
 // Refresh token
 authRouter.post('/refresh', async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    // Read refresh token from body (legacy) or cookie (httpOnly)
+    const refreshToken = req.body.refreshToken || req.cookies?.refreshToken;
     if (!refreshToken) {
       return res.status(400).json({ error: 'Refresh token required' });
     }
@@ -560,6 +573,7 @@ authRouter.post('/refresh', async (req, res) => {
       },
     });
 
+    setAuthCookies(res, accessToken, newRefreshToken);
     res.json({ accessToken, refreshToken: newRefreshToken });
   } catch (error) {
     console.error('Token refresh failed:', error);
@@ -570,7 +584,7 @@ authRouter.post('/refresh', async (req, res) => {
 // Logout
 authRouter.post('/logout', authenticate, async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    const refreshToken = req.body.refreshToken || req.cookies?.refreshToken;
 
     if (refreshToken) {
       await prisma.session.deleteMany({
@@ -588,6 +602,7 @@ authRouter.post('/logout', authenticate, async (req, res) => {
       resourceId: req.user!.userId,
     });
 
+    clearAuthCookies(res);
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout failed:', error);
