@@ -502,3 +502,282 @@ space-station-14:
   image: docker.io/spacestation14/server:latest
   ports: [{port: 1212, proto: udp}]
   env: {}
+
+# =============================================================================
+# GENERIC STEAMCMD — use Steam App ID for any game
+# =============================================================================
+steamcmd-custom:
+  name: "Custom SteamCMD Game (by App ID)"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 27015, proto: udp}]
+  env: {GAME_ID: "0", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+# =============================================================================
+# STEAMCMD GAMES — all using generic SteamCMD image
+# =============================================================================
+abiotic-factor:
+  name: "Abiotic Factor"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}]
+  env: {GAME_ID: "2857200", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+arma3:
+  name: "Arma 3"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 2302, proto: udp}, {port: 2303, proto: udp}, {port: 2304, proto: udp}, {port: 2305, proto: udp}]
+  env: {GAME_ID: "233780", GAME_PARAMS: "-name={{server_name}} -config=server.cfg", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+arma-reforger:
+  name: "Arma Reforger"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 2001, proto: udp}, {port: 17777, proto: udp}]
+  env: {GAME_ID: "1874900", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+astroneer:
+  name: "Astroneer"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 8777, proto: udp}]
+  env: {GAME_ID: "728470", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+avorion:
+  name: "Avorion"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 27000, proto: udp}, {port: 27003, proto: udp}, {port: 27020, proto: tcp}, {port: 27021, proto: tcp}]
+  env: {GAME_ID: "565060", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+black-mesa:
+  name: "Black Mesa"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 27015, proto: udp}, {port: 27015, proto: tcp}]
+  env: {GAME_ID: "346680", GAME_NAME: "bms", GAME_PARAMS: "+map dm_bounce -maxplayers {{max_players}}", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+brickadia:
+  name: "Brickadia"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}]
+  env: {GAME_ID: "1936950", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+colony-survival:
+  name: "Colony Survival"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 27016, proto: udp}, {port: 27017, proto: tcp}]
+  env: {GAME_ID: "748090", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+craftopia:
+  name: "Craftopia"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}]
+  env: {GAME_ID: "1670340", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+cryofall:
+  name: "CryoFall"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 6000, proto: udp}]
+  env: {GAME_ID: "1204620", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+empyrion:
+  name: "Empyrion: Galactic Survival"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 30000, proto: udp}]
+  env: {GAME_ID: "530870", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+foundry:
+  name: "Foundry"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 3724, proto: udp}]
+  env: {GAME_ID: "2915550", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+frozen-flame:
+  name: "Frozen Flame"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 25575, proto: tcp}]
+  env: {GAME_ID: "1348640", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+ground-branch:
+  name: "Ground Branch"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}]
+  env: {GAME_ID: "476400", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+holdfast:
+  name: "Holdfast: Nations at War"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 20100, proto: udp}]
+  env: {GAME_ID: "1424230", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+humanitz:
+  name: "HumanitZ"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}]
+  env: {GAME_ID: "2516150", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+icarus:
+  name: "Icarus"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 17777, proto: udp}]
+  env: {GAME_ID: "2089300", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+longvinter:
+  name: "Longvinter"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27016, proto: udp}]
+  env: {GAME_ID: "1635450", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+myth-of-empires:
+  name: "Myth of Empires"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 12888, proto: udp}, {port: 12889, proto: udp}]
+  env: {GAME_ID: "1794810", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+necesse:
+  name: "Necesse"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 14159, proto: udp}]
+  env: {GAME_ID: "1169370", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+nightingale:
+  name: "Nightingale"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 7778, proto: udp}]
+  env: {GAME_ID: "2965730", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+onset:
+  name: "Onset"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 7776, proto: udp}]
+  env: {GAME_ID: "1204170", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+pixark:
+  name: "PixARK"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}]
+  env: {GAME_ID: "824360", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+post-scriptum:
+  name: "Post Scriptum"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 10027, proto: udp}, {port: 10037, proto: udp}]
+  env: {GAME_ID: "746200", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+rising-world:
+  name: "Rising World"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 4255, proto: tcp}, {port: 4256, proto: udp}]
+  env: {GAME_ID: "801760", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+scpsl:
+  name: "SCP: Secret Laboratory"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}]
+  env: {GAME_ID: "996560", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+smalland:
+  name: "Smalland: Survive the Wilds"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}]
+  env: {GAME_ID: "2058790", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+soulmask:
+  name: "Soulmask"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}]
+  env: {GAME_ID: "3006380", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+the-front:
+  name: "The Front"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 27015, proto: udp}, {port: 27016, proto: udp}]
+  env: {GAME_ID: "2612550", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+the-isle:
+  name: "The Isle"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 7778, proto: udp}]
+  env: {GAME_ID: "412680", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+tower-unite:
+  name: "Tower Unite"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 27015, proto: udp}, {port: 7777, proto: udp}]
+  env: {GAME_ID: "394870", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+wurm-unlimited:
+  name: "Wurm Unlimited"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 3724, proto: tcp}, {port: 48010, proto: udp}]
+  env: {GAME_ID: "402370", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+
+no-one-survived:
+  name: "No One Survived"
+  category: steamcmd
+  image: docker.io/ich777/steamcmd-server:latest
+  ports: [{port: 7777, proto: udp}, {port: 27015, proto: udp}]
+  env: {GAME_ID: "2329680", GAME_PARAMS: "", VALIDATE: "true"}
+  data_path: /serverdata/serverfiles
+

@@ -43,6 +43,12 @@ variable "server_password" {
   sensitive = true
 }
 
+variable "steam_app_id" {
+  description = "Steam App ID for custom SteamCMD games"
+  type        = string
+  default     = ""
+}
+
 variable "operator_ssh_public_key" {
   type    = string
   default = ""
@@ -77,7 +83,10 @@ locals {
     INIT_MEMORY = "${min(var.server_memory, 1024)}M"
   } : {}
 
-  final_env  = merge(local.env_resolved, local.minecraft_env)
+  # Override GAME_ID for custom SteamCMD egg
+  steam_override = var.steam_app_id != "" ? { GAME_ID = var.steam_app_id } : {}
+
+  final_env  = merge(local.env_resolved, local.minecraft_env, local.steam_override)
   primary_port  = local.egg.ports[0].port
   primary_proto = local.egg.ports[0].proto
   data_path     = try(local.egg.data_path, "/data")

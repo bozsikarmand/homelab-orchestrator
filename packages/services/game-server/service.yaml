@@ -191,6 +191,84 @@ variables:
         label: "TeamSpeak 3"
       - value: mumble
         label: "Mumble Server"
+      # --- SteamCMD Games ---
+      - value: steamcmd-custom
+        label: "Custom SteamCMD Game (by App ID)"
+      - value: abiotic-factor
+        label: "Abiotic Factor"
+      - value: arma3
+        label: "Arma 3"
+      - value: arma-reforger
+        label: "Arma Reforger"
+      - value: astroneer
+        label: "Astroneer"
+      - value: avorion
+        label: "Avorion"
+      - value: black-mesa
+        label: "Black Mesa"
+      - value: brickadia
+        label: "Brickadia"
+      - value: colony-survival
+        label: "Colony Survival"
+      - value: craftopia
+        label: "Craftopia"
+      - value: cryofall
+        label: "CryoFall"
+      - value: empyrion
+        label: "Empyrion: Galactic Survival"
+      - value: foundry
+        label: "Foundry"
+      - value: frozen-flame
+        label: "Frozen Flame"
+      - value: ground-branch
+        label: "Ground Branch"
+      - value: holdfast
+        label: "Holdfast: Nations at War"
+      - value: humanitz
+        label: "HumanitZ"
+      - value: icarus
+        label: "Icarus"
+      - value: longvinter
+        label: "Longvinter"
+      - value: myth-of-empires
+        label: "Myth of Empires"
+      - value: necesse
+        label: "Necesse"
+      - value: nightingale
+        label: "Nightingale"
+      - value: onset
+        label: "Onset"
+      - value: pixark
+        label: "PixARK"
+      - value: post-scriptum
+        label: "Post Scriptum"
+      - value: rising-world
+        label: "Rising World"
+      - value: scpsl
+        label: "SCP: Secret Laboratory"
+      - value: smalland
+        label: "Smalland: Survive the Wilds"
+      - value: soulmask
+        label: "Soulmask"
+      - value: the-front
+        label: "The Front"
+      - value: the-isle
+        label: "The Isle"
+      - value: tower-unite
+        label: "Tower Unite"
+      - value: wurm-unlimited
+        label: "Wurm Unlimited"
+      - value: no-one-survived
+        label: "No One Survived"
+  - name: steam_app_id
+    label: Steam App ID (only for Custom SteamCMD)
+    type: string
+    required: false
+    placeholder: "232330"
+    description: "Find App IDs at steamdb.info — only used with 'Custom SteamCMD Game'"
+    showWhen:
+      field: game_type
+      value: steamcmd-custom
   - name: server_name
     label: Server Name
     type: string
@@ -219,6 +297,7 @@ terraform:
   module: file:///app/packages/services/game-server/terraform
   variableMapping:
     game_type: game_type
+    steam_app_id: steam_app_id
     server_name: server_name
     max_players: max_players
     server_memory: server_memory
