@@ -49,13 +49,18 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
 function verifyWsToken(req: any): boolean {
   // Try query param first (legacy), then cookie
   const url = new URL(req.url || '', `http://${req.headers.host}`);
-  const token = url.searchParams.get('token') || parseCookies(req.headers.cookie).accessToken;
+  const cookies = parseCookies(req.headers.cookie);
+  const token = url.searchParams.get('token') || cookies.accessToken;
 
-  if (!token) return false;
+  if (!token) {
+    console.error('WebSocket auth failed: no token (cookie keys:', Object.keys(cookies).join(','), ')');
+    return false;
+  }
   try {
     verifyBootstrapToken(token);
     return true;
-  } catch {
+  } catch (err) {
+    console.error('WebSocket auth failed: invalid token', err instanceof Error ? err.message : err);
     return false;
   }
 }
