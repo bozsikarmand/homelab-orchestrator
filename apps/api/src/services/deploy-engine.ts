@@ -121,6 +121,14 @@ export class DeployEngine {
       tfvars['orchestrator_api_url'] = process.env.ORCHESTRATOR_API_URL;
     }
 
+    // Inject playit.gg secret for game servers (from global Settings)
+    if (service.catalogSlug === 'game-server' && !tfvars['playit_secret']) {
+      try {
+        const playitSecret = await getConfigService().getConfig<string>('playit.secretKey');
+        if (playitSecret) tfvars['playit_secret'] = playitSecret;
+      } catch { /* not configured */ }
+    }
+
     // Inject software version from centralized versions.json
     if (!tfvars['software_version']) {
       try {
