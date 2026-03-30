@@ -291,6 +291,123 @@ export class BackupService {
   }
 
   /**
+   * Backup service data via SSH (tar + download + restic).
+   * Used for game servers (/opt/game-server/data) and other service-specific data.
+   */
+  async backupServiceData(
+    logger: JobLogger,
+    config?: { serviceId?: string },
+  ): Promise<BackupResult> {
+    const ssh2 = await import('ssh2');
+    const { readFileSync } = await import('fs');
+
+    // Find services to back up
+    const where: any = { status: 'RUNNING', vmId: { not: null }, ipAddress: { not: null } };
+    if (config?.serviceId) where.id = config.serviceId;
+    else where.catalogSlug = 'game-server'; // Default: back up all game servers
+
+    const services = await prisma.service.findMany({
+      where,
+      select: { id: true, name: true, ipAddress: true, catalogSlug: true, server: { select: { provider: { select: { credentials: true } } } } },
+    });
+
+    if (services.length === 0) throw new Error('No services to back up');
+
+    await ensureRepo();
+
+    const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+    let privateKey: Buffer;
+    try {
+      privateKey = readFileSync(sshKeyPath);
+    } catch {
+      throw new Error('SSH key not available for service data backup');
+    }
+
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'service-backup-'));
+    let totalSize = BigInt(0);
+
+    try {
+      for (const svc of services) {
+        await logger.info(`Backing up data from ${svc.name} (${svc.ipAddress})...`);
+
+        const creds = svc.server.provider.credentials as Record<string, unknown>;
+        const jumpHost = creds.sshJumpHost as string | undefined;
+        const dataPath = svc.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
+        const archiveName = `${svc.catalogSlug}-${svc.id}.tar.gz`;
+        const localArchive = path.join(tmpDir, archiveName);
+
+        await new Promise<void>((resolve, reject) => {
+          const doBackup = (client: InstanceType<typeof ssh2.Client>) => {
+            client.exec(`sudo tar czf - -C ${dataPath} . 2>/dev/null`, (err: Error | undefined, stream: any) => {
+              if (err) { client.end(); reject(err); return; }
+
+              const chunks: Buffer[] = [];
+              stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+              stream.on('close', async () => {
+                const archive = Buffer.concat(chunks);
+                await fs.writeFile(localArchive, archive);
+                totalSize += BigInt(archive.length);
+                client.end();
+                resolve();
+              });
+              stream.stderr.on('data', () => {}); // Ignore tar warnings
+            });
+          };
+
+          const targetClient = new ssh2.Client();
+          const connectOpts: any = {
+            host: svc.ipAddress,
+            port: 22,
+            username: 'deploy',
+            privateKey,
+            readyTimeout: 15000,
+          };
+
+          if (jumpHost) {
+            const bastion = new ssh2.Client();
+            bastion.on('ready', () => {
+              bastion.forwardOut('127.0.0.1', 0, svc.ipAddress!, 22, (err, stream) => {
+                if (err) { bastion.end(); reject(err); return; }
+                targetClient.on('ready', () => doBackup(targetClient));
+                targetClient.on('error', (e) => { bastion.end(); reject(e); });
+                targetClient.connect({ ...connectOpts, host: undefined, port: undefined, sock: stream });
+              });
+            });
+            bastion.on('error', reject);
+            const bastionUser = (creds.sshUsername as string) || 'root';
+            bastion.connect({
+              host: jumpHost.replace(/.*@/, ''),
+              port: 22,
+              username: bastionUser,
+              privateKey,
+              readyTimeout: 15000,
+            });
+            targetClient.on('close', () => bastion.end());
+          } else {
+            targetClient.on('ready', () => doBackup(targetClient));
+            targetClient.on('error', reject);
+            targetClient.connect(connectOpts);
+          }
+        });
+
+        await logger.info(`  ${archiveName}: ${(Number(totalSize) / 1024 / 1024).toFixed(1)} MB`);
+      }
+
+      // Store in restic
+      const output = await restic(['backup', '--json', tmpDir, '--tag', 'service-data']);
+      const snapshotId = extractSnapshotId(output);
+
+      return {
+        snapshotId,
+        storagePath: `restic://${RESTIC_REPO}/service-data`,
+        sizeBytes: totalSize,
+      };
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  /**
    * Restore a restic snapshot.
    */
   async restore(snapshotId: string, targetDir: string, logger: JobLogger): Promise<void> {
