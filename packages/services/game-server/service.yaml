@@ -312,6 +312,11 @@ variables:
     type: password
     required: false
     description: "Required for Valheim, optional for others"
+  - name: playit_secret
+    label: Playit.gg Secret Key (for remote access)
+    type: password
+    required: false
+    description: "Get from playit.gg/account — enables remote access without port forwarding"
   - name: operator_ssh_public_key
     label: SSH Public Key (for debug access)
     type: textarea
@@ -326,6 +331,7 @@ terraform:
     max_players: max_players
     server_memory: server_memory
     server_password: server_password
+    playit_secret: playit_secret
     operator_ssh_public_key: operator_ssh_public_key
   outputs:
     - name: vm_ip
