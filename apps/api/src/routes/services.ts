@@ -9,6 +9,11 @@ import { auditRequest } from '../services/audit.js';
 import { decrypt } from '../services/config.js';
 import { getOpenBaoClient } from '../services/openbao.js';
 import { createProvider } from '../providers/registry.js';
+import multer from 'multer';
+import { readFileSync, unlinkSync } from 'fs';
+import { Client as SSHClient } from 'ssh2';
+
+const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 500 * 1024 * 1024 } }); // 500MB max
 
 export const servicesRouter: Router = Router();
 
@@ -464,6 +469,125 @@ servicesRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res
       },
     });
   } catch (err) {
+    next(err);
+  }
+});
+
+// Upload file to service VM (zip/tar.gz → extract to data dir)
+servicesRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single('file'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const file = req.file;
+    if (!file) throw new AppError(400, 'No file uploaded', 'NO_FILE');
+
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: { server: { include: { provider: true } } },
+    });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!service.ipAddress) throw new AppError(400, 'Service has no IP address', 'NO_IP');
+
+    const creds = service.server.provider.credentials as Record<string, unknown>;
+    const jumpHost = creds.sshJumpHost as string | undefined;
+    const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+    const privateKey = readFileSync(sshKeyPath);
+
+    const dataPath = service.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
+    const isZip = file.originalname.endsWith('.zip');
+    const isTarGz = file.originalname.endsWith('.tar.gz') || file.originalname.endsWith('.tgz');
+
+    if (!isZip && !isTarGz) {
+      unlinkSync(file.path);
+      throw new AppError(400, 'Only .zip and .tar.gz files are supported', 'INVALID_FORMAT');
+    }
+
+    const fileData = readFileSync(file.path);
+
+    // Upload + extract via SSH
+    await new Promise<void>((resolve, reject) => {
+      const doUpload = (client: SSHClient) => {
+        // Upload file
+        client.sftp((err, sftp) => {
+          if (err) { client.end(); reject(err); return; }
+
+          const remotePath = `/tmp/upload-${Date.now()}${isZip ? '.zip' : '.tar.gz'}`;
+          const ws = sftp.createWriteStream(remotePath);
+          ws.on('close', () => {
+            // Extract
+            const extractCmd = isZip
+              ? `cd ${dataPath} && sudo unzip -o ${remotePath} && sudo rm ${remotePath}`
+              : `cd ${dataPath} && sudo tar xzf ${remotePath} && sudo rm ${remotePath}`;
+
+            client.exec(extractCmd, (err2, stream) => {
+              if (err2) { client.end(); reject(err2); return; }
+              stream.on('close', (code: number) => {
+                // Restart game server
+                client.exec('systemctl --user restart game-server', (err3, stream2) => {
+                  if (err3) { client.end(); reject(err3); return; }
+                  stream2.on('close', () => {
+                    client.end();
+                    resolve();
+                  });
+                });
+              });
+              stream.stderr.on('data', () => {});
+            });
+          });
+          ws.on('error', (e: Error) => { client.end(); reject(e); });
+          ws.end(fileData);
+        });
+      };
+
+      const targetClient = new SSHClient();
+      const connectOpts: any = {
+        host: service.ipAddress,
+        port: 22,
+        username: 'deploy',
+        privateKey,
+        readyTimeout: 30000,
+      };
+
+      if (jumpHost) {
+        const bastion = new SSHClient();
+        bastion.on('ready', () => {
+          bastion.forwardOut('127.0.0.1', 0, service.ipAddress!, 22, (err, stream) => {
+            if (err) { bastion.end(); reject(err); return; }
+            targetClient.on('ready', () => doUpload(targetClient));
+            targetClient.on('error', (e) => { bastion.end(); reject(e); });
+            targetClient.connect({ ...connectOpts, host: undefined, port: undefined, sock: stream });
+          });
+        });
+        bastion.on('error', reject);
+        const bastionUser = (creds.sshUsername as string) || 'root';
+        bastion.connect({
+          host: jumpHost.replace(/.*@/, ''),
+          port: 22,
+          username: bastionUser,
+          privateKey,
+          readyTimeout: 15000,
+        });
+        targetClient.on('close', () => bastion.end());
+      } else {
+        targetClient.on('ready', () => doUpload(targetClient));
+        targetClient.on('error', reject);
+        targetClient.connect(connectOpts);
+      }
+    });
+
+    // Clean up temp file
+    try { unlinkSync(file.path); } catch {}
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { upload: file.originalname, size: file.size },
+    });
+
+    res.json({ success: true, filename: file.originalname, size: file.size });
+  } catch (err) {
+    // Clean up temp file on error
+    if (req.file?.path) try { unlinkSync(req.file.path); } catch {}
     next(err);
   }
 });
