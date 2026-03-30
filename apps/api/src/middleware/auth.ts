@@ -58,11 +58,17 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   try {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader?.startsWith('Bearer ')) {
-      throw new AppError(401, 'No token provided', 'UNAUTHORIZED');
+    // Read token from Authorization header or httpOnly cookie
+    let token: string | undefined;
+    if (authHeader?.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    } else if (req.cookies?.accessToken) {
+      token = req.cookies.accessToken;
     }
 
-    const token = authHeader.substring(7);
+    if (!token) {
+      throw new AppError(401, 'No token provided', 'UNAUTHORIZED');
+    }
 
     // API key detection (works in both modes)
     if (token.startsWith('ho_live_')) {

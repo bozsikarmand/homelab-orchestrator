@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
 import { verifyBootstrapToken } from './utils/jwt.js';
@@ -34,24 +35,36 @@ const app = express();
 const server = createServer(app);
 
 // WebSocket server for real-time updates
+// Parse cookie string from WebSocket upgrade request
+function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  if (!cookieHeader) return {};
+  return Object.fromEntries(
+    cookieHeader.split(';').map(c => {
+      const [k, ...v] = c.trim().split('=');
+      return [k, v.join('=')];
+    })
+  );
+}
+
+function verifyWsToken(req: any): boolean {
+  // Try query param first (legacy), then cookie
+  const url = new URL(req.url || '', `http://${req.headers.host}`);
+  const token = url.searchParams.get('token') || parseCookies(req.headers.cookie).accessToken;
+
+  if (!token) return false;
+  try {
+    verifyBootstrapToken(token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const wss = new WebSocketServer({
   server,
   path: '/ws',
   verifyClient: ({ req }, done) => {
-    const url = new URL(req.url || '', `http://${req.headers.host}`);
-    const token = url.searchParams.get('token');
-
-    if (!token) {
-      done(false, 401, 'Authentication required');
-      return;
-    }
-
-    try {
-      verifyBootstrapToken(token);
-      done(true);
-    } catch {
-      done(false, 401, 'Invalid token');
-    }
+    done(verifyWsToken(req));
   },
 });
 
@@ -67,20 +80,7 @@ const terminalWss = new WebSocketServer({
   server,
   path: '/ws/terminal',
   verifyClient: ({ req }, done) => {
-    const url = new URL(req.url || '', `http://${req.headers.host}`);
-    const token = url.searchParams.get('token');
-
-    if (!token) {
-      done(false, 401, 'Authentication required');
-      return;
-    }
-
-    try {
-      verifyBootstrapToken(token);
-      done(true);
-    } catch {
-      done(false, 401, 'Invalid token');
-    }
+    done(verifyWsToken(req));
   },
 });
 
@@ -119,6 +119,9 @@ app.use((_req, res, next) => {
 // CORS
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',');
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+
+// Cookie parser (for httpOnly auth cookies)
+app.use(cookieParser());
 
 // Request logger (before routes, after CORS)
 app.use(requestLogger);

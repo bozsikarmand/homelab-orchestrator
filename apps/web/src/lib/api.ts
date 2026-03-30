@@ -12,6 +12,8 @@ class ApiClient {
   private currentOrgId: string | null = null;
 
   constructor() {
+    // Restore from localStorage for backward compatibility
+    // (cookies handle auth, but in-memory token used for WebSocket query params)
     this.accessToken = localStorage.getItem('accessToken');
     this.refreshToken = localStorage.getItem('refreshToken');
     this.currentOrgId = localStorage.getItem('currentOrgId');
@@ -39,6 +41,10 @@ class ApiClient {
     return this.accessToken;
   }
 
+  getRefreshToken() {
+    return this.refreshToken;
+  }
+
   setCurrentOrg(orgId: string | null) {
     this.currentOrgId = orgId;
     if (orgId) {
@@ -59,21 +65,24 @@ class ApiClient {
   async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      ...(this.accessToken && { Authorization: `Bearer ${this.accessToken}` }),
       ...(options.headers as Record<string, string>),
     };
 
     const response = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
       headers,
+      credentials: 'include', // Send httpOnly cookies
     });
 
     // Auto-refresh on 401
-    if (response.status === 401 && this.refreshToken) {
+    if (response.status === 401) {
       await this.doRefresh();
-      // Retry with new token
-      headers.Authorization = `Bearer ${this.accessToken}`;
-      const retry = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+      // Retry — cookies are updated by refresh endpoint
+      const retry = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers,
+        credentials: 'include',
+      });
       if (!retry.ok) {
         const body = await retry.json().catch(() => ({}));
         throw new ApiError(retry.status, parseErrorMessage(body), parseErrorCode(body));
@@ -127,17 +136,18 @@ class ApiClient {
   // ---------------------------------------------------------------------------
 
   private async doRefresh(): Promise<void> {
-    // Deduplicate concurrent refresh attempts
     if (this.refreshPromise) {
       return this.refreshPromise;
     }
 
     this.refreshPromise = (async () => {
       try {
+        // Refresh uses httpOnly cookie — no body needed
         const res = await fetch(`${API_BASE}/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken: this.refreshToken }),
+          body: '{}',
+          credentials: 'include',
         });
 
         if (!res.ok) {
@@ -147,10 +157,13 @@ class ApiClient {
         }
 
         const data = await res.json();
-        this.setTokens({
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken,
-        });
+        // Update in-memory token (used for WebSocket auth query param)
+        if (data.accessToken) {
+          this.setTokens({
+            accessToken: data.accessToken,
+            refreshToken: data.refreshToken,
+          });
+        }
       } catch {
         this.setTokens(null);
         window.location.href = '/login';
@@ -163,8 +176,6 @@ class ApiClient {
   }
 }
 
-// Parse error message from various API response formats:
-// { error: { message, code } } or { error: "string" } or { message: "string" }
 function parseErrorMessage(body: any): string {
   if (typeof body.error === 'string') return body.error;
   if (body.error?.message) return body.error.message;
