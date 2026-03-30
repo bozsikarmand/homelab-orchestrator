@@ -6,8 +6,8 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save } from 'lucide-react';
-import { useState, lazy, Suspense, useEffect } from 'react';
+import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload } from 'lucide-react';
+import { useState, useRef, lazy, Suspense, useEffect } from 'react';
 
 const Terminal = lazy(() => import('../components/Terminal').then(m => ({ default: m.Terminal })));
 
@@ -118,6 +118,9 @@ export default function ServiceDetail() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [showCredentials, setShowCredentials] = useState(false);
   const [showTerminal, setShowTerminal] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [credentials, setCredentials] = useState<Record<string, any> | null>(null);
   const [credentialsBackend, setCredentialsBackend] = useState<string>('local');
   const [credentialsLoading, setCredentialsLoading] = useState(false);
@@ -212,6 +215,45 @@ export default function ServiceDetail() {
               <button onClick={() => setShowTerminal(!showTerminal)} className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600">
                 <TerminalSquare className="w-4 h-4" /> Console
               </button>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600 disabled:opacity-50"
+              >
+                <Upload className="w-4 h-4" /> {uploading ? uploadProgress : 'Upload Data'}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".zip,.tar.gz,.tgz"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setUploading(true);
+                  setUploadProgress('Uploading...');
+                  try {
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    const res = await fetch(`/api/services/${id}/upload`, {
+                      method: 'POST',
+                      body: formData,
+                      credentials: 'include',
+                    });
+                    if (!res.ok) {
+                      const body = await res.json().catch(() => ({}));
+                      throw new Error(body.error?.message || body.error || 'Upload failed');
+                    }
+                    toast.success(`Uploaded ${file.name} — server restarting`);
+                  } catch (err: any) {
+                    toast.error(err.message);
+                  } finally {
+                    setUploading(false);
+                    setUploadProgress('');
+                    e.target.value = '';
+                  }
+                }}
+              />
               <button onClick={() => actionMutation.mutate({ action: 'stop' })} className="flex items-center gap-1 rounded-lg bg-yellow-600 px-3 py-1.5 text-sm text-white hover:bg-yellow-700">
                 <Square className="w-4 h-4" /> {t('common.stop')}
               </button>
