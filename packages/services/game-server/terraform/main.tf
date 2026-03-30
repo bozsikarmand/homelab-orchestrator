@@ -65,7 +65,7 @@ variable "operator_ssh_public_key" {
 
 locals {
   ip_bare = replace(var.ip_address, "/\\/\\d+$/", "")
-  eggs    = yamldecode(file("${path.module}/../eggs.yaml"))
+  eggs    = yamldecode(file("${path.module}/eggs.yaml"))
   egg     = local.eggs[var.game_type]
 
   # Resolve template variables in env values
