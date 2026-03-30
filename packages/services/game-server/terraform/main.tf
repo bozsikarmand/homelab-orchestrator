@@ -49,6 +49,13 @@ variable "steam_app_id" {
   default     = ""
 }
 
+variable "playit_secret" {
+  description = "Playit.gg secret key for tunnel (optional)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "operator_ssh_public_key" {
   type    = string
   default = ""
@@ -120,6 +127,7 @@ module "game_vm" {
     ports                   = local.egg.ports
     env_vars                = local.final_env
     data_path               = local.data_path
+    playit_secret           = var.playit_secret
   })
 }
 
