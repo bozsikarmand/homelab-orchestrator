@@ -198,6 +198,10 @@ export class HetznerProvider implements InfraProvider {
     await this.request(`/servers/${vmId}`, { method: 'DELETE' });
   }
 
+  async updateVM(_vmId: string, _config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
+    throw new Error("VM resource update not supported for this provider");
+  }
+
   async getVMIP(vmId: string): Promise<string | null> {
     const data = await this.request<{ server: HetznerServer }>(`/servers/${vmId}`);
     return data.server.public_net?.ipv4?.ip || null;

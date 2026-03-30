@@ -198,6 +198,10 @@ export class DigitalOceanProvider implements InfraProvider {
     await this.request(`/droplets/${vmId}`, { method: 'DELETE' });
   }
 
+  async updateVM(_vmId: string, _config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
+    throw new Error("VM resource update not supported for this provider");
+  }
+
   async getVMIP(vmId: string): Promise<string | null> {
     const data = await this.request<{ droplet: DODroplet }>(`/droplets/${vmId}`);
     const publicIp = data.droplet.networks.v4.find((n) => n.type === 'public');

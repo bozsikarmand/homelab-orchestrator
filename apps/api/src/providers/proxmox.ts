@@ -279,6 +279,42 @@ export class ProxmoxProvider implements InfraProvider {
     await this.waitForTask(node, taskId);
   }
 
+  async updateVM(vmId: string, config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
+    const { node, vmid, isQemu } = await this.resolveVM(vmId);
+    const endpoint = isQemu ? 'qemu' : 'lxc';
+
+    // Update CPU and memory (can be done online or offline)
+    const params: Record<string, string | number> = {};
+    if (config.cores !== undefined) params.cores = config.cores;
+    if (config.memory !== undefined) params.memory = config.memory;
+
+    if (Object.keys(params).length > 0) {
+      await this.request(`/nodes/${node}/${endpoint}/${vmid}/config`, {
+        method: 'PUT',
+        body: JSON.stringify(params),
+      });
+    }
+
+    // Disk resize (only grow, Proxmox doesn't support shrink)
+    if (config.diskSize !== undefined) {
+      const currentConfig = await this.request<any>(`/nodes/${node}/${endpoint}/${vmid}/config`);
+      // Find the main disk (virtio0 or scsi0)
+      const diskKey = currentConfig.virtio0 ? 'virtio0' : currentConfig.scsi0 ? 'scsi0' : null;
+      if (diskKey) {
+        const currentDisk = currentConfig[diskKey] as string;
+        const sizeMatch = currentDisk.match(/size=(\d+)G/);
+        const currentSize = sizeMatch ? parseInt(sizeMatch[1]) : 0;
+        if (config.diskSize > currentSize) {
+          const diff = config.diskSize - currentSize;
+          await this.request(`/nodes/${node}/${endpoint}/${vmid}/resize`, {
+            method: 'PUT',
+            body: JSON.stringify({ disk: diskKey, size: `+${diff}G` }),
+          });
+        }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Network / IP
   // ---------------------------------------------------------------------------

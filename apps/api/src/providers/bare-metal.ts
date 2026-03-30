@@ -245,6 +245,10 @@ export class BareMetalProvider implements InfraProvider {
     throw new Error('Cannot delete a bare metal machine');
   }
 
+  async updateVM(_vmId: string, _config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
+    throw new Error("VM resource update not supported for this provider");
+  }
+
   async getVMIP(_vmId: string): Promise<string | null> {
     return this.host;
   }
