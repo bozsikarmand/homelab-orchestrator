@@ -20,6 +20,21 @@ settingsRouter.get('/', requirePlatformAdmin, async (_req, res, next) => {
   }
 });
 
+// Get a single config value (returns masked for sensitive keys)
+settingsRouter.get('/config/:key', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const key = (req.params as Record<string, string>).key;
+    const configService = getConfigService();
+    const value = await configService.getConfig(key);
+    // Don't return actual sensitive values — just whether it's set
+    const sensitiveKeys = ['password', 'secret', 'token', 'key'];
+    const isSensitive = sensitiveKeys.some((s) => key.toLowerCase().includes(s));
+    res.json({ value: value != null ? (isSensitive ? '***configured***' : value) : null });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update settings
 settingsRouter.put('/', requirePlatformAdmin, async (req, res, next) => {
   try {

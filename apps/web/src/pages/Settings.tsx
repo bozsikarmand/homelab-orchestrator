@@ -61,6 +61,9 @@ export default function Settings() {
         {/* Secrets Backend */}
         <SecretsBackendSection />
 
+        {/* Playit.gg */}
+        <PlayitSection />
+
         {/* Theme */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('settings.theme')}</h2>
@@ -114,6 +117,67 @@ export default function Settings() {
 // =============================================================================
 // Secrets Backend Section
 // =============================================================================
+
+function PlayitSection() {
+  const toast = useToast();
+  const [secretKey, setSecretKey] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Load current value
+  const { data: currentConfig } = useQuery({
+    queryKey: ['playit-config'],
+    queryFn: () => api.get<{ value: string | null }>('/settings/config/playit.secretKey').catch(() => ({ value: null })),
+  });
+
+  const save = async () => {
+    setLoading(true);
+    try {
+      await api.put('/settings', { 'playit.secretKey': secretKey });
+      toast.success('Playit.gg secret key saved');
+      setSaved(true);
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const configured = !!(currentConfig?.value || saved);
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Playit.gg</h2>
+        {configured && (
+          <span className="flex items-center gap-1 text-sm text-green-600 dark:text-green-400">
+            <CheckCircle className="w-4 h-4" /> Configured
+          </span>
+        )}
+      </div>
+      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+        Enables remote access to game servers without port forwarding.
+        Get your secret key from <a href="https://playit.gg/account/setup/wizard/new-account/docker/docker-name" target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:text-brand-500 underline">playit.gg</a>.
+      </p>
+      <div className="flex gap-2">
+        <input
+          type="password"
+          value={secretKey}
+          onChange={(e) => { setSecretKey(e.target.value); setSaved(false); }}
+          placeholder={configured ? '••••••••••••' : 'Paste secret key'}
+          className="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+        />
+        <button
+          onClick={save}
+          disabled={!secretKey || loading}
+          className="px-4 py-2 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+        >
+          {loading ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function SecretsBackendSection() {
   const toast = useToast();
