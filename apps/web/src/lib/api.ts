@@ -50,8 +50,8 @@ class ApiClient {
       credentials: 'include',
     });
 
-    // Auto-refresh on 401
-    if (response.status === 401) {
+    // Auto-refresh on 401 (skip for auth endpoints to avoid loops)
+    if (response.status === 401 && !endpoint.startsWith('/auth/')) {
       const refreshed = await this.doRefresh();
       if (!refreshed) {
         throw new ApiError(401, 'Authentication required', 'UNAUTHORIZED');
@@ -134,11 +134,12 @@ class ApiClient {
           success = true;
         } else {
           this.authenticated = false;
-          window.location.href = '/login';
+          if (!window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/setup')) {
+            window.location.href = '/login';
+          }
         }
       } catch {
         this.authenticated = false;
-        window.location.href = '/login';
       } finally {
         this.refreshPromise = null;
       }
