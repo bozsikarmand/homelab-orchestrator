@@ -141,6 +141,7 @@ export interface InfraProvider {
   stopVM(vmId: string): Promise<void>;
   rebootVM(vmId: string): Promise<void>;
   deleteVM(vmId: string): Promise<void>;
+  updateVM(vmId: string, config: { cores?: number; memory?: number; diskSize?: number }): Promise<void>;
 
   // Network
   getVMIP(vmId: string): Promise<string | null>;

@@ -8,6 +8,7 @@ import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { decrypt } from '../services/config.js';
 import { getOpenBaoClient } from '../services/openbao.js';
+import { createProvider } from '../providers/registry.js';
 
 export const servicesRouter: Router = Router();
 
@@ -368,6 +369,100 @@ servicesRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, 
     await auditRequest(req, { action: 'SERVICE_RESTARTED', resource: 'service', resourceId: service.id });
 
     res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update VM resources (CPU, RAM, disk)
+servicesRouter.put('/:id/resources', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const schema = z.object({
+      cores: z.number().min(1).max(32).optional(),
+      memory: z.number().min(512).max(65536).optional(),
+      diskSize: z.number().min(10).max(2000).optional(),
+    });
+    const config = schema.parse(req.body);
+
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: { server: { include: { provider: true } } },
+    });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!service.vmId) throw new AppError(400, 'Service has no VM', 'NO_VM');
+
+    const infra = createProvider(
+      service.server.provider.type,
+      service.server.provider.credentials as Record<string, unknown>,
+    );
+
+    await infra.updateVM(String(service.vmId), config);
+    infra.disconnect();
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: config,
+    });
+
+    res.json({ success: true, updated: config });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Sync VM config from Proxmox (refresh orchestrator DB with current Proxmox state)
+servicesRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: { server: { include: { provider: true } } },
+    });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!service.vmId) throw new AppError(400, 'Service has no VM', 'NO_VM');
+
+    const infra = createProvider(
+      service.server.provider.type,
+      service.server.provider.credentials as Record<string, unknown>,
+    );
+
+    const vm = await infra.getVM(String(service.vmId));
+    const ip = await infra.getVMIP(String(service.vmId));
+    infra.disconnect();
+
+    // Update service record with current VM state
+    const updateData: Record<string, unknown> = {};
+    if (ip && ip !== service.ipAddress) updateData.ipAddress = ip;
+
+    // Store VM config in outputs for UI display
+    const currentOutputs = (service.outputs as Record<string, unknown>) || {};
+    updateData.outputs = {
+      ...currentOutputs,
+      _vmConfig: {
+        cores: vm.config.cores,
+        memory: vm.config.memory,
+        disks: vm.config.disks.map(d => ({ id: d.id, size: d.size })),
+        status: vm.status,
+      },
+    };
+
+    await prisma.service.update({ where: { id: serviceId }, data: updateData });
+
+    res.json({
+      vmConfig: {
+        cores: vm.config.cores,
+        sockets: vm.config.sockets,
+        memory: vm.config.memory,
+        disks: vm.config.disks,
+        status: vm.status,
+        ipAddress: ip,
+      },
+    });
   } catch (err) {
     next(err);
   }
