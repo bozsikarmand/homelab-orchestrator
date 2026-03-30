@@ -781,3 +781,88 @@ no-one-survived:
   env: {GAME_ID: "2329680", GAME_PARAMS: "", VALIDATE: "true"}
   data_path: /serverdata/serverfiles
 
+
+# =============================================================================
+# STANDALONE GAMES (non-Steam, dedicated Docker images)
+# =============================================================================
+mindustry:
+  name: "Mindustry"
+  category: standalone
+  image: docker.io/itzg/mindustry-server:latest
+  ports: [{port: 6567, proto: udp}]
+  env: {}
+
+teeworlds:
+  name: "Teeworlds"
+  category: standalone
+  image: docker.io/teeworlds/teeworlds:latest
+  ports: [{port: 8303, proto: udp}]
+  env: {}
+
+ddracenetwork:
+  name: "DDRaceNetwork (DDNet)"
+  category: standalone
+  image: docker.io/ddnet/ddnet-server:latest
+  ports: [{port: 8303, proto: udp}]
+  env: {}
+
+openrct2:
+  name: "OpenRCT2"
+  category: standalone
+  image: docker.io/openrct2/openrct2-cli:latest
+  ports: [{port: 11753, proto: tcp}]
+  env: {}
+
+xonotic:
+  name: "Xonotic"
+  category: standalone
+  image: docker.io/xonotic/xonotic:latest
+  ports: [{port: 26000, proto: udp}]
+  env: {}
+
+veloren:
+  name: "Veloren"
+  category: standalone
+  image: docker.io/veloren/veloren-server-cli:latest
+  ports: [{port: 14004, proto: tcp}]
+  env: {}
+
+foundry-vtt:
+  name: "Foundry VTT (Tabletop RPG)"
+  category: standalone
+  image: docker.io/felddy/foundryvtt:release
+  ports: [{port: 30000, proto: tcp}]
+  env: {FOUNDRY_ADMIN_KEY: "{{server_password}}"}
+  data_path: /data
+
+supertuxkart:
+  name: "SuperTuxKart"
+  category: standalone
+  image: docker.io/dukeofgaming/supertuxkart:latest
+  ports: [{port: 2759, proto: tcp}]
+  env: {}
+
+# =============================================================================
+# NICHE MINECRAFT VARIANTS (separate images from itzg)
+# =============================================================================
+minecraft-pocketmine:
+  name: "Minecraft — PocketMine-MP (Bedrock)"
+  category: minecraft
+  image: docker.io/pmmp/pocketmine-mp:latest
+  ports: [{port: 19132, proto: udp}]
+  env: {}
+  data_path: /data
+
+minecraft-cuberite:
+  name: "Minecraft — Cuberite (C++ lightweight)"
+  category: minecraft
+  image: docker.io/cuberite/cuberite:latest
+  ports: [{port: 25565, proto: tcp}]
+  env: {}
+
+minecraft-nukkit:
+  name: "Minecraft — Nukkit (Bedrock, Java-based)"
+  category: minecraft
+  image: docker.io/nfrancisco/nukkit:latest
+  ports: [{port: 19132, proto: udp}]
+  env: {}
