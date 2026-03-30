@@ -260,6 +260,30 @@ variables:
         label: "Wurm Unlimited"
       - value: no-one-survived
         label: "No One Survived"
+      # --- Standalone Games ---
+      - value: mindustry
+        label: "Mindustry"
+      - value: teeworlds
+        label: "Teeworlds"
+      - value: ddracenetwork
+        label: "DDRaceNetwork (DDNet)"
+      - value: openrct2
+        label: "OpenRCT2"
+      - value: xonotic
+        label: "Xonotic"
+      - value: veloren
+        label: "Veloren"
+      - value: foundry-vtt
+        label: "Foundry VTT (Tabletop RPG)"
+      - value: supertuxkart
+        label: "SuperTuxKart"
+      # --- Niche Minecraft ---
+      - value: minecraft-pocketmine
+        label: "Minecraft — PocketMine-MP (Bedrock)"
+      - value: minecraft-cuberite
+        label: "Minecraft — Cuberite (C++)"
+      - value: minecraft-nukkit
+        label: "Minecraft — Nukkit (Bedrock)"
   - name: steam_app_id
     label: Steam App ID (only for Custom SteamCMD)
     type: string
