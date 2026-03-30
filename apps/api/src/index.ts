@@ -66,44 +66,53 @@ function verifyWsToken(req: any): boolean {
 }
 
 const wss = new WebSocketServer({
-  server,
-  path: '/ws',
-  verifyClient: ({ req }, done) => {
-    done(verifyWsToken(req));
-  },
+  noServer: true,
 });
 
-wss.on('connection', (ws) => {
-  console.log('WebSocket client connected');
-  ws.on('close', () => {
-    console.log('WebSocket client disconnected');
-  });
-});
-
-// Terminal WebSocket server (SSH proxy for interactive console)
-const terminalWss = new WebSocketServer({
-  server,
-  path: '/ws/terminal',
-  verifyClient: ({ req }, done) => {
-    done(verifyWsToken(req));
-  },
-});
-
-terminalWss.on('connection', (ws, req) => {
+wss.on('connection', (ws, req) => {
   const url = new URL(req.url || '', `http://${req.headers.host}`);
-  const serviceId = url.searchParams.get('serviceId');
-  const command = url.searchParams.get('command') || undefined;
 
-  if (!serviceId) {
-    ws.send(JSON.stringify({ type: 'error', message: 'serviceId required' }));
-    ws.close();
-    return;
+  if (url.pathname === '/ws/terminal') {
+    // Terminal session
+    const serviceId = url.searchParams.get('serviceId');
+    const command = url.searchParams.get('command') || undefined;
+
+    if (!serviceId) {
+      ws.send(JSON.stringify({ type: 'error', message: 'serviceId required' }));
+      ws.close();
+      return;
+    }
+
+    createTerminalSession(ws, serviceId, command).catch((err) => {
+      ws.send(JSON.stringify({ type: 'error', message: err.message }));
+      ws.close();
+    });
+  } else {
+    // Default: broadcast channel
+    console.log('WebSocket client connected');
+    ws.on('close', () => {
+      console.log('WebSocket client disconnected');
+    });
   }
+});
 
-  createTerminalSession(ws, serviceId, command).catch((err) => {
-    ws.send(JSON.stringify({ type: 'error', message: err.message }));
-    ws.close();
-  });
+// Handle WebSocket upgrade manually (single server, multiple paths)
+server.on('upgrade', (req, socket, head) => {
+  const url = new URL(req.url || '', `http://${req.headers.host}`);
+
+  if (url.pathname === '/ws' || url.pathname === '/ws/terminal') {
+    if (!verifyWsToken(req)) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
+  } else {
+    socket.destroy();
+  }
 });
 
 export { wss };
