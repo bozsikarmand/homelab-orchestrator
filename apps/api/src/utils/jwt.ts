@@ -142,8 +142,13 @@ export async function verifyKeycloakToken(
   const payload = jwt.verify(token, pem, {
     algorithms: ['RS256'],
     issuer: issuerUrl,
-    ...(clientId ? { audience: clientId } : {}),
   }) as KeycloakTokenPayload;
+
+  // Verify authorized party (azp) matches client ID instead of audience
+  // Keycloak sets audience to 'account' by default, not the client ID
+  if (clientId && payload.azp && payload.azp !== clientId) {
+    throw new Error(`Token authorized party (azp) mismatch: expected ${clientId}, got ${payload.azp}`);
+  }
 
   return payload;
 }
