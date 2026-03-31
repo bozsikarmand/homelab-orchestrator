@@ -4,8 +4,9 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
-import { verifyBootstrapToken } from './utils/jwt.js';
+import { verifyBootstrapToken, verifyKeycloakToken } from './utils/jwt.js';
 import { createTerminalSession } from './services/terminal.js';
+import { getAuthMode } from './middleware/auth.js';
 
 import { authRouter } from './routes/auth.js';
 import { orgsRouter } from './routes/orgs.js';
@@ -46,7 +47,7 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
   );
 }
 
-function verifyWsToken(req: any): boolean {
+async function verifyWsToken(req: any): Promise<boolean> {
   // Try query param first (legacy), then cookie
   const url = new URL(req.url || '', `http://${req.headers.host}`);
   const cookies = parseCookies(req.headers.cookie);
@@ -56,11 +57,22 @@ function verifyWsToken(req: any): boolean {
     console.error('WebSocket auth failed: no token (cookie keys:', Object.keys(cookies).join(','), ')');
     return false;
   }
+
   try {
+    // Try bootstrap token first (HS256)
     verifyBootstrapToken(token);
     return true;
-  } catch (err) {
-    console.error('WebSocket auth failed: invalid token', err instanceof Error ? err.message : err);
+  } catch {
+    // If bootstrap fails, try Keycloak (RS256 JWKS)
+    try {
+      const { mode, issuerUrl, clientId } = await getAuthMode();
+      if (mode === 'keycloak' && issuerUrl) {
+        await verifyKeycloakToken(token, issuerUrl, clientId);
+        return true;
+      }
+    } catch (err) {
+      console.error('WebSocket auth failed:', err instanceof Error ? err.message : err);
+    }
     return false;
   }
 }
@@ -97,11 +109,12 @@ wss.on('connection', (ws, req) => {
 });
 
 // Handle WebSocket upgrade manually (single server, multiple paths)
-server.on('upgrade', (req, socket, head) => {
+server.on('upgrade', async (req, socket, head) => {
   const url = new URL(req.url || '', `http://${req.headers.host}`);
 
   if (url.pathname === '/ws' || url.pathname === '/ws/terminal') {
-    if (!verifyWsToken(req)) {
+    const authorized = await verifyWsToken(req);
+    if (!authorized) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;

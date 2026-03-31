@@ -22,7 +22,7 @@ declare global {
 let authModeCache: { mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string; cachedAt: number } | null = null;
 const AUTH_MODE_CACHE_TTL = 30_000; // 30 seconds
 
-async function getAuthMode(): Promise<{ mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string }> {
+export async function getAuthMode(): Promise<{ mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string }> {
   if (authModeCache && Date.now() - authModeCache.cachedAt < AUTH_MODE_CACHE_TTL) {
     return authModeCache;
   }
