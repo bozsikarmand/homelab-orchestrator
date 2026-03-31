@@ -215,6 +215,7 @@ export default function ServiceDetail() {
               <button onClick={() => setShowTerminal(!showTerminal)} className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600">
                 <TerminalSquare className="w-4 h-4" /> Console
               </button>
+              {service.catalogSlug === 'game-server' && (
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
@@ -222,6 +223,7 @@ export default function ServiceDetail() {
               >
                 <Upload className="w-4 h-4" /> {uploading ? uploadProgress : 'Upload Data'}
               </button>
+              )}
               <input
                 ref={fileInputRef}
                 type="file"
