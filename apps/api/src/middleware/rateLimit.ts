@@ -1,11 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-
-interface RateLimitStore {
-  [key: string]: {
-    count: number;
-    resetTime: number;
-  };
-}
+import { redis } from '../lib/redis.js';
 
 interface RateLimitOptions {
   windowMs: number;
@@ -13,9 +7,8 @@ interface RateLimitOptions {
   message?: string;
   keyGenerator?: (req: Request) => string;
   skip?: (req: Request) => boolean;
+  prefix?: string;
 }
-
-const stores: Map<string, RateLimitStore> = new Map();
 
 export function rateLimit(options: RateLimitOptions) {
   const {
@@ -24,51 +17,44 @@ export function rateLimit(options: RateLimitOptions) {
     message = 'Too many requests, please try again later',
     keyGenerator = (req) => req.ip || req.socket?.remoteAddress || 'unknown',
     skip = () => false,
+    prefix = 'rl',
   } = options;
 
-  const storeName = `${windowMs}-${maxRequests}`;
-  if (!stores.has(storeName)) {
-    stores.set(storeName, {});
-  }
-  const store = stores.get(storeName)!;
+  const windowSec = Math.ceil(windowMs / 1000);
 
-  setInterval(() => {
-    const now = Date.now();
-    for (const key of Object.keys(store)) {
-      if (store[key].resetTime < now) {
-        delete store[key];
-      }
-    }
-  }, windowMs);
-
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     if (skip(req)) {
       return next();
     }
 
-    const key = keyGenerator(req);
-    const now = Date.now();
+    const clientKey = keyGenerator(req);
+    const redisKey = `${prefix}:${windowMs}:${maxRequests}:${clientKey}`;
 
-    if (!store[key] || store[key].resetTime < now) {
-      store[key] = { count: 1, resetTime: now + windowMs };
-    } else {
-      store[key].count++;
+    try {
+      const count = await redis.incr(redisKey);
+
+      // Set expiry on first request in window
+      if (count === 1) {
+        await redis.expire(redisKey, windowSec);
+      }
+
+      const ttl = await redis.ttl(redisKey);
+      const remaining = Math.max(0, maxRequests - count);
+
+      res.setHeader('X-RateLimit-Limit', maxRequests);
+      res.setHeader('X-RateLimit-Remaining', remaining);
+      res.setHeader('X-RateLimit-Reset', ttl > 0 ? ttl : windowSec);
+
+      if (count > maxRequests) {
+        res.setHeader('Retry-After', ttl > 0 ? ttl : windowSec);
+        return res.status(429).json({ error: message, retryAfter: ttl > 0 ? ttl : windowSec });
+      }
+
+      next();
+    } catch {
+      // Redis unavailable — fall through without rate limiting
+      next();
     }
-
-    const current = store[key];
-    const remaining = Math.max(0, maxRequests - current.count);
-    const resetTime = Math.ceil((current.resetTime - now) / 1000);
-
-    res.setHeader('X-RateLimit-Limit', maxRequests);
-    res.setHeader('X-RateLimit-Remaining', remaining);
-    res.setHeader('X-RateLimit-Reset', resetTime);
-
-    if (current.count > maxRequests) {
-      res.setHeader('Retry-After', resetTime);
-      return res.status(429).json({ error: message, retryAfter: resetTime });
-    }
-
-    next();
   };
 }
 
@@ -76,6 +62,7 @@ export function rateLimit(options: RateLimitOptions) {
 export const apiRateLimit = rateLimit({
   windowMs: 60 * 1000,
   maxRequests: 100,
+  prefix: 'rl:api',
 });
 
 // 10 attempts per 15 minutes for auth endpoints (login, register)
@@ -85,12 +72,14 @@ export const authRateLimit = rateLimit({
   maxRequests: 10,
   message: 'Too many authentication attempts, please try again later',
   skip: (req) => req.path === '/mode' || req.path === '/refresh',
+  prefix: 'rl:auth',
 });
 
 // 5 per minute for sensitive operations
 export const strictRateLimit = rateLimit({
   windowMs: 60 * 1000,
   maxRequests: 5,
+  prefix: 'rl:strict',
 });
 
 // 10 per hour for data exports
@@ -98,4 +87,5 @@ export const exportRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
   maxRequests: 10,
   message: 'Export rate limit exceeded, please try again later',
+  prefix: 'rl:export',
 });
