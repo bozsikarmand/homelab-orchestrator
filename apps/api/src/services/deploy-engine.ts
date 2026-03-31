@@ -488,6 +488,23 @@ export class DeployEngine {
       }
     }
 
+    // If destroying Keycloak, revert auth to bootstrap mode
+    if (service.catalogSlug === 'keycloak') {
+      try {
+        const { getConfigService } = await import('./config.js');
+        const configService = getConfigService();
+        const authConfig = await configService.getConfig('auth.keycloak');
+        if (authConfig) {
+          await configService.setConfig('auth.keycloak', { ...authConfig as any, enabled: false });
+          const { invalidateAuthModeCache } = await import('../middleware/auth.js');
+          invalidateAuthModeCache();
+          await logger.info('Keycloak auth disabled — reverted to bootstrap mode');
+        }
+      } catch (err: any) {
+        await logger.warn(`Failed to disable Keycloak auth: ${err.message}`);
+      }
+    }
+
     // Clean up service record
     await prisma.service.delete({ where: { id: service.id } });
 
