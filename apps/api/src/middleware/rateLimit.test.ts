@@ -1,13 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Request, Response, NextFunction } from 'express';
+
+// Mock Redis — factory must not reference outer variables
+vi.mock('../lib/redis.js', () => ({
+  redis: {
+    incr: vi.fn(),
+    expire: vi.fn(),
+    ttl: vi.fn(),
+  },
+}));
+
 import { rateLimit } from './rateLimit.js';
+import { redis } from '../lib/redis.js';
+
+const mockRedis = redis as unknown as {
+  incr: ReturnType<typeof vi.fn>;
+  expire: ReturnType<typeof vi.fn>;
+  ttl: ReturnType<typeof vi.fn>;
+};
 
 describe('rateLimit middleware', () => {
   let mockReq: Partial<Request>;
   let mockRes: Partial<Response>;
   let mockNext: NextFunction;
+  let callCount: Record<string, number>;
 
   beforeEach(() => {
+    callCount = {};
+    mockRedis.incr.mockImplementation((key: string) => {
+      callCount[key] = (callCount[key] || 0) + 1;
+      return Promise.resolve(callCount[key]);
+    });
+    mockRedis.expire.mockResolvedValue(1);
+    mockRedis.ttl.mockResolvedValue(60);
+
     mockReq = {
       ip: '127.0.0.1',
       socket: { remoteAddress: '127.0.0.1' } as any,
@@ -20,28 +46,28 @@ describe('rateLimit middleware', () => {
     mockNext = vi.fn();
   });
 
-  it('should allow requests under the limit', () => {
+  it('should allow requests under the limit', async () => {
     const limiter = rateLimit({
       windowMs: 60000,
       maxRequests: 5,
     });
 
-    limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
 
     expect(mockNext).toHaveBeenCalled();
     expect(mockRes.setHeader).toHaveBeenCalledWith('X-RateLimit-Limit', 5);
     expect(mockRes.setHeader).toHaveBeenCalledWith('X-RateLimit-Remaining', 4);
   });
 
-  it('should block requests over the limit', () => {
+  it('should block requests over the limit', async () => {
     const limiter = rateLimit({
       windowMs: 60000,
       maxRequests: 2,
     });
 
-    limiter(mockReq as Request, mockRes as Response, mockNext);
-    limiter(mockReq as Request, mockRes as Response, mockNext);
-    limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
 
     expect(mockRes.status).toHaveBeenCalledWith(429);
     expect(mockRes.json).toHaveBeenCalledWith(
@@ -51,7 +77,7 @@ describe('rateLimit middleware', () => {
     );
   });
 
-  it('should use custom key generator', () => {
+  it('should use custom key generator', async () => {
     const limiter = rateLimit({
       windowMs: 60000,
       maxRequests: 5,
@@ -63,12 +89,12 @@ describe('rateLimit middleware', () => {
       headers: { 'x-api-key': 'test-key' } as any,
     };
 
-    limiter(reqWithKey as Request, mockRes as Response, mockNext);
+    await limiter(reqWithKey as Request, mockRes as Response, mockNext);
 
     expect(mockNext).toHaveBeenCalled();
   });
 
-  it('should skip when skip function returns true', () => {
+  it('should skip when skip function returns true', async () => {
     const limiter = rateLimit({
       windowMs: 60000,
       maxRequests: 1,
@@ -80,27 +106,27 @@ describe('rateLimit middleware', () => {
       headers: { 'x-bypass': 'true' } as any,
     };
 
-    limiter(reqWithBypass as Request, mockRes as Response, mockNext);
-    limiter(reqWithBypass as Request, mockRes as Response, mockNext);
-    limiter(reqWithBypass as Request, mockRes as Response, mockNext);
+    await limiter(reqWithBypass as Request, mockRes as Response, mockNext);
+    await limiter(reqWithBypass as Request, mockRes as Response, mockNext);
+    await limiter(reqWithBypass as Request, mockRes as Response, mockNext);
 
     expect(mockNext).toHaveBeenCalledTimes(3);
     expect(mockRes.status).not.toHaveBeenCalled();
   });
 
-  it('should set Retry-After header when rate limited', () => {
+  it('should set Retry-After header when rate limited', async () => {
     const limiter = rateLimit({
       windowMs: 60000,
       maxRequests: 1,
     });
 
-    limiter(mockReq as Request, mockRes as Response, mockNext);
-    limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
 
     expect(mockRes.setHeader).toHaveBeenCalledWith('Retry-After', expect.any(Number));
   });
 
-  it('should use custom error message', () => {
+  it('should use custom error message', async () => {
     const customMessage = 'Custom rate limit message';
     const limiter = rateLimit({
       windowMs: 60000,
@@ -108,13 +134,27 @@ describe('rateLimit middleware', () => {
       message: customMessage,
     });
 
-    limiter(mockReq as Request, mockRes as Response, mockNext);
-    limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
 
     expect(mockRes.json).toHaveBeenCalledWith(
       expect.objectContaining({
         error: customMessage,
       }),
     );
+  });
+
+  it('should fall through if Redis is unavailable', async () => {
+    mockRedis.incr.mockRejectedValue(new Error('Redis connection refused'));
+
+    const limiter = rateLimit({
+      windowMs: 60000,
+      maxRequests: 1,
+    });
+
+    await limiter(mockReq as Request, mockRes as Response, mockNext);
+
+    expect(mockNext).toHaveBeenCalled();
+    expect(mockRes.status).not.toHaveBeenCalled();
   });
 });
