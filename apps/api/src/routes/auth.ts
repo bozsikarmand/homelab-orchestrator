@@ -54,7 +54,7 @@ authRouter.post('/keycloak/exchange', async (req, res) => {
       return res.status(400).json({ error: 'Keycloak not configured' });
     }
 
-    const parsed = JSON.parse(keycloakConfig);
+    const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
     const { verifyKeycloakToken, extractKeycloakProfile } = await import('../utils/jwt.js');
     const payload = await verifyKeycloakToken(token, parsed.issuerUrl, parsed.clientId);
     const profile = extractKeycloakProfile(payload);
@@ -109,6 +109,27 @@ authRouter.post('/keycloak/exchange', async (req, res) => {
     }
 
     const defaultOrg = user.orgMemberships[0];
+
+    // Generate session tokens + set cookies (same as login)
+    const accessToken = generateAccessToken({
+      userId: user.id,
+      email: user.email,
+      orgId: defaultOrg?.org.id,
+      orgRole: defaultOrg?.role,
+    });
+
+    const refreshToken = generateRefreshToken();
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      },
+    });
+
+    setAuthCookies(res, accessToken, refreshToken);
 
     await audit({ ...getAuditContext(req), userId: user.id, orgId: defaultOrg?.org.id }, {
       action: 'LOGIN',
