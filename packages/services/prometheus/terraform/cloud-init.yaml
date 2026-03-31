@@ -82,6 +82,7 @@ runcmd:
     datasources:
       - name: Prometheus
         type: prometheus
+        uid: PBFA97CFB590B2093
         access: proxy
         url: http://localhost:9090
         isDefault: true
@@ -103,8 +104,12 @@ runcmd:
           foldersFromFilesStructure: true
     DBEOF
 
-  # Create dashboards directory for provisioning
+  # Create dashboards directory + default dashboard
   - mkdir -p /opt/grafana/dashboards
+  - |
+    cat > /opt/grafana/dashboards/homelab-overview.json << 'DASHEOF'
+${dashboard_json}
+    DASHEOF
 
   # Set permissions
   - chown -R 65534:65534 /opt/prometheus/data  # nobody:nobody for prometheus

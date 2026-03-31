@@ -110,15 +110,7 @@ export class TerraformRunner extends EventEmitter {
     const tfSourceDir = path.join(SERVICES_DIR, catalogSlug, 'terraform');
 
     try {
-      const files = await fs.readdir(tfSourceDir);
-      for (const file of files) {
-        if (file.endsWith('.tf') || file.endsWith('.tf.json') || file.endsWith('.hcl') || file.endsWith('.yaml') || file.endsWith('.yml') || file.endsWith('.tpl')) {
-          await fs.copyFile(
-            path.join(tfSourceDir, file),
-            path.join(workspacePath, file),
-          );
-        }
-      }
+      await this.copyDirRecursive(tfSourceDir, workspacePath);
     } catch (err) {
       throw new Error(`Terraform source not found for service "${catalogSlug}": ${tfSourceDir}`);
     }
@@ -151,6 +143,28 @@ export class TerraformRunner extends EventEmitter {
    * When .tf files are copied from packages/services/ to /tmp, relative paths
    * like "../../../../../homelab-core/..." no longer resolve correctly.
    */
+  /**
+   * Recursively copy terraform source files (tf, yaml, json, etc.) and subdirectories.
+   */
+  private async copyDirRecursive(srcDir: string, destDir: string): Promise<void> {
+    const entries = await fs.readdir(srcDir, { withFileTypes: true });
+    const validExts = ['.tf', '.tf.json', '.hcl', '.yaml', '.yml', '.tpl', '.json'];
+
+    for (const entry of entries) {
+      const srcPath = path.join(srcDir, entry.name);
+      const destPath = path.join(destDir, entry.name);
+
+      if (entry.isDirectory()) {
+        // Skip hidden dirs and node_modules
+        if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+        await fs.mkdir(destPath, { recursive: true });
+        await this.copyDirRecursive(srcPath, destPath);
+      } else if (validExts.some(ext => entry.name.endsWith(ext))) {
+        await fs.copyFile(srcPath, destPath);
+      }
+    }
+  }
+
   private async resolveModuleSources(workspacePath: string, sourceDir: string): Promise<void> {
     const files = await fs.readdir(workspacePath);
     for (const file of files) {
