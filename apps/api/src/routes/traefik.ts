@@ -149,6 +149,18 @@ traefikRouter.get('/config', async (req, res, next) => {
           entryPoints: ['websecure'],
           tls: {},
         };
+      } else if (service.catalogSlug === 'keycloak') {
+        // Keycloak: auth.domain → :8080
+        const ip = service.ipAddress;
+        if (ip) {
+          routers[routerName] = {
+            rule: `Host(\`${host}\`)`,
+            service: routerName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+          traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+        }
       } else if (service.catalogSlug === 'prometheus') {
         // Prometheus stack: prometheus.domain → :9090, grafana.domain → :3000
         const ip = service.ipAddress;
