@@ -22,7 +22,7 @@ authRouter.get('/mode', async (_req, res) => {
     const keycloakConfig = await configService.getConfig('auth.keycloak');
 
     if (keycloakConfig) {
-      const parsed = JSON.parse(keycloakConfig);
+      const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
       if (parsed.enabled && parsed.issuerUrl && parsed.clientId) {
         return res.json({
           mode: 'keycloak',
