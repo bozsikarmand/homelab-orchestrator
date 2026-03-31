@@ -5,14 +5,18 @@ import { Loader2 } from 'lucide-react';
 
 export default function KeycloakCallback() {
   const navigate = useNavigate();
-  const { handleKeycloakCallback } = useAuth();
+  const { handleKeycloakCallback, authMode } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
 
   useEffect(() => {
+    // Wait for authMode to load (it's fetched async from /api/auth/mode)
+    if (!authMode || authMode.mode !== 'keycloak' || attempted) return;
+    setAttempted(true);
     handleKeycloakCallback()
       .then(() => navigate('/'))
       .catch((err) => setError(err.message || 'Authentication failed'));
-  }, [handleKeycloakCallback, navigate]);
+  }, [authMode, handleKeycloakCallback, navigate, attempted]);
 
   if (error) {
     return (
