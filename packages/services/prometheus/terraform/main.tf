@@ -84,6 +84,7 @@ module "monitoring_vm" {
     grafana_admin_user        = var.grafana_admin_user
     grafana_admin_password    = var.grafana_admin_password
     domain                    = local.domain
+    dashboard_json            = file("${path.module}/dashboards/homelab-overview.json")
   })
 }
 
