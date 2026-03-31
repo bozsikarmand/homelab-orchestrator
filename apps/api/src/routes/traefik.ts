@@ -19,21 +19,41 @@ function htpasswdHash(user: string, password: string): string {
  * Extract admin URL and port from service outputs.
  * Returns { url, scheme, host, port } or null.
  */
-function getServiceBackend(service: { ipAddress: string | null; outputs: unknown }): string | null {
+function getServiceBackend(service: { ipAddress: string | null; outputs: unknown; catalogSlug?: string }): string | null {
   const outputs = service.outputs as Record<string, unknown> | null;
 
+  // Prefer IP-based URL for Traefik routing (avoid circular proxy through public domain)
+  if (service.ipAddress) {
+    // Check outputs for port info
+    if (outputs) {
+      for (const key of ['api_addr', 'web_url', 'url']) {
+        const val = outputs[key];
+        if (val) {
+          const raw = typeof val === 'object' && val !== null ? (val as Record<string, unknown>).value : String(val);
+          if (typeof raw === 'string' && raw.startsWith('http')) {
+            // Extract port from output URL and apply to IP
+            try {
+              const parsed = new URL(raw);
+              // Skip if the URL points to a public domain (not internal IP)
+              if (!parsed.hostname.match(/^(\d+\.){3}\d+$/)) continue;
+              return raw;
+            } catch { continue; }
+          }
+        }
+      }
+    }
+    return `http://${service.ipAddress}`;
+  }
+
+  // Fallback: use output URLs (only internal IPs)
   if (outputs) {
-    for (const key of ['api_addr', 'admin_url', 'web_url', 'url']) {
+    for (const key of ['api_addr', 'web_url', 'url']) {
       const val = outputs[key];
       if (val) {
         const raw = typeof val === 'object' && val !== null ? (val as Record<string, unknown>).value : String(val);
         if (typeof raw === 'string' && raw.startsWith('http')) return raw;
       }
     }
-  }
-
-  if (service.ipAddress) {
-    return `http://${service.ipAddress}`;
   }
 
   return null;
