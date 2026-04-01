@@ -298,20 +298,41 @@ export class DeployEngine {
         },
       });
 
-      // 14. Auto-refresh OpenBao config after OpenBao (re)deploy
-      if (isOpenBaoService && encryptedCredentials) {
+      // 14. Auto-configure OpenBao secrets backend after deploy
+      if (isOpenBaoService && ipAddress) {
         try {
-          const { decrypt, ConfigService } = await import('./config.js');
-          const creds = JSON.parse(decrypt(encryptedCredentials));
-          const rootToken = creds._postdeploy_root_token || creds.root_token;
+          const { getConfigService } = await import('./config.js');
+          const configService = getConfigService();
+          const baoUrl = `https://${ipAddress}:8200`;
+
+          // Try to auto-detect the deployed OpenBao
+          const { OpenBaoClient } = await import('./openbao.js');
+
+          // Read root token from credentials
+          let rootToken = '';
+          if (encryptedCredentials) {
+            try {
+              const { decrypt } = await import('./config.js');
+              const creds = JSON.parse(decrypt(encryptedCredentials));
+              rootToken = creds._postdeploy_root_token || creds.root_token || '';
+            } catch { /* credentials not available yet */ }
+          }
+
           if (rootToken) {
-            // Invalidate cached config so auto-detect picks up the new token
-            const configService = new ConfigService();
-            await configService.deleteConfig('secrets.openbao');
-            await logger.info('Cleared OpenBao config cache — auto-detect will use new root token');
+            const client = new OpenBaoClient({ url: baoUrl, token: rootToken });
+            const health = await client.healthCheck();
+            if (health.healthy) {
+              await configService.setConfig('secrets.openbao', {
+                url: baoUrl,
+                token: rootToken,
+              }, true);
+              await logger.info(`OpenBao auto-configured: ${baoUrl} (v${health.version})`);
+            }
+          } else {
+            await logger.info('OpenBao deployed — configure in Settings → Secrets Backend');
           }
         } catch (err: any) {
-          await logger.warn(`Failed to refresh OpenBao config: ${err.message}`);
+          await logger.warn(`OpenBao auto-config failed: ${err.message}`);
         }
       }
 
@@ -341,6 +362,43 @@ export class DeployEngine {
           }
         } catch (err: any) {
           await logger.warn(`Keycloak auto-config failed (non-critical): ${err.message}`);
+        }
+      }
+
+      // 16. Auto-configure Traefik to route back to orchestrator after Traefik deploy
+      if (definition.slug === 'traefik' && ipAddress) {
+        try {
+          const orchestratorUrl = process.env.ORCHESTRATOR_API_URL || '';
+          if (orchestratorUrl) {
+            const { execFile } = await import('child_process');
+            const { promisify } = await import('util');
+            const execFileAsync = promisify(execFile);
+
+            const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+            const sshJumpHost = (provider.credentials as any)?.sshJumpHost;
+            const proxyOpts = sshJumpHost ? `-o ProxyJump=${sshJumpHost}` : '';
+            const sshOpts = `-i ${sshKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${proxyOpts}`;
+
+            // Update HTTP provider URL
+            await execFileAsync('ssh', [
+              ...sshOpts.split(' ').filter(Boolean),
+              `deploy@${ipAddress}`,
+              `sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: "${orchestratorUrl}/api/traefik/config"|' /etc/traefik/traefik.yml`,
+            ]);
+
+            // Add orchestrator route
+            const routeYaml = `http:\\n  routers:\\n    orchestrator:\\n      rule: Host(\\\`orchestrator.${process.env.TRAEFIK_DOMAIN || 'armands.dev'}\\\`)\\n      service: orchestrator\\n      entryPoints:\\n        - websecure\\n      tls: {}\\n  services:\\n    orchestrator:\\n      loadBalancer:\\n        servers:\\n          - url: ${orchestratorUrl}`;
+
+            await execFileAsync('ssh', [
+              ...sshOpts.split(' ').filter(Boolean),
+              `deploy@${ipAddress}`,
+              `echo -e '${routeYaml}' | sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null && sudo systemctl restart traefik`,
+            ]);
+
+            await logger.info('Traefik auto-configured: HTTP provider + orchestrator route');
+          }
+        } catch (err: any) {
+          await logger.warn(`Traefik auto-config failed (non-critical): ${err.message}`);
         }
       }
 
