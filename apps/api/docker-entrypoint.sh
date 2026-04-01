@@ -13,7 +13,7 @@ fi
 
 # Run Prisma migrations on startup
 echo "Running database migrations..."
-cd /app/apps/api && pnpm exec prisma db push --skip-generate --accept-data-loss 2>&1 || \
+cd /app/apps/api && pnpm exec prisma db push --accept-data-loss 2>&1 || \
   echo "Migration warning (non-fatal)"
 cd /app
 
