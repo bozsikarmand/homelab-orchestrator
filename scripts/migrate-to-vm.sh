@@ -257,16 +257,15 @@ else
   echo "  No dump — fresh install (setup wizard will appear)"
 fi
 
-# --- Step 10: Traefik config ---
+# --- Step 10: Traefik config (optional — skip if Traefik not deployed yet) ---
 echo ""
 echo "=== Step 10/10: Configuring Traefik ==="
 
-# Update HTTP provider URL
-ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" \
-  "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' /etc/traefik/traefik.yml"
+if ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "echo reachable" 2>/dev/null; then
+  ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" \
+    "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' /etc/traefik/traefik.yml"
 
-# Add orchestrator route (not in HTTP provider — self-reference)
-ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "sudo bash -c 'cat > /etc/traefik/dynamic/orchestrator.yml << \"YAMLEOF\"
+  ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "sudo bash -c 'cat > /etc/traefik/dynamic/orchestrator.yml << \"YAMLEOF\"
 http:
   routers:
     orchestrator:
@@ -281,7 +280,10 @@ http:
         servers:
           - url: http://${VM_IP}:8080
 YAMLEOF' && sudo systemctl restart traefik"
-echo "  Done"
+  echo "  Done"
+else
+  echo "  Traefik VM not reachable — skipping (configure after Traefik deploy)"
+fi
 
 # --- Summary ---
 rm -f "$DUMP_FILE"
