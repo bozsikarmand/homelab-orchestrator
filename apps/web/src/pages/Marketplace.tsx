@@ -163,6 +163,26 @@ export default function Marketplace() {
         }));
       })
       .catch(() => {});
+
+    // Auto-suggest next available IP from deployed services
+    api.get<{ services: any[] }>(`/services/org/${orgId}`)
+      .then((res) => {
+        const ips = (res.services || [])
+          .map((s: any) => s.ipAddress)
+          .filter(Boolean)
+          .map((ip: string) => ip.replace(/\/\d+$/, ''));
+        if (ips.length > 0) {
+          const lastOctets = ips.map((ip: string) => parseInt(ip.split('.')[3])).sort((a: number, b: number) => a - b);
+          const nextOctet = (lastOctets[lastOctets.length - 1] || 100) + 10;
+          const prefix = ips[0].split('.').slice(0, 3).join('.');
+          const suggestedIp = `${prefix}.${nextOctet}`;
+          setDeployForm((f) => ({
+            ...f,
+            config: { ...f.config, ip_address: f.config.ip_address || suggestedIp },
+          }));
+        }
+      })
+      .catch(() => {});
     api.get<{ pools: typeof storagePools }>(`/providers/${orgId}/${selectedServer.providerId}/storage-pools`)
       .then((res) => {
         const pools = res.pools || [];
