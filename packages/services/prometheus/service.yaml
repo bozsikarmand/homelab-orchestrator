@@ -12,8 +12,8 @@ docs:
   setup: |
     After deployment:
 
-    1. Access Grafana at https://grafana.armands.dev (admin / generated password)
-    2. Access Prometheus at https://prometheus.armands.dev
+    1. Access Grafana at https://grafana.<your-domain> (admin / generated password)
+    2. Access Prometheus at https://prometheus.<your-domain>
     3. Prometheus auto-scrapes the orchestrator /api/metrics endpoint
 
 resources:

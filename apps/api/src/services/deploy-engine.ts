@@ -84,11 +84,15 @@ export class DeployEngine {
       if (globalKey) serviceConfig._globalSshKey = globalKey;
     } catch { /* not configured */ }
 
+    // Load org-level settings (domain, default gateway, subnet)
+    const orgSettings = await getConfigService().getOrgSettings(service.orgId);
+
     const tfvars = this.buildTfVars(
       definition,
       serviceConfig,
       provider,
       ephemeralKeys,
+      orgSettings,
     );
 
     // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
@@ -387,7 +391,8 @@ export class DeployEngine {
             ]);
 
             // Add orchestrator route
-            const routeYaml = `http:\\n  routers:\\n    orchestrator:\\n      rule: Host(\\\`orchestrator.${process.env.TRAEFIK_DOMAIN || 'armands.dev'}\\\`)\\n      service: orchestrator\\n      entryPoints:\\n        - websecure\\n      tls: {}\\n  services:\\n    orchestrator:\\n      loadBalancer:\\n        servers:\\n          - url: ${orchestratorUrl}`;
+            const orgDomain = await getConfigService().getOrgDomain(service.orgId);
+            const routeYaml = `http:\\n  routers:\\n    orchestrator:\\n      rule: Host(\\\`orchestrator.${orgDomain || 'localhost'}\\\`)\\n      service: orchestrator\\n      entryPoints:\\n        - websecure\\n      tls: {}\\n  services:\\n    orchestrator:\\n      loadBalancer:\\n        servers:\\n          - url: ${orchestratorUrl}`;
 
             await execFileAsync('ssh', [
               ...sshOpts.split(' ').filter(Boolean),
@@ -782,6 +787,7 @@ export class DeployEngine {
     config: Record<string, unknown>,
     provider: Provider,
     ephemeralKeys: Map<string, EphemeralKeyPair>,
+    orgSettings: Record<string, any> = {},
   ): Record<string, unknown> {
     const vars: Record<string, unknown> = {};
     const creds = provider.credentials as Record<string, unknown>;
@@ -826,6 +832,15 @@ export class DeployEngine {
       }
     }
 
+    // Resolve gateway: explicit config > org default > infer from IP
+    const defaultSubnet = orgSettings.subnetMask || '/24';
+    const resolveGateway = (ip?: unknown) => {
+      if (config.gateway) return String(config.gateway);
+      if (orgSettings.defaultGateway) return orgSettings.defaultGateway;
+      if (ip) return this.inferGateway(String(ip));
+      return '';
+    };
+
     // Inject standard infrastructure variables from config (VM ID, IP, gateway)
     // Only inject these if the service doesn't define its own IP/VM variables
     const hasOwnIpVars = (definition.variables ?? []).some(v => v.name.includes('ip_address'));
@@ -834,12 +849,18 @@ export class DeployEngine {
       if (config.ip_address) {
         let ip = String(config.ip_address);
         if (!ip.includes('/')) {
-          const subnet = String(config.subnet || '/24');
+          const subnet = String(config.subnet || defaultSubnet);
           ip += subnet.startsWith('/') ? subnet : `/${subnet}`;
         }
         vars['ip_address'] = ip;
       }
-      if (config.gateway) vars['gateway'] = config.gateway;
+      const gw = resolveGateway(config.ip_address);
+      if (gw) vars['gateway'] = gw;
+    }
+
+    // Inject domain from org settings if the service expects it
+    if (orgSettings.domain && !vars['domain']) {
+      vars['domain'] = orgSettings.domain;
     }
 
     // Single-VM mode: copy standard infra fields to per-VM variables
@@ -849,22 +870,23 @@ export class DeployEngine {
       vars['deployment_mode'] = 'single';
       if (config.ip_address) {
         let ip = String(config.ip_address);
-        if (!ip.includes('/')) ip += '/24';
+        if (!ip.includes('/')) ip += defaultSubnet;
         vars['db_ip_address'] = ip;
         vars['web_ip_address'] = ip;
       }
       if (config.vm_id !== undefined) {
         vars['db_vm_id'] = Number(config.vm_id);
       }
-      if (config.gateway) vars['gateway'] = config.gateway;
+      const gw = resolveGateway(config.ip_address);
+      if (gw) vars['gateway'] = gw;
     }
 
-    // Auto-append /24 to any IP address variables that are missing CIDR notation
+    // Auto-append subnet to any IP address variables that are missing CIDR notation
     for (const key of Object.keys(vars)) {
       if (key.includes('ip_address') && typeof vars[key] === 'string') {
         const ip = vars[key] as string;
         if (ip && !ip.includes('/')) {
-          vars[key] = ip + '/24';
+          vars[key] = ip + defaultSubnet;
         }
       }
     }
@@ -939,6 +961,20 @@ export class DeployEngine {
     }
     // Only treat as multi-VM if there are 2+ IP address variables
     return prefixes.length >= 2 ? prefixes : [];
+  }
+
+  /**
+   * Infer gateway from IP address (first usable IP in subnet, typically .1).
+   * e.g. "192.168.100.50/24" → "192.168.100.1", "10.0.1.25" → "10.0.1.1"
+   */
+  private inferGateway(ip: string): string {
+    const bare = ip.split('/')[0];
+    const parts = bare.split('.');
+    if (parts.length === 4) {
+      parts[3] = '1';
+      return parts.join('.');
+    }
+    return '';
   }
 
   /**

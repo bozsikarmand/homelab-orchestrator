@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { auditRequest } from '../services/audit.js';
+import { getConfigService } from '../services/config.js';
 
 export const orgsRouter: Router = Router();
 
@@ -233,5 +234,54 @@ orgsRouter.delete('/:orgId/members/:memberId', authenticate, requireOrg('ADMIN')
   } catch (error) {
     console.error('Failed to remove member:', error);
     res.status(500).json({ error: 'Failed to remove member' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Org settings (domain, network, etc.)
+// ---------------------------------------------------------------------------
+
+// Get org settings
+orgsRouter.get('/:orgId/settings', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const configService = getConfigService();
+    const settings = await configService.getOrgSettings(orgId);
+    res.json(settings);
+  } catch (error) {
+    console.error('Failed to get org settings:', error);
+    res.status(500).json({ error: 'Failed to get org settings' });
+  }
+});
+
+const orgSettingsSchema = z.object({
+  domain: z.string().max(253).optional(),
+  defaultGateway: z.string().max(45).optional(),
+  subnetMask: z.string().max(5).optional(),
+}).passthrough();
+
+// Update org settings
+orgsRouter.put('/:orgId/settings', authenticate, requireOrg('ADMIN'), async (req, res) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const data = orgSettingsSchema.parse(req.body);
+    const configService = getConfigService();
+    await configService.setOrgSettings(orgId, data);
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: orgId,
+      details: data,
+    });
+
+    const settings = await configService.getOrgSettings(orgId);
+    res.json(settings);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
+    }
+    console.error('Failed to update org settings:', error);
+    res.status(500).json({ error: 'Failed to update org settings' });
   }
 });

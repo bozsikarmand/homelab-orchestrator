@@ -69,7 +69,7 @@ services:
       TF_WORKSPACE_DIR: /data/tf-workspaces
       CORS_ORIGIN: ${CORS_ORIGIN:-}
       ORCHESTRATOR_API_URL: ${ORCHESTRATOR_API_URL:-}
-      TRAEFIK_DOMAIN: ${TRAEFIK_DOMAIN:-armands.dev}
+      TRAEFIK_DOMAIN: ${TRAEFIK_DOMAIN:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

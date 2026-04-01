@@ -86,7 +86,7 @@ export interface ProviderCredentials {
 
 // Proxmox-specific credentials
 export interface ProxmoxCredentials extends ProviderCredentials {
-  endpoint: string;        // https://192.168.1.156:8006
+  endpoint: string;        // https://proxmox.local:8006
   apiToken?: string;       // Combined: user@realm!tokenid=secret
   tokenId?: string;        // Separate: user@realm!tokenid
   tokenSecret?: string;    // Separate: uuid secret
