@@ -631,15 +631,15 @@ export class DeployEngine {
     if (provider.type !== 'PROXMOX') return;
 
     const creds = provider.credentials as Record<string, unknown>;
-    if (!creds.sshPrivateKey) return;
 
-    // Write SSH private key to file as fallback (only needed if /run/secrets/ssh_key is unavailable)
-    // The mounted secret is preferred everywhere; this is only for non-containerized environments
-    const mountedKeyExists = await fs.access('/run/secrets/ssh_key').then(() => true).catch(() => false);
-    if (!mountedKeyExists) {
-      const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
-      const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
-      await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
+    // Write SSH private key to file if provided in credentials (fallback for non-containerized)
+    if (creds.sshPrivateKey) {
+      const mountedKeyExists = await fs.access('/run/secrets/ssh_key').then(() => true).catch(() => false);
+      if (!mountedKeyExists) {
+        const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
+        const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
+        await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
+      }
     }
 
     const nodeName = String(creds.node || 'pve');
