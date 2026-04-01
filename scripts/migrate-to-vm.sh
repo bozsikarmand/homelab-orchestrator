@@ -60,9 +60,11 @@ echo ""
 echo "=== Step 1/10: Exporting database ==="
 if [ -f "$DUMP_FILE" ]; then
   echo "  Using existing dump ($(du -h "$DUMP_FILE" | cut -f1))"
-else
+elif podman inspect homelab-db >/dev/null 2>&1; then
   podman exec homelab-db pg_dump -U orchestrator homelab_orchestrator > "$DUMP_FILE"
   echo "  Done ($(du -h "$DUMP_FILE" | cut -f1))"
+else
+  echo "  No running DB — fresh install (no dump)"
 fi
 
 # --- Step 2: Cloud-init ---
@@ -238,18 +240,22 @@ if [ -n "$VM_PUB_KEY" ]; then
   echo "  Done"
 fi
 
-# --- Step 9: Import DB ---
+# --- Step 9: Import DB (if dump exists) ---
 echo ""
 echo "=== Step 9/10: Importing database ==="
-scp $SSH_OPTS -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
-  "$DUMP_FILE" "${VM_USER}@${VM_IP}:/tmp/orchestrator-dump.sql"
-ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
-  "podman exec -i homelab-db psql -U orchestrator homelab_orchestrator < /tmp/orchestrator-dump.sql && rm /tmp/orchestrator-dump.sql"
-echo "  Done"
+if [ -f "$DUMP_FILE" ]; then
+  scp $SSH_OPTS -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
+    "$DUMP_FILE" "${VM_USER}@${VM_IP}:/tmp/orchestrator-dump.sql"
+  ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
+    "podman exec -i homelab-db psql -U orchestrator homelab_orchestrator < /tmp/orchestrator-dump.sql && rm /tmp/orchestrator-dump.sql"
+  echo "  Done"
 
-# Restart to pick up imported data
-ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
-  "cd /opt/orchestrator && podman compose down && podman compose up -d"
+  # Restart to pick up imported data
+  ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
+    "cd /opt/orchestrator && podman compose down && podman compose up -d"
+else
+  echo "  No dump — fresh install (setup wizard will appear)"
+fi
 
 # --- Step 10: Traefik config ---
 echo ""
