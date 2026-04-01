@@ -6,6 +6,7 @@ import { ProviderStep } from './setup/ProviderStep';
 import { EmailStep } from './setup/EmailStep';
 import { AdminStep } from './setup/AdminStep';
 import { SecurityStep } from './setup/SecurityStep';
+import { CoreServicesStep } from './setup/CoreServicesStep';
 import { BackupsStep } from './setup/BackupsStep';
 import { CompleteStep } from './setup/CompleteStep';
 import { Loader2 } from 'lucide-react';
@@ -16,6 +17,7 @@ const STEPS = [
   { id: 'email', label: 'Email' },
   { id: 'admin', label: 'Admin' },
   { id: 'security', label: 'Security' },
+  { id: 'services', label: 'Services' },
   { id: 'backups', label: 'Backups' },
   { id: 'complete', label: 'Complete' },
 ];
@@ -74,6 +76,8 @@ export default function Setup() {
         return <AdminStep onNext={handleNext} onBack={handleBack} />;
       case 'security':
         return <SecurityStep onNext={handleNext} onBack={handleBack} />;
+      case 'services':
+        return <CoreServicesStep onNext={handleNext} onBack={handleBack} />;
       case 'backups':
         return <BackupsStep onNext={handleNext} onBack={handleBack} />;
       case 'complete':
