@@ -407,6 +407,79 @@ export class DeployEngine {
         }
       }
 
+      // 17. Auto-configure Cloudflare: DNS CNAME + tunnel ingress rule
+      if (ipAddress && definition.slug !== 'traefik') {
+        try {
+          const configService = getConfigService();
+          const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config');
+
+          if (cfConfig?.zoneId && cfConfig?.tunnelId && cfConfig?.accountId) {
+            const { CloudflareClient } = await import('./cloudflare.js');
+            const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+            if (cfToken) {
+              const cf = new CloudflareClient(cfToken);
+              const orgDomain = await configService.getOrgDomain(service.orgId);
+
+              if (orgDomain) {
+                // Determine hostname and backend URL
+                const serviceConfig = service.config as Record<string, any> | null;
+                const hostname = serviceConfig?.hostname || `${definition.slug}.${orgDomain}`;
+                const backendPort = this.getServicePort(definition.slug);
+                const backendUrl = `http://${ipAddress}:${backendPort}`;
+
+                // 1. DNS CNAME → tunnel
+                try {
+                  await cf.createCnameDnsRecord(cfConfig.zoneId, hostname, cfConfig.tunnelId);
+                  await logger.info(`CF DNS: ${hostname} → tunnel`);
+                } catch (err: any) {
+                  // Record may already exist
+                  if (!err.message?.includes('already exists')) throw err;
+                  await logger.info(`CF DNS: ${hostname} already exists`);
+                }
+
+                // 2. Tunnel ingress rule (skip if wildcard exists)
+                const tunnelCfg = await cf.getTunnelConfig(cfConfig.accountId, cfConfig.tunnelId);
+                const hasWildcard = tunnelCfg.ingress?.some(
+                  (r: any) => r.hostname === `*.${orgDomain}`,
+                );
+                if (!hasWildcard) {
+                  const added = await cf.addIngressRule(
+                    cfConfig.accountId, cfConfig.tunnelId, hostname, backendUrl,
+                  );
+                  if (added) await logger.info(`CF tunnel ingress: ${hostname} → ${backendUrl}`);
+                }
+
+                // Extra entries for multi-subdomain services
+                if (definition.slug === 'prometheus') {
+                  const grafanaHost = `grafana.${orgDomain}`;
+                  try {
+                    await cf.createCnameDnsRecord(cfConfig.zoneId, grafanaHost, cfConfig.tunnelId);
+                  } catch { /* may exist */ }
+                  if (!hasWildcard) {
+                    await cf.addIngressRule(
+                      cfConfig.accountId, cfConfig.tunnelId, grafanaHost, `http://${ipAddress}:3000`,
+                    );
+                  }
+                }
+                if (definition.slug === 'keycloak') {
+                  const authHost = `auth.${orgDomain}`;
+                  try {
+                    await cf.createCnameDnsRecord(cfConfig.zoneId, authHost, cfConfig.tunnelId);
+                  } catch { /* may exist */ }
+                  if (!hasWildcard) {
+                    await cf.addIngressRule(
+                      cfConfig.accountId, cfConfig.tunnelId, authHost, `http://${ipAddress}:8080`,
+                    );
+                  }
+                }
+              }
+            }
+          }
+        } catch (err: any) {
+          await logger.warn(`CF auto-config failed (non-critical): ${err.message}`);
+        }
+      }
+
       await logger.info('Deployment complete');
       await logger.progress(100);
     } finally {
@@ -975,6 +1048,18 @@ export class DeployEngine {
       return parts.join('.');
     }
     return '';
+  }
+
+  /** Default port for known service types. */
+  private getServicePort(slug: string): number {
+    const ports: Record<string, number> = {
+      openbao: 8200,
+      keycloak: 8080,
+      prometheus: 9090,
+      grafana: 3000,
+      apex: 8080,
+    };
+    return ports[slug] || 80;
   }
 
   /**
