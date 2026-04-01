@@ -52,6 +52,36 @@ setupRouter.get('/status', async (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Pre-fill: detect provider config from environment
+// ---------------------------------------------------------------------------
+
+setupRouter.get('/prefill', async (_req, res) => {
+  const prefill: Record<string, any> = {};
+
+  // Proxmox API token from env (set by migrate script)
+  const pveToken = process.env.PVE_API_TOKEN;
+  const pveEndpoint = process.env.PVE_ENDPOINT;
+  if (pveToken && pveEndpoint) {
+    prefill.provider = {
+      type: 'PROXMOX',
+      name: 'Proxmox VE',
+      credentials: {
+        endpoint: pveEndpoint,
+        apiToken: pveToken,
+        insecureTls: true,
+      },
+    };
+  }
+
+  // Domain from env
+  if (process.env.TRAEFIK_DOMAIN) {
+    prefill.domain = process.env.TRAEFIK_DOMAIN;
+  }
+
+  res.json(prefill);
+});
+
+// ---------------------------------------------------------------------------
 // Step 1: Welcome
 // ---------------------------------------------------------------------------
 

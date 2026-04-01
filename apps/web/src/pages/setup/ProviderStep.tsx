@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Server, Check, X, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSetup, type ProviderConfig } from '../../lib/setup';
+import { api } from '../../lib/api';
 
 interface ProviderStepProps {
   onNext: () => void;
@@ -25,6 +26,14 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
     name: '',
     credentials: {},
   });
+  // Load pre-fill data from environment (e.g. PVE_API_TOKEN set by migrate script)
+  useEffect(() => {
+    api.get<Record<string, any>>('/setup/prefill').then((data) => {
+      if (data.provider) {
+        setConfig(data.provider);
+      }
+    }).catch(() => {});
+  }, []);
 
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);

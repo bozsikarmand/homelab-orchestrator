@@ -232,7 +232,7 @@ done
 
 # --- Step 8: Deploy key → Proxmox host ---
 echo ""
-echo "=== Step 8/10: Adding deploy key to Proxmox ==="
+echo "=== Step 8/11: Adding deploy key to Proxmox ==="
 VM_PUB_KEY=$(ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "cat ~/.ssh/terraform-deploy.pub" 2>/dev/null)
 if [ -n "$VM_PUB_KEY" ]; then
   ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" \
@@ -240,9 +240,49 @@ if [ -n "$VM_PUB_KEY" ]; then
   echo "  Done"
 fi
 
-# --- Step 9: Import DB (if dump exists) ---
+# --- Step 9: Create Proxmox API token ---
 echo ""
-echo "=== Step 9/10: Importing database ==="
+echo "=== Step 9/11: Creating Proxmox API token ==="
+PVE_API_TOKEN=$(ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" bash -s << 'TOKENEOF'
+  set -e
+  PVE_USER="orchestrator@pve"
+  PVE_TOKEN_ID="deploy"
+
+  # Create user if not exists
+  if ! pveum user list --output-format json 2>/dev/null | grep -q "$PVE_USER"; then
+    pveum user add "$PVE_USER" --comment "Homelab Orchestrator service account"
+    pveum aclmod / -user "$PVE_USER" -role PVEAdmin
+    echo "  User created: $PVE_USER" >&2
+  else
+    echo "  User exists: $PVE_USER" >&2
+  fi
+
+  # Delete existing token (if any) and create fresh one
+  pveum user token remove "$PVE_USER" "$PVE_TOKEN_ID" 2>/dev/null || true
+  TOKEN_OUTPUT=$(pveum user token add "$PVE_USER" "$PVE_TOKEN_ID" --privsep 0 --output-format json 2>/dev/null)
+  TOKEN_VALUE=$(echo "$TOKEN_OUTPUT" | grep -oP '"value"\s*:\s*"\K[^"]+')
+  echo "$TOKEN_VALUE"
+TOKENEOF
+)
+
+if [ -n "$PVE_API_TOKEN" ]; then
+  echo "  Token: orchestrator@pve!deploy=****"
+
+  # Append to .env on VM
+  ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -c "'
+    cat >> /opt/orchestrator/.env << EOF
+PVE_API_TOKEN=orchestrator@pve!deploy=${PVE_API_TOKEN}
+PVE_ENDPOINT=https://${PROXMOX_HOST}:8006
+EOF
+  '"
+  echo "  Saved to .env"
+else
+  echo "  WARNING: Token generation failed — configure manually in setup wizard"
+fi
+
+# --- Step 10: Import DB (if dump exists) ---
+echo ""
+echo "=== Step 10/11: Importing database ==="
 if [ -f "$DUMP_FILE" ]; then
   scp $SSH_OPTS -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
     "$DUMP_FILE" "${VM_USER}@${VM_IP}:/tmp/orchestrator-dump.sql"
@@ -257,9 +297,9 @@ else
   echo "  No dump — fresh install (setup wizard will appear)"
 fi
 
-# --- Step 10: Traefik config (optional — skip if Traefik not deployed yet) ---
+# --- Step 11: Traefik config (optional — skip if Traefik not deployed yet) ---
 echo ""
-echo "=== Step 10/10: Configuring Traefik ==="
+echo "=== Step 11/11: Configuring Traefik ==="
 
 if ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "echo reachable" 2>/dev/null; then
   ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" \
