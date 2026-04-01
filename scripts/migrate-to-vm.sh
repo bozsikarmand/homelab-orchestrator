@@ -2,13 +2,17 @@
 #
 # Homelab Orchestrator — Migrate from Dev Machine to Proxmox VM
 #
-# Run this from your dev machine. It will:
-# 1. Export the current DB
-# 2. Create a VM on Proxmox via SSH
-# 3. Wait for VM to boot + cloud-init
-# 4. Install orchestrator via SSH
-# 5. Import the DB
-# 6. Update Traefik HTTP provider URL
+# Run this from your dev machine. Fully automated:
+# 1. Exports current DB
+# 2. Creates VM on Proxmox via SSH
+# 3. Installs orchestrator (GitLab SSH clone)
+# 4. Imports DB
+# 5. Updates Traefik config
+#
+# Prerequisites:
+#   - SSH access to Proxmox host (root@192.168.1.156)
+#   - SSH deploy key (~/.ssh/terraform-deploy) added to GitLab repos as deploy key
+#   - Running orchestrator containers on dev machine
 #
 # Usage:
 #   bash scripts/migrate-to-vm.sh
@@ -19,7 +23,6 @@ set -euo pipefail
 # --- Configuration ---
 PROXMOX_HOST="192.168.1.156"
 PROXMOX_USER="root"
-PROXMOX_NODE="tir"
 SSH_KEY="$HOME/.ssh/terraform-deploy"
 
 VM_ID=100
@@ -37,35 +40,33 @@ VM_USER="deploy"
 CLOUD_IMAGE_URL="https://yum.oracle.com/templates/OracleLinux/OL9/u6/x86_64/OL9U6_x86_64-kvm-b265.qcow2"
 CLOUD_IMAGE_FILE="OL9U6_x86_64-kvm-b265.img"
 
-ORCHESTRATOR_REPO="https://github.com/bozsikarmand/homelab-orchestrator.git"
-HOMELAB_CORE_REPO="https://github.com/bozsikarmand/homelab-core.git"
+ORCHESTRATOR_REPO="git@gitlab.com:bozsikarmand/homelab-orchestrator.git"
+HOMELAB_CORE_REPO="git@gitlab.com:bozsikarmand/homelab-core.git"
 
 TRAEFIK_VM="192.168.100.110"
 DUMP_FILE="/tmp/orchestrator-dump.sql"
+
+SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes"
+SSH_PROXY="-J ${PROXMOX_USER}@${PROXMOX_HOST}"
 
 echo "============================================"
 echo "  Orchestrator Migration: Dev → Proxmox VM"
 echo "============================================"
 echo ""
-echo "  Proxmox:   ${PROXMOX_HOST} (node: ${PROXMOX_NODE})"
-echo "  VM:        ${VM_NAME} (ID: ${VM_ID})"
-echo "  IP:        ${VM_IP}"
+echo "  VM: ${VM_NAME} (ID: ${VM_ID}, IP: ${VM_IP})"
 echo ""
 
 # --- Step 1: Export DB ---
-echo "=== Step 1: Exporting current database ==="
+echo "=== Step 1/10: Exporting database ==="
 podman exec homelab-db pg_dump -U orchestrator homelab_orchestrator > "$DUMP_FILE"
-DUMP_SIZE=$(du -h "$DUMP_FILE" | cut -f1)
-echo "  DB dump: ${DUMP_FILE} (${DUMP_SIZE})"
+echo "  Done ($(du -h "$DUMP_FILE" | cut -f1))"
 
-# --- Step 2: Generate cloud-init ---
+# --- Step 2: Cloud-init ---
 echo ""
-echo "=== Step 2: Generating cloud-init ==="
+echo "=== Step 2/10: Uploading cloud-init ==="
 
 SSH_PUB_KEY=$(cat "${SSH_KEY}.pub")
-
-CLOUD_INIT_FILE="/tmp/orchestrator-cloud-init.yaml"
-cat > "$CLOUD_INIT_FILE" << EOF
+cat > /tmp/orchestrator-cloud-init.yaml << EOF
 #cloud-config
 users:
   - name: ${VM_USER}
@@ -92,124 +93,103 @@ runcmd:
   - dnf config-manager --enable ol9_developer_EPEL || dnf install -y oracle-epel-release-el9
   - dnf install -y podman-compose
   - loginctl enable-linger ${VM_USER}
+  - echo 'unqualified-search-registries = ["docker.io"]' > /etc/containers/registries.conf.d/docker.conf
+  - mkdir -p /opt/orchestrator /opt/homelab-core
+  - chown -R ${VM_USER}:${VM_USER} /opt/orchestrator /opt/homelab-core
   - touch /var/lib/cloud/instance/boot-finished
 EOF
 
-# Upload cloud-init to Proxmox
-scp -i "$SSH_KEY" "$CLOUD_INIT_FILE" "${PROXMOX_USER}@${PROXMOX_HOST}:/var/lib/vz/snippets/${VM_NAME}-cloud-init.yaml"
-rm -f "$CLOUD_INIT_FILE"
-echo "  Cloud-init uploaded to Proxmox."
+scp -i "$SSH_KEY" /tmp/orchestrator-cloud-init.yaml \
+  "${PROXMOX_USER}@${PROXMOX_HOST}:/var/lib/vz/snippets/${VM_NAME}-cloud-init.yaml"
+rm -f /tmp/orchestrator-cloud-init.yaml
+echo "  Done"
 
 # --- Step 3: Create VM ---
 echo ""
-echo "=== Step 3: Creating VM on Proxmox ==="
+echo "=== Step 3/10: Creating VM ==="
 
 ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" bash -s << SSHEOF
   set -e
 
-  # Download cloud image if not present
   if [ ! -f "/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE}" ]; then
-    echo "Downloading OL9 cloud image..."
+    echo "  Downloading cloud image..."
     wget -q -O "/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE}" "${CLOUD_IMAGE_URL}"
-  else
-    echo "Cloud image already present."
   fi
 
-  # Destroy existing VM if present
   if qm status ${VM_ID} >/dev/null 2>&1; then
-    echo "VM ${VM_ID} exists, destroying..."
+    echo "  Destroying existing VM ${VM_ID}..."
     qm stop ${VM_ID} --timeout 10 2>/dev/null || true
-    qm destroy ${VM_ID} --purge
+    sleep 2
+    qm destroy ${VM_ID} --purge 2>/dev/null || true
   fi
 
-  # Create VM
   qm create ${VM_ID} \
-    --name "${VM_NAME}" \
-    --ostype l26 \
-    --machine q35 \
-    --bios ovmf \
+    --name "${VM_NAME}" --ostype l26 --machine q35 --bios ovmf --cpu host \
     --efidisk0 ${VM_STORAGE}:1,format=raw,efitype=4m,pre-enrolled-keys=0 \
-    --cores ${VM_CORES} \
-    --memory ${VM_MEMORY} \
+    --cores ${VM_CORES} --memory ${VM_MEMORY} --balloon 0 --numa 0 \
     --net0 virtio,bridge=${VM_BRIDGE},firewall=0 \
-    --scsihw virtio-scsi-pci \
-    --agent enabled=1 \
-    --onboot 1
+    --scsihw virtio-scsi-pci --serial0 socket --vga type=virtio,memory=16 \
+    --agent enabled=1 --onboot 1 --tablet 1
 
-  # Import disk from cloud image
   qm set ${VM_ID} --virtio0 ${VM_STORAGE}:0,import-from=/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE},format=raw
   qm disk resize ${VM_ID} virtio0 ${VM_DISK}G
-
-  # Configure cloud-init
-  qm set ${VM_ID} --ide2 local:cloudinit
+  qm set ${VM_ID} --ide2 ${VM_STORAGE}:cloudinit
   qm set ${VM_ID} --boot order=virtio0
   qm set ${VM_ID} --ipconfig0 ip=${VM_CIDR},gw=${VM_GATEWAY}
   qm set ${VM_ID} --nameserver "8.8.8.8 1.1.1.1"
   qm set ${VM_ID} --cicustom "user=local:snippets/${VM_NAME}-cloud-init.yaml"
 
-  # Start VM
-  echo "Starting VM ${VM_ID}..."
   qm start ${VM_ID}
-  echo "VM created and started."
+  echo "  VM created and started"
 SSHEOF
 
-# --- Step 4: Wait for VM ---
+# --- Step 4: Wait for SSH ---
 echo ""
-echo "=== Step 4: Waiting for VM to boot ==="
-
-SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes"
-SSH_PROXY="-J ${PROXMOX_USER}@${PROXMOX_HOST}"
-
+echo "=== Step 4/10: Waiting for VM ==="
 for i in $(seq 1 60); do
   if ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "echo ready" 2>/dev/null; then
-    echo "  VM is ready!"
-    break
+    echo "  SSH ready!"; break
   fi
-  if [ "$i" -eq 60 ]; then
-    echo "ERROR: VM not ready after 5 minutes"
-    exit 1
-  fi
-  echo "  Attempt $i/60 — waiting..."
+  [ "$i" -eq 60 ] && { echo "ERROR: VM not ready"; exit 1; }
+  echo "  $i/60..."
   sleep 5
 done
 
 # --- Step 5: Wait for cloud-init ---
 echo ""
-echo "=== Step 5: Waiting for cloud-init ==="
-
+echo "=== Step 5/10: Waiting for cloud-init ==="
 for i in $(seq 1 60); do
   if ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "test -f /var/lib/cloud/instance/boot-finished" 2>/dev/null; then
-    echo "  Cloud-init complete!"
-    break
+    echo "  Cloud-init done!"; break
   fi
-  if [ "$i" -eq 60 ]; then
-    echo "WARNING: Cloud-init not finished after 10 minutes, proceeding..."
-    break
-  fi
-  echo "  Waiting... ($i/60)"
+  [ "$i" -eq 60 ] && { echo "WARNING: Cloud-init timeout"; break; }
+  echo "  $i/60..."
   sleep 10
 done
 
-# --- Step 6: Install orchestrator on VM ---
+# --- Step 6: Deploy key + clone ---
 echo ""
-echo "=== Step 6: Installing orchestrator ==="
+echo "=== Step 6/10: Installing orchestrator ==="
 
-ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -s << INSTALLEOF
-  set -e
+# Copy GitLab deploy key
+scp $SSH_OPTS -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
+  "${SSH_KEY}" "${VM_USER}@${VM_IP}:~/.ssh/gitlab-deploy"
+scp $SSH_OPTS -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
+  "${SSH_KEY}.pub" "${VM_USER}@${VM_IP}:~/.ssh/gitlab-deploy.pub"
 
-  # Clone repos
-  git clone ${ORCHESTRATOR_REPO} /opt/orchestrator
-  git clone ${HOMELAB_CORE_REPO} /opt/homelab-core
+# Configure GitLab SSH + clone + install (separate commands to avoid heredoc issues)
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "chmod 600 ~/.ssh/gitlab-deploy && printf 'Host gitlab.com\n  IdentityFile ~/.ssh/gitlab-deploy\n  StrictHostKeyChecking no\n' >> ~/.ssh/config && chmod 600 ~/.ssh/config"
 
-  # Generate SSH key for terraform
-  ssh-keygen -t ed25519 -f ~/.ssh/terraform-deploy -N "" -C "orchestrator@${VM_IP}"
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "git clone ${ORCHESTRATOR_REPO} /opt/orchestrator && git clone ${HOMELAB_CORE_REPO} /opt/homelab-core"
 
-  # Generate .env
-  PG_PASS=\$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
-  JWT=\$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
-  ENC=\$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "ssh-keygen -t ed25519 -f ~/.ssh/terraform-deploy -N '' -C 'orchestrator@${VM_IP}'"
 
-  cat > /opt/orchestrator/.env << ENVEOF
+# Generate .env
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -c "'
+PG_PASS=\$(openssl rand -base64 32 | tr -d /+= | head -c 32)
+JWT=\$(openssl rand -base64 48 | tr -d /+= | head -c 48)
+ENC=\$(openssl rand -base64 48 | tr -d /+= | head -c 48)
+cat > /opt/orchestrator/.env << EOF
 POSTGRES_USER=orchestrator
 POSTGRES_PASSWORD=\${PG_PASS}
 POSTGRES_DB=homelab_orchestrator
@@ -220,114 +200,91 @@ TRAEFIK_DOMAIN=armands.dev
 ORCHESTRATOR_API_URL=http://${VM_IP}:8080
 HOMELAB_CORE_PATH=/opt/homelab-core
 SSH_KEY_PATH=/home/${VM_USER}/.ssh/terraform-deploy
-ENVEOF
-  chmod 600 /opt/orchestrator/.env
+EOF
+chmod 600 /opt/orchestrator/.env
+'"
 
-  # Build and start
-  cd /opt/orchestrator
-  podman compose build
-  podman compose up -d
+# Build and start
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "cd /opt/orchestrator && podman compose build && podman compose up -d"
 
-  # Auto-start systemd service
-  mkdir -p ~/.config/systemd/user
-  cat > ~/.config/systemd/user/orchestrator.service << SVCEOF
-[Unit]
-Description=Homelab Orchestrator
-After=network-online.target
-Wants=network-online.target
+# Auto-start systemd service
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "mkdir -p ~/.config/systemd/user && printf '[Unit]\nDescription=Homelab Orchestrator\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nWorkingDirectory=/opt/orchestrator\nExecStart=/usr/bin/podman compose up -d\nExecStop=/usr/bin/podman compose down\nTimeoutStartSec=300\n\n[Install]\nWantedBy=default.target\n' > ~/.config/systemd/user/orchestrator.service && systemctl --user daemon-reload && systemctl --user enable orchestrator"
 
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-WorkingDirectory=/opt/orchestrator
-ExecStart=/usr/bin/podman compose up -d
-ExecStop=/usr/bin/podman compose down
-TimeoutStartSec=300
+echo "  Orchestrator installed"
 
-[Install]
-WantedBy=default.target
-SVCEOF
-  systemctl --user daemon-reload
-  systemctl --user enable orchestrator
-
-  echo "Orchestrator installed."
-INSTALLEOF
-
-# --- Step 7: Wait for orchestrator to start ---
+# --- Step 7: Wait for health ---
 echo ""
-echo "=== Step 7: Waiting for orchestrator ==="
-
+echo "=== Step 7/10: Waiting for orchestrator ==="
 for i in $(seq 1 60); do
   if ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "curl -sf http://localhost:8080/health" 2>/dev/null; then
-    echo ""
-    echo "  Orchestrator is running!"
-    break
+    echo ""; echo "  Orchestrator running!"; break
   fi
-  if [ "$i" -eq 60 ]; then
-    echo ""
-    echo "ERROR: Orchestrator not responding. Check:"
-    echo "  ssh $SSH_OPTS $SSH_PROXY ${VM_USER}@${VM_IP} 'cd /opt/orchestrator && podman compose logs'"
-    exit 1
-  fi
+  [ "$i" -eq 60 ] && { echo ""; echo "ERROR: Not responding"; exit 1; }
   echo -n "."
   sleep 10
 done
 
-# --- Step 8: Add VM deploy key to Proxmox host ---
+# --- Step 8: Deploy key → Proxmox host ---
 echo ""
-echo "=== Step 8: Adding deploy key to Proxmox host ==="
-
+echo "=== Step 8/10: Adding deploy key to Proxmox ==="
 VM_PUB_KEY=$(ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "cat ~/.ssh/terraform-deploy.pub" 2>/dev/null)
 if [ -n "$VM_PUB_KEY" ]; then
   ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" \
-    "grep -qF '$VM_PUB_KEY' /root/.ssh/authorized_keys 2>/dev/null || echo '$VM_PUB_KEY' >> /root/.ssh/authorized_keys"
-  echo "  Deploy key added to Proxmox host."
+    "grep -qF '${VM_PUB_KEY}' /root/.ssh/authorized_keys 2>/dev/null || echo '${VM_PUB_KEY}' >> /root/.ssh/authorized_keys"
+  echo "  Done"
 fi
 
 # --- Step 9: Import DB ---
 echo ""
-echo "=== Step 9: Importing database ==="
-
+echo "=== Step 9/10: Importing database ==="
 scp $SSH_OPTS -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
   "$DUMP_FILE" "${VM_USER}@${VM_IP}:/tmp/orchestrator-dump.sql"
-
 ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
   "podman exec -i homelab-db psql -U orchestrator homelab_orchestrator < /tmp/orchestrator-dump.sql && rm /tmp/orchestrator-dump.sql"
+echo "  Done"
 
-echo "  Database imported."
-
-# --- Step 10: Restart orchestrator ---
-echo ""
-echo "=== Step 10: Restarting orchestrator ==="
-
+# Restart to pick up imported data
 ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
-  "cd /opt/orchestrator && podman compose restart"
+  "cd /opt/orchestrator && podman compose down && podman compose up -d"
 
-sleep 10
-
-# --- Step 11: Update Traefik HTTP provider URL ---
+# --- Step 10: Traefik config ---
 echo ""
-echo "=== Step 11: Updating Traefik HTTP provider ==="
+echo "=== Step 10/10: Configuring Traefik ==="
 
+# Update HTTP provider URL
 ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" \
-  "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' /etc/traefik/traefik.yml && sudo systemctl restart traefik"
+  "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' /etc/traefik/traefik.yml"
 
-echo "  Traefik updated to http://${VM_IP}:8080/api/traefik/config"
+# Add orchestrator route (not in HTTP provider — self-reference)
+ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" bash << TRAEFIKEOF
+sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null << 'ROUTEEOF'
+http:
+  routers:
+    orchestrator:
+      rule: "Host(\\\`orchestrator.armands.dev\\\`)"
+      service: orchestrator
+      entryPoints:
+        - websecure
+      tls: {}
+  services:
+    orchestrator:
+      loadBalancer:
+        servers:
+          - url: "http://${VM_IP}:8080"
+ROUTEEOF
+sudo systemctl restart traefik
+TRAEFIKEOF
+echo "  Done"
 
 # --- Summary ---
+rm -f "$DUMP_FILE"
 echo ""
 echo "============================================"
 echo "  Migration Complete!"
 echo "============================================"
 echo ""
-echo "  VM IP:      ${VM_IP}"
-echo "  URL:        http://${VM_IP}:8080"
-echo "  Public:     https://orchestrator.armands.dev"
+echo "  URL:    https://orchestrator.armands.dev"
+echo "  VM IP:  ${VM_IP}"
 echo ""
-echo "  Next steps:"
-echo "  1. Verify: login at http://${VM_IP}:8080"
-echo "  2. Stop orchestrator on dev machine: podman compose down"
-echo "  3. Delete old MC VM (192.168.1.229) if not done"
+echo "  Stop dev orchestrator: podman compose down"
 echo "============================================"
-
-rm -f "$DUMP_FILE"
