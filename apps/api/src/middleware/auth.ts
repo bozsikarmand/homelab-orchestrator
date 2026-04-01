@@ -75,14 +75,17 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       return authenticateApiKey(token, req, next);
     }
 
-    const { mode, issuerUrl, clientId } = await getAuthMode();
-
-    if (mode === 'keycloak' && issuerUrl) {
-      return await authenticateKeycloak(token, issuerUrl, clientId, req, next);
+    // Always try bootstrap JWT first (used for session cookies in all modes)
+    try {
+      return await authenticateBootstrap(token, req, next);
+    } catch {
+      // If bootstrap fails, try Keycloak JWT (direct API calls with Keycloak token)
+      const { mode, issuerUrl, clientId } = await getAuthMode();
+      if (mode === 'keycloak' && issuerUrl) {
+        return await authenticateKeycloak(token, issuerUrl, clientId, req, next);
+      }
+      throw new AppError(401, 'Invalid token', 'INVALID_TOKEN');
     }
-
-    // Bootstrap mode: local JWT
-    return await authenticateBootstrap(token, req, next);
   } catch (err) {
     if (err instanceof AppError) return next(err);
     if (err instanceof Error && err.name === 'TokenExpiredError') {
