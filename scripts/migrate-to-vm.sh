@@ -326,6 +326,19 @@ ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
 
 sleep 10
 
+# --- Step 10: Update Traefik HTTP provider URL ---
+echo ""
+echo "=== Step 10: Updating Traefik HTTP provider URL ==="
+
+TRAEFIK_VM="192.168.100.110"
+TRAEFIK_CONFIG="/etc/traefik/traefik.yml"
+
+ssh -i "$SSH_KEY" -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
+  "deploy@${TRAEFIK_VM}" \
+  "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' ${TRAEFIK_CONFIG} && sudo systemctl restart traefik"
+
+echo "  Traefik HTTP provider updated to http://${VM_IP}:8080/api/traefik/config"
+
 # --- Summary ---
 echo ""
 echo "============================================"
@@ -334,13 +347,11 @@ echo "============================================"
 echo ""
 echo "  VM IP:      ${VM_IP}"
 echo "  URL:        http://${VM_IP}:8080"
-echo "  Public URL: https://orchestrator.armands.dev (after Traefik config)"
+echo "  Public URL: https://orchestrator.armands.dev"
 echo ""
-echo "  Remaining manual steps:"
-echo "  1. Update Traefik HTTP provider URL to http://${VM_IP}:8080/api/traefik/config"
-echo "  2. Verify: open http://${VM_IP}:8080 — login with existing credentials"
-echo "  3. Stop orchestrator on dev machine: podman compose down"
-echo "  4. Add orchestrator.armands.dev to CF tunnel (if needed)"
+echo "  Next steps:"
+echo "  1. Verify: open http://${VM_IP}:8080 — login with existing credentials"
+echo "  2. Stop orchestrator on dev machine: podman compose down"
 echo "============================================"
 
 # Cleanup
