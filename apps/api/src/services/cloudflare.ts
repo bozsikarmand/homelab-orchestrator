@@ -35,6 +35,17 @@ export interface CfAccessServiceToken {
   client_secret?: string; // only returned on creation
 }
 
+export interface CfIngressRule {
+  hostname?: string;
+  service: string;
+  path?: string;
+  originRequest?: Record<string, any>;
+}
+
+export interface CfTunnelConfig {
+  ingress: CfIngressRule[];
+}
+
 export class CloudflareClient {
   constructor(private token: string) {}
 
@@ -90,6 +101,73 @@ export class CloudflareClient {
   /** Get tunnel token (for cloudflared). */
   async getTunnelToken(accountId: string, tunnelId: string): Promise<string> {
     return this.request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/token`);
+  }
+
+  /** Get tunnel configuration (ingress rules). */
+  async getTunnelConfig(accountId: string, tunnelId: string): Promise<CfTunnelConfig> {
+    const result = await this.request<{ config: CfTunnelConfig }>(
+      `/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`,
+    );
+    return result.config;
+  }
+
+  /** Update tunnel configuration (ingress rules). */
+  async updateTunnelConfig(
+    accountId: string,
+    tunnelId: string,
+    config: CfTunnelConfig,
+  ): Promise<void> {
+    await this.request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`, {
+      method: 'PUT',
+      body: JSON.stringify({ config }),
+    });
+  }
+
+  /**
+   * Add an ingress rule to the tunnel config.
+   * Inserts before the catch-all rule (last rule with no hostname).
+   * Skips if a rule for this hostname already exists.
+   */
+  async addIngressRule(
+    accountId: string,
+    tunnelId: string,
+    hostname: string,
+    service: string,
+  ): Promise<boolean> {
+    const config = await this.getTunnelConfig(accountId, tunnelId);
+    const ingress = config.ingress || [];
+
+    // Skip if already exists
+    if (ingress.some(r => r.hostname === hostname)) return false;
+
+    // Insert before catch-all (last rule without hostname)
+    const catchAllIndex = ingress.findIndex(r => !r.hostname);
+    const newRule: CfIngressRule = { hostname, service };
+
+    if (catchAllIndex >= 0) {
+      ingress.splice(catchAllIndex, 0, newRule);
+    } else {
+      // No catch-all, append rule + add default catch-all
+      ingress.push(newRule);
+      ingress.push({ service: 'http_status:404' });
+    }
+
+    await this.updateTunnelConfig(accountId, tunnelId, { ingress });
+    return true;
+  }
+
+  /** Remove an ingress rule by hostname. */
+  async removeIngressRule(
+    accountId: string,
+    tunnelId: string,
+    hostname: string,
+  ): Promise<boolean> {
+    const config = await this.getTunnelConfig(accountId, tunnelId);
+    const ingress = config.ingress || [];
+    const filtered = ingress.filter(r => r.hostname !== hostname);
+    if (filtered.length === ingress.length) return false;
+    await this.updateTunnelConfig(accountId, tunnelId, { ingress: filtered });
+    return true;
   }
 
   /** List DNS records for a zone. */

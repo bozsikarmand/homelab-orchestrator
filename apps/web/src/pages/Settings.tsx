@@ -503,6 +503,7 @@ function CloudflareSection() {
   const queryClient = useQueryClient();
   const [apiToken, setApiToken] = useState('');
   const [connecting, setConnecting] = useState(false);
+  const [creatingToken, setCreatingToken] = useState(false);
 
   const { data: status, isLoading } = useQuery({
     queryKey: ['cf-status'],
@@ -521,15 +522,27 @@ function CloudflareSection() {
     enabled: !!status?.connected && !!status?.accountId,
   });
 
+  const { data: tunnelConfig } = useQuery({
+    queryKey: ['cf-tunnel-config'],
+    queryFn: () => api.get<{ ingress: any[] }>('/cloudflare/tunnel-config'),
+    enabled: !!status?.connected && !!status?.tunnelId,
+  });
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['cf-status'] });
+    queryClient.invalidateQueries({ queryKey: ['cf-zones'] });
+    queryClient.invalidateQueries({ queryKey: ['cf-tunnels'] });
+    queryClient.invalidateQueries({ queryKey: ['cf-tunnel-config'] });
+    queryClient.invalidateQueries({ queryKey: ['cf-access-tokens'] });
+  };
+
   const handleConnect = async () => {
     if (!apiToken.trim()) return;
     setConnecting(true);
     try {
       await api.post('/cloudflare/connect', { apiToken });
       setApiToken('');
-      queryClient.invalidateQueries({ queryKey: ['cf-status'] });
-      queryClient.invalidateQueries({ queryKey: ['cf-zones'] });
-      queryClient.invalidateQueries({ queryKey: ['cf-tunnels'] });
+      invalidateAll();
       toast.success('Connected to Cloudflare');
     } catch (err: any) {
       toast.error(err.message || 'Failed to connect');
@@ -541,7 +554,7 @@ function CloudflareSection() {
   const handleDisconnect = async () => {
     try {
       await api.post('/cloudflare/disconnect');
-      queryClient.invalidateQueries({ queryKey: ['cf-status'] });
+      invalidateAll();
       toast.success('Disconnected from Cloudflare');
     } catch (err: any) {
       toast.error(err.message);
@@ -553,7 +566,7 @@ function CloudflareSection() {
     if (!zone) return;
     try {
       await api.post('/cloudflare/zones/select', { zoneId: zone.id, zoneName: zone.name });
-      queryClient.invalidateQueries({ queryKey: ['cf-status'] });
+      invalidateAll();
       toast.success(`Zone selected: ${zone.name}`);
     } catch (err: any) {
       toast.error(err.message);
@@ -565,10 +578,25 @@ function CloudflareSection() {
     if (!tunnel) return;
     try {
       await api.post('/cloudflare/tunnels/select', { tunnelId: tunnel.id, tunnelName: tunnel.name });
-      queryClient.invalidateQueries({ queryKey: ['cf-status'] });
+      invalidateAll();
       toast.success(`Tunnel selected: ${tunnel.name}`);
     } catch (err: any) {
       toast.error(err.message);
+    }
+  };
+
+  const handleCreateAccessToken = async () => {
+    setCreatingToken(true);
+    try {
+      const res = await api.post<{ client_id: string; name: string }>('/cloudflare/access-tokens', {
+        name: 'homelab-orchestrator',
+      });
+      invalidateAll();
+      toast.success(`Access token created: ${res.client_id}`);
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setCreatingToken(false);
     }
   };
 
@@ -596,7 +624,7 @@ function CloudflareSection() {
               type="password"
               value={apiToken}
               onChange={(e) => setApiToken(e.target.value)}
-              placeholder="CF API token with Zone + Tunnel permissions"
+              placeholder="CF API token with Zone + Tunnel + Access permissions"
               className={inputClass}
             />
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -604,7 +632,7 @@ function CloudflareSection() {
               <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">
                 Cloudflare Dashboard
               </a>
-              {' '}with Zone:Read, DNS:Edit, Tunnel:Read permissions.
+              {' '}with Zone:Read, DNS:Edit, Tunnel:Edit, Access:Edit permissions.
             </p>
           </div>
           <button
@@ -667,10 +695,57 @@ function CloudflareSection() {
             </select>
           </div>
 
+          {/* Tunnel ingress rules */}
+          {tunnelConfig?.ingress && tunnelConfig.ingress.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tunnel Ingress Rules</label>
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 text-xs">
+                {tunnelConfig.ingress.map((rule: any, i: number) => (
+                  <div key={i} className="flex items-center justify-between px-3 py-2">
+                    <span className="text-gray-900 dark:text-white font-mono">
+                      {rule.hostname || <span className="text-gray-400 italic">catch-all</span>}
+                    </span>
+                    <span className="text-gray-500 dark:text-gray-400">{rule.service}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Ingress rules are automatically managed when deploying services.
+              </p>
+            </div>
+          )}
+
+          {/* Access Service Token */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Access Service Token</label>
+            {status.accessClientId ? (
+              <div className="flex items-center gap-2 text-sm">
+                <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
+                <span className="text-gray-700 dark:text-gray-300">
+                  Configured: <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1 rounded">{status.accessClientId}</code>
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleCreateAccessToken}
+                  disabled={creatingToken}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {creatingToken ? 'Creating...' : 'Create Access Token'}
+                </button>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  Auto-creates and saves a service token for machine-to-machine auth.
+                </span>
+              </div>
+            )}
+          </div>
+
           {/* Summary */}
           {status.zoneName && status.tunnelName && (
             <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400">
-              DNS records for <strong>*.{status.zoneName}</strong> will route through tunnel <strong>{status.tunnelName}</strong>.
+              Services deployed to <strong>*.{status.zoneName}</strong> route through tunnel <strong>{status.tunnelName}</strong>.
+              {status.accessClientId && ' Access token configured for service auth.'}
             </div>
           )}
         </div>

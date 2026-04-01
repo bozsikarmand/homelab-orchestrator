@@ -244,3 +244,171 @@ cloudflareRouter.post('/dns', async (req, res) => {
     res.status(400).json({ error: error.message });
   }
 });
+
+// ---------------------------------------------------------------------------
+// Tunnel Ingress Rules
+// ---------------------------------------------------------------------------
+
+/** Get current tunnel ingress rules. */
+cloudflareRouter.get('/tunnel-config', async (_req, res) => {
+  try {
+    const client = await getCfClient();
+    if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
+
+    const configService = getConfigService();
+    const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config') || {};
+    if (!cfConfig.accountId || !cfConfig.tunnelId) {
+      return res.status(400).json({ error: 'Account and tunnel must be selected' });
+    }
+
+    const config = await client.getTunnelConfig(cfConfig.accountId, cfConfig.tunnelId);
+    res.json(config);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/** Add an ingress rule to the selected tunnel. */
+cloudflareRouter.post('/tunnel-config/ingress', async (req, res) => {
+  try {
+    const client = await getCfClient();
+    if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
+
+    const configService = getConfigService();
+    const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config') || {};
+    if (!cfConfig.accountId || !cfConfig.tunnelId) {
+      return res.status(400).json({ error: 'Account and tunnel must be selected' });
+    }
+
+    const { hostname, service } = z.object({
+      hostname: z.string().min(1),
+      service: z.string().min(1),
+    }).parse(req.body);
+
+    const added = await client.addIngressRule(cfConfig.accountId, cfConfig.tunnelId, hostname, service);
+
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'cloudflare_tunnel',
+      resourceId: cfConfig.tunnelId,
+      details: { hostname, service, added },
+    });
+
+    res.json({ success: true, added });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+/** Remove an ingress rule by hostname. */
+cloudflareRouter.delete('/tunnel-config/ingress/:hostname', async (req, res) => {
+  try {
+    const client = await getCfClient();
+    if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
+
+    const configService = getConfigService();
+    const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config') || {};
+    if (!cfConfig.accountId || !cfConfig.tunnelId) {
+      return res.status(400).json({ error: 'Account and tunnel must be selected' });
+    }
+
+    const hostname = (req.params as Record<string, string>).hostname;
+    const removed = await client.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, hostname);
+
+    res.json({ success: true, removed });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Access Service Tokens
+// ---------------------------------------------------------------------------
+
+/** List Access service tokens. */
+cloudflareRouter.get('/access-tokens', async (_req, res) => {
+  try {
+    const client = await getCfClient();
+    if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
+
+    const configService = getConfigService();
+    const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config') || {};
+    if (!cfConfig.accountId) return res.status(400).json({ error: 'No account selected' });
+
+    const tokens = await client.listAccessServiceTokens(cfConfig.accountId);
+    res.json(tokens);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/** Create a new Access service token and auto-save to config. */
+cloudflareRouter.post('/access-tokens', async (req, res) => {
+  try {
+    const client = await getCfClient();
+    if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
+
+    const configService = getConfigService();
+    const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config') || {};
+    if (!cfConfig.accountId) return res.status(400).json({ error: 'No account selected' });
+
+    const { name } = z.object({
+      name: z.string().min(1).default('homelab-orchestrator'),
+    }).parse(req.body || {});
+
+    const token = await client.createAccessServiceToken(cfConfig.accountId, name);
+
+    // Auto-save CF Access credentials for OpenBao and other services
+    await configService.setConfig('secrets.cfaccess', {
+      cfAccessClientId: token.client_id,
+      cfAccessClientSecret: token.client_secret,
+    }, true);
+
+    // Also store in cf config for reference
+    cfConfig.accessTokenId = token.id;
+    cfConfig.accessTokenName = token.name;
+    cfConfig.accessClientId = token.client_id;
+    await configService.setConfig('cloudflare.config', cfConfig);
+
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'cloudflare_access',
+      resourceId: token.id,
+      details: { name: token.name, clientId: token.client_id },
+    });
+
+    res.json({
+      id: token.id,
+      name: token.name,
+      client_id: token.client_id,
+      // client_secret is only available at creation — we saved it already
+      saved: true,
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+/** Select an existing Access service token (user must provide secret manually). */
+cloudflareRouter.post('/access-tokens/select', async (req, res) => {
+  try {
+    const { clientId, clientSecret } = z.object({
+      clientId: z.string().min(1),
+      clientSecret: z.string().min(1),
+    }).parse(req.body);
+
+    const configService = getConfigService();
+    await configService.setConfig('secrets.cfaccess', {
+      cfAccessClientId: clientId,
+      cfAccessClientSecret: clientSecret,
+    }, true);
+
+    const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config') || {};
+    cfConfig.accessClientId = clientId;
+    await configService.setConfig('cloudflare.config', cfConfig);
+
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
