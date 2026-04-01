@@ -13,7 +13,8 @@ fi
 
 # Run Prisma migrations on startup
 echo "Running database migrations..."
-cd /app/apps/api && pnpm exec prisma db push --accept-data-loss 2>&1 || \
+echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
+cd /app/apps/api && DATABASE_URL="$DATABASE_URL" pnpm exec prisma db push --accept-data-loss 2>&1 || \
   echo "Migration warning (non-fatal)"
 cd /app
 
