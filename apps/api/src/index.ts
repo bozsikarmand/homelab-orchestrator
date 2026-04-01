@@ -27,6 +27,7 @@ import { setupRouter } from './routes/setup.js';
 import { backupsRouter } from './routes/backups.js';
 import { monitoringRouter } from './routes/monitoring.js';
 import { metricsRouter } from './routes/metrics.js';
+import { cloudflareRouter } from './routes/cloudflare.js';
 import { errorHandler } from './middleware/error.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
 import { requestLogger, getRequestMetrics } from './middleware/requestLogger.js';
@@ -186,6 +187,7 @@ app.use('/api/api-keys', apiRateLimit, apiKeysRouter);
 app.use('/api/billing', apiRateLimit, billingRouter);
 app.use('/api/backups', apiRateLimit, backupsRouter);
 app.use('/api/monitoring', apiRateLimit, monitoringRouter);
+app.use('/api/cloudflare', apiRateLimit, cloudflareRouter);
 
 // Prometheus metrics (no auth, no rate limit — scraped by Prometheus)
 app.use('/metrics', metricsRouter);

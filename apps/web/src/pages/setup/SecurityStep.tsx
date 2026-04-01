@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Shield, AlertTriangle, Key, Info } from 'lucide-react';
+import { Shield, AlertTriangle, Key, Info, Cloud, CheckCircle } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 
@@ -13,10 +13,30 @@ export function SecurityStep({ onNext, onBack }: Props) {
   useTranslation();
   const toast = useToast();
 
+  const [cfApiToken, setCfApiToken] = useState('');
+  const [cfConnected, setCfConnected] = useState(false);
+  const [cfConnecting, setCfConnecting] = useState(false);
+  const [cfEmail, setCfEmail] = useState('');
   const [cfAccessClientId, setCfAccessClientId] = useState('');
   const [cfAccessClientSecret, setCfAccessClientSecret] = useState('');
   const [globalSshKey, setGlobalSshKey] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const handleCfConnect = async () => {
+    if (!cfApiToken.trim()) return;
+    setCfConnecting(true);
+    try {
+      const res = await api.post<{ connected: boolean; email: string }>('/cloudflare/connect', { apiToken: cfApiToken });
+      setCfConnected(true);
+      setCfEmail(res.email);
+      setCfApiToken('');
+      toast.success('Connected to Cloudflare');
+    } catch (err: any) {
+      toast.error(err.message || 'Invalid token');
+    } finally {
+      setCfConnecting(false);
+    }
+  };
 
   const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
@@ -45,6 +65,41 @@ export function SecurityStep({ onNext, onBack }: Props) {
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           Optional security configurations. You can skip this and configure later in Settings.
         </p>
+      </div>
+
+      {/* Cloudflare API */}
+      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
+        <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+          <Cloud className="w-4 h-4" />
+          Cloudflare Integration
+        </h3>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Connect to Cloudflare to manage tunnels, DNS records, and Access policies.
+          You can configure this later in Settings.
+        </p>
+        {cfConnected ? (
+          <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
+            <CheckCircle className="w-4 h-4" />
+            Connected as <strong>{cfEmail}</strong>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={cfApiToken}
+              onChange={(e) => setCfApiToken(e.target.value)}
+              className={inputClass + ' flex-1'}
+              placeholder="CF API token"
+            />
+            <button
+              onClick={handleCfConnect}
+              disabled={cfConnecting || !cfApiToken.trim()}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 shrink-0"
+            >
+              {cfConnecting ? 'Connecting...' : 'Connect'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Cloudflare Access */}
