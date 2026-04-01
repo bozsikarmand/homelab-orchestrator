@@ -343,40 +343,46 @@ export default function Marketplace() {
 
                 {/* Standard infrastructure fields — only for single-VM services */}
                 {deployForm.serverId && !hasOwnIpVars && (
-                  <div className="grid grid-cols-3 gap-3">
+                  <>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">IP Address</label>
                       <input
                         type="text"
                         value={deployForm.config.ip_address ?? ''}
                         onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
-                        placeholder="192.168.100.20/24"
+                        placeholder="192.168.100.20/"
                         className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
                         required
                       />
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Gateway</label>
-                      <input
-                        type="text"
-                        value={deployForm.config.gateway ?? '192.168.100.1'}
-                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, gateway: e.target.value } }))}
-                        placeholder="192.168.100.1"
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">VM ID</label>
-                      <input
-                        type="number"
-                        value={deployForm.config.vm_id ?? ''}
-                        onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, vm_id: e.target.value } }))}
-                        placeholder="Auto"
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
+                    <details className="text-sm">
+                      <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
+                        Advanced ({[deployForm.config.gateway ? 'GW: ' + deployForm.config.gateway : 'GW: 192.168.100.1', deployForm.config.vm_id ? 'VM ID: ' + deployForm.config.vm_id : 'VM ID: Auto'].join(', ')})
+                      </summary>
+                      <div className="mt-2 grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Gateway</label>
+                          <input
+                            type="text"
+                            value={deployForm.config.gateway ?? '192.168.100.1'}
+                            onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, gateway: e.target.value } }))}
+                            placeholder="192.168.100.1"
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">VM ID</label>
+                          <input
+                            type="number"
+                            value={deployForm.config.vm_id ?? ''}
+                            onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, vm_id: e.target.value } }))}
+                            placeholder="Auto"
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white"
+                          />
+                        </div>
+                      </div>
+                    </details>
+                  </>
                 )}
 
                 {/* SSH Public Key(s) for debug access */}
