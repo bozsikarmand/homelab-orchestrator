@@ -21,13 +21,17 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
 
   const [deployOpenBao, setDeployOpenBao] = useState(true);
   const [deployTraefik, setDeployTraefik] = useState(true);
+  const [openBaoIp, setOpenBaoIp] = useState('192.168.100.120');
+  const [traefikIp, setTraefikIp] = useState('192.168.100.110');
+  const [traefikDomain, setTraefikDomain] = useState('armands.dev');
   const [openBaoStatus, setOpenBaoStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
   const [traefikStatus, setTraefikStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
   const [deploying, setDeploying] = useState(false);
 
   const deployService = async (
     slug: string,
-    ipSuffix: number,
+    ip: string,
+    extraConfig: Record<string, string>,
     setStatus: (s: ServiceStatus) => void,
   ) => {
     setStatus({ deploying: true, completed: false, error: null, jobId: null });
@@ -46,9 +50,10 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         catalogSlug: slug,
         name: slug === 'openbao' ? 'OpenBao Secrets Manager' : 'Traefik Reverse Proxy',
         config: {
-          ip_address: `192.168.100.${ipSuffix}/24`,
+          ip_address: ip.includes('/') ? ip : `${ip}/24`,
           gateway: '192.168.100.1',
           vm_id: String(vmId),
+          ...extraConfig,
         },
       });
 
@@ -79,8 +84,8 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     setDeploying(true);
 
     if (deployOpenBao) {
-      await deployService('openbao', 120, setOpenBaoStatus);
-      // Wait for OpenBao to finish before Traefik (Traefik needs OpenBao for secrets)
+      await deployService('openbao', openBaoIp, {}, setOpenBaoStatus);
+      // Wait for OpenBao to finish before Traefik
       await new Promise<void>((resolve) => {
         const check = setInterval(async () => {
           try {
@@ -96,7 +101,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     }
 
     if (deployTraefik) {
-      await deployService('traefik', 110, setTraefikStatus);
+      await deployService('traefik', traefikIp, { domain: traefikDomain }, setTraefikStatus);
     }
   };
 
@@ -121,15 +126,26 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
             disabled={deploying}
             className="rounded border-gray-300 text-brand-600"
           />
-          <Shield className="w-5 h-5 text-brand-600" />
+          <Shield className="w-5 h-5 text-brand-600 shrink-0" />
           <div className="flex-1">
             <div className="font-medium text-gray-900 dark:text-white">OpenBao Secrets Manager</div>
             <div className="text-xs text-gray-500 dark:text-gray-400">Secure secrets storage with Transit encryption</div>
           </div>
-          {openBaoStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500" />}
-          {openBaoStatus.completed && <Check className="w-5 h-5 text-green-500" />}
-          {openBaoStatus.error && <X className="w-5 h-5 text-red-500" />}
+          {openBaoStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
+          {openBaoStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
+          {openBaoStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
         </label>
+        {deployOpenBao && !deploying && (
+          <div className="ml-10 -mt-1 mb-2">
+            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">VM IP Address</label>
+            <input
+              type="text"
+              value={openBaoIp}
+              onChange={(e) => setOpenBaoIp(e.target.value)}
+              className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+            />
+          </div>
+        )}
 
         <label className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
           <input
@@ -139,15 +155,37 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
             disabled={deploying}
             className="rounded border-gray-300 text-brand-600"
           />
-          <Globe className="w-5 h-5 text-brand-600" />
+          <Globe className="w-5 h-5 text-brand-600 shrink-0" />
           <div className="flex-1">
             <div className="font-medium text-gray-900 dark:text-white">Traefik Reverse Proxy</div>
             <div className="text-xs text-gray-500 dark:text-gray-400">HTTPS routing + Cloudflare tunnel integration</div>
           </div>
-          {traefikStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500" />}
-          {traefikStatus.completed && <Check className="w-5 h-5 text-green-500" />}
-          {traefikStatus.error && <X className="w-5 h-5 text-red-500" />}
+          {traefikStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
+          {traefikStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
+          {traefikStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
         </label>
+        {deployTraefik && !deploying && (
+          <div className="ml-10 -mt-1 mb-2 flex gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">VM IP Address</label>
+              <input
+                type="text"
+                value={traefikIp}
+                onChange={(e) => setTraefikIp(e.target.value)}
+                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Domain</label>
+              <input
+                type="text"
+                value={traefikDomain}
+                onChange={(e) => setTraefikDomain(e.target.value)}
+                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {hasError && (
