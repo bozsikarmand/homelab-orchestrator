@@ -5,15 +5,10 @@
 # Run this from your dev machine. It will:
 # 1. Export the current DB
 # 2. Create a VM on Proxmox via SSH
-# 3. Wait for VM to boot
-# 4. Install the orchestrator on the VM
+# 3. Wait for VM to boot + cloud-init
+# 4. Install orchestrator via SSH
 # 5. Import the DB
 # 6. Update Traefik HTTP provider URL
-#
-# Prerequisites:
-#   - SSH access to Proxmox host (root@192.168.1.156)
-#   - SSH deploy key (~/.ssh/terraform-deploy)
-#   - Running orchestrator containers on dev machine
 #
 # Usage:
 #   bash scripts/migrate-to-vm.sh
@@ -45,6 +40,7 @@ CLOUD_IMAGE_FILE="OL9U6_x86_64-kvm-b265.img"
 ORCHESTRATOR_REPO="https://github.com/bozsikarmand/homelab-orchestrator.git"
 HOMELAB_CORE_REPO="https://github.com/bozsikarmand/homelab-core.git"
 
+TRAEFIK_VM="192.168.100.110"
 DUMP_FILE="/tmp/orchestrator-dump.sql"
 
 echo "============================================"
@@ -68,15 +64,16 @@ echo "=== Step 2: Generating cloud-init ==="
 
 SSH_PUB_KEY=$(cat "${SSH_KEY}.pub")
 
-CLOUD_INIT=$(cat << 'CIEOF'
+CLOUD_INIT_FILE="/tmp/orchestrator-cloud-init.yaml"
+cat > "$CLOUD_INIT_FILE" << EOF
 #cloud-config
 users:
-  - name: VM_USER_PLACEHOLDER
+  - name: ${VM_USER}
     groups: [wheel]
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash
     ssh_authorized_keys:
-      - SSH_PUB_KEY_PLACEHOLDER
+      - ${SSH_PUB_KEY}
 
 package_update: true
 
@@ -94,88 +91,22 @@ runcmd:
   - firewall-cmd --reload
   - dnf config-manager --enable ol9_developer_EPEL || dnf install -y oracle-epel-release-el9
   - dnf install -y podman-compose
-  - loginctl enable-linger VM_USER_PLACEHOLDER
-
-  # Clone repos
-  - mkdir -p /opt/orchestrator /opt/homelab-core
-  - chown -R VM_USER_PLACEHOLDER:VM_USER_PLACEHOLDER /opt/orchestrator /opt/homelab-core
-  - sudo -u VM_USER_PLACEHOLDER git clone ORCHESTRATOR_REPO_PLACEHOLDER /opt/orchestrator
-  - sudo -u VM_USER_PLACEHOLDER git clone HOMELAB_CORE_REPO_PLACEHOLDER /opt/homelab-core
-
-  # Generate SSH key for terraform
-  - sudo -u VM_USER_PLACEHOLDER ssh-keygen -t ed25519 -f /home/VM_USER_PLACEHOLDER/.ssh/terraform-deploy -N "" -C "orchestrator@VM_IP_PLACEHOLDER"
-
-  # Generate .env
-  - |
-    PG_PASS=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
-    JWT=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
-    ENC=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
-    cat > /opt/orchestrator/.env << ENVEOF
-    POSTGRES_USER=orchestrator
-    POSTGRES_PASSWORD=${PG_PASS}
-    POSTGRES_DB=homelab_orchestrator
-    JWT_SECRET=${JWT}
-    CONFIG_ENCRYPTION_KEY=${ENC}
-    WEB_PORT=8080
-    TRAEFIK_DOMAIN=armands.dev
-    ORCHESTRATOR_API_URL=http://VM_IP_PLACEHOLDER:8080
-    HOMELAB_CORE_PATH=/opt/homelab-core
-    SSH_KEY_PATH=/home/VM_USER_PLACEHOLDER/.ssh/terraform-deploy
-    ENVEOF
-    chown VM_USER_PLACEHOLDER:VM_USER_PLACEHOLDER /opt/orchestrator/.env
-    chmod 600 /opt/orchestrator/.env
-
-  # Build and start
-  - |
-    cd /opt/orchestrator
-    sudo -u VM_USER_PLACEHOLDER XDG_RUNTIME_DIR=/run/user/$(id -u VM_USER_PLACEHOLDER) podman compose build
-    sudo -u VM_USER_PLACEHOLDER XDG_RUNTIME_DIR=/run/user/$(id -u VM_USER_PLACEHOLDER) podman compose up -d
-
-  # Auto-start systemd service
-  - |
-    mkdir -p /home/VM_USER_PLACEHOLDER/.config/systemd/user
-    cat > /home/VM_USER_PLACEHOLDER/.config/systemd/user/orchestrator.service << SVCEOF
-    [Unit]
-    Description=Homelab Orchestrator
-    After=network-online.target
-    Wants=network-online.target
-
-    [Service]
-    Type=oneshot
-    RemainAfterExit=yes
-    WorkingDirectory=/opt/orchestrator
-    ExecStart=/usr/bin/podman compose up -d
-    ExecStop=/usr/bin/podman compose down
-    TimeoutStartSec=300
-
-    [Install]
-    WantedBy=default.target
-    SVCEOF
-    chown -R VM_USER_PLACEHOLDER:VM_USER_PLACEHOLDER /home/VM_USER_PLACEHOLDER/.config
-    sudo -u VM_USER_PLACEHOLDER XDG_RUNTIME_DIR=/run/user/$(id -u VM_USER_PLACEHOLDER) systemctl --user daemon-reload
-    sudo -u VM_USER_PLACEHOLDER XDG_RUNTIME_DIR=/run/user/$(id -u VM_USER_PLACEHOLDER) systemctl --user enable orchestrator
-
+  - loginctl enable-linger ${VM_USER}
   - touch /var/lib/cloud/instance/boot-finished
-CIEOF
-
-# Replace placeholders
-CLOUD_INIT="${CLOUD_INIT//VM_USER_PLACEHOLDER/$VM_USER}"
-CLOUD_INIT="${CLOUD_INIT//SSH_PUB_KEY_PLACEHOLDER/$SSH_PUB_KEY}"
-CLOUD_INIT="${CLOUD_INIT//ORCHESTRATOR_REPO_PLACEHOLDER/$ORCHESTRATOR_REPO}"
-CLOUD_INIT="${CLOUD_INIT//HOMELAB_CORE_REPO_PLACEHOLDER/$HOMELAB_CORE_REPO}"
-CLOUD_INIT="${CLOUD_INIT//VM_IP_PLACEHOLDER/$VM_IP}"
+EOF
 
 # Upload cloud-init to Proxmox
-echo "$CLOUD_INIT" | ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" \
-  "cat > /var/lib/vz/snippets/${VM_NAME}-cloud-init.yaml"
+scp -i "$SSH_KEY" "$CLOUD_INIT_FILE" "${PROXMOX_USER}@${PROXMOX_HOST}:/var/lib/vz/snippets/${VM_NAME}-cloud-init.yaml"
+rm -f "$CLOUD_INIT_FILE"
 echo "  Cloud-init uploaded to Proxmox."
 
 # --- Step 3: Create VM ---
 echo ""
 echo "=== Step 3: Creating VM on Proxmox ==="
 
-# Download cloud image if not present
-ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" << SSHEOF
+ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" bash -s << SSHEOF
+  set -e
+
   # Download cloud image if not present
   if [ ! -f "/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE}" ]; then
     echo "Downloading OL9 cloud image..."
@@ -226,11 +157,11 @@ SSHEOF
 echo ""
 echo "=== Step 4: Waiting for VM to boot ==="
 
+SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes"
+SSH_PROXY="-J ${PROXMOX_USER}@${PROXMOX_HOST}"
+
 for i in $(seq 1 60); do
-  if ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    -o ConnectTimeout=5 -o BatchMode=yes \
-    -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
-    "${VM_USER}@${VM_IP}" "echo ready" 2>/dev/null; then
+  if ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "echo ready" 2>/dev/null; then
     echo "  VM is ready!"
     break
   fi
@@ -242,102 +173,146 @@ for i in $(seq 1 60); do
   sleep 5
 done
 
-# --- Step 5: Wait for cloud-init to finish ---
+# --- Step 5: Wait for cloud-init ---
 echo ""
-echo "=== Step 5: Waiting for cloud-init to complete ==="
+echo "=== Step 5: Waiting for cloud-init ==="
 
 for i in $(seq 1 60); do
-  STATUS=$(ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
-    "${VM_USER}@${VM_IP}" "cloud-init status 2>/dev/null || echo 'running'" 2>/dev/null)
-  if echo "$STATUS" | grep -q "done\|disabled"; then
+  if ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "test -f /var/lib/cloud/instance/boot-finished" 2>/dev/null; then
     echo "  Cloud-init complete!"
     break
   fi
   if [ "$i" -eq 60 ]; then
-    echo "WARNING: Cloud-init still running after 5 minutes, proceeding..."
+    echo "WARNING: Cloud-init not finished after 10 minutes, proceeding..."
     break
   fi
-  echo "  Cloud-init: $STATUS ($i/60)"
+  echo "  Waiting... ($i/60)"
   sleep 10
 done
 
-# --- Step 6: Wait for orchestrator to be healthy ---
+# --- Step 6: Install orchestrator on VM ---
 echo ""
-echo "=== Step 6: Waiting for orchestrator to start ==="
+echo "=== Step 6: Installing orchestrator ==="
+
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -s << INSTALLEOF
+  set -e
+
+  # Clone repos
+  git clone ${ORCHESTRATOR_REPO} /opt/orchestrator
+  git clone ${HOMELAB_CORE_REPO} /opt/homelab-core
+
+  # Generate SSH key for terraform
+  ssh-keygen -t ed25519 -f ~/.ssh/terraform-deploy -N "" -C "orchestrator@${VM_IP}"
+
+  # Generate .env
+  PG_PASS=\$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
+  JWT=\$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+  ENC=\$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+
+  cat > /opt/orchestrator/.env << ENVEOF
+POSTGRES_USER=orchestrator
+POSTGRES_PASSWORD=\${PG_PASS}
+POSTGRES_DB=homelab_orchestrator
+JWT_SECRET=\${JWT}
+CONFIG_ENCRYPTION_KEY=\${ENC}
+WEB_PORT=8080
+TRAEFIK_DOMAIN=armands.dev
+ORCHESTRATOR_API_URL=http://${VM_IP}:8080
+HOMELAB_CORE_PATH=/opt/homelab-core
+SSH_KEY_PATH=/home/${VM_USER}/.ssh/terraform-deploy
+ENVEOF
+  chmod 600 /opt/orchestrator/.env
+
+  # Build and start
+  cd /opt/orchestrator
+  podman compose build
+  podman compose up -d
+
+  # Auto-start systemd service
+  mkdir -p ~/.config/systemd/user
+  cat > ~/.config/systemd/user/orchestrator.service << SVCEOF
+[Unit]
+Description=Homelab Orchestrator
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/orchestrator
+ExecStart=/usr/bin/podman compose up -d
+ExecStop=/usr/bin/podman compose down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target
+SVCEOF
+  systemctl --user daemon-reload
+  systemctl --user enable orchestrator
+
+  echo "Orchestrator installed."
+INSTALLEOF
+
+# --- Step 7: Wait for orchestrator to start ---
+echo ""
+echo "=== Step 7: Waiting for orchestrator ==="
 
 for i in $(seq 1 60); do
-  if ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
-    "${VM_USER}@${VM_IP}" "curl -sf http://localhost:8080/health" 2>/dev/null; then
+  if ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "curl -sf http://localhost:8080/health" 2>/dev/null; then
     echo ""
     echo "  Orchestrator is running!"
     break
   fi
   if [ "$i" -eq 60 ]; then
     echo ""
-    echo "WARNING: Orchestrator not responding, check cloud-init logs:"
-    echo "  ssh -i $SSH_KEY -J ${PROXMOX_USER}@${PROXMOX_HOST} ${VM_USER}@${VM_IP} 'cat /var/log/cloud-init-output.log | tail -50'"
-    break
+    echo "ERROR: Orchestrator not responding. Check:"
+    echo "  ssh $SSH_OPTS $SSH_PROXY ${VM_USER}@${VM_IP} 'cd /opt/orchestrator && podman compose logs'"
+    exit 1
   fi
   echo -n "."
   sleep 10
 done
 
-# --- Step 7: Add SSH key to Proxmox host ---
+# --- Step 8: Add VM deploy key to Proxmox host ---
 echo ""
-echo "=== Step 7: Adding VM's deploy key to Proxmox host ==="
+echo "=== Step 8: Adding deploy key to Proxmox host ==="
 
-VM_PUB_KEY=$(ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
-  "${VM_USER}@${VM_IP}" "cat ~/.ssh/terraform-deploy.pub" 2>/dev/null)
-
+VM_PUB_KEY=$(ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "cat ~/.ssh/terraform-deploy.pub" 2>/dev/null)
 if [ -n "$VM_PUB_KEY" ]; then
   ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" \
-    "grep -qF '${VM_PUB_KEY}' /root/.ssh/authorized_keys 2>/dev/null || echo '${VM_PUB_KEY}' >> /root/.ssh/authorized_keys"
+    "grep -qF '$VM_PUB_KEY' /root/.ssh/authorized_keys 2>/dev/null || echo '$VM_PUB_KEY' >> /root/.ssh/authorized_keys"
   echo "  Deploy key added to Proxmox host."
-else
-  echo "  WARNING: Could not read VM's deploy key. Add it manually later."
 fi
 
-# --- Step 8: Import DB ---
+# --- Step 9: Import DB ---
 echo ""
-echo "=== Step 8: Importing database ==="
+echo "=== Step 9: Importing database ==="
 
-scp -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
+scp $SSH_OPTS -o ProxyJump="${PROXMOX_USER}@${PROXMOX_HOST}" \
   "$DUMP_FILE" "${VM_USER}@${VM_IP}:/tmp/orchestrator-dump.sql"
 
-ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
-  "${VM_USER}@${VM_IP}" \
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
   "podman exec -i homelab-db psql -U orchestrator homelab_orchestrator < /tmp/orchestrator-dump.sql && rm /tmp/orchestrator-dump.sql"
 
 echo "  Database imported."
 
-# --- Step 9: Restart orchestrator (to pick up imported data) ---
+# --- Step 10: Restart orchestrator ---
 echo ""
-echo "=== Step 9: Restarting orchestrator ==="
+echo "=== Step 10: Restarting orchestrator ==="
 
-ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
-  "${VM_USER}@${VM_IP}" \
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" \
   "cd /opt/orchestrator && podman compose restart"
 
 sleep 10
 
-# --- Step 10: Update Traefik HTTP provider URL ---
+# --- Step 11: Update Traefik HTTP provider URL ---
 echo ""
-echo "=== Step 10: Updating Traefik HTTP provider URL ==="
+echo "=== Step 11: Updating Traefik HTTP provider ==="
 
-TRAEFIK_VM="192.168.100.110"
-TRAEFIK_CONFIG="/etc/traefik/traefik.yml"
+ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" \
+  "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' /etc/traefik/traefik.yml && sudo systemctl restart traefik"
 
-ssh -i "$SSH_KEY" -J "${PROXMOX_USER}@${PROXMOX_HOST}" \
-  "deploy@${TRAEFIK_VM}" \
-  "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' ${TRAEFIK_CONFIG} && sudo systemctl restart traefik"
-
-echo "  Traefik HTTP provider updated to http://${VM_IP}:8080/api/traefik/config"
+echo "  Traefik updated to http://${VM_IP}:8080/api/traefik/config"
 
 # --- Summary ---
 echo ""
@@ -347,12 +322,12 @@ echo "============================================"
 echo ""
 echo "  VM IP:      ${VM_IP}"
 echo "  URL:        http://${VM_IP}:8080"
-echo "  Public URL: https://orchestrator.armands.dev"
+echo "  Public:     https://orchestrator.armands.dev"
 echo ""
 echo "  Next steps:"
-echo "  1. Verify: open http://${VM_IP}:8080 — login with existing credentials"
+echo "  1. Verify: login at http://${VM_IP}:8080"
 echo "  2. Stop orchestrator on dev machine: podman compose down"
+echo "  3. Delete old MC VM (192.168.1.229) if not done"
 echo "============================================"
 
-# Cleanup
 rm -f "$DUMP_FILE"
