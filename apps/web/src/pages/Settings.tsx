@@ -503,7 +503,6 @@ function CloudflareSection() {
   const queryClient = useQueryClient();
   const [apiToken, setApiToken] = useState('');
   const [connecting, setConnecting] = useState(false);
-  const [creatingToken, setCreatingToken] = useState(false);
 
   const { data: status, isLoading } = useQuery({
     queryKey: ['cf-status'],
@@ -582,21 +581,6 @@ function CloudflareSection() {
       toast.success(`Tunnel selected: ${tunnel.name}`);
     } catch (err: any) {
       toast.error(err.message);
-    }
-  };
-
-  const handleCreateAccessToken = async () => {
-    setCreatingToken(true);
-    try {
-      const res = await api.post<{ client_id: string; name: string }>('/cloudflare/access-tokens', {
-        name: 'homelab-orchestrator',
-      });
-      invalidateAll();
-      toast.success(`Access token created: ${res.client_id}`);
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally {
-      setCreatingToken(false);
     }
   };
 
@@ -716,30 +700,14 @@ function CloudflareSection() {
           )}
 
           {/* Access Service Token */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Access Service Token</label>
-            {status.accessClientId ? (
-              <div className="flex items-center gap-2 text-sm">
-                <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
-                <span className="text-gray-700 dark:text-gray-300">
-                  Configured: <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1 rounded">{status.accessClientId}</code>
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleCreateAccessToken}
-                  disabled={creatingToken}
-                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {creatingToken ? 'Creating...' : 'Create Access Token'}
-                </button>
-                <span className="text-xs text-gray-500 dark:text-gray-400">
-                  Auto-creates and saves a service token for machine-to-machine auth.
-                </span>
-              </div>
-            )}
-          </div>
+          {status.accessClientId && (
+            <div className="flex items-center gap-2 text-sm">
+              <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
+              <span className="text-gray-700 dark:text-gray-300">
+                Access token: <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1 rounded">{status.accessClientId}</code>
+              </span>
+            </div>
+          )}
 
           {/* Summary */}
           {status.zoneName && status.tunnelName && (
