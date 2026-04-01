@@ -57,11 +57,29 @@ cloudflareRouter.post('/connect', async (req, res) => {
 
     const configService = getConfigService();
     await configService.setConfig('cloudflare.apiToken', apiToken, true);
-    await configService.setConfig('cloudflare.config', {
+
+    const accountId = accounts[0]?.id;
+    const cfConfig: Record<string, any> = {
       email: user.email,
-      accountId: accounts[0]?.id,
+      accountId,
       accountName: accounts[0]?.name,
-    });
+    };
+
+    // Auto-create Access service token
+    if (accountId) {
+      try {
+        const accessToken = await client.createAccessServiceToken(accountId, 'homelab-orchestrator');
+        await configService.setConfig('secrets.cfaccess', {
+          cfAccessClientId: accessToken.client_id,
+          cfAccessClientSecret: accessToken.client_secret,
+        }, true);
+        cfConfig.accessTokenId = accessToken.id;
+        cfConfig.accessTokenName = accessToken.name;
+        cfConfig.accessClientId = accessToken.client_id;
+      } catch { /* Access token creation is best-effort */ }
+    }
+
+    await configService.setConfig('cloudflare.config', cfConfig);
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
@@ -74,6 +92,7 @@ cloudflareRouter.post('/connect', async (req, res) => {
       connected: true,
       email: user.email,
       accounts,
+      accessTokenCreated: !!cfConfig.accessClientId,
     });
   } catch (error: any) {
     res.status(400).json({ error: error.message || 'Failed to connect to Cloudflare' });

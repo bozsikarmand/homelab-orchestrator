@@ -17,8 +17,6 @@ export function SecurityStep({ onNext, onBack }: Props) {
   const [cfConnected, setCfConnected] = useState(false);
   const [cfConnecting, setCfConnecting] = useState(false);
   const [cfEmail, setCfEmail] = useState('');
-  const [cfAccessCreated, setCfAccessCreated] = useState(false);
-  const [cfAccessCreating, setCfAccessCreating] = useState(false);
   const [globalSshKey, setGlobalSshKey] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -35,19 +33,6 @@ export function SecurityStep({ onNext, onBack }: Props) {
       toast.error(err.message || 'Invalid token');
     } finally {
       setCfConnecting(false);
-    }
-  };
-
-  const handleCreateAccessToken = async () => {
-    setCfAccessCreating(true);
-    try {
-      await api.post('/cloudflare/access-tokens', { name: 'homelab-orchestrator' });
-      setCfAccessCreated(true);
-      toast.success('Access service token created and saved');
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally {
-      setCfAccessCreating(false);
     }
   };
 
@@ -113,32 +98,6 @@ export function SecurityStep({ onNext, onBack }: Props) {
         )}
       </div>
 
-      {/* Cloudflare Access Service Token — only show if CF is connected */}
-      {cfConnected && (
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
-          <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
-            <Key className="w-4 h-4" />
-            Access Service Token
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Machine-to-machine auth for services behind Cloudflare Access (e.g., OpenBao).
-          </p>
-          {cfAccessCreated ? (
-            <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
-              <CheckCircle className="w-4 h-4" />
-              Service token created and saved automatically.
-            </div>
-          ) : (
-            <button
-              onClick={handleCreateAccessToken}
-              disabled={cfAccessCreating}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-            >
-              {cfAccessCreating ? 'Creating...' : 'Create Access Token'}
-            </button>
-          )}
-        </div>
-      )}
 
       {/* Global SSH Key */}
       <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
