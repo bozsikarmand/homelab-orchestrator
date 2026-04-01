@@ -62,6 +62,7 @@ interface JwksKey {
 interface KeycloakTokenPayload {
   sub: string;
   email?: string;
+  email_verified?: boolean;
   preferred_username?: string;
   name?: string;
   given_name?: string;
@@ -69,6 +70,7 @@ interface KeycloakTokenPayload {
   realm_access?: { roles: string[] };
   resource_access?: Record<string, { roles: string[] }>;
   azp?: string; // authorized party (client_id)
+  nonce?: string;
   exp: number;
   iat: number;
   iss: string;
@@ -125,7 +127,7 @@ function jwkToPem(jwk: JwksKey): string {
 export async function verifyKeycloakToken(
   token: string,
   issuerUrl: string,
-  clientId?: string,
+  clientId: string,
 ): Promise<KeycloakTokenPayload> {
   // Decode header to get kid
   const decoded = jwt.decode(token, { complete: true });
@@ -144,9 +146,11 @@ export async function verifyKeycloakToken(
     issuer: issuerUrl,
   }) as KeycloakTokenPayload;
 
-  // Verify authorized party (azp) matches client ID instead of audience
-  // Keycloak sets audience to 'account' by default, not the client ID
-  if (clientId && payload.azp && payload.azp !== clientId) {
+  // Verify authorized party (azp) — Keycloak sets audience to 'account' by default
+  if (!payload.azp) {
+    throw new Error('Token missing authorized party (azp) claim');
+  }
+  if (payload.azp !== clientId) {
     throw new Error(`Token authorized party (azp) mismatch: expected ${clientId}, got ${payload.azp}`);
   }
 
@@ -160,12 +164,14 @@ export function extractKeycloakProfile(payload: KeycloakTokenPayload): {
   sub: string;
   email: string;
   name: string;
+  emailVerified: boolean;
   roles: string[];
 } {
   return {
     sub: payload.sub,
     email: payload.email || payload.preferred_username || '',
     name: payload.name || `${payload.given_name || ''} ${payload.family_name || ''}`.trim() || payload.preferred_username || 'Unknown',
+    emailVerified: payload.email_verified ?? false,
     roles: payload.realm_access?.roles || [],
   };
 }

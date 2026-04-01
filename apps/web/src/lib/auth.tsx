@@ -212,8 +212,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.setItem('pkce_verifier', codeVerifier);
 
     const codeChallenge = await generateCodeChallengeS256(codeVerifier);
-    const state = crypto.randomUUID();
+    const state = `${Date.now()}.${crypto.randomUUID()}`;
+    const nonce = crypto.randomUUID();
     sessionStorage.setItem('oauth_state', state);
+    sessionStorage.setItem('oidc_nonce', nonce);
 
     const redirectUri = `${window.location.origin}/auth/callback`;
     const params = new URLSearchParams({
@@ -222,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       redirect_uri: redirectUri,
       scope: 'openid email profile',
       state,
+      nonce,
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
     });
@@ -237,12 +240,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const state = params.get('state');
     const savedState = sessionStorage.getItem('oauth_state');
     const codeVerifier = sessionStorage.getItem('pkce_verifier');
+    const savedNonce = sessionStorage.getItem('oidc_nonce');
 
     sessionStorage.removeItem('oauth_state');
     sessionStorage.removeItem('pkce_verifier');
+    sessionStorage.removeItem('oidc_nonce');
 
     if (!code || !state || state !== savedState || !codeVerifier) {
       throw new Error('Invalid OAuth callback');
+    }
+
+    // Reject stale state (> 10 minutes old)
+    const stateTimestamp = parseInt(state.split('.')[0], 10);
+    if (isNaN(stateTimestamp) || Date.now() - stateTimestamp > 10 * 60 * 1000) {
+      throw new Error('OAuth state expired');
     }
 
     // Exchange code for tokens at Keycloak
@@ -272,7 +283,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: User;
       orgs: Org[];
       currentOrg: Org | null;
-    }>('/auth/keycloak/exchange', { token: tokens.access_token });
+    }>('/auth/keycloak/exchange', {
+      token: tokens.access_token,
+      idToken: tokens.id_token,
+      nonce: savedNonce,
+    });
 
     const org = data.currentOrg ?? data.orgs[0] ?? null;
     if (org) api.setCurrentOrg(org.id);

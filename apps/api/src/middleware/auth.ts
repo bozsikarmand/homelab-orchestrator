@@ -82,6 +82,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       // If bootstrap fails, try Keycloak JWT (direct API calls with Keycloak token)
       const { mode, issuerUrl, clientId } = await getAuthMode();
       if (mode === 'keycloak' && issuerUrl) {
+        if (!clientId) throw new AppError(500, 'Keycloak clientId not configured', 'CONFIG_ERROR');
         return await authenticateKeycloak(token, issuerUrl, clientId, req, next);
       }
       throw new AppError(401, 'Invalid token', 'INVALID_TOKEN');
@@ -112,12 +113,17 @@ async function authenticateBootstrap(token: string, req: Request, next: NextFunc
 async function authenticateKeycloak(
   token: string,
   issuerUrl: string,
-  clientId: string | undefined,
+  clientId: string,
   req: Request,
   next: NextFunction,
 ) {
   const keycloakPayload = await verifyKeycloakToken(token, issuerUrl, clientId);
   const profile = extractKeycloakProfile(keycloakPayload);
+
+  // Require verified email
+  if (!profile.emailVerified) {
+    throw new AppError(401, 'Email not verified in identity provider', 'EMAIL_NOT_VERIFIED');
+  }
 
   const { prisma } = await import('../lib/prisma.js');
 

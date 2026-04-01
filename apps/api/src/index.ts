@@ -66,7 +66,7 @@ async function verifyWsToken(req: any): Promise<boolean> {
     // If bootstrap fails, try Keycloak (RS256 JWKS)
     try {
       const { mode, issuerUrl, clientId } = await getAuthMode();
-      if (mode === 'keycloak' && issuerUrl) {
+      if (mode === 'keycloak' && issuerUrl && clientId) {
         await verifyKeycloakToken(token, issuerUrl, clientId);
         return true;
       }
