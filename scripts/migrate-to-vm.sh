@@ -58,8 +58,12 @@ echo ""
 
 # --- Step 1: Export DB ---
 echo "=== Step 1/10: Exporting database ==="
-podman exec homelab-db pg_dump -U orchestrator homelab_orchestrator > "$DUMP_FILE"
-echo "  Done ($(du -h "$DUMP_FILE" | cut -f1))"
+if [ -f "$DUMP_FILE" ]; then
+  echo "  Using existing dump ($(du -h "$DUMP_FILE" | cut -f1))"
+else
+  podman exec homelab-db pg_dump -U orchestrator homelab_orchestrator > "$DUMP_FILE"
+  echo "  Done ($(du -h "$DUMP_FILE" | cut -f1))"
+fi
 
 # --- Step 2: Cloud-init ---
 echo ""
@@ -256,12 +260,11 @@ ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" \
   "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' /etc/traefik/traefik.yml"
 
 # Add orchestrator route (not in HTTP provider — self-reference)
-ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" bash << TRAEFIKEOF
-sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null << 'ROUTEEOF'
+ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "sudo bash -c 'cat > /etc/traefik/dynamic/orchestrator.yml << \"YAMLEOF\"
 http:
   routers:
     orchestrator:
-      rule: "Host(\\\`orchestrator.armands.dev\\\`)"
+      rule: Host(\`orchestrator.armands.dev\`)
       service: orchestrator
       entryPoints:
         - websecure
@@ -270,10 +273,8 @@ http:
     orchestrator:
       loadBalancer:
         servers:
-          - url: "http://${VM_IP}:8080"
-ROUTEEOF
-sudo systemctl restart traefik
-TRAEFIKEOF
+          - url: http://${VM_IP}:8080
+YAMLEOF' && sudo systemctl restart traefik"
 echo "  Done"
 
 # --- Summary ---
