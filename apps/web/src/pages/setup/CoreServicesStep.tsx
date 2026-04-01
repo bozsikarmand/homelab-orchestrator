@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Shield, Globe, Loader2, Check, X, Network } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -23,6 +23,13 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   const [domain, setDomain] = useState('');
   const [gateway, setGateway] = useState('');
   const [subnetMask, setSubnetMask] = useState('/24');
+
+  // Pre-fill domain from env if available
+  useEffect(() => {
+    api.get<Record<string, any>>('/setup/prefill').then((data) => {
+      if (data.domain && !domain) setDomain(data.domain);
+    }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Service deploy options
   const [deployOpenBao, setDeployOpenBao] = useState(true);
