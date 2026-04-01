@@ -287,6 +287,7 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
       status: 'RUNNING',
     },
     select: {
+      orgId: true,
       ipAddress: true,
       outputs: true,
       credentials: true,
@@ -331,7 +332,7 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
   const internalUrl = outputs?.api_addr?.value ?? outputs?.api_addr
     ?? (service.ipAddress ? `http://${service.ipAddress}:8200` : null);
 
-  const domain = process.env.TRAEFIK_DOMAIN || 'armands.dev';
+  const domain = await configService.getOrgDomain(service.orgId);
   const publicUrl = `https://openbao.${domain}`;
 
   const candidates: Array<{ url: string; cfAccess: boolean }> = [];

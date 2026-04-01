@@ -61,7 +61,7 @@ variable "admin_ssh_source_ip" {
 variable "gateway_ip" {
   description = "Gateway IP address (SSH from bastion may arrive via gateway)"
   type        = string
-  default     = "192.168.100.1"
+  default     = ""
 }
 
 variable "oracle_home" {

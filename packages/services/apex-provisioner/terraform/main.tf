@@ -37,13 +37,13 @@ variable "vm_id" {
 variable "ip_address" {
   description = "IP address for VM (CIDR format)"
   type        = string
-  default     = "192.168.100.15/24"
+  default     = ""
 }
 
 variable "gateway" {
   description = "Network gateway IP"
   type        = string
-  default     = "192.168.100.1"
+  default     = ""
 }
 
 variable "ssh_jump_host" {

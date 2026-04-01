@@ -266,6 +266,51 @@ export class ConfigService {
     return result;
   }
 
+  // ---------------------------------------------------------------------------
+  // Org-level settings (stored in Organization.settings JSON)
+  // ---------------------------------------------------------------------------
+
+  async getOrgSettings(orgId: string): Promise<Record<string, any>> {
+    const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } });
+    return (org?.settings as Record<string, any>) ?? {};
+  }
+
+  async getOrgSetting<T = any>(orgId: string, key: string): Promise<T | null> {
+    const settings = await this.getOrgSettings(orgId);
+    return (settings[key] as T) ?? null;
+  }
+
+  async setOrgSetting(orgId: string, key: string, value: any): Promise<void> {
+    const settings = await this.getOrgSettings(orgId);
+    settings[key] = value;
+    await prisma.organization.update({ where: { id: orgId }, data: { settings } });
+  }
+
+  async setOrgSettings(orgId: string, updates: Record<string, any>): Promise<void> {
+    const settings = await this.getOrgSettings(orgId);
+    Object.assign(settings, updates);
+    await prisma.organization.update({ where: { id: orgId }, data: { settings } });
+  }
+
+  /**
+   * Get the domain for an org. Falls back to TRAEFIK_DOMAIN env var.
+   */
+  async getOrgDomain(orgId: string): Promise<string> {
+    const domain = await this.getOrgSetting<string>(orgId, 'domain');
+    return domain || process.env.TRAEFIK_DOMAIN || '';
+  }
+
+  /**
+   * Get default network config for an org (gateway, subnet mask).
+   */
+  async getOrgNetwork(orgId: string): Promise<{ gateway: string; subnetMask: string }> {
+    const settings = await this.getOrgSettings(orgId);
+    return {
+      gateway: settings.defaultGateway || '',
+      subnetMask: settings.subnetMask || '/24',
+    };
+  }
+
   async testSmtpConnection(config: {
     host: string;
     port: number;

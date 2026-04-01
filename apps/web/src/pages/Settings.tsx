@@ -193,7 +193,7 @@ function AuthSection() {
             type="url"
             value={form.issuerUrl}
             onChange={(e) => setForm(f => ({ ...f, issuerUrl: e.target.value }))}
-            placeholder="https://auth.armands.dev/realms/homelab"
+            placeholder="https://auth.example.com/realms/homelab"
             className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
           />
         </div>
@@ -424,7 +424,7 @@ function SecretsBackendSection() {
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               className={inputClass}
-              placeholder="http://192.168.100.20:8200"
+              placeholder="http://10.0.0.20:8200"
               required
             />
           </div>
@@ -759,7 +759,7 @@ function CredentialFields({
               value={credentials.endpoint || ''}
               onChange={(e) => onChange('endpoint', e.target.value)}
               className={inputClass}
-              placeholder="https://192.168.1.156:8006"
+              placeholder="https://proxmox.local:8006"
               required
             />
             <label className="flex items-center gap-2 mt-2">
@@ -828,7 +828,7 @@ function CredentialFields({
                   value={credentials.sshJumpHost || ''}
                   onChange={(e) => onChange('sshJumpHost', e.target.value)}
                   className={inputClass}
-                  placeholder="root@192.168.1.156"
+                  placeholder="root@proxmox.local"
                 />
               </div>
             </div>

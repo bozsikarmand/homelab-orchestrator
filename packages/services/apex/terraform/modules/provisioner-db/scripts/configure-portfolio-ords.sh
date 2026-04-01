@@ -444,7 +444,7 @@ BEGIN
         p_name            => 'portfolio-admin-client',
         p_grant_type      => 'client_credentials',
         p_owner           => 'Portfolio Admin',
-        p_support_email   => 'admin@armands.dev',
+        p_support_email   => 'admin@example.com',
         p_privilege_names => 'portfolio.admin'
     );
     COMMIT;

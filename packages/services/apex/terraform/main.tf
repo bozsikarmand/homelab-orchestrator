@@ -56,7 +56,7 @@ variable "web_ssh_private_key_path" {
 variable "gateway" {
   description = "Network gateway IP"
   type        = string
-  default     = "192.168.100.1"
+  default     = ""
 }
 
 # ---------------------------------------------------------------------------

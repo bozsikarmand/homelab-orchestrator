@@ -9,7 +9,7 @@ variable "ip_address" {
 
 variable "gateway" {
   type    = string
-  default = "192.168.100.1"
+  default = ""
 }
 
 variable "vm_id" {

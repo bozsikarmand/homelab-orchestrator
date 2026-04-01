@@ -11,7 +11,7 @@ variable "ip_address" {
 variable "gateway" {
   description = "Network gateway"
   type        = string
-  default     = "192.168.100.1"
+  default     = ""
 }
 
 variable "vm_id" {
@@ -47,7 +47,7 @@ variable "orchestrator_api_url" {
 
 variable "domain" {
   type    = string
-  default = "armands.dev"
+  default = ""
 }
 
 # --- VM ---

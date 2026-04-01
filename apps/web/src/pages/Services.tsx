@@ -11,11 +11,9 @@ import { Boxes, ExternalLink, Globe, Trash2, AlertTriangle } from 'lucide-react'
 
 const ACTIVE_STATUSES = ['DEPLOYING', 'DESTROYING', 'CONNECTING', 'HARDENING'];
 
-const TRAEFIK_DOMAIN = import.meta.env.VITE_TRAEFIK_DOMAIN || 'armands.dev';
-
-function getAdminUrl(service: any): string | null {
-  if (!service.catalogSlug) return null;
-  return `https://${service.catalogSlug}.${TRAEFIK_DOMAIN}`;
+function getAdminUrl(service: any, domain: string): string | null {
+  if (!service.catalogSlug || !domain) return null;
+  return `https://${service.catalogSlug}.${domain}`;
 }
 
 export default function Services() {
@@ -25,6 +23,13 @@ export default function Services() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  const { data: orgSettings } = useQuery({
+    queryKey: ['org-settings', orgId],
+    queryFn: () => api.get<Record<string, any>>(`/orgs/${orgId}/settings`),
+    enabled: !!orgId,
+  });
+  const domain = orgSettings?.domain || '';
 
   const { data, isLoading } = useQuery({
     queryKey: ['services', orgId],
@@ -83,7 +88,7 @@ export default function Services() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {services.map((service: any) => {
-            const adminUrl = getAdminUrl(service);
+            const adminUrl = getAdminUrl(service, domain);
 
             return (
               <div

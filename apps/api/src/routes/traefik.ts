@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { createHash } from 'crypto';
 import { prisma } from '../lib/prisma.js';
+import { getConfigService } from '../services/config.js';
 
 export const traefikRouter: Router = Router();
 
-const TRAEFIK_DOMAIN = process.env.TRAEFIK_DOMAIN || 'armands.dev';
 
 /**
  * Generate Apache-style MD5 htpasswd hash for Traefik basicAuth.
@@ -81,6 +81,7 @@ traefikRouter.get('/config', async (req, res, next) => {
       where: { status: 'RUNNING' },
       select: {
         id: true,
+        orgId: true,
         catalogSlug: true,
         name: true,
         ipAddress: true,
@@ -88,6 +89,16 @@ traefikRouter.get('/config', async (req, res, next) => {
         config: true,
       },
     });
+
+    // Cache org domains to avoid repeated DB queries
+    const configService = getConfigService();
+    const orgDomainCache = new Map<string, string>();
+    const getOrgDomain = async (orgId: string) => {
+      if (orgDomainCache.has(orgId)) return orgDomainCache.get(orgId)!;
+      const domain = await configService.getOrgDomain(orgId);
+      orgDomainCache.set(orgId, domain);
+      return domain;
+    };
 
     const routers: Record<string, unknown> = {};
     const traefikServices: Record<string, unknown> = {};
@@ -97,7 +108,8 @@ traefikRouter.get('/config', async (req, res, next) => {
       const routerName = `svc-${service.catalogSlug}`;
       const config = service.config as Record<string, unknown> | null;
       const customHostname = config?.hostname as string | undefined;
-      const host = customHostname || `${service.catalogSlug}.${TRAEFIK_DOMAIN}`;
+      const domain = await getOrgDomain(service.orgId);
+      const host = customHostname || `${service.catalogSlug}.${domain}`;
 
       // Traefik dashboard uses the built-in api@internal service
       if (service.catalogSlug === 'traefik') {
@@ -136,7 +148,7 @@ traefikRouter.get('/config', async (req, res, next) => {
 
         // apex-admin.domain → CF Access protected, full access
         routers[`svc-apex-admin`] = {
-          rule: `Host(\`apex-admin.${TRAEFIK_DOMAIN}\`)`,
+          rule: `Host(\`apex-admin.${domain}\`)`,
           service: routerName,
           entryPoints: ['websecure'],
           tls: {},
@@ -144,7 +156,7 @@ traefikRouter.get('/config', async (req, res, next) => {
 
         // apex-ws.domain → CF Access protected, full access
         routers[`svc-apex-ws`] = {
-          rule: `Host(\`apex-ws.${TRAEFIK_DOMAIN}\`)`,
+          rule: `Host(\`apex-ws.${domain}\`)`,
           service: routerName,
           entryPoints: ['websecure'],
           tls: {},
@@ -174,7 +186,7 @@ traefikRouter.get('/config', async (req, res, next) => {
           traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:9090` }] } };
 
           routers[`svc-grafana`] = {
-            rule: `Host(\`grafana.${TRAEFIK_DOMAIN}\`)`,
+            rule: `Host(\`grafana.${domain}\`)`,
             service: `svc-grafana`,
             entryPoints: ['websecure'],
             tls: {},

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Shield, Globe, Loader2, Check, X } from 'lucide-react';
+import { Shield, Globe, Loader2, Check, X, Network } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 
@@ -19,14 +19,28 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
 
+  // Org-level network config
+  const [domain, setDomain] = useState('');
+  const [gateway, setGateway] = useState('');
+  const [subnetMask, setSubnetMask] = useState('/24');
+
+  // Service deploy options
   const [deployOpenBao, setDeployOpenBao] = useState(true);
   const [deployTraefik, setDeployTraefik] = useState(true);
-  const [openBaoIp, setOpenBaoIp] = useState('192.168.100.120');
-  const [traefikIp, setTraefikIp] = useState('192.168.100.110');
-  const [traefikDomain, setTraefikDomain] = useState('armands.dev');
+  const [openBaoIp, setOpenBaoIp] = useState('');
+  const [traefikIp, setTraefikIp] = useState('');
   const [openBaoStatus, setOpenBaoStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
   const [traefikStatus, setTraefikStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
   const [deploying, setDeploying] = useState(false);
+
+  const saveOrgSettings = async () => {
+    if (!orgId) return;
+    await api.put(`/orgs/${orgId}/settings`, {
+      domain: domain || undefined,
+      defaultGateway: gateway || undefined,
+      subnetMask: subnetMask || '/24',
+    });
+  };
 
   const deployService = async (
     slug: string,
@@ -37,7 +51,6 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     setStatus({ deploying: true, completed: false, error: null, jobId: null });
 
     try {
-      // Get server and next VM ID
       const { servers } = await api.get<{ servers: any[] }>(`/servers/org/${orgId}`);
       const server = servers[0];
       if (!server) throw new Error('No server configured');
@@ -50,14 +63,13 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         catalogSlug: slug,
         name: slug === 'openbao' ? 'OpenBao Secrets Manager' : 'Traefik Reverse Proxy',
         config: {
-          ip_address: ip.includes('/') ? ip : `${ip}/24`,
-          gateway: '192.168.100.1',
+          ip_address: ip.includes('/') ? ip : `${ip}${subnetMask}`,
+          gateway: gateway || undefined,
           vm_id: String(vmId),
           ...extraConfig,
         },
       });
 
-      // Poll job status
       const jobId = res.job?.id;
       setStatus({ deploying: true, completed: false, error: null, jobId });
 
@@ -83,9 +95,11 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   const handleDeploy = async () => {
     setDeploying(true);
 
+    // Save org-level settings first
+    await saveOrgSettings();
+
     if (deployOpenBao) {
       await deployService('openbao', openBaoIp, {}, setOpenBaoStatus);
-      // Wait for OpenBao to finish before Traefik
       await new Promise<void>((resolve) => {
         const check = setInterval(async () => {
           try {
@@ -101,8 +115,14 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     }
 
     if (deployTraefik) {
-      await deployService('traefik', traefikIp, { domain: traefikDomain }, setTraefikStatus);
+      await deployService('traefik', traefikIp, { domain }, setTraefikStatus);
     }
+  };
+
+  const handleSkip = async () => {
+    // Save org settings even if skipping service deploy
+    await saveOrgSettings();
+    onNext();
   };
 
   const allDone = (!deployOpenBao || openBaoStatus.completed) && (!deployTraefik || traefikStatus.completed);
@@ -111,12 +131,61 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Core Services</h2>
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Network & Core Services</h2>
         <p className="mt-1 text-gray-600 dark:text-gray-400">
-          Deploy essential infrastructure services. These are recommended for a full setup.
+          Configure your network and deploy essential infrastructure services.
         </p>
       </div>
 
+      {/* Org-level network config */}
+      {!deploying && (
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
+          <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+            <Network className="w-4 h-4" />
+            Network Configuration
+          </h3>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            These settings apply to all services in your organization.
+          </p>
+          <div className="flex gap-3 flex-wrap">
+            <div>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Domain</label>
+              <input
+                type="text"
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+                placeholder="e.g. example.com"
+                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Default Gateway</label>
+              <input
+                type="text"
+                value={gateway}
+                onChange={(e) => setGateway(e.target.value)}
+                placeholder="e.g. 192.168.1.1"
+                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Subnet</label>
+              <select
+                value={subnetMask}
+                onChange={(e) => setSubnetMask(e.target.value)}
+                className="w-24 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              >
+                <option value="/24">/24</option>
+                <option value="/23">/23</option>
+                <option value="/22">/22</option>
+                <option value="/16">/16</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Service checkboxes */}
       <div className="space-y-3">
         <label className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
           <input
@@ -142,6 +211,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               type="text"
               value={openBaoIp}
               onChange={(e) => setOpenBaoIp(e.target.value)}
+              placeholder="e.g. 10.0.0.20"
               className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
             />
           </div>
@@ -165,25 +235,15 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           {traefikStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
         </label>
         {deployTraefik && !deploying && (
-          <div className="ml-10 -mt-1 mb-2 flex gap-3">
-            <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">VM IP Address</label>
-              <input
-                type="text"
-                value={traefikIp}
-                onChange={(e) => setTraefikIp(e.target.value)}
-                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Domain</label>
-              <input
-                type="text"
-                value={traefikDomain}
-                onChange={(e) => setTraefikDomain(e.target.value)}
-                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
-              />
-            </div>
+          <div className="ml-10 -mt-1 mb-2">
+            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">VM IP Address</label>
+            <input
+              type="text"
+              value={traefikIp}
+              onChange={(e) => setTraefikIp(e.target.value)}
+              placeholder="e.g. 10.0.0.21"
+              className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+            />
           </div>
         )}
       </div>
@@ -200,7 +260,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         </button>
         <div className="flex gap-3">
           {!deploying && !allDone && (
-            <button onClick={onNext} className="px-4 py-2 text-gray-500 hover:text-gray-700 text-sm">
+            <button onClick={handleSkip} className="px-4 py-2 text-gray-500 hover:text-gray-700 text-sm">
               Skip
             </button>
           )}

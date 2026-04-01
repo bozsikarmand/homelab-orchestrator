@@ -83,6 +83,12 @@ export default function Marketplace() {
     config: {},
   });
 
+  const { data: orgSettings } = useQuery({
+    queryKey: ['org-settings', orgId],
+    queryFn: () => api.get<Record<string, any>>(`/orgs/${orgId}/settings`),
+    enabled: !!orgId,
+  });
+
   const { data: catalogData, isLoading } = useQuery({
     queryKey: ['catalog'],
     queryFn: () => api.get<{ catalog: any }>('/catalog'),
@@ -350,23 +356,23 @@ export default function Marketplace() {
                         type="text"
                         value={deployForm.config.ip_address ?? ''}
                         onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
-                        placeholder="192.168.100.20/"
+                        placeholder="e.g. 10.0.0.20/24"
                         className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
                         required
                       />
                     </div>
                     <details className="text-sm">
                       <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-                        Advanced ({[deployForm.config.gateway ? 'GW: ' + deployForm.config.gateway : 'GW: 192.168.100.1', deployForm.config.vm_id ? 'VM ID: ' + deployForm.config.vm_id : 'VM ID: Auto'].join(', ')})
+                        Advanced ({[deployForm.config.gateway ? 'GW: ' + deployForm.config.gateway : orgSettings?.defaultGateway ? 'GW: ' + orgSettings.defaultGateway : 'GW: auto', deployForm.config.vm_id ? 'VM ID: ' + deployForm.config.vm_id : 'VM ID: Auto'].join(', ')})
                       </summary>
                       <div className="mt-2 grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Gateway</label>
                           <input
                             type="text"
-                            value={deployForm.config.gateway ?? '192.168.100.1'}
+                            value={deployForm.config.gateway ?? ''}
                             onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, gateway: e.target.value } }))}
-                            placeholder="192.168.100.1"
+                            placeholder={orgSettings?.defaultGateway || 'e.g. 10.0.0.1'}
                             className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white"
                           />
                         </div>

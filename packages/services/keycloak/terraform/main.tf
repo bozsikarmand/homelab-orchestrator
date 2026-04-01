@@ -19,13 +19,13 @@ variable "vm_id" {
 variable "ip_address" {
   description = "IP address for Keycloak VM (CIDR format)"
   type        = string
-  default     = "192.168.100.22/24"
+  default     = ""
 }
 
 variable "gateway" {
   description = "Network gateway IP"
   type        = string
-  default     = "192.168.100.1"
+  default     = ""
 }
 
 # ---------------------------------------------------------------------------

@@ -62,14 +62,14 @@ variables:
     type: string
     required: true
     label: "Database VM IP"
-    description: "IP address for the database VM (CIDR format, e.g., 192.168.100.30/24)"
+    description: "IP address for the database VM (CIDR format, e.g., 10.0.0.30/24)"
     showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: web_ip_address
     type: string
     required: true
     label: "Web VM IP"
-    description: "IP address for the web/ORDS VM (CIDR format, e.g., 192.168.100.31/24)"
+    description: "IP address for the web/ORDS VM (CIDR format, e.g., 10.0.0.31/24)"
     showWhen: { field: "deployment_mode", value: "multi" }
 
   - name: db_vm_id
