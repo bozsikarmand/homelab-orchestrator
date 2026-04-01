@@ -11,6 +11,7 @@ import { authenticate } from '../middleware/auth.js';
 import { audit, getAuditContext } from '../services/audit.js';
 import { hasMfaEnabled } from '../services/mfa.js';
 import { setAuthCookies, clearAuthCookies } from '../utils/cookies.js';
+import { exchangeRateLimit } from '../middleware/rateLimit.js';
 
 export const authRouter: Router = Router();
 
@@ -40,9 +41,9 @@ authRouter.get('/mode', async (_req, res) => {
 });
 
 // Keycloak token exchange — frontend sends Keycloak access token, gets user info + org context
-authRouter.post('/keycloak/exchange', async (req, res) => {
+authRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
   try {
-    const { token } = req.body;
+    const { token, idToken, nonce } = req.body;
     if (!token) {
       return res.status(400).json({ error: 'Keycloak token required' });
     }
@@ -55,11 +56,34 @@ authRouter.post('/keycloak/exchange', async (req, res) => {
     }
 
     const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
+    if (!parsed.clientId) {
+      return res.status(500).json({ error: 'Keycloak clientId not configured' });
+    }
+
     const { verifyKeycloakToken, extractKeycloakProfile } = await import('../utils/jwt.js');
     const payload = await verifyKeycloakToken(token, parsed.issuerUrl, parsed.clientId);
     const profile = extractKeycloakProfile(payload);
 
+    // Require verified email to prevent account takeover via email matching
+    if (!profile.emailVerified) {
+      return res.status(403).json({ error: 'Email not verified in identity provider' });
+    }
+
+    // Validate nonce from id_token if provided (replay protection)
+    if (idToken && nonce) {
+      try {
+        const idPayload = await verifyKeycloakToken(idToken, parsed.issuerUrl, parsed.clientId);
+        if (idPayload.nonce !== nonce) {
+          return res.status(400).json({ error: 'Nonce mismatch — possible token replay' });
+        }
+      } catch (err) {
+        console.warn('Nonce validation failed (id_token verification error):', err instanceof Error ? err.message : err);
+      }
+    }
+
     // Find or create user
+    let provisioningAction: 'returning' | 'linked_existing' | 'new_user' = 'returning';
+
     let user = await prisma.user.findFirst({
       where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
       include: {
@@ -70,6 +94,7 @@ authRouter.post('/keycloak/exchange', async (req, res) => {
     });
 
     if (user && !user.oidcSubject) {
+      provisioningAction = 'linked_existing';
       await prisma.user.update({
         where: { id: user.id },
         data: { oidcSubject: profile.sub, name: profile.name },
@@ -77,6 +102,7 @@ authRouter.post('/keycloak/exchange', async (req, res) => {
     }
 
     if (!user) {
+      provisioningAction = 'new_user';
       const newUser = await prisma.user.create({
         data: {
           email: profile.email,
@@ -135,7 +161,12 @@ authRouter.post('/keycloak/exchange', async (req, res) => {
       action: 'LOGIN',
       resource: 'auth',
       resourceId: user.id,
-      details: { provider: 'keycloak' },
+      details: {
+        provider: 'keycloak',
+        provisioningAction,
+        oidcSubject: profile.sub,
+        email: profile.email,
+      },
     });
 
     res.json({

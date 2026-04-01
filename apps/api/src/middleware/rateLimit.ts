@@ -75,6 +75,14 @@ export const authRateLimit = rateLimit({
   prefix: 'rl:auth',
 });
 
+// 5 per 15 minutes for token exchange (stricter than auth)
+export const exchangeRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 5,
+  message: 'Too many token exchange attempts, please try again later',
+  prefix: 'rl:exchange',
+});
+
 // 5 per minute for sensitive operations
 export const strictRateLimit = rateLimit({
   windowMs: 60 * 1000,
