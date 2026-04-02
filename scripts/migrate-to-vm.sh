@@ -25,10 +25,10 @@ PROXMOX_HOST="192.168.1.156"
 PROXMOX_USER="root"
 SSH_KEY="$HOME/.ssh/terraform-deploy"
 
-VM_ID=100
+VM_ID="${VM_ID:-}"  # Auto-assigned from Proxmox if empty
 VM_NAME="homelab-orchestrator"
-VM_IP="192.168.100.100"
-VM_GATEWAY="192.168.100.1"
+VM_IP="${VM_IP:?Set VM_IP env var (e.g. VM_IP=192.168.100.100)}"
+VM_GATEWAY="${VM_GATEWAY:-$(echo "$VM_IP" | sed 's/\.[0-9]*$/.1/')}"
 VM_CIDR="${VM_IP}/24"
 VM_CORES=2
 VM_MEMORY=4096
@@ -53,7 +53,7 @@ echo "============================================"
 echo "  Orchestrator Migration: Dev → Proxmox VM"
 echo "============================================"
 echo ""
-echo "  VM: ${VM_NAME} (ID: ${VM_ID}, IP: ${VM_IP})"
+echo "  VM: ${VM_NAME} (IP: ${VM_IP})"
 echo ""
 
 # --- Step 1: Export DB ---
@@ -114,16 +114,23 @@ echo "  Done"
 echo ""
 echo "=== Step 3/10: Creating VM ==="
 
+# Get next free VM ID from Proxmox if not set
+if [ -z "$VM_ID" ]; then
+  VM_ID=$(ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" "pvesh get /cluster/nextid" 2>/dev/null | tr -d '"')
+  echo "  Auto-assigned VM ID: ${VM_ID}"
+fi
+
 ssh -i "$SSH_KEY" "${PROXMOX_USER}@${PROXMOX_HOST}" bash -s << SSHEOF
   set -e
 
   if [ ! -f "/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE}" ]; then
     echo "  Downloading cloud image..."
-    wget -q -O "/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE}" "${CLOUD_IMAGE_URL}"
+    wget -q -O "/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE}" "${CLOUD_IMAGE_URL}" || \
+      curl -fSL -o "/var/lib/vz/template/iso/${CLOUD_IMAGE_FILE}" "${CLOUD_IMAGE_URL}"
   fi
 
   if qm status ${VM_ID} >/dev/null 2>&1; then
-    echo "  Destroying existing VM ${VM_ID}..."
+    echo "  VM ${VM_ID} already exists — destroying..."
     qm stop ${VM_ID} --timeout 10 2>/dev/null || true
     sleep 2
     qm destroy ${VM_ID} --purge 2>/dev/null || true
