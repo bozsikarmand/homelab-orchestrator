@@ -88,6 +88,57 @@ setupRouter.get('/prefill', async (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Cloudflare connect (during setup — no auth required)
+// ---------------------------------------------------------------------------
+
+setupRouter.post('/cloudflare/connect', async (req, res) => {
+  try {
+    const { CloudflareClient } = await import('../services/cloudflare.js');
+    const { apiToken } = z.object({ apiToken: z.string().min(1) }).parse(req.body);
+
+    const client = new CloudflareClient(apiToken);
+    await client.verify();
+
+    const configService = getConfigService();
+    await configService.setConfig('cloudflare.apiToken', apiToken, true);
+
+    const cfConfig: Record<string, any> = {};
+
+    try {
+      const accounts = await client.listAccounts();
+      if (accounts[0]) {
+        cfConfig.accountId = accounts[0].id;
+        cfConfig.accountName = accounts[0].name;
+      }
+    } catch { /* no Account permission */ }
+
+    try {
+      const zones = await client.listZones();
+      if (zones.length === 1) {
+        cfConfig.zoneId = zones[0].id;
+        cfConfig.zoneName = zones[0].name;
+      }
+    } catch { /* no Zone permission */ }
+
+    if (cfConfig.accountId) {
+      try {
+        const accessToken = await client.createAccessServiceToken(cfConfig.accountId, 'homelab-orchestrator');
+        await configService.setConfig('secrets.cfaccess', {
+          cfAccessClientId: accessToken.client_id,
+          cfAccessClientSecret: accessToken.client_secret,
+        }, true);
+        cfConfig.accessClientId = accessToken.client_id;
+      } catch { /* no Access permission */ }
+    }
+
+    await configService.setConfig('cloudflare.config', cfConfig);
+    res.json({ connected: true, accountName: cfConfig.accountName });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Failed to connect to Cloudflare' });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Step 1: Welcome
 // ---------------------------------------------------------------------------
 

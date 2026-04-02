@@ -47,7 +47,9 @@ export interface CfTunnelConfig {
 }
 
 export class CloudflareClient {
-  constructor(private token: string) {}
+  constructor(private token: string) {
+    this.token = token.trim();
+  }
 
   private async request<T>(path: string, options?: RequestInit): Promise<T> {
     const res = await fetch(`${CF_API}${path}`, {
@@ -72,8 +74,12 @@ export class CloudflareClient {
     const res = await fetch(`${CF_API}/user/tokens/verify`, {
       headers: { Authorization: `Bearer ${this.token}` },
     });
-    const data = await res.json() as { success: boolean; result: any; errors?: any[] };
-    if (!data.success) throw new Error('Invalid Cloudflare API token');
+    const data = await res.json() as { success: boolean; result: any; errors?: any[]; messages?: any[] };
+    if (!data.success) {
+      const msg = data.errors?.[0]?.message || `CF verify failed (${res.status})`;
+      console.error('CF verify response:', JSON.stringify(data));
+      throw new Error(msg);
+    }
     return { id: data.result.id, status: data.result.status };
   }
 

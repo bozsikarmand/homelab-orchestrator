@@ -24,7 +24,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
     if (!cfApiToken.trim()) return;
     setCfConnecting(true);
     try {
-      const res = await api.post<{ connected: boolean; accountName: string }>('/cloudflare/connect', { apiToken: cfApiToken });
+      const res = await api.post<{ connected: boolean; accountName: string }>('/setup/cloudflare/connect', { apiToken: cfApiToken });
       setCfConnected(true);
       setCfAccountName(res.accountName || '');
       setCfApiToken('');
