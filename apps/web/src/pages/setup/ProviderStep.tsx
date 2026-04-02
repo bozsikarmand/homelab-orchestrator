@@ -35,8 +35,6 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
     }).catch(() => {});
   }, []);
 
-  const [rootPassword, setRootPassword] = useState('');
-  const [generating, setGenerating] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<boolean | null>(null);
@@ -161,52 +159,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
               />
             </div>
-            <details className="text-sm">
-              <summary className="cursor-pointer text-brand-600 dark:text-brand-400 hover:underline">
-                No token yet? Generate one with root password
-              </summary>
-              <div className="mt-3 space-y-2">
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    value={rootPassword}
-                    onChange={(e) => setRootPassword(e.target.value)}
-                    placeholder="Proxmox root password"
-                    className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!config.credentials.endpoint || !rootPassword) return;
-                      setGenerating(true);
-                      setError(null);
-                      try {
-                        const res = await api.post<{ tokenId: string; tokenSecret: string; defaultNode: string }>('/setup/provider/generate-token', {
-                          endpoint: config.credentials.endpoint,
-                          password: rootPassword,
-                        });
-                        updateCredential('tokenId', res.tokenId);
-                        updateCredential('tokenSecret', res.tokenSecret);
-                        if (res.defaultNode) updateCredential('defaultNode', res.defaultNode);
-                        updateCredential('insecureTls', true);
-                        setRootPassword('');
-                      } catch (err: any) {
-                        setError(err.message || 'Failed to generate token');
-                      } finally {
-                        setGenerating(false);
-                      }
-                    }}
-                    disabled={generating || !config.credentials.endpoint || !rootPassword}
-                    className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 shrink-0"
-                  >
-                    {generating ? 'Generating...' : 'Generate'}
-                  </button>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Creates a dedicated API token on Proxmox. The password is not stored.
-                </p>
-              </div>
-            </details>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Create an API token in Proxmox: Datacenter → Permissions → API Tokens → Add.
+              Use a dedicated user (e.g. orchestrator@pve) with PVEAdmin role.
+            </p>
 
             {/* Infrastructure settings (shown after first successful test, persists across re-tests) */}
             {showInfra && (
