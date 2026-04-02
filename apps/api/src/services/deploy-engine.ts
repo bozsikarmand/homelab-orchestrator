@@ -378,10 +378,15 @@ export class DeployEngine {
             const { promisify } = await import('util');
             const execFileAsync = promisify(execFile);
 
-            const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+            // Use ephemeral key to SSH into the deployed VM (provider key for jump host)
+            const providerKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+            const ephemeralKey = ephemeralKeys.values().next().value;
+            const vmKeyPath = ephemeralKey?.privateKeyPath || providerKeyPath;
             const sshJumpHost = (provider.credentials as any)?.sshJumpHost;
-            const proxyOpts = sshJumpHost ? `-o ProxyJump=${sshJumpHost}` : '';
-            const sshOpts = `-i ${sshKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${proxyOpts}`;
+            const proxyOpts = sshJumpHost
+              ? `-o ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -W %h:%p ${sshJumpHost}`
+              : '';
+            const sshOpts = `-i ${vmKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${proxyOpts}`;
 
             // Update HTTP provider URL
             await execFileAsync('ssh', [
