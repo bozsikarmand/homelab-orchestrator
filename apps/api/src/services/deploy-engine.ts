@@ -446,31 +446,42 @@ export class DeployEngine {
             // Configure cloudflared tunnel if CF is set up
             const configService = getConfigService();
             const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config');
+            await logger.info(`CF config check: tunnelId=${!!cfConfig?.tunnelId}, accountId=${!!cfConfig?.accountId}`);
             if (cfConfig?.tunnelId && cfConfig?.accountId) {
               try {
                 const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+                await logger.info(`CF API token: ${cfToken ? 'found' : 'missing'}`);
                 if (cfToken) {
                   const { CloudflareClient } = await import('./cloudflare.js');
                   const cf = new CloudflareClient(cfToken);
                   const tunnelToken = await cf.getTunnelToken(cfConfig.accountId, cfConfig.tunnelId);
 
-                  // Install cloudflared
+                  // Install cloudflared binary
+                  const installResult = await execFileAsync('ssh', [
+                    ...sshArgs,
+                    `deploy@${ipAddress}`,
+                    'if ! command -v cloudflared &>/dev/null; then ' +
+                    'curl -fSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && ' +
+                    'sudo install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared && rm -f /tmp/cloudflared && ' +
+                    'echo "cloudflared installed"; else echo "cloudflared already installed"; fi',
+                  ], { timeout: 120000 });
+                  await logger.info(installResult.stdout.trim() || 'cloudflared install step done');
+
+                  // Verify binary exists
                   await execFileAsync('ssh', [
                     ...sshArgs,
                     `deploy@${ipAddress}`,
-                    'curl -fSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared && ' +
-                    'sudo install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared && rm /tmp/cloudflared',
-                  ], { timeout: 120000 });
+                    'cloudflared --version',
+                  ], { timeout: 10000 });
 
                   // Install as systemd service using cloudflared's built-in command
-                  // This avoids shell escaping issues with the tunnel token
                   await execFileAsync('ssh', [
                     ...sshArgs,
                     `deploy@${ipAddress}`,
                     `sudo cloudflared service install ${tunnelToken}`,
                   ], { timeout: 30000 });
 
-                  // Start the service (service install creates but may not start it)
+                  // Ensure the service is running
                   await execFileAsync('ssh', [
                     ...sshArgs,
                     `deploy@${ipAddress}`,
