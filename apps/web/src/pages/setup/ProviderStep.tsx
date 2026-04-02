@@ -117,7 +117,8 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 type="url"
                 value={(config.credentials.endpoint as string) || ''}
                 onChange={(e) => updateCredential('endpoint', e.target.value)}
-                placeholder="https://192.168.1.100:8006"
+                placeholder="https://proxmox.local:8006"
+
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
               />
               <label className="flex items-center gap-2 mt-2">
