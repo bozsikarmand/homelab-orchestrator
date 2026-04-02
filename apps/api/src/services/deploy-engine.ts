@@ -442,6 +442,43 @@ export class DeployEngine {
             ]);
 
             await logger.info('Traefik auto-configured: HTTP provider + orchestrator route');
+
+            // Configure cloudflared tunnel if CF is set up
+            const configService = getConfigService();
+            const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config');
+            if (cfConfig?.tunnelId && cfConfig?.accountId) {
+              try {
+                const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+                if (cfToken) {
+                  const { CloudflareClient } = await import('./cloudflare.js');
+                  const cf = new CloudflareClient(cfToken);
+                  const tunnelToken = await cf.getTunnelToken(cfConfig.accountId, cfConfig.tunnelId);
+
+                  // Install cloudflared + configure tunnel on the Traefik VM
+                  await execFileAsync('ssh', [
+                    ...sshArgs,
+                    `deploy@${ipAddress}`,
+                    'curl -fSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared && ' +
+                    'sudo install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared && rm /tmp/cloudflared',
+                  ], { timeout: 120000 });
+
+                  // Create systemd service with tunnel token
+                  await execFileAsync('ssh', [
+                    ...sshArgs,
+                    `deploy@${ipAddress}`,
+                    `sudo mkdir -p /etc/cloudflared && ` +
+                    `echo '${tunnelToken}' | sudo tee /etc/cloudflared/tunnel-token > /dev/null && ` +
+                    `sudo chmod 600 /etc/cloudflared/tunnel-token && ` +
+                    `printf '[Unit]\\nDescription=Cloudflare Tunnel\\nAfter=network-online.target\\nWants=network-online.target\\n\\n[Service]\\nType=simple\\nExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate run --token %s\\nRestart=always\\nRestartSec=5\\n\\n[Install]\\nWantedBy=multi-user.target\\n' "$(cat /etc/cloudflared/tunnel-token)" | sudo tee /etc/systemd/system/cloudflared.service > /dev/null && ` +
+                    `sudo systemctl daemon-reload && sudo systemctl enable --now cloudflared`,
+                  ], { timeout: 30000 });
+
+                  await logger.info(`Cloudflared configured: tunnel ${cfConfig.tunnelName || cfConfig.tunnelId}`);
+                }
+              } catch (err: any) {
+                await logger.warn(`Cloudflared setup failed (non-critical): ${err.message}`);
+              }
+            }
           }
         } catch (err: any) {
           await logger.warn(`Traefik auto-config failed (non-critical): ${err.message}`);
