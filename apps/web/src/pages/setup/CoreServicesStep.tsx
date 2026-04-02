@@ -17,12 +17,24 @@ interface ServiceStatus {
 
 export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   const { currentOrg } = useAuth();
-  const orgId = currentOrg?.id;
+  const [orgId, setOrgId] = useState(currentOrg?.id);
 
   // Org-level network config
   const [domain, setDomain] = useState('');
   const [gateway, setGateway] = useState('');
   const [subnetMask, setSubnetMask] = useState('/24');
+
+  // Fetch orgId directly if not available from auth context (admin step just set cookies)
+  useEffect(() => {
+    if (currentOrg?.id) {
+      setOrgId(currentOrg.id);
+    } else {
+      api.get<any>('/auth/me').then((user) => {
+        const org = user?.orgs?.[0];
+        if (org?.id) setOrgId(org.id);
+      }).catch(() => {});
+    }
+  }, [currentOrg?.id]);
 
   // Pre-fill domain from env if available
   useEffect(() => {

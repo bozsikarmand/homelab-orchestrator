@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { UserCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSetup, type AdminConfig } from '../../lib/setup';
+import { api } from '../../lib/api';
 
 interface AdminStepProps {
   onNext: () => void;
@@ -64,6 +65,8 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
 
     try {
       await createAdmin(config);
+      // Mark API client as authenticated (admin step sets session cookies)
+      api.setAuthenticated(true);
       onNext();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create admin account');
