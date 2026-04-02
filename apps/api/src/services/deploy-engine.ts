@@ -454,7 +454,7 @@ export class DeployEngine {
                   const cf = new CloudflareClient(cfToken);
                   const tunnelToken = await cf.getTunnelToken(cfConfig.accountId, cfConfig.tunnelId);
 
-                  // Install cloudflared + configure tunnel on the Traefik VM
+                  // Install cloudflared
                   await execFileAsync('ssh', [
                     ...sshArgs,
                     `deploy@${ipAddress}`,
@@ -462,16 +462,20 @@ export class DeployEngine {
                     'sudo install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared && rm /tmp/cloudflared',
                   ], { timeout: 120000 });
 
-                  // Create systemd service with tunnel token
+                  // Install as systemd service using cloudflared's built-in command
+                  // This avoids shell escaping issues with the tunnel token
                   await execFileAsync('ssh', [
                     ...sshArgs,
                     `deploy@${ipAddress}`,
-                    `sudo mkdir -p /etc/cloudflared && ` +
-                    `echo '${tunnelToken}' | sudo tee /etc/cloudflared/tunnel-token > /dev/null && ` +
-                    `sudo chmod 600 /etc/cloudflared/tunnel-token && ` +
-                    `printf '[Unit]\\nDescription=Cloudflare Tunnel\\nAfter=network-online.target\\nWants=network-online.target\\n\\n[Service]\\nType=simple\\nExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate run --token %s\\nRestart=always\\nRestartSec=5\\n\\n[Install]\\nWantedBy=multi-user.target\\n' "$(cat /etc/cloudflared/tunnel-token)" | sudo tee /etc/systemd/system/cloudflared.service > /dev/null && ` +
-                    `sudo systemctl daemon-reload && sudo systemctl enable --now cloudflared`,
+                    `sudo cloudflared service install ${tunnelToken}`,
                   ], { timeout: 30000 });
+
+                  // Start the service (service install creates but may not start it)
+                  await execFileAsync('ssh', [
+                    ...sshArgs,
+                    `deploy@${ipAddress}`,
+                    'sudo systemctl enable --now cloudflared 2>/dev/null || sudo systemctl restart cloudflared',
+                  ], { timeout: 15000 });
 
                   await logger.info(`Cloudflared configured: tunnel ${cfConfig.tunnelName || cfConfig.tunnelId}`);
                 }
