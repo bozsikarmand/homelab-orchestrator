@@ -372,7 +372,7 @@ export class DeployEngine {
       // 16. Auto-configure Traefik to route back to orchestrator after Traefik deploy
       if (definition.slug === 'traefik' && ipAddress) {
         try {
-          const orchestratorUrl = process.env.ORCHESTRATOR_API_URL || '';
+          const orchestratorUrl = (process.env.ORCHESTRATOR_API_URL || '').replace(/\/api\/?$/, '');
           if (orchestratorUrl) {
             const { execFile } = await import('child_process');
             const { promisify } = await import('util');
