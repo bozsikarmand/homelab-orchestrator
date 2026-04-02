@@ -67,17 +67,14 @@ export class CloudflareClient {
     return data.result;
   }
 
-  /** Verify the API token is valid and return associated user info. */
-  async verify(): Promise<{ id: string; email: string }> {
+  /** Verify the API token is valid. */
+  async verify(): Promise<{ id: string; status: string }> {
     const res = await fetch(`${CF_API}/user/tokens/verify`, {
       headers: { Authorization: `Bearer ${this.token}` },
     });
     const data = await res.json() as { success: boolean; result: any; errors?: any[] };
     if (!data.success) throw new Error('Invalid Cloudflare API token');
-
-    // Get account info
-    const user = await this.request<{ id: string; email: string }>('/user');
-    return user;
+    return { id: data.result.id, status: data.result.status };
   }
 
   /** List accounts the token has access to. */
