@@ -14,6 +14,50 @@ import { getOpenBaoClient, extractSecrets } from './openbao.js';
 import { getOpenBaoDatabaseService } from './openbao-database.js';
 
 const execFileAsync = promisify(execFile);
+const PROVIDER_KEY_PATH = '/run/secrets/ssh_key';
+
+/**
+ * Build SSH args for connecting to a deployed VM.
+ *
+ * @param vmKeyPath - SSH private key that the VM's deploy user accepts (ephemeral or provider key)
+ * @param jumpHost - Optional bastion/jump host (e.g. "root@192.168.1.156")
+ * @param providerKeyPath - Key for the jump host (defaults to mounted provider key)
+ */
+function buildSshArgs(
+  vmKeyPath: string,
+  jumpHost?: string,
+  providerKeyPath = PROVIDER_KEY_PATH,
+): string[] {
+  const args = [
+    '-o', 'StrictHostKeyChecking=no',
+    '-o', 'UserKnownHostsFile=/dev/null',
+    '-o', 'ConnectTimeout=10',
+    '-o', 'BatchMode=yes',
+    '-i', vmKeyPath,
+  ];
+
+  if (jumpHost) {
+    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -W %h:%p ${jumpHost}`);
+  }
+
+  return args;
+}
+
+/**
+ * Resolve the provider (bastion) SSH key path.
+ * Prefers mounted secret, falls back to key stored in workspace.
+ */
+async function resolveProviderKeyPath(workspaceFallbackDir?: string): Promise<string> {
+  try {
+    await fs.access(PROVIDER_KEY_PATH);
+    return PROVIDER_KEY_PATH;
+  } catch {
+    if (workspaceFallbackDir) {
+      return path.join(workspaceFallbackDir, '.proxmox-ssh-key');
+    }
+    return PROVIDER_KEY_PATH;
+  }
+}
 
 /**
  * Orchestrates service deployments via Terraform.
@@ -374,23 +418,15 @@ export class DeployEngine {
         try {
           const orchestratorUrl = (process.env.ORCHESTRATOR_API_URL || '').replace(/\/api\/?$/, '');
           if (orchestratorUrl) {
-            const { execFile } = await import('child_process');
-            const { promisify } = await import('util');
-            const execFileAsync = promisify(execFile);
-
-            // Use ephemeral key to SSH into the deployed VM (provider key for jump host)
-            const providerKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
             const ephemeralKey = ephemeralKeys.values().next().value;
-            const vmKeyPath = ephemeralKey?.privateKeyPath || providerKeyPath;
-            const sshJumpHost = (provider.credentials as any)?.sshJumpHost;
-            const proxyOpts = sshJumpHost
-              ? `-o ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -W %h:%p ${sshJumpHost}`
-              : '';
-            const sshOpts = `-i ${vmKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${proxyOpts}`;
+            const vmKeyPath = ephemeralKey?.privateKeyPath || PROVIDER_KEY_PATH;
+            const jumpHost = (provider.credentials as any)?.sshJumpHost;
+            const providerKey = await resolveProviderKeyPath(workspacePath);
+            const sshArgs = buildSshArgs(vmKeyPath, jumpHost, providerKey);
 
             // Update HTTP provider URL
             await execFileAsync('ssh', [
-              ...sshOpts.split(' ').filter(Boolean),
+              ...sshArgs,
               `deploy@${ipAddress}`,
               `sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: "${orchestratorUrl}/api/traefik/config"|' /etc/traefik/traefik.yml`,
             ]);
@@ -400,7 +436,7 @@ export class DeployEngine {
             const routeYaml = `http:\\n  routers:\\n    orchestrator:\\n      rule: Host(\\\`orchestrator.${orgDomain || 'localhost'}\\\`)\\n      service: orchestrator\\n      entryPoints:\\n        - websecure\\n      tls: {}\\n  services:\\n    orchestrator:\\n      loadBalancer:\\n        servers:\\n          - url: ${orchestratorUrl}`;
 
             await execFileAsync('ssh', [
-              ...sshOpts.split(' ').filter(Boolean),
+              ...sshArgs,
               `deploy@${ipAddress}`,
               `echo -e '${routeYaml}' | sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null && sudo systemctl restart traefik`,
             ]);
@@ -716,23 +752,9 @@ export class DeployEngine {
     const creds = provider.credentials as Record<string, unknown>;
     const credentials: Record<string, unknown> = {};
 
-    // Build SSH args (same pattern as terraform provisioners)
-    const sshArgs = [
-      '-o', 'StrictHostKeyChecking=no',
-      '-o', 'UserKnownHostsFile=/dev/null',
-      '-o', 'ConnectTimeout=10',
-      '-o', 'BatchMode=yes',
-      '-i', ephemeralKey.privateKeyPath,
-    ];
-
-    // Add bastion/jump host if configured
-    if (creds.sshJumpHost) {
-      const jumpHost = String(creds.sshJumpHost);
-      const mountedKey = '/run/secrets/ssh_key';
-      const dbKey = path.join(path.dirname(ephemeralKey.privateKeyPath), '.proxmox-ssh-key');
-      const bastionKeyPath = await fs.access(mountedKey).then(() => mountedKey).catch(() => dbKey);
-      sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath.replace(/'/g, "'\\''")}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
-    }
+    const jumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;
+    const providerKey = await resolveProviderKeyPath(path.dirname(ephemeralKey.privateKeyPath));
+    const sshArgs = buildSshArgs(ephemeralKey.privateKeyPath, jumpHost, providerKey);
 
     // Strip CIDR suffix from IP
     const ip = ipAddress.includes('/') ? ipAddress.split('/')[0] : ipAddress;
@@ -1210,22 +1232,9 @@ export class DeployEngine {
           vmRole: vm.role as 'db' | 'web' | 'proxy' | 'app',
         });
 
-        // Build SSH args
-        const sshBase = [
-          '-o', 'StrictHostKeyChecking=accept-new',
-          '-o', 'UserKnownHostsFile=/dev/null',
-          '-o', 'ConnectTimeout=10',
-          '-o', 'BatchMode=yes',
-          '-i', vm.keyPath,
-        ];
-
-        if (creds.sshJumpHost) {
-          const jumpHost = String(creds.sshJumpHost);
-          const mountedKey = '/run/secrets/ssh_key';
-          const dbKey = path.join(path.dirname(vm.keyPath), '.proxmox-ssh-key');
-          const bastionKeyPath = await fs.access(mountedKey).then(() => mountedKey).catch(() => dbKey);
-          sshBase.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKeyPath.replace(/'/g, "'\\''")}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
-        }
+        const dbJumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;
+        const dbProviderKey = await resolveProviderKeyPath(path.dirname(vm.keyPath));
+        const sshBase = buildSshArgs(vm.keyPath, dbJumpHost, dbProviderKey);
 
         const target = `deploy@${vm.ip}`;
 
