@@ -101,23 +101,25 @@ setupRouter.post('/provider/generate-token', async (req, res) => {
 
     const baseUrl = endpoint.replace(/\/+$/, '');
 
-    // Use https.Agent for self-signed cert support (fetch/undici doesn't respect NODE_TLS_REJECT_UNAUTHORIZED)
+    // Use https module for self-signed cert support (fetch/undici ignores NODE_TLS_REJECT_UNAUTHORIZED)
     const https = await import('https');
-    const agent = new https.Agent({ rejectUnauthorized: false });
     const http = await import('http');
+    const parsed = new URL(baseUrl);
+    const isHttps = parsed.protocol === 'https:';
 
-    // Helper: make request to Proxmox API with self-signed cert support
     const pveRequest = (path: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<{ status: number; data: any }> => {
       return new Promise((resolve, reject) => {
-        const url = new URL(`${baseUrl}/api2/json${path}`);
-        const isHttps = url.protocol === 'https:';
-        const mod = isHttps ? https : http;
-
-        const req = (mod as any).request(url, {
+        const reqOptions = {
+          hostname: parsed.hostname,
+          port: parsed.port || (isHttps ? 443 : 80),
+          path: `/api2/json${path}`,
           method: options.method || 'GET',
           headers: options.headers || {},
-          ...(isHttps ? { agent } : {}),
-        }, (res: any) => {
+          rejectUnauthorized: false,
+        };
+
+        const mod = isHttps ? https : http;
+        const req = mod.request(reqOptions, (res: any) => {
           let body = '';
           res.on('data', (chunk: any) => body += chunk);
           res.on('end', () => {
