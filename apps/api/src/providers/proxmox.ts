@@ -115,7 +115,8 @@ export class ProxmoxProvider implements InfraProvider {
 
   async getNextVmId(): Promise<number> {
     const data = await this.request<number>('/cluster/nextid');
-    return data;
+    // VM ID 100 is reserved by convention — skip to 101
+    return data <= 100 ? 101 : data;
   }
 
   async listStoragePools(node?: string): Promise<{ id: string; type: string; availableGB: number; totalGB: number; content: string[] }[]> {
