@@ -53,28 +53,34 @@ cloudflareRouter.post('/connect', async (req, res) => {
 
     const client = new CloudflareClient(apiToken);
     await client.verify();
-    const accounts = await client.listAccounts();
-    const zones = await client.listZones();
 
     const configService = getConfigService();
     await configService.setConfig('cloudflare.apiToken', apiToken, true);
 
-    const accountId = accounts[0]?.id;
-    const cfConfig: Record<string, any> = {
-      accountId,
-      accountName: accounts[0]?.name,
-    };
+    const cfConfig: Record<string, any> = {};
 
-    // Auto-select zone if only one
-    if (zones.length === 1) {
-      cfConfig.zoneId = zones[0].id;
-      cfConfig.zoneName = zones[0].name;
-    }
+    // All subsequent calls are best-effort — token may not have all permissions
+    let accounts: Array<{ id: string; name: string }> = [];
+    try {
+      accounts = await client.listAccounts();
+      if (accounts[0]) {
+        cfConfig.accountId = accounts[0].id;
+        cfConfig.accountName = accounts[0].name;
+      }
+    } catch { /* no Account permission */ }
+
+    try {
+      const zones = await client.listZones();
+      if (zones.length === 1) {
+        cfConfig.zoneId = zones[0].id;
+        cfConfig.zoneName = zones[0].name;
+      }
+    } catch { /* no Zone permission */ }
 
     // Auto-create Access service token
-    if (accountId) {
+    if (cfConfig.accountId) {
       try {
-        const accessToken = await client.createAccessServiceToken(accountId, 'homelab-orchestrator');
+        const accessToken = await client.createAccessServiceToken(cfConfig.accountId, 'homelab-orchestrator');
         await configService.setConfig('secrets.cfaccess', {
           cfAccessClientId: accessToken.client_id,
           cfAccessClientSecret: accessToken.client_secret,
@@ -82,7 +88,7 @@ cloudflareRouter.post('/connect', async (req, res) => {
         cfConfig.accessTokenId = accessToken.id;
         cfConfig.accessTokenName = accessToken.name;
         cfConfig.accessClientId = accessToken.client_id;
-      } catch { /* Access token creation is best-effort */ }
+      } catch { /* no Access permission */ }
     }
 
     await configService.setConfig('cloudflare.config', cfConfig);
@@ -91,12 +97,12 @@ cloudflareRouter.post('/connect', async (req, res) => {
       action: 'CONFIG_UPDATED',
       resource: 'cloudflare',
       resourceId: 'connection',
-      details: { accountName: accounts[0]?.name },
+      details: { accountName: cfConfig.accountName },
     });
 
     res.json({
       connected: true,
-      accountName: accounts[0]?.name,
+      accountName: cfConfig.accountName,
       accounts,
       accessTokenCreated: !!cfConfig.accessClientId,
     });
