@@ -471,14 +471,14 @@ export class DeployEngine {
                   await execFileAsync('ssh', [
                     ...sshArgs,
                     `deploy@${ipAddress}`,
-                    'cloudflared --version',
+                    '/usr/local/bin/cloudflared --version',
                   ], { timeout: 10000 });
 
                   // Install as systemd service using cloudflared's built-in command
                   await execFileAsync('ssh', [
                     ...sshArgs,
                     `deploy@${ipAddress}`,
-                    `sudo cloudflared service install ${tunnelToken}`,
+                    `sudo /usr/local/bin/cloudflared service install ${tunnelToken}`,
                   ], { timeout: 30000 });
 
                   // Ensure the service is running
