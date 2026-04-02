@@ -74,8 +74,6 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
       const server = servers[0];
       if (!server) throw new Error('No server configured');
 
-      const { vmId } = await api.get<{ vmId: number }>(`/providers/${orgId}/${server.providerId}/next-vmid`);
-
       const res = await api.post<{ service: any; job: any }>('/services', {
         orgId,
         serverId: server.id,
@@ -84,7 +82,6 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         config: {
           ip_address: ip.includes('/') ? ip : `${ip}${subnetMask}`,
           gateway: gateway || undefined,
-          vm_id: String(vmId),
           ...extraConfig,
         },
       });
