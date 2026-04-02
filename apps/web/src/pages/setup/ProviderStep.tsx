@@ -35,6 +35,8 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
     }).catch(() => {});
   }, []);
 
+  const [rootPassword, setRootPassword] = useState('');
+  const [generating, setGenerating] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<boolean | null>(null);
@@ -133,32 +135,66 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 </span>
               </label>
             </div>
-            <div>
-              <label htmlFor="tokenId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Token ID
-              </label>
-              <input
-                id="tokenId"
-                type="text"
-                value={(config.credentials.tokenId as string) || ''}
-                onChange={(e) => updateCredential('tokenId', e.target.value)}
-                placeholder="user@pam!token-name"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-              />
-            </div>
-            <div>
-              <label htmlFor="tokenSecret" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Token Secret
-              </label>
-              <input
-                id="tokenSecret"
-                type="password"
-                value={(config.credentials.tokenSecret as string) || ''}
-                onChange={(e) => updateCredential('tokenSecret', e.target.value)}
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-              />
-            </div>
+            {/* Token generation or manual entry */}
+            {config.credentials.tokenId ? (
+              <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400 flex items-center justify-between">
+                <span>API Token: <strong>{config.credentials.tokenId as string}</strong></span>
+                <button
+                  type="button"
+                  onClick={() => { updateCredential('tokenId', ''); updateCredential('tokenSecret', ''); }}
+                  className="text-xs text-gray-500 hover:text-gray-700"
+                >
+                  Change
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Root Password
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      value={rootPassword}
+                      onChange={(e) => setRootPassword(e.target.value)}
+                      placeholder="Proxmox root password"
+                      className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!config.credentials.endpoint || !rootPassword) return;
+                        setGenerating(true);
+                        setError(null);
+                        try {
+                          const res = await api.post<{ tokenId: string; tokenSecret: string; defaultNode: string }>('/setup/provider/generate-token', {
+                            endpoint: config.credentials.endpoint,
+                            password: rootPassword,
+                          });
+                          updateCredential('tokenId', res.tokenId);
+                          updateCredential('tokenSecret', res.tokenSecret);
+                          if (res.defaultNode) updateCredential('defaultNode', res.defaultNode);
+                          updateCredential('insecureTls', true);
+                          setRootPassword('');
+                        } catch (err: any) {
+                          setError(err.message || 'Failed to generate token');
+                        } finally {
+                          setGenerating(false);
+                        }
+                      }}
+                      disabled={generating || !config.credentials.endpoint || !rootPassword}
+                      className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 shrink-0"
+                    >
+                      {generating ? 'Generating...' : 'Generate Token'}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Creates a dedicated API token on Proxmox. The password is not stored.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Infrastructure settings (shown after first successful test, persists across re-tests) */}
             {showInfra && (

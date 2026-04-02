@@ -88,6 +88,105 @@ setupRouter.get('/prefill', async (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Generate Proxmox API token (authenticates with root, creates service user + token)
+// ---------------------------------------------------------------------------
+
+setupRouter.post('/provider/generate-token', async (req, res) => {
+  try {
+    const { endpoint, username, password } = z.object({
+      endpoint: z.string().url(),
+      username: z.string().min(1).default('root@pam'),
+      password: z.string().min(1),
+    }).parse(req.body);
+
+    const baseUrl = endpoint.replace(/\/+$/, '');
+    const prevTLS = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
+    try {
+      // 1. Authenticate with password to get ticket
+      const ticketRes = await fetch(`${baseUrl}/api2/json/access/ticket`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ username, password }),
+      });
+      if (!ticketRes.ok) {
+        const body = await ticketRes.text();
+        throw new Error(`Authentication failed: ${body}`);
+      }
+      const ticketData = await ticketRes.json() as { data: { ticket: string; CSRFPreventionToken: string } };
+      const { ticket, CSRFPreventionToken } = ticketData.data;
+
+      const authHeaders = {
+        Cookie: `PVEAuthCookie=${ticket}`,
+        CSRFPreventionToken,
+        'Content-Type': 'application/json',
+      };
+
+      // 2. Create orchestrator user (ignore if exists)
+      const pveUser = 'orchestrator@pve';
+      await fetch(`${baseUrl}/api2/json/access/users`, {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          userid: pveUser,
+          comment: 'Homelab Orchestrator service account',
+        }),
+      }); // ignore error if user exists
+
+      // 3. Set permissions
+      await fetch(`${baseUrl}/api2/json/access/acl`, {
+        method: 'PUT',
+        headers: { ...authHeaders, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          path: '/',
+          users: pveUser,
+          roles: 'PVEAdmin',
+        }),
+      });
+
+      // 4. Delete existing token (if any) then create new one
+      await fetch(`${baseUrl}/api2/json/access/users/${encodeURIComponent(pveUser)}/token/deploy`, {
+        method: 'DELETE',
+        headers: authHeaders,
+      }); // ignore error
+
+      const tokenRes = await fetch(`${baseUrl}/api2/json/access/users/${encodeURIComponent(pveUser)}/token/deploy`, {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ privsep: '0' }),
+      });
+      if (!tokenRes.ok) {
+        const body = await tokenRes.text();
+        throw new Error(`Token creation failed: ${body}`);
+      }
+      const tokenData = await tokenRes.json() as { data: { 'full-tokenid': string; value: string } };
+
+      // 5. Detect default node
+      let defaultNode = '';
+      try {
+        const nodesRes = await fetch(`${baseUrl}/api2/json/nodes`, {
+          headers: { Cookie: `PVEAuthCookie=${ticket}` },
+        });
+        const nodesData = await nodesRes.json() as { data: Array<{ node: string; status: string }> };
+        const online = nodesData.data?.filter(n => n.status === 'online');
+        if (online?.length === 1) defaultNode = online[0].node;
+      } catch { /* best effort */ }
+
+      res.json({
+        tokenId: tokenData.data['full-tokenid'],
+        tokenSecret: tokenData.data.value,
+        defaultNode,
+      });
+    } finally {
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevTLS;
+    }
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Failed to generate token' });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Step 1: Welcome
 // ---------------------------------------------------------------------------
 
