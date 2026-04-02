@@ -95,7 +95,7 @@ export default function Setup() {
           <p className="text-gray-600 dark:text-gray-400">Initial Setup</p>
         </div>
 
-        <div className="mb-8 overflow-x-auto pb-4">
+        <div className="mb-8">
           <Stepper
             steps={STEPS}
             currentStep={currentStep}

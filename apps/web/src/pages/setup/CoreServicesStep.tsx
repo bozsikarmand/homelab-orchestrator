@@ -267,7 +267,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         </button>
         <div className="flex gap-3">
           {!deploying && !allDone && (
-            <button onClick={handleSkip} className="px-4 py-2 text-gray-500 hover:text-gray-700 text-sm">
+            <button onClick={handleSkip} className="px-4 py-2 text-gray-500 hover:text-gray-700 dark:hover:text-white text-sm">
               Skip
             </button>
           )}
