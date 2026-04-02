@@ -353,12 +353,28 @@ setupRouter.post('/admin', async (req, res) => {
       }>('setup.provider');
 
       if (providerConfig) {
-        await tx.provider.create({
+        const provider = await tx.provider.create({
           data: {
             orgId: org.id,
             type: providerConfig.type as any,
             name: providerConfig.name,
             credentials: providerConfig.credentials as any,
+            status: 'CONNECTED',
+          },
+        });
+
+        // Auto-create server from provider (Proxmox host)
+        const creds = providerConfig.credentials as Record<string, any>;
+        const endpoint = creds.endpoint as string || '';
+        const hostname = endpoint.replace(/^https?:\/\//, '').replace(/:\d+\/?$/, '');
+
+        await tx.server.create({
+          data: {
+            orgId: org.id,
+            providerId: provider.id,
+            name: creds.defaultNode || providerConfig.name,
+            ipAddress: hostname,
+            sshUser: 'root',
             status: 'CONNECTED',
           },
         });
