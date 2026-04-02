@@ -7,6 +7,8 @@ import { createProvider, isProviderSupported } from '../providers/registry.js';
 import { authenticate } from '../middleware/auth.js';
 import { requirePlatformAdmin } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
+import { generateAccessToken, generateRefreshToken, getRefreshTokenExpiry } from '../utils/jwt.js';
+import { setAuthCookies } from '../utils/cookies.js';
 
 export const setupRouter: Router = Router();
 
@@ -316,7 +318,7 @@ setupRouter.post('/admin', async (req, res) => {
     const orgSlug = orgName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
     // Create user + org + membership in transaction
-    await prisma.$transaction(async (tx) => {
+    const { user, org } = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
           name,
@@ -361,7 +363,28 @@ setupRouter.post('/admin', async (req, res) => {
           },
         });
       }
+
+      return { user, org };
     });
+
+    // Auto-login: generate session tokens + set cookies
+    const accessToken = generateAccessToken({
+      userId: user.id,
+      email: user.email,
+      orgId: org.id,
+      orgRole: 'OWNER',
+    });
+    const refreshToken = generateRefreshToken();
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      },
+    });
+    setAuthCookies(res, accessToken, refreshToken);
 
     await configService.markStepComplete('admin');
     const status = await configService.getSetupStatus();
