@@ -33,13 +33,13 @@ cloudflareRouter.get('/status', async (_req, res) => {
     }
     res.json({
       connected: true,
-      email: cfConfig.email,
       accountId: cfConfig.accountId,
       accountName: cfConfig.accountName,
       zoneId: cfConfig.zoneId,
       zoneName: cfConfig.zoneName,
       tunnelId: cfConfig.tunnelId,
       tunnelName: cfConfig.tunnelName,
+      accessClientId: cfConfig.accessClientId,
     });
   } catch {
     res.json({ connected: false });
@@ -52,18 +52,24 @@ cloudflareRouter.post('/connect', async (req, res) => {
     const { apiToken } = z.object({ apiToken: z.string().min(1) }).parse(req.body);
 
     const client = new CloudflareClient(apiToken);
-    const user = await client.verify();
+    await client.verify();
     const accounts = await client.listAccounts();
+    const zones = await client.listZones();
 
     const configService = getConfigService();
     await configService.setConfig('cloudflare.apiToken', apiToken, true);
 
     const accountId = accounts[0]?.id;
     const cfConfig: Record<string, any> = {
-      email: user.email,
       accountId,
       accountName: accounts[0]?.name,
     };
+
+    // Auto-select zone if only one
+    if (zones.length === 1) {
+      cfConfig.zoneId = zones[0].id;
+      cfConfig.zoneName = zones[0].name;
+    }
 
     // Auto-create Access service token
     if (accountId) {
@@ -85,12 +91,12 @@ cloudflareRouter.post('/connect', async (req, res) => {
       action: 'CONFIG_UPDATED',
       resource: 'cloudflare',
       resourceId: 'connection',
-      details: { email: user.email },
+      details: { accountName: accounts[0]?.name },
     });
 
     res.json({
       connected: true,
-      email: user.email,
+      accountName: accounts[0]?.name,
       accounts,
       accessTokenCreated: !!cfConfig.accessClientId,
     });

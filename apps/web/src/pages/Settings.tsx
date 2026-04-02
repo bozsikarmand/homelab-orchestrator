@@ -634,8 +634,7 @@ function CloudflareSection() {
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-green-500" />
               <span className="text-sm text-gray-700 dark:text-gray-300">
-                Connected as <strong>{status.email}</strong>
-                {status.accountName && <span className="text-gray-500"> ({status.accountName})</span>}
+                Connected{status.accountName && <> to <strong>{status.accountName}</strong></>}
               </span>
             </div>
             <button

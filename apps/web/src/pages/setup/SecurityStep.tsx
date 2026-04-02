@@ -16,7 +16,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
   const [cfApiToken, setCfApiToken] = useState('');
   const [cfConnected, setCfConnected] = useState(false);
   const [cfConnecting, setCfConnecting] = useState(false);
-  const [cfEmail, setCfEmail] = useState('');
+  const [cfAccountName, setCfAccountName] = useState('');
   const [globalSshKey, setGlobalSshKey] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -24,9 +24,9 @@ export function SecurityStep({ onNext, onBack }: Props) {
     if (!cfApiToken.trim()) return;
     setCfConnecting(true);
     try {
-      const res = await api.post<{ connected: boolean; email: string }>('/cloudflare/connect', { apiToken: cfApiToken });
+      const res = await api.post<{ connected: boolean; accountName: string }>('/cloudflare/connect', { apiToken: cfApiToken });
       setCfConnected(true);
-      setCfEmail(res.email);
+      setCfAccountName(res.accountName || '');
       setCfApiToken('');
       toast.success('Connected to Cloudflare');
     } catch (err: any) {
@@ -76,7 +76,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
         {cfConnected ? (
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle className="w-4 h-4" />
-            Connected as <strong>{cfEmail}</strong>
+            Connected{cfAccountName && <> to <strong>{cfAccountName}</strong></>}
           </div>
         ) : (
           <div className="flex gap-2">
