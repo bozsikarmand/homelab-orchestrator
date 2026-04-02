@@ -122,6 +122,18 @@ setupRouter.post('/cloudflare/connect', async (req, res) => {
       }
     } catch { /* no Zone permission */ }
 
+    // Auto-select tunnel if only one exists
+    if (cfConfig.accountId) {
+      try {
+        const tunnels = await client.listTunnels(cfConfig.accountId);
+        const active = tunnels.filter((t: any) => !t.name.includes('deleted'));
+        if (active.length === 1) {
+          cfConfig.tunnelId = active[0].id;
+          cfConfig.tunnelName = active[0].name;
+        }
+      } catch { /* no Tunnel permission */ }
+    }
+
     if (cfConfig.accountId) {
       try {
         const accessToken = await client.createAccessServiceToken(cfConfig.accountId, 'homelab-orchestrator');
