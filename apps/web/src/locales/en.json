@@ -170,7 +170,11 @@
     "duration": "Duration",
     "cancelled": "Job cancelled",
     "target": "Target",
-    "close": "Close"
+    "close": "Close",
+    "completedSuccessfully": "Job completed successfully",
+    "failedWithError": "Job failed: {{error}}",
+    "unknownError": "Unknown error",
+    "waitingForLogs": "Waiting for logs..."
   },
   "audit": {
     "title": "Audit Log",

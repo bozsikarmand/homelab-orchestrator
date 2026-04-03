@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useJobLogs } from '../hooks/useJobLogs';
 import clsx from 'clsx';
 
@@ -10,6 +11,7 @@ const levelColors: Record<string, string> = {
 };
 
 export function JobLogs({ jobId }: { jobId: string | null }) {
+  const { t } = useTranslation();
   const { logs, status, progress, isComplete, error } = useJobLogs(jobId);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -40,7 +42,7 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
         className="bg-gray-900 rounded-lg p-4 font-mono text-sm max-h-96 overflow-y-auto"
       >
         {logs.length === 0 && !isComplete && (
-          <p className="text-gray-500">Waiting for logs...</p>
+          <p className="text-gray-500">{t('jobs.waitingForLogs')}</p>
         )}
         {logs.map((log) => (
           <div key={log.id} className="flex gap-2">
@@ -61,7 +63,7 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
           'text-sm font-medium',
           status === 'COMPLETED' ? 'text-green-600' : 'text-red-600',
         )}>
-          {status === 'COMPLETED' ? 'Job completed successfully' : `Job failed: ${error || 'Unknown error'}`}
+          {status === 'COMPLETED' ? t('jobs.completedSuccessfully') : t('jobs.failedWithError', { error: error || t('jobs.unknownError') })}
         </div>
       )}
     </div>
