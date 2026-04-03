@@ -61,7 +61,7 @@ export default function Jobs() {
                 <tr key={job.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                   <td className="whitespace-nowrap px-6 py-4">
                     <span className="text-sm font-medium text-gray-900 dark:text-white">
-                      {job.type.replace(/_/g, ' ')}
+                      {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">

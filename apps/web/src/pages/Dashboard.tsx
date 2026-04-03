@@ -178,7 +178,7 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-sm font-medium text-gray-900 dark:text-white">
-                        {job.type.replace(/_/g, ' ')}
+                        {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
                       </span>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
                         {job.service?.name || job.server?.name || '-'}
