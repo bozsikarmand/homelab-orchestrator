@@ -78,7 +78,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
       }
     } catch (err) {
       setTestResult(false);
-      setError(err instanceof Error ? err.message : 'Connection test failed');
+      setError(err instanceof Error ? err.message : t('setup.connectionFailed'));
     }
 
     setTesting(false);
@@ -97,7 +97,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
       await saveProvider(config);
       onNext();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save provider');
+      setError(err instanceof Error ? err.message : t('setup.provider.failedToSave'));
     }
 
     setSaving(false);
@@ -135,7 +135,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             </div>
             <div>
               <label htmlFor="tokenId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Token ID
+                {t('settings.tokenId')}
               </label>
               <input
                 id="tokenId"
@@ -148,7 +148,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             </div>
             <div>
               <label htmlFor="tokenSecret" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Token Secret
+                {t('settings.tokenSecret')}
               </label>
               <input
                 id="tokenSecret"
@@ -160,8 +160,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               />
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Create an API token in Proxmox: Datacenter → Permissions → API Tokens → Add.
-              Use a dedicated user (e.g. orchestrator@pve) with PVEAdmin role.
+              {t('setup.provider.proxmoxApiHelp')}
             </p>
 
             {/* Infrastructure settings (shown after first successful test, persists across re-tests) */}
@@ -169,13 +168,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               <>
                 <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-2">
                   <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-                    Infrastructure Settings
+                    {t('settings.infraSettings')}
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="defaultNode" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Proxmox Node
+                      {t('settings.proxmoxNode')}
                     </label>
                     <input
                       id="defaultNode"
@@ -188,7 +187,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   </div>
                   <div>
                     <label htmlFor="sshJumpHost" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      SSH Jump Host
+                      {t('settings.sshJumpHost')}
                     </label>
                     <input
                       id="sshJumpHost"
@@ -201,7 +200,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   </div>
                 </div>
                 <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
-                  SSH keys are automatically managed — the orchestrator uses its own deploy key mounted at startup.
+                  {t('setup.provider.sshKeysManaged')}
                 </p>
               </>
             )}

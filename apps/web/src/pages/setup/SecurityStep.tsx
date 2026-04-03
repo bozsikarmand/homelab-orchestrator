@@ -10,7 +10,7 @@ interface Props {
 }
 
 export function SecurityStep({ onNext, onBack }: Props) {
-  useTranslation();
+  const { t } = useTranslation();
   const toast = useToast();
 
   const [cfApiToken, setCfApiToken] = useState('');
@@ -28,9 +28,9 @@ export function SecurityStep({ onNext, onBack }: Props) {
       setCfConnected(true);
       setCfAccountName(res.accountName || '');
       setCfApiToken('');
-      toast.success('Connected to Cloudflare');
+      toast.success(t('setup.security.cfConnected'));
     } catch (err: any) {
-      toast.error(err.message || 'Invalid token');
+      toast.error(err.message || t('settings.cloudflare.failedToConnect'));
     } finally {
       setCfConnecting(false);
     }
@@ -44,7 +44,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
       await api.post('/setup/security', {
         globalSshKey: globalSshKey || undefined,
       });
-      toast.success('Security settings saved');
+      toast.success(t('setup.security.securitySaved'));
       onNext();
     } catch (err: any) {
       toast.error(err.message);
@@ -57,9 +57,9 @@ export function SecurityStep({ onNext, onBack }: Props) {
     <div className="space-y-6">
       <div className="text-center">
         <Shield className="mx-auto h-12 w-12 text-brand-600 dark:text-brand-400" />
-        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">Security Settings</h2>
+        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">{t('setup.security.title')}</h2>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-          Optional security configurations. You can skip this and configure later in Settings.
+          {t('setup.security.description')}
         </p>
       </div>
 
@@ -67,16 +67,15 @@ export function SecurityStep({ onNext, onBack }: Props) {
       <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
         <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
           <Cloud className="w-4 h-4" />
-          Cloudflare Integration
+          {t('setup.security.cfIntegration')}
         </h3>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          Connect to Cloudflare to manage tunnels, DNS records, and Access policies.
-          You can configure this later in Settings.
+          {t('setup.security.cfDescription')}
         </p>
         {cfConnected ? (
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle className="w-4 h-4" />
-            Connected{cfAccountName && <> to <strong>{cfAccountName}</strong></>}
+            {t('settings.cloudflare.connectedTo')}{cfAccountName && <> to <strong>{cfAccountName}</strong></>}
           </div>
         ) : (
           <div className="flex gap-2">
@@ -85,14 +84,14 @@ export function SecurityStep({ onNext, onBack }: Props) {
               value={cfApiToken}
               onChange={(e) => setCfApiToken(e.target.value)}
               className={inputClass + ' flex-1'}
-              placeholder="CF API token"
+              placeholder={t('settings.cloudflare.apiTokenPlaceholder')}
             />
             <button
               onClick={handleCfConnect}
               disabled={cfConnecting || !cfApiToken.trim()}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 shrink-0"
             >
-              {cfConnecting ? 'Connecting...' : 'Connect'}
+              {cfConnecting ? t('setup.security.cfConnecting') : t('setup.security.cfConnect')}
             </button>
           </div>
         )}
@@ -103,28 +102,24 @@ export function SecurityStep({ onNext, onBack }: Props) {
       <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
         <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
           <Key className="w-4 h-4" />
-          Global SSH Public Key
+          {t('setup.security.globalSshKey')}
         </h3>
 
         <div className="flex items-start gap-2 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 px-3 py-2">
           <AlertTriangle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 mt-0.5 shrink-0" />
-          <p className="text-xs text-yellow-700 dark:text-yellow-300">
-            Adding a global SSH key grants permanent access to <strong>all deployed VMs</strong>.
-            This is convenient for debugging but reduces security — if the key is compromised,
-            all VMs are exposed. Without this, VMs are only accessible via ephemeral keys during deployment.
-          </p>
+          <p className="text-xs text-yellow-700 dark:text-yellow-300" dangerouslySetInnerHTML={{ __html: t('setup.security.sshWarning') }} />
         </div>
 
         <div className="flex items-start gap-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2">
           <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
           <p className="text-xs text-blue-700 dark:text-blue-300">
-            You can also add an SSH key per-service during deployment — that's the recommended approach for production.
+            {t('setup.security.sshRecommendation')}
           </p>
         </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            SSH Public Key (optional)
+            {t('setup.security.sshLabel')}
           </label>
           <textarea
             value={globalSshKey}
@@ -142,21 +137,21 @@ export function SecurityStep({ onNext, onBack }: Props) {
           onClick={onBack}
           className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
         >
-          Back
+          {t('common.back')}
         </button>
         <div className="flex gap-3">
           <button
             onClick={onNext}
             className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
           >
-            Skip
+            {t('setup.skip')}
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
             className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {saving ? 'Saving...' : 'Save & Continue'}
+            {saving ? t('common.saving') : t('setup.security.saveAndContinue')}
           </button>
         </div>
       </div>

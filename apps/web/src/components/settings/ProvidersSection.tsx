@@ -141,7 +141,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                   <div className="text-sm font-medium text-gray-900 dark:text-white">{p.name}</div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">
                     {PROVIDER_LABELS[p.type] || p.type}
-                    {p._count?.servers > 0 && ` — ${p._count.servers} server(s)`}
+                    {p._count?.servers > 0 && ` — ${t('settings.serverCount', { count: p._count.servers })}`}
                   </div>
                 </div>
               </div>
@@ -287,7 +287,7 @@ function CredentialFields({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Token ID
+                {t('settings.tokenId')}
               </label>
               <input
                 type="text"
@@ -300,7 +300,7 @@ function CredentialFields({
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Token Secret
+                {t('settings.tokenSecret')}
               </label>
               <input
                 type="password"
@@ -318,7 +318,7 @@ function CredentialFields({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Proxmox Node
+                  {t('settings.proxmoxNode')}
                 </label>
                 <input
                   type="text"
@@ -331,7 +331,7 @@ function CredentialFields({
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  SSH Jump Host
+                  {t('settings.sshJumpHost')}
                 </label>
                 <input
                   type="text"

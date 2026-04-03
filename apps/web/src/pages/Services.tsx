@@ -44,7 +44,7 @@ export default function Services() {
   const destroyMutation = useMutation({
     mutationFn: (serviceId: string) => api.del(`/services/${serviceId}`),
     onSuccess: () => {
-      toast.success('Destroy started');
+      toast.success(t('services.destroyStarted'));
       setConfirmId(null);
       queryClient.invalidateQueries({ queryKey: ['services', orgId] });
     },
@@ -139,7 +139,7 @@ export default function Services() {
                         className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700 transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        Admin
+                        {t('services.admin')}
                       </a>
                     )}
                     {service.status !== 'DESTROYING' && (
