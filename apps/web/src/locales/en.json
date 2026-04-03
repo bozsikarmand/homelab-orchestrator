@@ -662,6 +662,36 @@
     "USER_UPDATED": "User Updated",
     "USER_DELETED": "User Deleted"
   },
+  "catalog": {
+    "openbao": {
+      "name": "OpenBao Secrets Manager",
+      "description": "Self-hosted secrets management solution - a community-driven HashiCorp Vault fork."
+    },
+    "traefik": {
+      "name": "Traefik Reverse Proxy",
+      "description": "Cloud-native reverse proxy and load balancer. Automatic SSL with Let's Encrypt."
+    },
+    "keycloak": {
+      "name": "Keycloak Identity Provider",
+      "description": "Open source identity and access management. SSO, social login, user federation."
+    },
+    "prometheus": {
+      "name": "Prometheus + Grafana Monitoring Stack",
+      "description": "Full monitoring stack — Prometheus metrics, Grafana dashboards, Alertmanager alerts."
+    },
+    "game-server": {
+      "name": "Game Server",
+      "description": "Deploy game servers with rootless Podman — secure, no root containers."
+    },
+    "apex": {
+      "name": "Oracle APEX Stack",
+      "description": "Full Oracle APEX environment with dedicated Database and Web VMs."
+    },
+    "apex-provisioner": {
+      "name": "APEX Provisioner Platform",
+      "description": "Self-service platform for deploying Oracle APEX environments."
+    }
+  },
   "status": {
     "PENDING": "Pending",
     "CONNECTING": "Connecting",
