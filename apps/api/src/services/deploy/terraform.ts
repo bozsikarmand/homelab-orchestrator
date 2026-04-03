@@ -244,5 +244,11 @@ export function buildTfVars(
     }
   }
 
+  // Inject orchestrator API URL for services that need it (e.g. Traefik HTTP provider)
+  const orchestratorUrl = (process.env.ORCHESTRATOR_API_URL || '').replace(/\/api\/?$/, '');
+  if (orchestratorUrl && !vars['orchestrator_api_url']) {
+    vars['orchestrator_api_url'] = `${orchestratorUrl}/api`;
+  }
+
   return vars;
 }
