@@ -25,7 +25,7 @@ const STEPS = [
 
 export default function Setup() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { status, isLoading, currentStep, setCurrentStep, completeWelcome } = useSetup();
 
   const handleWelcomeNext = async () => {
@@ -66,7 +66,9 @@ export default function Setup() {
     return null;
   }
 
-  // Render all steps but only show the active one (preserves state on back/forward)
+  // Render steps up to current (lazy mount) — preserves state for visited steps
+  // but doesn't mount future steps (avoids auth issues with CoreServicesStep)
+  const currentIndex = STEPS.findIndex((s) => s.id === currentStep);
   const steps = [
     { id: 'welcome', el: <WelcomeStep onNext={handleWelcomeNext} /> },
     { id: 'provider', el: <ProviderStep onNext={handleNext} onBack={handleBack} /> },
@@ -78,9 +80,27 @@ export default function Setup() {
     { id: 'complete', el: <CompleteStep onComplete={handleComplete} /> },
   ];
 
+  const changeLanguage = (lng: string) => {
+    i18n.changeLanguage(lng);
+    localStorage.setItem('language', lng);
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto">
+        <div className="flex justify-end mb-2">
+          <div className="flex gap-1 text-xs">
+            {['en', 'hu'].map((lng) => (
+              <button
+                key={lng}
+                onClick={() => changeLanguage(lng)}
+                className={`px-2 py-1 rounded ${i18n.language === lng ? 'bg-brand-600 text-white' : 'text-gray-500 hover:text-gray-700 dark:hover:text-white'}`}
+              >
+                {lng === 'en' ? 'EN' : 'HU'}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Homelab Orchestrator</h1>
           <p className="text-gray-600 dark:text-gray-400">{t('setup.initialSetup')}</p>
@@ -95,11 +115,15 @@ export default function Setup() {
         </div>
 
         <div className="bg-white dark:bg-gray-800 shadow-lg rounded-xl p-8">
-          {steps.map(({ id, el }) => (
-            <div key={id} className={id === currentStep ? '' : 'hidden'}>
-              {el}
-            </div>
-          ))}
+          {steps.map(({ id, el }, index) => {
+            // Only mount steps up to current (lazy) — preserves state for visited, avoids premature mount
+            if (index > currentIndex) return null;
+            return (
+              <div key={id} className={id === currentStep ? '' : 'hidden'}>
+                {el}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
