@@ -235,6 +235,16 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
             />
           </div>
         )}
+        {openBaoStatus.jobId && (
+          <details className="ml-10 -mt-1 mb-2 text-xs" open={openBaoStatus.deploying}>
+            <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-300">
+              {t('jobs.viewLogs')}
+            </summary>
+            <div className="mt-1">
+              <JobLogs jobId={openBaoStatus.jobId} />
+            </div>
+          </details>
+        )}
 
         <label className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
           <input
@@ -265,15 +275,17 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
             />
           </div>
         )}
+        {traefikStatus.jobId && (
+          <details className="ml-10 -mt-1 mb-2 text-xs" open={traefikStatus.deploying}>
+            <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-300">
+              {t('jobs.viewLogs')}
+            </summary>
+            <div className="mt-1">
+              <JobLogs jobId={traefikStatus.jobId} />
+            </div>
+          </details>
+        )}
       </div>
-
-      {/* Live deploy logs */}
-      {(openBaoStatus.jobId || traefikStatus.jobId) && deploying && (
-        <div className="space-y-2">
-          {openBaoStatus.jobId && <JobLogs jobId={openBaoStatus.jobId} />}
-          {traefikStatus.jobId && openBaoStatus.completed && <JobLogs jobId={traefikStatus.jobId} />}
-        </div>
-      )}
 
       {hasError && (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 text-sm text-red-700 dark:text-red-400">
