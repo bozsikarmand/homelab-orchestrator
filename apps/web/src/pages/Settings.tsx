@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../lib/theme';
 import { useAuth } from '../lib/auth';
+import { LANGUAGES } from '../lib/i18n';
 import { Sun, Moon, Monitor, Globe } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
@@ -26,10 +27,6 @@ export default function Settings() {
     { value: 'system' as const, icon: Monitor, label: t('settings.themeSystem') },
   ];
 
-  const languages = [
-    { code: 'en', label: 'English' },
-    { code: 'hu', label: 'Magyar' },
-  ];
 
   return (
     <div>
@@ -103,21 +100,16 @@ export default function Settings() {
             <Globe className="w-5 h-5" />
             {t('settings.language')}
           </h2>
-          <div className="flex gap-3">
-            {languages.map(({ code, label }) => (
-              <button
-                key={code}
-                onClick={() => changeLanguage(code)}
-                className={clsx(
-                  'px-4 py-2 rounded-lg border text-sm font-medium transition-colors',
-                  i18n.language === code
-                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
-                    : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800',
-                )}
-              >
-                {label}
-              </button>
-            ))}
+          <div>
+            <select
+              value={i18n.language}
+              onChange={(e) => changeLanguage(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            >
+              {LANGUAGES.map(({ code, label }) => (
+                <option key={code} value={code}>{label}</option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
