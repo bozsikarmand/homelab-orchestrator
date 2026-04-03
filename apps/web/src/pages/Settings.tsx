@@ -39,15 +39,15 @@ export default function Settings() {
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('settings.general')}</h2>
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <dt className="text-gray-500 dark:text-gray-400">Organization</dt>
+                <dt className="text-gray-500 dark:text-gray-400">{t('common.organization')}</dt>
                 <dd className="text-gray-900 dark:text-white font-medium">{currentOrg.name}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-gray-500 dark:text-gray-400">Slug</dt>
+                <dt className="text-gray-500 dark:text-gray-400">{t('common.slug')}</dt>
                 <dd className="text-gray-900 dark:text-white font-mono">{currentOrg.slug}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-gray-500 dark:text-gray-400">Plan</dt>
+                <dt className="text-gray-500 dark:text-gray-400">{t('common.plan')}</dt>
                 <dd className="text-gray-900 dark:text-white">{currentOrg.plan}</dd>
               </div>
             </dl>

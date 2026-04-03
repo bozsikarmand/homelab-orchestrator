@@ -158,6 +158,7 @@ export default function Layout() {
 }
 
 function AlertBell() {
+  const { t } = useTranslation();
   const { data } = useQuery({
     queryKey: ['firing-alerts-count'],
     queryFn: () => api.get<{ alerts: any[] }>('/monitoring/alerts?status=FIRING'),
@@ -170,7 +171,7 @@ function AlertBell() {
     <Link
       to="/monitoring"
       className="relative p-1.5 text-gray-400 hover:text-yellow-500 transition-colors"
-      title={count > 0 ? `${count} active alert(s)` : 'No alerts'}
+      title={count > 0 ? t('monitoring.activeAlertsCount', { count }) : t('monitoring.noAlerts')}
     >
       <Bell className="w-4 h-4" />
       {count > 0 && (

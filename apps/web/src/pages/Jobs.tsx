@@ -84,7 +84,7 @@ export default function Jobs() {
                     )}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
-                    {formatDistanceToNow(new Date(job.createdAt))}
+                    {formatDistanceToNow(new Date(job.createdAt), t)}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4">
                     <div className="flex items-center gap-2">

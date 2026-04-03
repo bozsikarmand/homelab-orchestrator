@@ -57,7 +57,7 @@ export default function Audit() {
                     {log.resource}{log.resourceId ? ` (${log.resourceId.slice(0, 8)}...)` : ''}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
-                    {formatDistanceToNow(new Date(log.createdAt))}
+                    {formatDistanceToNow(new Date(log.createdAt), t)}
                   </td>
                 </tr>
               ))}

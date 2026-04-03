@@ -262,7 +262,7 @@ function LicenseSection({ licenseData }: { licenseData: any }) {
                   'font-medium',
                   licenseData.daysRemaining > 30 ? 'text-green-600' : licenseData.daysRemaining > 7 ? 'text-yellow-600' : 'text-red-600',
                 )}>
-                  {licenseData.daysRemaining} days
+                  {licenseData.daysRemaining} {t('common.days')}
                 </dd>
               </div>
             )}

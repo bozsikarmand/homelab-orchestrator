@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth';
 
 export default function SsoCallback() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const { loginWithTokens } = useAuth();
   const [error, setError] = useState('');
@@ -13,13 +15,13 @@ export default function SsoCallback() {
     const refreshToken = searchParams.get('refreshToken');
 
     if (!accessToken || !refreshToken) {
-      setError('Missing authentication tokens');
+      setError(t('auth.missingTokens'));
       return;
     }
 
     loginWithTokens(accessToken, refreshToken)
       .then(() => navigate('/'))
-      .catch((err) => setError(err instanceof Error ? err.message : 'SSO login failed'));
+      .catch((err) => setError(err instanceof Error ? err.message : t('auth.ssoLoginFailed')));
   }, [searchParams, loginWithTokens, navigate]);
 
   if (error) {
@@ -31,7 +33,7 @@ export default function SsoCallback() {
             onClick={() => navigate('/login')}
             className="text-sm text-brand-600 hover:text-brand-500"
           >
-            Back to login
+            {t('common.backToLogin')}
           </button>
         </div>
       </div>
@@ -42,7 +44,7 @@ export default function SsoCallback() {
     <div className="flex min-h-screen items-center justify-center bg-gray-950">
       <div className="flex flex-col items-center gap-3">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-        <span className="text-sm text-gray-400">Completing SSO login...</span>
+        <span className="text-sm text-gray-400">{t('common.completingSsoLogin')}</span>
       </div>
     </div>
   );

@@ -37,7 +37,22 @@
     "destroy": "Destroy",
     "dismiss": "Dismiss",
     "stepOf": "Step {{current}} of {{total}}",
-    "eg": "e.g. {{example}}"
+    "eg": "e.g. {{example}}",
+    "viewAll": "View all",
+    "organization": "Organization",
+    "slug": "Slug",
+    "plan": "Plan",
+    "days": "days",
+    "clear": "Clear",
+    "backToLogin": "Back to Login",
+    "completingAuth": "Completing authentication...",
+    "completingSsoLogin": "Completing SSO login...",
+    "timeAgo": {
+      "justNow": "just now",
+      "minutesAgo": "{{count}}m ago",
+      "hoursAgo": "{{count}}h ago",
+      "daysAgo": "{{count}}d ago"
+    }
   },
   "auth": {
     "login": "Sign In",
@@ -53,7 +68,17 @@
     "mfaRequired": "Two-Factor Authentication",
     "mfaPrompt": "Enter the 6-digit code from your authenticator app.",
     "mfaCode": "Authentication Code",
-    "verify": "Verify"
+    "verify": "Verify",
+    "mfaVerifyFailed": "MFA verification failed",
+    "signInKeycloak": "Sign in with Keycloak",
+    "bootstrapMode": "Bootstrap mode",
+    "bootstrapLocalCreds": "Use local credentials (bootstrap only)",
+    "signingIn": "Signing in...",
+    "signInBootstrap": "Sign in (bootstrap)",
+    "authFailed": "Authentication Failed",
+    "authFailedGeneric": "Authentication failed",
+    "missingTokens": "Missing authentication tokens",
+    "ssoLoginFailed": "SSO login failed"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -64,7 +89,8 @@
     "recentJobs": "Recent Jobs",
     "quickActions": "Quick Actions",
     "addServer": "Add Server",
-    "deployService": "Deploy Service"
+    "deployService": "Deploy Service",
+    "avgCpu": "Avg CPU"
   },
   "servers": {
     "title": "Servers",
@@ -115,7 +141,10 @@
     "sshPublicKeys": "SSH Public Keys",
     "autoGenPasswords": "{{count}} password(s) will be auto-generated",
     "advanced": "Advanced ({{count}})",
-    "advancedInfra": "Advanced"
+    "advancedInfra": "Advanced",
+    "cores": "cores",
+    "sshPlaceholder": "ssh-ed25519 AAAA... (optional, for SSH access to the VM)",
+    "sshPlaceholderVm": "ssh-ed25519 AAAA... (optional, for SSH access to {{prefix}} VM)"
   },
   "services": {
     "title": "Services",
@@ -377,7 +406,8 @@
     "licensePlaceholder": "Paste your license key...",
     "licenseActivated": "License activated successfully",
     "licenseInvalid": "Invalid license key",
-    "activate": "Activate"
+    "activate": "Activate",
+    "noLicenseKey": "No license key configured"
   },
   "setup": {
     "steps": {
@@ -564,7 +594,23 @@
     "lastCheck": "Last Check",
     "noHealthData": "No health data yet — checks run every 60 seconds",
     "alertRules": "Alert Rules",
-    "cooldown": "cooldown"
+    "cooldown": "cooldown",
+    "activeAlertsCount": "{{count}} active alert(s)",
+    "noAlerts": "No alerts"
+  },
+  "terminal": {
+    "connected": "Connected",
+    "connecting": "Connecting...",
+    "disconnected": "Disconnected",
+    "error": "Error: {{message}}",
+    "connectionFailed": "WebSocket connection failed",
+    "connectionClosed": "Connection closed"
+  },
+  "backupTypes": {
+    "POSTGRES_DUMP": "PostgreSQL",
+    "TF_STATE": "Terraform State",
+    "OPENBAO_SNAPSHOT": "OpenBao",
+    "VM_SNAPSHOT": "VM Snapshot"
   },
   "status": {
     "PENDING": "Pending",

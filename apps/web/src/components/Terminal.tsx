@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -11,6 +12,7 @@ interface TerminalProps {
 }
 
 export function Terminal({ serviceId, command, onClose }: TerminalProps) {
+  const { t } = useTranslation();
   const termRef = useRef<HTMLDivElement>(null);
   const xtermRef = useRef<XTerm | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -97,14 +99,14 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
 
     ws.onerror = () => {
       setStatus('error');
-      setErrorMsg('WebSocket connection failed');
+      setErrorMsg(t('terminal.connectionFailed'));
       xterm.writeln('\r\n\x1b[31m● WebSocket error\x1b[0m');
     };
 
     ws.onclose = () => {
       if (status === 'connecting') {
         setStatus('error');
-        setErrorMsg('Connection closed');
+        setErrorMsg(t('terminal.connectionClosed'));
       }
       xterm.writeln('\r\n\x1b[33m● Disconnected. Press any key to close.\x1b[0m');
     };
@@ -160,10 +162,10 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
             'bg-gray-500'
           }`} />
           <span className="text-sm text-gray-300">
-            {status === 'connected' ? 'Connected' :
-             status === 'connecting' ? 'Connecting...' :
-             status === 'error' ? `Error: ${errorMsg}` :
-             'Disconnected'}
+            {status === 'connected' ? t('terminal.connected') :
+             status === 'connecting' ? t('terminal.connecting') :
+             status === 'error' ? t('terminal.error', { message: errorMsg }) :
+             t('terminal.disconnected')}
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -171,14 +173,14 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
             onClick={() => xtermRef.current?.clear()}
             className="text-gray-400 hover:text-white text-sm"
           >
-            Clear
+            {t('common.clear')}
           </button>
           {onClose && (
             <button
               onClick={onClose}
               className="text-gray-400 hover:text-white text-sm"
             >
-              Close
+              {t('jobs.close')}
             </button>
           )}
         </div>

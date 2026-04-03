@@ -114,7 +114,7 @@ export default function Dashboard() {
                   : 0}%
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
-                Avg CPU
+                {t('dashboard.avgCpu')}
               </div>
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.servers')}</h2>
             <Link to="/servers" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
-              View all <ArrowRight className="w-3 h-3" />
+              {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
           {servers.length === 0 ? (
@@ -161,7 +161,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.recentJobs')}</h2>
             <Link to="/jobs" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
-              View all <ArrowRight className="w-3 h-3" />
+              {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
           {jobs.length === 0 ? (
@@ -186,7 +186,7 @@ export default function Dashboard() {
                     </div>
                     <div className="flex items-center gap-3">
                       <StatusBadge status={job.status} />
-                      <span className="text-xs text-gray-400">{formatDistanceToNow(new Date(job.createdAt))}</span>
+                      <span className="text-xs text-gray-400">{formatDistanceToNow(new Date(job.createdAt), t)}</span>
                     </div>
                   </div>
                 </div>

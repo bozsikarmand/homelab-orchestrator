@@ -253,7 +253,7 @@ export default function Marketplace() {
 
               {service.resources && (
                 <div className="flex gap-3 text-xs text-gray-500 dark:text-gray-400 mb-4">
-                  <span className="flex items-center gap-1"><Cpu className="w-3 h-3" />{service.resources.minCores} cores</span>
+                  <span className="flex items-center gap-1"><Cpu className="w-3 h-3" />{service.resources.minCores} {t('marketplace.cores')}</span>
                   <span className="flex items-center gap-1"><MemoryStick className="w-3 h-3" />{Math.round((service.resources.minMemoryMB || 0) / 1024)}G</span>
                   <span className="flex items-center gap-1"><HardDrive className="w-3 h-3" />{service.resources.minDiskGB}G</span>
                 </div>
@@ -372,7 +372,7 @@ export default function Marketplace() {
                             type="text"
                             value={deployForm.config.gateway ?? ''}
                             onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, gateway: e.target.value } }))}
-                            placeholder={orgSettings?.defaultGateway || 'e.g. 10.0.0.1'}
+                            placeholder={orgSettings?.defaultGateway || t('common.eg', { example: '10.0.0.1' })}
                             className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white"
                           />
                         </div>
@@ -407,7 +407,7 @@ export default function Marketplace() {
                             <textarea
                               value={deployForm.config[`${prefix}_ssh_public_key`] ?? ''}
                               onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, [`${prefix}_ssh_public_key`]: e.target.value } }))}
-                              placeholder={`ssh-ed25519 AAAA... (optional, for SSH access to ${prefix} VM)`}
+                              placeholder={t('marketplace.sshPlaceholderVm', { prefix: prefix.toUpperCase() })}
                               rows={2}
                               className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-mono text-gray-900 dark:text-white"
                             />
@@ -417,7 +417,7 @@ export default function Marketplace() {
                         <textarea
                           value={deployForm.config.ssh_public_key ?? ''}
                           onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ssh_public_key: e.target.value } }))}
-                          placeholder="ssh-ed25519 AAAA... (optional, for SSH access to the VM)"
+                          placeholder={t('marketplace.sshPlaceholder')}
                           rows={2}
                           className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-mono text-gray-900 dark:text-white"
                         />

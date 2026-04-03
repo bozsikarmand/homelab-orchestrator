@@ -26,13 +26,13 @@ const SEVERITY_BADGE = {
   INFO: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',
 };
 
-function formatAge(dateStr: string | null): string {
+function formatAge(dateStr: string | null, t: any): string {
   if (!dateStr) return '-';
   const ms = Date.now() - new Date(dateStr).getTime();
-  if (ms < 60000) return 'just now';
-  if (ms < 3600000) return `${Math.floor(ms / 60000)}m ago`;
-  if (ms < 86400000) return `${Math.floor(ms / 3600000)}h ago`;
-  return `${Math.floor(ms / 86400000)}d ago`;
+  if (ms < 60000) return t('common.timeAgo.justNow');
+  if (ms < 3600000) return t('common.timeAgo.minutesAgo', { count: Math.floor(ms / 60000) });
+  if (ms < 86400000) return t('common.timeAgo.hoursAgo', { count: Math.floor(ms / 3600000) });
+  return t('common.timeAgo.daysAgo', { count: Math.floor(ms / 86400000) });
 }
 
 function ProgressBar({ value, max = 1, color }: { value: number; max?: number; color: string }) {
@@ -168,7 +168,7 @@ export default function Monitoring() {
                   </span>
                   <div>
                     <div className="text-sm font-medium text-gray-900 dark:text-white">{a.title}</div>
-                    <div className="text-xs text-gray-500">{a.message} — {formatAge(a.firedAt)}</div>
+                    <div className="text-xs text-gray-500">{a.message} — {formatAge(a.firedAt, t)}</div>
                   </div>
                 </div>
                 <button
@@ -208,7 +208,7 @@ export default function Monitoring() {
                   </span>
                 </td>
                 <td className="px-4 py-2 text-gray-500">{h.latencyMs ? `${h.latencyMs}ms` : '-'}</td>
-                <td className="px-4 py-2 text-gray-500">{formatAge(h.checkedAt)}</td>
+                <td className="px-4 py-2 text-gray-500">{formatAge(h.checkedAt, t)}</td>
               </tr>
             ))}
             {health.length === 0 && (

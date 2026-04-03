@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from './lib/auth';
 import { api } from './lib/api';
 import Layout from './components/Layout';
@@ -83,6 +84,7 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
 }
 
 function ProtectedRoute() {
+  const { t } = useTranslation();
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
@@ -90,7 +92,7 @@ function ProtectedRoute() {
       <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-          <span className="text-sm text-gray-500 dark:text-gray-400">Loading...</span>
+          <span className="text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</span>
         </div>
       </div>
     );
