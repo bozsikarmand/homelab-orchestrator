@@ -151,7 +151,7 @@ export interface SetupStatus {
 }
 
 export class ConfigService {
-  async getConfig<T = any>(key: string): Promise<T | null> {
+  async getConfig<T = unknown>(key: string): Promise<T | null> {
     const config = await prisma.systemConfig.findUnique({ where: { key } });
     if (!config) return null;
 
@@ -172,7 +172,7 @@ export class ConfigService {
     }
   }
 
-  async setConfig(key: string, value: any, encrypted = false): Promise<void> {
+  async setConfig(key: string, value: unknown, encrypted = false): Promise<void> {
     let stringValue = typeof value === 'string' ? value : JSON.stringify(value);
     if (encrypted) {
       stringValue = await encryptAsync(stringValue);
@@ -248,9 +248,9 @@ export class ConfigService {
     await this.setConfig('setup.complete', true);
   }
 
-  async getAllConfig(): Promise<Record<string, any>> {
+  async getAllConfig(): Promise<Record<string, unknown>> {
     const configs = await prisma.systemConfig.findMany();
-    const result: Record<string, any> = {};
+    const result: Record<string, unknown> = {};
 
     for (const config of configs) {
       if (config.encrypted) {
@@ -270,26 +270,26 @@ export class ConfigService {
   // Org-level settings (stored in Organization.settings JSON)
   // ---------------------------------------------------------------------------
 
-  async getOrgSettings(orgId: string): Promise<Record<string, any>> {
+  async getOrgSettings(orgId: string): Promise<Record<string, unknown>> {
     const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } });
-    return (org?.settings as Record<string, any>) ?? {};
+    return (org?.settings as Record<string, unknown>) ?? {};
   }
 
-  async getOrgSetting<T = any>(orgId: string, key: string): Promise<T | null> {
+  async getOrgSetting<T = unknown>(orgId: string, key: string): Promise<T | null> {
     const settings = await this.getOrgSettings(orgId);
     return (settings[key] as T) ?? null;
   }
 
-  async setOrgSetting(orgId: string, key: string, value: any): Promise<void> {
+  async setOrgSetting(orgId: string, key: string, value: unknown): Promise<void> {
     const settings = await this.getOrgSettings(orgId);
     settings[key] = value;
-    await prisma.organization.update({ where: { id: orgId }, data: { settings } });
+    await prisma.organization.update({ where: { id: orgId }, data: { settings: settings as object } });
   }
 
-  async setOrgSettings(orgId: string, updates: Record<string, any>): Promise<void> {
+  async setOrgSettings(orgId: string, updates: Record<string, unknown>): Promise<void> {
     const settings = await this.getOrgSettings(orgId);
     Object.assign(settings, updates);
-    await prisma.organization.update({ where: { id: orgId }, data: { settings } });
+    await prisma.organization.update({ where: { id: orgId }, data: { settings: settings as object } });
   }
 
   /**
@@ -306,8 +306,8 @@ export class ConfigService {
   async getOrgNetwork(orgId: string): Promise<{ gateway: string; subnetMask: string }> {
     const settings = await this.getOrgSettings(orgId);
     return {
-      gateway: settings.defaultGateway || '',
-      subnetMask: settings.subnetMask || '/24',
+      gateway: (settings.defaultGateway as string) || '',
+      subnetMask: (settings.subnetMask as string) || '/24',
     };
   }
 

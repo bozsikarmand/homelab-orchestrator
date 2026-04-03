@@ -37,7 +37,7 @@ export class HetznerProvider implements InfraProvider {
   // HTTP client
   // ---------------------------------------------------------------------------
 
-  private async request<T = any>(
+  private async request<T = unknown>(
     path: string,
     options: RequestInit = {},
   ): Promise<T> {
@@ -65,7 +65,7 @@ export class HetznerProvider implements InfraProvider {
 
   async testConnection(): Promise<{ success: boolean; message: string }> {
     try {
-      const data = await this.request<{ servers: any[] }>('/servers?per_page=1');
+      const data = await this.request<{ servers: HetznerServer[] }>('/servers?per_page=1');
       return {
         success: true,
         message: `Connected to Hetzner Cloud (${data.servers.length >= 0 ? 'OK' : 'error'})`,
@@ -155,7 +155,7 @@ export class HetznerProvider implements InfraProvider {
             }]
           : []
         ).concat(
-          (s.private_net || []).map((pn: any, i: number) => ({
+          (s.private_net || []).map((pn, i) => ({
             id: `private-${i}`,
             ipAddress: pn.ip,
           })),

@@ -160,7 +160,7 @@ export class BackupService {
             'sys/storage/raft/snapshot',
             { method: 'GET' },
           );
-          await fs.writeFile(snapshotFile, Buffer.from(result as any));
+          await fs.writeFile(snapshotFile, Buffer.from(result as ArrayBuffer));
         } catch (err: any) {
           await logger.warn(`Raft snapshot failed: ${err.message}, falling back to SSH...`);
           await this.sshBackupOpenBao(snapshotFile, logger);
@@ -233,7 +233,7 @@ export class BackupService {
     ], {
       timeout: 300000,
       maxBuffer: 500 * 1024 * 1024,
-      encoding: 'buffer' as any,
+      encoding: 'buffer' as BufferEncoding,
     });
 
     await fs.writeFile(targetFile, stdout as unknown as Buffer);
@@ -302,7 +302,7 @@ export class BackupService {
     const { readFileSync } = await import('fs');
 
     // Find services to back up
-    const where: any = { status: 'RUNNING', vmId: { not: null }, ipAddress: { not: null } };
+    const where: Record<string, unknown> = { status: 'RUNNING', vmId: { not: null }, ipAddress: { not: null } };
     if (config?.serviceId) where.id = config.serviceId;
     else where.catalogSlug = 'game-server'; // Default: back up all game servers
 
@@ -355,7 +355,7 @@ export class BackupService {
           };
 
           const targetClient = new ssh2.Client();
-          const connectOpts: any = {
+          const connectOpts: Record<string, unknown> = {
             host: svc.ipAddress,
             port: 22,
             username: 'deploy',
@@ -419,7 +419,7 @@ export class BackupService {
   /**
    * List restic snapshots, optionally filtered by tag.
    */
-  async listSnapshots(tag?: string): Promise<any[]> {
+  async listSnapshots(tag?: string): Promise<Record<string, unknown>[]> {
     const args = ['snapshots', '--json'];
     if (tag) args.push('--tag', tag);
     const output = await restic(args);
@@ -475,7 +475,7 @@ export class BackupService {
       });
 
       for (const backup of oldVmBackups) {
-        const meta = backup.metadata as any;
+        const meta = backup.metadata as Record<string, unknown> | null;
         if (meta?.vmSnapshots) {
           const provider = await prisma.provider.findFirst({
             where: { type: 'PROXMOX', status: 'CONNECTED' },
@@ -483,7 +483,7 @@ export class BackupService {
 
           if (provider) {
             const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
-            for (const snap of meta.vmSnapshots) {
+            for (const snap of meta.vmSnapshots as Array<{ vmId: number; snapshotName: string }>) {
               try {
                 await infra.deleteSnapshot(String(snap.vmId), snap.snapshotName);
               } catch { /* snapshot may already be gone */ }

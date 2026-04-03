@@ -108,7 +108,7 @@ export function buildTfVars(
   config: Record<string, unknown>,
   provider: Provider,
   ephemeralKeys: Map<string, EphemeralKeyPair>,
-  orgSettings: Record<string, any> = {},
+  orgSettings: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const vars: Record<string, unknown> = {};
   const creds = provider.credentials as Record<string, unknown>;

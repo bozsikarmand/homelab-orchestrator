@@ -180,7 +180,7 @@ export class DeployEngine {
       const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'] ?? outputs['public_ip'];
       if (ipOutput) {
         ipAddress = typeof ipOutput === 'object' && ipOutput !== null
-          ? (ipOutput as any).value
+          ? (ipOutput as Record<string, unknown>).value as string
           : String(ipOutput);
         if (ipAddress?.includes('/')) {
           ipAddress = ipAddress.split('/')[0];
@@ -191,14 +191,14 @@ export class DeployEngine {
       const vmIdOutput = outputs['vm_id'];
       const vmId = vmIdOutput
         ? typeof vmIdOutput === 'object' && vmIdOutput !== null
-          ? Number((vmIdOutput as any).value)
+          ? Number((vmIdOutput as Record<string, unknown>).value)
           : Number(vmIdOutput)
         : null;
 
       await prisma.service.update({
         where: { id: service.id },
         data: {
-          outputs: outputs as any,
+          outputs: outputs as object,
           ipAddress,
           ...(vmId && !isNaN(vmId) ? { vmId } : {}),
         },
@@ -241,7 +241,7 @@ export class DeployEngine {
         try {
           const bao = await getOpenBaoClient();
           if (bao) {
-            await bao.writeServiceSecrets(service.catalogSlug, service.id, allCreds as Record<string, any>);
+            await bao.writeServiceSecrets(service.catalogSlug, service.id, allCreds as Record<string, string>);
             secretsBackend = 'openbao';
             await logger.info('Credentials stored in OpenBao');
           }
@@ -294,8 +294,11 @@ export class DeployEngine {
       // 14. Auto-configure Keycloak after deploy
       if (definition.slug === 'keycloak' && ipAddress) {
         try {
-          const keycloakOutputs = outputs as Record<string, any>;
-          const adminUser = keycloakOutputs.admin_user?.value ?? keycloakOutputs.admin_user ?? 'admin';
+          const keycloakOutputs = outputs as Record<string, unknown>;
+          const adminUserOutput = keycloakOutputs.admin_user;
+          const adminUser = (typeof adminUserOutput === 'object' && adminUserOutput !== null
+            ? (adminUserOutput as Record<string, unknown>).value
+            : adminUserOutput) ?? 'admin';
           const adminPassword = generatedPasswords['keycloak_admin_password'] || '';
           const realm = String(tfvars['keycloak_realm'] || 'homelab');
           const clientId = String(tfvars['keycloak_client_id'] || 'homelab-orchestrator');
@@ -331,7 +334,7 @@ export class DeployEngine {
           if (orchestratorUrl) {
             const ephemeralKey = ephemeralKeys.values().next().value;
             const vmKeyPath = ephemeralKey?.privateKeyPath || PROVIDER_KEY_PATH;
-            const jumpHost = (provider.credentials as any)?.sshJumpHost;
+            const jumpHost = (provider.credentials as Record<string, unknown>)?.sshJumpHost as string | undefined;
             const providerKey = await resolveProviderKeyPath(workspacePath);
             const sshArgs = buildSshArgs(vmKeyPath, jumpHost, providerKey);
 
@@ -454,7 +457,7 @@ export class DeployEngine {
       if (outputs) {
         for (const [key, val] of Object.entries(outputs)) {
           if (key.includes('vm_id') && val != null) {
-            const raw = typeof val === 'object' ? (val as any).value : val;
+            const raw = typeof val === 'object' ? (val as Record<string, unknown>).value : val;
             const num = Number(raw);
             if (!isNaN(num) && num > 0) vmIds.add(num);
           }
