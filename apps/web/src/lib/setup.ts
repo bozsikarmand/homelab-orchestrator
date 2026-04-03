@@ -64,7 +64,7 @@ export function useSetup() {
   };
 
   const testProvider = async (config: ProviderConfig) => {
-    return api.post<{ success: boolean; message: string; nodes?: string[] }>('/setup/provider/test', config);
+    return api.post<{ success: boolean; message: string; nodes?: string[]; nodeCount?: number; error?: string }>('/setup/provider/test', config);
   };
 
   const saveProvider = async (config: ProviderConfig) => {

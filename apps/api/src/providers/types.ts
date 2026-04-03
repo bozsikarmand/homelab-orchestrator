@@ -127,7 +127,7 @@ export interface InfraProvider {
   readonly type: ProviderType;
 
   // Connection
-  testConnection(): Promise<{ success: boolean; message: string }>;
+  testConnection(): Promise<{ success: boolean; message: string; nodes?: string[]; nodeCount?: number; error?: string }>;
   disconnect(): void;
 
   // Node management (for node-based providers like Proxmox)
