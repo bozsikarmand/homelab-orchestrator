@@ -64,28 +64,17 @@ export default function Setup() {
     return null;
   }
 
-  const renderStep = () => {
-    switch (currentStep) {
-      case 'welcome':
-        return <WelcomeStep onNext={handleWelcomeNext} />;
-      case 'provider':
-        return <ProviderStep onNext={handleNext} onBack={handleBack} />;
-      case 'email':
-        return <EmailStep onNext={handleNext} onBack={handleBack} />;
-      case 'admin':
-        return <AdminStep onNext={handleNext} onBack={handleBack} />;
-      case 'security':
-        return <SecurityStep onNext={handleNext} onBack={handleBack} />;
-      case 'services':
-        return <CoreServicesStep onNext={handleNext} onBack={handleBack} />;
-      case 'backups':
-        return <BackupsStep onNext={handleNext} onBack={handleBack} />;
-      case 'complete':
-        return <CompleteStep onComplete={handleComplete} />;
-      default:
-        return <WelcomeStep onNext={handleWelcomeNext} />;
-    }
-  };
+  // Render all steps but only show the active one (preserves state on back/forward)
+  const steps = [
+    { id: 'welcome', el: <WelcomeStep onNext={handleWelcomeNext} /> },
+    { id: 'provider', el: <ProviderStep onNext={handleNext} onBack={handleBack} /> },
+    { id: 'email', el: <EmailStep onNext={handleNext} onBack={handleBack} /> },
+    { id: 'admin', el: <AdminStep onNext={handleNext} onBack={handleBack} /> },
+    { id: 'security', el: <SecurityStep onNext={handleNext} onBack={handleBack} /> },
+    { id: 'services', el: <CoreServicesStep onNext={handleNext} onBack={handleBack} /> },
+    { id: 'backups', el: <BackupsStep onNext={handleNext} onBack={handleBack} /> },
+    { id: 'complete', el: <CompleteStep onComplete={handleComplete} /> },
+  ];
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12 px-4 sm:px-6 lg:px-8">
@@ -104,7 +93,11 @@ export default function Setup() {
         </div>
 
         <div className="bg-white dark:bg-gray-800 shadow-lg rounded-xl p-8">
-          {renderStep()}
+          {steps.map(({ id, el }) => (
+            <div key={id} className={id === currentStep ? '' : 'hidden'}>
+              {el}
+            </div>
+          ))}
         </div>
       </div>
     </div>
