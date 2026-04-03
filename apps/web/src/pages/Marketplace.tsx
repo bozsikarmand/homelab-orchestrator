@@ -243,10 +243,10 @@ export default function Marketplace() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-semibold text-gray-900 dark:text-white">
-                    {service.displayName || service.name}
+                    {t(`catalog.${service.slug}.name`, { defaultValue: service.displayName || service.name })}
                   </h3>
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
-                    {service.description}
+                    {t(`catalog.${service.slug}.description`, { defaultValue: service.description })}
                   </p>
                 </div>
               </div>

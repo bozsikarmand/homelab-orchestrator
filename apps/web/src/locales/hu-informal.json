@@ -662,6 +662,36 @@
     "USER_UPDATED": "Felhasználó frissítve",
     "USER_DELETED": "Felhasználó törölve"
   },
+  "catalog": {
+    "openbao": {
+      "name": "OpenBao titoktároló",
+      "description": "Saját üzemeltetésű titokkezelő megoldás — a HashiCorp Vault közösségi forkja."
+    },
+    "traefik": {
+      "name": "Traefik fordított proxy",
+      "description": "Felhő-natív fordított proxy és terheléselosztó. Automatikus SSL a Let's Encrypt-tel."
+    },
+    "keycloak": {
+      "name": "Keycloak identitásszolgáltató",
+      "description": "Nyílt forráskódú identitás- és hozzáférés-kezelés. SSO, közösségi bejelentkezés, felhasználó-összevonás."
+    },
+    "prometheus": {
+      "name": "Prometheus + Grafana monitorozó csomag",
+      "description": "Teljes monitorozó csomag — Prometheus metrikák, Grafana irányítópultok, Alertmanager riasztások."
+    },
+    "game-server": {
+      "name": "Játékszerver",
+      "description": "Játékszerverek telepítése rootless Podman-nel — biztonságos, nincs root konténer."
+    },
+    "apex": {
+      "name": "Oracle APEX csomag",
+      "description": "Teljes Oracle APEX környezet dedikált adatbázis és web VM-ekkel."
+    },
+    "apex-provisioner": {
+      "name": "APEX kiépítő platform",
+      "description": "Önkiszolgáló platform Oracle APEX környezetek kiépítéséhez."
+    }
+  },
   "status": {
     "PENDING": "Várakozik",
     "CONNECTING": "Csatlakozás",
