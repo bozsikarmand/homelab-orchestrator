@@ -36,7 +36,8 @@
     "restart": "Restart",
     "destroy": "Destroy",
     "dismiss": "Dismiss",
-    "stepOf": "Step {{current}} of {{total}}"
+    "stepOf": "Step {{current}} of {{total}}",
+    "eg": "e.g. {{example}}"
   },
   "auth": {
     "login": "Sign In",

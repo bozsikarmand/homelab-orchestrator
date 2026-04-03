@@ -75,7 +75,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
         {cfConnected ? (
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle className="w-4 h-4" />
-            {cfAccountName ? t('settings.cloudflare.connectedTo', { name: cfAccountName }) : t('settings.cloudflare.connectedNoName')}
+            {cfAccountName ? t('settings.cloudflare.connectedTo', { name: cfAccountName.replace(/'s Account$/i, '') }) : t('settings.cloudflare.connectedNoName')}
           </div>
         ) : (
           <div className="flex gap-2">

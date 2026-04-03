@@ -173,7 +173,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
                 type="text"
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
-                placeholder="e.g. example.com"
+                placeholder={t('common.eg', { example: 'example.com' })}
                 className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
               />
             </div>
@@ -183,7 +183,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
                 type="text"
                 value={gateway}
                 onChange={(e) => setGateway(e.target.value)}
-                placeholder="e.g. 192.168.1.1"
+                placeholder={t('common.eg', { example: '192.168.1.1' })}
                 className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
               />
             </div>
@@ -230,7 +230,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               type="text"
               value={openBaoIp}
               onChange={(e) => setOpenBaoIp(e.target.value)}
-              placeholder="e.g. 10.0.0.20"
+              placeholder={t('common.eg', { example: '10.0.0.20' })}
               className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
             />
           </div>
@@ -270,7 +270,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               type="text"
               value={traefikIp}
               onChange={(e) => setTraefikIp(e.target.value)}
-              placeholder="e.g. 10.0.0.21"
+              placeholder={t('common.eg', { example: '10.0.0.21' })}
               className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
             />
           </div>

@@ -356,7 +356,7 @@ export default function Marketplace() {
                         type="text"
                         value={deployForm.config.ip_address ?? ''}
                         onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
-                        placeholder="e.g. 10.0.0.20/24"
+                        placeholder={t('common.eg', { example: '10.0.0.20/24' })}
                         className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
                         required
                       />

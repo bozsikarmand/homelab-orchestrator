@@ -36,7 +36,8 @@
     "restart": "Újraindítás",
     "destroy": "Eltávolítás",
     "dismiss": "Bezárás",
-    "stepOf": "{{current}}. lépés / {{total}}"
+    "stepOf": "{{current}}. lépés / {{total}}",
+    "eg": "pl. {{example}}"
   },
   "auth": {
     "login": "Bejelentkezés",
