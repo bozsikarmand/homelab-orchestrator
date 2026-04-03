@@ -734,6 +734,61 @@ export class DeployEngine {
       }
     }
 
+    // Clean up Cloudflare DNS + tunnel ingress
+    try {
+      const configService = getConfigService();
+      const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config');
+      if (cfConfig?.zoneId && cfConfig?.accountId) {
+        const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+        if (cfToken) {
+          const { CloudflareClient } = await import('./cloudflare.js');
+          const cf = new CloudflareClient(cfToken);
+          const orgDomain = await configService.getOrgDomain(service.orgId);
+
+          if (orgDomain) {
+            const serviceConfig = service.config as Record<string, any> | null;
+            const hostname = serviceConfig?.hostname || `${service.catalogSlug}.${orgDomain}`;
+
+            // Remove DNS CNAME
+            try {
+              const records = await cf.listDnsRecords(cfConfig.zoneId, 'CNAME');
+              const record = records.find(r => r.name === hostname);
+              if (record) {
+                await cf.deleteDnsRecord(cfConfig.zoneId, record.id);
+                await logger.info(`CF DNS removed: ${hostname}`);
+              }
+            } catch { /* best effort */ }
+
+            // Remove tunnel ingress rule
+            if (cfConfig.tunnelId) {
+              try {
+                const removed = await cf.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, hostname);
+                if (removed) await logger.info(`CF tunnel ingress removed: ${hostname}`);
+              } catch { /* best effort */ }
+            }
+
+            // Extra subdomains for multi-subdomain services
+            const extraHosts: string[] = [];
+            if (service.catalogSlug === 'prometheus') extraHosts.push(`grafana.${orgDomain}`);
+            if (service.catalogSlug === 'keycloak') extraHosts.push(`auth.${orgDomain}`);
+            if (service.catalogSlug === 'apex') {
+              extraHosts.push(`apex-admin.${orgDomain}`, `apex-ws.${orgDomain}`);
+            }
+            for (const host of extraHosts) {
+              try {
+                const records = await cf.listDnsRecords(cfConfig.zoneId, 'CNAME');
+                const record = records.find(r => r.name === host);
+                if (record) await cf.deleteDnsRecord(cfConfig.zoneId, record.id);
+                if (cfConfig.tunnelId) await cf.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, host);
+              } catch { /* best effort */ }
+            }
+          }
+        }
+      }
+    } catch (err: any) {
+      await logger.warn(`CF cleanup failed (non-critical): ${err.message}`);
+    }
+
     // Clean up service record
     await prisma.service.delete({ where: { id: service.id } });
 
