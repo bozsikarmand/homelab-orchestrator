@@ -10,13 +10,22 @@ if (storedLang === 'hu') {
   localStorage.setItem('language', 'hu-informal');
 }
 
+// Detect browser language if no stored preference
+function detectLanguage(): string {
+  if (storedLang && storedLang !== 'hu') return storedLang;
+  if (storedLang === 'hu') return 'hu-informal';
+  const browserLang = navigator.language?.toLowerCase() || '';
+  if (browserLang.startsWith('hu')) return 'hu-informal';
+  return 'en';
+}
+
 i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
     'hu-informal': { translation: huInformal },
     'hu-formal': { translation: huFormal },
   },
-  lng: (storedLang === 'hu' ? 'hu-informal' : storedLang) || 'en',
+  lng: detectLanguage(),
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });
