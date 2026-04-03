@@ -170,7 +170,11 @@
     "duration": "Időtartam",
     "cancelled": "Feladat megszakítva",
     "target": "Célpont",
-    "close": "Bezárás"
+    "close": "Bezárás",
+    "completedSuccessfully": "Feladat sikeresen befejezve",
+    "failedWithError": "Feladat sikertelen: {{error}}",
+    "unknownError": "Ismeretlen hiba",
+    "waitingForLogs": "Várakozás a naplókra..."
   },
   "audit": {
     "title": "Napló",
