@@ -379,6 +379,16 @@
     "activate": "Activate"
   },
   "setup": {
+    "steps": {
+      "welcome": "Welcome",
+      "provider": "Provider",
+      "email": "Email",
+      "admin": "Admin",
+      "security": "Security",
+      "services": "Services",
+      "backups": "Backups",
+      "complete": "Complete"
+    },
     "welcomeTitle": "Welcome to Homelab Orchestrator",
     "welcomeDesc": "Let's set up your platform to manage infrastructure deployments.",
     "beforeYouBegin": "Before you begin",

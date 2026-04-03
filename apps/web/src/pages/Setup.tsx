@@ -13,21 +13,14 @@ import { BackupsStep } from './setup/BackupsStep';
 import { CompleteStep } from './setup/CompleteStep';
 import { Loader2 } from 'lucide-react';
 
-const STEPS = [
-  { id: 'welcome', label: 'Welcome' },
-  { id: 'provider', label: 'Provider' },
-  { id: 'email', label: 'Email' },
-  { id: 'admin', label: 'Admin' },
-  { id: 'security', label: 'Security' },
-  { id: 'services', label: 'Services' },
-  { id: 'backups', label: 'Backups' },
-  { id: 'complete', label: 'Complete' },
-];
+const STEP_IDS = ['welcome', 'provider', 'email', 'admin', 'security', 'services', 'backups', 'complete'] as const;
 
 export default function Setup() {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const { status, isLoading, currentStep, setCurrentStep, completeWelcome } = useSetup();
+
+  const STEPS = STEP_IDS.map(id => ({ id, label: t(`setup.steps.${id}`) }));
 
   const handleWelcomeNext = async () => {
     await completeWelcome();
