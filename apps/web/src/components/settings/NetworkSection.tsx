@@ -67,7 +67,7 @@ export function NetworkSection({ orgId }: { orgId: string }) {
             type="text"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
-            placeholder="e.g. example.com"
+            placeholder={t('common.eg', { example: 'example.com' })}
             className={inputClass}
           />
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -82,7 +82,7 @@ export function NetworkSection({ orgId }: { orgId: string }) {
               type="text"
               value={gateway}
               onChange={(e) => setGateway(e.target.value)}
-              placeholder="e.g. 192.168.1.1"
+              placeholder={t('common.eg', { example: '192.168.1.1' })}
               className={inputClass}
             />
           </div>
