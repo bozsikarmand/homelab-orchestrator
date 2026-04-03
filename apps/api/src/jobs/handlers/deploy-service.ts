@@ -26,4 +26,10 @@ export async function handleDeployService(job: Job): Promise<void> {
 
   const engine = getDeployEngine();
   await engine.deploy(service, definition, service.server.provider, logger);
+
+  // Mark service as running after successful deploy
+  await prisma.service.update({
+    where: { id: serviceId },
+    data: { status: 'RUNNING' },
+  });
 }
