@@ -398,8 +398,8 @@
     "providerAccessDesc": "API hitelesítő adatok az infrastruktúra szolgáltatódhoz (Proxmox, Hetzner, AWS, stb.)",
     "emailOptional": "E-mail beállítások (opcionális)",
     "emailOptionalDesc": "SMTP szerver adatok értesítések küldéséhez",
-    "adminAccount": "Admin fiók",
-    "adminAccountDesc": "Válassz biztonságos e-mail címet és jelszót az admin fiókhoz",
+    "adminAccount": "Adminisztrátori fiók",
+    "adminAccountDesc": "Válassz biztonságos e-mail címet és jelszót az adminisztrátori fiókhoz",
     "whatYouCanDo": "Amit majd tudsz csinálni",
     "capability1": "Szerverek kezelése több felhőszolgáltatón keresztül",
     "capability2": "Szolgáltatások telepítése a piactérről néhány kattintással",
@@ -423,7 +423,7 @@
     "useSsl": "SSL/TLS használata (465-ös porthoz)",
     "skip": "Kihagyás",
     "skipping": "Kihagyás...",
-    "adminTitle": "Admin fiók létrehozása",
+    "adminTitle": "Adminisztrátori fiók létrehozása",
     "adminDesc": "Állítsd be az adminisztrátori fiókodat és szervezetedet",
     "adminNote": "Ez a fiók teljes hozzáféréssel rendelkezik a platformhoz. Válassz erős jelszót és tartsd biztonságban.",
     "orgName": "Szervezet neve",
@@ -446,10 +446,10 @@
     "configSummary": "Konfiguráció összefoglalása",
     "summaryProvider": "Infrastruktúra szolgáltató",
     "summaryEmail": "E-mail értesítések",
-    "summaryAdmin": "Admin fiók",
+    "summaryAdmin": "Adminisztrátori fiók",
     "skipped": "Kihagyva",
     "whatsNext": "Mi következik?",
-    "next1": "Jelentkezz be az admin fiókkal",
+    "next1": "Jelentkezz be az adminisztrátori fiókkal",
     "next2": "Adj hozzá szervereket a szolgáltatódból",
     "next3": "Telepíts szolgáltatásokat a piactérről",
     "next4": "Hívj meg csapattagokat a szervezetedbe",
@@ -510,7 +510,13 @@
       "backupsEnabled": "Automatikus mentések engedélyezve",
       "backupsSkipped": "Mentések kihagyva",
       "enableAndContinue": "Engedélyezés és folytatás",
-      "skipAndContinue": "Kihagyás és folytatás"
+      "skipAndContinue": "Kihagyás és folytatás",
+      "schedules": {
+        "postgres": { "label": "PostgreSQL adatbázis", "desc": "Szolgáltatás konfigurációk, hitelesítő adatok, napló" },
+        "tfstate": { "label": "Terraform állapot", "desc": "Infrastruktúra állapotfájlok" },
+        "openbao": { "label": "OpenBao titkok", "desc": "Titoktároló adatok" },
+        "vmsnapshots": { "label": "VM pillanatképek", "desc": "Proxmox VM pillanatképek" }
+      }
     },
     "step": "{{step}}. lépés"
   },

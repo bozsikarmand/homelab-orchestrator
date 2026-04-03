@@ -9,12 +9,7 @@ interface Props {
   onBack: () => void;
 }
 
-const SCHEDULES = [
-  { key: 'postgres', label: 'PostgreSQL Database', desc: 'Service configs, credentials, audit logs', defaultCron: '0 2 * * *', defaultRetention: 7 },
-  { key: 'tfstate', label: 'Terraform State', desc: 'Infrastructure state files', defaultCron: '0 2 * * *', defaultRetention: 7 },
-  { key: 'openbao', label: 'OpenBao Secrets', desc: 'Secret vault data', defaultCron: '0 3 * * *', defaultRetention: 7 },
-  { key: 'vmsnapshots', label: 'VM Snapshots', desc: 'Weekly Proxmox VM snapshots', defaultCron: '0 4 * * 0', defaultRetention: 28 },
-];
+const SCHEDULE_KEYS = ['postgres', 'tfstate', 'openbao', 'vmsnapshots'] as const;
 
 export function BackupsStep({ onNext, onBack }: Props) {
   const { t } = useTranslation();
@@ -93,15 +88,15 @@ export function BackupsStep({ onNext, onBack }: Props) {
 
           {/* Schedule overview */}
           <div className="rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
-            {SCHEDULES.map((s) => (
-              <div key={s.key} className="flex items-center justify-between px-4 py-3">
+            {SCHEDULE_KEYS.map((key) => (
+              <div key={key} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-white">{s.label}</span>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{s.desc}</p>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">{t(`setup.backups.schedules.${key}.label`)}</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t(`setup.backups.schedules.${key}.desc`)}</p>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                   <Clock className="w-3 h-3" />
-                  {s.key === 'vmsnapshots' ? t('setup.backups.weekly') : t('setup.backups.daily')}
+                  {key === 'vmsnapshots' ? t('setup.backups.weekly') : t('setup.backups.daily')}
                 </div>
               </div>
             ))}
