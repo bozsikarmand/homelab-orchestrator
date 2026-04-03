@@ -213,6 +213,8 @@ TRAEFIK_DOMAIN=armands.dev
 ORCHESTRATOR_API_URL=http://${VM_IP}:8080
 HOMELAB_CORE_PATH=/opt/homelab-core
 SSH_KEY_PATH=/home/${VM_USER}/.ssh/terraform-deploy
+PVE_API_TOKEN=\${PVE_API_TOKEN:-}
+PVE_ENDPOINT=\${PVE_ENDPOINT:-}
 EOF
 chmod 600 /opt/orchestrator/.env
 '"
