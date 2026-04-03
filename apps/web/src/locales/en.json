@@ -510,7 +510,13 @@
       "backupsEnabled": "Automatic backups enabled",
       "backupsSkipped": "Backups skipped",
       "enableAndContinue": "Enable & Continue",
-      "skipAndContinue": "Skip & Continue"
+      "skipAndContinue": "Skip & Continue",
+      "schedules": {
+        "postgres": { "label": "PostgreSQL Database", "desc": "Service configs, credentials, audit logs" },
+        "tfstate": { "label": "Terraform State", "desc": "Infrastructure state files" },
+        "openbao": { "label": "OpenBao Secrets", "desc": "Secret vault data" },
+        "vmsnapshots": { "label": "VM Snapshots", "desc": "Proxmox VM snapshots" }
+      }
     },
     "step": "Step {{step}}"
   },
