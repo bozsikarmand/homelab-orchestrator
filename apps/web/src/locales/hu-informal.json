@@ -37,7 +37,22 @@
     "destroy": "Eltávolítás",
     "dismiss": "Bezárás",
     "stepOf": "{{current}}. lépés / {{total}}",
-    "eg": "pl. {{example}}"
+    "eg": "pl. {{example}}",
+    "viewAll": "Összes",
+    "organization": "Szervezet",
+    "slug": "Azonosító",
+    "plan": "Csomag",
+    "days": "nap",
+    "clear": "Törlés",
+    "backToLogin": "Vissza a bejelentkezéshez",
+    "completingAuth": "Hitelesítés befejezése...",
+    "completingSsoLogin": "SSO bejelentkezés befejezése...",
+    "timeAgo": {
+      "justNow": "most",
+      "minutesAgo": "{{count}} perce",
+      "hoursAgo": "{{count}} órája",
+      "daysAgo": "{{count}} napja"
+    }
   },
   "auth": {
     "login": "Bejelentkezés",
@@ -53,7 +68,17 @@
     "mfaRequired": "Kétlépcsős hitelesítés",
     "mfaPrompt": "Írd be a 6 jegyű kódot a hitelesítő alkalmazásodból.",
     "mfaCode": "Hitelesítő kód",
-    "verify": "Ellenőrzés"
+    "verify": "Ellenőrzés",
+    "mfaVerifyFailed": "MFA hitelesítés sikertelen",
+    "signInKeycloak": "Bejelentkezés Keycloakkal",
+    "bootstrapMode": "Bootstrap mód",
+    "bootstrapLocalCreds": "Helyi hitelesítő adatok használata (csak bootstrap)",
+    "signingIn": "Bejelentkezés...",
+    "signInBootstrap": "Bejelentkezés (bootstrap)",
+    "authFailed": "Hitelesítés sikertelen",
+    "authFailedGeneric": "Hitelesítés sikertelen",
+    "missingTokens": "Hiányzó hitelesítési tokenek",
+    "ssoLoginFailed": "SSO bejelentkezés sikertelen"
   },
   "dashboard": {
     "title": "Vezérlőpult",
@@ -64,7 +89,8 @@
     "recentJobs": "Legutóbbi feladatok",
     "quickActions": "Gyors műveletek",
     "addServer": "Szerver hozzáadása",
-    "deployService": "Szolgáltatás telepítése"
+    "deployService": "Szolgáltatás telepítése",
+    "avgCpu": "Átl. CPU"
   },
   "servers": {
     "title": "Szerverek",
@@ -115,7 +141,10 @@
     "sshPublicKeys": "SSH nyilvános kulcsok",
     "autoGenPasswords": "{{count}} jelszó automatikusan generálódik",
     "advanced": "Haladó ({{count}})",
-    "advancedInfra": "Haladó"
+    "advancedInfra": "Haladó",
+    "cores": "mag",
+    "sshPlaceholder": "ssh-ed25519 AAAA... (opcionális, SSH hozzáférés a VM-hez)",
+    "sshPlaceholderVm": "ssh-ed25519 AAAA... (opcionális, SSH hozzáférés a {{prefix}} VM-hez)"
   },
   "services": {
     "title": "Szolgáltatások",
@@ -377,7 +406,8 @@
     "licensePlaceholder": "Illeszd be a licensz kulcsot...",
     "licenseActivated": "Licensz sikeresen aktiválva",
     "licenseInvalid": "Érvénytelen licensz kulcs",
-    "activate": "Aktiválás"
+    "activate": "Aktiválás",
+    "noLicenseKey": "Nincs licensz kulcs konfigurálva"
   },
   "setup": {
     "steps": {
@@ -564,7 +594,23 @@
     "lastCheck": "Utolsó ellenőrzés",
     "noHealthData": "Még nincsenek állapotadatok — az ellenőrzések 60 másodpercenként futnak",
     "alertRules": "Riasztási szabályok",
-    "cooldown": "lehűlés"
+    "cooldown": "lehűlés",
+    "activeAlertsCount": "{{count}} aktív riasztás",
+    "noAlerts": "Nincs riasztás"
+  },
+  "terminal": {
+    "connected": "Csatlakozva",
+    "connecting": "Csatlakozás...",
+    "disconnected": "Szétkapcsolva",
+    "error": "Hiba: {{message}}",
+    "connectionFailed": "WebSocket kapcsolat sikertelen",
+    "connectionClosed": "Kapcsolat bontva"
+  },
+  "backupTypes": {
+    "POSTGRES_DUMP": "PostgreSQL",
+    "TF_STATE": "Terraform állapot",
+    "OPENBAO_SNAPSHOT": "OpenBao",
+    "VM_SNAPSHOT": "VM pillanatkép"
   },
   "status": {
     "PENDING": "Várakozik",

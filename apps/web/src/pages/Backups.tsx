@@ -9,11 +9,11 @@ import {
   Clock, RefreshCw, Loader2, ChevronDown,
 } from 'lucide-react';
 
-const TYPE_LABELS: Record<string, { label: string; icon: typeof Database }> = {
-  POSTGRES_DUMP: { label: 'PostgreSQL', icon: Database },
-  TF_STATE: { label: 'Terraform State', icon: HardDrive },
-  OPENBAO_SNAPSHOT: { label: 'OpenBao', icon: Shield },
-  VM_SNAPSHOT: { label: 'VM Snapshot', icon: Server },
+const TYPE_ICONS: Record<string, typeof Database> = {
+  POSTGRES_DUMP: Database,
+  TF_STATE: HardDrive,
+  OPENBAO_SNAPSHOT: Shield,
+  VM_SNAPSHOT: Server,
 };
 
 const STATUS_STYLES: Record<string, string> = {
@@ -114,7 +114,7 @@ export default function Backups() {
           {t('backups.title')}
         </h1>
         <div className="flex gap-2">
-          {Object.entries(TYPE_LABELS).map(([type, { label, icon: Icon }]) => (
+          {Object.entries(TYPE_ICONS).map(([type, Icon]) => (
             <button
               key={type}
               onClick={() => triggerMutation.mutate(type)}
@@ -122,7 +122,7 @@ export default function Backups() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
             >
               <Icon className="w-3.5 h-3.5" />
-              {label}
+              {t(`backupTypes.${type}`, { defaultValue: type })}
             </button>
           ))}
         </div>
@@ -147,7 +147,7 @@ export default function Backups() {
                 <div>
                   <span className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</span>
                   <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                    {TYPE_LABELS[s.type]?.label ?? s.type}
+                    {t(`backupTypes.${s.type}`, { defaultValue: s.type })}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -208,13 +208,13 @@ export default function Backups() {
             ) : backups.length === 0 ? (
               <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">{t('backups.noBackups')}</td></tr>
             ) : backups.map((b: any) => {
-              const typeInfo = TYPE_LABELS[b.type] ?? { label: b.type, icon: Archive };
-              const Icon = typeInfo.icon;
+              const Icon = TYPE_ICONS[b.type] ?? Archive;
+              const typeLabel = t(`backupTypes.${b.type}`, { defaultValue: b.type });
               return (
                 <tr key={b.id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
                   <td className="px-4 py-3 flex items-center gap-2">
                     <Icon className="w-4 h-4 text-gray-400" />
-                    <span className="text-gray-900 dark:text-white">{typeInfo.label}</span>
+                    <span className="text-gray-900 dark:text-white">{typeLabel}</span>
                     {b.schedule && <span className="text-xs text-gray-400">({b.schedule.name})</span>}
                   </td>
                   <td className="px-4 py-3">
