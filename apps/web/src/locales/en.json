@@ -233,7 +233,8 @@
       "connect": "Connect",
       "connecting": "Connecting...",
       "connected": "Connected to Cloudflare",
-      "connectedTo": "Connected",
+      "connectedTo": "Connected to {{name}}",
+      "connectedNoName": "Connected",
       "disconnect": "Disconnect",
       "disconnected": "Disconnected from Cloudflare",
       "zoneLabel": "Zone (Domain)",
@@ -451,6 +452,7 @@
       "sshWarning": "Adding a global SSH key grants permanent access to <strong>all deployed VMs</strong>. This is convenient for debugging but reduces security — if the key is compromised, all VMs are exposed. Without this, VMs are only accessible via ephemeral keys during deployment.",
       "sshRecommendation": "You can also add an SSH key per-service during deployment — that's the recommended approach for production.",
       "sshLabel": "SSH Public Key (optional)",
+      "sshPlaceholder": "ssh-ed25519 AAAA... (leave empty for maximum security)",
       "securitySaved": "Security settings saved",
       "saveAndContinue": "Save & Continue"
     },
@@ -474,8 +476,10 @@
     "provider": {
       "proxmoxApiHelp": "Create an API token in Proxmox: Datacenter → Permissions → API Tokens → Add. Use a dedicated user (e.g. orchestrator@pve) with PVEAdmin role.",
       "sshKeysManaged": "SSH keys are automatically managed — the orchestrator uses its own deploy key mounted at startup.",
-      "failedToSave": "Failed to save provider"
+      "failedToSave": "Failed to save provider",
+      "namePlaceholder": "My Server"
     },
+    "emailPasswordPlaceholder": "App password or SMTP password",
     "loadingSetup": "Loading setup...",
     "initialSetup": "Initial Setup",
     "backups": {

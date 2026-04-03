@@ -75,7 +75,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
         {cfConnected ? (
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle className="w-4 h-4" />
-            {t('settings.cloudflare.connectedTo')}{cfAccountName && <> to <strong>{cfAccountName}</strong></>}
+            {cfAccountName ? t('settings.cloudflare.connectedTo', { name: cfAccountName }) : t('settings.cloudflare.connectedNoName')}
           </div>
         ) : (
           <div className="flex gap-2">
@@ -126,7 +126,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
             onChange={(e) => setGlobalSshKey(e.target.value)}
             className={inputClass}
             rows={2}
-            placeholder="ssh-ed25519 AAAA... (leave empty for maximum security)"
+            placeholder={t('setup.security.sshPlaceholder')}
           />
         </div>
       </div>

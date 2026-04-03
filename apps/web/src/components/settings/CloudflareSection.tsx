@@ -142,7 +142,7 @@ export function CloudflareSection() {
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-green-500" />
               <span className="text-sm text-gray-700 dark:text-gray-300">
-                {t('settings.cloudflare.connectedTo')}{status.accountName && <> to <strong>{status.accountName}</strong></>}
+                {status.accountName ? t('settings.cloudflare.connectedTo', { name: status.accountName }) : t('settings.cloudflare.connectedNoName')}
               </span>
             </div>
             <button

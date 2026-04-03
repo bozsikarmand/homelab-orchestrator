@@ -365,7 +365,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             onChange={(e) => {
               setConfig((prev) => ({ ...prev, name: e.target.value }));
             }}
-            placeholder="My Server"
+            placeholder={t('setup.provider.namePlaceholder')}
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
           />
         </div>
