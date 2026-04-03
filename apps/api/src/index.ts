@@ -8,7 +8,7 @@ import { verifyBootstrapToken, verifyKeycloakToken } from './utils/jwt.js';
 import { createTerminalSession } from './services/terminal.js';
 import { getAuthMode } from './middleware/auth.js';
 
-import { authRouter } from './routes/auth.js';
+import { authRouter } from './routes/auth/index.js';
 import { orgsRouter } from './routes/orgs.js';
 import { providersRouter } from './routes/providers.js';
 import { serversRouter } from './routes/servers.js';

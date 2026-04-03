@@ -1,0 +1,167 @@
+import { Router } from 'express';
+import { prisma } from '../../lib/prisma.js';
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  getRefreshTokenExpiry,
+} from '../../utils/jwt.js';
+import { audit, getAuditContext } from '../../services/audit.js';
+import { setAuthCookies } from '../../utils/cookies.js';
+import { exchangeRateLimit } from '../../middleware/rateLimit.js';
+
+export const oidcRouter: Router = Router();
+
+// Keycloak token exchange — frontend sends Keycloak access token, gets user info + org context
+oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
+  try {
+    const { token, idToken, nonce } = req.body;
+    if (!token) {
+      return res.status(400).json({ error: 'Keycloak token required' });
+    }
+
+    const { ConfigService } = await import('../../services/config.js');
+    const configService = new ConfigService();
+    const keycloakConfig = await configService.getConfig('auth.keycloak');
+    if (!keycloakConfig) {
+      return res.status(400).json({ error: 'Keycloak not configured' });
+    }
+
+    const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
+    if (!parsed.clientId) {
+      return res.status(500).json({ error: 'Keycloak clientId not configured' });
+    }
+
+    const { verifyKeycloakToken, extractKeycloakProfile } = await import('../../utils/jwt.js');
+    const payload = await verifyKeycloakToken(token, parsed.issuerUrl, parsed.clientId);
+    const profile = extractKeycloakProfile(payload);
+
+    // Require verified email to prevent account takeover via email matching
+    if (!profile.emailVerified) {
+      return res.status(403).json({ error: 'Email not verified in identity provider' });
+    }
+
+    // Validate nonce from id_token if provided (replay protection)
+    if (idToken && nonce) {
+      try {
+        const idPayload = await verifyKeycloakToken(idToken, parsed.issuerUrl, parsed.clientId);
+        if (idPayload.nonce !== nonce) {
+          return res.status(400).json({ error: 'Nonce mismatch — possible token replay' });
+        }
+      } catch (err) {
+        console.warn('Nonce validation failed (id_token verification error):', err instanceof Error ? err.message : err);
+      }
+    }
+
+    // Find or create user
+    let provisioningAction: 'returning' | 'linked_existing' | 'new_user' = 'returning';
+
+    let user = await prisma.user.findFirst({
+      where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
+      include: {
+        orgMemberships: {
+          include: { org: { select: { id: true, name: true, slug: true } } },
+        },
+      },
+    });
+
+    if (user && !user.oidcSubject) {
+      provisioningAction = 'linked_existing';
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { oidcSubject: profile.sub, name: profile.name },
+      });
+    }
+
+    if (!user) {
+      provisioningAction = 'new_user';
+      const newUser = await prisma.user.create({
+        data: {
+          email: profile.email,
+          name: profile.name,
+          oidcSubject: profile.sub,
+          isActive: true,
+          isPlatformAdmin: false,
+        },
+      });
+
+      const defaultOrg = await prisma.organization.findFirst({ where: { slug: 'default' } });
+      if (defaultOrg) {
+        await prisma.orgMember.create({
+          data: { orgId: defaultOrg.id, userId: newUser.id, role: 'MEMBER' },
+        }).catch(() => {});
+      }
+
+      user = await prisma.user.findUniqueOrThrow({
+        where: { id: newUser.id },
+        include: {
+          orgMemberships: {
+            include: { org: { select: { id: true, name: true, slug: true } } },
+          },
+        },
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(401).json({ error: 'Account is disabled' });
+    }
+
+    const defaultOrg = user.orgMemberships[0];
+
+    // Generate session tokens + set cookies (same as login)
+    const accessToken = generateAccessToken({
+      userId: user.id,
+      email: user.email,
+      orgId: defaultOrg?.org.id,
+      orgRole: defaultOrg?.role,
+    });
+
+    const refreshToken = generateRefreshToken();
+    await prisma.session.create({
+      data: {
+        userId: user.id,
+        refreshToken,
+        expiresAt: getRefreshTokenExpiry(),
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      },
+    });
+
+    setAuthCookies(res, accessToken, refreshToken);
+
+    await audit({ ...getAuditContext(req), userId: user.id, orgId: defaultOrg?.org.id }, {
+      action: 'LOGIN',
+      resource: 'auth',
+      resourceId: user.id,
+      details: {
+        provider: 'keycloak',
+        provisioningAction,
+        oidcSubject: profile.sub,
+        email: profile.email,
+      },
+    });
+
+    res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        isPlatformAdmin: user.isPlatformAdmin,
+      },
+      orgs: user.orgMemberships.map((m) => ({
+        id: m.org.id,
+        name: m.org.name,
+        slug: m.org.slug,
+        role: m.role,
+      })),
+      currentOrg: defaultOrg ? {
+        id: defaultOrg.org.id,
+        name: defaultOrg.org.name,
+        slug: defaultOrg.org.slug,
+        role: defaultOrg.role,
+      } : null,
+    });
+  } catch (error) {
+    console.error('Keycloak exchange failed:', error);
+    res.status(401).json({ error: 'Invalid Keycloak token' });
+  }
+});
