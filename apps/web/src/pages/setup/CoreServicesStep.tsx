@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Shield, Globe, Loader2, Check, X, Network } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -17,6 +18,7 @@ interface ServiceStatus {
 }
 
 export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
+  const { t } = useTranslation();
   const { currentOrg } = useAuth();
   const [orgId, setOrgId] = useState(currentOrg?.id);
 
@@ -79,7 +81,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         orgId,
         serverId: server.id,
         catalogSlug: slug,
-        name: slug === 'openbao' ? 'OpenBao Secrets Manager' : 'Traefik Reverse Proxy',
+        name: slug === 'openbao' ? t('setup.services.openBaoName') : t('setup.services.traefikName'),
         config: {
           ip_address: ip.includes('/') ? ip : `${ip}${subnetMask}`,
           gateway: gateway || undefined,
@@ -99,7 +101,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               setStatus({ deploying: false, completed: true, error: null, jobId });
             } else if (service.status === 'ERROR') {
               clearInterval(pollInterval);
-              setStatus({ deploying: false, completed: false, error: 'Deploy failed — check job logs', jobId });
+              setStatus({ deploying: false, completed: false, error: t('setup.services.deployFailed'), jobId });
             }
           } catch { /* ignore poll errors */ }
         }, 5000);
@@ -148,9 +150,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Network & Core Services</h2>
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{t('setup.services.title')}</h2>
         <p className="mt-1 text-gray-600 dark:text-gray-400">
-          Configure your network and deploy essential infrastructure services.
+          {t('setup.services.description')}
         </p>
       </div>
 
@@ -159,14 +161,14 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
           <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
             <Network className="w-4 h-4" />
-            Network Configuration
+            {t('setup.services.networkConfig')}
           </h3>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            These settings apply to all services in your organization.
+            {t('setup.services.networkConfigDesc')}
           </p>
           <div className="flex gap-3 flex-wrap">
             <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Domain</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.domain')}</label>
               <input
                 type="text"
                 value={domain}
@@ -176,7 +178,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Default Gateway</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.defaultGateway')}</label>
               <input
                 type="text"
                 value={gateway}
@@ -186,7 +188,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Subnet</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.subnet')}</label>
               <select
                 value={subnetMask}
                 onChange={(e) => setSubnetMask(e.target.value)}
@@ -214,8 +216,8 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           />
           <Shield className="w-5 h-5 text-brand-600 shrink-0" />
           <div className="flex-1">
-            <div className="font-medium text-gray-900 dark:text-white">OpenBao Secrets Manager</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">Secure secrets storage with Transit encryption</div>
+            <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.openBaoName')}</div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.openBaoDesc')}</div>
           </div>
           {openBaoStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
           {openBaoStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
@@ -223,7 +225,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         </label>
         {deployOpenBao && !deploying && (
           <div className="ml-10 -mt-1 mb-2">
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">VM IP Address</label>
+            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
             <input
               type="text"
               value={openBaoIp}
@@ -244,8 +246,8 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           />
           <Globe className="w-5 h-5 text-brand-600 shrink-0" />
           <div className="flex-1">
-            <div className="font-medium text-gray-900 dark:text-white">Traefik Reverse Proxy</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">HTTPS routing + Cloudflare tunnel integration</div>
+            <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.traefikName')}</div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.traefikDesc')}</div>
           </div>
           {traefikStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
           {traefikStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
@@ -253,7 +255,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         </label>
         {deployTraefik && !deploying && (
           <div className="ml-10 -mt-1 mb-2">
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">VM IP Address</label>
+            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
             <input
               type="text"
               value={traefikIp}
@@ -281,12 +283,12 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
 
       <div className="flex justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
         <button onClick={onBack} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">
-          Back
+          {t('common.back')}
         </button>
         <div className="flex gap-3">
           {!deploying && !allDone && (
             <button onClick={handleSkip} className="px-4 py-2 text-gray-500 hover:text-gray-700 dark:hover:text-white text-sm">
-              Skip
+              {t('setup.skip')}
             </button>
           )}
           {!deploying && !allDone && (deployOpenBao || deployTraefik) && (
@@ -294,7 +296,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               onClick={handleDeploy}
               className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700"
             >
-              Deploy Selected
+              {t('setup.services.deploySelected')}
             </button>
           )}
           {allDone && (
@@ -302,7 +304,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               onClick={onNext}
               className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700"
             >
-              Continue
+              {t('setup.services.continue')}
             </button>
           )}
         </div>

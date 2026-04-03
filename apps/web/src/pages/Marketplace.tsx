@@ -103,7 +103,7 @@ export default function Marketplace() {
   const deployMutation = useMutation({
     mutationFn: (data: any) => api.post('/services', data),
     onSuccess: (res: any) => {
-      toast.success('Deployment started');
+      toast.success(t('marketplace.deploymentStarted'));
       queryClient.invalidateQueries({ queryKey: ['services'] });
       setDeploySlug(null);
       if (res.job?.id) navigate(`/jobs`);
@@ -332,7 +332,7 @@ export default function Marketplace() {
                 {/* Storage pool selector */}
                 {deployForm.serverId && storagePools.length > 0 && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Storage Pool</label>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.storagePool')}</label>
                     <select
                       value={deployForm.config.storage_pool ?? ''}
                       onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, storage_pool: e.target.value } }))}
@@ -351,7 +351,7 @@ export default function Marketplace() {
                 {deployForm.serverId && !hasOwnIpVars && (
                   <>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">IP Address</label>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.ipAddress')}</label>
                       <input
                         type="text"
                         value={deployForm.config.ip_address ?? ''}
@@ -367,7 +367,7 @@ export default function Marketplace() {
                       </summary>
                       <div className="mt-2 grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Gateway</label>
+                          <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('marketplace.gateway')}</label>
                           <input
                             type="text"
                             value={deployForm.config.gateway ?? ''}
@@ -377,7 +377,7 @@ export default function Marketplace() {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">VM ID</label>
+                          <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('marketplace.vmIdLabel')}</label>
                           <input
                             type="number"
                             value={deployForm.config.vm_id ?? ''}
@@ -395,7 +395,7 @@ export default function Marketplace() {
                 {deployForm.serverId && (
                   <details className="text-sm">
                     <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-                      SSH Public Key{vmPrefixes.length >= 2 ? 's' : ''}
+                      {vmPrefixes.length >= 2 ? t('marketplace.sshPublicKeys') : t('marketplace.sshPublicKey')}
                     </summary>
                     <div className="mt-2 space-y-2">
                       {vmPrefixes.length >= 2 ? (
@@ -429,7 +429,7 @@ export default function Marketplace() {
                 {/* Auto-generated passwords notice */}
                 {autoGenVars.length > 0 && (
                   <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2 text-sm text-blue-700 dark:text-blue-300">
-                    {autoGenVars.length} password{autoGenVars.length > 1 ? 's' : ''} will be auto-generated
+                    {t('marketplace.autoGenPasswords', { count: autoGenVars.length })}
                   </div>
                 )}
 

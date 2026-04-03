@@ -12,6 +12,7 @@ import { useState, useRef, lazy, Suspense, useEffect } from 'react';
 const Terminal = lazy(() => import('../components/Terminal').then(m => ({ default: m.Terminal })));
 
 function ResourceEditor({ serviceId }: { serviceId: string }) {
+  const { t } = useTranslation();
   const toast = useToast();
   const [vmConfig, setVmConfig] = useState<{ cores: number; memory: number; disks: { id: string; size: number }[]; status: string } | null>(null);
   const [editing, setEditing] = useState(false);
@@ -42,7 +43,7 @@ function ResourceEditor({ serviceId }: { serviceId: string }) {
     setSaving(true);
     try {
       await api.put(`/services/${serviceId}/resources`, form);
-      toast.success('Resources updated — restart the service to apply CPU/RAM changes');
+      toast.success(t('services.resourcesUpdated'));
       setEditing(false);
       await syncConfig();
     } catch (err: any) {
@@ -55,52 +56,52 @@ function ResourceEditor({ serviceId }: { serviceId: string }) {
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Resources</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.resources')}</h2>
         <div className="flex gap-2">
-          <button onClick={syncConfig} disabled={syncing} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" title="Sync from Proxmox">
+          <button onClick={syncConfig} disabled={syncing} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" title={t('services.syncFromProxmox')}>
             <RefreshCw className={`w-4 h-4 text-gray-500 ${syncing ? 'animate-spin' : ''}`} />
           </button>
           {!editing && vmConfig && (
-            <button onClick={() => setEditing(true)} className="text-xs text-brand-600 hover:text-brand-500">Edit</button>
+            <button onClick={() => setEditing(true)} className="text-xs text-brand-600 hover:text-brand-500">{t('services.edit')}</button>
           )}
         </div>
       </div>
       {!vmConfig ? (
-        <p className="text-sm text-gray-400">Loading...</p>
+        <p className="text-sm text-gray-400">{t('common.loading')}</p>
       ) : editing ? (
         <div className="space-y-3">
           <div>
             <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
-              <Cpu className="w-4 h-4" /> CPU Cores
+              <Cpu className="w-4 h-4" /> {t('services.cpuCores')}
             </label>
             <input type="number" min={1} max={32} value={form.cores} onChange={e => setForm(f => ({ ...f, cores: parseInt(e.target.value) || 1 }))}
               className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white" />
           </div>
           <div>
             <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
-              <MemoryStick className="w-4 h-4" /> Memory (MB)
+              <MemoryStick className="w-4 h-4" /> {t('services.memoryMb')}
             </label>
             <input type="number" min={512} max={65536} step={512} value={form.memory} onChange={e => setForm(f => ({ ...f, memory: parseInt(e.target.value) || 512 }))}
               className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white" />
           </div>
           <div>
             <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
-              <HardDrive className="w-4 h-4" /> Disk (GB) — only grow
+              <HardDrive className="w-4 h-4" /> {t('services.diskGb')}
             </label>
             <input type="number" min={form.diskSize} max={2000} value={form.diskSize} onChange={e => setForm(f => ({ ...f, diskSize: parseInt(e.target.value) || 10 }))}
               className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white" />
           </div>
           <div className="flex gap-2 pt-2">
             <button onClick={saveResources} disabled={saving} className="flex items-center gap-1 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50">
-              <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save'}
+              <Save className="w-3.5 h-3.5" /> {saving ? t('common.saving') : t('common.save')}
             </button>
-            <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700">Cancel</button>
+            <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700">{t('common.cancel')}</button>
           </div>
         </div>
       ) : (
         <dl className="space-y-3 text-sm">
-          <div className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><Cpu className="w-4 h-4" /> CPU</dt><dd className="text-gray-900 dark:text-white">{vmConfig.cores} cores</dd></div>
-          <div className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><MemoryStick className="w-4 h-4" /> Memory</dt><dd className="text-gray-900 dark:text-white">{vmConfig.memory} MB</dd></div>
+          <div className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><Cpu className="w-4 h-4" /> {t('services.cpu')}</dt><dd className="text-gray-900 dark:text-white">{vmConfig.cores} {t('services.cores')}</dd></div>
+          <div className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><MemoryStick className="w-4 h-4" /> {t('services.memory')}</dt><dd className="text-gray-900 dark:text-white">{vmConfig.memory} MB</dd></div>
           {vmConfig.disks?.map((d: any) => (
             <div key={d.id} className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><HardDrive className="w-4 h-4" /> {d.id}</dt><dd className="text-gray-900 dark:text-white">{Math.round(d.size / 1073741824)} GB</dd></div>
           ))}
@@ -136,7 +137,7 @@ export default function ServiceDetail() {
   const actionMutation = useMutation({
     mutationFn: ({ action }: { action: string }) => api.post(`/services/${id}/${action}`),
     onSuccess: (res: any) => {
-      toast.success('Action started');
+      toast.success(t('services.actionStarted'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
       if (res.job?.id) setActiveJobId(res.job.id);
     },
@@ -146,7 +147,7 @@ export default function ServiceDetail() {
   const deleteMutation = useMutation({
     mutationFn: () => api.del(`/services/${id}`),
     onSuccess: (res: any) => {
-      toast.success('Destroy started');
+      toast.success(t('services.destroyStarted'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
       if (res.job?.id) setActiveJobId(res.job.id);
     },
@@ -173,7 +174,7 @@ export default function ServiceDetail() {
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    toast.success('Copied');
+    toast.success(t('services.copied'));
   };
 
   const toggleKeyVisibility = (key: string) => {
@@ -188,7 +189,7 @@ export default function ServiceDetail() {
   if (isLoading) return <CardSkeleton />;
 
   const service = data?.service;
-  if (!service) return <p className="text-gray-500 dark:text-gray-400">Service not found</p>;
+  if (!service) return <p className="text-gray-500 dark:text-gray-400">{t('services.notFound')}</p>;
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -202,7 +203,7 @@ export default function ServiceDetail() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{service.name}</h1>
-          <p className="text-gray-500 dark:text-gray-400">{service.catalogSlug} &middot; {service.ipAddress || 'No IP'}</p>
+          <p className="text-gray-500 dark:text-gray-400">{service.catalogSlug} &middot; {service.ipAddress || t('services.noIp')}</p>
         </div>
         <div className="flex items-center gap-2">
           {service.status === 'STOPPED' && (
@@ -213,7 +214,7 @@ export default function ServiceDetail() {
           {service.status === 'RUNNING' && (
             <>
               <button onClick={() => setShowTerminal(!showTerminal)} className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600">
-                <TerminalSquare className="w-4 h-4" /> Console
+                <TerminalSquare className="w-4 h-4" /> {t('services.console')}
               </button>
               {service.catalogSlug === 'game-server' && (
               <button
@@ -221,7 +222,7 @@ export default function ServiceDetail() {
                 disabled={uploading}
                 className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600 disabled:opacity-50"
               >
-                <Upload className="w-4 h-4" /> {uploading ? uploadProgress : 'Upload Data'}
+                <Upload className="w-4 h-4" /> {uploading ? uploadProgress : t('services.uploadData')}
               </button>
               )}
               <input
@@ -233,7 +234,7 @@ export default function ServiceDetail() {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   setUploading(true);
-                  setUploadProgress('Uploading...');
+                  setUploadProgress(t('services.uploading'));
                   try {
                     const formData = new FormData();
                     formData.append('file', file);
@@ -246,7 +247,7 @@ export default function ServiceDetail() {
                       const body = await res.json().catch(() => ({}));
                       throw new Error(body.error?.message || body.error || 'Upload failed');
                     }
-                    toast.success(`Uploaded ${file.name} — server restarting`);
+                    toast.success(t('services.uploadedRestarting', { name: file.name }));
                   } catch (err: any) {
                     toast.error(err.message);
                   } finally {
@@ -265,7 +266,7 @@ export default function ServiceDetail() {
             </>
           )}
           <button
-            onClick={() => { if (confirm('Are you sure?')) deleteMutation.mutate(); }}
+            onClick={() => { if (confirm(t('services.confirmDestroy'))) deleteMutation.mutate(); }}
             className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
           >
             <Trash2 className="w-4 h-4" /> {t('common.destroy')}
@@ -277,11 +278,11 @@ export default function ServiceDetail() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Info */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">Info</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('services.info')}</h2>
           <dl className="space-y-3 text-sm">
-            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">Server</dt><dd className="text-gray-900 dark:text-white">{service.server?.name}</dd></div>
-            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">VM ID</dt><dd className="text-gray-900 dark:text-white">{service.vmId ?? '-'}</dd></div>
-            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">IP</dt><dd className="text-gray-900 dark:text-white">{service.ipAddress ?? '-'}</dd></div>
+            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">{t('services.server')}</dt><dd className="text-gray-900 dark:text-white">{service.server?.name}</dd></div>
+            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">{t('services.vmId')}</dt><dd className="text-gray-900 dark:text-white">{service.vmId ?? '-'}</dd></div>
+            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">{t('services.ip')}</dt><dd className="text-gray-900 dark:text-white">{service.ipAddress ?? '-'}</dd></div>
           </dl>
         </div>
 
@@ -311,7 +312,7 @@ export default function ServiceDetail() {
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Key className="w-5 h-5" /> Credentials
+              <Key className="w-5 h-5" /> {t('services.credentials')}
               {credentialsBackend === 'openbao' && (
                 <span className="text-xs font-normal text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">OpenBao</span>
               )}
@@ -322,7 +323,7 @@ export default function ServiceDetail() {
               className="flex items-center gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
             >
               {showCredentials ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              {credentialsLoading ? 'Loading...' : showCredentials ? 'Hide' : 'Show'}
+              {credentialsLoading ? t('common.loading') : showCredentials ? t('services.credentialsHide') : t('services.credentialsShow')}
             </button>
           </div>
           {showCredentials && credentials && (() => {
@@ -340,14 +341,14 @@ export default function ServiceDetail() {
                     <button
                       onClick={() => toggleKeyVisibility(key)}
                       className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                      title={visibleKeys.has(key) ? 'Hide' : 'Reveal'}
+                      title={visibleKeys.has(key) ? t('services.credentialsHide') : t('services.credentialsReveal')}
                     >
                       {visibleKeys.has(key) ? <EyeOff className="w-3.5 h-3.5 text-gray-500" /> : <Eye className="w-3.5 h-3.5 text-gray-500" />}
                     </button>
                     <button
                       onClick={() => copyToClipboard(typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value))}
                       className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                      title="Copy"
+                      title={t('services.copy')}
                     >
                       <Copy className="w-3.5 h-3.5 text-gray-500" />
                     </button>
@@ -365,13 +366,13 @@ export default function ServiceDetail() {
               <div className="space-y-4">
                 {passwords && Object.keys(passwords).length > 0 && (
                   <>
-                    <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Passwords</h3>
+                    <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('services.passwords')}</h3>
                     {Object.entries(passwords).map(([k, v]) => renderCredItem(k, v))}
                   </>
                 )}
                 {Object.keys(postDeployCreds).length > 0 && (
                   <>
-                    {passwords && <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-4">Service Data</h3>}
+                    {passwords && <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-4">{t('services.serviceData')}</h3>}
                     {Object.entries(postDeployCreds).map(([k, v]) => renderCredItem(k, v))}
                   </>
                 )}
@@ -379,7 +380,7 @@ export default function ServiceDetail() {
             );
           })()}
           {showCredentials && !credentials && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">No credentials collected. Redeploy the service to collect credentials automatically.</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noCredentials')}</p>
           )}
         </div>
       )}
@@ -387,7 +388,7 @@ export default function ServiceDetail() {
       {/* Terminal */}
       {showTerminal && service.status === 'RUNNING' && (
         <div className="mt-6 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800" style={{ height: '400px' }}>
-          <Suspense fallback={<div className="p-4 text-gray-400">Loading terminal...</div>}>
+          <Suspense fallback={<div className="p-4 text-gray-400">{t('services.loadingTerminal')}</div>}>
             <Terminal
               serviceId={service.id}
               onClose={() => setShowTerminal(false)}
