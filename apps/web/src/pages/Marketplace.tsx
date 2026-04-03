@@ -363,7 +363,7 @@ export default function Marketplace() {
                     </div>
                     <details className="text-sm">
                       <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-                        Advanced ({[deployForm.config.gateway ? 'GW: ' + deployForm.config.gateway : orgSettings?.defaultGateway ? 'GW: ' + orgSettings.defaultGateway : 'GW: auto', deployForm.config.vm_id ? 'VM ID: ' + deployForm.config.vm_id : 'VM ID: Auto'].join(', ')})
+                        {t('marketplace.advancedInfra')} ({[deployForm.config.gateway ? 'GW: ' + deployForm.config.gateway : orgSettings?.defaultGateway ? 'GW: ' + orgSettings.defaultGateway : 'GW: auto', deployForm.config.vm_id ? 'VM ID: ' + deployForm.config.vm_id : 'VM ID: Auto'].join(', ')})
                       </summary>
                       <div className="mt-2 grid grid-cols-2 gap-3">
                         <div>
@@ -450,7 +450,7 @@ export default function Marketplace() {
                       onClick={() => setShowAdvanced(!showAdvanced)}
                       className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
                     >
-                      <span>Advanced ({optionalVars.length})</span>
+                      <span>{t('marketplace.advanced', { count: optionalVars.length })}</span>
                       <ChevronDown className={`w-4 h-4 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
                     </button>
                     {showAdvanced && (

@@ -248,7 +248,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
               {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
             <button
-              onClick={() => { navigator.clipboard.writeText(createdKey); toast.success('Copied!'); }}
+              onClick={() => { navigator.clipboard.writeText(createdKey); toast.success(t('security.copied')); }}
               className="p-1 text-gray-500 hover:text-gray-700"
             >
               <Copy className="w-4 h-4" />
@@ -315,11 +315,11 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
               onChange={(e) => setNewKeyExpiry(e.target.value)}
               className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white"
             >
-              <option value="30">30 days</option>
-              <option value="90">90 days</option>
-              <option value="180">180 days</option>
-              <option value="365">1 year</option>
-              <option value="">No expiry</option>
+              <option value="30">{t('security.30days')}</option>
+              <option value="90">{t('security.90days')}</option>
+              <option value="180">{t('security.180days')}</option>
+              <option value="365">{t('security.1year')}</option>
+              <option value="">{t('security.noExpiry')}</option>
             </select>
           </div>
 
@@ -360,7 +360,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
                   <code>{key.keyPrefix}...</code>
                   {' — '}
                   {key.scopes.join(', ')}
-                  {key.lastUsedAt && ` — Last used: ${new Date(key.lastUsedAt).toLocaleDateString()}`}
+                  {key.lastUsedAt && ` — ${t('security.lastUsed', { date: new Date(key.lastUsedAt).toLocaleDateString() })}`}
                 </p>
               </div>
               <button
@@ -421,7 +421,7 @@ function SsoSection({ orgId }: { orgId: string }) {
         <div className="space-y-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Issuer URL
+              {t('security.issuerUrl')}
             </label>
             <input
               type="url"
@@ -433,7 +433,7 @@ function SsoSection({ orgId }: { orgId: string }) {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Client ID
+              {t('security.clientId')}
             </label>
             <input
               type="text"
@@ -444,7 +444,7 @@ function SsoSection({ orgId }: { orgId: string }) {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Client Secret
+              {t('security.clientSecret')}
             </label>
             <input
               type="password"
@@ -455,7 +455,7 @@ function SsoSection({ orgId }: { orgId: string }) {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Button Label
+              {t('security.buttonLabel')}
             </label>
             <input
               type="text"

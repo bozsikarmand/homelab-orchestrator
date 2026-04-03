@@ -24,7 +24,7 @@ export default function Jobs() {
   const cancelMutation = useMutation({
     mutationFn: (jobId: string) => api.post(`/jobs/${jobId}/cancel`),
     onSuccess: () => {
-      toast.success('Job cancelled');
+      toast.success(t('jobs.cancelled'));
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
     },
     onError: (err) => toast.error(err.message),
@@ -49,7 +49,7 @@ export default function Jobs() {
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
             <thead className="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                {[t('common.type'), 'Target', t('common.status'), t('jobs.progress'), t('common.created'), t('common.actions')].map((h) => (
+                {[t('common.type'), t('jobs.target'), t('common.status'), t('jobs.progress'), t('common.created'), t('common.actions')].map((h) => (
                   <th key={h} className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                     {h}
                   </th>
@@ -119,7 +119,7 @@ export default function Jobs() {
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('jobs.viewLogs')}</h2>
             <button onClick={() => setViewingJobId(null)} className="text-sm text-gray-400 hover:text-gray-600">
-              Close
+              {t('jobs.close')}
             </button>
           </div>
           <JobLogs jobId={viewingJobId} />

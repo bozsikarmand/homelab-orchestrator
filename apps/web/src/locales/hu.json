@@ -80,7 +80,17 @@
     "services": "Szolgaltatasok",
     "adopt": "Csatlakozas",
     "harden": "Megszilardittas",
-    "stats": "Statisztikak"
+    "stats": "Statisztikak",
+    "adoptStarted": "Szerver csatlakoztatás elindítva",
+    "hardenStarted": "Szerver megerősítés elindítva",
+    "notFound": "Szerver nem található",
+    "info": "Szerver információ",
+    "hardened": "Megerősítve",
+    "serverDetails": "Szerver adatok",
+    "connectAndAdopt": "Csatlakozás és átvétel",
+    "selectProvider": "-- Válassz szolgáltatót --",
+    "noProviders": "Nincsenek szolgáltatók konfigurálva. Először adj hozzá egyet a Beállításokban.",
+    "serverCreated": "A <strong>{{name}}</strong> szerver létrehozva. Kattints az alábbi gombra a kapcsolat teszteléséhez és a szerver adatok lekéréséhez."
   },
   "marketplace": {
     "title": "Piactér",
@@ -103,7 +113,8 @@
     "sshPublicKey": "SSH nyilvános kulcs",
     "sshPublicKeys": "SSH nyilvános kulcsok",
     "autoGenPasswords": "{{count}} jelszó automatikusan generálódik",
-    "advanced": "Haladó ({{count}})"
+    "advanced": "Haladó ({{count}})",
+    "advancedInfra": "Haladó"
   },
   "services": {
     "title": "Szolgáltatások",
@@ -146,7 +157,8 @@
     "noCredentials": "Nincsenek gyűjtött hitelesítő adatok. Telepítsd újra a szolgáltatást az automatikus gyűjtéshez.",
     "loadingTerminal": "Terminál betöltése...",
     "admin": "Admin",
-    "confirmDestroy": "Biztosan törlöd?"
+    "confirmDestroy": "Biztosan törlöd?",
+    "uploadFailed": "Feltöltés sikertelen"
   },
   "jobs": {
     "title": "Feladatok",
@@ -155,7 +167,10 @@
     "cancel": "Megse",
     "progress": "Haladas",
     "triggeredBy": "Inditotta",
-    "duration": "Idotartam"
+    "duration": "Idotartam",
+    "cancelled": "Feladat megszakítva",
+    "target": "Célpont",
+    "close": "Bezárás"
   },
   "audit": {
     "title": "Naplo",
@@ -314,7 +329,18 @@
     "ssoSetup": "OIDC beállítása",
     "ssoSaved": "OIDC konfiguráció mentve",
     "ssoRemoved": "OIDC konfiguráció eltávolítva",
-    "ssoRemoveConfig": "OIDC eltávolítása"
+    "ssoRemoveConfig": "OIDC eltávolítása",
+    "copied": "Másolva!",
+    "issuerUrl": "Kibocsátó URL",
+    "clientId": "Client ID",
+    "clientSecret": "Client Secret",
+    "buttonLabel": "Gomb felirata",
+    "noExpiry": "Nincs lejárat",
+    "30days": "30 nap",
+    "90days": "90 nap",
+    "180days": "180 nap",
+    "1year": "1 év",
+    "lastUsed": "Utoljára használva: {{date}}"
   },
   "billing": {
     "title": "Számlázás & Csomagok",
@@ -449,7 +475,71 @@
       "proxmoxApiHelp": "Hozz létre egy API tokent a Proxmox-ban: Datacenter → Permissions → API Tokens → Add. Használj dedikált felhasználót (pl. orchestrator@pve) PVEAdmin szerepkörrel.",
       "sshKeysManaged": "Az SSH kulcsok automatikusan kezelődnek — az orchestrator a saját deploy kulcsát használja, ami induláskor van csatolva.",
       "failedToSave": "Szolgáltató mentése sikertelen"
-    }
+    },
+    "loadingSetup": "Beállítás betöltése...",
+    "initialSetup": "Kezdeti beállítás",
+    "backups": {
+      "title": "Automatikus mentések",
+      "description": "Engedélyezd az ütemezett mentéseket az adataid védelméhez. Minden backup titkosítva van.",
+      "enableBackups": "Automatikus mentések engedélyezése",
+      "recommended": "Ajánlott — véd az adatvesztés ellen",
+      "retentionPeriod": "Megőrzési időszak",
+      "retentionDays": "{{count}} nap",
+      "weekly": "Hetente",
+      "daily": "Naponta",
+      "customizeNote": "Az egyedi ütemezéseket és cron kifejezéseket a Beállítások → Mentések oldalon módosíthatod a beállítás után.",
+      "backupsEnabled": "Automatikus mentések engedélyezve",
+      "backupsSkipped": "Mentések kihagyva",
+      "enableAndContinue": "Engedélyezés és folytatás",
+      "skipAndContinue": "Kihagyás és folytatás"
+    },
+    "step": "{{step}}. lépés"
+  },
+  "backups": {
+    "title": "Mentések",
+    "started": "Backup elindítva",
+    "deleted": "Backup törölve",
+    "checksumVerified": "Ellenőrzőösszeg helyes",
+    "checksumMismatch": "Ellenőrzőösszeg nem egyezik!",
+    "scheduleUpdated": "Ütemezés frissítve",
+    "restoreConfirm": "Visszaállítod ezt a backup-ot? Ez felülírhatja a jelenlegi adatokat.",
+    "restoreStarted": "Visszaállítás elindítva",
+    "deleteConfirm": "Törlöd ezt a backup-ot?",
+    "schedules": "Ütemezések",
+    "schedulesActive": "{{count}} aktív",
+    "type": "Típus",
+    "status": "Állapot",
+    "size": "Méret",
+    "created": "Létrehozva",
+    "expires": "Lejárat",
+    "actions": "Műveletek",
+    "noBackups": "Még nincsenek backup-ok",
+    "verifyChecksum": "Ellenőrzőösszeg ellenőrzése",
+    "restore": "Visszaállítás",
+    "retentionDays": "nap",
+    "cronExpression": "Cron kifejezés",
+    "retentionLabel": "Megőrzés (nap)"
+  },
+  "monitoring": {
+    "title": "Monitorozás",
+    "staleWarning": "Az állapotjelentések elavultak — a monitorozó rendszer nem működhet",
+    "services": "Szolgáltatások",
+    "cpu": "CPU",
+    "memory": "Memória",
+    "alerts": "Riasztások",
+    "up": "elérhető",
+    "firing": "aktív",
+    "activeAlerts": "Aktív riasztások",
+    "acknowledge": "Tudomásul vétel",
+    "alertAcknowledged": "Riasztás tudomásul véve",
+    "healthStatus": "Állapot",
+    "target": "Célpont",
+    "status": "Állapot",
+    "latency": "Késleltetés",
+    "lastCheck": "Utolsó ellenőrzés",
+    "noHealthData": "Még nincsenek állapotadatok — az ellenőrzések 60 másodpercenként futnak",
+    "alertRules": "Riasztási szabályok",
+    "cooldown": "lehűlés"
   },
   "status": {
     "PENDING": "Varakozik",

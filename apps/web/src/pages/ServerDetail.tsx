@@ -22,7 +22,7 @@ export default function ServerDetail() {
   const adoptMutation = useMutation({
     mutationFn: () => api.post(`/servers/${id}/adopt`),
     onSuccess: () => {
-      toast.success('Server adoption started');
+      toast.success(t('servers.adoptStarted'));
       queryClient.invalidateQueries({ queryKey: ['server', id] });
       queryClient.invalidateQueries({ queryKey: ['servers'] });
     },
@@ -32,7 +32,7 @@ export default function ServerDetail() {
   const hardenMutation = useMutation({
     mutationFn: () => api.post(`/servers/${id}/harden`),
     onSuccess: () => {
-      toast.success('Server hardening started');
+      toast.success(t('servers.hardenStarted'));
       queryClient.invalidateQueries({ queryKey: ['server', id] });
     },
     onError: (err) => toast.error(err.message),
@@ -49,7 +49,7 @@ export default function ServerDetail() {
 
   const server = data?.server;
   if (!server) {
-    return <p className="text-gray-500 dark:text-gray-400">Server not found</p>;
+    return <p className="text-gray-500 dark:text-gray-400">{t('servers.notFound')}</p>;
   }
 
   return (
@@ -92,11 +92,11 @@ export default function ServerDetail() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Server Info */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">Server Info</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('servers.info')}</h2>
           <dl className="space-y-3">
             {[
-              ['SSH User', server.sshUser],
-              ['Hardened', server.hardened ? 'Yes' : 'No'],
+              [t('servers.sshUser'), server.sshUser],
+              [t('servers.hardened'), server.hardened ? t('common.yes') : t('common.no')],
               ...(server.cpuCores ? [
                 [t('servers.cores'), server.cpuCores],
                 [t('servers.memory'), `${Math.round((server.memoryMB || 0) / 1024)} GB`],

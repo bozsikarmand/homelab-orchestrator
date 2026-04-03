@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Archive, Clock } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useToast } from '../../lib/toast';
@@ -16,6 +17,7 @@ const SCHEDULES = [
 ];
 
 export function BackupsStep({ onNext, onBack }: Props) {
+  const { t } = useTranslation();
   const toast = useToast();
   const [enableBackups, setEnableBackups] = useState(true);
   const [retentionDays, setRetentionDays] = useState(7);
@@ -28,7 +30,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
         enabled: enableBackups,
         retentionDays,
       });
-      toast.success(enableBackups ? 'Automatic backups enabled' : 'Backups skipped');
+      toast.success(enableBackups ? t('setup.backups.backupsEnabled') : t('setup.backups.backupsSkipped'));
       onNext();
     } catch (err: any) {
       toast.error(err.message);
@@ -41,18 +43,18 @@ export function BackupsStep({ onNext, onBack }: Props) {
     <div className="space-y-6">
       <div className="text-center">
         <Archive className="mx-auto h-12 w-12 text-brand-600 dark:text-brand-400" />
-        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">Automatic Backups</h2>
+        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">{t('setup.backups.title')}</h2>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-          Enable scheduled backups to protect your data. All backups are encrypted at rest.
+          {t('setup.backups.description')}
         </p>
       </div>
 
       {/* Enable toggle */}
       <div className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-4">
         <div>
-          <h3 className="font-medium text-gray-900 dark:text-white">Enable automatic backups</h3>
+          <h3 className="font-medium text-gray-900 dark:text-white">{t('setup.backups.enableBackups')}</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Recommended — protects against data loss
+            {t('setup.backups.recommended')}
           </p>
         </div>
         <button
@@ -72,7 +74,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
           {/* Retention */}
           <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Retention period
+              {t('setup.backups.retentionPeriod')}
             </label>
             <div className="flex items-center gap-3">
               <input
@@ -84,7 +86,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
                 className="flex-1"
               />
               <span className="text-sm font-medium text-gray-900 dark:text-white w-16 text-right">
-                {retentionDays} days
+                {t('setup.backups.retentionDays', { count: retentionDays })}
               </span>
             </div>
           </div>
@@ -99,14 +101,14 @@ export function BackupsStep({ onNext, onBack }: Props) {
                 </div>
                 <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                   <Clock className="w-3 h-3" />
-                  {s.key === 'vmsnapshots' ? 'Weekly' : 'Daily'}
+                  {s.key === 'vmsnapshots' ? t('setup.backups.weekly') : t('setup.backups.daily')}
                 </div>
               </div>
             ))}
           </div>
 
           <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-            You can customize individual schedules and cron expressions in Settings &rarr; Backups after setup.
+            {t('setup.backups.customizeNote')}
           </p>
         </>
       )}
@@ -117,14 +119,14 @@ export function BackupsStep({ onNext, onBack }: Props) {
           onClick={onBack}
           className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
         >
-          Back
+          {t('common.back')}
         </button>
         <button
           onClick={handleSave}
           disabled={saving}
           className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
-          {saving ? 'Saving...' : enableBackups ? 'Enable & Continue' : 'Skip & Continue'}
+          {saving ? t('common.saving') : enableBackups ? t('setup.backups.enableAndContinue') : t('setup.backups.skipAndContinue')}
         </button>
       </div>
     </div>
