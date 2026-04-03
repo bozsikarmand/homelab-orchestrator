@@ -282,7 +282,7 @@ export class DeployEngine {
             const configService = getConfigService();
             await configService.setConfig('secrets.openbao', {
               url: `https://${ipAddress}:8200`,
-              rootToken: initOutput.root_token,
+              token: initOutput.root_token,
             }, true);
             await logger.info('OpenBao auto-configured as secrets backend');
           }

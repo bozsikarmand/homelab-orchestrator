@@ -408,7 +408,7 @@ export default function ServiceDetail() {
                 onClick={() => setActiveJobId(activeJobId === job.id ? null : job.id)}
                 className="w-full flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left"
               >
-                <span className="text-sm text-gray-700 dark:text-gray-300">{job.type.replace(/_/g, ' ')}</span>
+                <span className="text-sm text-gray-700 dark:text-gray-300">{t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}</span>
                 <StatusBadge status={job.status} />
               </button>
             ))}

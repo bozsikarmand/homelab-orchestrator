@@ -144,7 +144,7 @@ export default function ServerDetail() {
           <div className="space-y-2">
             {server.jobs.map((job: any) => (
               <div key={job.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-                <span className="text-sm text-gray-700 dark:text-gray-300">{job.type.replace(/_/g, ' ')}</span>
+                <span className="text-sm text-gray-700 dark:text-gray-300">{t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}</span>
                 <StatusBadge status={job.status} />
               </div>
             ))}
