@@ -15,7 +15,7 @@ function detectLanguage(): string {
   if (storedLang && storedLang !== 'hu') return storedLang;
   if (storedLang === 'hu') return 'hu-informal';
   const browserLang = navigator.language?.toLowerCase() || '';
-  if (browserLang.startsWith('hu')) return 'hu-informal';
+  if (browserLang.startsWith('hu')) return 'hu-formal';
   return 'en';
 }
 
