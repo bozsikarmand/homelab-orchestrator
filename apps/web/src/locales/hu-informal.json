@@ -379,6 +379,16 @@
     "activate": "Aktiválás"
   },
   "setup": {
+    "steps": {
+      "welcome": "Üdvözlés",
+      "provider": "Szolgáltató",
+      "email": "E-mail",
+      "admin": "Adminisztrátor",
+      "security": "Biztonság",
+      "services": "Szolgáltatások",
+      "backups": "Mentések",
+      "complete": "Befejezés"
+    },
     "welcomeTitle": "Üdvözlünk a Homelab Orchestrator-ban",
     "welcomeDesc": "Állítsuk be a platformot az infrastruktúra kezeléséhez.",
     "beforeYouBegin": "Mielőtt elkezded",
