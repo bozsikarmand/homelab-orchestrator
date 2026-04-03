@@ -39,7 +39,7 @@ function formatDate(d: string | null): string {
 }
 
 export default function Backups() {
-  useTranslation();
+  const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [showSchedules, setShowSchedules] = useState(false);
@@ -58,7 +58,7 @@ export default function Backups() {
   const triggerMutation = useMutation({
     mutationFn: (type: string) => api.post('/backups', { type }),
     onSuccess: () => {
-      toast.success('Backup started');
+      toast.success(t('backups.started'));
       queryClient.invalidateQueries({ queryKey: ['backups'] });
     },
     onError: (err) => toast.error(err.message),
@@ -67,7 +67,7 @@ export default function Backups() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/backups/${id}`),
     onSuccess: () => {
-      toast.success('Backup deleted');
+      toast.success(t('backups.deleted'));
       queryClient.invalidateQueries({ queryKey: ['backups'] });
     },
     onError: (err) => toast.error(err.message),
@@ -76,8 +76,8 @@ export default function Backups() {
   const verifyMutation = useMutation({
     mutationFn: (id: string) => api.post<{ valid: boolean }>(`/backups/${id}/verify`),
     onSuccess: (res) => {
-      if (res.valid) toast.success('Checksum verified');
-      else toast.error('Checksum mismatch!');
+      if (res.valid) toast.success(t('backups.checksumVerified'));
+      else toast.error(t('backups.checksumMismatch'));
       queryClient.invalidateQueries({ queryKey: ['backups'] });
     },
     onError: (err) => toast.error(err.message),
@@ -87,7 +87,7 @@ export default function Backups() {
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
       api.put(`/backups/schedules/${id}`, { enabled }),
     onSuccess: () => {
-      toast.success('Schedule updated');
+      toast.success(t('backups.scheduleUpdated'));
       queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
     },
     onError: (err) => toast.error(err.message),
@@ -97,7 +97,7 @@ export default function Backups() {
     mutationFn: ({ id, ...data }: { id: string; cronExpression?: string; retentionDays?: number }) =>
       api.put(`/backups/schedules/${id}`, data),
     onSuccess: () => {
-      toast.success('Schedule updated');
+      toast.success(t('backups.scheduleUpdated'));
       queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
     },
     onError: (err) => toast.error(err.message),
@@ -111,7 +111,7 @@ export default function Backups() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Archive className="w-6 h-6" />
-          Backups
+          {t('backups.title')}
         </h1>
         <div className="flex gap-2">
           {Object.entries(TYPE_LABELS).map(([type, { label, icon: Icon }]) => (
@@ -136,7 +136,7 @@ export default function Backups() {
         >
           <span className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
             <Clock className="w-4 h-4" />
-            Schedules ({schedules.filter((s: any) => s.enabled).length} active)
+            {t('backups.schedules')} ({t('backups.schedulesActive', { count: schedules.filter((s: any) => s.enabled).length })})
           </span>
           <ChevronDown className={clsx('w-4 h-4 text-gray-400 transition-transform', showSchedules && 'rotate-180')} />
         </button>
@@ -156,18 +156,18 @@ export default function Backups() {
                     value={s.cronExpression}
                     onChange={(e) => updateSchedule.mutate({ id: s.id, cronExpression: e.target.value })}
                     className="w-28 text-xs font-mono rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                    title="Cron expression"
+                    title={t('backups.cronExpression')}
                   />
                   <input
                     type="number"
                     value={s.retentionDays}
                     onChange={(e) => updateSchedule.mutate({ id: s.id, retentionDays: Number(e.target.value) })}
                     className="w-14 text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                    title="Retention (days)"
+                    title={t('backups.retentionLabel')}
                     min={1}
                     max={365}
                   />
-                  <span className="text-xs text-gray-500">days</span>
+                  <span className="text-xs text-gray-500">{t('backups.retentionDays')}</span>
                   <button
                     onClick={() => toggleSchedule.mutate({ id: s.id, enabled: !s.enabled })}
                     className={clsx(
@@ -192,12 +192,12 @@ export default function Backups() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 dark:border-gray-800">
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Size</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Expires</th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.type')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.status')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.size')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.created')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.expires')}</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">{t('backups.actions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -206,7 +206,7 @@ export default function Backups() {
                 <Loader2 className="w-5 h-5 animate-spin mx-auto" />
               </td></tr>
             ) : backups.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">No backups yet</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">{t('backups.noBackups')}</td></tr>
             ) : backups.map((b: any) => {
               const typeInfo = TYPE_LABELS[b.type] ?? { label: b.type, icon: Archive };
               const Icon = typeInfo.icon;
@@ -231,7 +231,7 @@ export default function Backups() {
                         <button
                           onClick={() => verifyMutation.mutate(b.id)}
                           className="p-1 text-gray-400 hover:text-blue-600"
-                          title="Verify checksum"
+                          title={t('backups.verifyChecksum')}
                         >
                           {b.verifiedAt ? <CheckCircle className="w-4 h-4 text-green-500" /> : <RefreshCw className="w-4 h-4" />}
                         </button>
@@ -239,22 +239,22 @@ export default function Backups() {
                       {b.status === 'COMPLETED' && (
                         <button
                           onClick={() => {
-                            if (confirm('Restore this backup? This may overwrite current data.')) {
-                              api.post(`/backups/${b.id}/restore`).then(() => toast.success('Restore started'));
+                            if (confirm(t('backups.restoreConfirm'))) {
+                              api.post(`/backups/${b.id}/restore`).then(() => toast.success(t('backups.restoreStarted')));
                             }
                           }}
                           className="p-1 text-gray-400 hover:text-yellow-600"
-                          title="Restore"
+                          title={t('backups.restore')}
                         >
                           <Play className="w-4 h-4" />
                         </button>
                       )}
                       <button
                         onClick={() => {
-                          if (confirm('Delete this backup?')) deleteMutation.mutate(b.id);
+                          if (confirm(t('backups.deleteConfirm'))) deleteMutation.mutate(b.id);
                         }}
                         className="p-1 text-gray-400 hover:text-red-600"
-                        title="Delete"
+                        title={t('common.delete')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

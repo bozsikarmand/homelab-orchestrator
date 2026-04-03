@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useSetup, type SetupStep } from '../lib/setup';
 import { Stepper } from '../components/Stepper';
 import { WelcomeStep } from './setup/WelcomeStep';
@@ -24,6 +25,7 @@ const STEPS = [
 
 export default function Setup() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { status, isLoading, currentStep, setCurrentStep, completeWelcome } = useSetup();
 
   const handleWelcomeNext = async () => {
@@ -53,7 +55,7 @@ export default function Setup() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400">
           <Loader2 className="h-6 w-6 animate-spin" />
-          <span>Loading setup...</span>
+          <span>{t('setup.loadingSetup')}</span>
         </div>
       </div>
     );
@@ -81,7 +83,7 @@ export default function Setup() {
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Homelab Orchestrator</h1>
-          <p className="text-gray-600 dark:text-gray-400">Initial Setup</p>
+          <p className="text-gray-600 dark:text-gray-400">{t('setup.initialSetup')}</p>
         </div>
 
         <div className="mb-8">

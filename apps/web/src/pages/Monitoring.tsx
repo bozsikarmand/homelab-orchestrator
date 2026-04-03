@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import clsx from 'clsx';
@@ -44,6 +45,7 @@ function ProgressBar({ value, max = 1, color }: { value: number; max?: number; c
 }
 
 export default function Monitoring() {
+  const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -73,7 +75,7 @@ export default function Monitoring() {
   const ackMutation = useMutation({
     mutationFn: (id: string) => api.post(`/monitoring/alerts/${id}/acknowledge`),
     onSuccess: () => {
-      toast.success('Alert acknowledged');
+      toast.success(t('monitoring.alertAcknowledged'));
       queryClient.invalidateQueries({ queryKey: ['monitoring-alerts'] });
     },
   });
@@ -102,7 +104,7 @@ export default function Monitoring() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Activity className="w-6 h-6" />
-          Monitoring
+          {t('monitoring.title')}
         </h1>
         {summary && (
           <span className={clsx('text-sm font-semibold', STATUS_COLORS[summary.overall as keyof typeof STATUS_COLORS])}>
@@ -114,39 +116,39 @@ export default function Monitoring() {
       {isStale && (
         <div className="mb-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 px-4 py-2 text-sm text-yellow-700 dark:text-yellow-300 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4" />
-          Health checks are stale — the monitoring system may be down
+          {t('monitoring.staleWarning')}
         </div>
       )}
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-          <div className="text-xs text-gray-500 mb-1">Services</div>
+          <div className="text-xs text-gray-500 mb-1">{t('monitoring.services')}</div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
             {summary?.services?.up ?? 0}/{summary?.services?.total ?? 0}
           </div>
-          <div className="text-xs text-gray-400">up</div>
+          <div className="text-xs text-gray-400">{t('monitoring.up')}</div>
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-          <div className="text-xs text-gray-500 mb-1">CPU</div>
+          <div className="text-xs text-gray-500 mb-1">{t('monitoring.cpu')}</div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
             {((summary?.servers?.avgCpu ?? 0) * 100).toFixed(0)}%
           </div>
           <ProgressBar value={summary?.servers?.avgCpu ?? 0} color={summary?.servers?.avgCpu > 0.8 ? 'bg-red-500' : 'bg-brand-500'} />
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-          <div className="text-xs text-gray-500 mb-1">Memory</div>
+          <div className="text-xs text-gray-500 mb-1">{t('monitoring.memory')}</div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
             {((summary?.servers?.avgMemory ?? 0) * 100).toFixed(0)}%
           </div>
           <ProgressBar value={summary?.servers?.avgMemory ?? 0} color={summary?.servers?.avgMemory > 0.8 ? 'bg-red-500' : 'bg-brand-500'} />
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-          <div className="text-xs text-gray-500 mb-1">Alerts</div>
+          <div className="text-xs text-gray-500 mb-1">{t('monitoring.alerts')}</div>
           <div className={clsx('text-2xl font-bold', alerts.length > 0 ? 'text-red-600' : 'text-gray-900 dark:text-white')}>
             {alerts.length}
           </div>
-          <div className="text-xs text-gray-400">firing</div>
+          <div className="text-xs text-gray-400">{t('monitoring.firing')}</div>
         </div>
       </div>
 
@@ -155,7 +157,7 @@ export default function Monitoring() {
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
             <Bell className="w-4 h-4 text-red-500" />
-            <span className="font-medium text-gray-900 dark:text-white">Active Alerts</span>
+            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.activeAlerts')}</span>
           </div>
           <div className="divide-y divide-gray-100 dark:divide-gray-800">
             {alerts.map((a: any) => (
@@ -173,7 +175,7 @@ export default function Monitoring() {
                   onClick={() => ackMutation.mutate(a.id)}
                   className="text-xs text-brand-600 hover:text-brand-500"
                 >
-                  Acknowledge
+                  {t('monitoring.acknowledge')}
                 </button>
               </div>
             ))}
@@ -184,15 +186,15 @@ export default function Monitoring() {
       {/* Health grid */}
       <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden mb-6">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
-          <span className="font-medium text-gray-900 dark:text-white">Health Status</span>
+          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.healthStatus')}</span>
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 dark:border-gray-800">
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Target</th>
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Latency</th>
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Last Check</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.target')}</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.status')}</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.latency')}</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.lastCheck')}</th>
             </tr>
           </thead>
           <tbody>
@@ -210,7 +212,7 @@ export default function Monitoring() {
               </tr>
             ))}
             {health.length === 0 && (
-              <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-500">No health data yet — checks run every 60 seconds</td></tr>
+              <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-500">{t('monitoring.noHealthData')}</td></tr>
             )}
           </tbody>
         </table>
@@ -219,7 +221,7 @@ export default function Monitoring() {
       {/* Alert Rules */}
       <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
-          <span className="font-medium text-gray-900 dark:text-white">Alert Rules</span>
+          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.alertRules')}</span>
         </div>
         <div className="divide-y divide-gray-100 dark:divide-gray-800">
           {rules.map((r: any) => (
@@ -227,7 +229,7 @@ export default function Monitoring() {
               <div>
                 <span className="text-sm font-medium text-gray-900 dark:text-white">{r.name}</span>
                 <span className="ml-2 text-xs text-gray-400">
-                  {r.metric} {r.operator} {r.threshold} — cooldown {r.cooldownMinutes}m
+                  {r.metric} {r.operator} {r.threshold} — {t('monitoring.cooldown')} {r.cooldownMinutes}m
                 </span>
               </div>
               <button

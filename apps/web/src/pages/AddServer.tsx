@@ -47,7 +47,7 @@ export default function AddServer() {
   const adoptMutation = useMutation({
     mutationFn: (id: string) => api.post(`/servers/${id}/adopt`),
     onSuccess: () => {
-      toast.success('Server adoption started');
+      toast.success(t('servers.adoptStarted'));
       navigate('/servers');
     },
     onError: (err) => toast.error(err.message),
@@ -89,9 +89,9 @@ export default function AddServer() {
                   : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900',
             )}
           >
-            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">Step {s}</div>
+            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('setup.step', { step: s })}</div>
             <div className="text-sm font-medium text-gray-900 dark:text-white">
-              {s === 1 ? 'Server Details' : 'Connect & Adopt'}
+              {s === 1 ? t('servers.serverDetails') : t('servers.connectAndAdopt')}
             </div>
           </div>
         ))}
@@ -114,14 +114,14 @@ export default function AddServer() {
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.provider')}</label>
             <select value={form.providerId} onChange={(e) => setForm((f) => ({ ...f, providerId: e.target.value }))} className={inputClass} required>
-              <option value="">-- Select provider --</option>
+              <option value="">{t('servers.selectProvider')}</option>
               {providers.map((p: any) => (
                 <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
               ))}
             </select>
             {providers.length === 0 && (
               <p className="mt-1 text-sm text-yellow-600 dark:text-yellow-400">
-                No providers configured. Add one in Settings first.
+                {t('servers.noProviders')}
               </p>
             )}
           </div>
@@ -140,10 +140,7 @@ export default function AddServer() {
 
       {step === 2 && (
         <form onSubmit={handleStep2} className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            Server <strong className="text-gray-900 dark:text-white">{form.name}</strong> created.
-            Click below to test the connection and fetch server stats.
-          </p>
+          <p className="text-sm text-gray-600 dark:text-gray-400" dangerouslySetInnerHTML={{ __html: t('servers.serverCreated', { name: form.name }) }} />
 
           <div className="pt-2 flex justify-between">
             <button type="button" onClick={() => setStep(1)} className="text-sm text-gray-500 hover:text-gray-700">

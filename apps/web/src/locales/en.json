@@ -80,7 +80,17 @@
     "services": "Services",
     "adopt": "Adopt",
     "harden": "Harden",
-    "stats": "Statistics"
+    "stats": "Statistics",
+    "adoptStarted": "Server adoption started",
+    "hardenStarted": "Server hardening started",
+    "notFound": "Server not found",
+    "info": "Server Info",
+    "hardened": "Hardened",
+    "serverDetails": "Server Details",
+    "connectAndAdopt": "Connect & Adopt",
+    "selectProvider": "-- Select provider --",
+    "noProviders": "No providers configured. Add one in Settings first.",
+    "serverCreated": "Server <strong>{{name}}</strong> created. Click below to test the connection and fetch server stats."
   },
   "marketplace": {
     "title": "Marketplace",
@@ -103,7 +113,8 @@
     "sshPublicKey": "SSH Public Key",
     "sshPublicKeys": "SSH Public Keys",
     "autoGenPasswords": "{{count}} password(s) will be auto-generated",
-    "advanced": "Advanced ({{count}})"
+    "advanced": "Advanced ({{count}})",
+    "advancedInfra": "Advanced"
   },
   "services": {
     "title": "Services",
@@ -146,7 +157,8 @@
     "noCredentials": "No credentials collected. Redeploy the service to collect credentials automatically.",
     "loadingTerminal": "Loading terminal...",
     "admin": "Admin",
-    "confirmDestroy": "Are you sure?"
+    "confirmDestroy": "Are you sure?",
+    "uploadFailed": "Upload failed"
   },
   "jobs": {
     "title": "Jobs",
@@ -155,7 +167,10 @@
     "cancel": "Cancel",
     "progress": "Progress",
     "triggeredBy": "Triggered by",
-    "duration": "Duration"
+    "duration": "Duration",
+    "cancelled": "Job cancelled",
+    "target": "Target",
+    "close": "Close"
   },
   "audit": {
     "title": "Audit Log",
@@ -314,7 +329,18 @@
     "ssoSetup": "Configure OIDC",
     "ssoSaved": "OIDC configuration saved",
     "ssoRemoved": "OIDC configuration removed",
-    "ssoRemoveConfig": "Remove OIDC"
+    "ssoRemoveConfig": "Remove OIDC",
+    "copied": "Copied!",
+    "issuerUrl": "Issuer URL",
+    "clientId": "Client ID",
+    "clientSecret": "Client Secret",
+    "buttonLabel": "Button Label",
+    "noExpiry": "No expiry",
+    "30days": "30 days",
+    "90days": "90 days",
+    "180days": "180 days",
+    "1year": "1 year",
+    "lastUsed": "Last used: {{date}}"
   },
   "billing": {
     "title": "Billing & Plans",
@@ -449,7 +475,71 @@
       "proxmoxApiHelp": "Create an API token in Proxmox: Datacenter → Permissions → API Tokens → Add. Use a dedicated user (e.g. orchestrator@pve) with PVEAdmin role.",
       "sshKeysManaged": "SSH keys are automatically managed — the orchestrator uses its own deploy key mounted at startup.",
       "failedToSave": "Failed to save provider"
-    }
+    },
+    "loadingSetup": "Loading setup...",
+    "initialSetup": "Initial Setup",
+    "backups": {
+      "title": "Automatic Backups",
+      "description": "Enable scheduled backups to protect your data. All backups are encrypted at rest.",
+      "enableBackups": "Enable automatic backups",
+      "recommended": "Recommended — protects against data loss",
+      "retentionPeriod": "Retention period",
+      "retentionDays": "{{count}} days",
+      "weekly": "Weekly",
+      "daily": "Daily",
+      "customizeNote": "You can customize individual schedules and cron expressions in Settings → Backups after setup.",
+      "backupsEnabled": "Automatic backups enabled",
+      "backupsSkipped": "Backups skipped",
+      "enableAndContinue": "Enable & Continue",
+      "skipAndContinue": "Skip & Continue"
+    },
+    "step": "Step {{step}}"
+  },
+  "backups": {
+    "title": "Backups",
+    "started": "Backup started",
+    "deleted": "Backup deleted",
+    "checksumVerified": "Checksum verified",
+    "checksumMismatch": "Checksum mismatch!",
+    "scheduleUpdated": "Schedule updated",
+    "restoreConfirm": "Restore this backup? This may overwrite current data.",
+    "restoreStarted": "Restore started",
+    "deleteConfirm": "Delete this backup?",
+    "schedules": "Schedules",
+    "schedulesActive": "{{count}} active",
+    "type": "Type",
+    "status": "Status",
+    "size": "Size",
+    "created": "Created",
+    "expires": "Expires",
+    "actions": "Actions",
+    "noBackups": "No backups yet",
+    "verifyChecksum": "Verify checksum",
+    "restore": "Restore",
+    "retentionDays": "days",
+    "cronExpression": "Cron expression",
+    "retentionLabel": "Retention (days)"
+  },
+  "monitoring": {
+    "title": "Monitoring",
+    "staleWarning": "Health checks are stale — the monitoring system may be down",
+    "services": "Services",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "alerts": "Alerts",
+    "up": "up",
+    "firing": "firing",
+    "activeAlerts": "Active Alerts",
+    "acknowledge": "Acknowledge",
+    "alertAcknowledged": "Alert acknowledged",
+    "healthStatus": "Health Status",
+    "target": "Target",
+    "status": "Status",
+    "latency": "Latency",
+    "lastCheck": "Last Check",
+    "noHealthData": "No health data yet — checks run every 60 seconds",
+    "alertRules": "Alert Rules",
+    "cooldown": "cooldown"
   },
   "status": {
     "PENDING": "Pending",

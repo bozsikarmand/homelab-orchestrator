@@ -245,7 +245,7 @@ export default function ServiceDetail() {
                     });
                     if (!res.ok) {
                       const body = await res.json().catch(() => ({}));
-                      throw new Error(body.error?.message || body.error || 'Upload failed');
+                      throw new Error(body.error?.message || body.error || t('services.uploadFailed'));
                     }
                     toast.success(t('services.uploadedRestarting', { name: file.name }));
                   } catch (err: any) {
