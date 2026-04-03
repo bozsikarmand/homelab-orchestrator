@@ -96,19 +96,21 @@ export class ProxmoxProvider implements InfraProvider {
   // Connection
   // ---------------------------------------------------------------------------
 
-  async testConnection(): Promise<{ success: boolean; message: string; nodes?: string[] }> {
+  async testConnection(): Promise<{ success: boolean; message: string; nodes?: string[]; nodeCount?: number; error?: string }> {
     try {
       const nodes = await this.request<PveNode[]>('/nodes');
       const nodeNames = nodes.map((n) => n.node);
       return {
         success: true,
-        message: `Connected to Proxmox cluster with ${nodes.length} node(s)`,
+        message: `PROXMOX_CONNECTED`,
         nodes: nodeNames,
+        nodeCount: nodes.length,
       };
     } catch (err: any) {
       return {
         success: false,
-        message: `Connection failed: ${err.message}`,
+        message: `PROXMOX_CONNECTION_FAILED`,
+        error: err.message,
       };
     }
   }

@@ -64,10 +64,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
     try {
       const result = await testProvider(config);
       setTestResult(result.success);
-      setTestMessage(result.message);
-      if (result.success) setShowInfra(true);
-      if (!result.success) {
-        setError(result.message);
+      if (result.success) {
+        setTestMessage(t('setup.connectionSuccess') + (result.nodeCount ? ` (${result.nodeCount} node)` : ''));
+        setShowInfra(true);
+      } else {
+        const msg = result.error || t('setup.connectionFailed');
+        setTestMessage(msg);
+        setError(msg);
       }
       // Auto-fill defaultNode from test response (Proxmox returns node names)
       if (result.success && result.nodes?.length && !config.credentials.defaultNode) {
