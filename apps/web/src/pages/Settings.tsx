@@ -55,6 +55,9 @@ export default function Settings() {
           </div>
         )}
 
+        {/* Network */}
+        {currentOrg && <NetworkSection orgId={currentOrg.id} />}
+
         {/* Providers */}
         {currentOrg && <ProvidersSection orgId={currentOrg.id} />}
 
@@ -490,6 +493,121 @@ function SecretsBackendSection() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// =============================================================================
+// Network Section (org-level domain, gateway, subnet)
+// =============================================================================
+
+function NetworkSection({ orgId }: { orgId: string }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: settings, isLoading } = useQuery({
+    queryKey: ['org-settings', orgId],
+    queryFn: () => api.get<Record<string, any>>(`/orgs/${orgId}/settings`),
+  });
+
+  const [domain, setDomain] = useState('');
+  const [gateway, setGateway] = useState('');
+  const [subnetMask, setSubnetMask] = useState('/24');
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (settings && !loaded) {
+      setDomain(settings.domain || '');
+      setGateway(settings.defaultGateway || '');
+      setSubnetMask(settings.subnetMask || '/24');
+      setLoaded(true);
+    }
+  }, [settings, loaded]);
+
+  const saveMutation = useMutation({
+    mutationFn: () => api.put(`/orgs/${orgId}/settings`, {
+      domain: domain || undefined,
+      defaultGateway: gateway || undefined,
+      subnetMask: subnetMask || '/24',
+    }),
+    onSuccess: () => {
+      toast.success('Network settings saved');
+      queryClient.invalidateQueries({ queryKey: ['org-settings', orgId] });
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+
+  if (isLoading) return null;
+
+  const hasChanges = domain !== (settings?.domain || '') ||
+    gateway !== (settings?.defaultGateway || '') ||
+    subnetMask !== (settings?.subnetMask || '/24');
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1 flex items-center gap-2">
+        <Globe className="w-5 h-5" />
+        Network
+      </h2>
+      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+        Default network settings for service deployments.
+      </p>
+
+      <div className="space-y-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Domain</label>
+          <input
+            type="text"
+            value={domain}
+            onChange={(e) => setDomain(e.target.value)}
+            placeholder="e.g. example.com"
+            className={inputClass}
+          />
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            Used for Traefik routing, DNS records, and service URLs.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Default Gateway</label>
+            <input
+              type="text"
+              value={gateway}
+              onChange={(e) => setGateway(e.target.value)}
+              placeholder="e.g. 192.168.1.1"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subnet</label>
+            <select
+              value={subnetMask}
+              onChange={(e) => setSubnetMask(e.target.value)}
+              className={inputClass}
+            >
+              <option value="/24">/24</option>
+              <option value="/23">/23</option>
+              <option value="/22">/22</option>
+              <option value="/16">/16</option>
+            </select>
+          </div>
+        </div>
+
+        {hasChanges && (
+          <div className="flex justify-end">
+            <button
+              onClick={() => saveMutation.mutate()}
+              disabled={saveMutation.isPending}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {saveMutation.isPending ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
