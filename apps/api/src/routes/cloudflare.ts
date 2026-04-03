@@ -74,6 +74,13 @@ cloudflareRouter.post('/connect', async (req, res) => {
       if (zones.length === 1) {
         cfConfig.zoneId = zones[0].id;
         cfConfig.zoneName = zones[0].name;
+      } else if (zones.length > 1) {
+        const domain = process.env.TRAEFIK_DOMAIN || '';
+        const match = domain ? zones.find(z => z.name === domain) : null;
+        if (match) {
+          cfConfig.zoneId = match.id;
+          cfConfig.zoneName = match.name;
+        }
       }
     } catch { /* no Zone permission */ }
 
