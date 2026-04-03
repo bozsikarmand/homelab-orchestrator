@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Shield, Globe, Loader2, Check, X, Network } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { JobLogs } from '../../components/JobLogs';
 
 interface CoreServicesStepProps {
   onNext: () => void;
@@ -263,6 +264,14 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           </div>
         )}
       </div>
+
+      {/* Live deploy logs */}
+      {(openBaoStatus.jobId || traefikStatus.jobId) && deploying && (
+        <div className="space-y-2">
+          {openBaoStatus.jobId && <JobLogs jobId={openBaoStatus.jobId} />}
+          {traefikStatus.jobId && openBaoStatus.completed && <JobLogs jobId={traefikStatus.jobId} />}
+        </div>
+      )}
 
       {hasError && (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 text-sm text-red-700 dark:text-red-400">
