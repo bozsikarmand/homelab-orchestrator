@@ -41,7 +41,7 @@ export async function registerWithDatabaseEngine(
   try {
     const dbIpOutput = outputs['db_vm_ip'] ?? outputs['vm_ip'];
     const dbIp = dbIpOutput
-      ? typeof dbIpOutput === 'object' ? (dbIpOutput as any).value : String(dbIpOutput)
+      ? typeof dbIpOutput === 'object' ? (dbIpOutput as Record<string, unknown>).value as string : String(dbIpOutput)
       : null;
 
     if (!dbIp) {
@@ -109,8 +109,11 @@ export async function installOpenBaoAgent(
     return;
   }
 
-  const baoOutputs = openbaoService.outputs as Record<string, any> | null;
-  const openbaoAddr = baoOutputs?.api_addr?.value ?? baoOutputs?.api_addr
+  const baoOutputs = openbaoService.outputs as Record<string, unknown> | null;
+  const apiAddrOutput = baoOutputs?.api_addr;
+  const openbaoAddr = (typeof apiAddrOutput === 'object' && apiAddrOutput !== null
+    ? (apiAddrOutput as Record<string, unknown>).value
+    : apiAddrOutput)
     ?? (openbaoService.ipAddress ? `https://${openbaoService.ipAddress}:8200` : null);
   if (!openbaoAddr) return;
 
@@ -124,7 +127,7 @@ export async function installOpenBaoAgent(
     const ipKey = `${prefix}_vm_ip`;
     const ipOutput = outputs[ipKey];
     if (ipOutput) {
-      const ip = typeof ipOutput === 'object' ? (ipOutput as any).value : String(ipOutput);
+      const ip = typeof ipOutput === 'object' ? (ipOutput as Record<string, unknown>).value as string : String(ipOutput);
       const stripped = ip.includes('/') ? ip.split('/')[0] : ip;
       vmEntries.push({ role: prefix, ip: stripped, keyPath: key.privateKeyPath });
     }
@@ -134,7 +137,7 @@ export async function installOpenBaoAgent(
   if (vmEntries.length === 0 && ephemeralKeys.has('')) {
     const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'];
     if (ipOutput) {
-      const ip = typeof ipOutput === 'object' ? (ipOutput as any).value : String(ipOutput);
+      const ip = typeof ipOutput === 'object' ? (ipOutput as Record<string, unknown>).value as string : String(ipOutput);
       const stripped = ip.includes('/') ? ip.split('/')[0] : ip;
       vmEntries.push({ role: 'app', ip: stripped, keyPath: ephemeralKeys.get('')!.privateKeyPath });
     }

@@ -6,7 +6,7 @@
 import type { Service } from '../../generated/prisma/client.js';
 import type { ServiceDefinition } from '../catalog.js';
 import { getConfigService } from '../config.js';
-import { CloudflareClient } from '../cloudflare.js';
+import { CloudflareClient, type CloudflareConfig } from '../cloudflare.js';
 import { JobLogger } from '../../jobs/log.js';
 import { sshExec } from './ssh.js';
 import { getServicePort } from './utils.js';
@@ -23,7 +23,7 @@ export async function configureServiceDns(
   logger: JobLogger,
 ): Promise<void> {
   const configService = getConfigService();
-  const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config');
+  const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
 
   if (!cfConfig?.zoneId || !cfConfig?.tunnelId || !cfConfig?.accountId) return;
 
@@ -34,8 +34,8 @@ export async function configureServiceDns(
   const orgDomain = await configService.getOrgDomain(service.orgId);
   if (!orgDomain) return;
 
-  const serviceConfig = service.config as Record<string, any> | null;
-  const hostname = serviceConfig?.hostname || `${definition.slug}.${orgDomain}`;
+  const serviceConfig = service.config as Record<string, unknown> | null;
+  const hostname = (serviceConfig?.hostname as string) || `${definition.slug}.${orgDomain}`;
   const backendPort = getServicePort(definition.slug);
   const backendUrl = `http://${ipAddress}:${backendPort}`;
 
@@ -51,7 +51,7 @@ export async function configureServiceDns(
   // 2. Tunnel ingress rule (skip if wildcard exists)
   const tunnelCfg = await cf.getTunnelConfig(cfConfig.accountId, cfConfig.tunnelId);
   const hasWildcard = tunnelCfg.ingress?.some(
-    (r: any) => r.hostname === `*.${orgDomain}`,
+    (r) => r.hostname === `*.${orgDomain}`,
   );
   if (!hasWildcard) {
     const added = await cf.addIngressRule(
@@ -84,7 +84,7 @@ export async function installCloudflared(
   logger: JobLogger,
 ): Promise<void> {
   const configService = getConfigService();
-  const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config');
+  const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
 
   await logger.info(`CF config check: tunnelId=${!!cfConfig?.tunnelId}, accountId=${!!cfConfig?.accountId}`);
   if (!cfConfig?.tunnelId || !cfConfig?.accountId) return;
@@ -132,7 +132,7 @@ export async function cleanupServiceDns(
   logger: JobLogger,
 ): Promise<void> {
   const configService = getConfigService();
-  const cfConfig = await configService.getConfig<Record<string, any>>('cloudflare.config');
+  const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
   if (!cfConfig?.zoneId || !cfConfig?.accountId) return;
 
   const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
@@ -142,8 +142,8 @@ export async function cleanupServiceDns(
   const orgDomain = await configService.getOrgDomain(service.orgId);
   if (!orgDomain) return;
 
-  const serviceConfig = service.config as Record<string, any> | null;
-  const hostname = serviceConfig?.hostname || `${service.catalogSlug}.${orgDomain}`;
+  const serviceConfig = service.config as Record<string, unknown> | null;
+  const hostname = (serviceConfig?.hostname as string) || `${service.catalogSlug}.${orgDomain}`;
 
   // Remove DNS CNAME
   try {

@@ -39,11 +39,23 @@ export interface CfIngressRule {
   hostname?: string;
   service: string;
   path?: string;
-  originRequest?: Record<string, any>;
+  originRequest?: Record<string, unknown>;
 }
 
 export interface CfTunnelConfig {
   ingress: CfIngressRule[];
+}
+
+export interface CloudflareConfig {
+  accountId?: string;
+  accountName?: string;
+  zoneId?: string;
+  zoneName?: string;
+  tunnelId?: string;
+  tunnelName?: string;
+  accessTokenId?: string;
+  accessTokenName?: string;
+  accessClientId?: string;
 }
 
 export class CloudflareClient {
@@ -61,7 +73,7 @@ export class CloudflareClient {
       },
     });
 
-    const data = await res.json() as { success: boolean; result: T; errors?: any[] };
+    const data = await res.json() as { success: boolean; result: T; errors?: Array<{ message: string }> };
     if (!data.success) {
       const msg = data.errors?.[0]?.message || `CF API error (${res.status})`;
       throw new Error(msg);
@@ -74,7 +86,7 @@ export class CloudflareClient {
     const res = await fetch(`${CF_API}/user/tokens/verify`, {
       headers: { Authorization: `Bearer ${this.token}` },
     });
-    const data = await res.json() as { success: boolean; result: any; errors?: any[]; messages?: any[] };
+    const data = await res.json() as { success: boolean; result: { id: string; status: string }; errors?: Array<{ message: string }>; messages?: Array<{ message: string }> };
     if (!data.success) {
       const msg = data.errors?.[0]?.message || `CF verify failed (${res.status})`;
       console.error('CF verify response:', JSON.stringify(data));

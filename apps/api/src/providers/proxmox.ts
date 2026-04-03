@@ -59,7 +59,7 @@ export class ProxmoxProvider implements InfraProvider {
   // HTTP client
   // ---------------------------------------------------------------------------
 
-  private async request<T = any>(path: string, options: RequestInit = {}): Promise<T> {
+  private async request<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.endpoint}/api2/json${path}`;
 
     // Proxmox typically uses self-signed certificates
@@ -98,8 +98,8 @@ export class ProxmoxProvider implements InfraProvider {
 
   async testConnection(): Promise<{ success: boolean; message: string; nodes?: string[] }> {
     try {
-      const nodes = await this.request<any[]>('/nodes');
-      const nodeNames = nodes.map((n) => n.node as string);
+      const nodes = await this.request<PveNode[]>('/nodes');
+      const nodeNames = nodes.map((n) => n.node);
       return {
         success: true,
         message: `Connected to Proxmox cluster with ${nodes.length} node(s)`,
@@ -123,7 +123,7 @@ export class ProxmoxProvider implements InfraProvider {
     const targetNode = node || this.defaultNode;
     if (!targetNode) throw new Error('No node specified');
 
-    const storages = await this.request<any[]>(`/nodes/${targetNode}/storage`);
+    const storages = await this.request<PveStorageInfo[]>(`/nodes/${targetNode}/storage`);
     return storages
       .filter((s) => s.active === 1 && s.enabled !== 0)
       .map((s) => ({
@@ -141,7 +141,7 @@ export class ProxmoxProvider implements InfraProvider {
   // ---------------------------------------------------------------------------
 
   async listNodes(): Promise<NodeInfo[]> {
-    const nodes = await this.request<any[]>('/nodes');
+    const nodes = await this.request<PveNode[]>('/nodes');
 
     return nodes.map((n) => ({
       id: n.node,
@@ -158,7 +158,7 @@ export class ProxmoxProvider implements InfraProvider {
   }
 
   async getNodeStats(nodeId: string): Promise<NodeStats> {
-    const status = await this.request<any>(`/nodes/${nodeId}/status`);
+    const status = await this.request<PveNodeStatus>(`/nodes/${nodeId}/status`);
 
     return {
       cpu: status.cpu || 0,
@@ -181,7 +181,7 @@ export class ProxmoxProvider implements InfraProvider {
     }
 
     // Cluster-wide listing via /cluster/resources
-    const resources = await this.request<any[]>('/cluster/resources?type=vm');
+    const resources = await this.request<PveResource[]>('/cluster/resources?type=vm');
 
     return resources
       .filter((r) => r.type === 'qemu' || r.type === 'lxc')
@@ -190,8 +190,8 @@ export class ProxmoxProvider implements InfraProvider {
 
   private async listVMsOnNode(node: string): Promise<VMInfo[]> {
     const [qemuVMs, lxcContainers] = await Promise.all([
-      this.request<any[]>(`/nodes/${node}/qemu`).catch(() => []),
-      this.request<any[]>(`/nodes/${node}/lxc`).catch(() => []),
+      this.request<PveVmStatus[]>(`/nodes/${node}/qemu`).catch(() => []),
+      this.request<PveVmStatus[]>(`/nodes/${node}/lxc`).catch(() => []),
     ]);
 
     return [
@@ -209,8 +209,8 @@ export class ProxmoxProvider implements InfraProvider {
     const endpoint = isQemu ? 'qemu' : 'lxc';
 
     const [status, config] = await Promise.all([
-      this.request<any>(`/nodes/${node}/${endpoint}/${vmid}/status/current`),
-      this.request<any>(`/nodes/${node}/${endpoint}/${vmid}/config`),
+      this.request<PveVmStatus>(`/nodes/${node}/${endpoint}/${vmid}/status/current`),
+      this.request<PveVmConfig>(`/nodes/${node}/${endpoint}/${vmid}/config`),
     ]);
 
     const base = mapStatusToVM(status, node, isQemu ? 'vm' : 'container');
@@ -261,7 +261,7 @@ export class ProxmoxProvider implements InfraProvider {
 
     // Stop first if running
     try {
-      const status = await this.request<any>(`/nodes/${node}/${endpoint}/${vmid}/status/current`);
+      const status = await this.request<PveVmStatus>(`/nodes/${node}/${endpoint}/${vmid}/status/current`);
       if (status.status === 'running') {
         const stopTask = await this.request<string>(
           `/nodes/${node}/${endpoint}/${vmid}/status/stop`,
@@ -298,7 +298,7 @@ export class ProxmoxProvider implements InfraProvider {
 
     // Disk resize (only grow, Proxmox doesn't support shrink)
     if (config.diskSize !== undefined) {
-      const currentConfig = await this.request<any>(`/nodes/${node}/${endpoint}/${vmid}/config`);
+      const currentConfig = await this.request<PveVmConfig>(`/nodes/${node}/${endpoint}/${vmid}/config`);
       // Find the main disk (virtio0 or scsi0)
       const diskKey = currentConfig.virtio0 ? 'virtio0' : currentConfig.scsi0 ? 'scsi0' : null;
       if (diskKey) {
@@ -326,7 +326,7 @@ export class ProxmoxProvider implements InfraProvider {
     // Try QEMU guest agent first
     if (isQemu) {
       try {
-        const result = await this.request<any>(
+        const result = await this.request<PveNetworkInterface[]>(
           `/nodes/${node}/qemu/${vmid}/agent/network-get-interfaces`,
         );
 
@@ -351,9 +351,9 @@ export class ProxmoxProvider implements InfraProvider {
 
       // Fallback to Cloud-Init config
       try {
-        const config = await this.request<any>(`/nodes/${node}/qemu/${vmid}/config`);
+        const config = await this.request<PveVmConfig>(`/nodes/${node}/qemu/${vmid}/config`);
         for (let i = 0; i <= 9; i++) {
-          const val = config[`ipconfig${i}`];
+          const val = config[`ipconfig${i}`] as string | undefined;
           if (val) {
             const match = val.match(/ip=([^\/,]+)/);
             if (match?.[1] && match[1] !== 'dhcp') {
@@ -377,7 +377,7 @@ export class ProxmoxProvider implements InfraProvider {
     const { node, vmid, isQemu } = await this.resolveVM(vmId);
     const endpoint = isQemu ? 'qemu' : 'lxc';
 
-    const snapshots = await this.request<any[]>(
+    const snapshots = await this.request<PveSnapshot[]>(
       `/nodes/${node}/${endpoint}/${vmid}/snapshot`,
     );
 
@@ -447,7 +447,7 @@ export class ProxmoxProvider implements InfraProvider {
       throw new Error(`Invalid VM ID: ${vmId}`);
     }
 
-    const resources = await this.request<any[]>('/cluster/resources?type=vm');
+    const resources = await this.request<PveResource[]>('/cluster/resources?type=vm');
     const match = resources.find((r) => r.vmid === vmid);
 
     if (!match) {
@@ -469,7 +469,7 @@ export class ProxmoxProvider implements InfraProvider {
     const pollInterval = 2000;
 
     while (Date.now() - startTime < timeoutMs) {
-      const status = await this.request<any>(`/nodes/${node}/tasks/${taskId}/status`);
+      const status = await this.request<{ status: string; exitstatus?: string }>(`/nodes/${node}/tasks/${taskId}/status`);
 
       if (status.status === 'stopped') {
         if (status.exitstatus !== 'OK') {
@@ -483,6 +483,96 @@ export class ProxmoxProvider implements InfraProvider {
 
     throw new Error(`Proxmox task ${taskId} timed out after ${timeoutMs}ms`);
   }
+}
+
+// =============================================================================
+// Proxmox API response types (minimal, for internal mapping)
+// =============================================================================
+
+interface PveNode {
+  node: string;
+  status: string;
+  cpu?: number;
+  maxcpu?: number;
+  mem?: number;
+  maxmem?: number;
+  disk?: number;
+  maxdisk?: number;
+  uptime?: number;
+}
+
+interface PveNodeStatus {
+  cpu?: number;
+  cpuinfo?: { cpus?: number };
+  memory?: { used?: number; total?: number };
+  rootfs?: { used?: number; total?: number };
+  uptime?: number;
+}
+
+interface PveResource {
+  vmid: number;
+  node: string;
+  type: string;
+  name?: string;
+  status: string;
+  cpu?: number;
+  maxcpu?: number;
+  mem?: number;
+  maxmem?: number;
+  disk?: number;
+  maxdisk?: number;
+  uptime?: number;
+}
+
+interface PveVmStatus {
+  vmid: number;
+  name?: string;
+  status?: string;
+  qmpstatus?: string;
+  cpu?: number;
+  cpus?: number;
+  maxcpu?: number;
+  mem?: number;
+  maxmem?: number;
+  disk?: number;
+  maxdisk?: number;
+  uptime?: number;
+}
+
+interface PveVmConfig {
+  cores?: number;
+  sockets?: number;
+  memory?: number;
+  ostype?: string;
+  agent?: number | string;
+  virtio0?: string;
+  scsi0?: string;
+  [key: string]: unknown;
+}
+
+interface PveSnapshot {
+  name: string;
+  description?: string;
+  snaptime?: number;
+  parent?: string;
+}
+
+interface PveStorageInfo {
+  storage: string;
+  type: string;
+  active?: number;
+  enabled?: number;
+  avail?: number;
+  total?: number;
+  content?: string;
+}
+
+interface PveNetworkInterface {
+  name: string;
+  'ip-addresses'?: Array<{
+    'ip-address-type': string;
+    'ip-address': string;
+  }>;
 }
 
 // =============================================================================
@@ -506,7 +596,7 @@ function mapVMStatus(status: string): VMInfo['status'] {
   }
 }
 
-function mapResourceToVM(r: any): VMInfo {
+function mapResourceToVM(r: PveResource): VMInfo {
   return {
     id: String(r.vmid),
     name: r.name || `VM ${r.vmid}`,
@@ -523,13 +613,13 @@ function mapResourceToVM(r: any): VMInfo {
   };
 }
 
-function mapVMToInfo(vm: any, node: string, type: VMInfo['type']): VMInfo {
+function mapVMToInfo(vm: PveVmStatus, node: string, type: VMInfo['type']): VMInfo {
   return {
     id: String(vm.vmid),
     name: vm.name || `${type === 'vm' ? 'VM' : 'CT'} ${vm.vmid}`,
     node,
     type,
-    status: mapVMStatus(vm.status),
+    status: mapVMStatus(vm.status || ''),
     cpu: vm.cpu || 0,
     cpus: vm.cpus || vm.maxcpu || 0,
     mem: vm.mem || 0,
@@ -540,13 +630,13 @@ function mapVMToInfo(vm: any, node: string, type: VMInfo['type']): VMInfo {
   };
 }
 
-function mapStatusToVM(status: any, node: string, type: VMInfo['type']): VMInfo {
+function mapStatusToVM(status: PveVmStatus, node: string, type: VMInfo['type']): VMInfo {
   return {
     id: String(status.vmid),
     name: status.name || `${type === 'vm' ? 'VM' : 'CT'} ${status.vmid}`,
     node,
     type,
-    status: mapVMStatus(status.status || status.qmpstatus),
+    status: mapVMStatus(status.status || status.qmpstatus || ''),
     cpu: status.cpu || 0,
     cpus: status.cpus || 0,
     mem: status.mem || 0,
@@ -557,7 +647,7 @@ function mapStatusToVM(status: any, node: string, type: VMInfo['type']): VMInfo 
   };
 }
 
-function parseVMConfig(config: any, isQemu: boolean): VMDetail['config'] {
+function parseVMConfig(config: PveVmConfig, isQemu: boolean): VMDetail['config'] {
   const networks: NetworkInfo[] = [];
   const disks: DiskInfo[] = [];
 
@@ -565,7 +655,7 @@ function parseVMConfig(config: any, isQemu: boolean): VMDetail['config'] {
   for (let i = 0; i < 10; i++) {
     const netKey = `net${i}`;
     if (config[netKey]) {
-      const net = parseNetworkConfig(config[netKey], netKey);
+      const net = parseNetworkConfig(config[netKey] as string, netKey);
       if (net) networks.push(net);
     }
   }
@@ -577,7 +667,7 @@ function parseVMConfig(config: any, isQemu: boolean): VMDetail['config'] {
 
   for (const key of diskKeys) {
     if (config[key]) {
-      const d = parseDiskConfig(config[key], key);
+      const d = parseDiskConfig(config[key] as string, key);
       if (d) disks.push(d);
     }
   }
