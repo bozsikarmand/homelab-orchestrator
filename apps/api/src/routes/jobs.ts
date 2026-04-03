@@ -66,8 +66,13 @@ jobsRouter.get('/:id/logs', async (req, res, next) => {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
-    // For now, return empty logs - will implement file reading later
-    res.json({ logs: [] });
+    const logs = await prisma.jobLog.findMany({
+      where: { jobId: job.id },
+      orderBy: { createdAt: 'asc' },
+      select: { level: true, message: true, createdAt: true },
+    });
+
+    res.json({ logs });
   } catch (err) {
     next(err);
   }
