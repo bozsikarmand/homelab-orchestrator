@@ -1,0 +1,248 @@
+/**
+ * Terraform configuration builders for deploy engine.
+ * Handles provider.tf generation, environment variables, and tfvars construction.
+ */
+
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { randomBytes } from 'crypto';
+import type { Provider } from '../../generated/prisma/client.js';
+import type { ServiceDefinition } from '../catalog.js';
+import type { EphemeralKeyPair } from '../ssh-keygen.js';
+import { inferGateway } from './utils.js';
+
+/**
+ * Write a provider.tf file to the workspace for Proxmox SSH access.
+ * The bpg/proxmox provider needs SSH to upload cloud-init files to the node.
+ */
+export async function writeProviderConfig(workspacePath: string, provider: Provider): Promise<void> {
+  if (provider.type !== 'PROXMOX') return;
+
+  const creds = provider.credentials as Record<string, unknown>;
+
+  // Write SSH private key to file if provided in credentials (fallback for non-containerized)
+  if (creds.sshPrivateKey) {
+    const mountedKeyExists = await fs.access('/run/secrets/ssh_key').then(() => true).catch(() => false);
+    if (!mountedKeyExists) {
+      const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
+      const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
+      await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
+    }
+  }
+
+  const nodeName = String(creds.node || 'pve');
+  const endpoint = String(creds.endpoint || '');
+  const sshHost = endpoint.replace(/^https?:\/\//, '').replace(/:\d+$/, '');
+
+  const providerTf = [
+    'terraform {',
+    '  required_providers {',
+    '    proxmox = {',
+    '      source  = "bpg/proxmox"',
+    '      version = ">= 0.70.0"',
+    '    }',
+    '  }',
+    '}',
+    '',
+    'provider "proxmox" {',
+    '  ssh {',
+    '    username    = "root"',
+    '    private_key = file("/run/secrets/ssh_key")',
+    '    agent       = false',
+    '    node {',
+    `      name    = "${nodeName}"`,
+    `      address = "${sshHost}"`,
+    '    }',
+    '  }',
+    '}',
+    '',
+  ].join('\n');
+
+  await fs.writeFile(path.join(workspacePath, 'provider.tf'), providerTf);
+}
+
+/**
+ * Build provider-specific environment variables for Terraform.
+ */
+export function buildTfEnv(provider: Provider): Record<string, string> {
+  const creds = provider.credentials as Record<string, unknown>;
+  const env: Record<string, string> = {};
+
+  switch (provider.type) {
+    case 'PROXMOX': {
+      if (creds.endpoint) env.PROXMOX_VE_ENDPOINT = String(creds.endpoint);
+
+      if (creds.tokenId && creds.tokenSecret) {
+        env.PROXMOX_VE_API_TOKEN = `${creds.tokenId}=${creds.tokenSecret}`;
+      } else if (creds.apiToken) {
+        env.PROXMOX_VE_API_TOKEN = String(creds.apiToken);
+      }
+
+      if (creds.sshUsername) env.PROXMOX_VE_SSH_USERNAME = String(creds.sshUsername);
+      if (creds.sshPrivateKey) env.PROXMOX_VE_SSH_PRIVATE_KEY = String(creds.sshPrivateKey);
+      env.PROXMOX_VE_SSH_AGENT = 'false';
+
+      if (creds.insecureTls) env.PROXMOX_VE_INSECURE = '1';
+      break;
+    }
+
+    case 'HETZNER':
+      if (creds.apiToken) env.HCLOUD_TOKEN = String(creds.apiToken);
+      break;
+
+    case 'AWS':
+      if (creds.accessKeyId) env.AWS_ACCESS_KEY_ID = String(creds.accessKeyId);
+      if (creds.secretAccessKey) env.AWS_SECRET_ACCESS_KEY = String(creds.secretAccessKey);
+      if (creds.region) env.AWS_DEFAULT_REGION = String(creds.region);
+      break;
+  }
+
+  return env;
+}
+
+/**
+ * Build terraform variables from service config + definition mapping.
+ */
+export function buildTfVars(
+  definition: ServiceDefinition,
+  config: Record<string, unknown>,
+  provider: Provider,
+  ephemeralKeys: Map<string, EphemeralKeyPair>,
+  orgSettings: Record<string, any> = {},
+): Record<string, unknown> {
+  const vars: Record<string, unknown> = {};
+  const creds = provider.credentials as Record<string, unknown>;
+
+  // Auto-generate passwords for variables with generate: true that weren't provided
+  const effectiveConfig = { ...config };
+  for (const variable of definition.variables ?? []) {
+    if (variable.generate && !effectiveConfig[variable.name]) {
+      if (variable.showWhen) {
+        const conditionValue = effectiveConfig[variable.showWhen.field];
+        if (conditionValue !== variable.showWhen.value) {
+          continue;
+        }
+      }
+      const len = variable.generateLength || 24;
+      effectiveConfig[variable.name] = randomBytes(Math.ceil(len * 3 / 4))
+        .toString('base64url')
+        .substring(0, len);
+    }
+  }
+
+  // Map user config to terraform variables using the definition's variable mapping
+  if (definition.terraform?.variableMapping) {
+    for (const [configKey, tfVar] of Object.entries(definition.terraform.variableMapping)) {
+      if (effectiveConfig[configKey] !== undefined) {
+        vars[tfVar as string] = effectiveConfig[configKey];
+      }
+    }
+  }
+
+  // Pass config values that match terraform variable names directly
+  const mappedKeys = new Set(Object.keys(definition.terraform?.variableMapping ?? {}));
+  const internalKeys = new Set(['vm_id', 'ip_address', 'gateway', 'subnet']);
+  for (const variable of definition.variables ?? []) {
+    const tfName = variable.name;
+    if (effectiveConfig[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName) && !internalKeys.has(tfName)) {
+      vars[tfName] = effectiveConfig[tfName];
+    }
+  }
+
+  // Resolve gateway: explicit config > org default > infer from IP
+  const defaultSubnet = orgSettings.subnetMask || '/24';
+  const resolveGateway = (ip?: unknown) => {
+    if (config.gateway) return String(config.gateway);
+    if (orgSettings.defaultGateway) return orgSettings.defaultGateway;
+    if (ip) return inferGateway(String(ip));
+    return '';
+  };
+
+  // Inject standard infrastructure variables
+  const hasOwnIpVars = (definition.variables ?? []).some(v => v.name.includes('ip_address'));
+  if (!hasOwnIpVars) {
+    if (config.vm_id !== undefined) vars['vm_id'] = Number(config.vm_id);
+    if (config.ip_address) {
+      let ip = String(config.ip_address);
+      if (!ip.includes('/')) {
+        const subnet = String(config.subnet || defaultSubnet);
+        ip += subnet.startsWith('/') ? subnet : `/${subnet}`;
+      }
+      vars['ip_address'] = ip;
+    }
+    const gw = resolveGateway(config.ip_address);
+    if (gw) vars['gateway'] = gw;
+  }
+
+  // Inject domain from org settings
+  if (orgSettings.domain && !vars['domain']) {
+    vars['domain'] = orgSettings.domain;
+  }
+
+  // Single-VM mode
+  if (effectiveConfig.deployment_mode === 'single') {
+    vars['deployment_mode'] = 'single';
+    if (config.ip_address) {
+      let ip = String(config.ip_address);
+      if (!ip.includes('/')) ip += defaultSubnet;
+      vars['db_ip_address'] = ip;
+      vars['web_ip_address'] = ip;
+    }
+    if (config.vm_id !== undefined) {
+      vars['db_vm_id'] = Number(config.vm_id);
+    }
+    const gw = resolveGateway(config.ip_address);
+    if (gw) vars['gateway'] = gw;
+  }
+
+  // Auto-append subnet to IP address variables missing CIDR notation
+  for (const key of Object.keys(vars)) {
+    if (key.includes('ip_address') && typeof vars[key] === 'string') {
+      const ip = vars[key] as string;
+      if (ip && !ip.includes('/')) {
+        vars[key] = ip + defaultSubnet;
+      }
+    }
+  }
+
+  // Inject ephemeral SSH key pair(s)
+  const providerSshKeys: string[] = [];
+  if (creds.sshPublicKey) providerSshKeys.push(String(creds.sshPublicKey));
+  if (config._globalSshKey) providerSshKeys.push(String(config._globalSshKey));
+
+  if (ephemeralKeys.has('')) {
+    const key = ephemeralKeys.get('')!;
+    const extraKeys = config.ssh_public_key ? [String(config.ssh_public_key)] : [];
+    vars['ssh_public_keys'] = [key.publicKey, ...providerSshKeys, ...extraKeys];
+    vars['ssh_private_key_path'] = key.privateKeyPath;
+  } else {
+    const globalUserKey = config.ssh_public_key ? [String(config.ssh_public_key)] : [];
+    for (const [prefix, key] of ephemeralKeys) {
+      const perVmKey = config[`${prefix}_ssh_public_key`] ? [String(config[`${prefix}_ssh_public_key`])] : [];
+      vars[`${prefix}_ssh_public_keys`] = [key.publicKey, ...providerSshKeys, ...perVmKey, ...globalUserKey];
+      vars[`${prefix}_ssh_private_key_path`] = key.privateKeyPath;
+    }
+  }
+
+  // Inject provider-specific infrastructure variables
+  switch (provider.type) {
+    case 'PROXMOX': {
+      if (creds.defaultNode) vars['proxmox_node'] = creds.defaultNode;
+      if (config.storage_pool) vars['storage_pool'] = String(config.storage_pool);
+
+      if (creds.sshJumpHost) {
+        const jumpHost = String(creds.sshJumpHost);
+        const atIdx = jumpHost.indexOf('@');
+        if (atIdx !== -1) {
+          vars['ssh_bastion_user'] = jumpHost.substring(0, atIdx);
+          vars['ssh_jump_host'] = jumpHost.substring(atIdx + 1);
+        } else {
+          vars['ssh_jump_host'] = jumpHost;
+        }
+      }
+      break;
+    }
+  }
+
+  return vars;
+}
