@@ -31,10 +31,13 @@ RUN pnpm --filter @homelab/web build
 # Stage 3: Runtime — nginx
 # =============================================================================
 FROM nginx:1.27-alpine
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache && apk add --no-cache curl
 
 COPY --from=build /app/apps/web/dist/ /usr/share/nginx/html/
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+
+# Security headers in nginx config
+RUN sed -i '/location \/ {/a \        add_header X-Frame-Options "SAMEORIGIN" always;\n        add_header X-Content-Type-Options "nosniff" always;\n        add_header Referrer-Policy "strict-origin-when-cross-origin" always;\n        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;' /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 

@@ -91,19 +91,30 @@ RUN pnpm --filter @homelab/api exec prisma generate && \
     rm -rf /app/node_modules/.pnpm/ssh2@*/node_modules/ssh2/test 2>/dev/null; \
     rm -rf /etc/ssh/ssh_host_* 2>/dev/null; true
 
-# Create data directories
-RUN mkdir -p /data/tf-workspaces /data/backups
+# Create non-root user
+RUN addgroup -g 1000 app && adduser -D -u 1000 -G app app
+
+# Create data directories with correct ownership
+RUN mkdir -p /data/tf-workspaces /data/backups && \
+    chown -R app:app /data /app
 
 # Copy entrypoint
 COPY apps/api/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
+# SSH config dir for non-root user
+RUN mkdir -p /home/app/.ssh && chown app:app /home/app/.ssh && chmod 700 /home/app/.ssh
+
 # Runtime configuration
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=3001 \
-    TF_WORKSPACE_DIR=/data/tf-workspaces
+    TF_WORKSPACE_DIR=/data/tf-workspaces \
+    HOME=/home/app
 EXPOSE 3001
+
+# Run as non-root
+USER app
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
   CMD curl -f http://localhost:3001/health || exit 1
