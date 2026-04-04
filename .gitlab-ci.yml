@@ -30,6 +30,15 @@ variables:
 # ---------------------------------------------------------------------------
 # Stage: validate
 # ---------------------------------------------------------------------------
+lint:
+  stage: validate
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm --filter @homelab/api lint
+    - pnpm --filter @homelab/web lint
+  allow_failure: true
+
 typecheck:
   stage: validate
   <<: *node-setup
