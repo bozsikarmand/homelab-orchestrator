@@ -347,12 +347,26 @@ export class DeployEngine {
 
             // Add orchestrator route
             const orgDomain = await getConfigService().getOrgDomain(service.orgId);
-            const routeYaml = `http:\\n  routers:\\n    orchestrator:\\n      rule: Host(\\\`orchestrator.${orgDomain || 'localhost'}\\\`)\\n      service: orchestrator\\n      entryPoints:\\n        - websecure\\n      tls: {}\\n  services:\\n    orchestrator:\\n      loadBalancer:\\n        servers:\\n          - url: ${orchestratorUrl}`;
+            const routeYaml = [
+              'http:',
+              '  routers:',
+              '    orchestrator:',
+              `      rule: "Host(\`orchestrator.${orgDomain || 'localhost'}\`)"`,
+              '      service: orchestrator',
+              '      entryPoints:',
+              '        - websecure',
+              '      tls: {}',
+              '  services:',
+              '    orchestrator:',
+              '      loadBalancer:',
+              '        servers:',
+              `          - url: ${orchestratorUrl}`,
+            ].join('\n');
 
             await execFileAsync('ssh', [
               ...sshArgs,
               `deploy@${ipAddress}`,
-              `echo -e '${routeYaml}' | sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null && sudo systemctl restart traefik`,
+              `cat <<'YAMLEOF' | sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null && sudo systemctl restart traefik\n${routeYaml}\nYAMLEOF`,
             ]);
 
             await logger.info('Traefik auto-configured: HTTP provider + orchestrator route');
