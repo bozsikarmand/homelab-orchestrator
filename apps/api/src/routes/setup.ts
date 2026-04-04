@@ -7,7 +7,7 @@ import { createProvider, isProviderSupported } from '../providers/registry.js';
 import { authenticate } from '../middleware/auth.js';
 import { requirePlatformAdmin } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
-import { generateAccessToken, generateRefreshToken, getRefreshTokenExpiry } from '../utils/jwt.js';
+import { generateAccessToken, generateRefreshToken, getRefreshTokenExpiry, hashRefreshToken } from '../utils/jwt.js';
 import { setAuthCookies } from '../utils/cookies.js';
 
 export const setupRouter: Router = Router();
@@ -424,7 +424,7 @@ setupRouter.post('/admin', async (req, res) => {
     await prisma.session.create({
       data: {
         userId: user.id,
-        refreshToken,
+        refreshToken: hashRefreshToken(refreshToken),
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,

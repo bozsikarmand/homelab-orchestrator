@@ -4,6 +4,7 @@ import {
   generateAccessToken,
   generateRefreshToken,
   getRefreshTokenExpiry,
+  hashRefreshToken,
 } from '../utils/jwt.js';
 
 export interface OidcProviderConfig {
@@ -216,7 +217,7 @@ export async function handleCallback(
   await prisma.session.create({
     data: {
       userId: user.id,
-      refreshToken,
+      refreshToken: hashRefreshToken(refreshToken),
       expiresAt: getRefreshTokenExpiry(),
       userAgent,
       ipAddress,

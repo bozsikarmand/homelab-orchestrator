@@ -6,6 +6,7 @@ import {
   generateAccessToken,
   generateRefreshToken,
   getRefreshTokenExpiry,
+  hashRefreshToken,
 } from '../../utils/jwt.js';
 import { authenticate } from '../../middleware/auth.js';
 import { audit, getAuditContext } from '../../services/audit.js';
@@ -91,7 +92,7 @@ bootstrapRouter.post('/register', async (req, res) => {
     await prisma.session.create({
       data: {
         userId: result.user.id,
-        refreshToken,
+        refreshToken: hashRefreshToken(refreshToken),
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
@@ -214,7 +215,7 @@ bootstrapRouter.post('/login', async (req, res) => {
     await prisma.session.create({
       data: {
         userId: user.id,
-        refreshToken,
+        refreshToken: hashRefreshToken(refreshToken),
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
@@ -298,7 +299,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
     await prisma.session.create({
       data: {
         userId: user.id,
-        refreshToken,
+        refreshToken: hashRefreshToken(refreshToken),
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
