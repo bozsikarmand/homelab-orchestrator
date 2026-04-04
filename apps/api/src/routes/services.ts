@@ -40,11 +40,24 @@ servicesRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) =
       where,
       include: {
         server: { select: { id: true, name: true, ipAddress: true } },
+        jobs: {
+          where: { status: { in: ['PENDING', 'RUNNING'] } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { id: true, status: true, type: true },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json({ services });
+    // Flatten: attach activeJobId to each service
+    const result = services.map((s) => ({
+      ...s,
+      activeJobId: s.jobs[0]?.id ?? null,
+      jobs: undefined,
+    }));
+
+    res.json({ services: result });
   } catch (err) {
     next(err);
   }
