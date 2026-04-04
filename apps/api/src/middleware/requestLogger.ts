@@ -1,5 +1,19 @@
 import { Request, Response, NextFunction } from 'express';
 
+const SENSITIVE_PARAMS = new Set(['token', 'secret', 'password', 'apiKey', 'refreshToken', 'access_token']);
+
+function sanitizeUrl(url: string): string {
+  const qIndex = url.indexOf('?');
+  if (qIndex === -1) return url;
+  const path = url.substring(0, qIndex);
+  const params = new URLSearchParams(url.substring(qIndex + 1));
+  for (const key of params.keys()) {
+    if (SENSITIVE_PARAMS.has(key)) params.set(key, '***');
+  }
+  const sanitized = params.toString();
+  return sanitized ? `${path}?${sanitized}` : path;
+}
+
 interface RequestLog {
   timestamp: string;
   method: string;
@@ -36,7 +50,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     const log: RequestLog = {
       timestamp: new Date().toISOString(),
       method: req.method,
-      url: req.originalUrl || req.url,
+      url: sanitizeUrl(req.originalUrl || req.url),
       status: res.statusCode,
       duration: Math.round(duration * 100) / 100,
       ip: req.ip || req.socket?.remoteAddress || 'unknown',

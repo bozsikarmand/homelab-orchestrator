@@ -15,12 +15,24 @@ import { setAuthCookies } from '../../utils/cookies.js';
 
 export const bootstrapRouter: Router = Router();
 
+const COMMON_PASSWORDS = new Set([
+  'password', 'password1', '12345678', '123456789', '1234567890', 'qwerty123',
+  'admin123', 'letmein', 'welcome1', 'monkey123', 'dragon123', 'master123',
+  'abc12345', 'password123', 'iloveyou', 'sunshine1', 'princess1', 'football1',
+]);
+
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8).regex(
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
-    'Password must contain at least one uppercase letter, one lowercase letter, and one digit',
-  ),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password must be at most 128 characters')
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
+      'Password must contain at least one uppercase letter, one lowercase letter, and one digit',
+    )
+    .refine(p => !COMMON_PASSWORDS.has(p.toLowerCase()), {
+      message: 'This password is too common — please choose a stronger one',
+    }),
   name: z.string().min(1),
 });
 
