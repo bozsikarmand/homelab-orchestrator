@@ -145,7 +145,8 @@ app.use((_req, res, next) => {
 });
 
 // CORS
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',');
+const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const allowedOrigins = corsOrigin.split(',').map(o => o.trim()).filter(Boolean);
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 // Cookie parser (for httpOnly auth cookies)

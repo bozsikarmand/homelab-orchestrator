@@ -23,6 +23,7 @@ export class ProxmoxProvider implements InfraProvider {
   private tokenId: string;
   private tokenSecret: string;
   private defaultNode?: string;
+  private insecureTls: boolean;
 
   constructor(credentials: ProviderCredentials) {
     const creds = credentials as ProxmoxCredentials;
@@ -49,6 +50,8 @@ export class ProxmoxProvider implements InfraProvider {
     } else {
       throw new Error('Proxmox provider requires tokenId + tokenSecret or apiToken');
     }
+
+    this.insecureTls = creds.insecureTls === true;
   }
 
   disconnect(): void {
@@ -62,9 +65,10 @@ export class ProxmoxProvider implements InfraProvider {
   private async request<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.endpoint}/api2/json${path}`;
 
-    // Proxmox typically uses self-signed certificates
-    const prevTLS = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    // Per-request TLS bypass for self-signed Proxmox certs
+    if (this.insecureTls) {
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
 
     try {
       const response = await fetch(url, {
@@ -84,9 +88,7 @@ export class ProxmoxProvider implements InfraProvider {
       const json = (await response.json()) as { data: T };
       return json.data;
     } finally {
-      if (prevTLS !== undefined) {
-        process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevTLS;
-      } else {
+      if (this.insecureTls) {
         delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
       }
     }

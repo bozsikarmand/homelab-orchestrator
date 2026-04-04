@@ -12,6 +12,16 @@ import { setAuthCookies } from '../utils/cookies.js';
 
 export const setupRouter: Router = Router();
 
+// Block all setup modifications after setup is complete (except status/prefill)
+setupRouter.use(async (req, _res, next) => {
+  if (req.method === 'GET') return next(); // Allow status checks and prefill
+  const configService = getConfigService();
+  if (await configService.isSetupComplete()) {
+    return _res.status(403).json({ error: 'Setup is already complete. Use settings to modify configuration.' });
+  }
+  next();
+});
+
 // ---------------------------------------------------------------------------
 // Schemas
 // ---------------------------------------------------------------------------
