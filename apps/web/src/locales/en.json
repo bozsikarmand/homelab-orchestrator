@@ -690,6 +690,10 @@
     "apex-provisioner": {
       "name": "APEX Provisioner Platform",
       "description": "Self-service platform for deploying Oracle APEX environments."
+    },
+    "docs": {
+      "name": "Documentation Site",
+      "description": "Self-hosted documentation site powered by VitePress. Auto-updates from git."
     }
   },
   "status": {

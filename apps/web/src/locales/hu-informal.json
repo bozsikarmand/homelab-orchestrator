@@ -690,6 +690,10 @@
     "apex-provisioner": {
       "name": "APEX kiépítő platform",
       "description": "Önkiszolgáló platform Oracle APEX környezetek kiépítéséhez."
+    },
+    "docs": {
+      "name": "Dokumentációs oldal",
+      "description": "Saját üzemeltetésű dokumentációs oldal VitePress-szel. Automatikus frissítés git-ből."
     }
   },
   "status": {
