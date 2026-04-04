@@ -10,13 +10,14 @@ import { audit } from '../services/audit.js';
 import { generateAccessToken, generateRefreshToken, getRefreshTokenExpiry, hashRefreshToken } from '../utils/jwt.js';
 import { setAuthCookies } from '../utils/cookies.js';
 import { checkPwnedPassword } from '../utils/password-check.js';
-import { strictRateLimit } from '../middleware/rateLimit.js';
+import { rateLimit } from '../middleware/rateLimit.js';
 
 export const setupRouter: Router = Router();
 
-// Rate limit all setup POST/PUT/DELETE (5 req/min per IP)
+// Rate limit setup mutations: 30 req/min per IP (generous for wizard flow, but blocks abuse)
+const setupRateLimit = rateLimit({ windowMs: 60_000, maxRequests: 30, prefix: 'rl:setup' });
 setupRouter.use((req, res, next) => {
-  if (req.method !== 'GET') return strictRateLimit(req, res, next);
+  if (req.method !== 'GET') return setupRateLimit(req, res, next);
   next();
 });
 
