@@ -580,25 +580,23 @@ export class DeployEngine {
       return;
     }
 
-    const prevTLS = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    const insecure = (creds as Record<string, unknown>).insecureTls === true;
+    if (insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
     try {
       // Stop VM
-      await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`, {
-        method: 'POST',
-        headers: { Authorization: token },
-      });
+      await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`,
+        { method: 'POST', headers: { Authorization: token } },
+      );
       await logger.info(`Stopping VM ${vmId}...`);
 
       // Wait for stop
       await new Promise(resolve => setTimeout(resolve, 5000));
 
       // Destroy VM
-      const res = await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`, {
-        method: 'DELETE',
-        headers: { Authorization: token },
-      });
+      const res = await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`,
+        { method: 'DELETE', headers: { Authorization: token } },
+      );
 
       if (res.ok) {
         await logger.info(`VM ${vmId} destroyed via Proxmox API`);
@@ -606,8 +604,10 @@ export class DeployEngine {
         const body = await res.text();
         await logger.warn(`Failed to destroy VM ${vmId}: ${body}`);
       }
+    } catch (err: any) {
+      await logger.warn(`VM ${vmId} destroy error: ${err.message}`);
     } finally {
-      process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevTLS;
+      if (insecure) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
     }
   }
 }

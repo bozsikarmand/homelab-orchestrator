@@ -66,12 +66,12 @@ function getServiceBackend(service: { ipAddress: string | null; outputs: unknown
  */
 traefikRouter.get('/config', async (req, res, next) => {
   try {
+    // Authenticate Traefik HTTP provider requests via Bearer token
     const secret = process.env.TRAEFIK_PROVIDER_SECRET;
     if (secret) {
       const authHeader = req.headers.authorization;
       const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-      const queryToken = req.query.secret as string | undefined;
-      if (bearerToken !== secret && queryToken !== secret) {
+      if (bearerToken !== secret) {
         res.status(403).json({ error: 'Forbidden' });
         return;
       }

@@ -6,7 +6,7 @@ describe('buildSshArgs', () => {
     const args = buildSshArgs('key.pem');
 
     expect(args).toContain('-o');
-    expect(args).toContain('StrictHostKeyChecking=no');
+    expect(args).toContain('StrictHostKeyChecking=accept-new');
     expect(args).toContain('BatchMode=yes');
     expect(args).toContain('-i');
     expect(args).toContain('key.pem');
@@ -17,7 +17,7 @@ describe('buildSshArgs', () => {
   it('includes ProxyCommand with jump host', () => {
     const args = buildSshArgs('key.pem', 'root@bastion');
 
-    expect(args).toContain('StrictHostKeyChecking=no');
+    expect(args).toContain('StrictHostKeyChecking=accept-new');
     expect(args).toContain('BatchMode=yes');
 
     const proxyArg = args.find(a => a.startsWith('ProxyCommand='));
@@ -37,13 +37,13 @@ describe('buildSshArgs', () => {
     expect(proxyArg).not.toContain(PROVIDER_KEY_PATH);
   });
 
-  it('always includes StrictHostKeyChecking=no and BatchMode=yes', () => {
+  it('always includes StrictHostKeyChecking=accept-new and BatchMode=yes', () => {
     for (const args of [
       buildSshArgs('key.pem'),
       buildSshArgs('key.pem', 'root@bastion'),
       buildSshArgs('key.pem', 'root@bastion', '/custom/key'),
     ]) {
-      expect(args).toContain('StrictHostKeyChecking=no');
+      expect(args).toContain('StrictHostKeyChecking=accept-new');
       expect(args).toContain('BatchMode=yes');
     }
   });

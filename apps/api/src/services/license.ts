@@ -20,7 +20,10 @@ import { PLAN_LIMITS } from './billing.js';
  * The key is: base64(JSON) + "." + HMAC signature
  */
 
-const LICENSE_SECRET = process.env.LICENSE_SECRET || 'homelab-default-license-secret';
+const LICENSE_SECRET = process.env.LICENSE_SECRET || '';
+if (!LICENSE_SECRET && process.env.NODE_ENV === 'production') {
+  console.warn('WARNING: LICENSE_SECRET not set — license validation disabled in production');
+}
 const GRACE_PERIOD_DAYS = 30;
 
 export interface LicensePayload {

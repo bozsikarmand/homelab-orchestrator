@@ -28,7 +28,7 @@ export function buildSshArgs(
   providerKeyPath = PROVIDER_KEY_PATH,
 ): string[] {
   const args = [
-    '-o', 'StrictHostKeyChecking=no',
+    '-o', 'StrictHostKeyChecking=accept-new',
     '-o', 'UserKnownHostsFile=/dev/null',
     '-o', 'ConnectTimeout=10',
     '-o', 'BatchMode=yes',
@@ -36,7 +36,7 @@ export function buildSshArgs(
   ];
 
   if (jumpHost) {
-    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -W %h:%p ${jumpHost}`);
+    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -W %h:%p ${jumpHost}`);
   }
 
   return args;

@@ -19,7 +19,17 @@ export const metricsRouter: Router = Router();
 
 const startTime = Date.now();
 
-metricsRouter.get('/', async (_req: Request, res: Response) => {
+metricsRouter.get('/', async (req: Request, res: Response) => {
+  // Protect metrics with Bearer token or allow from private subnets
+  const metricsToken = process.env.METRICS_TOKEN;
+  if (metricsToken) {
+    const authHeader = req.headers.authorization;
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    if (bearerToken !== metricsToken) {
+      res.status(403).send('Forbidden');
+      return;
+    }
+  }
   try {
     const lines: string[] = [];
 

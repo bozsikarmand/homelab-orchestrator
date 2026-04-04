@@ -38,6 +38,23 @@ export class OpenBaoClient {
     this.cfAccessClientSecret = config.cfAccessClientSecret;
   }
 
+  /** Fetch with self-signed cert support for internal OpenBao TLS. */
+  private async fetch(url: string, options: RequestInit = {}): Promise<Response> {
+    const isHttps = url.startsWith('https://');
+    if (isHttps) {
+      // Temporarily allow self-signed certs for this request only
+      const prev = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+      try {
+        return await fetch(url, options);
+      } finally {
+        if (prev !== undefined) process.env.NODE_TLS_REJECT_UNAUTHORIZED = prev;
+        else delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      }
+    }
+    return fetch(url, options);
+  }
+
   private get cfAccessHeaders(): Record<string, string> {
     if (this.cfAccessClientId && this.cfAccessClientSecret) {
       return {
@@ -90,7 +107,7 @@ export class OpenBaoClient {
    */
   async healthCheck(): Promise<{ healthy: boolean; version?: string; error?: string }> {
     try {
-      const res = await fetch(`${this.url}/v1/sys/health`, {
+      const res = await this.fetch(`${this.url}/v1/sys/health`, {
         headers: { 'X-Vault-Token': this.token, ...this.cfAccessHeaders },
       });
       if (res.ok) {
@@ -128,7 +145,7 @@ export class OpenBaoClient {
       fetchOptions.body = JSON.stringify(options.body);
     }
 
-    const res = await fetch(`${this.url}/v1/${path}`, fetchOptions);
+    const res = await this.fetch(`${this.url}/v1/${path}`, fetchOptions);
 
     if (!res.ok) {
       const body = await res.text();
@@ -157,7 +174,7 @@ export class OpenBaoClient {
       fetchOptions.body = JSON.stringify(options.body);
     }
 
-    const res = await fetch(`${this.url}/v1/${path}`, fetchOptions);
+    const res = await this.fetch(`${this.url}/v1/${path}`, fetchOptions);
     if (res.status === 404) return null;
     if (!res.ok) {
       const body = await res.text();
