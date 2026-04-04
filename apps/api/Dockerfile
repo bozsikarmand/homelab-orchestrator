@@ -51,7 +51,8 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   restic \
   curl \
   unzip \
-  jq
+  jq \
+  su-exec
 
 # Install OpenTofu (multi-arch)
 ARG TOFU_VERSION=1.11.5
@@ -113,8 +114,8 @@ ENV NODE_ENV=production \
     HOME=/home/app
 EXPOSE 3001
 
-# Run as non-root
-USER app
+# Entrypoint runs as root to fix SSH key permissions, then drops to app user via su-exec
+# USER app is NOT set here — entrypoint handles the privilege drop
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
   CMD curl -f http://localhost:3001/health || exit 1

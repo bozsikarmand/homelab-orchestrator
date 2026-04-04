@@ -22,7 +22,8 @@ export async function writeProviderConfig(workspacePath: string, provider: Provi
 
   // Write SSH private key to file if provided in credentials (fallback for non-containerized)
   if (creds.sshPrivateKey) {
-    const mountedKeyExists = await fs.access('/run/secrets/ssh_key').then(() => true).catch(() => false);
+    const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+    const mountedKeyExists = await fs.access(sshKeyPath).then(() => true).catch(() => false);
     if (!mountedKeyExists) {
       const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
       const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
@@ -47,7 +48,7 @@ export async function writeProviderConfig(workspacePath: string, provider: Provi
     'provider "proxmox" {',
     '  ssh {',
     '    username    = "root"',
-    '    private_key = file("/run/secrets/ssh_key")',
+    `    private_key = file("${process.env.SSH_KEY_PATH || '/run/secrets/ssh_key'}")`,
     '    agent       = false',
     '    node {',
     `      name    = "${nodeName}"`,

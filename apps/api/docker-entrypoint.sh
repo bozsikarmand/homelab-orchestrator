@@ -11,21 +11,24 @@ if [ -z "$DATABASE_URL" ] && [ -n "$POSTGRES_PASSWORD" ]; then
   export DATABASE_URL="postgresql://${DB_USER}:${ENCODED_PW}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
 fi
 
-# Run Prisma migrations on startup
-echo "Running database migrations..."
-echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
-cd /app/apps/api && DATABASE_URL="$DATABASE_URL" pnpm exec prisma db push --accept-data-loss 2>&1 || \
-  echo "Migration warning (non-fatal)"
-cd /app
+# Copy SSH key from bind mount (root-owned) to app user's home with correct permissions
+if [ -f /run/secrets/ssh_key ]; then
+  cp /run/secrets/ssh_key /home/app/.ssh/deploy_key
+  chown app:app /home/app/.ssh/deploy_key
+  chmod 600 /home/app/.ssh/deploy_key
+  export SSH_KEY_PATH=/home/app/.ssh/deploy_key
+fi
 
 # Fix workspace permissions
 if [ -d "/data/tf-workspaces" ]; then
-  PERMS=$(stat -c %a /data/tf-workspaces 2>/dev/null || echo "700")
-  if [ "$PERMS" != "700" ]; then
-    chmod 700 /data/tf-workspaces
-    echo "WARNING: Fixed permissions on /data/tf-workspaces (was $PERMS, now 700)"
-  fi
+  chown -R app:app /data/tf-workspaces /data/backups 2>/dev/null || true
 fi
 
+# Run Prisma migrations as app user
+echo "Running database migrations..."
+echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
+su-exec app sh -c 'cd /app/apps/api && DATABASE_URL="$DATABASE_URL" pnpm exec prisma db push --accept-data-loss 2>&1' || \
+  echo "Migration warning (non-fatal)"
+
 echo "Starting API server..."
-exec "$@"
+exec su-exec app "$@"

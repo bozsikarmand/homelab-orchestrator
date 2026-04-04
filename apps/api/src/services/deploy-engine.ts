@@ -115,7 +115,7 @@ export class DeployEngine {
       // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
       const creds = provider.credentials as Record<string, unknown>;
       if (provider.type === 'PROXMOX' && creds.sshJumpHost) {
-        const mountedKey = '/run/secrets/ssh_key';
+        const mountedKey = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
         const bastionKeyPath = path.join(workspacePath, '.bastion-key');
         try {
           await fs.access(mountedKey);
