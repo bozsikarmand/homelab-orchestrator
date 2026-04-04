@@ -13,7 +13,7 @@ import multer from 'multer';
 import { readFileSync, unlinkSync } from 'fs';
 import { Client as SSHClient } from 'ssh2';
 
-const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 500 * 1024 * 1024 } }); // 500MB max
+const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
 export const servicesRouter: Router = Router();
 
@@ -497,11 +497,19 @@ servicesRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single(
     const isTarGz = file.originalname.endsWith('.tar.gz') || file.originalname.endsWith('.tgz');
 
     if (!isZip && !isTarGz) {
-      unlinkSync(file.path);
+      try { unlinkSync(file.path); } catch { /* cleanup */ }
       throw new AppError(400, 'Only .zip and .tar.gz files are supported', 'INVALID_FORMAT');
     }
 
+    // Validate file magic bytes (not just extension)
     const fileData = readFileSync(file.path);
+    const magic = fileData.subarray(0, 4);
+    const isValidZip = isZip && magic[0] === 0x50 && magic[1] === 0x4B; // PK header
+    const isValidGzip = isTarGz && magic[0] === 0x1F && magic[1] === 0x8B; // gzip header
+    if (!isValidZip && !isValidGzip) {
+      try { unlinkSync(file.path); } catch { /* cleanup */ }
+      throw new AppError(400, 'Invalid file format — file header does not match extension', 'INVALID_FORMAT');
+    }
 
     // Upload + extract via SSH
     await new Promise<void>((resolve, reject) => {
