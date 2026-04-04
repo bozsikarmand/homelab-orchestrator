@@ -41,12 +41,12 @@ export class OpenBaoClient {
   /** Fetch with self-signed cert support for internal OpenBao TLS. */
   private async fetch(url: string, options: RequestInit = {}): Promise<Response> {
     if (url.startsWith('https://')) {
-      // Per-request TLS bypass via undici dispatcher (does NOT affect other connections)
-      const { Agent } = await import('undici');
-      return fetch(url, {
-        ...options,
-        dispatcher: new Agent({ connect: { rejectUnauthorized: false } }),
-      } as any);
+      // Use undici's own fetch with per-request TLS bypass (does NOT affect global fetch)
+      const undici = await import('undici');
+      return undici.fetch(url, {
+        ...options as any,
+        dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }),
+      } as any) as unknown as Response;
     }
     return fetch(url, options);
   }
