@@ -155,8 +155,9 @@ module "provisioner_keycloak" {
   keycloak_version     = var.software_version
   realm_name           = var.keycloak_realm
   client_id            = var.keycloak_orchestrator_client_id
+  orchestrator_url     = var.orchestrator_api_url != "" ? replace(var.orchestrator_api_url, "/\\/api\\/?$/", "") : ""
   client_redirect_uris = compact([
-    var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/auth/callback" : "",
+    var.orchestrator_api_url != "" ? "${replace(var.orchestrator_api_url, "/\\/api\\/?$/", "")}/auth/callback" : "",
     "http://localhost:8080/auth/callback",
   ])
 }
