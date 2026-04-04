@@ -27,7 +27,7 @@ fi
 # Run Prisma migrations as app user
 echo "Running database migrations..."
 echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
-su-exec app sh -c 'cd /app/apps/api && DATABASE_URL="$DATABASE_URL" pnpm exec prisma db push --accept-data-loss 2>&1' || \
+su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma db push --accept-data-loss 2>&1" || \
   echo "Migration warning (non-fatal)"
 
 echo "Starting API server..."
