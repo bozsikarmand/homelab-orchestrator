@@ -46,6 +46,24 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Storage pools
+  const [storagePools, setStoragePools] = useState<{ id: string; type: string; availableGB: number; totalGB: number }[]>([]);
+  const [storagePool, setStoragePool] = useState('');
+
+  // Fetch storage pools when orgId is available
+  useEffect(() => {
+    if (!orgId) return;
+    api.get<{ servers: any[] }>(`/servers/org/${orgId}`).then(({ servers }) => {
+      const server = servers?.[0];
+      if (!server) return;
+      api.get<{ pools: typeof storagePools }>(`/providers/${orgId}/${server.providerId}/storage-pools`).then((res) => {
+        const pools = res.pools || [];
+        setStoragePools(pools);
+        if (pools.length > 0 && !storagePool) setStoragePool(pools[0].id);
+      }).catch(() => {});
+    }).catch(() => {});
+  }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Service deploy options
   const [deployOpenBao, setDeployOpenBao] = useState(true);
   const [deployTraefik, setDeployTraefik] = useState(true);
@@ -85,6 +103,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         config: {
           ip_address: ip.includes('/') ? ip : `${ip}${subnetMask}`,
           gateway: gateway || undefined,
+          ...(storagePool ? { storage_pool: storagePool } : {}),
           ...extraConfig,
         },
       });
@@ -201,6 +220,22 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               </select>
             </div>
           </div>
+          {storagePools.length > 0 && (
+            <div>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('marketplace.storagePool')}</label>
+              <select
+                value={storagePool}
+                onChange={(e) => setStoragePool(e.target.value)}
+                className="w-full rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              >
+                {storagePools.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.id} ({p.type} — {p.availableGB}GB / {p.totalGB}GB)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       )}
 
