@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Shield, Globe, Loader2, Check, X, Network } from 'lucide-react';
+import { Shield, Globe, Loader2, Check, X, Network, ChevronDown, ChevronUp } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { JobLogs } from '../../components/JobLogs';
@@ -72,6 +72,8 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   const [openBaoStatus, setOpenBaoStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
   const [traefikStatus, setTraefikStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
   const [deploying, setDeploying] = useState(false);
+  const [openBaoLogsOpen, setOpenBaoLogsOpen] = useState(false);
+  const [traefikLogsOpen, setTraefikLogsOpen] = useState(false);
 
   const saveOrgSettings = async () => {
     if (!orgId) return;
@@ -87,6 +89,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     ip: string,
     extraConfig: Record<string, string>,
     setStatus: (s: ServiceStatus) => void,
+    onJobStarted?: () => void,
   ) => {
     setStatus({ deploying: true, completed: false, error: null, jobId: null });
 
@@ -110,6 +113,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
 
       const jobId = res.job?.id;
       setStatus({ deploying: true, completed: false, error: null, jobId });
+      if (jobId) onJobStarted?.();
 
       if (jobId) {
         const pollInterval = setInterval(async () => {
@@ -137,7 +141,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     await saveOrgSettings();
 
     if (deployOpenBao) {
-      await deployService('openbao', openBaoIp, {}, setOpenBaoStatus);
+      await deployService('openbao', openBaoIp, {}, setOpenBaoStatus, () => setOpenBaoLogsOpen(true));
       await new Promise<void>((resolve) => {
         const check = setInterval(async () => {
           try {
@@ -153,7 +157,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     }
 
     if (deployTraefik) {
-      await deployService('traefik', traefikIp, { domain }, setTraefikStatus);
+      await deployService('traefik', traefikIp, { domain }, setTraefikStatus, () => setTraefikLogsOpen(true));
     }
   };
 
@@ -241,85 +245,105 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
 
       {/* Service checkboxes */}
       <div className="space-y-3">
-        <label className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
-          <input
-            type="checkbox"
-            checked={deployOpenBao}
-            onChange={(e) => setDeployOpenBao(e.target.checked)}
-            disabled={deploying}
-            className="rounded border-gray-300 text-brand-600"
-          />
-          <Shield className="w-5 h-5 text-brand-600 shrink-0" />
-          <div className="flex-1">
-            <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.openBaoName')}</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.openBaoDesc')}</div>
-          </div>
-          {openBaoStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
-          {openBaoStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
-          {openBaoStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
-        </label>
-        {deployOpenBao && !deploying && (
-          <div className="ml-10 -mt-1 mb-2">
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
+        {/* OpenBao card */}
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <label className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
             <input
-              type="text"
-              value={openBaoIp}
-              onChange={(e) => setOpenBaoIp(e.target.value)}
-              placeholder={t('common.eg', { example: '10.0.0.20' })}
-              className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              type="checkbox"
+              checked={deployOpenBao}
+              onChange={(e) => setDeployOpenBao(e.target.checked)}
+              disabled={deploying}
+              className="rounded border-gray-300 text-brand-600"
             />
-          </div>
-        )}
-        {openBaoStatus.jobId && (
-          <details className="ml-10 -mt-1 mb-2 text-xs" open={openBaoStatus.deploying}>
-            <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-300">
-              {t('jobs.viewLogs')}
-            </summary>
-            <div className="mt-1">
-              <JobLogs jobId={openBaoStatus.jobId} />
+            <Shield className="w-5 h-5 text-brand-600 shrink-0" />
+            <div className="flex-1">
+              <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.openBaoName')}</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.openBaoDesc')}</div>
             </div>
-          </details>
-        )}
+            {openBaoStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
+            {openBaoStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
+            {openBaoStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
+            {openBaoStatus.jobId && (
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); setOpenBaoLogsOpen((v) => !v); }}
+                className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                title={t('services.logs')}
+              >
+                {openBaoLogsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+            )}
+          </label>
+          {deployOpenBao && !deploying && (
+            <div className="px-4 pb-3 ml-8">
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
+              <input
+                type="text"
+                value={openBaoIp}
+                onChange={(e) => setOpenBaoIp(e.target.value)}
+                placeholder={t('common.eg', { example: '10.0.0.20' })}
+                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              />
+            </div>
+          )}
+          {openBaoStatus.jobId && openBaoLogsOpen && (
+            <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-800">
+              <div className="mt-3">
+                <JobLogs jobId={openBaoStatus.jobId} />
+              </div>
+            </div>
+          )}
+        </div>
 
-        <label className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
-          <input
-            type="checkbox"
-            checked={deployTraefik}
-            onChange={(e) => setDeployTraefik(e.target.checked)}
-            disabled={deploying}
-            className="rounded border-gray-300 text-brand-600"
-          />
-          <Globe className="w-5 h-5 text-brand-600 shrink-0" />
-          <div className="flex-1">
-            <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.traefikName')}</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.traefikDesc')}</div>
-          </div>
-          {traefikStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
-          {traefikStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
-          {traefikStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
-        </label>
-        {deployTraefik && !deploying && (
-          <div className="ml-10 -mt-1 mb-2">
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
+        {/* Traefik card */}
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <label className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
             <input
-              type="text"
-              value={traefikIp}
-              onChange={(e) => setTraefikIp(e.target.value)}
-              placeholder={t('common.eg', { example: '10.0.0.21' })}
-              className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              type="checkbox"
+              checked={deployTraefik}
+              onChange={(e) => setDeployTraefik(e.target.checked)}
+              disabled={deploying}
+              className="rounded border-gray-300 text-brand-600"
             />
-          </div>
-        )}
-        {traefikStatus.jobId && (
-          <details className="ml-10 -mt-1 mb-2 text-xs" open={traefikStatus.deploying}>
-            <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-300">
-              {t('jobs.viewLogs')}
-            </summary>
-            <div className="mt-1">
-              <JobLogs jobId={traefikStatus.jobId} />
+            <Globe className="w-5 h-5 text-brand-600 shrink-0" />
+            <div className="flex-1">
+              <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.traefikName')}</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.traefikDesc')}</div>
             </div>
-          </details>
-        )}
+            {traefikStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
+            {traefikStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
+            {traefikStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
+            {traefikStatus.jobId && (
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); setTraefikLogsOpen((v) => !v); }}
+                className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                title={t('services.logs')}
+              >
+                {traefikLogsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+            )}
+          </label>
+          {deployTraefik && !deploying && (
+            <div className="px-4 pb-3 ml-8">
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
+              <input
+                type="text"
+                value={traefikIp}
+                onChange={(e) => setTraefikIp(e.target.value)}
+                placeholder={t('common.eg', { example: '10.0.0.21' })}
+                className="w-48 rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-xs text-gray-900 dark:text-white"
+              />
+            </div>
+          )}
+          {traefikStatus.jobId && traefikLogsOpen && (
+            <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-800">
+              <div className="mt-3">
+                <JobLogs jobId={traefikStatus.jobId} />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {hasError && (

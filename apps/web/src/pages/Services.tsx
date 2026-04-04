@@ -6,8 +6,9 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
+import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { Boxes, ExternalLink, Globe, Trash2, AlertTriangle } from 'lucide-react';
+import { Boxes, ExternalLink, Globe, Trash2, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 
 const ACTIVE_STATUSES = ['DEPLOYING', 'DESTROYING', 'CONNECTING', 'HARDENING'];
 
@@ -23,6 +24,7 @@ export default function Services() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [expandedLogs, setExpandedLogs] = useState<Set<string>>(new Set());
 
   const { data: orgSettings } = useQuery({
     queryKey: ['org-settings', orgId],
@@ -89,6 +91,18 @@ export default function Services() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {services.map((service: any) => {
             const adminUrl = getAdminUrl(service, domain);
+            const isActive = ACTIVE_STATUSES.includes(service.status);
+            const hasLogs = isActive && service.activeJobId;
+            const isExpanded = expandedLogs.has(service.id);
+
+            const toggleLogs = () => {
+              setExpandedLogs((prev) => {
+                const next = new Set(prev);
+                if (next.has(service.id)) next.delete(service.id);
+                else next.add(service.id);
+                return next;
+              });
+            };
 
             return (
               <div
@@ -102,7 +116,18 @@ export default function Services() {
                   >
                     {service.name}
                   </Link>
-                  <StatusBadge status={service.status} />
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={service.status} />
+                    {hasLogs && (
+                      <button
+                        onClick={toggleLogs}
+                        className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                        title={t('services.logs')}
+                      >
+                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">
@@ -120,6 +145,13 @@ export default function Services() {
                   <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
                     {service.server.name}
                   </p>
+                )}
+
+                {/* Inline job logs */}
+                {hasLogs && isExpanded && (
+                  <div className="mb-4">
+                    <JobLogs jobId={service.activeJobId} />
+                  </div>
                 )}
 
                 <div className="flex items-center gap-2 mt-auto pt-2 border-t border-gray-100 dark:border-gray-800">

@@ -187,6 +187,7 @@
     "noCredentials": "No credentials collected. Redeploy the service to collect credentials automatically.",
     "loadingTerminal": "Loading terminal...",
     "admin": "Admin",
+    "logs": "Logs",
     "confirmDestroy": "Are you sure?",
     "uploadFailed": "Upload failed"
   },

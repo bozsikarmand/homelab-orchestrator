@@ -187,6 +187,7 @@
     "noCredentials": "Nincsenek gyűjtött hitelesítő adatok. Telepítsd újra a szolgáltatást az automatikus gyűjtéshez.",
     "loadingTerminal": "Terminál betöltése...",
     "admin": "Admin",
+    "logs": "Napló",
     "confirmDestroy": "Biztosan törlöd?",
     "uploadFailed": "Feltöltés sikertelen"
   },
