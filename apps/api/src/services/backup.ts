@@ -212,7 +212,7 @@ export class BackupService {
     ];
 
     // Prefer mounted key
-    const mountedKey = '/run/secrets/ssh_key';
+    const mountedKey = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
     try {
       await fs.access(mountedKey);
       sshArgs.push('-i', mountedKey);

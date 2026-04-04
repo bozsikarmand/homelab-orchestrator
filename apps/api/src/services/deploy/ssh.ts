@@ -13,7 +13,7 @@ import { JobLogger } from '../../jobs/log.js';
 
 const execFileAsync = promisify(execFile);
 
-export const PROVIDER_KEY_PATH = '/run/secrets/ssh_key';
+export const PROVIDER_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
 
 /**
  * Build SSH args for connecting to a deployed VM.
