@@ -49,13 +49,11 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
 }
 
 async function verifyWsToken(req: any): Promise<boolean> {
-  // Try query param first (legacy), then cookie
-  const url = new URL(req.url || '', `http://${req.headers.host}`);
+  // Auth via httpOnly cookie only (no query param — tokens in URLs leak to logs/history)
   const cookies = parseCookies(req.headers.cookie);
-  const token = url.searchParams.get('token') || cookies.accessToken;
+  const token = cookies.accessToken;
 
   if (!token) {
-    console.error('WebSocket auth failed: no token (cookie keys:', Object.keys(cookies).join(','), ')');
     return false;
   }
 
@@ -102,10 +100,7 @@ wss.on('connection', (ws, req) => {
     });
   } else {
     // Default: broadcast channel
-    console.log('WebSocket client connected');
-    ws.on('close', () => {
-      console.log('WebSocket client disconnected');
-    });
+    ws.on('close', () => { /* cleanup handled by WeakRef if needed */ });
   }
 });
 

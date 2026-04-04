@@ -103,8 +103,14 @@ export async function createTerminalSession(
   ssh.on('ready', () => {
     ws.send(JSON.stringify({ type: 'connected' }));
 
-    // Determine shell command
-    const shellCmd = command || getDefaultCommand(service.catalogSlug);
+    // Determine shell command — only whitelisted commands allowed
+    let shellCmd = getDefaultCommand(service.catalogSlug);
+    if (command && isCommandAllowed(service.catalogSlug, command)) {
+      shellCmd = command;
+    } else if (command) {
+      // Custom command not in whitelist — fall back to interactive shell
+      shellCmd = null;
+    }
 
     if (shellCmd) {
       // Run specific command (e.g., rcon-cli)
@@ -197,15 +203,24 @@ function bridgeStream(ws: WebSocket, stream: any) {
 }
 
 /**
- * Default command per service type.
- * Returns null for a plain shell.
+ * Allowed commands per service type.
+ * Only whitelisted commands can be executed via WebSocket terminal.
+ * Returns null for a plain interactive shell.
  */
+const ALLOWED_COMMANDS: Record<string, string[]> = {
+  'game-server': [
+    'podman exec -it game-server rcon-cli 2>/dev/null || podman attach game-server',
+  ],
+};
+
 function getDefaultCommand(catalogSlug: string): string | null {
-  if (catalogSlug === 'game-server') {
-    // For game servers, attach to the container's console
-    return 'podman exec -it game-server rcon-cli 2>/dev/null || podman attach game-server';
-  }
-  return null;
+  const commands = ALLOWED_COMMANDS[catalogSlug];
+  return commands?.[0] ?? null;
+}
+
+function isCommandAllowed(catalogSlug: string, command: string): boolean {
+  const commands = ALLOWED_COMMANDS[catalogSlug];
+  return commands?.includes(command) ?? false;
 }
 
 export function closeAllSessions() {

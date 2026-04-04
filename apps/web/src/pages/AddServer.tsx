@@ -140,7 +140,7 @@ export default function AddServer() {
 
       {step === 2 && (
         <form onSubmit={handleStep2} className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400" dangerouslySetInnerHTML={{ __html: t('servers.serverCreated', { name: form.name }) }} />
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('servers.serverCreated', { name: form.name })}</p>
 
           <div className="pt-2 flex justify-between">
             <button type="button" onClick={() => setStep(1)} className="text-sm text-gray-500 hover:text-gray-700">

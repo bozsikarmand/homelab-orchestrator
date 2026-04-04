@@ -219,7 +219,7 @@ export function CloudflareSection() {
           {/* Summary */}
           {status.zoneName && status.tunnelName && (
             <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400">
-              <span dangerouslySetInnerHTML={{ __html: t('settings.cloudflare.routeSummary', { zone: status.zoneName, tunnel: status.tunnelName }) }} />
+              <span>{t('settings.cloudflare.routeSummary', { zone: status.zoneName, tunnel: status.tunnelName })}</span>
               {status.accessClientId && t('settings.cloudflare.accessConfigured')}
             </div>
           )}

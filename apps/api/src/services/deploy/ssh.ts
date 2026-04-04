@@ -22,6 +22,18 @@ export const PROVIDER_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_k
  * @param jumpHost - Optional bastion/jump host (e.g. "root@192.168.1.156")
  * @param providerKeyPath - Key for the jump host (defaults to mounted provider key)
  */
+/**
+ * Validate and sanitize a jump host string (user@host or user@host:port).
+ * Rejects anything that could inject shell metacharacters.
+ */
+function validateJumpHost(jumpHost: string): string {
+  const match = jumpHost.match(/^([a-zA-Z0-9._-]+)@([a-zA-Z0-9._:-]+)$/);
+  if (!match) {
+    throw new Error(`Invalid jump host format: expected user@host, got "${jumpHost}"`);
+  }
+  return jumpHost;
+}
+
 export function buildSshArgs(
   vmKeyPath: string,
   jumpHost?: string,
@@ -36,7 +48,8 @@ export function buildSshArgs(
   ];
 
   if (jumpHost) {
-    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -W %h:%p ${jumpHost}`);
+    const sanitized = validateJumpHost(jumpHost);
+    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -W %h:%p ${sanitized}`);
   }
 
   return args;

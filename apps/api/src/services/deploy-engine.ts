@@ -581,12 +581,16 @@ export class DeployEngine {
     }
 
     const insecure = (creds as Record<string, unknown>).insecureTls === true;
-    if (insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    const fetchOptions: any = {};
+    if (insecure) {
+      const { Agent } = await import('undici');
+      fetchOptions.dispatcher = new Agent({ connect: { rejectUnauthorized: false } });
+    }
 
     try {
       // Stop VM
       await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`,
-        { method: 'POST', headers: { Authorization: token } },
+        { method: 'POST', headers: { Authorization: token }, ...fetchOptions } as any,
       );
       await logger.info(`Stopping VM ${vmId}...`);
 
@@ -595,7 +599,7 @@ export class DeployEngine {
 
       // Destroy VM
       const res = await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`,
-        { method: 'DELETE', headers: { Authorization: token } },
+        { method: 'DELETE', headers: { Authorization: token }, ...fetchOptions } as any,
       );
 
       if (res.ok) {
@@ -606,8 +610,6 @@ export class DeployEngine {
       }
     } catch (err: any) {
       await logger.warn(`VM ${vmId} destroy error: ${err.message}`);
-    } finally {
-      if (insecure) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
     }
   }
 }

@@ -38,7 +38,7 @@ settingsRouter.get('/config/:key', requirePlatformAdmin, async (req, res, next) 
 // Update settings
 settingsRouter.put('/', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const updates = z.record(z.string(), z.any()).parse(req.body);
+    const updates = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).parse(req.body);
     const configService = getConfigService();
 
     const sensitiveKeys = ['password', 'secret', 'token', 'key'];
