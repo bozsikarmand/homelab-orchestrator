@@ -225,11 +225,32 @@ export function requirePlatformAdmin(req: Request, _res: Response, next: NextFun
   next();
 }
 
+const SCOPE_MIN_ROLE: Record<string, string> = {
+  'servers:read': 'VIEWER',
+  'servers:write': 'MEMBER',
+  'services:read': 'VIEWER',
+  'services:write': 'MEMBER',
+  'services:admin': 'ADMIN',
+  'settings:read': 'ADMIN',
+  'settings:write': 'ADMIN',
+};
+
+const ROLE_LEVEL: Record<string, number> = {
+  'VIEWER': 1, 'MEMBER': 2, 'ADMIN': 3, 'OWNER': 4,
+};
+
 export function requireScope(scope: string) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (req.user?.isApiKey) {
+      // API keys: check explicit scopes
       if (!req.user.apiKeyScopes || !hasScope(req.user.apiKeyScopes, scope)) {
         throw new AppError(403, `Missing required scope: ${scope}`, 'INSUFFICIENT_SCOPE');
+      }
+    } else if (req.user?.orgRole) {
+      // JWT users: check org role hierarchy
+      const minRole = SCOPE_MIN_ROLE[scope];
+      if (minRole && (ROLE_LEVEL[req.user.orgRole] || 0) < (ROLE_LEVEL[minRole] || 0)) {
+        throw new AppError(403, `Insufficient permissions for: ${scope}`, 'INSUFFICIENT_SCOPE');
       }
     }
     next();

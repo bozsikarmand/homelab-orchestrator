@@ -41,6 +41,15 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
       return res.status(403).json({ error: 'Email not verified in identity provider' });
     }
 
+    // Email domain whitelist (if configured)
+    const allowedDomains = process.env.ALLOWED_EMAIL_DOMAINS?.split(',').map(d => d.trim()).filter(Boolean);
+    if (allowedDomains && allowedDomains.length > 0) {
+      const domain = profile.email.split('@')[1]?.toLowerCase();
+      if (!domain || !allowedDomains.includes(domain)) {
+        return res.status(403).json({ error: 'Email domain not allowed for this organization' });
+      }
+    }
+
     // Validate nonce from id_token if provided (replay protection)
     if (idToken && nonce) {
       try {

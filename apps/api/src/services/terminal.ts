@@ -142,9 +142,25 @@ export async function createTerminalSession(
   });
 }
 
+const TERMINAL_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes inactivity
+
 function bridgeStream(ws: WebSocket, stream: any) {
+  // Inactivity timeout
+  let lastActivity = Date.now();
+  const timeoutCheck = setInterval(() => {
+    if (Date.now() - lastActivity > TERMINAL_TIMEOUT_MS) {
+      clearInterval(timeoutCheck);
+      ws.send(JSON.stringify({ type: 'error', message: 'Session timed out due to inactivity' }));
+      ws.close();
+      stream.close?.();
+    }
+  }, 60000);
+
+  ws.on('close', () => clearInterval(timeoutCheck));
+
   // SSH → WebSocket
   stream.on('data', (data: Buffer) => {
+    lastActivity = Date.now();
     if (ws.readyState === ws.OPEN) {
       ws.send(JSON.stringify({ type: 'data', data: data.toString('base64') }));
     }
@@ -168,6 +184,7 @@ function bridgeStream(ws: WebSocket, stream: any) {
     try {
       const parsed = JSON.parse(msg.toString());
       if (parsed.type === 'input') {
+        lastActivity = Date.now();
         stream.write(Buffer.from(parsed.data, 'base64'));
       } else if (parsed.type === 'resize') {
         stream.setWindow(parsed.rows, parsed.cols, 0, 0);
