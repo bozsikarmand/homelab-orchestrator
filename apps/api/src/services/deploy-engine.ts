@@ -224,9 +224,15 @@ export class DeployEngine {
 
       // 10. Store credentials (collected + generated passwords)
       const generatedPasswords: Record<string, string> = {};
+      const varMapping = definition.terraform?.variableMapping ?? {};
       for (const variable of definition.variables ?? []) {
-        if (variable.generate && tfvars[variable.name]) {
-          generatedPasswords[variable.name] = String(tfvars[variable.name]);
+        if (variable.generate) {
+          // Check both the original name and the mapped TF variable name
+          const tfName = varMapping[variable.name] ?? variable.name;
+          const value = tfvars[tfName] ?? tfvars[variable.name];
+          if (value) {
+            generatedPasswords[variable.name] = String(value);
+          }
         }
       }
 
