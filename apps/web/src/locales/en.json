@@ -331,6 +331,17 @@
       "disableKeycloak": "Disable (Revert to Bootstrap)",
       "keycloakDisabled": "Keycloak disabled — reverted to bootstrap auth"
     },
+    "password": {
+      "title": "Change Password",
+      "current": "Current Password",
+      "new": "New Password",
+      "confirm": "Confirm New Password",
+      "changeButton": "Change Password",
+      "changed": "Password changed successfully",
+      "failed": "Failed to change password",
+      "mismatch": "New passwords do not match",
+      "tooShort": "Password must be at least 8 characters"
+    },
     "playit": {
       "title": "Playit.gg",
       "configured": "Configured",

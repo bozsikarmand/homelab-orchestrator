@@ -5,6 +5,7 @@ import { LANGUAGES } from '../lib/i18n';
 import { Sun, Moon, Monitor, Globe } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
+import { PasswordSection } from '../components/settings/PasswordSection';
 import { PlayitSection } from '../components/settings/PlayitSection';
 import { SecretsBackendSection } from '../components/settings/SecretsBackendSection';
 import { NetworkSection } from '../components/settings/NetworkSection';
@@ -65,6 +66,9 @@ export default function Settings() {
 
         {/* Authentication */}
         <AuthSection />
+
+        {/* Password */}
+        <PasswordSection />
 
         {/* Cloudflare */}
         <CloudflareSection />

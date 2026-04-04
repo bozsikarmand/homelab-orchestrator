@@ -331,6 +331,17 @@
       "disableKeycloak": "Kikapcsolás (Visszaállítás Bootstrap-re)",
       "keycloakDisabled": "Keycloak kikapcsolva — visszaállítva bootstrap hitelesítésre"
     },
+    "password": {
+      "title": "Jelszó módosítása",
+      "current": "Jelenlegi jelszó",
+      "new": "Új jelszó",
+      "confirm": "Új jelszó megerősítése",
+      "changeButton": "Jelszó módosítása",
+      "changed": "Jelszó sikeresen módosítva",
+      "failed": "Nem sikerült módosítani a jelszót",
+      "mismatch": "Az új jelszavak nem egyeznek",
+      "tooShort": "A jelszónak legalább 8 karakter hosszúnak kell lennie"
+    },
     "playit": {
       "title": "Playit.gg",
       "configured": "Konfigurálva",
