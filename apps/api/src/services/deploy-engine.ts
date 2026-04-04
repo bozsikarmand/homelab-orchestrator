@@ -305,9 +305,9 @@ export class DeployEngine {
           const adminUser = (typeof adminUserOutput === 'object' && adminUserOutput !== null
             ? (adminUserOutput as Record<string, unknown>).value
             : adminUserOutput) ?? 'admin';
-          const adminPassword = generatedPasswords['keycloak_admin_password'] || '';
+          const adminPassword = generatedPasswords['admin_password'] || '';
           const realm = String(tfvars['keycloak_realm'] || 'homelab');
-          const clientId = String(tfvars['keycloak_client_id'] || 'homelab-orchestrator');
+          const clientId = String(tfvars['keycloak_orchestrator_client_id'] || tfvars['keycloak_client_id'] || 'homelab-orchestrator');
 
           if (adminPassword) {
             const configService = getConfigService();
