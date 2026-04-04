@@ -9,6 +9,7 @@ import { requirePlatformAdmin } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 import { generateAccessToken, generateRefreshToken, getRefreshTokenExpiry, hashRefreshToken } from '../utils/jwt.js';
 import { setAuthCookies } from '../utils/cookies.js';
+import { checkPwnedPassword } from '../utils/password-check.js';
 
 export const setupRouter: Router = Router();
 
@@ -342,6 +343,14 @@ setupRouter.post('/admin', async (req, res) => {
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       return res.status(400).json({ error: 'Email is already in use' });
+    }
+
+    // Check password against Have I Been Pwned database
+    const breachCount = await checkPwnedPassword(password);
+    if (breachCount > 0) {
+      return res.status(400).json({
+        error: `This password has appeared in ${breachCount.toLocaleString()} data breaches. Please choose a different password.`,
+      });
     }
 
     const hashedPassword = await argon2.hash(password);

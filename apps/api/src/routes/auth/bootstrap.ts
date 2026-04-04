@@ -15,11 +15,7 @@ import { setAuthCookies } from '../../utils/cookies.js';
 
 export const bootstrapRouter: Router = Router();
 
-const COMMON_PASSWORDS = new Set([
-  'password', 'password1', '12345678', '123456789', '1234567890', 'qwerty123',
-  'admin123', 'letmein', 'welcome1', 'monkey123', 'dragon123', 'master123',
-  'abc12345', 'password123', 'iloveyou', 'sunshine1', 'princess1', 'football1',
-]);
+import { checkPwnedPassword } from '../../utils/password-check.js';
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -29,10 +25,7 @@ const registerSchema = z.object({
     .regex(
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
       'Password must contain at least one uppercase letter, one lowercase letter, and one digit',
-    )
-    .refine(p => !COMMON_PASSWORDS.has(p.toLowerCase()), {
-      message: 'This password is too common — please choose a stronger one',
-    }),
+    ),
   name: z.string().min(1),
 });
 
@@ -45,6 +38,14 @@ const loginSchema = z.object({
 bootstrapRouter.post('/register', async (req, res) => {
   try {
     const data = registerSchema.parse(req.body);
+
+    // Check password against Have I Been Pwned database
+    const breachCount = await checkPwnedPassword(data.password);
+    if (breachCount > 0) {
+      return res.status(400).json({
+        error: `This password has appeared in ${breachCount.toLocaleString()} data breaches. Please choose a different password.`,
+      });
+    }
 
     const userCount = await prisma.user.count();
     const isFirstUser = userCount === 0;
@@ -378,6 +379,14 @@ bootstrapRouter.post('/change-password', authenticate, async (req, res) => {
     const isValid = await verifyPassword(user.password, currentPassword);
     if (!isValid) {
       return res.status(400).json({ error: 'Current password is incorrect' });
+    }
+
+    // Check new password against Have I Been Pwned database
+    const breachCount = await checkPwnedPassword(newPassword);
+    if (breachCount > 0) {
+      return res.status(400).json({
+        error: `This password has appeared in ${breachCount.toLocaleString()} data breaches. Please choose a different password.`,
+      });
     }
 
     const hashedPassword = await hashPassword(newPassword);
