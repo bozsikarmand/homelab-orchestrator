@@ -92,7 +92,7 @@ RUN pnpm --filter @homelab/api exec prisma generate && \
     rm -rf /etc/ssh/ssh_host_* 2>/dev/null; true
 
 # Create non-root user
-RUN addgroup -g 1000 app && adduser -D -u 1000 -G app app
+RUN addgroup -g 1001 app && adduser -D -u 1001 -G app app
 
 # Create data directories with correct ownership
 RUN mkdir -p /data/tf-workspaces /data/backups && \
