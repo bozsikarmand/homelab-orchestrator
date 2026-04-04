@@ -581,16 +581,23 @@ export class DeployEngine {
     }
 
     const insecure = (creds as Record<string, unknown>).insecureTls === true;
-    const fetchOptions: any = {};
-    if (insecure) {
-      const { Agent } = await import('undici');
-      fetchOptions.dispatcher = new Agent({ connect: { rejectUnauthorized: false } });
-    }
+
+    // Use undici fetch for insecure TLS (per-request, does NOT affect global fetch)
+    const doFetch = async (url: string, opts: any) => {
+      if (insecure) {
+        const undici = await import('undici');
+        return undici.fetch(url, {
+          ...opts,
+          dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }),
+        }) as unknown as Response;
+      }
+      return fetch(url, opts);
+    };
 
     try {
       // Stop VM
-      await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`,
-        { method: 'POST', headers: { Authorization: token }, ...fetchOptions } as any,
+      await doFetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`,
+        { method: 'POST', headers: { Authorization: token } },
       );
       await logger.info(`Stopping VM ${vmId}...`);
 
@@ -598,8 +605,8 @@ export class DeployEngine {
       await new Promise(resolve => setTimeout(resolve, 5000));
 
       // Destroy VM
-      const res = await fetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`,
-        { method: 'DELETE', headers: { Authorization: token }, ...fetchOptions } as any,
+      const res = await doFetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`,
+        { method: 'DELETE', headers: { Authorization: token } },
       );
 
       if (res.ok) {

@@ -65,24 +65,25 @@ export class ProxmoxProvider implements InfraProvider {
   private async request<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.endpoint}/api2/json${path}`;
 
-    const fetchOptions: RequestInit = {
-      ...options,
-      headers: {
-        Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
+    const headers: Record<string, string> = {
+      Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string> || {}),
     };
 
-    // Per-request TLS bypass via undici dispatcher (does NOT affect other connections)
-    if (this.insecureTls) {
-      const { Agent } = await import('undici');
-      (fetchOptions as any).dispatcher = new Agent({
-        connect: { rejectUnauthorized: false },
-      });
-    }
+    let response: Response;
 
-    const response = await fetch(url, fetchOptions);
+    if (this.insecureTls) {
+      // Use undici's own fetch with per-request TLS bypass (does NOT affect global fetch)
+      const undici = await import('undici');
+      response = await undici.fetch(url, {
+        ...options as any,
+        headers,
+        dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }),
+      } as any) as unknown as Response;
+    } else {
+      response = await fetch(url, { ...options, headers });
+    }
 
     if (!response.ok) {
       const body = await response.text();
