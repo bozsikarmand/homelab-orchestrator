@@ -1,19 +1,8 @@
 import { Router } from 'express';
-import { createHash } from 'crypto';
 import { prisma } from '../lib/prisma.js';
 import { getConfigService } from '../services/config.js';
 
 export const traefikRouter: Router = Router();
-
-
-/**
- * Generate Apache-style MD5 htpasswd hash for Traefik basicAuth.
- * Uses SHA1 ({SHA}) format which Traefik supports.
- */
-function htpasswdHash(user: string, password: string): string {
-  const sha1 = createHash('sha1').update(password).digest('base64');
-  return `${user}:{SHA}${sha1}`;
-}
 
 /**
  * Extract admin URL and port from service outputs.

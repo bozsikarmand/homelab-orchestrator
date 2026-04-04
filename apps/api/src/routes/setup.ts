@@ -10,8 +10,15 @@ import { audit } from '../services/audit.js';
 import { generateAccessToken, generateRefreshToken, getRefreshTokenExpiry, hashRefreshToken } from '../utils/jwt.js';
 import { setAuthCookies } from '../utils/cookies.js';
 import { checkPwnedPassword } from '../utils/password-check.js';
+import { strictRateLimit } from '../middleware/rateLimit.js';
 
 export const setupRouter: Router = Router();
+
+// Rate limit all setup POST/PUT/DELETE (5 req/min per IP)
+setupRouter.use((req, res, next) => {
+  if (req.method !== 'GET') return strictRateLimit(req, res, next);
+  next();
+});
 
 // Block all setup modifications after setup is complete (except status/prefill)
 setupRouter.use(async (req, _res, next) => {
@@ -30,7 +37,7 @@ setupRouter.use(async (req, _res, next) => {
 const providerConfigSchema = z.object({
   type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
   name: z.string().min(1).max(100),
-  credentials: z.record(z.string(), z.unknown()),
+  credentials: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
 });
 
 const smtpConfigSchema = z.object({

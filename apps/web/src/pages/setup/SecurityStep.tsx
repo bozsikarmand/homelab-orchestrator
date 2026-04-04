@@ -107,7 +107,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
 
         <div className="flex items-start gap-2 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 px-3 py-2">
           <AlertTriangle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 mt-0.5 shrink-0" />
-          <p className="text-xs text-yellow-700 dark:text-yellow-300" dangerouslySetInnerHTML={{ __html: t('setup.security.sshWarning') }} />
+          <p className="text-xs text-yellow-700 dark:text-yellow-300">{t('setup.security.sshWarning')}</p>
         </div>
 
         <div className="flex items-start gap-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2">

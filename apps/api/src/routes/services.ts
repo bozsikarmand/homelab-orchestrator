@@ -24,7 +24,7 @@ const deployServiceSchema = z.object({
   serverId: z.string(),
   catalogSlug: z.string().min(1),
   name: z.string().min(1).max(100),
-  config: z.record(z.string(), z.any()).default({}),
+  config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
 });
 
 // List services for org
@@ -535,9 +535,11 @@ servicesRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single(
           const ws = sftp.createWriteStream(remotePath);
           ws.on('close', () => {
             // Extract
+            // -j flag strips directory paths from zip entries (prevents path traversal)
+            // --no-absolute-filenames prevents tar from extracting absolute paths
             const extractCmd = isZip
-              ? `cd ${dataPath} && sudo unzip -o ${remotePath} && sudo rm ${remotePath}`
-              : `cd ${dataPath} && sudo tar xzf ${remotePath} && sudo rm ${remotePath}`;
+              ? `cd ${dataPath} && sudo unzip -o -j ${remotePath} -d ${dataPath} && sudo rm ${remotePath}`
+              : `cd ${dataPath} && sudo tar xzf ${remotePath} --no-absolute-filenames && sudo rm ${remotePath}`;
 
             client.exec(extractCmd, (err2, stream) => {
               if (err2) { client.end(); reject(err2); return; }

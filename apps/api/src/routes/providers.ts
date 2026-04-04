@@ -12,7 +12,7 @@ const createProviderSchema = z.object({
   orgId: z.string(),
   type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
   name: z.string().min(1).max(100),
-  credentials: z.record(z.string(), z.unknown()),
+  credentials: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
 });
 
 // List providers for org

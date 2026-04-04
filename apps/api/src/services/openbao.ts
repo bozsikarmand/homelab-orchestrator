@@ -40,17 +40,13 @@ export class OpenBaoClient {
 
   /** Fetch with self-signed cert support for internal OpenBao TLS. */
   private async fetch(url: string, options: RequestInit = {}): Promise<Response> {
-    const isHttps = url.startsWith('https://');
-    if (isHttps) {
-      // Temporarily allow self-signed certs for this request only
-      const prev = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-      process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-      try {
-        return await fetch(url, options);
-      } finally {
-        if (prev !== undefined) process.env.NODE_TLS_REJECT_UNAUTHORIZED = prev;
-        else delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-      }
+    if (url.startsWith('https://')) {
+      // Per-request TLS bypass via undici dispatcher (does NOT affect other connections)
+      const { Agent } = await import('undici');
+      return fetch(url, {
+        ...options,
+        dispatcher: new Agent({ connect: { rejectUnauthorized: false } }),
+      } as any);
     }
     return fetch(url, options);
   }

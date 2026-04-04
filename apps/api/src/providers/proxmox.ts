@@ -65,33 +65,32 @@ export class ProxmoxProvider implements InfraProvider {
   private async request<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.endpoint}/api2/json${path}`;
 
-    // Per-request TLS bypass for self-signed Proxmox certs
+    const fetchOptions: RequestInit = {
+      ...options,
+      headers: {
+        Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    };
+
+    // Per-request TLS bypass via undici dispatcher (does NOT affect other connections)
     if (this.insecureTls) {
-      process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-    }
-
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers: {
-          Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
-          'Content-Type': 'application/json',
-          ...options.headers,
-        },
+      const { Agent } = await import('undici');
+      (fetchOptions as any).dispatcher = new Agent({
+        connect: { rejectUnauthorized: false },
       });
-
-      if (!response.ok) {
-        const body = await response.text();
-        throw new Error(`Proxmox API error ${response.status}: ${body}`);
-      }
-
-      const json = (await response.json()) as { data: T };
-      return json.data;
-    } finally {
-      if (this.insecureTls) {
-        delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-      }
     }
+
+    const response = await fetch(url, fetchOptions);
+
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(`Proxmox API error ${response.status}: ${body}`);
+    }
+
+    const json = (await response.json()) as { data: T };
+    return json.data;
   }
 
   // ---------------------------------------------------------------------------

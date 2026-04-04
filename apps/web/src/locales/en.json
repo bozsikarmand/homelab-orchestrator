@@ -117,7 +117,7 @@
     "connectAndAdopt": "Connect & Adopt",
     "selectProvider": "-- Select provider --",
     "noProviders": "No providers configured. Add one in Settings first.",
-    "serverCreated": "Server <strong>{{name}}</strong> created. Click below to test the connection and fetch server stats."
+    "serverCreated": "Server \"{{name}}\" created. Click below to test the connection and fetch server stats."
   },
   "marketplace": {
     "title": "Marketplace",
@@ -282,7 +282,7 @@
       "catchAll": "catch-all",
       "ingressManaged": "Ingress rules are automatically managed when deploying services.",
       "accessToken": "Access token:",
-      "routeSummary": "Services deployed to <strong>*.{{zone}}</strong> route through tunnel <strong>{{tunnel}}</strong>.",
+      "routeSummary": "Services deployed to *.{{zone}} route through tunnel \"{{tunnel}}\".",
       "accessConfigured": " Access token configured for service auth.",
       "failedToConnect": "Failed to connect"
     },
@@ -495,7 +495,7 @@
       "cfConnecting": "Connecting...",
       "cfConnect": "Connect",
       "globalSshKey": "Global SSH Public Key",
-      "sshWarning": "Adding a global SSH key grants permanent access to <strong>all deployed VMs</strong>. This is convenient for debugging but reduces security — if the key is compromised, all VMs are exposed. Without this, VMs are only accessible via ephemeral keys during deployment.",
+      "sshWarning": "Adding a global SSH key grants permanent access to all deployed VMs. This is convenient for debugging but reduces security — if the key is compromised, all VMs are exposed. Without this, VMs are only accessible via ephemeral keys during deployment.",
       "sshRecommendation": "You can also add an SSH key per-service during deployment — that's the recommended approach for production.",
       "sshLabel": "SSH Public Key (optional)",
       "sshPlaceholder": "ssh-ed25519 AAAA... (leave empty for maximum security)",

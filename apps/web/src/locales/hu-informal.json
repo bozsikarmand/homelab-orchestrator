@@ -117,7 +117,7 @@
     "connectAndAdopt": "Csatlakozás és átvétel",
     "selectProvider": "-- Válassz szolgáltatót --",
     "noProviders": "Nincsenek szolgáltatók konfigurálva. Először adj hozzá egyet a Beállításokban.",
-    "serverCreated": "A <strong>{{name}}</strong> szerver létrehozva. Kattints az alábbi gombra a kapcsolat teszteléséhez és a szerver adatok lekéréséhez."
+    "serverCreated": "A \"{{name}}\" szerver létrehozva. Kattints az alábbi gombra a kapcsolat teszteléséhez és a szerver adatok lekéréséhez."
   },
   "marketplace": {
     "title": "Piactér",
@@ -282,7 +282,7 @@
       "catchAll": "mindent elfogó",
       "ingressManaged": "Az ingress szabályok automatikusan kezelődnek a szolgáltatások telepítésekor.",
       "accessToken": "Access token:",
-      "routeSummary": "A <strong>*.{{zone}}</strong> alá telepített szolgáltatások a <strong>{{tunnel}}</strong> alagúton keresztül érhetők el.",
+      "routeSummary": "A *.{{zone}} alá telepített szolgáltatások a \"{{tunnel}}\" alagúton keresztül érhetők el.",
       "accessConfigured": " Access token konfigurálva a szolgáltatás hitelesítéshez.",
       "failedToConnect": "Sikertelen csatlakozás"
     },
@@ -495,7 +495,7 @@
       "cfConnecting": "Csatlakozás...",
       "cfConnect": "Csatlakozás",
       "globalSshKey": "Globális SSH nyilvános kulcs",
-      "sshWarning": "A globális SSH kulcs hozzáadása állandó hozzáférést biztosít az <strong>összes telepített VM-hez</strong>. Ez kényelmes a hibakereséshez, de csökkenti a biztonságot — ha a kulcs kompromittálódik, az összes VM veszélyben van. Enélkül a VM-ek csak ideiglenes kulcsokkal érhetők el a telepítés során.",
+      "sshWarning": "A globális SSH kulcs hozzáadása állandó hozzáférést biztosít az összes telepített VM-hez. Ez kényelmes a hibakereséshez, de csökkenti a biztonságot — ha a kulcs kompromittálódik, az összes VM veszélyben van. Enélkül a VM-ek csak ideiglenes kulcsokkal érhetők el a telepítés során.",
       "sshRecommendation": "SSH kulcsot szolgáltatásonként is hozzáadhatsz a telepítés során — ez az ajánlott megoldás termelési környezetben.",
       "sshLabel": "SSH nyilvános kulcs (opcionális)",
       "sshPlaceholder": "ssh-ed25519 AAAA... (hagyd üresen a maximális biztonsághoz)",
