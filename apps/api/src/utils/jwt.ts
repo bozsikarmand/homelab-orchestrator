@@ -40,6 +40,11 @@ export function generateRefreshToken(): string {
   return crypto.randomBytes(64).toString('hex');
 }
 
+/** Hash a refresh token for secure DB storage. */
+export function hashRefreshToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
 export function verifyBootstrapToken(token: string): JwtPayload {
   return jwt.verify(token, JWT_SECRET) as JwtPayload;
 }

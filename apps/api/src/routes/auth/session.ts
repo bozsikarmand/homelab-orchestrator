@@ -4,6 +4,7 @@ import {
   generateAccessToken,
   generateRefreshToken,
   getRefreshTokenExpiry,
+  hashRefreshToken,
 } from '../../utils/jwt.js';
 import { authenticate } from '../../middleware/auth.js';
 import { audit, getAuditContext } from '../../services/audit.js';
@@ -46,7 +47,7 @@ sessionRouter.post('/refresh', async (req, res) => {
     }
 
     const session = await prisma.session.findUnique({
-      where: { refreshToken },
+      where: { refreshToken: hashRefreshToken(refreshToken) },
       include: {
         user: {
           include: {
@@ -84,7 +85,7 @@ sessionRouter.post('/refresh', async (req, res) => {
     await prisma.session.update({
       where: { id: session.id },
       data: {
-        refreshToken: newRefreshToken,
+        refreshToken: hashRefreshToken(newRefreshToken),
         expiresAt: getRefreshTokenExpiry(),
       },
     });
@@ -104,7 +105,7 @@ sessionRouter.post('/logout', authenticate, async (req, res) => {
 
     if (refreshToken) {
       await prisma.session.deleteMany({
-        where: { refreshToken, userId: req.user!.userId },
+        where: { refreshToken: hashRefreshToken(refreshToken), userId: req.user!.userId },
       });
     } else {
       await prisma.session.deleteMany({

@@ -4,6 +4,7 @@ import {
   generateAccessToken,
   generateRefreshToken,
   getRefreshTokenExpiry,
+  hashRefreshToken,
 } from '../../utils/jwt.js';
 import { audit, getAuditContext } from '../../services/audit.js';
 import { setAuthCookies } from '../../utils/cookies.js';
@@ -119,7 +120,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
     await prisma.session.create({
       data: {
         userId: user.id,
-        refreshToken,
+        refreshToken: hashRefreshToken(refreshToken),
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
