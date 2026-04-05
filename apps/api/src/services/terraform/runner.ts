@@ -205,7 +205,7 @@ export class TerraformRunner extends EventEmitter {
   // ---------------------------------------------------------------------------
 
   async init(workspacePath: string): Promise<TerraformResult> {
-    return this.run(['init', '-no-color'], workspacePath);
+    return this.run(['init', '-no-color', '-upgrade'], workspacePath);
   }
 
   async plan(workspacePath: string): Promise<TerraformResult> {
