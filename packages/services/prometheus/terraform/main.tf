@@ -66,21 +66,7 @@ locals {
 }
 
 # ---------------------------------------------------------------------------
-# Cloud-init (base module — handles user, SSH keys, packages)
-# ---------------------------------------------------------------------------
-
-module "cloud_init" {
-  source              = "file:///homelab-core/infrastructure/terraform/modules/cloud-init-base"
-  hostname            = "homelab-monitoring"
-  ssh_authorized_keys = local.all_ssh_keys
-  packages            = ["podman", "firewalld"]
-  runcmd = [
-    "loginctl enable-linger deploy",
-  ]
-}
-
-# ---------------------------------------------------------------------------
-# VM
+# VM (uses proxmox-vm built-in user_account for SSH key injection)
 # ---------------------------------------------------------------------------
 
 module "monitoring_vm" {
@@ -93,7 +79,6 @@ module "monitoring_vm" {
   ip_address           = var.ip_address
   gateway              = var.gateway
   cloud_init_ssh_keys  = local.all_ssh_keys
-  cloud_init_user_data = module.cloud_init.user_data
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
