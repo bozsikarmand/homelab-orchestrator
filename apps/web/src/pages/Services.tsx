@@ -14,6 +14,12 @@ const ACTIVE_STATUSES = ['DEPLOYING', 'DESTROYING', 'CONNECTING', 'HARDENING'];
 
 function getAdminUrl(service: any, domain: string): string | null {
   if (!service.catalogSlug || !domain) return null;
+  const config = service.config as Record<string, unknown> | null;
+  const customHostname = config?.hostname as string | undefined;
+  if (customHostname) {
+    // If hostname already contains a dot, it's a full domain (e.g. auth.example.com)
+    return customHostname.includes('.') ? `https://${customHostname}` : `https://${customHostname}.${domain}`;
+  }
   return `https://${service.catalogSlug}.${domain}`;
 }
 
