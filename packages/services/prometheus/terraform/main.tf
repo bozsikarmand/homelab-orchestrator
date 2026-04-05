@@ -1,7 +1,12 @@
 # Prometheus + Grafana Monitoring Stack
 #
+# Uses cloud-init-base for VM setup + provisioner-prometheus for service install.
 # Common infrastructure variables (proxmox_node, ssh_*, network_bridge, etc.)
 # are injected via _shared/infra-variables.tf by the DeployEngine.
+
+# ---------------------------------------------------------------------------
+# Variables
+# ---------------------------------------------------------------------------
 
 variable "ip_address" {
   description = "IP address for monitoring VM (CIDR format)"
@@ -50,13 +55,33 @@ variable "domain" {
   default = ""
 }
 
-# --- VM ---
+# ---------------------------------------------------------------------------
+# Locals
+# ---------------------------------------------------------------------------
 
 locals {
-  orchestrator_url_host = var.orchestrator_api_url != "" ? replace(replace(var.orchestrator_api_url, "http://", ""), "/api", "") : ""
-  domain                = var.domain
+  orchestrator_url_host = var.orchestrator_api_url != "" ? replace(replace(var.orchestrator_api_url, "http://", ""), "/\\/api\\/?$/", "") : ""
   ip_bare               = replace(var.ip_address, "/\\/\\d+$/", "")
+  all_ssh_keys          = compact(concat(var.ssh_public_keys, var.operator_ssh_public_key != "" ? [var.operator_ssh_public_key] : []))
 }
+
+# ---------------------------------------------------------------------------
+# Cloud-init (base module — handles user, SSH keys, packages)
+# ---------------------------------------------------------------------------
+
+module "cloud_init" {
+  source              = "file:///homelab-core/infrastructure/terraform/modules/cloud-init-base"
+  hostname            = "homelab-monitoring"
+  ssh_authorized_keys = local.all_ssh_keys
+  packages            = ["podman", "firewalld"]
+  runcmd = [
+    "loginctl enable-linger deploy",
+  ]
+}
+
+# ---------------------------------------------------------------------------
+# VM
+# ---------------------------------------------------------------------------
 
 module "monitoring_vm" {
   source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
@@ -67,7 +92,8 @@ module "monitoring_vm" {
   storage_pool         = var.storage_pool
   ip_address           = var.ip_address
   gateway              = var.gateway
-  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_ssh_keys  = local.all_ssh_keys
+  cloud_init_user_data = module.cloud_init.user_data
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
@@ -76,19 +102,32 @@ module "monitoring_vm" {
   cpu_cores            = 2
   memory_mb            = 2048
   disk_size            = 60
-  cloud_init_user_data = templatefile("${path.module}/cloud-init.yaml", {
-    ssh_authorized_keys       = var.ssh_public_keys
-    operator_ssh_public_key   = var.operator_ssh_public_key
-    orchestrator_api_url_host = local.orchestrator_url_host
-    prometheus_retention      = var.prometheus_retention
-    grafana_admin_user        = var.grafana_admin_user
-    grafana_admin_password    = var.grafana_admin_password
-    domain                    = local.domain
-    dashboard_json            = file("${path.module}/dashboards/homelab-overview.json")
-  })
 }
 
-# --- Outputs ---
+# ---------------------------------------------------------------------------
+# Provisioner (installs Prometheus + Grafana + Alertmanager)
+# ---------------------------------------------------------------------------
+
+module "provisioner_prometheus" {
+  source = "file:///homelab-core/infrastructure/terraform/modules/provisioner-prometheus"
+
+  vm_ip                    = local.ip_bare
+  ssh_private_key_path     = var.ssh_private_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
+  prometheus_retention     = var.prometheus_retention
+  grafana_admin_user       = var.grafana_admin_user
+  grafana_admin_password   = var.grafana_admin_password
+  orchestrator_host        = local.orchestrator_url_host
+  domain                   = var.domain
+  dashboard_json_path      = "${path.module}/dashboards/homelab-overview.json"
+  depends_on_resource      = module.monitoring_vm
+}
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
 
 output "vm_ip" {
   value = local.ip_bare
