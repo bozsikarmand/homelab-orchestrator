@@ -78,7 +78,7 @@ backupsRouter.post('/', async (req, res, next) => {
     await jobQueue.add('backup-create', {
       jobId: job.id,
       backupType: body.type,
-    });
+    }, { attempts: 1 });
 
     await auditRequest(req, {
       action: 'BACKUP_CREATED',
@@ -109,7 +109,7 @@ backupsRouter.post('/:id/restore', async (req, res, next) => {
     await jobQueue.add('backup-restore', {
       jobId: job.id,
       backupId: backup.id,
-    });
+    }, { attempts: 1 });
 
     await auditRequest(req, {
       action: 'BACKUP_RESTORED',
@@ -237,6 +237,7 @@ backupsRouter.put('/schedules/:id', async (req, res, next) => {
         {
           repeat: { pattern: schedule.cronExpression },
           jobId: repeatJobId,
+          attempts: 1,
         },
       );
     }
