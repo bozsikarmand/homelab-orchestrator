@@ -276,10 +276,17 @@ export async function buildTfVars(
     }
   }
 
-  // Inject orchestrator API URL for services that need it (e.g. Traefik HTTP provider)
-  const orchestratorUrl = (process.env.ORCHESTRATOR_API_URL || '').replace(/\/api\/?$/, '');
-  if (orchestratorUrl && !vars['orchestrator_api_url']) {
-    vars['orchestrator_api_url'] = `${orchestratorUrl}/api`;
+  // Inject orchestrator API URL for services that need it (e.g. Traefik HTTP provider).
+  // ORCHESTRATOR_API_URL is the internal address Traefik uses to fetch its config.
+  // ORCHESTRATOR_PUBLIC_URL is the public address used for OAuth callbacks (Keycloak).
+  // If only the internal one is set, fall back to it for OAuth too.
+  const internalUrl = (process.env.ORCHESTRATOR_API_URL || '').replace(/\/api\/?$/, '');
+  if (internalUrl && !vars['orchestrator_api_url']) {
+    vars['orchestrator_api_url'] = `${internalUrl}/api`;
+  }
+  const publicUrl = (process.env.ORCHESTRATOR_PUBLIC_URL || internalUrl).replace(/\/api\/?$/, '');
+  if (publicUrl && !vars['orchestrator_public_url']) {
+    vars['orchestrator_public_url'] = `${publicUrl}/api`;
   }
 
   return vars;
