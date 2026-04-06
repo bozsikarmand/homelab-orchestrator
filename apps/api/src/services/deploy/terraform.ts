@@ -5,11 +5,36 @@
 
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { randomBytes } from 'crypto';
 import type { Provider } from '../../generated/prisma/client.js';
 import type { ServiceDefinition } from '../catalog.js';
 import type { EphemeralKeyPair } from '../ssh-keygen.js';
 import { inferGateway } from './utils.js';
+
+const execFileAsync = promisify(execFile);
+
+let cachedOrchestratorPubKey: string | null | undefined;
+
+/**
+ * Derive the public key from the orchestrator's mounted SSH private key
+ * (SSH_KEY_PATH). Cached after first call. Returns null if no key is mounted
+ * or ssh-keygen fails — callers should treat this as best-effort.
+ */
+async function getOrchestratorPublicKey(): Promise<string | null> {
+  if (cachedOrchestratorPubKey !== undefined) return cachedOrchestratorPubKey;
+  const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+  try {
+    await fs.access(sshKeyPath);
+    const { stdout } = await execFileAsync('ssh-keygen', ['-y', '-f', sshKeyPath]);
+    const pub = stdout.trim();
+    cachedOrchestratorPubKey = pub ? `${pub} orchestrator-backup` : null;
+  } catch {
+    cachedOrchestratorPubKey = null;
+  }
+  return cachedOrchestratorPubKey;
+}
 
 /**
  * Write a provider.tf file to the workspace for Proxmox SSH access.
@@ -104,13 +129,13 @@ export function buildTfEnv(provider: Provider): Record<string, string> {
 /**
  * Build terraform variables from service config + definition mapping.
  */
-export function buildTfVars(
+export async function buildTfVars(
   definition: ServiceDefinition,
   config: Record<string, unknown>,
   provider: Provider,
   ephemeralKeys: Map<string, EphemeralKeyPair>,
   orgSettings: Record<string, unknown> = {},
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const vars: Record<string, unknown> = {};
   const creds = provider.credentials as Record<string, unknown>;
 
@@ -210,6 +235,12 @@ export function buildTfVars(
   const providerSshKeys: string[] = [];
   if (creds.sshPublicKey) providerSshKeys.push(String(creds.sshPublicKey));
   if (config._globalSshKey) providerSshKeys.push(String(config._globalSshKey));
+
+  // Persistent backup key: the orchestrator's own SSH key public part is added
+  // to every VM so post-deploy operations (backups, ad-hoc maintenance) can SSH
+  // in long after the ephemeral deploy key has been cleaned up.
+  const persistentPubKey = await getOrchestratorPublicKey();
+  if (persistentPubKey) providerSshKeys.push(persistentPubKey);
 
   if (ephemeralKeys.has('')) {
     const key = ephemeralKeys.get('')!;

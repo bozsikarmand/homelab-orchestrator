@@ -104,7 +104,7 @@ export class DeployEngine {
       // Load org-level settings (domain, default gateway, subnet)
       const orgSettings = await getConfigService().getOrgSettings(service.orgId);
 
-      const tfvars = buildTfVars(
+      const tfvars = await buildTfVars(
         definition,
         serviceConfig,
         provider,
