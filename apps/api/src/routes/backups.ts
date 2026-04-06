@@ -159,9 +159,6 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
       include: { target: true },
     });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
-    if (!backup.target || !backup.storagePath || !backup.checksum) {
-      return res.status(400).json({ error: 'Backup has no verifiable data' });
-    }
 
     // With Restic, verify by checking snapshot existence
     const meta = backup.metadata as any;
