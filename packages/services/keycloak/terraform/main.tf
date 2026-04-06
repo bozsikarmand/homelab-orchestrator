@@ -95,7 +95,13 @@ variable "operator_ssh_public_key" {
 }
 
 variable "orchestrator_api_url" {
-  description = "Orchestrator API URL for redirect URI configuration"
+  description = "Orchestrator API URL for internal endpoints (Traefik HTTP provider)"
+  type        = string
+  default     = ""
+}
+
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs (must match what the browser sees)"
   type        = string
   default     = ""
 }
@@ -104,6 +110,20 @@ variable "software_version" {
   description = "Keycloak version (injected from versions.json)"
   type        = string
   default     = "26.0.0"
+}
+
+locals {
+  # Prefer the explicit public URL; fall back to api_url for older deploys.
+  # Strip any trailing /api so we end with the bare base.
+  public_base = replace(
+    coalesce(
+      var.orchestrator_public_url != "" ? var.orchestrator_public_url : null,
+      var.orchestrator_api_url != "" ? var.orchestrator_api_url : null,
+      "",
+    ),
+    "/\\/api\\/?$/",
+    "",
+  )
 }
 
 # ---------------------------------------------------------------------------
@@ -155,9 +175,9 @@ module "provisioner_keycloak" {
   keycloak_version     = var.software_version
   realm_name           = var.keycloak_realm
   client_id            = var.keycloak_orchestrator_client_id
-  orchestrator_url     = var.orchestrator_api_url != "" ? replace(var.orchestrator_api_url, "/\\/api\\/?$/", "") : ""
+  orchestrator_url     = local.public_base
   client_redirect_uris = compact([
-    var.orchestrator_api_url != "" ? "${replace(var.orchestrator_api_url, "/\\/api\\/?$/", "")}/auth/callback" : "",
+    local.public_base != "" ? "${local.public_base}/auth/callback" : "",
     "http://localhost:8080/auth/callback",
   ])
 }
