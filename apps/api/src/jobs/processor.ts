@@ -62,11 +62,10 @@ export function setupJobProcessor() {
         throw new Error(`Unknown job type: ${job.name}`);
       }
 
-      const { jobId, orgId } = job.data;
+      let { jobId, orgId } = job.data;
 
-      // System jobs (health-check, backup-cleanup, scheduled backups) don't have DB records
-      const isSystemJob = ['health-check', 'backup-cleanup'].includes(job.name)
-        || jobId?.startsWith('sched-');
+      // Pure system jobs (health-check, backup-cleanup) don't track status in DB
+      const isSystemJob = ['health-check', 'backup-cleanup'].includes(job.name);
 
       if (isSystemJob) {
         try {
@@ -75,6 +74,25 @@ export function setupJobProcessor() {
           console.error(`System job ${job.name} failed:`, err instanceof Error ? err.message : err);
         }
         return;
+      }
+
+      // Scheduled backups are registered with a synthetic jobId (`sched-*`)
+      // because the BullMQ repeatable is set up once at schedule creation.
+      // Materialize a real Job record here so status tracking and JobLogger
+      // writes work normally.
+      if (jobId?.startsWith('sched-')) {
+        const org = await prisma.organization.findFirst();
+        const created = await prisma.job.create({
+          data: {
+            orgId: org?.id ?? '',
+            type: job.name === 'backup-create' ? 'BACKUP_CREATE' : 'BACKUP_RESTORE',
+            status: 'PENDING',
+            payload: job.data as object,
+          },
+        });
+        jobId = created.id;
+        job.data.jobId = created.id;
+        orgId = orgId ?? org?.id;
       }
 
       // Register for cancellation
