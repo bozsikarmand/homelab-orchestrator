@@ -227,7 +227,7 @@ export default function Backups() {
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{formatDate(b.expiresAt)}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      {b.status === 'COMPLETED' && b.checksum && (
+                      {b.status === 'COMPLETED' && (b.checksum || b.metadata?.resticSnapshotId) && (
                         <button
                           onClick={() => verifyMutation.mutate(b.id)}
                           className="p-1 text-gray-400 hover:text-blue-600"
