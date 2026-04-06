@@ -211,6 +211,7 @@ CONFIG_ENCRYPTION_KEY=\${ENC}
 WEB_PORT=8080
 TRAEFIK_DOMAIN=armands.dev
 ORCHESTRATOR_API_URL=http://${VM_IP}:8080
+ORCHESTRATOR_PUBLIC_URL=https://orchestrator.armands.dev
 HOMELAB_CORE_PATH=/opt/homelab-core
 SSH_KEY_PATH=/home/${VM_USER}/.ssh/terraform-deploy
 PVE_API_TOKEN=\${PVE_API_TOKEN:-}
