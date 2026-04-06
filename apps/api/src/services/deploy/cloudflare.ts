@@ -133,49 +133,63 @@ export async function cleanupServiceDns(
 ): Promise<void> {
   const configService = getConfigService();
   const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
-  if (!cfConfig?.zoneId || !cfConfig?.accountId) return;
+  if (!cfConfig?.zoneId || !cfConfig?.accountId) {
+    await logger.warn('CF cleanup skipped: cloudflare.config missing zoneId or accountId');
+    return;
+  }
 
   const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
-  if (!cfToken) return;
+  if (!cfToken) {
+    await logger.warn('CF cleanup skipped: cloudflare.apiToken not set');
+    return;
+  }
 
   const cf = new CloudflareClient(cfToken);
   const orgDomain = await configService.getOrgDomain(service.orgId);
-  if (!orgDomain) return;
+  if (!orgDomain) {
+    await logger.warn('CF cleanup skipped: org domain not set');
+    return;
+  }
 
   const serviceConfig = service.config as Record<string, unknown> | null;
-  const hostname = (serviceConfig?.hostname as string) || `${service.catalogSlug}.${orgDomain}`;
+  const primaryHostname = (serviceConfig?.hostname as string) || `${service.catalogSlug}.${orgDomain}`;
 
-  // Remove DNS CNAME
-  try {
-    const records = await cf.listDnsRecords(cfConfig.zoneId, 'CNAME');
-    const record = records.find(r => r.name === hostname);
-    if (record) {
-      await cf.deleteDnsRecord(cfConfig.zoneId, record.id);
-      await logger.info(`CF DNS removed: ${hostname}`);
-    }
-  } catch { /* best effort */ }
-
-  // Remove tunnel ingress rule
-  if (cfConfig.tunnelId) {
-    try {
-      const removed = await cf.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, hostname);
-      if (removed) await logger.info(`CF tunnel ingress removed: ${hostname}`);
-    } catch { /* best effort */ }
-  }
-
-  // Extra subdomains
-  const extraHosts: string[] = [];
-  if (service.catalogSlug === 'prometheus') extraHosts.push(`grafana.${orgDomain}`);
-  if (service.catalogSlug === 'keycloak') extraHosts.push(`auth.${orgDomain}`);
+  // Gather all hostnames to clean up
+  const hostnames: string[] = [primaryHostname];
+  if (service.catalogSlug === 'prometheus') hostnames.push(`grafana.${orgDomain}`);
+  if (service.catalogSlug === 'keycloak') hostnames.push(`auth.${orgDomain}`);
   if (service.catalogSlug === 'apex') {
-    extraHosts.push(`apex-admin.${orgDomain}`, `apex-ws.${orgDomain}`);
+    hostnames.push(`apex-admin.${orgDomain}`, `apex-ws.${orgDomain}`);
   }
-  for (const host of extraHosts) {
-    try {
-      const records = await cf.listDnsRecords(cfConfig.zoneId, 'CNAME');
-      const record = records.find(r => r.name === host);
-      if (record) await cf.deleteDnsRecord(cfConfig.zoneId, record.id);
-      if (cfConfig.tunnelId) await cf.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, host);
-    } catch { /* best effort */ }
+
+  // Fetch all CNAME records once
+  let records: Array<{ id: string; name: string }> = [];
+  try {
+    records = await cf.listDnsRecords(cfConfig.zoneId, 'CNAME');
+  } catch (err: any) {
+    await logger.warn(`CF listDnsRecords failed: ${err.message}`);
+  }
+
+  for (const host of hostnames) {
+    const record = records.find(r => r.name === host);
+    if (record) {
+      try {
+        await cf.deleteDnsRecord(cfConfig.zoneId, record.id);
+        await logger.info(`CF DNS removed: ${host}`);
+      } catch (err: any) {
+        await logger.warn(`CF DNS delete failed for ${host}: ${err.message}`);
+      }
+    } else {
+      await logger.debug(`CF DNS not found (already deleted?): ${host}`);
+    }
+
+    if (cfConfig.tunnelId) {
+      try {
+        const removed = await cf.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, host);
+        if (removed) await logger.info(`CF tunnel ingress removed: ${host}`);
+      } catch (err: any) {
+        await logger.warn(`CF tunnel ingress removal failed for ${host}: ${err.message}`);
+      }
+    }
   }
 }
