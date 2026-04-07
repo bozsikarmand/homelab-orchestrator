@@ -52,12 +52,18 @@ async function searchSpiget(q: string): Promise<RemoteOption[]> {
 
 async function searchModrinth(q: string): Promise<RemoteOption[]> {
   if (!q.trim()) return [];
-  const facets = encodeURIComponent('[["project_type:mod"]]');
+  // Inner array = OR — include Bukkit/Paper plugins so EssentialsX & friends
+  // (which are listed as project_type=plugin on Modrinth) show up too.
+  const facets = encodeURIComponent('[["project_type:mod","project_type:plugin"]]');
   const url = `https://api.modrinth.com/v2/search?query=${encodeURIComponent(q)}&facets=${facets}&limit=20`;
   const r = await fetch(url);
   if (!r.ok) return [];
-  const data = await r.json() as { hits: Array<{ slug: string; title: string; description?: string }> };
-  return (data.hits || []).map(h => ({ value: h.slug, label: h.title, sub: h.description }));
+  const data = await r.json() as { hits: Array<{ slug: string; title: string; description?: string; project_type?: string }> };
+  return (data.hits || []).map(h => ({
+    value: h.slug,
+    label: h.title,
+    sub: h.project_type ? `[${h.project_type}] ${h.description ?? ''}` : h.description,
+  }));
 }
 
 function SearchableMultiSelect({ v, deployForm, setDeployForm }: { v: any; deployForm: any; setDeployForm: any }) {

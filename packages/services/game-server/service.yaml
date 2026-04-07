@@ -336,14 +336,18 @@ variables:
         - minecraft-purpur
         - minecraft-folia
   - name: modrinth_projects
-    label: Fabric / Forge Mods
+    label: Modrinth Plugins / Mods
     type: searchable-multiselect
     source: modrinth
     required: false
-    description: "Search the full modrinth.com catalog. Only takes effect for Fabric / Forge / NeoForge / Quilt servers."
+    description: "Search the full modrinth.com catalog. The server image installs plugins on Paper/Spigot and mods on Fabric/Forge automatically."
     showWhen:
       field: game_type
       value:
+        - minecraft-paper
+        - minecraft-spigot
+        - minecraft-purpur
+        - minecraft-folia
         - minecraft-fabric
         - minecraft-forge
         - minecraft-neoforge

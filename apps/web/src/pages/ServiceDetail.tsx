@@ -154,11 +154,17 @@ async function spigetSearch(q: string): Promise<RemoteHit[]> {
 async function modrinthSearch(q: string): Promise<RemoteHit[]> {
   const query = q.trim();
   if (!query) return [];
-  const facets = encodeURIComponent('[["project_type:mod"]]');
+  // Inner array = OR — match either Fabric/Forge mods OR Bukkit/Paper plugins
+  // (EssentialsX, LuckPerms, etc are listed on Modrinth as project_type=plugin).
+  const facets = encodeURIComponent('[["project_type:mod","project_type:plugin"]]');
   const r = await fetch(`https://api.modrinth.com/v2/search?query=${encodeURIComponent(query)}&facets=${facets}&limit=20`);
   if (!r.ok) return [];
-  const data = (await r.json()) as { hits: Array<{ slug: string; title: string; description?: string }> };
-  return (data.hits || []).map((h) => ({ value: h.slug, label: h.title, sub: h.description }));
+  const data = (await r.json()) as { hits: Array<{ slug: string; title: string; description?: string; project_type?: string }> };
+  return (data.hits || []).map((h) => ({
+    value: h.slug,
+    label: h.title,
+    sub: h.project_type ? `[${h.project_type}] ${h.description ?? ''}` : h.description,
+  }));
 }
 
 function GamePluginsPanel({ serviceId }: { serviceId: string }) {
