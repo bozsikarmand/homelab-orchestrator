@@ -317,6 +317,24 @@ variables:
     type: number
     default: 4096
     description: "RAM allocated to the game server"
+  - name: mc_version
+    label: Minecraft Version
+    type: string
+    default: "LATEST"
+    description: "Minecraft version to run. LATEST grabs the newest stable Paper build at deploy time, but newer versions sometimes outpace plugin compatibility (e.g. EssentialsX). Pin to a specific version (e.g. 1.21.10) if your plugins refuse to install."
+    showWhen:
+      field: game_type
+      value:
+        - minecraft-paper
+        - minecraft-vanilla
+        - minecraft-forge
+        - minecraft-fabric
+        - minecraft-neoforge
+        - minecraft-purpur
+        - minecraft-spigot
+        - minecraft-quilt
+        - minecraft-folia
+        - minecraft-bedrock
   - name: server_password
     label: Server Password (optional)
     type: password
@@ -360,6 +378,7 @@ terraform:
     max_players: max_players
     server_memory: server_memory
     server_password: server_password
+    mc_version: mc_version
     spiget_plugins: spiget_plugins
     modrinth_projects: modrinth_projects
     playit_secret: playit_secret

@@ -75,11 +75,41 @@ function safeName(name: string): string {
   return name.replace(/[^A-Za-z0-9._+\-]/g, '_').slice(0, 80) || 'plugin';
 }
 
+interface PluginMeta {
+  filename: string;
+  downloadUrl: string;
+  kind: PluginKind;
+}
+
 /**
- * Look up a Spigot resource via Spiget and return the metadata we need
- * to download it onto the VM.
+ * Read /opt/game-server/data/version_history.json on the VM to learn which
+ * Minecraft version the running server is on. Returns null if the file
+ * doesn't exist yet (server hasn't booted) or can't be parsed.
  */
-async function fetchSpigetMeta(id: string): Promise<{ filename: string; downloadUrl: string }> {
+async function detectMcVersion(target: SshTarget): Promise<string | null> {
+  try {
+    const { stdout } = await sshCommand(
+      target,
+      `sudo cat ${DATA_DIR}/version_history.json 2>/dev/null || true`,
+      15000,
+    );
+    if (!stdout.trim()) return null;
+    const data = JSON.parse(stdout) as { currentVersion?: string };
+    if (!data.currentVersion) return null;
+    // Paper writes "git-Paper-1.21.10 (MC: 1.21.10)" — extract just the MC part.
+    const m = data.currentVersion.match(/MC:\s*([\d.]+)/);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Look up a Spigot resource via Spiget. Spiget plugins always go to plugins/.
+ * Spiget's API doesn't reliably expose Minecraft version compat, so no
+ * filtering is possible — caller has been warned.
+ */
+async function fetchSpigetMeta(id: string): Promise<PluginMeta> {
   const r = await fetch(`https://api.spiget.org/v2/resources/${encodeURIComponent(id)}?fields=id,name`);
   if (!r.ok) throw new Error(`Spiget lookup failed for ${id}: ${r.status}`);
   const data = (await r.json()) as { id: number; name: string };
@@ -87,26 +117,45 @@ async function fetchSpigetMeta(id: string): Promise<{ filename: string; download
     filename: `${safeName(data.name)}-spiget-${data.id}.jar`,
     // Spiget redirects to the real jar (including externally hosted ones like EssentialsX).
     downloadUrl: `https://api.spiget.org/v2/resources/${data.id}/download`,
+    kind: 'plugin',
   };
 }
 
 /**
- * Look up the latest version of a Modrinth project and return the primary
- * jar file URL plus its real filename.
+ * Look up a Modrinth project, picking the newest version that matches the
+ * running Minecraft version (if known). Routes to mods/ for Fabric/Forge
+ * mods or plugins/ for Bukkit/Paper plugins based on project_type.
  */
-async function fetchModrinthMeta(slug: string): Promise<{ filename: string; downloadUrl: string }> {
-  const r = await fetch(`https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`);
-  if (!r.ok) throw new Error(`Modrinth lookup failed for ${slug}: ${r.status}`);
+async function fetchModrinthMeta(slug: string, mcVersion: string | null): Promise<PluginMeta> {
+  // Project metadata gives us project_type (mod / plugin / etc).
+  const projR = await fetch(`https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}`);
+  if (!projR.ok) throw new Error(`Modrinth lookup failed for ${slug}: ${projR.status}`);
+  const project = (await projR.json()) as { project_type?: string };
+  const kind: PluginKind = project.project_type === 'mod' ? 'mod' : 'plugin';
+
+  // Filter versions by the running MC version when we know it. Modrinth
+  // accepts a JSON-encoded array in the game_versions query parameter.
+  const url = mcVersion
+    ? `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version?game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`
+    : `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Modrinth versions lookup failed for ${slug}: ${r.status}`);
   const versions = (await r.json()) as Array<{
     version_number: string;
+    game_versions: string[];
     files: Array<{ filename: string; url: string; primary: boolean }>;
   }>;
-  if (!versions.length) throw new Error(`Modrinth project ${slug} has no versions`);
-  // Take the most recent version (Modrinth returns newest first by default).
+  if (!versions.length) {
+    throw new Error(
+      mcVersion
+        ? `Modrinth project '${slug}' has no version compatible with Minecraft ${mcVersion}. Try pinning the server to an older version on redeploy, or pick a different plugin.`
+        : `Modrinth project '${slug}' has no versions`,
+    );
+  }
   const version = versions[0];
   const file = version.files.find((f) => f.primary) || version.files[0];
-  if (!file) throw new Error(`Modrinth version for ${slug} has no files`);
-  return { filename: file.filename, downloadUrl: file.url };
+  if (!file) throw new Error(`Modrinth version for '${slug}' has no files`);
+  return { filename: file.filename, downloadUrl: file.url, kind };
 }
 
 /**
@@ -116,8 +165,14 @@ export async function installPlugin(
   target: SshTarget,
   source: PluginSource,
   id: string,
-): Promise<{ filename: string }> {
-  const meta = source === 'modrinth' ? await fetchModrinthMeta(id) : await fetchSpigetMeta(id);
+): Promise<{ filename: string; kind: PluginKind; mcVersion: string | null }> {
+  // Detect the running MC version up front so the Modrinth lookup can pick a
+  // compatible release. Spiget doesn't expose version compat reliably so we
+  // skip the check for that source — caller has been warned in the UI.
+  const mcVersion = await detectMcVersion(target);
+
+  const meta: PluginMeta =
+    source === 'modrinth' ? await fetchModrinthMeta(id, mcVersion) : await fetchSpigetMeta(id);
 
   // Final defence-in-depth — never let the metadata response sneak in a
   // filename that could escape the plugins dir.
@@ -128,15 +183,14 @@ export async function installPlugin(
   const safeFile = meta.filename.replace(/'/g, "'\\''");
   const safeUrl = meta.downloadUrl.replace(/'/g, "'\\''");
 
-  // Download to a temp path first, validate it's actually a jar (ZIP magic
-  // 'PK\x03\x04'), and only then move it into place. Some Spiget resources
-  // (e.g. EssentialsX) are externally hosted and the /download endpoint
-  // redirects to an HTML page rather than a jar — we'd otherwise leave a
-  // broken file in plugins/ that crashes the server on next start.
+  // Mods go in mods/, plugins go in plugins/. The itzg image's first-boot
+  // env vars do this routing automatically; we have to do it ourselves on
+  // post-deploy installs.
+  const targetDir = meta.kind === 'mod' ? MODS_DIR : PLUGINS_DIR;
   const tmpPath = `/tmp/plugin-dl-${Date.now()}.bin`;
-  const finalPath = `${PLUGINS_DIR}/${safeFile}`;
+  const finalPath = `${targetDir}/${safeFile}`;
   const cmd = [
-    `sudo mkdir -p ${PLUGINS_DIR}`,
+    `sudo mkdir -p ${targetDir}`,
     `curl -fsSL --max-time 300 -o '${tmpPath}' '${safeUrl}'`,
     // The file must start with the ZIP magic bytes (PK\x03\x04) to be a
     // valid jar. Anything else (HTML, JSON, redirect page) is rejected.
@@ -148,11 +202,13 @@ export async function installPlugin(
   ].join(' && ');
 
   await sshCommand(target, cmd, 600000);
-  return { filename: meta.filename };
+  return { filename: meta.filename, kind: meta.kind, mcVersion };
 }
 
 /**
- * Remove an installed jar by filename and restart the server.
+ * Remove an installed jar by filename and restart the server. Searches both
+ * plugins/ and mods/ since the caller may not know which directory the jar
+ * lives in.
  */
 export async function uninstallPlugin(target: SshTarget, filename: string): Promise<void> {
   if (!SAFE_FILENAME_RE.test(filename)) {
@@ -160,19 +216,19 @@ export async function uninstallPlugin(target: SshTarget, filename: string): Prom
   }
   const safeFile = filename.replace(/'/g, "'\\''");
   const cmd = [
-    `sudo rm -f '${PLUGINS_DIR}/${safeFile}'`,
+    `sudo rm -f '${PLUGINS_DIR}/${safeFile}' '${MODS_DIR}/${safeFile}'`,
     `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
   ].join(' && ');
   await sshCommand(target, cmd, 120000);
 }
 
 /**
- * Remove ALL .jar files in the plugins directory and restart the server.
+ * Remove every .jar in both plugins/ and mods/, then restart the server.
  * Server-managed dot-directories like .paper-remapped are left alone.
  */
 export async function uninstallAllPlugins(target: SshTarget): Promise<void> {
   const cmd = [
-    `sudo find ${PLUGINS_DIR} -maxdepth 1 -type f -name '*.jar' -delete`,
+    `for d in ${PLUGINS_DIR} ${MODS_DIR}; do sudo test -d "$d" && sudo find "$d" -maxdepth 1 -type f -name '*.jar' -delete; done; true`,
     `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
   ].join(' && ');
   await sshCommand(target, cmd, 120000);
