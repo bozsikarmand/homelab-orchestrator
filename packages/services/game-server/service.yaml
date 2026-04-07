@@ -34,6 +34,10 @@ resources:
 dependencies: []
 dependents: []
 
+# Game servers handle their own external access (playit.gg, port forwarding, etc.)
+# so the orchestrator should not create CF DNS / tunnel ingress for them.
+skipCloudflareDns: true
+
 ports:
   - port: 25565
     protocol: tcp

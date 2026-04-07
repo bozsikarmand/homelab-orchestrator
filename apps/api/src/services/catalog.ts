@@ -57,6 +57,11 @@ export interface ServiceDefinition {
   dependencies: string[];
   dependents: string[];
   ports: ServicePort[];
+  // If true, the orchestrator will not create a Cloudflare DNS record or
+  // tunnel ingress rule for this service. Use for services that handle
+  // their own external access (game servers via playit.gg, services
+  // exposed through other tunnels, etc.).
+  skipCloudflareDns?: boolean;
   variables: ServiceVariable[];
   terraform: {
     module: string;
