@@ -622,7 +622,8 @@
     "POSTGRES_DUMP": "PostgreSQL",
     "TF_STATE": "Terraform állapot",
     "OPENBAO_SNAPSHOT": "OpenBao",
-    "VM_SNAPSHOT": "VM pillanatkép"
+    "VM_SNAPSHOT": "VM pillanatkép",
+    "SERVICE_DATA": "Játékvilág"
   },
   "jobTypes": {
     "DEPLOY_SERVICE": "Szolgáltatás telepítése",
