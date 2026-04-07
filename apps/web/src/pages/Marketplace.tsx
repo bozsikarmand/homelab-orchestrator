@@ -15,12 +15,39 @@ type RemoteOption = { value: string; label: string; sub?: string };
 const labelCacheStore: Record<string, string> = {};
 
 async function searchSpiget(q: string): Promise<RemoteOption[]> {
-  if (!q.trim()) return [];
-  const url = `https://api.spiget.org/v2/search/resources/${encodeURIComponent(q)}?size=20&fields=id,name,tag`;
-  const r = await fetch(url);
-  if (!r.ok) return [];
-  const data = await r.json() as Array<{ id: number; name: string; tag?: string }>;
-  return data.map(d => ({ value: String(d.id), label: d.name, sub: d.tag }));
+  const query = q.trim();
+  if (!query) return [];
+
+  const fields = 'id,name,tag';
+  const seen = new Set<string>();
+  const merged: RemoteOption[] = [];
+  const push = (d: { id: number; name: string; tag?: string }) => {
+    const key = String(d.id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push({ value: key, label: d.name, sub: d.tag });
+  };
+
+  // Numeric query: also try direct resource lookup so users can paste an ID
+  // straight from a spigotmc.org URL (e.g. "9089" → EssentialsX).
+  const reqs: Promise<Response>[] = [
+    fetch(`https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=name`),
+    fetch(`https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=tag`),
+  ];
+  if (/^\d+$/.test(query)) {
+    reqs.push(fetch(`https://api.spiget.org/v2/resources/${query}?fields=${fields}`));
+  }
+
+  const responses = await Promise.allSettled(reqs);
+  for (const res of responses) {
+    if (res.status !== 'fulfilled' || !res.value.ok) continue;
+    try {
+      const data = await res.value.json();
+      if (Array.isArray(data)) data.forEach(push);
+      else if (data && typeof data === 'object' && 'id' in data) push(data);
+    } catch { /* ignore */ }
+  }
+  return merged.slice(0, 30);
 }
 
 async function searchModrinth(q: string): Promise<RemoteOption[]> {
