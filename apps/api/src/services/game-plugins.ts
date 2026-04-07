@@ -155,11 +155,19 @@ async function fetchSpigetMeta(id: string): Promise<PluginMeta> {
  * on project_type.
  */
 async function fetchModrinthMeta(slug: string, mcVersion: string | null): Promise<PluginMeta> {
-  // Project metadata gives us project_type (mod / plugin / etc).
+  // Project metadata gives us the loaders[] list, which is the reliable
+  // signal for whether a project is a Bukkit/Paper plugin (loads from
+  // plugins/) or a Fabric/Forge mod (loads from mods/). project_type
+  // alone is unreliable — Modrinth marks many Bukkit plugins (including
+  // EssentialsX) as project_type='mod' for legacy reasons.
   const projR = await fetch(`https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}`);
   if (!projR.ok) throw new Error(`Modrinth lookup failed for ${slug}: ${projR.status}`);
-  const project = (await projR.json()) as { project_type?: string };
-  const kind: PluginKind = project.project_type === 'mod' ? 'mod' : 'plugin';
+  const project = (await projR.json()) as { project_type?: string; loaders?: string[] };
+  const PLUGIN_LOADERS = new Set(['bukkit', 'spigot', 'paper', 'purpur', 'folia', 'waterfall', 'velocity', 'bungeecord']);
+  const loaders = project.loaders || [];
+  // If ANY loader is a Bukkit/Paper-family loader, treat it as a plugin
+  // (jar lands in plugins/). Otherwise it's a mod (mods/).
+  const kind: PluginKind = loaders.some((l) => PLUGIN_LOADERS.has(l)) ? 'plugin' : 'mod';
 
   type ModrinthVersion = {
     version_number: string;
