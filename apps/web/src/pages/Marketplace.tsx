@@ -8,6 +8,124 @@ import { useToast } from '../lib/toast';
 import { CardSkeleton } from '../components/Skeleton';
 import { Search, Database, X, Cpu, MemoryStick, HardDrive, ChevronDown } from 'lucide-react';
 
+type RemoteOption = { value: string; label: string; sub?: string };
+
+// Cache human labels for IDs the user has picked, so chips show "EssentialsX"
+// instead of "9089" even after the search dropdown closes.
+const labelCacheStore: Record<string, string> = {};
+
+async function searchSpiget(q: string): Promise<RemoteOption[]> {
+  if (!q.trim()) return [];
+  const url = `https://api.spiget.org/v2/search/resources/${encodeURIComponent(q)}?size=20&fields=id,name,tag`;
+  const r = await fetch(url);
+  if (!r.ok) return [];
+  const data = await r.json() as Array<{ id: number; name: string; tag?: string }>;
+  return data.map(d => ({ value: String(d.id), label: d.name, sub: d.tag }));
+}
+
+async function searchModrinth(q: string): Promise<RemoteOption[]> {
+  if (!q.trim()) return [];
+  const facets = encodeURIComponent('[["project_type:mod"]]');
+  const url = `https://api.modrinth.com/v2/search?query=${encodeURIComponent(q)}&facets=${facets}&limit=20`;
+  const r = await fetch(url);
+  if (!r.ok) return [];
+  const data = await r.json() as { hits: Array<{ slug: string; title: string; description?: string }> };
+  return (data.hits || []).map(h => ({ value: h.slug, label: h.title, sub: h.description }));
+}
+
+function SearchableMultiSelect({ v, deployForm, setDeployForm }: { v: any; deployForm: any; setDeployForm: any }) {
+  const raw = (deployForm.config[v.name] ?? v.default ?? '') as string;
+  const selected = raw.split(',').map((s: string) => s.trim()).filter(Boolean);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<RemoteOption[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!query.trim()) { setResults([]); return; }
+    let cancelled = false;
+    setLoading(true);
+    const timer = setTimeout(async () => {
+      const fn = v.source === 'modrinth' ? searchModrinth : searchSpiget;
+      try {
+        const res = await fn(query);
+        if (cancelled) return;
+        // Cache labels so chips render correctly later
+        for (const r of res) labelCacheStore[r.value] = r.label;
+        setResults(res);
+      } catch {
+        if (!cancelled) setResults([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query, v.source]);
+
+  const setValue = (next: string[]) => {
+    setDeployForm((f: any) => ({
+      ...f,
+      config: { ...f.config, [v.name]: next.join(',') },
+    }));
+  };
+  const add = (val: string) => {
+    if (selected.includes(val)) return;
+    setValue([...selected, val]);
+  };
+  const remove = (val: string) => setValue(selected.filter(s => s !== val));
+
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{v.label}</label>
+      {v.description && (
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{v.description}</p>
+      )}
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-2">
+          {selected.map(val => (
+            <span key={val} className="inline-flex items-center gap-1 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-800 dark:text-brand-200 text-xs px-2 py-1">
+              {labelCacheStore[val] || val}
+              <button type="button" onClick={() => remove(val)} className="hover:text-red-600">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="relative">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          placeholder={v.source === 'modrinth' ? 'Search Modrinth mods…' : 'Search Spigot plugins…'}
+          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        {open && (query.trim() || loading) && (
+          <div className="absolute z-10 mt-1 w-full max-h-64 overflow-y-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg">
+            {loading && <div className="px-3 py-2 text-xs text-gray-500">Searching…</div>}
+            {!loading && results.length === 0 && query.trim() && (
+              <div className="px-3 py-2 text-xs text-gray-500">No results</div>
+            )}
+            {results.map(r => (
+              <button
+                type="button"
+                key={r.value}
+                onMouseDown={(e) => { e.preventDefault(); add(r.value); }}
+                className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                <div className="text-gray-900 dark:text-white font-medium">{r.label}</div>
+                {r.sub && <div className="text-xs text-gray-500 truncate">{r.sub}</div>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ConfigField({ v, deployForm, setDeployForm, t }: { v: any; deployForm: any; setDeployForm: any; t: any }) {
   const inputClass = "w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white";
 
@@ -32,6 +150,10 @@ function ConfigField({ v, deployForm, setDeployForm, t }: { v: any; deployForm: 
         </select>
       </div>
     );
+  }
+
+  if (v.type === 'searchable-multiselect') {
+    return <SearchableMultiSelect v={v} deployForm={deployForm} setDeployForm={setDeployForm} />;
   }
 
   if (v.type === 'multiselect') {
@@ -167,22 +289,20 @@ export default function Marketplace() {
 
   // Split service variables into visible vs auto-generated
   const allVars: any[] = deployingService?.variables || [];
+  const showWhenSatisfied = (v: any): boolean => {
+    if (!v.showWhen) return true;
+    const currentVal = deployForm.config[v.showWhen.field] ?? allVars.find((av: any) => av.name === v.showWhen.field)?.default;
+    const expected = v.showWhen.value;
+    return Array.isArray(expected) ? expected.includes(currentVal) : currentVal === expected;
+  };
   const autoGenVars = allVars.filter((v: any) => {
     if (!v.generate || v.type !== 'password') return false;
-    if (v.showWhen) {
-      const currentVal = deployForm.config[v.showWhen.field] ?? allVars.find((av: any) => av.name === v.showWhen.field)?.default;
-      if (currentVal !== v.showWhen.value) return false;
-    }
-    return true;
+    return showWhenSatisfied(v);
   });
   // Filter out variables with showWhen conditions that are not met
   const isVarVisible = (v: any) => {
     if (v.generate && v.type === 'password') return false;
-    if (v.showWhen) {
-      const currentVal = deployForm.config[v.showWhen.field] ?? allVars.find((av: any) => av.name === v.showWhen.field)?.default;
-      if (currentVal !== v.showWhen.value) return false;
-    }
-    return true;
+    return showWhenSatisfied(v);
   };
   const visibleVars = allVars.filter(isVarVisible);
   const requiredVars = visibleVars.filter((v: any) => v.required);

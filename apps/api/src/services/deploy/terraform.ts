@@ -145,7 +145,11 @@ export async function buildTfVars(
     if (variable.generate && !effectiveConfig[variable.name]) {
       if (variable.showWhen) {
         const conditionValue = effectiveConfig[variable.showWhen.field];
-        if (conditionValue !== variable.showWhen.value) {
+        const expected = variable.showWhen.value;
+        const matches = Array.isArray(expected)
+          ? expected.includes(conditionValue as string | boolean)
+          : conditionValue === expected;
+        if (!matches) {
           continue;
         }
       }
