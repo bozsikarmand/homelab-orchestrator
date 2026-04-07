@@ -39,6 +39,77 @@ function formatDate(d: string | null): string {
   return new Date(d).toLocaleString();
 }
 
+type ScheduleParts = { freq: 'daily' | 'weekly'; hour: number; minute: number; weekday: number };
+
+// Parse a small subset of cron expressions back into picker values.
+// Handles "M H * * *" (daily) and "M H * * D" (weekly), defaults to daily 02:00.
+function parseCron(expr: string): ScheduleParts {
+  const parts = expr.trim().split(/\s+/);
+  if (parts.length !== 5) return { freq: 'daily', hour: 2, minute: 0, weekday: 0 };
+  const minute = Number(parts[0]) || 0;
+  const hour = Number(parts[1]) || 0;
+  const weekday = parts[4] === '*' ? 0 : Number(parts[4]) || 0;
+  const freq: 'daily' | 'weekly' = parts[4] === '*' ? 'daily' : 'weekly';
+  return { freq, hour, minute, weekday };
+}
+
+function buildCron(p: ScheduleParts): string {
+  if (p.freq === 'weekly') return `${p.minute} ${p.hour} * * ${p.weekday}`;
+  return `${p.minute} ${p.hour} * * *`;
+}
+
+function ScheduleEditor({
+  cron,
+  onChange,
+}: {
+  cron: string;
+  onChange: (next: string) => void;
+}) {
+  const { t } = useTranslation();
+  const parsed = parseCron(cron);
+  const update = (patch: Partial<ScheduleParts>) => onChange(buildCron({ ...parsed, ...patch }));
+  const days = [
+    t('backups.weekday.sun', { defaultValue: 'Sun' }),
+    t('backups.weekday.mon', { defaultValue: 'Mon' }),
+    t('backups.weekday.tue', { defaultValue: 'Tue' }),
+    t('backups.weekday.wed', { defaultValue: 'Wed' }),
+    t('backups.weekday.thu', { defaultValue: 'Thu' }),
+    t('backups.weekday.fri', { defaultValue: 'Fri' }),
+    t('backups.weekday.sat', { defaultValue: 'Sat' }),
+  ];
+  const timeValue = `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`;
+  return (
+    <div className="flex items-center gap-2">
+      <select
+        value={parsed.freq}
+        onChange={(e) => update({ freq: e.target.value as ScheduleParts['freq'] })}
+        className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+      >
+        <option value="daily">{t('backups.freq.daily', { defaultValue: 'Daily' })}</option>
+        <option value="weekly">{t('backups.freq.weekly', { defaultValue: 'Weekly' })}</option>
+      </select>
+      {parsed.freq === 'weekly' && (
+        <select
+          value={parsed.weekday}
+          onChange={(e) => update({ weekday: Number(e.target.value) })}
+          className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+        >
+          {days.map((d, i) => <option key={i} value={i}>{d}</option>)}
+        </select>
+      )}
+      <input
+        type="time"
+        value={timeValue}
+        onChange={(e) => {
+          const [h, m] = e.target.value.split(':').map(Number);
+          update({ hour: h || 0, minute: m || 0 });
+        }}
+        className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+      />
+    </div>
+  );
+}
+
 export default function Backups() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -152,12 +223,9 @@ export default function Backups() {
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <input
-                    type="text"
-                    value={s.cronExpression}
-                    onChange={(e) => updateSchedule.mutate({ id: s.id, cronExpression: e.target.value })}
-                    className="w-28 text-xs font-mono rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                    title={t('backups.cronExpression')}
+                  <ScheduleEditor
+                    cron={s.cronExpression}
+                    onChange={(next) => updateSchedule.mutate({ id: s.id, cronExpression: next })}
                   />
                   <input
                     type="number"
