@@ -6,7 +6,7 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, AlertTriangle, MapPin } from 'lucide-react';
 import { useState, useRef, lazy, Suspense, useEffect } from 'react';
 
 const Terminal = lazy(() => import('../components/Terminal').then(m => ({ default: m.Terminal })));
@@ -412,6 +412,125 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
   );
 }
 
+// --- EssentialsX warps panel ---
+//
+// Shows the warps a player saved with /setwarp on a running game-server.
+// Each warp is a separate yaml file under
+// /opt/game-server/data/plugins/Essentials/warps/<name>.yml — the orchestrator
+// reads them via SSH. If Bluemap is also installed, embed a small live map
+// preview centered on the warp's coordinates via the orchestrator's reverse
+// proxy at /api/services/:id/bluemap/.
+
+interface Warp {
+  name: string;
+  world: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+function GameWarpsPanel({ serviceId }: { serviceId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [warps, setWarps] = useState<Warp[] | null>(null);
+  const [hasBluemap, setHasBluemap] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get<{ warps: Warp[]; bluemap: boolean }>(`/services/${serviceId}/warps`);
+      setWarps(res.warps);
+      setHasBluemap(res.bluemap);
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Lazy-load only when the user opens the panel — saves an SSH round-trip on
+  // every page load.
+  useEffect(() => {
+    if (open && warps === null) refresh();
+  }, [open]);
+
+  return (
+    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center justify-between mb-4">
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white"
+        >
+          {open ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          <MapPin className="w-5 h-5" />
+          {t('services.warpsTitle', { defaultValue: 'Saved locations (EssentialsX warps)' })}
+          {warps && <span className="ml-1 text-gray-400 text-sm font-normal">({warps.length})</span>}
+        </button>
+        {open && (
+          <button onClick={refresh} disabled={loading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" title={t('common.refresh', { defaultValue: 'Refresh' })}>
+            <RefreshCw className={`w-4 h-4 text-gray-500 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <>
+          {warps === null ? (
+            <p className="text-sm text-gray-400">{t('common.loading')}</p>
+          ) : warps.length === 0 ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {t('services.noWarps', { defaultValue: 'No warps saved yet. Use /setwarp <name> in-game to save your current location.' })}
+            </p>
+          ) : (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {warps.map((w) => {
+                // Bluemap deeplink format: #mapname:x:y:z:zoom:tilt:rotation:projection
+                // We center on the warp's xz with a moderate zoom (2) and a top-down tilt (0).
+                const bluemapHash = `#${encodeURIComponent(w.world)}:${w.x.toFixed(0)}:${w.y.toFixed(0)}:${w.z.toFixed(0)}:2:0:0:0:perspective`;
+                const bluemapSrc = `/api/services/${serviceId}/bluemap/${bluemapHash}`;
+                return (
+                  <li key={`${w.world}/${w.name}`} className="flex flex-col rounded-lg bg-gray-50 dark:bg-gray-800 overflow-hidden">
+                    {hasBluemap && (
+                      <iframe
+                        src={bluemapSrc}
+                        title={`Bluemap preview for ${w.name}`}
+                        loading="lazy"
+                        className="w-full h-40 border-0 bg-black"
+                      />
+                    )}
+                    <div className="p-3">
+                      <div className="font-medium text-gray-900 dark:text-white">{w.name}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        {w.world} · {w.x.toFixed(0)} / {w.y.toFixed(0)} / {w.z.toFixed(0)}
+                      </div>
+                      <button
+                        disabled
+                        title={t('services.teleportComingSoon', { defaultValue: 'Teleport (coming in next update)' })}
+                        className="mt-2 px-3 py-1 text-xs rounded-lg bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                      >
+                        {t('services.teleport', { defaultValue: 'Teleport' })}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {warps && warps.length > 0 && !hasBluemap && (
+            <p className="mt-3 text-xs text-gray-500">
+              {t('services.bluemapHint', {
+                defaultValue: 'Install the Bluemap plugin from the panel above to see live map previews next to each warp.',
+              })}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function ServiceDetail() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
@@ -702,6 +821,11 @@ export default function ServiceDetail() {
       {/* Game-server plugin / mod manager */}
       {service.catalogSlug === 'game-server' && service.status === 'RUNNING' && (
         <GamePluginsPanel serviceId={service.id} />
+      )}
+
+      {/* EssentialsX warps */}
+      {service.catalogSlug === 'game-server' && service.status === 'RUNNING' && (
+        <GameWarpsPanel serviceId={service.id} />
       )}
 
       {/* Recent jobs */}

@@ -19,6 +19,7 @@ import {
   uninstallAllPlugins,
   type SshTarget,
 } from '../services/game-plugins.js';
+import { listWarps, detectBluemap } from '../services/game-warps.js';
 
 const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
@@ -700,6 +701,87 @@ servicesRouter.delete('/:id/plugins', requireServiceAccess('ADMIN'), async (req,
     next(err);
   }
 });
+
+// --- EssentialsX warps ---
+
+// List warps saved by EssentialsX (/setwarp).
+servicesRouter.get('/:id/warps', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const [warps, bluemap] = await Promise.all([
+      listWarps(target),
+      detectBluemap(target),
+    ]);
+    res.json({ warps, bluemap });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Bluemap reverse proxy ---
+//
+// Bluemap exposes a static webapp on the game-server VM at port 8100. The
+// orchestrator proxies it under /api/services/:id/bluemap/* so the iframe
+// embedded on the service detail page can show map tiles without the user's
+// browser needing direct LAN access to the VM.
+async function proxyBluemap(
+  req: import('express').Request,
+  res: import('express').Response,
+): Promise<void> {
+  const serviceId = (req.params as Record<string, string>).id;
+  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  if (!service || service.catalogSlug !== 'game-server' || !service.ipAddress) {
+    res.status(404).send('Not Found');
+    return;
+  }
+  const ip = service.ipAddress.includes('/') ? service.ipAddress.split('/')[0] : service.ipAddress;
+  // Strip the /api/services/:id/bluemap prefix to get the path Bluemap expects.
+  const prefix = `/api/services/${serviceId}/bluemap`;
+  const subPath = req.originalUrl.startsWith(prefix)
+    ? req.originalUrl.slice(prefix.length) || '/'
+    : '/';
+  const upstream = `http://${ip}:8100${subPath}`;
+
+  try {
+    const upstreamRes = await fetch(upstream, {
+      method: req.method,
+      // Forward only safe headers — drop the orchestrator's auth cookie etc.
+      headers: {
+        accept: req.get('accept') || '*/*',
+        'user-agent': 'orchestrator-bluemap-proxy',
+        ...(req.get('range') ? { range: req.get('range') as string } : {}),
+      },
+    });
+    res.status(upstreamRes.status);
+    // Pass through useful response headers; skip hop-by-hop ones.
+    const passHeaders = ['content-type', 'content-length', 'cache-control', 'etag', 'last-modified', 'accept-ranges'];
+    for (const h of passHeaders) {
+      const v = upstreamRes.headers.get(h);
+      if (v) res.setHeader(h, v);
+    }
+    if (upstreamRes.body) {
+      const reader = upstreamRes.body.getReader();
+      // Stream chunks back to the client.
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(value);
+      }
+    }
+    res.end();
+  } catch (err: any) {
+    res.status(502).send(`Bluemap upstream error: ${err.message}`);
+  }
+}
+
+// Match the bluemap webapp root, and any sub-path under it (assets, tiles…)
+const bluemapHandler: import('express').RequestHandler = async (req, res, next) => {
+  try { await proxyBluemap(req, res); } catch (err) { next(err); }
+};
+servicesRouter.get('/:id/bluemap', requireServiceAccess('MEMBER'), bluemapHandler);
+servicesRouter.get('/:id/bluemap/*splat', requireServiceAccess('MEMBER'), bluemapHandler);
 
 // Uninstall a plugin jar by filename
 servicesRouter.delete('/:id/plugins/:filename', requireServiceAccess('ADMIN'), async (req, res, next) => {
