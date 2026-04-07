@@ -19,17 +19,21 @@ import { buildSshArgs } from './deploy/ssh.js';
 const execFileAsync = promisify(execFile);
 
 const SSH_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
-const PLUGINS_DIR = '/opt/game-server/data/plugins';
+const DATA_DIR = '/opt/game-server/data';
+const PLUGINS_DIR = `${DATA_DIR}/plugins`;
+const MODS_DIR = `${DATA_DIR}/mods`;
 
 // Allow only safe characters in installed jar filenames so we never construct a
 // path that could escape the plugins directory.
 const SAFE_FILENAME_RE = /^[A-Za-z0-9._+\- ]+\.jar$/;
 
 export type PluginSource = 'spiget' | 'modrinth';
+export type PluginKind = 'plugin' | 'mod';
 
 export interface InstalledPlugin {
   filename: string;
   sizeBytes: number;
+  kind: PluginKind;
 }
 
 export interface SshTarget {
@@ -43,21 +47,23 @@ function sshCommand(target: SshTarget, cmd: string, timeout = 120000) {
 }
 
 /**
- * List jar files currently in the plugins directory.
- * Returns an empty list if the directory doesn't exist yet.
+ * List jar files currently in the plugins/ AND mods/ directories.
+ * Each entry is tagged with its kind so the uninstall path knows where to
+ * find it. Uses sudo because /opt/game-server/data may be root-owned by
+ * the rootful itzg image and unreadable to the deploy user otherwise.
  */
 export async function listInstalledPlugins(target: SshTarget): Promise<InstalledPlugin[]> {
-  // -1 → one entry per line, --quoting-style=literal so filenames are raw.
-  // We use stat -c so we can pick up size in the same call.
-  const cmd = `if [ -d ${PLUGINS_DIR} ]; then find ${PLUGINS_DIR} -maxdepth 1 -type f -name '*.jar' -printf '%f\\t%s\\n'; fi`;
+  const scan = (dir: string, kind: PluginKind) =>
+    `if sudo test -d ${dir}; then sudo find ${dir} -maxdepth 1 -type f -name '*.jar' -printf '${kind}\\t%f\\t%s\\n'; fi`;
+  const cmd = `${scan(PLUGINS_DIR, 'plugin')}; ${scan(MODS_DIR, 'mod')}`;
   const { stdout } = await sshCommand(target, cmd, 30000);
   return stdout
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) => {
-      const [filename, size] = line.split('\t');
-      return { filename, sizeBytes: Number(size) || 0 };
+    .map((line): InstalledPlugin => {
+      const [kind, filename, size] = line.split('\t');
+      return { filename, sizeBytes: Number(size) || 0, kind: kind as PluginKind };
     })
     .sort((a, b) => a.filename.localeCompare(b.filename));
 }
