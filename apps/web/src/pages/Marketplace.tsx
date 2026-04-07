@@ -210,6 +210,163 @@ function SearchableMultiSelect({ v, deployForm, setDeployForm }: { v: any; deplo
   );
 }
 
+// Unified search that fans out to multiple sources in parallel and stores
+// each pick under a different form key based on its source. Used to expose
+// Spiget + Modrinth as one search box instead of two.
+function UnifiedPluginSearch({ v, deployForm, setDeployForm }: { v: any; deployForm: any; setDeployForm: any }) {
+  type Hit = RemoteOption & { source: 'spiget' | 'modrinth' };
+  const targets: Record<string, string> = v.targets || {};
+  const spigetKey = targets.spiget || 'spiget_plugins';
+  const modrinthKey = targets.modrinth || 'modrinth_projects';
+
+  const spigetSelected: string[] = ((deployForm.config[spigetKey] ?? '') as string).split(',').map((s: string) => s.trim()).filter(Boolean);
+  const modrinthSelected: string[] = ((deployForm.config[modrinthKey] ?? '') as string).split(',').map((s: string) => s.trim()).filter(Boolean);
+
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Hit[]>([]);
+  const [popular, setPopular] = useState<Hit[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const tagSpiget = (rs: RemoteOption[]): Hit[] => rs.map(r => ({ ...r, source: 'spiget' as const }));
+  const tagModrinth = (rs: RemoteOption[]): Hit[] => rs.map(r => ({ ...r, source: 'modrinth' as const }));
+
+  // Lazy popular load on first open.
+  useEffect(() => {
+    if (!open || popular !== null) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [s, m] = await Promise.allSettled([popularSpiget(), popularModrinth()]);
+        if (cancelled) return;
+        const merged: Hit[] = [
+          ...(s.status === 'fulfilled' ? tagSpiget(s.value) : []),
+          ...(m.status === 'fulfilled' ? tagModrinth(m.value) : []),
+        ];
+        for (const r of merged) labelCacheStore[`${r.source}:${r.value}`] = r.label;
+        setPopular(merged);
+      } catch {
+        if (!cancelled) setPopular([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [open]);
+
+  // Live search across both APIs.
+  useEffect(() => {
+    if (!query.trim()) { setResults([]); return; }
+    let cancelled = false;
+    setLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const [s, m] = await Promise.allSettled([searchSpiget(query), searchModrinth(query)]);
+        if (cancelled) return;
+        const merged: Hit[] = [
+          ...(s.status === 'fulfilled' ? tagSpiget(s.value) : []),
+          ...(m.status === 'fulfilled' ? tagModrinth(m.value) : []),
+        ];
+        for (const r of merged) labelCacheStore[`${r.source}:${r.value}`] = r.label;
+        setResults(merged);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query]);
+
+  const setKey = (key: string, vals: string[]) => {
+    setDeployForm((f: any) => ({ ...f, config: { ...f.config, [key]: vals.join(',') } }));
+  };
+  const add = (hit: Hit) => {
+    if (hit.source === 'spiget') {
+      if (spigetSelected.includes(hit.value)) return;
+      setKey(spigetKey, [...spigetSelected, hit.value]);
+    } else {
+      if (modrinthSelected.includes(hit.value)) return;
+      setKey(modrinthKey, [...modrinthSelected, hit.value]);
+    }
+  };
+  const remove = (source: 'spiget' | 'modrinth', val: string) => {
+    if (source === 'spiget') setKey(spigetKey, spigetSelected.filter(s => s !== val));
+    else setKey(modrinthKey, modrinthSelected.filter(s => s !== val));
+  };
+
+  const displayed = query.trim() ? results : (popular || []);
+  const allSelected: Array<{ source: 'spiget' | 'modrinth'; value: string }> = [
+    ...spigetSelected.map(v => ({ source: 'spiget' as const, value: v })),
+    ...modrinthSelected.map(v => ({ source: 'modrinth' as const, value: v })),
+  ];
+
+  const sourceBadge = (source: 'spiget' | 'modrinth') => (
+    <span className={`text-[9px] uppercase font-semibold rounded px-1 py-0.5 ${source === 'spiget' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'}`}>
+      {source}
+    </span>
+  );
+
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{v.label}</label>
+      {v.description && (
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{v.description}</p>
+      )}
+      {allSelected.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-2">
+          {allSelected.map(({ source, value }) => (
+            <span key={`${source}:${value}`} className="inline-flex items-center gap-1 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-800 dark:text-brand-200 text-xs px-2 py-1">
+              {sourceBadge(source)}
+              {labelCacheStore[`${source}:${value}`] || value}
+              <button type="button" onClick={() => remove(source, value)} className="hover:text-red-600">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="relative">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          placeholder="Click to browse popular, or type to search Spiget + Modrinth…"
+          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        {open && (
+          <div className="absolute z-10 mt-1 w-full max-h-80 overflow-y-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg">
+            {loading && <div className="px-3 py-2 text-xs text-gray-500">Searching…</div>}
+            {!query.trim() && popular === null && (
+              <div className="px-3 py-2 text-xs text-gray-500">Loading popular…</div>
+            )}
+            {!query.trim() && popular !== null && popular.length > 0 && (
+              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-gray-400 border-b border-gray-200 dark:border-gray-700">
+                Most popular (Spiget + Modrinth)
+              </div>
+            )}
+            {!loading && query.trim() && displayed.length === 0 && (
+              <div className="px-3 py-2 text-xs text-gray-500">No results</div>
+            )}
+            {displayed.map(r => (
+              <button
+                type="button"
+                key={`${r.source}:${r.value}`}
+                onMouseDown={(e) => { e.preventDefault(); add(r); }}
+                className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                <div className="flex items-center gap-2">
+                  {sourceBadge(r.source)}
+                  <span className="text-gray-900 dark:text-white font-medium">{r.label}</span>
+                </div>
+                {r.sub && <div className="text-xs text-gray-500 truncate">{r.sub}</div>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ConfigField({ v, deployForm, setDeployForm, t }: { v: any; deployForm: any; setDeployForm: any; t: any }) {
   const inputClass = "w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white";
 
@@ -237,6 +394,7 @@ function ConfigField({ v, deployForm, setDeployForm, t }: { v: any; deployForm: 
   }
 
   if (v.type === 'searchable-multiselect') {
+    if (v.targets) return <UnifiedPluginSearch v={v} deployForm={deployForm} setDeployForm={setDeployForm} />;
     return <SearchableMultiSelect v={v} deployForm={deployForm} setDeployForm={setDeployForm} />;
   }
 
@@ -383,9 +541,19 @@ export default function Marketplace() {
     if (!v.generate || v.type !== 'password') return false;
     return showWhenSatisfied(v);
   });
+  // Variables that are managed by another field's `targets` map should not
+  // render on their own — the unified field writes to them directly.
+  const targetedNames = new Set<string>();
+  for (const av of allVars) {
+    if (av.targets && typeof av.targets === 'object') {
+      for (const tname of Object.values(av.targets)) targetedNames.add(tname as string);
+    }
+  }
+
   // Filter out variables with showWhen conditions that are not met
   const isVarVisible = (v: any) => {
     if (v.generate && v.type === 'password') return false;
+    if (targetedNames.has(v.name)) return false;
     return showWhenSatisfied(v);
   };
   const visibleVars = allVars.filter(isVarVisible);

@@ -118,7 +118,7 @@ function ResourceEditor({ serviceId }: { serviceId: string }) {
 // /services/:id/plugins endpoints which SSH to the VM and curl the jar in.
 
 type PluginSource = 'spiget' | 'modrinth';
-type RemoteHit = { value: string; label: string; sub?: string };
+type RemoteHit = { value: string; label: string; sub?: string; source?: PluginSource };
 
 async function spigetSearch(q: string): Promise<RemoteHit[]> {
   const query = q.trim();
@@ -194,14 +194,12 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
   const toast = useToast();
   const [installed, setInstalled] = useState<Array<{ filename: string; sizeBytes: number }> | null>(null);
   const [loadingList, setLoadingList] = useState(false);
-  const [source, setSource] = useState<PluginSource>('modrinth');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<RemoteHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [installingId, setInstallingId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  // Popular suggestions cached per source so switching tabs is instant.
-  const [popular, setPopular] = useState<Record<PluginSource, RemoteHit[] | null>>({ spiget: null, modrinth: null });
+  const [popular, setPopular] = useState<RemoteHit[] | null>(null);
 
   const refresh = async () => {
     setLoadingList(true);
@@ -217,50 +215,55 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
 
   useEffect(() => { refresh(); }, [serviceId]);
 
-  // Lazy-load popular items the first time the user opens the search panel
-  // (or switches tabs to a source we haven't fetched yet).
+  const tag = (rs: RemoteHit[], src: PluginSource): RemoteHit[] => rs.map(r => ({ ...r, source: src }));
+
+  // Lazy-load popular items from BOTH catalogs the first time the search panel opens.
   useEffect(() => {
     if (!searchOpen) return;
-    if (popular[source] !== null) return;
+    if (popular !== null) return;
     let cancelled = false;
     (async () => {
-      try {
-        const fn = source === 'modrinth' ? modrinthPopular : spigetPopular;
-        const items = await fn();
-        if (!cancelled) setPopular((p) => ({ ...p, [source]: items }));
-      } catch {
-        if (!cancelled) setPopular((p) => ({ ...p, [source]: [] }));
-      }
+      const [s, m] = await Promise.allSettled([spigetPopular(), modrinthPopular()]);
+      if (cancelled) return;
+      const merged: RemoteHit[] = [
+        ...(s.status === 'fulfilled' ? tag(s.value, 'spiget') : []),
+        ...(m.status === 'fulfilled' ? tag(m.value, 'modrinth') : []),
+      ];
+      setPopular(merged);
     })();
     return () => { cancelled = true; };
-  }, [searchOpen, source]);
+  }, [searchOpen]);
 
-  // Debounced search
+  // Live unified search across both APIs.
   useEffect(() => {
     if (!query.trim()) { setResults([]); return; }
     let cancelled = false;
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const r = source === 'modrinth' ? await modrinthSearch(query) : await spigetSearch(query);
-        if (!cancelled) setResults(r);
+        const [s, m] = await Promise.allSettled([spigetSearch(query), modrinthSearch(query)]);
+        if (cancelled) return;
+        const merged: RemoteHit[] = [
+          ...(s.status === 'fulfilled' ? tag(s.value, 'spiget') : []),
+          ...(m.status === 'fulfilled' ? tag(m.value, 'modrinth') : []),
+        ];
+        setResults(merged);
       } finally {
         if (!cancelled) setSearching(false);
       }
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query, source]);
+  }, [query]);
 
-  // What to show in the result list: live search results take priority,
-  // otherwise fall back to the cached popular list for the active source.
-  const displayed: RemoteHit[] = query.trim() ? results : (popular[source] || []);
-  const popularLoading = !query.trim() && popular[source] === null && searchOpen;
+  const displayed: RemoteHit[] = query.trim() ? results : (popular || []);
+  const popularLoading = !query.trim() && popular === null && searchOpen;
 
-  const install = async (id: string, label: string) => {
-    setInstallingId(id);
+  const install = async (hit: RemoteHit) => {
+    if (!hit.source) return;
+    setInstallingId(`${hit.source}:${hit.value}`);
     try {
-      await api.post(`/services/${serviceId}/plugins`, { source, id });
-      toast.success(t('services.pluginInstalled', { name: label, defaultValue: `Installed ${label} — restarting…` }));
+      await api.post(`/services/${serviceId}/plugins`, { source: hit.source, id: hit.value });
+      toast.success(t('services.pluginInstalled', { name: hit.label, defaultValue: `Installed ${hit.label} — restarting…` }));
       await refresh();
     } catch (err: any) {
       toast.error(err.message);
@@ -351,27 +354,13 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
         </button>
         {searchOpen && (
           <>
-            <div className="flex gap-2 mb-3">
-              <button
-                onClick={() => setSource('modrinth')}
-                className={`px-3 py-1.5 text-xs rounded-lg border ${source === 'modrinth' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
-              >
-                Modrinth
-              </button>
-              <button
-                onClick={() => setSource('spiget')}
-                className={`px-3 py-1.5 text-xs rounded-lg border ${source === 'spiget' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
-              >
-                Spigot
-              </button>
-            </div>
             <div className="relative mb-3">
               <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={source === 'modrinth' ? 'Search Modrinth…' : 'Search Spigot plugins (name or ID)…'}
+                placeholder={t('services.pluginSearchPlaceholder', { defaultValue: 'Search Spiget + Modrinth (name or ID)…' })}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
               />
               {query && (
@@ -392,21 +381,29 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
               <p className="text-xs text-gray-500">{t('common.noResults', { defaultValue: 'No results' })}</p>
             )}
             <ul className="space-y-1.5 max-h-80 overflow-y-auto">
-              {displayed.map((r) => (
-                <li key={r.value} className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm text-gray-900 dark:text-white font-medium">{r.label}</div>
-                    {r.sub && <div className="text-xs text-gray-500 line-clamp-2">{r.sub}</div>}
-                  </div>
-                  <button
-                    onClick={() => install(r.value, r.label)}
-                    disabled={installingId !== null}
-                    className="shrink-0 px-3 py-1 text-xs rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50"
-                  >
-                    {installingId === r.value ? t('common.installing', { defaultValue: 'Installing…' }) : t('common.install', { defaultValue: 'Install' })}
-                  </button>
-                </li>
-              ))}
+              {displayed.map((r) => {
+                const key = `${r.source}:${r.value}`;
+                return (
+                  <li key={key} className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[9px] uppercase font-semibold rounded px-1 py-0.5 ${r.source === 'spiget' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'}`}>
+                          {r.source}
+                        </span>
+                        <span className="text-sm text-gray-900 dark:text-white font-medium">{r.label}</span>
+                      </div>
+                      {r.sub && <div className="text-xs text-gray-500 line-clamp-2 mt-0.5">{r.sub}</div>}
+                    </div>
+                    <button
+                      onClick={() => install(r)}
+                      disabled={installingId !== null}
+                      className="shrink-0 px-3 py-1 text-xs rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50"
+                    >
+                      {installingId === key ? t('common.installing', { defaultValue: 'Installing…' }) : t('common.install', { defaultValue: 'Install' })}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

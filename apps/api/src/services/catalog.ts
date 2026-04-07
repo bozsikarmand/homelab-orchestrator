@@ -16,6 +16,10 @@ export interface ServiceVariable {
   options?: { value: string; label: string }[];
   // For searchable-multiselect: which remote API to query
   source?: 'spiget' | 'modrinth';
+  // For unified searches that route picks to multiple underlying form keys
+  // based on the picked item's source. Each key maps to the variable name
+  // that should receive that source's selected IDs.
+  targets?: Record<string, string>;
   generate?: boolean;
   generateLength?: number;
   // showWhen.value can be a single value or an array — when array, the field

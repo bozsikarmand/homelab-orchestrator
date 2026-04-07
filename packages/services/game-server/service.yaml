@@ -322,25 +322,14 @@ variables:
     type: password
     required: false
     description: "Required for Valheim, optional for others"
-  - name: spiget_plugins
-    label: Spigot Plugins
+  - name: plugins
+    label: Plugins / Mods
     type: searchable-multiselect
-    source: spiget
     required: false
-    description: "Spigot resources (spigotmc.org). Some EXTERNAL ones (e.g. EssentialsX) won't auto-install — for those use the Modrinth field below. Both fields can be used together — picks from both end up in the same plugins/ folder."
-    showWhen:
-      field: game_type
-      value:
-        - minecraft-paper
-        - minecraft-spigot
-        - minecraft-purpur
-        - minecraft-folia
-  - name: modrinth_projects
-    label: Modrinth Plugins / Mods
-    type: searchable-multiselect
-    source: modrinth
-    required: false
-    description: "Modrinth catalog (modrinth.com). Plugins land in plugins/ on Paper/Spigot, mods land in mods/ on Fabric/Forge — the image routes them automatically. Combine with the Spigot field above for things only on Spiget."
+    description: "Unified search across spigotmc.org and modrinth.com. Each result is tagged with its source — Spiget items download from Spigot, Modrinth items download direct jars (use Modrinth for EssentialsX et al). The image routes plugins to plugins/ and mods to mods/ automatically based on server type."
+    targets:
+      spiget: spiget_plugins
+      modrinth: modrinth_projects
     showWhen:
       field: game_type
       value:
