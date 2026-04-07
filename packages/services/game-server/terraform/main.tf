@@ -123,18 +123,14 @@ locals {
   # Override GAME_ID for custom SteamCMD egg
   steam_override = var.steam_app_id != "" ? { GAME_ID = var.steam_app_id } : {}
 
-  # SPIGET_RESOURCES (Spigot/Paper plugins) and MODRINTH_PROJECTS (Fabric/Forge mods)
-  # are both honored by itzg/minecraft-server. Combine the curated multiselect value
-  # with any free-form extras the user typed.
-  spiget_combined = trim(join(",", compact([var.spiget_plugins, var.spiget_plugins_extra])), ",")
-  modrinth_combined = trim(join(",", compact([var.modrinth_projects, var.modrinth_projects_extra])), ",")
-
-  plugin_env = merge(
-    local.spiget_combined != "" ? { SPIGET_RESOURCES = local.spiget_combined } : {},
-    local.modrinth_combined != "" ? { MODRINTH_PROJECTS = local.modrinth_combined } : {},
-  )
-
-  final_env  = merge(local.env_resolved, local.minecraft_env, local.steam_override, local.plugin_env)
+  # NOTE: SPIGET_RESOURCES and MODRINTH_PROJECTS are intentionally NOT passed
+  # to the itzg image. The image performs a strict Minecraft version compat
+  # check at first boot and crashes the container if any picked plugin hasn't
+  # declared compat with the running MC version (very common right after
+  # Mojang renamed the version scheme to YY.M.P in 2026). The orchestrator
+  # installs plugins post-deploy via its own permissive SSH installer, which
+  # falls back to the latest plugin release when no exact match exists.
+  final_env  = merge(local.env_resolved, local.minecraft_env, local.steam_override)
   primary_port  = local.egg.ports[0].port
   primary_proto = local.egg.ports[0].proto
   data_path     = try(local.egg.data_path, "/data")

@@ -82,6 +82,32 @@ interface PluginMeta {
 }
 
 /**
+ * Poll the VM until /opt/game-server/data/version_history.json exists, which
+ * tells us the itzg image has finished pulling Paper and the server has
+ * booted at least once. Returns true if the file appeared in time.
+ */
+export async function waitForServerReady(
+  target: SshTarget,
+  maxSeconds = 600,
+): Promise<boolean> {
+  const start = Date.now();
+  while ((Date.now() - start) / 1000 < maxSeconds) {
+    try {
+      const { stdout } = await sshCommand(
+        target,
+        `sudo test -f ${DATA_DIR}/version_history.json && echo ready || true`,
+        15000,
+      );
+      if (stdout.trim() === 'ready') return true;
+    } catch {
+      // SSH may briefly fail during first boot — keep polling.
+    }
+    await new Promise((r) => setTimeout(r, 10000));
+  }
+  return false;
+}
+
+/**
  * Read /opt/game-server/data/version_history.json on the VM to learn which
  * Minecraft version the running server is on. Returns null if the file
  * doesn't exist yet (server hasn't booted) or can't be parsed.

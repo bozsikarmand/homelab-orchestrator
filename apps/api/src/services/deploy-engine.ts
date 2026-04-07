@@ -407,6 +407,56 @@ export class DeployEngine {
         }
       }
 
+      // 17. Game-server: deferred plugin/mod install.
+      //
+      // We don't pass SPIGET_RESOURCES / MODRINTH_PROJECTS to the itzg image
+      // anymore because its strict version-compat check crashes the container
+      // whenever a picked plugin hasn't declared compat with the latest MC
+      // drop. Instead, the orchestrator waits for the server to boot once,
+      // then runs its own permissive installer (strict → fall back to
+      // newest release) over SSH.
+      if (ipAddress && service.catalogSlug === 'game-server') {
+        const spigetIds = String(serviceConfig.spiget_plugins ?? '')
+          .split(',').map((s) => s.trim()).filter(Boolean);
+        const modrinthIds = String(serviceConfig.modrinth_projects ?? '')
+          .split(',').map((s) => s.trim()).filter(Boolean);
+        const totalPicks = spigetIds.length + modrinthIds.length;
+
+        if (totalPicks > 0) {
+          try {
+            const { waitForServerReady, installPlugin } = await import('./game-plugins.js');
+            const target = {
+              ip: ipAddress,
+              jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined,
+            };
+            await logger.info(`Waiting for game-server to finish first boot before installing ${totalPicks} plugin(s)…`);
+            const ready = await waitForServerReady(target, 600);
+            if (!ready) {
+              await logger.warn('game-server did not finish first boot in time — skipping plugin install. You can install them later from the service detail page.');
+            } else {
+              for (const id of modrinthIds) {
+                try {
+                  const r = await installPlugin(target, 'modrinth', id);
+                  await logger.info(`Installed modrinth:${id} → ${r.filename} (${r.kind})`);
+                } catch (err: any) {
+                  await logger.warn(`Failed to install modrinth:${id} — ${err.message}`);
+                }
+              }
+              for (const id of spigetIds) {
+                try {
+                  const r = await installPlugin(target, 'spiget', id);
+                  await logger.info(`Installed spiget:${id} → ${r.filename}`);
+                } catch (err: any) {
+                  await logger.warn(`Failed to install spiget:${id} — ${err.message}`);
+                }
+              }
+            }
+          } catch (err: any) {
+            await logger.warn(`Plugin install step failed (non-critical): ${err.message}`);
+          }
+        }
+      }
+
       await logger.info('Deployment complete');
       await logger.progress(100);
     } finally {
