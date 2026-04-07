@@ -56,6 +56,12 @@ variable "playit_secret" {
   sensitive   = true
 }
 
+variable "mc_version" {
+  description = "Minecraft version to pin (e.g. 1.21.10). Use LATEST for the newest stable Paper build."
+  type        = string
+  default     = "LATEST"
+}
+
 variable "spiget_plugins" {
   description = "Comma-separated list of Spigot resource IDs to auto-install (Paper/Spigot/Bukkit only)"
   type        = string
@@ -107,12 +113,12 @@ locals {
   }
 
   # Minecraft-specific env vars
-  minecraft_env = contains(["minecraft"], split("-", var.game_type)[0]) ? {
+  minecraft_env = contains(["minecraft"], split("-", var.game_type)[0]) ? merge({
     MOTD        = var.server_name
     MAX_PLAYERS = tostring(var.max_players)
     MEMORY      = "${var.server_memory}M"
     INIT_MEMORY = "${min(var.server_memory, 1024)}M"
-  } : {}
+  }, var.mc_version != "" && var.mc_version != "LATEST" ? { VERSION = var.mc_version } : {}) : {}
 
   # Override GAME_ID for custom SteamCMD egg
   steam_override = var.steam_app_id != "" ? { GAME_ID = var.steam_app_id } : {}
