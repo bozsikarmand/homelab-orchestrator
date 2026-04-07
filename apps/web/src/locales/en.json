@@ -622,7 +622,8 @@
     "POSTGRES_DUMP": "PostgreSQL",
     "TF_STATE": "Terraform State",
     "OPENBAO_SNAPSHOT": "OpenBao",
-    "VM_SNAPSHOT": "VM Snapshot"
+    "VM_SNAPSHOT": "VM Snapshot",
+    "SERVICE_DATA": "Game World"
   },
   "jobTypes": {
     "DEPLOY_SERVICE": "Deploy Service",
