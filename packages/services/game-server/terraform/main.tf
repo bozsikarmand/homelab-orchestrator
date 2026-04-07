@@ -62,6 +62,24 @@ variable "spiget_plugins" {
   default     = ""
 }
 
+variable "spiget_plugins_extra" {
+  description = "Additional Spigot resource IDs (free-form input)"
+  type        = string
+  default     = ""
+}
+
+variable "modrinth_projects" {
+  description = "Comma-separated list of Modrinth project IDs/slugs to auto-install (Fabric/Forge only)"
+  type        = string
+  default     = ""
+}
+
+variable "modrinth_projects_extra" {
+  description = "Additional Modrinth project IDs/slugs (free-form input)"
+  type        = string
+  default     = ""
+}
+
 variable "operator_ssh_public_key" {
   type    = string
   default = ""
@@ -99,8 +117,16 @@ locals {
   # Override GAME_ID for custom SteamCMD egg
   steam_override = var.steam_app_id != "" ? { GAME_ID = var.steam_app_id } : {}
 
-  # SPIGET_RESOURCES is honored by itzg/minecraft-server to auto-install plugins
-  plugin_env = var.spiget_plugins != "" ? { SPIGET_RESOURCES = var.spiget_plugins } : {}
+  # SPIGET_RESOURCES (Spigot/Paper plugins) and MODRINTH_PROJECTS (Fabric/Forge mods)
+  # are both honored by itzg/minecraft-server. Combine the curated multiselect value
+  # with any free-form extras the user typed.
+  spiget_combined = trim(join(",", compact([var.spiget_plugins, var.spiget_plugins_extra])), ",")
+  modrinth_combined = trim(join(",", compact([var.modrinth_projects, var.modrinth_projects_extra])), ",")
+
+  plugin_env = merge(
+    local.spiget_combined != "" ? { SPIGET_RESOURCES = local.spiget_combined } : {},
+    local.modrinth_combined != "" ? { MODRINTH_PROJECTS = local.modrinth_combined } : {},
+  )
 
   final_env  = merge(local.env_resolved, local.minecraft_env, local.steam_override, local.plugin_env)
   primary_port  = local.egg.ports[0].port
