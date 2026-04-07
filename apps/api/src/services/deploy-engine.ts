@@ -398,7 +398,8 @@ export class DeployEngine {
       }
 
       // 16. Auto-configure Cloudflare DNS + tunnel ingress for non-Traefik services
-      if (ipAddress && definition.slug !== 'traefik') {
+      // (skip when the service handles its own external access, e.g. game-server via playit)
+      if (ipAddress && definition.slug !== 'traefik' && !definition.skipCloudflareDns) {
         try {
           await configureServiceDns(service, definition, ipAddress, logger);
         } catch (err: any) {
@@ -562,11 +563,15 @@ export class DeployEngine {
       }
     }
 
-    // Clean up Cloudflare DNS + tunnel ingress
-    try {
-      await cleanupServiceDns(service, logger);
-    } catch (err: any) {
-      await logger.warn(`CF cleanup failed (non-critical): ${err.message}`);
+    // Clean up Cloudflare DNS + tunnel ingress (skip if the service opted out)
+    const { getServiceDefinition: getDef } = await import('./catalog.js');
+    const cleanupDef = await getDef(service.catalogSlug);
+    if (!cleanupDef?.skipCloudflareDns) {
+      try {
+        await cleanupServiceDns(service, logger);
+      } catch (err: any) {
+        await logger.warn(`CF cleanup failed (non-critical): ${err.message}`);
+      }
     }
 
     // Clean up service record
