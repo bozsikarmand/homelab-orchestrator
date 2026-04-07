@@ -280,6 +280,17 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
     }
   };
 
+  const uninstallAll = async () => {
+    if (!confirm(t('services.confirmPluginRemoveAll', { defaultValue: 'Remove ALL installed plugins? The server will restart.' }))) return;
+    try {
+      await api.del(`/services/${serviceId}/plugins`);
+      toast.success(t('services.pluginsAllRemoved', { defaultValue: 'All plugins removed — restarting…' }));
+      await refresh();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
@@ -293,10 +304,21 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
 
       {/* Installed list */}
       <div className="mb-6">
-        <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {t('services.installedPlugins', { defaultValue: 'Installed' })}
-          {installed && <span className="ml-1 text-gray-400">({installed.length})</span>}
-        </h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {t('services.installedPlugins', { defaultValue: 'Installed' })}
+            {installed && <span className="ml-1 text-gray-400">({installed.length})</span>}
+          </h3>
+          {installed && installed.length > 0 && (
+            <button
+              onClick={uninstallAll}
+              className="flex items-center gap-1 text-xs text-red-600 hover:text-red-500"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {t('services.removeAll', { defaultValue: 'Remove all' })}
+            </button>
+          )}
+        </div>
         {installed === null ? (
           <p className="text-sm text-gray-400">{t('common.loading')}</p>
         ) : installed.length === 0 ? (
