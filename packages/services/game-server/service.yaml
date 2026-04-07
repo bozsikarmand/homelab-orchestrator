@@ -322,6 +322,12 @@ variables:
     type: password
     required: false
     description: "Required for Valheim, optional for others"
+  - name: spiget_plugins
+    label: Plugins (Spiget IDs, comma-separated)
+    type: string
+    required: false
+    placeholder: "9089,28140"
+    description: "Auto-downloads Spigot/Paper plugins from spigotmc.org by resource ID. Common: 9089=EssentialsX, 28140=LuckPerms, 6245=WorldEdit. Find IDs in the URL on spigotmc.org/resources."
   - name: playit_secret
     label: Playit.gg Secret Key (optional)
     type: password
@@ -341,6 +347,7 @@ terraform:
     max_players: max_players
     server_memory: server_memory
     server_password: server_password
+    spiget_plugins: spiget_plugins
     playit_secret: playit_secret
     operator_ssh_public_key: operator_ssh_public_key
   outputs:
