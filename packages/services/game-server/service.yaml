@@ -324,86 +324,30 @@ variables:
     description: "Required for Valheim, optional for others"
   - name: spiget_plugins
     label: Paper / Spigot Plugins
-    type: multiselect
+    type: searchable-multiselect
+    source: spiget
     required: false
-    description: "Auto-installs popular plugins on first boot. Only takes effect for Paper/Spigot/Bukkit/Purpur servers."
-    options:
-      - value: "9089"
-        label: "EssentialsX (homes, tpa, kits)"
-      - value: "9091"
-        label: "EssentialsX Chat"
-      - value: "9092"
-        label: "EssentialsX Spawn"
-      - value: "28140"
-        label: "LuckPerms (permissions)"
-      - value: "6245"
-        label: "WorldEdit (block editing)"
-      - value: "1997"
-        label: "WorldGuard (region protection)"
-      - value: "32536"
-        label: "ProtocolLib (plugin dependency)"
-      - value: "6245"
-        label: "PlaceholderAPI (placeholders)"
-      - value: "34315"
-        label: "Vault (economy / perms API)"
-      - value: "8631"
-        label: "ViaVersion (cross-version client support)"
-      - value: "27448"
-        label: "CoreProtect (rollback / block log)"
-      - value: "30307"
-        label: "DiscordSRV (Discord chat bridge)"
-      - value: "5891"
-        label: "GriefPrevention (claim protection)"
-      - value: "3711"
-        label: "Multiverse-Core (multi-world)"
-      - value: "60347"
-        label: "Citizens (NPCs)"
-      - value: "274"
-        label: "dynmap (live web map)"
-  - name: spiget_plugins_extra
-    label: Additional Spigot Plugin IDs
-    type: string
-    required: false
-    placeholder: "12345,67890"
-    description: "Comma-separated extra resource IDs from spigotmc.org/resources for plugins not in the list above."
+    description: "Search the full spigotmc.org catalog. Only takes effect for Paper/Spigot/Bukkit/Purpur servers."
+    showWhen:
+      field: game_type
+      value:
+        - minecraft-paper
+        - minecraft-spigot
+        - minecraft-purpur
+        - minecraft-folia
   - name: modrinth_projects
     label: Fabric / Forge Mods
-    type: multiselect
+    type: searchable-multiselect
+    source: modrinth
     required: false
-    description: "Auto-installs popular mods on first boot. Only takes effect for Fabric / Forge / NeoForge / Quilt servers."
-    options:
-      - value: "fabric-api"
-        label: "Fabric API (most mods need this)"
-      - value: "lithium"
-        label: "Lithium (general optimization)"
-      - value: "ferrite-core"
-        label: "FerriteCore (memory optimization)"
-      - value: "memoryleakfix"
-        label: "MemoryLeakFix"
-      - value: "krypton"
-        label: "Krypton (network optimization)"
-      - value: "lazydfu"
-        label: "LazyDFU (faster startup)"
-      - value: "spark"
-        label: "spark (profiling)"
-      - value: "no-chat-reports"
-        label: "No Chat Reports (privacy)"
-      - value: "carpet"
-        label: "Carpet (utilities & tweaks)"
-      - value: "easy-villagers"
-        label: "Easy Villagers"
-      - value: "fallingtree"
-        label: "FallingTree (chop whole trees)"
-      - value: "modmenu"
-        label: "Mod Menu"
-      - value: "luckperms"
-        label: "LuckPerms (permissions)"
-  - name: modrinth_projects_extra
-    label: Additional Modrinth Project IDs
-    type: string
-    required: false
-    placeholder: "carpet,sodium"
-    description: "Comma-separated extra slugs/IDs from modrinth.com for mods not in the list above."
+    description: "Search the full modrinth.com catalog. Only takes effect for Fabric / Forge / NeoForge / Quilt servers."
+    showWhen:
+      field: game_type
+      value:
+        - minecraft-fabric
+        - minecraft-forge
+        - minecraft-neoforge
+        - minecraft-quilt
   - name: playit_secret
     label: Playit.gg Secret Key (optional)
     type: password
@@ -424,9 +368,7 @@ terraform:
     server_memory: server_memory
     server_password: server_password
     spiget_plugins: spiget_plugins
-    spiget_plugins_extra: spiget_plugins_extra
     modrinth_projects: modrinth_projects
-    modrinth_projects_extra: modrinth_projects_extra
     playit_secret: playit_secret
     operator_ssh_public_key: operator_ssh_public_key
   outputs:

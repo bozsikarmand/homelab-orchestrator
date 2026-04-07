@@ -8,15 +8,19 @@ const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../pa
 
 export interface ServiceVariable {
   name: string;
-  type: 'string' | 'number' | 'boolean' | 'password' | 'select' | 'multiselect' | 'textarea';
+  type: 'string' | 'number' | 'boolean' | 'password' | 'select' | 'multiselect' | 'searchable-multiselect' | 'textarea';
   default?: any;
   required?: boolean;
   label: string;
   description?: string;
   options?: { value: string; label: string }[];
+  // For searchable-multiselect: which remote API to query
+  source?: 'spiget' | 'modrinth';
   generate?: boolean;
   generateLength?: number;
-  showWhen?: { field: string; value: string };
+  // showWhen.value can be a single value or an array — when array, the field
+  // matches if its current value is included in the list.
+  showWhen?: { field: string; value: string | boolean | (string | boolean)[] };
 }
 
 export interface ServicePort {
