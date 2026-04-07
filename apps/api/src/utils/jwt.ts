@@ -143,12 +143,16 @@ export async function verifyKeycloakToken(
   const kid = decoded.header.kid;
   if (!kid) throw new Error('JWT missing kid in header');
 
-  const jwk = await getJwksKey(kid, issuerUrl);
+  // Normalize: strip trailing slash so users don't need to know whether
+  // Keycloak's iss claim has one (it doesn't, but admins often paste with).
+  const normalizedIssuer = issuerUrl.replace(/\/$/, '');
+
+  const jwk = await getJwksKey(kid, normalizedIssuer);
   const pem = jwkToPem(jwk);
 
   const payload = jwt.verify(token, pem, {
     algorithms: ['RS256'],
-    issuer: issuerUrl,
+    issuer: normalizedIssuer,
   }) as KeycloakTokenPayload;
 
   // Verify authorized party (azp) — Keycloak sets audience to 'account' by default
