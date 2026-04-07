@@ -34,6 +34,47 @@ function ConfigField({ v, deployForm, setDeployForm, t }: { v: any; deployForm: 
     );
   }
 
+  if (v.type === 'multiselect') {
+    // Stored as comma-separated string so it round-trips through tfvars unchanged.
+    const raw = (deployForm.config[v.name] ?? v.default ?? '') as string;
+    const selected = new Set(raw.split(',').map((s: string) => s.trim()).filter(Boolean));
+    const toggle = (val: string) => {
+      const next = new Set(selected);
+      if (next.has(val)) next.delete(val); else next.add(val);
+      setDeployForm((f: any) => ({
+        ...f,
+        config: { ...f.config, [v.name]: Array.from(next).join(',') },
+      }));
+    };
+    return (
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          {v.label}
+        </label>
+        {v.description && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{v.description}</p>
+        )}
+        <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 p-2">
+          {v.options?.map((opt: any) => {
+            const val = typeof opt === 'string' ? opt : opt.value;
+            const label = typeof opt === 'string' ? opt : opt.label;
+            return (
+              <label key={val} className="flex items-center gap-2 text-sm text-gray-900 dark:text-white cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded px-1.5 py-1">
+                <input
+                  type="checkbox"
+                  checked={selected.has(val)}
+                  onChange={() => toggle(val)}
+                  className="rounded border-gray-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
+                />
+                <span>{label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   if (v.type === 'boolean') {
     return (
       <div>
