@@ -293,6 +293,12 @@ variables:
     showWhen:
       field: game_type
       value: steamcmd-custom
+  - name: hostname
+    label: Custom Subdomain (optional)
+    type: string
+    required: false
+    placeholder: "mc"
+    description: "Subdomain for the public DNS record (e.g. 'mc' → mc.yourdomain.dev). Leave empty to use 'game-server'. Only relevant if you also set up Cloudflare access — for playit.gg tunnels this is not needed."
   - name: server_name
     label: Server Name
     type: string
