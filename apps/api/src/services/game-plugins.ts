@@ -194,37 +194,47 @@ async function fetchModrinthMeta(slug: string, mcVersion: string | null, loaders
     files: Array<{ filename: string; url: string; primary: boolean }>;
   };
 
-  // Build the URL piecewise so we can layer loader + game_versions filters.
+  // Modrinth's `loaders` query is AND semantics — a version must support
+  // EVERY listed loader to match. Most projects only declare one or two
+  // loaders (e.g. Bluemap is just "paper" + "purpur" + "folia"), so passing
+  // ["paper","spigot","bukkit"] to be lenient actually returns nothing.
+  // Iterate the preferred loader list and use the first one that finds
+  // matching versions.
   const baseUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`;
-  const loaderQs = loaders && loaders.length
-    ? `loaders=${encodeURIComponent(JSON.stringify(loaders))}`
-    : '';
   const mcQs = mcVersion
     ? `game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`
     : '';
+  const loaderList = loaders && loaders.length ? loaders : [];
 
-  // 1) Try strict — match the running MC version AND the server loader.
-  //    This is the most reliable filter when plugin metadata is current.
+  const tryFetch = async (qs: string): Promise<ModrinthVersion[]> => {
+    const r = await fetch(qs ? `${baseUrl}?${qs}` : baseUrl);
+    if (!r.ok) return [];
+    return (await r.json()) as ModrinthVersion[];
+  };
+
   let versions: ModrinthVersion[] = [];
-  if (loaderQs || mcQs) {
-    const qs = [loaderQs, mcQs].filter(Boolean).join('&');
-    const strict = await fetch(`${baseUrl}?${qs}`);
-    if (strict.ok) versions = (await strict.json()) as ModrinthVersion[];
+
+  // 1) Strict — try each preferred loader in turn alongside the MC version.
+  for (const loader of loaderList) {
+    const loaderQs = `loaders=${encodeURIComponent(JSON.stringify([loader]))}`;
+    const qs = mcQs ? `${loaderQs}&${mcQs}` : loaderQs;
+    versions = await tryFetch(qs);
+    if (versions.length) break;
   }
 
-  // 2) Loosen — drop the MC version constraint but keep loader. Plugins
-  //    often work across MC patch levels even if the metadata is stale.
-  if (!versions.length && loaderQs) {
-    const r = await fetch(`${baseUrl}?${loaderQs}`);
-    if (r.ok) versions = (await r.json()) as ModrinthVersion[];
+  // 2) Loosen — same loader chain but drop the MC version constraint.
+  if (!versions.length) {
+    for (const loader of loaderList) {
+      const loaderQs = `loaders=${encodeURIComponent(JSON.stringify([loader]))}`;
+      versions = await tryFetch(loaderQs);
+      if (versions.length) break;
+    }
   }
 
-  // 3) Last resort — drop everything. Required for projects that publish
+  // 3) Last resort — no filters at all. Required for projects that publish
   //    one universal jar without per-loader version metadata.
   if (!versions.length) {
-    const r = await fetch(baseUrl);
-    if (!r.ok) throw new Error(`Modrinth versions lookup failed for ${slug}: ${r.status}`);
-    versions = (await r.json()) as ModrinthVersion[];
+    versions = await tryFetch('');
     if (!versions.length) {
       throw new Error(`Modrinth project '${slug}' has no versions at all`);
     }
