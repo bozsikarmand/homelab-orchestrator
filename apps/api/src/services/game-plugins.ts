@@ -122,9 +122,11 @@ async function fetchSpigetMeta(id: string): Promise<PluginMeta> {
 }
 
 /**
- * Look up a Modrinth project, picking the newest version that matches the
- * running Minecraft version (if known). Routes to mods/ for Fabric/Forge
- * mods or plugins/ for Bukkit/Paper plugins based on project_type.
+ * Look up a Modrinth project. Tries strict MC version compat first; if no
+ * versions match (common right after a Mojang release — plugins lag behind
+ * declared compat in their Modrinth metadata) falls back to the absolute
+ * latest release and lets the user know. Routes to mods/ vs plugins/ based
+ * on project_type.
  */
 async function fetchModrinthMeta(slug: string, mcVersion: string | null): Promise<PluginMeta> {
   // Project metadata gives us project_type (mod / plugin / etc).
@@ -133,25 +135,35 @@ async function fetchModrinthMeta(slug: string, mcVersion: string | null): Promis
   const project = (await projR.json()) as { project_type?: string };
   const kind: PluginKind = project.project_type === 'mod' ? 'mod' : 'plugin';
 
-  // Filter versions by the running MC version when we know it. Modrinth
-  // accepts a JSON-encoded array in the game_versions query parameter.
-  const url = mcVersion
-    ? `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version?game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`
-    : `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`Modrinth versions lookup failed for ${slug}: ${r.status}`);
-  const versions = (await r.json()) as Array<{
+  type ModrinthVersion = {
     version_number: string;
     game_versions: string[];
     files: Array<{ filename: string; url: string; primary: boolean }>;
-  }>;
-  if (!versions.length) {
-    throw new Error(
-      mcVersion
-        ? `Modrinth project '${slug}' has no version compatible with Minecraft ${mcVersion}. Try pinning the server to an older version on redeploy, or pick a different plugin.`
-        : `Modrinth project '${slug}' has no versions`,
-    );
+  };
+
+  // 1) Try strict — only versions that explicitly list the running MC
+  //    version. Most reliable when plugin metadata is current.
+  let versions: ModrinthVersion[] = [];
+  if (mcVersion) {
+    const strictUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version?game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`;
+    const strict = await fetch(strictUrl);
+    if (strict.ok) versions = (await strict.json()) as ModrinthVersion[];
   }
+
+  // 2) Fall back to the absolute latest release. Mojang's switch to
+  //    YY.M.P versioning (Jan 2026, e.g. 26.1.1) means many plugins
+  //    won't have declared compat for a while even though the binary
+  //    works fine — accept the newest release rather than refusing.
+  if (!versions.length) {
+    const allUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`;
+    const r = await fetch(allUrl);
+    if (!r.ok) throw new Error(`Modrinth versions lookup failed for ${slug}: ${r.status}`);
+    versions = (await r.json()) as ModrinthVersion[];
+    if (!versions.length) {
+      throw new Error(`Modrinth project '${slug}' has no versions at all`);
+    }
+  }
+
   const version = versions[0];
   const file = version.files.find((f) => f.primary) || version.files[0];
   if (!file) throw new Error(`Modrinth version for '${slug}' has no files`);

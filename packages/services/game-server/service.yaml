@@ -344,7 +344,7 @@ variables:
     label: Plugins / Mods
     type: searchable-multiselect
     required: false
-    description: "Unified search across spigotmc.org and modrinth.com. Each result is tagged with its source — Spiget items download from Spigot, Modrinth items download direct jars (use Modrinth for EssentialsX et al). The image routes plugins to plugins/ and mods to mods/ automatically based on server type."
+    description: "Unified search across spigotmc.org and modrinth.com. Picks added here are installed at first boot via the itzg image, which performs a STRICT Minecraft version compatibility check — if a plugin hasn't declared compat with the latest MC version yet (especially after Mojang's 26.1.x renaming), the server will crash-loop. SAFER: leave this empty, let the server boot clean, then add plugins from the post-deploy 'Plugins / Mods' panel which falls back to the latest plugin release when no exact match exists."
     targets:
       spiget: spiget_plugins
       modrinth: modrinth_projects
