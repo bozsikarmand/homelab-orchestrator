@@ -47,6 +47,7 @@ FROM node:22-alpine AS production
 # Security patches + runtime dependencies
 RUN apk upgrade --no-cache && apk add --no-cache \
   openssh-client \
+  rsync \
   postgresql16-client \
   restic \
   curl \
