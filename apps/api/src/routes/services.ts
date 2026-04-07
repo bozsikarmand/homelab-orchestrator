@@ -628,7 +628,7 @@ servicesRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single(
 // These endpoints SSH directly to a running game-server VM, so they only make
 // sense for catalogSlug === 'game-server' in RUNNING state.
 
-async function loadGameServerForPlugins(serviceId: string): Promise<{ target: SshTarget }> {
+async function loadGameServerForPlugins(serviceId: string): Promise<{ target: SshTarget; gameType?: string }> {
   const service = await prisma.service.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
@@ -643,8 +643,10 @@ async function loadGameServerForPlugins(serviceId: string): Promise<{ target: Ss
   }
   const creds = service.server.provider.credentials as Record<string, unknown>;
   const ip = service.ipAddress.includes('/') ? service.ipAddress.split('/')[0] : service.ipAddress;
+  const cfg = (service.config as Record<string, unknown>) || {};
   return {
     target: { ip, jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined },
+    gameType: typeof cfg.game_type === 'string' ? cfg.game_type : undefined,
   };
 }
 
@@ -670,8 +672,8 @@ servicesRouter.post('/:id/plugins', requireServiceAccess('ADMIN'), async (req, r
   try {
     const serviceId = (req.params as Record<string, string>).id;
     const { source, id } = installPluginSchema.parse(req.body);
-    const { target } = await loadGameServerForPlugins(serviceId);
-    const result = await installPlugin(target, source, id);
+    const { target, gameType } = await loadGameServerForPlugins(serviceId);
+    const result = await installPlugin(target, source, id, { gameType });
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
       resource: 'service',

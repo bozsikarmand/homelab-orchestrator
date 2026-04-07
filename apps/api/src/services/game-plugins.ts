@@ -154,7 +154,26 @@ async function fetchSpigetMeta(id: string): Promise<PluginMeta> {
  * latest release and lets the user know. Routes to mods/ vs plugins/ based
  * on project_type.
  */
-async function fetchModrinthMeta(slug: string, mcVersion: string | null): Promise<PluginMeta> {
+/**
+ * Map a service `game_type` config value to the Modrinth loader name(s)
+ * that should match. Falls back to undefined → no loader filter.
+ */
+function gameTypeToModrinthLoaders(gameType: string | undefined | null): string[] | undefined {
+  if (!gameType) return undefined;
+  const map: Record<string, string[]> = {
+    'minecraft-paper': ['paper', 'spigot', 'bukkit'],
+    'minecraft-purpur': ['purpur', 'paper', 'spigot', 'bukkit'],
+    'minecraft-folia': ['folia', 'paper'],
+    'minecraft-spigot': ['spigot', 'bukkit'],
+    'minecraft-fabric': ['fabric'],
+    'minecraft-forge': ['forge'],
+    'minecraft-neoforge': ['neoforge'],
+    'minecraft-quilt': ['quilt', 'fabric'],
+  };
+  return map[gameType];
+}
+
+async function fetchModrinthMeta(slug: string, mcVersion: string | null, loaders?: string[]): Promise<PluginMeta> {
   // Project metadata gives us the loaders[] list, which is the reliable
   // signal for whether a project is a Bukkit/Paper plugin (loads from
   // plugins/) or a Fabric/Forge mod (loads from mods/). project_type
@@ -164,10 +183,10 @@ async function fetchModrinthMeta(slug: string, mcVersion: string | null): Promis
   if (!projR.ok) throw new Error(`Modrinth lookup failed for ${slug}: ${projR.status}`);
   const project = (await projR.json()) as { project_type?: string; loaders?: string[] };
   const PLUGIN_LOADERS = new Set(['bukkit', 'spigot', 'paper', 'purpur', 'folia', 'waterfall', 'velocity', 'bungeecord']);
-  const loaders = project.loaders || [];
+  const projectLoaders = project.loaders || [];
   // If ANY loader is a Bukkit/Paper-family loader, treat it as a plugin
   // (jar lands in plugins/). Otherwise it's a mod (mods/).
-  const kind: PluginKind = loaders.some((l) => PLUGIN_LOADERS.has(l)) ? 'plugin' : 'mod';
+  const kind: PluginKind = projectLoaders.some((l) => PLUGIN_LOADERS.has(l)) ? 'plugin' : 'mod';
 
   type ModrinthVersion = {
     version_number: string;
@@ -175,22 +194,35 @@ async function fetchModrinthMeta(slug: string, mcVersion: string | null): Promis
     files: Array<{ filename: string; url: string; primary: boolean }>;
   };
 
-  // 1) Try strict — only versions that explicitly list the running MC
-  //    version. Most reliable when plugin metadata is current.
+  // Build the URL piecewise so we can layer loader + game_versions filters.
+  const baseUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`;
+  const loaderQs = loaders && loaders.length
+    ? `loaders=${encodeURIComponent(JSON.stringify(loaders))}`
+    : '';
+  const mcQs = mcVersion
+    ? `game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`
+    : '';
+
+  // 1) Try strict — match the running MC version AND the server loader.
+  //    This is the most reliable filter when plugin metadata is current.
   let versions: ModrinthVersion[] = [];
-  if (mcVersion) {
-    const strictUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version?game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`;
-    const strict = await fetch(strictUrl);
+  if (loaderQs || mcQs) {
+    const qs = [loaderQs, mcQs].filter(Boolean).join('&');
+    const strict = await fetch(`${baseUrl}?${qs}`);
     if (strict.ok) versions = (await strict.json()) as ModrinthVersion[];
   }
 
-  // 2) Fall back to the absolute latest release. Mojang's switch to
-  //    YY.M.P versioning (Jan 2026, e.g. 26.1.1) means many plugins
-  //    won't have declared compat for a while even though the binary
-  //    works fine — accept the newest release rather than refusing.
+  // 2) Loosen — drop the MC version constraint but keep loader. Plugins
+  //    often work across MC patch levels even if the metadata is stale.
+  if (!versions.length && loaderQs) {
+    const r = await fetch(`${baseUrl}?${loaderQs}`);
+    if (r.ok) versions = (await r.json()) as ModrinthVersion[];
+  }
+
+  // 3) Last resort — drop everything. Required for projects that publish
+  //    one universal jar without per-loader version metadata.
   if (!versions.length) {
-    const allUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`;
-    const r = await fetch(allUrl);
+    const r = await fetch(baseUrl);
     if (!r.ok) throw new Error(`Modrinth versions lookup failed for ${slug}: ${r.status}`);
     versions = (await r.json()) as ModrinthVersion[];
     if (!versions.length) {
@@ -211,14 +243,18 @@ export async function installPlugin(
   target: SshTarget,
   source: PluginSource,
   id: string,
+  options?: { gameType?: string },
 ): Promise<{ filename: string; kind: PluginKind; mcVersion: string | null }> {
   // Detect the running MC version up front so the Modrinth lookup can pick a
   // compatible release. Spiget doesn't expose version compat reliably so we
   // skip the check for that source — caller has been warned in the UI.
   const mcVersion = await detectMcVersion(target);
+  const loaders = gameTypeToModrinthLoaders(options?.gameType);
 
   const meta: PluginMeta =
-    source === 'modrinth' ? await fetchModrinthMeta(id, mcVersion) : await fetchSpigetMeta(id);
+    source === 'modrinth'
+      ? await fetchModrinthMeta(id, mcVersion, loaders)
+      : await fetchSpigetMeta(id);
 
   // Final defence-in-depth — never let the metadata response sneak in a
   // filename that could escape the plugins dir.

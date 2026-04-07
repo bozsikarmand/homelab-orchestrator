@@ -434,9 +434,12 @@ export class DeployEngine {
             if (!ready) {
               await logger.warn('game-server did not finish first boot in time — skipping plugin install. You can install them later from the service detail page.');
             } else {
+              const gameType = typeof serviceConfig.game_type === 'string'
+                ? serviceConfig.game_type
+                : undefined;
               for (const id of modrinthIds) {
                 try {
-                  const r = await installPlugin(target, 'modrinth', id);
+                  const r = await installPlugin(target, 'modrinth', id, { gameType });
                   await logger.info(`Installed modrinth:${id} → ${r.filename} (${r.kind})`);
                 } catch (err: any) {
                   await logger.warn(`Failed to install modrinth:${id} — ${err.message}`);
@@ -444,7 +447,7 @@ export class DeployEngine {
               }
               for (const id of spigetIds) {
                 try {
-                  const r = await installPlugin(target, 'spiget', id);
+                  const r = await installPlugin(target, 'spiget', id, { gameType });
                   await logger.info(`Installed spiget:${id} → ${r.filename}`);
                 } catch (err: any) {
                   await logger.warn(`Failed to install spiget:${id} — ${err.message}`);
