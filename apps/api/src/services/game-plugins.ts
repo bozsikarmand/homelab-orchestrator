@@ -227,15 +227,24 @@ export async function installPlugin(
   const targetDir = meta.kind === 'mod' ? MODS_DIR : PLUGINS_DIR;
   const tmpPath = `/tmp/plugin-dl-${Date.now()}.bin`;
   const finalPath = `${targetDir}/${safeFile}`;
+  // CRITICAL: copy ownership and SELinux context from the data dir parent
+  // onto every new file/dir we touch. The rootless itzg container runs as
+  // a subuid (100999 on the host) and uses a `:z` bind mount which tries
+  // to relabel the entire tree on start; if our root-owned files have the
+  // wrong SELinux label the relabel fails with EPERM and the container
+  // exits 126 before it ever boots Paper.
   const cmd = [
     `sudo mkdir -p ${targetDir}`,
+    `sudo chown --reference=${DATA_DIR} ${targetDir}`,
+    `command -v chcon >/dev/null && sudo chcon --reference=${DATA_DIR} ${targetDir} 2>/dev/null || true`,
     `curl -fsSL --max-time 300 -o '${tmpPath}' '${safeUrl}'`,
     // The file must start with the ZIP magic bytes (PK\x03\x04) to be a
     // valid jar. Anything else (HTML, JSON, redirect page) is rejected.
     `head -c 4 '${tmpPath}' | od -An -tx1 | tr -d ' \\n' | grep -qx '504b0304' || ` +
       `(rm -f '${tmpPath}'; echo 'downloaded file is not a valid jar (probably an HTML redirect page — try the other source)' >&2; exit 1)`,
     `sudo mv '${tmpPath}' '${finalPath}'`,
-    `sudo chown deploy:deploy '${finalPath}'`,
+    `sudo chown --reference=${DATA_DIR} '${finalPath}'`,
+    `command -v chcon >/dev/null && sudo chcon --reference=${DATA_DIR} '${finalPath}' 2>/dev/null || true`,
     `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
   ].join(' && ');
 
