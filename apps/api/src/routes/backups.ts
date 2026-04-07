@@ -64,7 +64,7 @@ backupsRouter.get('/:id', async (req, res, next) => {
 backupsRouter.post('/', async (req, res, next) => {
   try {
     const body = z.object({
-      type: z.enum(['POSTGRES_DUMP', 'TF_STATE', 'OPENBAO_SNAPSHOT', 'VM_SNAPSHOT']),
+      type: z.enum(['POSTGRES_DUMP', 'TF_STATE', 'OPENBAO_SNAPSHOT', 'VM_SNAPSHOT', 'SERVICE_DATA']),
     }).parse(req.body);
 
     const job = await prisma.job.create({

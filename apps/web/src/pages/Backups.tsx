@@ -6,7 +6,7 @@ import { useToast } from '../lib/toast';
 import clsx from 'clsx';
 import {
   Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
-  Clock, RefreshCw, Loader2, ChevronDown,
+  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2,
 } from 'lucide-react';
 
 const TYPE_ICONS: Record<string, typeof Database> = {
@@ -14,6 +14,7 @@ const TYPE_ICONS: Record<string, typeof Database> = {
   TF_STATE: HardDrive,
   OPENBAO_SNAPSHOT: Shield,
   VM_SNAPSHOT: Server,
+  SERVICE_DATA: Gamepad2,
 };
 
 const STATUS_STYLES: Record<string, string> = {
