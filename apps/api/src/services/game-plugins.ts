@@ -122,10 +122,22 @@ export async function installPlugin(
   const safeFile = meta.filename.replace(/'/g, "'\\''");
   const safeUrl = meta.downloadUrl.replace(/'/g, "'\\''");
 
+  // Download to a temp path first, validate it's actually a jar (ZIP magic
+  // 'PK\x03\x04'), and only then move it into place. Some Spiget resources
+  // (e.g. EssentialsX) are externally hosted and the /download endpoint
+  // redirects to an HTML page rather than a jar — we'd otherwise leave a
+  // broken file in plugins/ that crashes the server on next start.
+  const tmpPath = `/tmp/plugin-dl-${Date.now()}.bin`;
+  const finalPath = `${PLUGINS_DIR}/${safeFile}`;
   const cmd = [
     `sudo mkdir -p ${PLUGINS_DIR}`,
-    `sudo curl -fsSL --max-time 300 -o '${PLUGINS_DIR}/${safeFile}' '${safeUrl}'`,
-    `sudo chown deploy:deploy '${PLUGINS_DIR}/${safeFile}'`,
+    `curl -fsSL --max-time 300 -o '${tmpPath}' '${safeUrl}'`,
+    // The file must start with the ZIP magic bytes (PK\x03\x04) to be a
+    // valid jar. Anything else (HTML, JSON, redirect page) is rejected.
+    `head -c 4 '${tmpPath}' | od -An -tx1 | tr -d ' \\n' | grep -qx '504b0304' || ` +
+      `(rm -f '${tmpPath}'; echo 'downloaded file is not a valid jar (probably an HTML redirect page — try the other source)' >&2; exit 1)`,
+    `sudo mv '${tmpPath}' '${finalPath}'`,
+    `sudo chown deploy:deploy '${finalPath}'`,
     `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
   ].join(' && ');
 
