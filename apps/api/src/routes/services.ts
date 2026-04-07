@@ -12,6 +12,12 @@ import { createProvider } from '../providers/registry.js';
 import multer from 'multer';
 import { readFileSync, unlinkSync } from 'fs';
 import { Client as SSHClient } from 'ssh2';
+import {
+  listInstalledPlugins,
+  installPlugin,
+  uninstallPlugin,
+  type SshTarget,
+} from '../services/game-plugins.js';
 
 const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
@@ -611,6 +617,85 @@ servicesRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single(
   } catch (err) {
     // Clean up temp file on error
     if (req.file?.path) try { unlinkSync(req.file.path); } catch {}
+    next(err);
+  }
+});
+
+// --- Game-server plugin/mod management ---
+//
+// These endpoints SSH directly to a running game-server VM, so they only make
+// sense for catalogSlug === 'game-server' in RUNNING state.
+
+async function loadGameServerForPlugins(serviceId: string): Promise<{ target: SshTarget }> {
+  const service = await prisma.service.findUnique({
+    where: { id: serviceId },
+    include: { server: { include: { provider: true } } },
+  });
+  if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+  if (service.catalogSlug !== 'game-server') {
+    throw new AppError(400, 'Plugin management is only available for game-server', 'NOT_GAME_SERVER');
+  }
+  if (!service.ipAddress) throw new AppError(400, 'Service has no IP address', 'NO_IP');
+  if (service.status !== 'RUNNING') {
+    throw new AppError(400, `Service must be RUNNING (current: ${service.status})`, 'NOT_RUNNING');
+  }
+  const creds = service.server.provider.credentials as Record<string, unknown>;
+  const ip = service.ipAddress.includes('/') ? service.ipAddress.split('/')[0] : service.ipAddress;
+  return {
+    target: { ip, jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined },
+  };
+}
+
+// List installed plugin jars
+servicesRouter.get('/:id/plugins', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const plugins = await listInstalledPlugins(target);
+    res.json({ plugins });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Install a plugin/mod from Spiget or Modrinth
+const installPluginSchema = z.object({
+  source: z.enum(['spiget', 'modrinth']),
+  id: z.string().min(1).max(200),
+});
+
+servicesRouter.post('/:id/plugins', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { source, id } = installPluginSchema.parse(req.body);
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const result = await installPlugin(target, source, id);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { pluginInstall: { source, id, filename: result.filename } },
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Uninstall a plugin jar by filename
+servicesRouter.delete('/:id/plugins/:filename', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const params = req.params as Record<string, string>;
+    const { target } = await loadGameServerForPlugins(params.id);
+    await uninstallPlugin(target, params.filename);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: params.id,
+      details: { pluginUninstall: { filename: params.filename } },
+    });
+    res.json({ success: true });
+  } catch (err) {
     next(err);
   }
 });

@@ -6,7 +6,7 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload } from 'lucide-react';
+import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X } from 'lucide-react';
 import { useState, useRef, lazy, Suspense, useEffect } from 'react';
 
 const Terminal = lazy(() => import('../components/Terminal').then(m => ({ default: m.Terminal })));
@@ -107,6 +107,219 @@ function ResourceEditor({ serviceId }: { serviceId: string }) {
           ))}
         </dl>
       )}
+    </div>
+  );
+}
+
+// --- Game-server plugin/mod management panel ---
+//
+// Lets users browse the Spiget / Modrinth catalog and install plugins onto a
+// running game-server VM after the initial deploy. Hits the orchestrator's
+// /services/:id/plugins endpoints which SSH to the VM and curl the jar in.
+
+type PluginSource = 'spiget' | 'modrinth';
+type RemoteHit = { value: string; label: string; sub?: string };
+
+async function spigetSearch(q: string): Promise<RemoteHit[]> {
+  const query = q.trim();
+  if (!query) return [];
+  const fields = 'id,name,tag';
+  const seen = new Set<string>();
+  const out: RemoteHit[] = [];
+  const push = (d: { id: number; name: string; tag?: string }) => {
+    const key = String(d.id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ value: key, label: d.name, sub: d.tag });
+  };
+  const reqs: Promise<Response>[] = [
+    fetch(`https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=name`),
+    fetch(`https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=tag`),
+  ];
+  if (/^\d+$/.test(query)) {
+    reqs.push(fetch(`https://api.spiget.org/v2/resources/${query}?fields=${fields}`));
+  }
+  const results = await Promise.allSettled(reqs);
+  for (const r of results) {
+    if (r.status !== 'fulfilled' || !r.value.ok) continue;
+    try {
+      const data = await r.value.json();
+      if (Array.isArray(data)) data.forEach(push);
+      else if (data && typeof data === 'object' && 'id' in data) push(data);
+    } catch { /* ignore */ }
+  }
+  return out.slice(0, 30);
+}
+
+async function modrinthSearch(q: string): Promise<RemoteHit[]> {
+  const query = q.trim();
+  if (!query) return [];
+  const facets = encodeURIComponent('[["project_type:mod"]]');
+  const r = await fetch(`https://api.modrinth.com/v2/search?query=${encodeURIComponent(query)}&facets=${facets}&limit=20`);
+  if (!r.ok) return [];
+  const data = (await r.json()) as { hits: Array<{ slug: string; title: string; description?: string }> };
+  return (data.hits || []).map((h) => ({ value: h.slug, label: h.title, sub: h.description }));
+}
+
+function GamePluginsPanel({ serviceId }: { serviceId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [installed, setInstalled] = useState<Array<{ filename: string; sizeBytes: number }> | null>(null);
+  const [loadingList, setLoadingList] = useState(false);
+  const [source, setSource] = useState<PluginSource>('spiget');
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<RemoteHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [installingId, setInstallingId] = useState<string | null>(null);
+
+  const refresh = async () => {
+    setLoadingList(true);
+    try {
+      const res = await api.get<{ plugins: Array<{ filename: string; sizeBytes: number }> }>(`/services/${serviceId}/plugins`);
+      setInstalled(res.plugins);
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setLoadingList(false);
+    }
+  };
+
+  useEffect(() => { refresh(); }, [serviceId]);
+
+  // Debounced search
+  useEffect(() => {
+    if (!query.trim()) { setResults([]); return; }
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const r = source === 'modrinth' ? await modrinthSearch(query) : await spigetSearch(query);
+        if (!cancelled) setResults(r);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query, source]);
+
+  const install = async (id: string, label: string) => {
+    setInstallingId(id);
+    try {
+      await api.post(`/services/${serviceId}/plugins`, { source, id });
+      toast.success(t('services.pluginInstalled', { name: label, defaultValue: `Installed ${label} — restarting…` }));
+      await refresh();
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setInstallingId(null);
+    }
+  };
+
+  const uninstall = async (filename: string) => {
+    if (!confirm(t('services.confirmPluginRemove', { name: filename, defaultValue: `Remove ${filename}? The server will restart.` }))) return;
+    try {
+      await api.del(`/services/${serviceId}/plugins/${encodeURIComponent(filename)}`);
+      toast.success(t('services.pluginRemoved', { defaultValue: 'Removed — restarting…' }));
+      await refresh();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
+  return (
+    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+          <Puzzle className="w-5 h-5" /> {t('services.pluginsTitle', { defaultValue: 'Plugins / Mods' })}
+        </h2>
+        <button onClick={refresh} disabled={loadingList} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" title={t('common.refresh', { defaultValue: 'Refresh' })}>
+          <RefreshCw className={`w-4 h-4 text-gray-500 ${loadingList ? 'animate-spin' : ''}`} />
+        </button>
+      </div>
+
+      {/* Installed list */}
+      <div className="mb-6">
+        <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          {t('services.installedPlugins', { defaultValue: 'Installed' })}
+          {installed && <span className="ml-1 text-gray-400">({installed.length})</span>}
+        </h3>
+        {installed === null ? (
+          <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        ) : installed.length === 0 ? (
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noPlugins', { defaultValue: 'No plugins installed yet.' })}</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {installed.map((p) => (
+              <li key={p.filename} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm text-gray-900 dark:text-white truncate">{p.filename}</div>
+                  <div className="text-xs text-gray-500">{(p.sizeBytes / 1024).toFixed(0)} KB</div>
+                </div>
+                <button onClick={() => uninstall(p.filename)} className="text-red-600 hover:text-red-500 p-1" title={t('common.remove', { defaultValue: 'Remove' })}>
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Search + install */}
+      <div>
+        <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          {t('services.installNew', { defaultValue: 'Install new' })}
+        </h3>
+        <div className="flex gap-2 mb-3">
+          <button
+            onClick={() => setSource('spiget')}
+            className={`px-3 py-1.5 text-xs rounded-lg border ${source === 'spiget' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
+          >
+            Spigot / Paper
+          </button>
+          <button
+            onClick={() => setSource('modrinth')}
+            className={`px-3 py-1.5 text-xs rounded-lg border ${source === 'modrinth' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
+          >
+            Modrinth (Fabric / Forge)
+          </button>
+        </div>
+        <div className="relative mb-3">
+          <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={source === 'modrinth' ? 'Search Modrinth mods…' : 'Search Spigot plugins (name or ID)…'}
+            className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+          />
+          {query && (
+            <button onClick={() => setQuery('')} className="absolute right-2 top-2.5 text-gray-400 hover:text-gray-600">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {searching && <p className="text-xs text-gray-500">{t('common.searching', { defaultValue: 'Searching…' })}</p>}
+        {!searching && query.trim() && results.length === 0 && (
+          <p className="text-xs text-gray-500">{t('common.noResults', { defaultValue: 'No results' })}</p>
+        )}
+        <ul className="space-y-1.5 max-h-80 overflow-y-auto">
+          {results.map((r) => (
+            <li key={r.value} className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm text-gray-900 dark:text-white font-medium">{r.label}</div>
+                {r.sub && <div className="text-xs text-gray-500 line-clamp-2">{r.sub}</div>}
+              </div>
+              <button
+                onClick={() => install(r.value, r.label)}
+                disabled={installingId !== null}
+                className="shrink-0 px-3 py-1 text-xs rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                {installingId === r.value ? t('common.installing', { defaultValue: 'Installing…' }) : t('common.install', { defaultValue: 'Install' })}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -395,6 +608,11 @@ export default function ServiceDetail() {
             />
           </Suspense>
         </div>
+      )}
+
+      {/* Game-server plugin / mod manager */}
+      {service.catalogSlug === 'game-server' && service.status === 'RUNNING' && (
+        <GamePluginsPanel serviceId={service.id} />
       )}
 
       {/* Recent jobs */}
