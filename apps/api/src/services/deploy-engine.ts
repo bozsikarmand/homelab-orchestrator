@@ -101,6 +101,14 @@ export class DeployEngine {
         if (globalKey) serviceConfig._globalSshKey = globalKey;
       } catch { /* not configured */ }
 
+      // Game-server: fall back to global playit secret key if no per-deploy override
+      if (service.catalogSlug === 'game-server' && !serviceConfig.playit_secret) {
+        try {
+          const globalPlayitKey = await getConfigService().getConfig<string>('playit.secretKey');
+          if (globalPlayitKey) serviceConfig.playit_secret = globalPlayitKey;
+        } catch { /* not configured */ }
+      }
+
       // Load org-level settings (domain, default gateway, subnet)
       const orgSettings = await getConfigService().getOrgSettings(service.orgId);
 
