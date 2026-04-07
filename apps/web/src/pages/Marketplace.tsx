@@ -66,13 +66,53 @@ async function searchModrinth(q: string): Promise<RemoteOption[]> {
   }));
 }
 
+// Default suggestions when the search box is empty.
+async function popularSpiget(): Promise<RemoteOption[]> {
+  const r = await fetch('https://api.spiget.org/v2/resources?size=20&sort=-downloads&fields=id,name,tag');
+  if (!r.ok) return [];
+  const data = await r.json() as Array<{ id: number; name: string; tag?: string }>;
+  return data.map(d => ({ value: String(d.id), label: d.name, sub: d.tag }));
+}
+
+async function popularModrinth(): Promise<RemoteOption[]> {
+  const facets = encodeURIComponent('[["project_type:mod","project_type:plugin"]]');
+  const r = await fetch(`https://api.modrinth.com/v2/search?index=downloads&limit=20&facets=${facets}`);
+  if (!r.ok) return [];
+  const data = await r.json() as { hits: Array<{ slug: string; title: string; description?: string; project_type?: string }> };
+  return (data.hits || []).map(h => ({
+    value: h.slug,
+    label: h.title,
+    sub: h.project_type ? `[${h.project_type}] ${h.description ?? ''}` : h.description,
+  }));
+}
+
 function SearchableMultiSelect({ v, deployForm, setDeployForm }: { v: any; deployForm: any; setDeployForm: any }) {
   const raw = (deployForm.config[v.name] ?? v.default ?? '') as string;
   const selected = raw.split(',').map((s: string) => s.trim()).filter(Boolean);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<RemoteOption[]>([]);
+  const [popular, setPopular] = useState<RemoteOption[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+
+  // Fetch popular items the first time the dropdown opens, so the user has
+  // suggestions even before typing anything.
+  useEffect(() => {
+    if (!open || popular !== null) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const fn = v.source === 'modrinth' ? popularModrinth : popularSpiget;
+        const res = await fn();
+        if (cancelled) return;
+        for (const r of res) labelCacheStore[r.value] = r.label;
+        setPopular(res);
+      } catch {
+        if (!cancelled) setPopular([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [open, v.source]);
 
   useEffect(() => {
     if (!query.trim()) { setResults([]); return; }
@@ -94,6 +134,9 @@ function SearchableMultiSelect({ v, deployForm, setDeployForm }: { v: any; deplo
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query, v.source]);
+
+  // Show search results when typing, popular suggestions when empty.
+  const displayed: RemoteOption[] = query.trim() ? results : (popular || []);
 
   const setValue = (next: string[]) => {
     setDeployForm((f: any) => ({
@@ -132,16 +175,24 @@ function SearchableMultiSelect({ v, deployForm, setDeployForm }: { v: any; deplo
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder={v.source === 'modrinth' ? 'Search Modrinth mods…' : 'Search Spigot plugins…'}
+          placeholder={v.source === 'modrinth' ? 'Click to browse popular Modrinth, or type to search…' : 'Click to browse popular Spigot, or type to search…'}
           className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
-        {open && (query.trim() || loading) && (
+        {open && (
           <div className="absolute z-10 mt-1 w-full max-h-64 overflow-y-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg">
             {loading && <div className="px-3 py-2 text-xs text-gray-500">Searching…</div>}
-            {!loading && results.length === 0 && query.trim() && (
+            {!query.trim() && popular === null && (
+              <div className="px-3 py-2 text-xs text-gray-500">Loading popular…</div>
+            )}
+            {!query.trim() && popular !== null && popular.length > 0 && (
+              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-gray-400 border-b border-gray-200 dark:border-gray-700">
+                Most popular
+              </div>
+            )}
+            {!loading && query.trim() && results.length === 0 && (
               <div className="px-3 py-2 text-xs text-gray-500">No results</div>
             )}
-            {results.map(r => (
+            {displayed.map(r => (
               <button
                 type="button"
                 key={r.value}

@@ -323,11 +323,11 @@ variables:
     required: false
     description: "Required for Valheim, optional for others"
   - name: spiget_plugins
-    label: Paper / Spigot Plugins
+    label: Spigot Plugins
     type: searchable-multiselect
     source: spiget
     required: false
-    description: "Search the full spigotmc.org catalog. Only takes effect for Paper/Spigot/Bukkit/Purpur servers."
+    description: "Spigot resources (spigotmc.org). Some EXTERNAL ones (e.g. EssentialsX) won't auto-install — for those use the Modrinth field below. Both fields can be used together — picks from both end up in the same plugins/ folder."
     showWhen:
       field: game_type
       value:
@@ -340,7 +340,7 @@ variables:
     type: searchable-multiselect
     source: modrinth
     required: false
-    description: "Search the full modrinth.com catalog. The server image installs plugins on Paper/Spigot and mods on Fabric/Forge automatically."
+    description: "Modrinth catalog (modrinth.com). Plugins land in plugins/ on Paper/Spigot, mods land in mods/ on Fabric/Forge — the image routes them automatically. Combine with the Spigot field above for things only on Spiget."
     showWhen:
       field: game_type
       value:

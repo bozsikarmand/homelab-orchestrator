@@ -16,6 +16,7 @@ import {
   listInstalledPlugins,
   installPlugin,
   uninstallPlugin,
+  uninstallAllPlugins,
   type SshTarget,
 } from '../services/game-plugins.js';
 
@@ -677,6 +678,24 @@ servicesRouter.post('/:id/plugins', requireServiceAccess('ADMIN'), async (req, r
       details: { pluginInstall: { source, id, filename: result.filename } },
     });
     res.json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Uninstall ALL plugin jars
+servicesRouter.delete('/:id/plugins', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { target } = await loadGameServerForPlugins(serviceId);
+    await uninstallAllPlugins(target);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { pluginUninstall: 'all' },
+    });
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

@@ -147,3 +147,15 @@ export async function uninstallPlugin(target: SshTarget, filename: string): Prom
   ].join(' && ');
   await sshCommand(target, cmd, 120000);
 }
+
+/**
+ * Remove ALL .jar files in the plugins directory and restart the server.
+ * Server-managed dot-directories like .paper-remapped are left alone.
+ */
+export async function uninstallAllPlugins(target: SshTarget): Promise<void> {
+  const cmd = [
+    `sudo find ${PLUGINS_DIR} -maxdepth 1 -type f -name '*.jar' -delete`,
+    `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
+  ].join(' && ');
+  await sshCommand(target, cmd, 120000);
+}
