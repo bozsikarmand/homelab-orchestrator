@@ -38,39 +38,55 @@ function sshCommand(target: SshTarget, cmd: string, timeout = 30000) {
  * remote shell, and stderr is captured into the rejected error so the
  * caller can show a useful message instead of an opaque 500.
  */
+// Strip ANSI color escape sequences (\x1b[…m) from RCON output. EssentialsX
+// on Paper colourises some replies (yellow/red/reset) and rcon-cli passes
+// them through verbatim, which would make any name regex match fail.
+function stripAnsi(s: string): string {
+  // eslint-disable-next-line no-control-regex
+  return s.replace(/\x1b\[[0-9;]*m/g, '');
+}
+
 export async function rconCli(target: SshTarget, ...rconArgs: string[]): Promise<string> {
   const escaped = rconArgs.map((a) => `'${a.replace(/'/g, "'\\''")}'`).join(' ');
   const cmd = `XDG_RUNTIME_DIR=/run/user/$(id -u) podman exec game-server rcon-cli ${escaped} 2>&1`;
   try {
     const { stdout } = await sshCommand(target, cmd, 30000);
-    return stdout.trim();
+    return stripAnsi(stdout).trim();
   } catch (err: any) {
-    const msg = (err.stdout || err.stderr || err.message || '').toString().trim();
+    const msg = stripAnsi((err.stdout || err.stderr || err.message || '').toString()).trim();
     throw new Error(`rcon-cli failed: ${msg.slice(0, 200) || 'no output'}`);
   }
 }
 
 /**
- * Return the list of currently online player names. Parses the standard
- * Vanilla "list" command output:
+ * Return the list of currently online player names.
  *
- *   "There are 2/20 players online: Notch, jeb_"
+ * The `list` reply format varies between server flavours:
  *
- * Empty array if no one is online.
+ *   Vanilla:  "There are 2/20 players online: Notch, jeb_"
+ *   Paper:    "There are 1 out of maximum 10 players online.\n
+ *              default: armandbozsik"
+ *   Paper +   "There are 3 out of maximum 10 players online.\n
+ *   groups     default: alice, bob\n
+ *              admin: charlie"
+ *
+ * Strategy: walk every line, take the part after the FIRST colon on that
+ * line as the comma-separated name list, and accept anything that passes
+ * SAFE_NAME_RE. Header lines without a colon are skipped naturally.
  */
 export async function getOnlinePlayers(target: SshTarget): Promise<string[]> {
   const out = await rconCli(target, 'list');
-  // Match the names list after the colon. Vanilla and Paper both follow
-  // the same format; the message text varies a bit between MC versions
-  // but the colon-then-comma-separated structure is stable.
-  const colonAt = out.indexOf(':');
-  if (colonAt < 0) return [];
-  const namesPart = out.slice(colonAt + 1).trim();
-  if (!namesPart) return [];
-  return namesPart
-    .split(',')
-    .map((n) => n.trim())
-    .filter((n) => SAFE_NAME_RE.test(n));
+  const names: string[] = [];
+  for (const line of out.split('\n')) {
+    const colonAt = line.indexOf(':');
+    if (colonAt < 0) continue;
+    const namesPart = line.slice(colonAt + 1).trim();
+    if (!namesPart) continue;
+    for (const candidate of namesPart.split(',').map((n) => n.trim())) {
+      if (SAFE_NAME_RE.test(candidate)) names.push(candidate);
+    }
+  }
+  return names;
 }
 
 /**
