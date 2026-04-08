@@ -744,6 +744,11 @@ function warpsToMarkerSet(warps: Warp[], world: string) {
       type: 'poi',
       label: w.name,
       position: { x: w.x, y: w.y, z: w.z },
+      // Bluemap's PoiMarker.updateFromData spreads `data.classes` with
+      // [...data.classes] without a null guard — leaving it out crashes the
+      // marker manager with "can't access property Symbol.iterator" once a
+      // second on every poll. Pass an empty array to keep it happy.
+      classes: [],
       'min-distance': 0,
       'max-distance': 1_000_000,
     };
