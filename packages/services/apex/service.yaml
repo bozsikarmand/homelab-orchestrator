@@ -74,9 +74,9 @@ variables:
 
   - name: gateway
     type: string
-    required: true
+    required: false
     label: "Network Gateway"
-    description: "Default gateway for both VMs (e.g. 192.168.100.1). REQUIRED — the DB VM's strict firewall only opens SSH for the bastion source IP, which on a routed Proxmox setup is the gateway address, so leaving this empty makes the cloud-init wait_for_vm step time out."
+    description: "Override the default gateway used by both VMs (e.g. 192.168.100.1). Leave empty to inherit from the org's defaultGateway, or to auto-derive .1 of the DB VM's subnet."
 
   - name: db_vm_id
     type: number

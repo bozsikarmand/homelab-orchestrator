@@ -225,6 +225,23 @@ export async function buildTfVars(
     if (gw) vars['gateway'] = gw;
   }
 
+  // Multi-VM mode for services that declare their own ip_address vars
+  // (APEX is the canonical example: db_ip_address + web_ip_address). The
+  // earlier !hasOwnIpVars block doesn't fire here, and the single-mode
+  // block above doesn't fire either, so without this third resolution
+  // the gateway never lands in vars unless the operator types it into
+  // the form. Multi-VM cloud-inits need it just as much as single-VM
+  // ones — e.g. APEX' DB cloud-init opens SSH only for the gateway IP
+  // because that's the bastion's effective source on a routed subnet.
+  if (hasOwnIpVars && !vars['gateway']) {
+    // Use whichever IP we have on hand to infer the subnet — they're
+    // almost always on the same /24 in a homelab, and resolveGateway
+    // prefers explicit config / org default first anyway.
+    const sampleIp = effectiveConfig.db_ip_address || effectiveConfig.web_ip_address;
+    const gw = resolveGateway(sampleIp);
+    if (gw) vars['gateway'] = gw;
+  }
+
   // Auto-append subnet to IP address variables missing CIDR notation
   for (const key of Object.keys(vars)) {
     if (key.includes('ip_address') && typeof vars[key] === 'string') {
