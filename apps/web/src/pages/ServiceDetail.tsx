@@ -443,6 +443,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const refresh = async () => {
@@ -452,6 +453,10 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
       setWarps(res.warps);
       setHasBluemap(res.bluemap);
       setSelectedIdx(0);
+      // Force the imperative-hash effect to wait for the new src to finish
+      // navigating before poking contentWindow again. Otherwise we'd race the
+      // browser's in-flight load and end up at about:blank.
+      setIframeLoaded(false);
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -470,8 +475,15 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   // instance alive (one polling stream, not N) while still flying the camera
   // to the new location — Bluemap reacts to hashchange natively. We do not
   // touch iframe.src because that would force a full reload and re-init.
+  //
+  // CAREFUL: on initial mount the iframe's contentWindow is still at
+  // about:blank because the src attribute hasn't navigated yet. If we set
+  // .hash on about:blank we pre-empt the src navigation entirely and the
+  // iframe ends up frozen at about:blank#... — so we only run this update
+  // after the iframe has reported a load event.
   useEffect(() => {
     if (!hasBluemap || !warps || warps.length === 0) return;
+    if (!iframeLoaded) return;
     const w = warps[selectedIdx];
     if (!w) return;
     const iframe = iframeRef.current;
@@ -480,10 +492,9 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
       // Same-origin (orchestrator → /api/...) so we can poke the inner location.
       iframe.contentWindow.location.hash = warpToBluemapHash(w);
     } catch {
-      // If for any reason the iframe content isn't ready yet, skip — the
-      // initial src already pointed at the first warp's hash.
+      // ignore — iframe content not accessible for some reason
     }
-  }, [selectedIdx, warps, hasBluemap]);
+  }, [selectedIdx, warps, hasBluemap, iframeLoaded]);
 
   // Initial src for the iframe. We compute it once from the first warp so the
   // iframe never has to reload — subsequent warp clicks update the hash via
@@ -525,6 +536,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                 <iframe
                   ref={iframeRef}
                   src={initialBluemapSrc}
+                  onLoad={() => setIframeLoaded(true)}
                   title="Bluemap preview"
                   className="w-full h-80 border-0 bg-black rounded-lg mb-4"
                 />
