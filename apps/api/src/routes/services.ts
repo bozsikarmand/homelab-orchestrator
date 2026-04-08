@@ -21,6 +21,13 @@ import {
 } from '../services/game-plugins.js';
 import { listWarps, detectBluemap, getCachedWarps } from '../services/game-warps.js';
 import type { Warp } from '../services/game-warps.js';
+import {
+  listWhitelist,
+  addWhitelist,
+  removeWhitelist,
+  getWhitelistEnabled,
+  setWhitelistEnabled,
+} from '../services/game-whitelist.js';
 
 const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
@@ -717,6 +724,84 @@ servicesRouter.get('/:id/warps', requireServiceAccess('MEMBER'), async (req, res
       detectBluemap(target),
     ]);
     res.json({ warps, bluemap });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Minecraft whitelist ---
+//
+// Reads come from whitelist.json over SSH; writes go through `rcon-cli`
+// inside the game-server container so changes apply immediately and the
+// Mojang UUID lookup is handled by the server itself. ADMIN required to
+// modify, MEMBER enough to read.
+
+servicesRouter.get('/:id/whitelist', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const [players, enabled] = await Promise.all([
+      listWhitelist(target),
+      getWhitelistEnabled(target),
+    ]);
+    res.json({ players, enabled });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const whitelistAddSchema = z.object({ name: z.string().min(1).max(32) });
+
+servicesRouter.post('/:id/whitelist', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { name } = whitelistAddSchema.parse(req.body);
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const message = await addWhitelist(target, name);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { whitelistAdd: { name } },
+    });
+    res.json({ success: true, message });
+  } catch (err) {
+    next(err);
+  }
+});
+
+servicesRouter.delete('/:id/whitelist/:name', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const params = req.params as Record<string, string>;
+    const { target } = await loadGameServerForPlugins(params.id);
+    const message = await removeWhitelist(target, params.name);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: params.id,
+      details: { whitelistRemove: { name: params.name } },
+    });
+    res.json({ success: true, message });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const whitelistToggleSchema = z.object({ enabled: z.boolean() });
+
+servicesRouter.post('/:id/whitelist/toggle', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { enabled } = whitelistToggleSchema.parse(req.body);
+    const { target } = await loadGameServerForPlugins(serviceId);
+    await setWhitelistEnabled(target, enabled);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { whitelistToggle: { enabled } },
+    });
+    res.json({ success: true, enabled });
   } catch (err) {
     next(err);
   }
