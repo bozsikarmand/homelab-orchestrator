@@ -41,16 +41,30 @@ function sshCommand(target: SshTarget, cmd: string, timeout = 30000) {
 }
 
 /**
- * Run a command inside the game-server podman container as the deploy user.
- * Used for everything that needs RCON (add/remove/toggle).
+ * Run a command inside the game-server podman container.
+ *
+ * IMPORTANT: no sudo here — the container runs rootless under the deploy
+ * user, so root has no visibility into its podman storage. Calling
+ * `sudo podman exec game-server …` fails with "no such container" because
+ * root's podman state is empty. We're already SSH'd in as deploy, so just
+ * run podman directly with XDG_RUNTIME_DIR pointing at deploy's user
+ * runtime so podman finds the rootless socket.
  */
 async function rconCli(target: SshTarget, ...rconArgs: string[]): Promise<string> {
   // Each arg is single-quoted to prevent shell interpretation, and any
   // single quotes inside the arg are escaped via the standard '\'' dance.
   const escaped = rconArgs.map((a) => `'${a.replace(/'/g, "'\\''")}'`).join(' ');
-  const cmd = `sudo podman exec game-server rcon-cli ${escaped}`;
-  const { stdout } = await sshCommand(target, cmd, 30000);
-  return stdout.trim();
+  const cmd = `XDG_RUNTIME_DIR=/run/user/$(id -u) podman exec game-server rcon-cli ${escaped} 2>&1`;
+  try {
+    const { stdout } = await sshCommand(target, cmd, 30000);
+    return stdout.trim();
+  } catch (err: any) {
+    // execFileAsync rejects with the full output attached on err.stdout/stderr
+    // — surface the actual rcon-cli message so the user sees something useful
+    // instead of an opaque 500.
+    const msg = (err.stdout || err.stderr || err.message || '').toString().trim();
+    throw new Error(`rcon-cli failed: ${msg.slice(0, 200) || 'no output'}`);
+  }
 }
 
 /**
