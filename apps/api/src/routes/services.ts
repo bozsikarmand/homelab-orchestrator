@@ -19,7 +19,8 @@ import {
   uninstallAllPlugins,
   type SshTarget,
 } from '../services/game-plugins.js';
-import { listWarps, detectBluemap } from '../services/game-warps.js';
+import { listWarps, detectBluemap, getCachedWarps } from '../services/game-warps.js';
+import type { Warp } from '../services/game-warps.js';
 
 const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
@@ -727,12 +728,41 @@ servicesRouter.get('/:id/warps', requireServiceAccess('MEMBER'), async (req, res
 // orchestrator proxies it under /api/services/:id/bluemap/* so the iframe
 // embedded on the service detail page can show map tiles without the user's
 // browser needing direct LAN access to the VM.
+// Build a Bluemap marker-set object that turns each warp in the named world
+// into a POI on the live map. The id "warps" is used as the marker-set key
+// so reloads replace it cleanly.
+function warpsToMarkerSet(warps: Warp[], world: string) {
+  const markers: Record<string, unknown> = {};
+  for (const w of warps) {
+    if (w.world !== world) continue;
+    markers[`warp-${w.name}`] = {
+      type: 'poi',
+      label: w.name,
+      position: { x: w.x, y: w.y, z: w.z },
+      icon: 'assets/poi.svg',
+      anchor: { x: 25, y: 45 },
+      'min-distance': 0,
+      'max-distance': 1_000_000,
+    };
+  }
+  return {
+    label: 'EssentialsX Warps',
+    toggleable: true,
+    'default-hidden': false,
+    sorting: 0,
+    markers,
+  };
+}
+
 async function proxyBluemap(
   req: import('express').Request,
   res: import('express').Response,
 ): Promise<void> {
   const serviceId = (req.params as Record<string, string>).id;
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await prisma.service.findUnique({
+    where: { id: serviceId },
+    include: { server: { include: { provider: true } } },
+  });
   if (!service || service.catalogSlug !== 'game-server' || !service.ipAddress) {
     res.status(404).send('Not Found');
     return;
@@ -745,6 +775,12 @@ async function proxyBluemap(
     : '/';
   const upstream = `http://${ip}:8100${subPath}`;
 
+  // Detect a markers.json poll — Bluemap fetches this once a second from
+  // every connected client to refresh live markers. We intercept these
+  // responses and inject our EssentialsX warps as a marker set so each
+  // saved warp shows up as a POI on the map.
+  const markersMatch = subPath.match(/^\/maps\/([^/]+)\/live\/markers\.json$/);
+
   try {
     const upstreamRes = await fetch(upstream, {
       method: req.method,
@@ -755,13 +791,7 @@ async function proxyBluemap(
         ...(req.get('range') ? { range: req.get('range') as string } : {}),
       },
     });
-    res.status(upstreamRes.status);
-    // Pass through useful response headers; skip hop-by-hop ones.
-    const passHeaders = ['content-type', 'content-length', 'cache-control', 'etag', 'last-modified', 'accept-ranges'];
-    for (const h of passHeaders) {
-      const v = upstreamRes.headers.get(h);
-      if (v) res.setHeader(h, v);
-    }
+
     // Helmet's global middleware sets X-Frame-Options: DENY which would
     // block the iframe from loading the bluemap UI even though it's a
     // same-origin request. Override to SAMEORIGIN so the orchestrator's
@@ -769,6 +799,36 @@ async function proxyBluemap(
     // sites from framing it. Same for the matching CSP frame-ancestors.
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+
+    // Markers.json injection path: parse upstream JSON, merge in warps,
+    // return enriched JSON. Skip Content-Length passthrough since the body
+    // size changes; Express will compute it.
+    if (markersMatch && upstreamRes.ok) {
+      const world = decodeURIComponent(markersMatch[1]);
+      const upstreamJson = (await upstreamRes.json().catch(() => ({}))) as Record<string, unknown>;
+      try {
+        const creds = service.server.provider.credentials as Record<string, unknown>;
+        const target = { ip, jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined };
+        const warps = await getCachedWarps(serviceId, target);
+        if (warps.length > 0) {
+          upstreamJson['warps'] = warpsToMarkerSet(warps, world);
+        }
+      } catch {
+        // SSH/cache failure — return upstream JSON unmodified rather than 500.
+      }
+      res.setHeader('content-type', 'application/json');
+      res.setHeader('cache-control', 'no-store');
+      res.json(upstreamJson);
+      return;
+    }
+
+    res.status(upstreamRes.status);
+    // Pass through useful response headers; skip hop-by-hop ones.
+    const passHeaders = ['content-type', 'content-length', 'cache-control', 'etag', 'last-modified', 'accept-ranges'];
+    for (const h of passHeaders) {
+      const v = upstreamRes.headers.get(h);
+      if (v) res.setHeader(h, v);
+    }
     if (upstreamRes.body) {
       const reader = upstreamRes.body.getReader();
       // Stream chunks back to the client.

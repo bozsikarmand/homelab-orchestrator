@@ -89,6 +89,29 @@ export async function listWarps(target: SshTarget): Promise<Warp[]> {
   return warps.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// In-memory cache of warps per service. The bluemap webapp polls
+// markers.json roughly once a second from every connected client, and we
+// inject warp markers into that response — so without caching every poll
+// would trigger an SSH call to read the warps dir. 30s freshness is fine
+// because warps only change when a player runs /setwarp in-game.
+const WARP_CACHE_TTL_MS = 30_000;
+const warpCache = new Map<string, { warps: Warp[]; fetchedAt: number }>();
+
+export async function getCachedWarps(serviceId: string, target: SshTarget): Promise<Warp[]> {
+  const cached = warpCache.get(serviceId);
+  if (cached && Date.now() - cached.fetchedAt < WARP_CACHE_TTL_MS) {
+    return cached.warps;
+  }
+  try {
+    const warps = await listWarps(target);
+    warpCache.set(serviceId, { warps, fetchedAt: Date.now() });
+    return warps;
+  } catch {
+    // SSH failure — return last known good if we have one, otherwise empty.
+    return cached?.warps || [];
+  }
+}
+
 /**
  * Detect whether Bluemap is installed (so the frontend can show or hide
  * the embedded map preview). Bluemap drops a `BlueMap-*.jar` into plugins/
