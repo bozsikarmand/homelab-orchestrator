@@ -58,10 +58,19 @@ export function rateLimit(options: RateLimitOptions) {
   };
 }
 
-// 100 requests per minute
+// 300 requests per minute. The orchestrator UI polls services,
+// monitoring, and traefik config every few seconds, plus the bluemap
+// iframe (when open) bursts dozens of tile and live-state requests on
+// every viewport change. 100/min was too tight for normal use.
+//
+// The bluemap reverse-proxy path is also skipped entirely: a single
+// iframe load fetches 50+ tile PNGs, and these are not user-initiated
+// API calls in the abuse sense — the upstream (bluemap webserver) is
+// the real backpressure.
 export const apiRateLimit = rateLimit({
   windowMs: 60 * 1000,
-  maxRequests: 100,
+  maxRequests: 300,
+  skip: (req) => req.path.includes('/bluemap'),
   prefix: 'rl:api',
 });
 
