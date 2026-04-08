@@ -429,6 +429,12 @@ interface Warp {
   z: number;
 }
 
+// Build the bluemap deeplink hash for a given warp.
+// Format: #mapname:x:y:z:zoom:tilt:rotation:projection
+function warpToBluemapHash(w: Warp): string {
+  return `#${encodeURIComponent(w.world)}:${w.x.toFixed(0)}:${w.y.toFixed(0)}:${w.z.toFixed(0)}:2:0:0:0:perspective`;
+}
+
 function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -436,6 +442,8 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const [hasBluemap, setHasBluemap] = useState(false);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -443,6 +451,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
       const res = await api.get<{ warps: Warp[]; bluemap: boolean }>(`/services/${serviceId}/warps`);
       setWarps(res.warps);
       setHasBluemap(res.bluemap);
+      setSelectedIdx(0);
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -455,6 +464,33 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   useEffect(() => {
     if (open && warps === null) refresh();
   }, [open]);
+
+  // When the user picks a different warp, update the existing iframe's hash
+  // imperatively instead of remounting it. This keeps the same Bluemap webapp
+  // instance alive (one polling stream, not N) while still flying the camera
+  // to the new location — Bluemap reacts to hashchange natively. We do not
+  // touch iframe.src because that would force a full reload and re-init.
+  useEffect(() => {
+    if (!hasBluemap || !warps || warps.length === 0) return;
+    const w = warps[selectedIdx];
+    if (!w) return;
+    const iframe = iframeRef.current;
+    if (!iframe || !iframe.contentWindow) return;
+    try {
+      // Same-origin (orchestrator → /api/...) so we can poke the inner location.
+      iframe.contentWindow.location.hash = warpToBluemapHash(w);
+    } catch {
+      // If for any reason the iframe content isn't ready yet, skip — the
+      // initial src already pointed at the first warp's hash.
+    }
+  }, [selectedIdx, warps, hasBluemap]);
+
+  // Initial src for the iframe. We compute it once from the first warp so the
+  // iframe never has to reload — subsequent warp clicks update the hash via
+  // the effect above.
+  const initialBluemapSrc = warps && warps[0]
+    ? `/api/services/${serviceId}/bluemap/${warpToBluemapHash(warps[0])}`
+    : null;
 
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -484,39 +520,39 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
               {t('services.noWarps', { defaultValue: 'No warps saved yet. Use /setwarp <name> in-game to save your current location.' })}
             </p>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {warps.map((w) => {
-                // Bluemap deeplink format: #mapname:x:y:z:zoom:tilt:rotation:projection
-                // We center on the warp's xz with a moderate zoom (2) and a top-down tilt (0).
-                const bluemapHash = `#${encodeURIComponent(w.world)}:${w.x.toFixed(0)}:${w.y.toFixed(0)}:${w.z.toFixed(0)}:2:0:0:0:perspective`;
-                const bluemapSrc = `/api/services/${serviceId}/bluemap/${bluemapHash}`;
-                return (
-                  <li key={`${w.world}/${w.name}`} className="flex flex-col rounded-lg bg-gray-50 dark:bg-gray-800 overflow-hidden">
-                    {hasBluemap && (
-                      <iframe
-                        src={bluemapSrc}
-                        title={`Bluemap preview for ${w.name}`}
-                        loading="lazy"
-                        className="w-full h-40 border-0 bg-black"
-                      />
-                    )}
-                    <div className="p-3">
-                      <div className="font-medium text-gray-900 dark:text-white">{w.name}</div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {w.world} · {w.x.toFixed(0)} / {w.y.toFixed(0)} / {w.z.toFixed(0)}
-                      </div>
+            <>
+              {hasBluemap && initialBluemapSrc && (
+                <iframe
+                  ref={iframeRef}
+                  src={initialBluemapSrc}
+                  title="Bluemap preview"
+                  className="w-full h-80 border-0 bg-black rounded-lg mb-4"
+                />
+              )}
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {warps.map((w, i) => {
+                  const isSelected = i === selectedIdx;
+                  return (
+                    <li key={`${w.world}/${w.name}`}>
                       <button
-                        disabled
-                        title={t('services.teleportComingSoon', { defaultValue: 'Teleport (coming in next update)' })}
-                        className="mt-2 px-3 py-1 text-xs rounded-lg bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                        type="button"
+                        onClick={() => setSelectedIdx(i)}
+                        className={`w-full text-left p-3 rounded-lg transition-colors ${
+                          isSelected
+                            ? 'bg-brand-600/20 border border-brand-500'
+                            : 'bg-gray-50 dark:bg-gray-800 border border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
                       >
-                        {t('services.teleport', { defaultValue: 'Teleport' })}
+                        <div className="font-medium text-gray-900 dark:text-white">{w.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          {w.world} · {w.x.toFixed(0)} / {w.y.toFixed(0)} / {w.z.toFixed(0)}
+                        </div>
                       </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
           {warps && warps.length > 0 && !hasBluemap && (
             <p className="mt-3 text-xs text-gray-500">
