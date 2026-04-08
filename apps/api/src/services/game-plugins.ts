@@ -329,6 +329,68 @@ export async function uninstallPlugin(target: SshTarget, filename: string): Prom
 }
 
 /**
+ * If Bluemap was just installed it will fail to start with the message
+ *
+ *   [BlueMap] You must accept the required file download in order for
+ *   BlueMap to work! Please check: /data/plugins/BlueMap/core.conf
+ *
+ * because Mojang's EULA requires explicit opt-in for the client jar download
+ * Bluemap uses to extract block textures. The plugin still writes its default
+ * `core.conf` on first run; we patch `accept-download: false` → `true` once
+ * the file exists and bounce the server so Bluemap re-reads it and proceeds.
+ *
+ * Returns true if the patch was applied (or was already true), false if
+ * Bluemap doesn't appear to be installed or the config file never showed up.
+ */
+export async function acceptBluemapDownloadIfPresent(
+  target: SshTarget,
+  maxSeconds = 120,
+): Promise<boolean> {
+  const bluemapDir = `${PLUGINS_DIR}/BlueMap`;
+  const coreConf = `${bluemapDir}/core.conf`;
+  // Bail out fast if the user didn't install Bluemap.
+  try {
+    const { stdout } = await sshCommand(
+      target,
+      `sudo test -d ${bluemapDir} && echo yes || echo no`,
+      15000,
+    );
+    if (stdout.trim() !== 'yes') return false;
+  } catch {
+    return false;
+  }
+  // Wait for Bluemap to write its default core.conf — happens during the
+  // first failed startup right after we restarted the server.
+  const start = Date.now();
+  let exists = false;
+  while ((Date.now() - start) / 1000 < maxSeconds) {
+    try {
+      const { stdout } = await sshCommand(
+        target,
+        `sudo test -f ${coreConf} && echo yes || echo no`,
+        15000,
+      );
+      if (stdout.trim() === 'yes') {
+        exists = true;
+        break;
+      }
+    } catch {
+      // SSH may briefly fail during a restart cycle — keep polling.
+    }
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  if (!exists) return false;
+  // Patch + restart in a single round-trip. The sed is idempotent so re-runs
+  // on an already-patched config are no-ops.
+  const cmd = [
+    `sudo sed -i 's/^accept-download:.*/accept-download: true/' ${coreConf}`,
+    `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
+  ].join(' && ');
+  await sshCommand(target, cmd, 60000);
+  return true;
+}
+
+/**
  * Remove every .jar in both plugins/ and mods/, then restart the server.
  * Server-managed dot-directories like .paper-remapped are left alone.
  */

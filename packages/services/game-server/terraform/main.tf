@@ -134,6 +134,14 @@ locals {
   primary_port  = local.egg.ports[0].port
   primary_proto = local.egg.ports[0].proto
   data_path     = try(local.egg.data_path, "/data")
+
+  # Bluemap web UI defaults to TCP/8100. The orchestrator's reverse proxy
+  # connects to it from the API container, so the port has to be reachable
+  # on the VM. Open it for any minecraft-family game type so users don't
+  # have to manually firewall-cmd after installing the bluemap plugin.
+  is_minecraft = startswith(var.game_type, "minecraft-")
+  bluemap_port = local.is_minecraft ? [{ port = 8100, proto = "tcp" }] : []
+  effective_ports = concat(local.egg.ports, local.bluemap_port)
 }
 
 # --- VM ---
@@ -161,7 +169,7 @@ module "game_vm" {
     operator_ssh_public_key = var.operator_ssh_public_key
     game_type               = var.game_type
     container_image         = local.egg.image
-    ports                   = local.egg.ports
+    ports                   = local.effective_ports
     env_vars                = local.final_env
     data_path               = local.data_path
     playit_secret           = var.playit_secret
