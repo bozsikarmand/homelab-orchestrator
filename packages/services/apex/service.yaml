@@ -72,6 +72,12 @@ variables:
     description: "IP address for the web/ORDS VM (CIDR format, e.g., 10.0.0.31/24)"
     showWhen: { field: "deployment_mode", value: "multi" }
 
+  - name: gateway
+    type: string
+    required: true
+    label: "Network Gateway"
+    description: "Default gateway for both VMs (e.g. 192.168.100.1). REQUIRED — the DB VM's strict firewall only opens SSH for the bastion source IP, which on a routed Proxmox setup is the gateway address, so leaving this empty makes the cloud-init wait_for_vm step time out."
+
   - name: db_vm_id
     type: number
     required: false
@@ -323,6 +329,7 @@ terraform:
     deployment_mode: deployment_mode
     db_ip_address: db_ip_address
     web_ip_address: web_ip_address
+    gateway: gateway
     db_vm_id: db_vm_id
     web_vm_id: web_vm_id
     db_cpu_cores: db_cpu_cores
