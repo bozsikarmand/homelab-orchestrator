@@ -731,6 +731,11 @@ servicesRouter.get('/:id/warps', requireServiceAccess('MEMBER'), async (req, res
 // Build a Bluemap marker-set object that turns each warp in the named world
 // into a POI on the live map. The id "warps" is used as the marker-set key
 // so reloads replace it cleanly.
+//
+// We deliberately don't set `icon` or `anchor` — Bluemap silently drops the
+// whole marker if the icon path can't be resolved against the web root, and
+// the default POI icon (used when the field is omitted) is the right choice
+// for warps anyway.
 function warpsToMarkerSet(warps: Warp[], world: string) {
   const markers: Record<string, unknown> = {};
   for (const w of warps) {
@@ -739,8 +744,6 @@ function warpsToMarkerSet(warps: Warp[], world: string) {
       type: 'poi',
       label: w.name,
       position: { x: w.x, y: w.y, z: w.z },
-      icon: 'assets/poi.svg',
-      anchor: { x: 25, y: 45 },
       'min-distance': 0,
       'max-distance': 1_000_000,
     };
@@ -813,8 +816,9 @@ async function proxyBluemap(
         if (warps.length > 0) {
           upstreamJson['warps'] = warpsToMarkerSet(warps, world);
         }
-      } catch {
+      } catch (err: any) {
         // SSH/cache failure — return upstream JSON unmodified rather than 500.
+        console.warn(`[bluemap-markers] warp injection failed for ${serviceId}/${world}:`, err?.message || err);
       }
       res.setHeader('content-type', 'application/json');
       res.setHeader('cache-control', 'no-store');
