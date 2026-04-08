@@ -445,14 +445,32 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  // Currently online players from RCON `list`. Refreshed when the panel
+  // opens and after every teleport so the user sees fresh state.
+  const [onlinePlayers, setOnlinePlayers] = useState<string[]>([]);
+  const [selectedPlayer, setSelectedPlayer] = useState<string>('');
+  const [teleporting, setTeleporting] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
     try {
-      const res = await api.get<{ warps: Warp[]; bluemap: boolean }>(`/services/${serviceId}/warps`);
-      setWarps(res.warps);
-      setHasBluemap(res.bluemap);
+      const [warpRes, playersRes] = await Promise.all([
+        api.get<{ warps: Warp[]; bluemap: boolean }>(`/services/${serviceId}/warps`),
+        api
+          .get<{ players: string[] }>(`/services/${serviceId}/players`)
+          .catch((): { players: string[] } => ({ players: [] })),
+      ]);
+      setWarps(warpRes.warps);
+      setHasBluemap(warpRes.bluemap);
       setSelectedIdx(0);
+      setOnlinePlayers(playersRes.players);
+      // Default to first online player if nothing picked yet, or if the
+      // previously picked player has logged out.
+      if (playersRes.players.length > 0 && !playersRes.players.includes(selectedPlayer)) {
+        setSelectedPlayer(playersRes.players[0]);
+      } else if (playersRes.players.length === 0) {
+        setSelectedPlayer('');
+      }
       // Force the imperative-hash effect to wait for the new src to finish
       // navigating before poking contentWindow again. Otherwise we'd race the
       // browser's in-flight load and end up at about:blank.
@@ -469,6 +487,31 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   useEffect(() => {
     if (open && warps === null) refresh();
   }, [open]);
+
+  const teleport = async (warpName: string) => {
+    if (!selectedPlayer) {
+      toast.error(t('services.warpsNoPlayer', {
+        defaultValue: 'Pick an online player first.',
+      }));
+      return;
+    }
+    setTeleporting(true);
+    try {
+      await api.post(`/services/${serviceId}/teleport`, {
+        player: selectedPlayer,
+        warp: warpName,
+      });
+      toast.success(t('services.warpsTeleported', {
+        defaultValue: 'Teleport sent to {{player}} → {{warp}}',
+        player: selectedPlayer,
+        warp: warpName,
+      }));
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setTeleporting(false);
+    }
+  };
 
   // When the user picks a different warp, update the existing iframe's hash
   // imperatively instead of remounting it. This keeps the same Bluemap webapp
@@ -541,24 +584,62 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                   className="w-full h-80 border-0 bg-black rounded-lg mb-4"
                 />
               )}
+
+              {/* Teleport-as player selector. Disabled when no one is
+                  online; the warp Teleport buttons fall through to a
+                  toast in that case. */}
+              <div className="mb-3 flex items-center gap-2 text-sm">
+                <span className="text-gray-500 dark:text-gray-400">
+                  {t('services.warpsTeleportAs', { defaultValue: 'Teleport as:' })}
+                </span>
+                {onlinePlayers.length === 0 ? (
+                  <span className="text-gray-400 italic">
+                    {t('services.warpsNoOnline', { defaultValue: 'no players online' })}
+                  </span>
+                ) : (
+                  <select
+                    value={selectedPlayer}
+                    onChange={(e) => setSelectedPlayer(e.target.value)}
+                    className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  >
+                    {onlinePlayers.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
               <ul className="grid gap-2 sm:grid-cols-2">
                 {warps.map((w, i) => {
                   const isSelected = i === selectedIdx;
                   return (
-                    <li key={`${w.world}/${w.name}`}>
+                    <li key={`${w.world}/${w.name}`} className={`flex items-stretch rounded-lg overflow-hidden transition-colors ${
+                      isSelected
+                        ? 'bg-brand-600/20 border border-brand-500'
+                        : 'bg-gray-50 dark:bg-gray-800 border border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'
+                    }`}>
                       <button
                         type="button"
                         onClick={() => setSelectedIdx(i)}
-                        className={`w-full text-left p-3 rounded-lg transition-colors ${
-                          isSelected
-                            ? 'bg-brand-600/20 border border-brand-500'
-                            : 'bg-gray-50 dark:bg-gray-800 border border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'
-                        }`}
+                        className="flex-1 text-left p-3"
                       >
                         <div className="font-medium text-gray-900 dark:text-white">{w.name}</div>
                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                           {w.world} · {w.x.toFixed(0)} / {w.y.toFixed(0)} / {w.z.toFixed(0)}
                         </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => teleport(w.name)}
+                        disabled={teleporting || !selectedPlayer}
+                        title={
+                          selectedPlayer
+                            ? t('services.warpsTeleport', { defaultValue: 'Teleport {{player}} here', player: selectedPlayer })
+                            : t('services.warpsNoPlayer', { defaultValue: 'Pick an online player first.' })
+                        }
+                        className="px-3 flex items-center justify-center text-brand-600 hover:bg-brand-600/10 disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                      >
+                        <Play className="w-4 h-4" />
                       </button>
                     </li>
                   );
