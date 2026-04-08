@@ -762,6 +762,13 @@ async function proxyBluemap(
       const v = upstreamRes.headers.get(h);
       if (v) res.setHeader(h, v);
     }
+    // Helmet's global middleware sets X-Frame-Options: DENY which would
+    // block the iframe from loading the bluemap UI even though it's a
+    // same-origin request. Override to SAMEORIGIN so the orchestrator's
+    // own ServiceDetail page can embed it, while still preventing other
+    // sites from framing it. Same for the matching CSP frame-ancestors.
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
     if (upstreamRes.body) {
       const reader = upstreamRes.body.getReader();
       // Stream chunks back to the client.
