@@ -28,6 +28,7 @@ import {
   getWhitelistEnabled,
   setWhitelistEnabled,
 } from '../services/game-whitelist.js';
+import { getOnlinePlayers, teleportPlayerToWarp } from '../services/game-rcon.js';
 
 const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
@@ -724,6 +725,48 @@ servicesRouter.get('/:id/warps', requireServiceAccess('MEMBER'), async (req, res
       detectBluemap(target),
     ]);
     res.json({ warps, bluemap });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Minecraft online players + warp teleport ---
+
+// Currently online players, used by the warps panel to populate the
+// "teleport as" dropdown. Cheap RCON `list` call.
+servicesRouter.get('/:id/players', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const players = await getOnlinePlayers(target);
+    res.json({ players });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const teleportSchema = z.object({
+  player: z.string().min(1).max(32),
+  warp: z.string().min(1).max(32),
+});
+
+// Teleport an in-game player to a saved EssentialsX warp from the UI.
+// Goes through `essentials:warp` so the configured teleport-delay,
+// cancel-after-move and cooldown all still apply — same as the player
+// typing /warp <name> in chat.
+servicesRouter.post('/:id/teleport', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { player, warp } = teleportSchema.parse(req.body);
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const message = await teleportPlayerToWarp(target, player, warp);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { warpTeleport: { player, warp } },
+    });
+    res.json({ success: true, message });
   } catch (err) {
     next(err);
   }
