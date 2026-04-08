@@ -424,7 +424,7 @@ export class DeployEngine {
 
         if (totalPicks > 0) {
           try {
-            const { waitForServerReady, installPlugin } = await import('./game-plugins.js');
+            const { waitForServerReady, installPlugin, acceptBluemapDownloadIfPresent } = await import('./game-plugins.js');
             const target = {
               ip: ipAddress,
               jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined,
@@ -437,10 +437,14 @@ export class DeployEngine {
               const gameType = typeof serviceConfig.game_type === 'string'
                 ? serviceConfig.game_type
                 : undefined;
+              let bluemapInstalled = false;
               for (const id of modrinthIds) {
                 try {
                   const r = await installPlugin(target, 'modrinth', id, { gameType });
                   await logger.info(`Installed modrinth:${id} → ${r.filename} (${r.kind})`);
+                  if (id.toLowerCase() === 'bluemap' || r.filename.toLowerCase().includes('bluemap')) {
+                    bluemapInstalled = true;
+                  }
                 } catch (err: any) {
                   await logger.warn(`Failed to install modrinth:${id} — ${err.message}`);
                 }
@@ -449,8 +453,28 @@ export class DeployEngine {
                 try {
                   const r = await installPlugin(target, 'spiget', id, { gameType });
                   await logger.info(`Installed spiget:${id} → ${r.filename}`);
+                  if (r.filename.toLowerCase().includes('bluemap')) {
+                    bluemapInstalled = true;
+                  }
                 } catch (err: any) {
                   await logger.warn(`Failed to install spiget:${id} — ${err.message}`);
+                }
+              }
+              // Bluemap refuses to start without an explicit accept-download in
+              // its core.conf (Mojang EULA on the client jar it pulls). It only
+              // writes that config on its first failed startup, so we have to
+              // wait for the file to appear, patch it, and bounce the server.
+              if (bluemapInstalled) {
+                try {
+                  await logger.info('Bluemap detected — accepting Mojang client download in core.conf and restarting…');
+                  const patched = await acceptBluemapDownloadIfPresent(target);
+                  if (patched) {
+                    await logger.info('Bluemap accept-download set, server restarted. The map will render in the background.');
+                  } else {
+                    await logger.warn('Bluemap config did not appear in time. You may need to set accept-download: true manually.');
+                  }
+                } catch (err: any) {
+                  await logger.warn(`Bluemap auto-config failed (non-critical): ${err.message}`);
                 }
               }
             }
