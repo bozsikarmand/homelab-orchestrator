@@ -705,12 +705,25 @@ export default function Marketplace() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                // Materialize defaults for any visible variable the user did
+                // not explicitly touch. The form inputs display `v.default`
+                // visually but never write it back into deployForm.config, so
+                // without this merge fields the user leaves alone get sent
+                // as `undefined` and persist as null in services.config.
+                // User-typed values always win.
+                const finalConfig: Record<string, any> = {};
+                for (const v of visibleVars) {
+                  if (v.default !== undefined && v.default !== null && v.default !== '') {
+                    finalConfig[v.name] = v.default;
+                  }
+                }
+                Object.assign(finalConfig, deployForm.config);
                 deployMutation.mutate({
                   orgId,
                   serverId: deployForm.serverId,
                   catalogSlug: deploySlug,
                   name: deployForm.name,
-                  config: deployForm.config,
+                  config: finalConfig,
                 });
               }}
               className="flex flex-col flex-1 min-h-0"
