@@ -159,7 +159,12 @@ async function fetchSpigetMeta(id: string): Promise<PluginMeta> {
  * that should match. Falls back to undefined → no loader filter.
  */
 function gameTypeToModrinthLoaders(gameType: string | undefined | null): string[] | undefined {
-  if (!gameType) return undefined;
+  // Default to Paper-family loaders when game_type is missing. Some older
+  // service records were created before game_type was persisted into config,
+  // and without a loader filter Modrinth's first match for a multi-platform
+  // project (e.g. bluemap) is the Sponge jar — wrong for our Paper-based
+  // game-server image.
+  if (!gameType) return ['paper', 'spigot', 'bukkit'];
   const map: Record<string, string[]> = {
     'minecraft-paper': ['paper', 'spigot', 'bukkit'],
     'minecraft-purpur': ['purpur', 'paper', 'spigot', 'bukkit'],
