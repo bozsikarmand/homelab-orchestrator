@@ -9,7 +9,13 @@
 #   - WORKSPACE (e.g., CENTRAL): Java classes, PL/SQL packages, views, synonyms
 ################################################################################
 
-set -uo pipefail
+# IMPORTANT: -e is critical here. The migration step uses sqlplus which can
+# fail with ORA-#### errors that bash would otherwise discard, leaving the
+# install pipeline reporting success on broken deploys (LIB / LIB_LOG users
+# missing despite "completed" status). With -e, any non-zero return from a
+# step (including run_migrations) halts the script and surfaces the failure
+# all the way up to the terraform job log.
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
@@ -277,7 +283,12 @@ DEFINE container_name = '${ORACLE_PDB}'
 
 SET FEEDBACK ON
 SET SERVEROUTPUT ON SIZE UNLIMITED
-WHENEVER SQLERROR CONTINUE
+-- IMPORTANT: exit on first SQL error so the bash script knows the migration
+-- failed. The previous "WHENEVER SQLERROR CONTINUE" silently swallowed every
+-- sqlplus error (e.g. ORA-00922 from unquoted CREATE USER), reported success
+-- to terraform, and left the LIB / LIB_LOG users uncreated.
+WHENEVER SQLERROR EXIT FAILURE
+WHENEVER OSERROR EXIT FAILURE
 
 -- Switch to PDB
 ALTER SESSION SET CONTAINER = ${ORACLE_PDB};
@@ -291,11 +302,15 @@ EOSQL
             chmod 600 "$SECURE_TEMP_DIR/migration_wrapper.sql"
             chown oracle:oinstall "$SECURE_TEMP_DIR/migration_wrapper.sql"
 
-            # Run as SYSDBA for 00* scripts, otherwise as system
-            if [[ "$filename" == 00* ]]; then
-                su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/migration_wrapper.sql" 2>&1 | tail -20 || true
-            else
-                su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/migration_wrapper.sql" 2>&1 | tail -20 || true
+            # Run as SYSDBA. Capture full stderr+stdout (no `tail` truncation)
+            # so the failing SQL line and ORA-#### code make it to the deploy
+            # job log. The script's `set -e` at the top will then halt the
+            # whole install if a migration fails, instead of pretending it
+            # all worked.
+            if ! su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/migration_wrapper.sql" 2>&1; then
+                log_error "Migration $filename failed — see sqlplus output above for the ORA-#### error"
+                rm -rf "$SECURE_TEMP_DIR"
+                return 1
             fi
 
             ((migration_count++))
