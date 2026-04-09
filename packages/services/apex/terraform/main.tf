@@ -426,6 +426,13 @@ module "provisioner_db" {
   # Network — single-VM: web provisioner connects to localhost, but DB still needs the IP for grants
   web_vm_ip = local.web_ip
 
+  # Allow tunneled connections from the bastion → DB listener.
+  # The bastion (Proxmox host) routes via vmbr1, so packets arrive at the
+  # DB VM with the gateway IP as their source. Without this, dev tools
+  # connecting via SSH local-forward hit ORA-17800 because the listener's
+  # TCP.INVITED_NODES list rejects them.
+  extra_invited_clients = var.gateway
+
   # Workspace (optional — only created if workspace_name is set)
   workspace_name     = var.workspace_name
   workspace_password = var.workspace_password

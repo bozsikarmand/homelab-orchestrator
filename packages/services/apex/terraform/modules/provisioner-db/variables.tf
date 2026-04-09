@@ -123,6 +123,12 @@ variable "web_vm_ip" {
   type        = string
 }
 
+variable "extra_invited_clients" {
+  description = "Comma-separated list of additional client IPs allowed past Oracle's VALID_NODE_CHECKING. Used for the network gateway IP so SSH-tunneled connections from the bastion can reach the listener — without it dev tools like SQL Developer / DBeaver hang on ORA-17800."
+  type        = string
+  default     = ""
+}
+
 # SSH Bastion/Jump host configuration
 variable "bastion_host" {
   description = "SSH bastion/jump host for accessing VMs on private networks"

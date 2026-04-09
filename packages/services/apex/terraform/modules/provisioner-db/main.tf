@@ -87,7 +87,7 @@ resource "null_resource" "configure_listener" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo /opt/install/scripts/configure-listener.sh --bind-address '${var.bind_address}' --allowed-client '${var.web_vm_ip}'",
+      "sudo /opt/install/scripts/configure-listener.sh --bind-address '${var.bind_address}' --allowed-client '${var.web_vm_ip}'${var.extra_invited_clients != "" ? " --extra-clients '${var.extra_invited_clients}'" : ""}",
     ]
   }
 }
