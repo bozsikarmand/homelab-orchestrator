@@ -192,10 +192,17 @@ export class OpenBaoClient {
     const roleName = `vm-${params.vmRole}-${params.serviceId}`;
     const policyName = `${roleName}-policy`;
 
-    // Build policy — scope to this service's secret path + database engine
+    // Build policy — scope to this service's secret path + database engine.
+    //
+    // IMPORTANT: in OpenBao/Vault policy paths, `*` is only a wildcard at the
+    // END of the path (greedy match for any number of characters). In the
+    // middle it's a literal asterisk and matches nothing real. To match a
+    // single path segment in any position, use `+`. The previous version of
+    // this template used `*` for the catalogSlug segment and silently failed
+    // every read with 403 — agents couldn't fetch their own secrets.
     const policyHcl = `
 # Read service secrets from KV
-path "${this.mount}/data/services/*/${params.serviceId}" {
+path "${this.mount}/data/services/+/${params.serviceId}" {
   capabilities = ["read"]
 }
 # Database dynamic credentials
