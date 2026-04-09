@@ -187,8 +187,11 @@ export async function installOpenBaoAgent(
       // does an open(O_CREAT) on a temp file in the sink's directory, so a
       // sink under /etc fails with EROFS and the service crash-loops.
       // role-id and secret-id stay in /etc because they're read-only inputs.
-      const agentHcl = `pid_file = "/var/run/openbao-agent.pid"
-vault {
+      //
+      // No pid_file directive — the openbao-agent user can't write to
+      // /var/run (root-owned, 755), and systemd already tracks the PID
+      // for a Type=simple unit, so the directive is unnecessary anyway.
+      const agentHcl = `vault {
   address = "${openbaoAddr}"
   tls_skip_verify = true
 }
