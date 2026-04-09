@@ -244,6 +244,24 @@ WantedBy=multi-user.target`;
         'sudo systemctl daemon-reload && sudo systemctl enable --now openbao-agent',
       ], { timeout: 30000 });
 
+      // Set Linux ACLs on the rendered/ directory so well-known service
+      // accounts (oracle, postgres, mysql) can read whatever templates the
+      // agent renders. The default ACL applies to any new file dropped in,
+      // so per-template chowns aren't needed. Whichever of these users
+      // doesn't exist on the VM is silently skipped (`|| true`). On a DB VM
+      // this is the difference between Oracle being able to UTL_FILE.FOPEN
+      // a rendered secret vs. needing a manual setfacl after every deploy.
+      if (vm.role === 'db' || vm.role === 'app') {
+        await execFileAsync('ssh', [...sshBase, target,
+          'for u in oracle postgres mysql; do ' +
+          '  id "$u" >/dev/null 2>&1 || continue; ' +
+          '  sudo setfacl -m "u:$u:--x" /var/lib/openbao-agent || true; ' +
+          '  sudo setfacl -m "u:$u:r-x" /var/lib/openbao-agent/rendered || true; ' +
+          '  sudo setfacl -d -m "u:$u:r--" /var/lib/openbao-agent/rendered || true; ' +
+          'done',
+        ], { timeout: 30000 });
+      }
+
       await logger.info(`OpenBao Agent installed on ${vm.role} VM (${vm.ip})`);
     } catch (err: any) {
       await logger.warn(`OpenBao Agent install failed on ${vm.role} VM (non-critical): ${err.message}`);
