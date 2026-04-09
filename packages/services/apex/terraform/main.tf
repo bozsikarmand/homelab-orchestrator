@@ -252,6 +252,12 @@ variable "install_custom_app" {
   default     = false
 }
 
+variable "enable_ai_integration" {
+  description = "Set up the database side of the Gemini AI integration (network ACL, OPENBAO_SECRETS directory, grants to LIB). Requires install_custom_app=true so the LIB schema exists."
+  type        = bool
+  default     = false
+}
+
 variable "lib_password" {
   description = "LIB schema password"
   type        = string
@@ -444,6 +450,12 @@ module "provisioner_db" {
   lib_password              = var.install_custom_app ? var.lib_password : ""
   lib_log_password          = var.install_custom_app ? var.lib_log_password : ""
   portfolio_schema_password = var.install_custom_app ? var.portfolio_schema_password : ""
+
+  # AI integration (Gemini). Only meaningful if install_custom_app is true
+  # because the AI integration grants live on the LIB schema; we still pass
+  # it through unconditionally so the count = 0 inside the module short-
+  # circuits the resource cleanly.
+  enable_ai_integration = var.install_custom_app && var.enable_ai_integration
 }
 
 # ---------------------------------------------------------------------------

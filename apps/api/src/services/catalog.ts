@@ -82,6 +82,25 @@ export interface ServiceDefinition {
     command: string;
     saveAs: string;
   }>;
+  // OpenBao Agent template registration. The deploy engine reads this list
+  // when installOpenBaoAgent runs and registers each entry as a `template`
+  // stanza in the agent's agent.hcl. The agent then renders each entry on
+  // first launch and re-renders whenever the underlying KV secret changes,
+  // so application code (PL/SQL, etc.) can read fresh secret values from
+  // a local file without ever talking to OpenBao itself.
+  //
+  // The KV path is auto-derived: secret/data/services/<slug>/<service-id>.
+  // Each `field` is one key inside that secret object (e.g. `gemini_api_key`).
+  // `vmRole` matches the per-VM ephemeral key prefix used by the deploy
+  // engine (db | web | proxy | app), so a multi-VM service can render
+  // different secrets on different VMs.
+  openbaoAgentTemplates?: Array<{
+    vmRole: 'db' | 'web' | 'proxy' | 'app';
+    name: string;
+    field: string;
+    destination: string;
+    perms?: string;
+  }>;
   healthCheck?: {
     type: 'http' | 'tcp';
     path?: string;
