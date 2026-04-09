@@ -85,6 +85,11 @@ export async function registerWithDatabaseEngine(
 /**
  * Install OpenBao Agent on deployed VMs for automatic secret templating.
  * Creates per-VM AppRoles and runs install/configure scripts via SSH.
+ *
+ * If the service definition declares `openbaoAgentTemplates`, each entry
+ * matching the VM's role is rendered into agent.hcl as a template stanza
+ * so the agent will materialize the corresponding secret value into a
+ * local file on the VM. See ServiceDefinition.openbaoAgentTemplates.
  */
 export async function installOpenBaoAgent(
   service: Service,
@@ -92,6 +97,7 @@ export async function installOpenBaoAgent(
   ephemeralKeys: Map<string, EphemeralKeyPair>,
   provider: Provider,
   logger: JobLogger,
+  serviceDefinition?: ServiceDefinition,
 ): Promise<void> {
   const bao = await getOpenBaoClient();
   if (!bao) return;
@@ -216,6 +222,38 @@ auto_auth {
         'sudo chmod 640 /etc/openbao-agent/agent.hcl && ' +
         'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/agent.hcl',
       ], { timeout: 15000 });
+
+      // Register openbao agent templates declared by the service definition.
+      // Each entry maps to a `template { ... }` block in agent.hcl plus a
+      // matching .tpl file under /etc/openbao-agent/templates/. The agent
+      // renders them on first launch and re-renders whenever the underlying
+      // KV secret changes — application code reads a local file, never has
+      // to talk to OpenBao directly, and rotation is transparent.
+      const templates = (serviceDefinition?.openbaoAgentTemplates ?? [])
+        .filter(t => t.vmRole === vm.role);
+      if (templates.length > 0) {
+        await execFileAsync('ssh', [...sshBase, target,
+          'sudo mkdir -p /etc/openbao-agent/templates && ' +
+          'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/templates',
+        ], { timeout: 15000 });
+
+        // KV path for THIS service. Matches writeServiceSecrets() so the
+        // catalog author doesn't have to think about path layout.
+        const secretPath = `secret/data/services/${service.catalogSlug}/${service.id}`;
+
+        for (const tpl of templates) {
+          const tplContent = `{{ with secret "${secretPath}" }}{{ .Data.data.${tpl.field} }}{{ end }}`;
+          const stanza = `\ntemplate {\n  source      = "/etc/openbao-agent/templates/${tpl.name}.tpl"\n  destination = "${tpl.destination}"\n  perms       = "${tpl.perms ?? '0640'}"\n}\n`;
+
+          await execFileAsync('ssh', [...sshBase, target,
+            `sudo tee /etc/openbao-agent/templates/${tpl.name}.tpl > /dev/null <<'EOTPL'\n${tplContent}\nEOTPL\n` +
+            `sudo chown openbao-agent:openbao-agent /etc/openbao-agent/templates/${tpl.name}.tpl && ` +
+            `sudo tee -a /etc/openbao-agent/agent.hcl > /dev/null <<'EOSTANZA'${stanza}EOSTANZA`,
+          ], { timeout: 15000 });
+
+          await logger.info(`Registered OpenBao Agent template ${tpl.name} -> ${tpl.destination}`);
+        }
+      }
 
       // Write systemd service
       const serviceUnit = `[Unit]

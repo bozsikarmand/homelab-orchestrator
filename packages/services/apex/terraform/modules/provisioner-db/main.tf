@@ -234,9 +234,36 @@ resource "null_resource" "install_portfolio_api" {
   }
 }
 
+# Set up AI integration (network ACL, OPENBAO_SECRETS directory, grants).
+# Only runs when the operator opts in via enable_ai_integration. Requires
+# the LIB schema to exist (so depends on install_custom_schema).
+resource "null_resource" "setup_ai_integration" {
+  depends_on = [null_resource.install_apex, null_resource.install_custom_schema]
+
+  count = var.enable_ai_integration ? 1 : 0
+
+  connection {
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    private_key = file(var.ssh_private_key_path)
+    port        = var.ssh_port
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+    bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo -u oracle bash -lc 'sqlplus -S / as sysdba @/opt/install/scripts/sql/ai/00_setup_ai_integration.sql'",
+    ]
+  }
+}
+
 # Finalize database installation
 resource "null_resource" "finalize_db" {
-  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema, null_resource.install_portfolio_api]
+  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema, null_resource.install_portfolio_api, null_resource.setup_ai_integration]
 
   connection {
     type        = "ssh"

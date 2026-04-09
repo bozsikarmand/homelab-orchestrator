@@ -316,6 +316,17 @@ variables:
     generateLength: 20
     showWhen: { field: "install_custom_app", value: true }
 
+  # --- AI Integration (Gemini via OpenBao Agent) ---
+  - name: enable_ai_integration
+    type: boolean
+    required: false
+    label: "Enable AI Integration (Gemini)"
+    description: "Set up the Oracle DB to call Google Gemini for embeddings and chat. Creates the OPENBAO_SECRETS directory, grants the GENERATIVELANGUAGE.GOOGLEAPIS.COM network ACL to LIB, registers an OpenBao Agent template that materializes the API key into a local file, and grants LIB read access to the rendered file. After deploy you must set the actual key in OpenBao manually (the orchestrator does not store API keys)."
+    default: false
+    showWhen:
+      field: install_custom_app
+      value: true
+
   # --- Domain ---
   - name: domain
     type: string
@@ -359,6 +370,7 @@ terraform:
     lib_password: lib_password
     lib_log_password: lib_log_password
     portfolio_schema_password: portfolio_schema_password
+    enable_ai_integration: enable_ai_integration
     domain: domain
   outputs:
     - name: db_vm_ip
@@ -373,6 +385,21 @@ terraform:
       label: "APEX Admin URL"
     - name: db_connection_string
       label: "Database Connection String"
+
+# OpenBao Agent template registration (only effective when
+# enable_ai_integration is true and the agent is installed). The deploy
+# engine writes one .tpl file per entry into /etc/openbao-agent/templates/
+# and appends a matching template stanza to agent.hcl. The agent then
+# materializes /var/lib/openbao-agent/rendered/<name> from the named field
+# in secret/data/services/apex/<service-id>. The orchestrator does NOT
+# write the gemini_api_key into OpenBao automatically — set it manually
+# after deploy via the orchestrator UI or `bao kv patch`.
+openbaoAgentTemplates:
+  - vmRole: db
+    name: gemini-api-key
+    field: gemini_api_key
+    destination: /var/lib/openbao-agent/rendered/gemini-api-key
+    perms: "0640"
 
 postDeploy:
   - type: ssh

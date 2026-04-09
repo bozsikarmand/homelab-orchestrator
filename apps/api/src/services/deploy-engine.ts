@@ -283,7 +283,7 @@ export class DeployEngine {
 
       // 12. Install OpenBao Agent on VMs
       try {
-        await installOpenBaoAgent(service, outputs, ephemeralKeys, provider, logger);
+        await installOpenBaoAgent(service, outputs, ephemeralKeys, provider, logger, definition);
       } catch (err: any) {
         await logger.warn(`OpenBao Agent installation failed (non-critical): ${err.message}`);
       }

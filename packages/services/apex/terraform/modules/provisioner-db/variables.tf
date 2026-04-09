@@ -129,6 +129,12 @@ variable "extra_invited_clients" {
   default     = ""
 }
 
+variable "enable_ai_integration" {
+  description = "Set up the database side of the Gemini AI integration: network ACL grant on generativelanguage.googleapis.com, OPENBAO_SECRETS DIRECTORY object, and grants to LIB. The Gemini API key itself must be set in OpenBao manually after deploy — the orchestrator never stores third-party API keys for you."
+  type        = bool
+  default     = false
+}
+
 # SSH Bastion/Jump host configuration
 variable "bastion_host" {
   description = "SSH bastion/jump host for accessing VMs on private networks"
