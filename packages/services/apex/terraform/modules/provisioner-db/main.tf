@@ -150,7 +150,16 @@ resource "null_resource" "create_workspace" {
   }
 }
 
-# Install custom schemas (LIB, LIB_LOG, CENTRAL workspace)
+# Install custom schemas (LIB, LIB_LOG, CENTRAL workspace).
+#
+# Two provisioners on the same null_resource: the first writes the
+# generated passwords to a sensitive env file (output suppressed by
+# Terraform — that's fine, we don't need to see passwords), the second
+# runs the actual install script which sources the env file (no
+# sensitive interpolation in the command line, so Terraform DOES show
+# its stdout/stderr in the job log). Without this split, every line
+# of install-custom-schema.sh's output was suppressed and bugs like
+# the unquoted-CREATE-USER ORA-00922 went undetected for months.
 resource "null_resource" "install_custom_schema" {
   depends_on = [null_resource.install_apex, null_resource.create_workspace]
 
@@ -170,9 +179,31 @@ resource "null_resource" "install_custom_schema" {
     bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
   }
 
+  # Step 1: write the sensitive env file. Terraform suppresses this
+  # provisioner's output (sensitive interpolation), and we don't care
+  # because there's nothing to see beyond the file write.
   provisioner "remote-exec" {
     inline = [
-      "sudo WORKSPACE_PASSWORD='${var.workspace_password}' LIB_PASSWORD='${var.lib_password}' LIB_LOG_PASSWORD='${var.lib_log_password}' DEV_PASSWORD='${var.dev_password}' /opt/install/scripts/install-custom-schema.sh --workspace-schema '${var.workspace_name}' --dev-username '${var.dev_username}' --dev-email '${var.dev_email}'",
+      <<-EOT
+        sudo install -m 600 -o root -g root /dev/null /tmp/custom-schema.env
+        sudo tee /tmp/custom-schema.env > /dev/null <<'CREDS'
+        WORKSPACE_PASSWORD=${var.workspace_password}
+        LIB_PASSWORD=${var.lib_password}
+        LIB_LOG_PASSWORD=${var.lib_log_password}
+        DEV_PASSWORD=${var.dev_password}
+        CREDS
+      EOT
+    ]
+  }
+
+  # Step 2: run the install script. NO sensitive interpolation in this
+  # command — Terraform shows the script's full stdout/stderr in the
+  # deploy job log so failures (ORA-####, missing files, etc.) are
+  # actually visible. The script sources /tmp/custom-schema.env and
+  # removes it on completion (success or failure).
+  provisioner "remote-exec" {
+    inline = [
+      "sudo bash -c 'set -a; source /tmp/custom-schema.env; set +a; /opt/install/scripts/install-custom-schema.sh --workspace-schema ${var.workspace_name} --dev-username ${var.dev_username} --dev-email ${var.dev_email}; rc=$?; rm -f /tmp/custom-schema.env; exit $rc'",
     ]
   }
 }
