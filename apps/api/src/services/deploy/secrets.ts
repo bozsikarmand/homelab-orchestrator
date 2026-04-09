@@ -179,7 +179,14 @@ export async function installOpenBaoAgent(
         'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/role-id /etc/openbao-agent/secret-id',
       ], { timeout: 15000 });
 
-      // Write agent.hcl config
+      // Write agent.hcl config.
+      //
+      // The token sink lives under /var/lib/openbao-agent (NOT /etc) because
+      // the systemd unit below sets ProtectSystem=full, which makes /etc
+      // read-only for the service. The agent's atomic-write of the token
+      // does an open(O_CREAT) on a temp file in the sink's directory, so a
+      // sink under /etc fails with EROFS and the service crash-loops.
+      // role-id and secret-id stay in /etc because they're read-only inputs.
       const agentHcl = `pid_file = "/var/run/openbao-agent.pid"
 vault {
   address = "${openbaoAddr}"
@@ -195,7 +202,7 @@ auto_auth {
   }
   sink "file" {
     config = {
-      path = "/etc/openbao-agent/token"
+      path = "/var/lib/openbao-agent/token"
       mode = 0600
     }
   }
