@@ -254,6 +254,10 @@ locals {
       # Allow localhost connections for loadjava and local sqlplus
       "firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=127.0.0.1 port port=1521 protocol=tcp accept'",
       "firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=${var.vm_ip} port port=1521 protocol=tcp accept'",
+      # 1521 from gateway: SSH-tunneled connections from the bastion arrive
+      # with the gateway IP as their source (Proxmox routes between subnets
+      # via vmbr1). Required for dev tools like SQL Developer / DBeaver.
+      "firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=${var.gateway_ip} port port=1521 protocol=tcp accept'",
       "firewall-cmd --reload",
 
       # SELinux enforcing

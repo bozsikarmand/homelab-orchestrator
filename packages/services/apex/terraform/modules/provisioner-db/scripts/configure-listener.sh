@@ -33,12 +33,18 @@ validate_ip() {
 # Default values — bind to localhost for security, override with --bind-address
 BIND_ADDRESS="127.0.0.1"
 ALLOWED_CLIENT=""
+# Comma-separated list of additional client IPs (e.g. "192.168.100.1,10.0.0.5")
+# that should also be allowed past VALID_NODE_CHECKING. Used for the gateway
+# IP so SSH-tunneled connections from the bastion can reach the listener,
+# and for ad-hoc admin source IPs.
+EXTRA_CLIENTS=""
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         --bind-address) BIND_ADDRESS="$2"; shift 2 ;;
         --allowed-client) ALLOWED_CLIENT="$2"; shift 2 ;;
+        --extra-clients) EXTRA_CLIENTS="$2"; shift 2 ;;
         *) log_error "Unknown option: $1"; exit 1 ;;
     esac
 done
@@ -48,10 +54,17 @@ validate_ip "$BIND_ADDRESS"
 if [[ -n "$ALLOWED_CLIENT" ]]; then
     validate_ip "$ALLOWED_CLIENT"
 fi
+if [[ -n "$EXTRA_CLIENTS" ]]; then
+    IFS=',' read -ra EXTRA_LIST <<< "$EXTRA_CLIENTS"
+    for ip in "${EXTRA_LIST[@]}"; do
+        validate_ip "$(echo "$ip" | xargs)"
+    done
+fi
 
 log_info "Configuring Oracle Listener for remote connections"
 log_info "  Bind Address: $BIND_ADDRESS"
 log_info "  Allowed Client: ${ALLOWED_CLIENT:-any}"
+log_info "  Extra Clients: ${EXTRA_CLIENTS:-none}"
 
 # Source Oracle environment
 if [[ -f /etc/profile.d/oracle.sh ]]; then
@@ -99,15 +112,25 @@ LOG_FILE_LISTENER = listener.log
 
 EOF
 
-# Add valid node checking if allowed client is specified
+# Build the comma-separated invited-node list once for both listener.ora
+# and sqlnet.ora — same set of allowed sources, no chance of drift.
+INVITED_NODES=""
 if [[ -n "$ALLOWED_CLIENT" ]]; then
-    # Get DB VM's own IP for local connections (loadjava, sqlplus)
     DB_VM_IP=$(hostname -I | awk '{print $1}')
-    log_info "Restricting connections to client: $ALLOWED_CLIENT (also allowing local: $DB_VM_IP)"
+    INVITED_NODES="$ALLOWED_CLIENT, $DB_VM_IP, localhost, 127.0.0.1"
+    if [[ -n "$EXTRA_CLIENTS" ]]; then
+        # Append each extra client, trimming whitespace
+        IFS=',' read -ra EXTRA_LIST <<< "$EXTRA_CLIENTS"
+        for ip in "${EXTRA_LIST[@]}"; do
+            trimmed=$(echo "$ip" | xargs)
+            INVITED_NODES="$INVITED_NODES, $trimmed"
+        done
+    fi
+    log_info "Restricting connections to invited nodes: $INVITED_NODES"
     cat >> "$ORACLE_HOME/network/admin/listener.ora" << EOF
 # Security: Restrict connections to specific clients
 VALID_NODE_CHECKING_REGISTRATION_LISTENER = ON
-REGISTRATION_INVITED_NODES_LISTENER = ($ALLOWED_CLIENT, $DB_VM_IP, localhost, 127.0.0.1)
+REGISTRATION_INVITED_NODES_LISTENER = ($INVITED_NODES)
 EOF
 fi
 
@@ -137,12 +160,13 @@ SQLNET.EXPIRE_TIME = 10
 
 EOF
 
-# Add valid node checking to sqlnet.ora if specified
-if [[ -n "$ALLOWED_CLIENT" ]]; then
+# Add valid node checking to sqlnet.ora — uses the same INVITED_NODES list
+# we built for listener.ora so the two stay in sync.
+if [[ -n "$INVITED_NODES" ]]; then
     cat >> "$ORACLE_HOME/network/admin/sqlnet.ora" << EOF
 # Restrict incoming connections
 TCP.VALIDNODE_CHECKING = YES
-TCP.INVITED_NODES = ($ALLOWED_CLIENT, $DB_VM_IP, localhost, 127.0.0.1)
+TCP.INVITED_NODES = ($INVITED_NODES)
 TCP.EXCLUDED_NODES = ()
 EOF
 fi
