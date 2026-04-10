@@ -196,6 +196,14 @@ export function setupJobProcessor() {
     {
       connection: redis,
       concurrency: 5,
+      // Deploy and backup jobs can run 30+ minutes. BullMQ's default
+      // lockDuration is 30s — any job that doesn't heartbeat within that
+      // window is considered "stalled" and re-queued. Set a generous lock
+      // duration so long-running SSH/tar/terraform operations don't get
+      // incorrectly stalled. The stalledInterval controls how often the
+      // worker checks for stalled jobs in other workers.
+      lockDuration: 30 * 60 * 1000,   // 30 minutes
+      stalledInterval: 60 * 1000,      // check every 60s
     },
   );
 
@@ -206,6 +214,33 @@ export function setupJobProcessor() {
   worker.on('failed', (job, err) => {
     console.error(`Job ${job?.name} failed: ${job?.id}`, err);
   });
+
+  // Startup cleanup: if the worker was killed (orchestrator redeploy,
+  // crash, OOM), any jobs that were RUNNING at the time are now orphaned
+  // — no worker will ever finish or fail them. Mark them as FAILED on
+  // startup so the UI doesn't show a permanently-stuck "Running 10%" job.
+  try {
+    const staleJobs = await prisma.job.updateMany({
+      where: { status: 'RUNNING' },
+      data: {
+        status: 'FAILED',
+        completedAt: new Date(),
+        error: 'Worker was restarted while this job was running. The job did not complete.',
+      },
+    });
+    if (staleJobs.count > 0) {
+      console.log(`Startup cleanup: marked ${staleJobs.count} stale RUNNING job(s) as FAILED`);
+    }
+    const staleBackups = await prisma.backup.updateMany({
+      where: { status: 'RUNNING' },
+      data: { status: 'FAILED', error: 'Worker restarted during backup' },
+    });
+    if (staleBackups.count > 0) {
+      console.log(`Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`);
+    }
+  } catch (err) {
+    console.error('Startup cleanup failed:', err);
+  }
 
   console.log('Job processor started');
 
