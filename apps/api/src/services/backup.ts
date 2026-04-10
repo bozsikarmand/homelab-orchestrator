@@ -384,7 +384,18 @@ export class BackupService {
               ? `; ${rconPrefix} save-on 2>/dev/null || true`
               : '';
 
-            const fullCmd = `${preBackupCmd}sudo tar czf - -C ${dataPath} . 2>/dev/null${postBackupCmd}`;
+            // Exclude regeneratable data from game server backups:
+            //   bluemap/       — 3.7G+ of rendered tiles, rebuilt by BlueMap on start
+            //   cache/         — Paper's download cache
+            //   libraries/     — plugin dependency JARs, re-downloaded on start
+            //   versions/      — Paper server JAR versions, re-downloaded
+            //   logs/          — diagnostic logs, not worth backing up
+            //   crash-reports/ — ditto
+            // Only world data, plugins (configs), and player data remain.
+            const excludes = isGameServer
+              ? '--exclude=./bluemap --exclude=./cache --exclude=./libraries --exclude=./versions --exclude=./logs --exclude=./crash-reports '
+              : '';
+            const fullCmd = `${preBackupCmd}sudo tar czf - ${excludes}-C ${dataPath} . 2>/dev/null${postBackupCmd}`;
 
             client.exec(fullCmd, (err: Error | undefined, stream: any) => {
               if (err) { client.end(); reject(err); return; }
