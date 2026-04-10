@@ -143,14 +143,14 @@ download_jars() {
 
         if [[ -f "$jar_path" ]]; then
             log_info "Already exists: $jar_name"
-            ((jar_count++))
+            jar_count=$((jar_count + 1))
             continue
         fi
 
         log_info "Downloading: $jar_name"
         if curl -fL --connect-timeout 30 --max-time 120 -o "$jar_path" "$jar_url" 2>/dev/null; then
             log_success "Downloaded: $jar_name"
-            ((jar_count++))
+            jar_count=$((jar_count + 1))
         else
             log_warn "Failed to download: $jar_name"
         fi
@@ -313,7 +313,7 @@ EOSQL
                 return 1
             fi
 
-            ((migration_count++))
+            migration_count=$((migration_count + 1))
         fi
     done
 
@@ -363,7 +363,7 @@ EOSQL
             chown oracle:oinstall "$SECURE_TEMP_DIR/pkg_wrapper.sql"
 
             su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/pkg_wrapper.sql" 2>&1 | tail -10 || true
-            ((pkg_count++))
+            pkg_count=$((pkg_count + 1))
         fi
     done
 
@@ -534,27 +534,27 @@ main() {
     # Step 1: Download JAR dependencies
     log_info "[$step/$total_steps] Downloading JAR dependencies..."
     download_jars
-    ((step++))
+    step=$((step + 1))
 
     # Step 2: Run migrations (creates schemas, tables, grants)
     log_info "[$step/$total_steps] Running migrations..."
     run_migrations
-    ((step++))
+    step=$((step + 1))
 
     # Step 3: Load JAR files
     log_info "[$step/$total_steps] Loading JAR files..."
     load_jars
-    ((step++))
+    step=$((step + 1))
 
     # Step 4: Load Java sources
     log_info "[$step/$total_steps] Loading Java sources..."
     load_java_sources
-    ((step++))
+    step=$((step + 1))
 
     # Step 5: Install PL/SQL packages
     log_info "[$step/$total_steps] Installing PL/SQL packages..."
     install_packages
-    ((step++))
+    step=$((step + 1))
 
     # Step 6: Compile objects
     log_info "[$step/$total_steps] Compiling objects..."
