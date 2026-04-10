@@ -138,10 +138,10 @@ terraform:
 
 healthCheck:
   type: http
-  # /health/ready requires KC_HEALTH_ENABLED=true in the Keycloak config.
-  # Until that's set, /realms/master returns 200 when the server is up.
-  path: "/realms/master"
-  port: 8080
+  # Keycloak Quarkus serves health endpoints on the management interface
+  # (port 9000 by default), NOT on the main HTTP port (8080).
+  path: "/health/ready"
+  port: 9000
   interval: 30
   timeout: 10
 
