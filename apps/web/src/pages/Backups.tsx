@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
+import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 import {
   Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
@@ -41,8 +42,6 @@ function formatDate(d: string | null): string {
 
 type ScheduleParts = { freq: 'daily' | 'weekly'; hour: number; minute: number; weekday: number };
 
-// Parse a small subset of cron expressions back into picker values.
-// Handles "M H * * *" (daily) and "M H * * D" (weekly), defaults to daily 02:00.
 function parseCron(expr: string): ScheduleParts {
   const parts = expr.trim().split(/\s+/);
   if (parts.length !== 5) return { freq: 'daily', hour: 2, minute: 0, weekday: 0 };
@@ -58,13 +57,7 @@ function buildCron(p: ScheduleParts): string {
   return `${p.minute} ${p.hour} * * *`;
 }
 
-function ScheduleEditor({
-  cron,
-  onChange,
-}: {
-  cron: string;
-  onChange: (next: string) => void;
-}) {
+function ScheduleEditor({ cron, onChange }: { cron: string; onChange: (next: string) => void }) {
   const { t } = useTranslation();
   const parsed = parseCron(cron);
   const update = (patch: Partial<ScheduleParts>) => onChange(buildCron({ ...parsed, ...patch }));
@@ -80,32 +73,20 @@ function ScheduleEditor({
   const timeValue = `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`;
   return (
     <div className="flex items-center gap-2">
-      <select
-        value={parsed.freq}
-        onChange={(e) => update({ freq: e.target.value as ScheduleParts['freq'] })}
-        className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-      >
+      <select value={parsed.freq} onChange={(e) => update({ freq: e.target.value as ScheduleParts['freq'] })}
+        className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white">
         <option value="daily">{t('backups.freq.daily', { defaultValue: 'Daily' })}</option>
         <option value="weekly">{t('backups.freq.weekly', { defaultValue: 'Weekly' })}</option>
       </select>
       {parsed.freq === 'weekly' && (
-        <select
-          value={parsed.weekday}
-          onChange={(e) => update({ weekday: Number(e.target.value) })}
-          className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-        >
+        <select value={parsed.weekday} onChange={(e) => update({ weekday: Number(e.target.value) })}
+          className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white">
           {days.map((d, i) => <option key={i} value={i}>{d}</option>)}
         </select>
       )}
-      <input
-        type="time"
-        value={timeValue}
-        onChange={(e) => {
-          const [h, m] = e.target.value.split(':').map(Number);
-          update({ hour: h || 0, minute: m || 0 });
-        }}
-        className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-      />
+      <input type="time" value={timeValue}
+        onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); update({ hour: h || 0, minute: m || 0 }); }}
+        className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white" />
     </div>
   );
 }
@@ -115,6 +96,13 @@ export default function Backups() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [showSchedules, setShowSchedules] = useState(false);
+
+  // Selection state for bulk operations
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  // Modal state
+  const [deleteModal, setDeleteModal] = useState<{ ids: string[] } | null>(null);
+  const [restoreModal, setRestoreModal] = useState<{ id: string } | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['backups'],
@@ -129,17 +117,15 @@ export default function Backups() {
 
   const triggerMutation = useMutation({
     mutationFn: (type: string) => api.post('/backups', { type }),
-    onSuccess: () => {
-      toast.success(t('backups.started'));
-      queryClient.invalidateQueries({ queryKey: ['backups'] });
-    },
+    onSuccess: () => { toast.success(t('backups.started')); queryClient.invalidateQueries({ queryKey: ['backups'] }); },
     onError: (err) => toast.error(err.message),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.delete(`/backups/${id}`),
+    mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.delete(`/backups/${id}`))),
     onSuccess: () => {
       toast.success(t('backups.deleted'));
+      setSelectedIds(new Set());
       queryClient.invalidateQueries({ queryKey: ['backups'] });
     },
     onError: (err) => toast.error(err.message),
@@ -156,27 +142,35 @@ export default function Backups() {
   });
 
   const toggleSchedule = useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
-      api.put(`/backups/schedules/${id}`, { enabled }),
-    onSuccess: () => {
-      toast.success(t('backups.scheduleUpdated'));
-      queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
-    },
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.put(`/backups/schedules/${id}`, { enabled }),
+    onSuccess: () => { toast.success(t('backups.scheduleUpdated')); queryClient.invalidateQueries({ queryKey: ['backup-schedules'] }); },
     onError: (err) => toast.error(err.message),
   });
 
   const updateSchedule = useMutation({
-    mutationFn: ({ id, ...data }: { id: string; cronExpression?: string; retentionDays?: number }) =>
-      api.put(`/backups/schedules/${id}`, data),
-    onSuccess: () => {
-      toast.success(t('backups.scheduleUpdated'));
-      queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
-    },
+    mutationFn: ({ id, ...data }: { id: string; cronExpression?: string; retentionDays?: number }) => api.put(`/backups/schedules/${id}`, data),
+    onSuccess: () => { toast.success(t('backups.scheduleUpdated')); queryClient.invalidateQueries({ queryKey: ['backup-schedules'] }); },
     onError: (err) => toast.error(err.message),
   });
 
   const backups = data?.backups ?? [];
   const schedules = schedulesData?.schedules ?? [];
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (selectedIds.size === backups.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(backups.map((b: any) => b.id)));
+    }
+  };
 
   return (
     <div>
@@ -186,13 +180,18 @@ export default function Backups() {
           {t('backups.title')}
         </h1>
         <div className="flex gap-2">
-          {Object.entries(TYPE_ICONS).map(([type, Icon]) => (
+          {selectedIds.size > 0 && (
             <button
-              key={type}
-              onClick={() => triggerMutation.mutate(type)}
-              disabled={triggerMutation.isPending}
-              className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              onClick={() => setDeleteModal({ ids: Array.from(selectedIds) })}
+              className="flex items-center gap-1.5 rounded-lg border border-red-300 dark:border-red-600 bg-red-50 dark:bg-red-900/30 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50"
             >
+              <Trash2 className="w-3.5 h-3.5" />
+              {t('backups.deleteSelected', { defaultValue: 'Delete selected ({{count}})', count: selectedIds.size })}
+            </button>
+          )}
+          {Object.entries(TYPE_ICONS).map(([type, Icon]) => (
+            <button key={type} onClick={() => triggerMutation.mutate(type)} disabled={triggerMutation.isPending}
+              className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">
               <Icon className="w-3.5 h-3.5" />
               {t(`backupTypes.${type}`, { defaultValue: type })}
             </button>
@@ -202,10 +201,7 @@ export default function Backups() {
 
       {/* Schedules section */}
       <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
-        <button
-          onClick={() => setShowSchedules(!showSchedules)}
-          className="w-full flex items-center justify-between px-6 py-4 text-left"
-        >
+        <button onClick={() => setShowSchedules(!showSchedules)} className="w-full flex items-center justify-between px-6 py-4 text-left">
           <span className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
             <Clock className="w-4 h-4" />
             {t('backups.schedules')} ({t('backups.schedulesActive', { count: schedules.filter((s: any) => s.enabled).length })})
@@ -218,36 +214,18 @@ export default function Backups() {
               <div key={s.id} className="flex items-center justify-between py-2 border-t border-gray-100 dark:border-gray-800">
                 <div>
                   <span className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</span>
-                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                    {t(`backupTypes.${s.type}`, { defaultValue: s.type })}
-                  </span>
+                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{t(`backupTypes.${s.type}`, { defaultValue: s.type })}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <ScheduleEditor
-                    cron={s.cronExpression}
-                    onChange={(next) => updateSchedule.mutate({ id: s.id, cronExpression: next })}
-                  />
-                  <input
-                    type="number"
-                    value={s.retentionDays}
+                  <ScheduleEditor cron={s.cronExpression} onChange={(next) => updateSchedule.mutate({ id: s.id, cronExpression: next })} />
+                  <input type="number" value={s.retentionDays}
                     onChange={(e) => updateSchedule.mutate({ id: s.id, retentionDays: Number(e.target.value) })}
                     className="w-14 text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                    title={t('backups.retentionLabel')}
-                    min={1}
-                    max={365}
-                  />
+                    title={t('backups.retentionLabel')} min={1} max={365} />
                   <span className="text-xs text-gray-500">{t('backups.retentionDays')}</span>
-                  <button
-                    onClick={() => toggleSchedule.mutate({ id: s.id, enabled: !s.enabled })}
-                    className={clsx(
-                      'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                      s.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600',
-                    )}
-                  >
-                    <span className={clsx(
-                      'inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform',
-                      s.enabled ? 'translate-x-4.5' : 'translate-x-0.5',
-                    )} />
+                  <button onClick={() => toggleSchedule.mutate({ id: s.id, enabled: !s.enabled })}
+                    className={clsx('relative inline-flex h-5 w-9 items-center rounded-full transition-colors', s.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600')}>
+                    <span className={clsx('inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform', s.enabled ? 'translate-x-4.5' : 'translate-x-0.5')} />
                   </button>
                 </div>
               </div>
@@ -261,6 +239,11 @@ export default function Backups() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 dark:border-gray-800">
+              <th className="px-4 py-3 text-left">
+                <input type="checkbox" checked={backups.length > 0 && selectedIds.size === backups.length}
+                  onChange={toggleAll}
+                  className="rounded border-gray-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" />
+              </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.type')}</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.status')}</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.size')}</th>
@@ -271,16 +254,23 @@ export default function Backups() {
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">
                 <Loader2 className="w-5 h-5 animate-spin mx-auto" />
               </td></tr>
             ) : backups.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500">{t('backups.noBackups')}</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">{t('backups.noBackups')}</td></tr>
             ) : backups.map((b: any) => {
               const Icon = TYPE_ICONS[b.type] ?? Archive;
               const typeLabel = t(`backupTypes.${b.type}`, { defaultValue: b.type });
               return (
-                <tr key={b.id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
+                <tr key={b.id} className={clsx(
+                  'border-b border-gray-100 dark:border-gray-800 last:border-0',
+                  selectedIds.has(b.id) && 'bg-brand-50 dark:bg-brand-900/10',
+                )}>
+                  <td className="px-4 py-3">
+                    <input type="checkbox" checked={selectedIds.has(b.id)} onChange={() => toggleSelect(b.id)}
+                      className="rounded border-gray-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" />
+                  </td>
                   <td className="px-4 py-3 flex items-center gap-2">
                     <Icon className="w-4 h-4 text-gray-400" />
                     <span className="text-gray-900 dark:text-white">{typeLabel}</span>
@@ -297,34 +287,19 @@ export default function Backups() {
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       {b.status === 'COMPLETED' && (b.checksum || b.metadata?.resticSnapshotId) && (
-                        <button
-                          onClick={() => verifyMutation.mutate(b.id)}
-                          className="p-1 text-gray-400 hover:text-blue-600"
-                          title={t('backups.verifyChecksum')}
-                        >
+                        <button onClick={() => verifyMutation.mutate(b.id)}
+                          className="p-1 text-gray-400 hover:text-blue-600" title={t('backups.verifyChecksum')}>
                           {b.verifiedAt ? <CheckCircle className="w-4 h-4 text-green-500" /> : <RefreshCw className="w-4 h-4" />}
                         </button>
                       )}
                       {b.status === 'COMPLETED' && (
-                        <button
-                          onClick={() => {
-                            if (confirm(t('backups.restoreConfirm'))) {
-                              api.post(`/backups/${b.id}/restore`).then(() => toast.success(t('backups.restoreStarted')));
-                            }
-                          }}
-                          className="p-1 text-gray-400 hover:text-yellow-600"
-                          title={t('backups.restore')}
-                        >
+                        <button onClick={() => setRestoreModal({ id: b.id })}
+                          className="p-1 text-gray-400 hover:text-yellow-600" title={t('backups.restore')}>
                           <Play className="w-4 h-4" />
                         </button>
                       )}
-                      <button
-                        onClick={() => {
-                          if (confirm(t('backups.deleteConfirm'))) deleteMutation.mutate(b.id);
-                        }}
-                        className="p-1 text-gray-400 hover:text-red-600"
-                        title={t('common.delete')}
-                      >
+                      <button onClick={() => setDeleteModal({ ids: [b.id] })}
+                        className="p-1 text-gray-400 hover:text-red-600" title={t('common.delete')}>
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -335,6 +310,46 @@ export default function Backups() {
           </tbody>
         </table>
       </div>
+
+      {/* Delete confirmation modal (single or bulk) */}
+      <ConfirmModal
+        open={!!deleteModal}
+        onClose={() => setDeleteModal(null)}
+        onConfirm={() => {}}
+        onConfirmWithPassword={() => {
+          if (deleteModal) {
+            deleteMutation.mutate(deleteModal.ids);
+            setDeleteModal(null);
+          }
+        }}
+        title={deleteModal && deleteModal.ids.length > 1
+          ? t('backups.bulkDeleteTitle', { defaultValue: 'Delete {{count}} backups', count: deleteModal.ids.length })
+          : t('backups.deleteTitle', { defaultValue: 'Delete backup' })}
+        message={deleteModal && deleteModal.ids.length > 1
+          ? t('backups.bulkDeleteMessage', { defaultValue: 'This will permanently delete {{count}} selected backups. This action cannot be undone.', count: deleteModal.ids.length })
+          : t('backups.deleteMessage', { defaultValue: 'This will permanently delete this backup. This action cannot be undone.' })}
+        confirmLabel={t('common.delete', { defaultValue: 'Delete' })}
+        requirePassword
+        loading={deleteMutation.isPending}
+      />
+
+      {/* Restore confirmation modal */}
+      <ConfirmModal
+        open={!!restoreModal}
+        onClose={() => setRestoreModal(null)}
+        onConfirm={() => {}}
+        onConfirmWithPassword={() => {
+          if (restoreModal) {
+            api.post(`/backups/${restoreModal.id}/restore`).then(() => toast.success(t('backups.restoreStarted')));
+            setRestoreModal(null);
+          }
+        }}
+        title={t('backups.restoreTitle', { defaultValue: 'Restore backup' })}
+        message={t('backups.restoreMessage', { defaultValue: 'This will restore the backup. Existing data may be overwritten. Are you sure?' })}
+        confirmLabel={t('backups.restore', { defaultValue: 'Restore' })}
+        variant="warning"
+        requirePassword
+      />
     </div>
   );
 }

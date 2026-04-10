@@ -6,7 +6,8 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, AlertTriangle, MapPin, UserCheck, Plus } from 'lucide-react';
+import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, MapPin, UserCheck, Plus } from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { useState, useRef, lazy, Suspense, useEffect } from 'react';
 
 const Terminal = lazy(() => import('../components/Terminal').then(m => ({ default: m.Terminal })));
@@ -1180,42 +1181,21 @@ export default function ServiceDetail() {
         </div>
       )}
 
-      {/* Destroy confirmation modal — same look as the Services list page */}
-      {confirmDestroyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setConfirmDestroyOpen(false)}>
-          <div
-            className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-                <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                {t('common.destroy')}
-              </h3>
-            </div>
-            <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
-              {t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setConfirmDestroyOpen(false)}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={() => { setConfirmDestroyOpen(false); deleteMutation.mutate(); }}
-                disabled={deleteMutation.isPending}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-              >
-                {deleteMutation.isPending ? t('common.loading') : t('common.destroy')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Destroy confirmation modal with password verification */}
+      <ConfirmModal
+        open={confirmDestroyOpen}
+        onClose={() => setConfirmDestroyOpen(false)}
+        onConfirm={() => {}}
+        onConfirmWithPassword={() => {
+          setConfirmDestroyOpen(false);
+          deleteMutation.mutate();
+        }}
+        title={t('common.destroy')}
+        message={t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
+        confirmLabel={t('common.destroy')}
+        requirePassword
+        loading={deleteMutation.isPending}
+      />
     </div>
   );
 }
