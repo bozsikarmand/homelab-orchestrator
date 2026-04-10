@@ -230,14 +230,23 @@ export class DeployEngine {
         }
       }
 
-      // 10. Store credentials (collected + generated passwords)
+      // 10. Store credentials (collected + generated passwords + user-provided secrets)
       const generatedPasswords: Record<string, string> = {};
       const varMapping = definition.terraform?.variableMapping ?? {};
       for (const variable of definition.variables ?? []) {
         if (variable.generate) {
-          // Check both the original name and the mapped TF variable name
+          // Auto-generated: check both the original name and the mapped TF variable name
           const tfName = varMapping[variable.name] ?? variable.name;
           const value = tfvars[tfName] ?? tfvars[variable.name];
+          if (value) {
+            generatedPasswords[variable.name] = String(value);
+          }
+        } else if (variable.type === 'password' && !variable.generate) {
+          // User-provided secrets (e.g. gemini_api_key): not auto-generated,
+          // not passed to terraform, but still need to end up in OpenBao so
+          // the agent can render them into local files on VMs. The user typed
+          // them into the deploy form, so they live in effectiveConfig.
+          const value = serviceConfig[variable.name];
           if (value) {
             generatedPasswords[variable.name] = String(value);
           }
