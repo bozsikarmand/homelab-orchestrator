@@ -329,7 +329,6 @@ export default function Backups() {
           ? t('backups.bulkDeleteMessage', { defaultValue: 'This will permanently delete {{count}} selected backups. This action cannot be undone.', count: deleteModal.ids.length })
           : t('backups.deleteMessage', { defaultValue: 'This will permanently delete this backup. This action cannot be undone.' })}
         confirmLabel={t('common.delete', { defaultValue: 'Delete' })}
-        confirmationText="DELETE"
         requirePassword
         loading={deleteMutation.isPending}
       />

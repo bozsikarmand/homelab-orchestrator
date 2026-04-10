@@ -1193,7 +1193,6 @@ export default function ServiceDetail() {
         title={t('common.destroy')}
         message={t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
         confirmLabel={t('common.destroy')}
-        confirmationText={service.name}
         requirePassword
         loading={deleteMutation.isPending}
       />

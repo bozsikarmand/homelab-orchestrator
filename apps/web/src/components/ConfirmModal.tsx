@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { ShieldAlert, AlertTriangle } from 'lucide-react';
 import { api } from '../lib/api';
 
 interface ConfirmModalProps {
@@ -10,15 +10,10 @@ interface ConfirmModalProps {
   title: string;
   message: string;
   confirmLabel?: string;
-  /** When true, verifies the user's identity before proceeding.
-   *  - Local users (bootstrap): password verification via server-side argon2
-   *  - SSO users (Keycloak, no local password): falls back to typing the
-   *    confirmationText value (like GitHub's "type the repo name" pattern) */
+  /** When true, requires password verification before proceeding.
+   *  Local users verify against their argon2 hash.
+   *  SSO users verify against Keycloak's token endpoint (ROPC). */
   requirePassword?: boolean;
-  /** The text the SSO user must type to confirm when they don't have a local
-   *  password. Also used as the placeholder hint. E.g. the service name. */
-  confirmationText?: string;
-  /** Called when verification succeeds and the user clicks confirm. */
   onConfirmWithPassword?: (password: string) => void;
   variant?: 'danger' | 'warning';
   loading?: boolean;
@@ -32,17 +27,14 @@ export function ConfirmModal({
   message,
   confirmLabel,
   requirePassword = false,
-  confirmationText,
   onConfirmWithPassword,
   variant = 'danger',
   loading = false,
 }: ConfirmModalProps) {
   const { t } = useTranslation();
-  const [input, setInput] = useState('');
+  const [password, setPassword] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState('');
-  // null = not checked yet, 'password' = has local password, 'name' = SSO fallback
-  const [mode, setMode] = useState<'password' | 'name' | null>(null);
 
   if (!open) return null;
 
@@ -53,18 +45,7 @@ export function ConfirmModal({
     ? 'bg-red-600 hover:bg-red-700'
     : 'bg-yellow-600 hover:bg-yellow-700';
 
-  const canConfirm = !requirePassword || input.length > 0;
-
-  const proceed = () => {
-    if (onConfirmWithPassword) {
-      onConfirmWithPassword(input);
-    } else {
-      onConfirm();
-    }
-    setInput('');
-    setError('');
-    setMode(null);
-  };
+  const canConfirm = !requirePassword || password.length > 0;
 
   const handleConfirm = async () => {
     if (!requirePassword) {
@@ -72,31 +53,23 @@ export function ConfirmModal({
       return;
     }
 
-    // Name confirmation mode (SSO users): purely client-side check
-    if (mode === 'name') {
-      if (confirmationText && input === confirmationText) {
-        proceed();
-      } else {
-        setError(t('confirm.nameMismatch', { defaultValue: 'The text does not match.' }));
-      }
-      return;
-    }
-
-    // Password mode (local users) or first attempt (mode=null → try password)
     setVerifying(true);
     setError('');
     try {
-      await api.post('/auth/verify-password', { password: input });
-      proceed();
+      await api.post('/auth/verify-password', { password });
+      if (onConfirmWithPassword) {
+        onConfirmWithPassword(password);
+      } else {
+        onConfirm();
+      }
+      setPassword('');
+      setError('');
     } catch (err: any) {
       const msg = err?.message || '';
-      // No local password → switch to name confirmation mode
-      if (msg.includes('No local password') || msg.includes('SSO')) {
-        setMode('name');
-        setInput('');
-        setError('');
-      } else if (msg.includes('Incorrect')) {
+      if (msg.includes('Incorrect')) {
         setError(t('confirm.wrongPassword', { defaultValue: 'Incorrect password.' }));
+      } else if (msg.includes('identity provider') || msg.includes('Keycloak')) {
+        setError(t('confirm.idpError', { defaultValue: 'Could not verify with identity provider. Please try again.' }));
       } else {
         setError(msg || t('confirm.verifyFailed', { defaultValue: 'Password verification failed.' }));
       }
@@ -106,23 +79,10 @@ export function ConfirmModal({
   };
 
   const handleClose = () => {
-    setInput('');
+    setPassword('');
     setError('');
-    setMode(null);
     onClose();
   };
-
-  // Determine what to show
-  const isNameMode = mode === 'name';
-  const inputLabel = isNameMode
-    ? t('confirm.typeNameLabel', {
-        defaultValue: 'Type "{{name}}" to confirm',
-        name: confirmationText || 'CONFIRM',
-      })
-    : t('confirm.passwordLabel', { defaultValue: 'Enter your password to confirm' });
-  const inputPlaceholder = isNameMode
-    ? confirmationText || 'CONFIRM'
-    : t('auth.password', { defaultValue: 'Password' });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={handleClose}>
@@ -148,27 +108,22 @@ export function ConfirmModal({
         {requirePassword && (
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              {inputLabel}
+              {t('confirm.passwordLabel', { defaultValue: 'Enter your password to confirm' })}
             </label>
             <input
-              type={isNameMode ? 'text' : 'password'}
-              value={input}
-              onChange={(e) => { setInput(e.target.value); setError(''); }}
-              placeholder={inputPlaceholder}
+              type="password"
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); setError(''); }}
+              placeholder={t('auth.password', { defaultValue: 'Password' })}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               autoFocus
-              autoComplete={isNameMode ? 'off' : 'current-password'}
+              autoComplete="current-password"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && canConfirm && !loading && !verifying) handleConfirm();
               }}
             />
             {error && (
               <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
-            )}
-            {isNameMode && (
-              <p className="mt-1 text-xs text-gray-400">
-                {t('confirm.ssoHint', { defaultValue: 'Your account uses an identity provider. Type the name above instead of a password.' })}
-              </p>
             )}
           </div>
         )}
