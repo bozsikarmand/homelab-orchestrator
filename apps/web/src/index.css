@@ -19,3 +19,25 @@
 body {
   @apply bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100;
 }
+
+/* Checkbox + radio theme adaptation for dark mode.
+   Native inputs with Tailwind's forms plugin get a white bg and dark
+   border in light mode — in dark mode we flip to a gray-700 bg so
+   they don't pop out as bright white boxes. The brand accent color
+   is preserved in both themes via accent-color. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-brand-600);
+}
+
+.dark input[type="checkbox"],
+.dark input[type="radio"] {
+  background-color: rgb(55 65 81); /* gray-700 */
+  border-color: rgb(75 85 99); /* gray-600 */
+}
+
+.dark input[type="checkbox"]:checked,
+.dark input[type="radio"]:checked {
+  background-color: var(--color-brand-600);
+  border-color: var(--color-brand-600);
+}

@@ -242,7 +242,7 @@ export default function Backups() {
               <th className="px-4 py-3 text-left">
                 <input type="checkbox" checked={backups.length > 0 && selectedIds.size === backups.length}
                   onChange={toggleAll}
-                  className="rounded border-gray-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" />
+                  className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-brand-600 focus:ring-brand-500 focus:ring-offset-0 dark:focus:ring-offset-gray-900 dark:checked:bg-brand-600" />
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.type')}</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.status')}</th>
@@ -269,7 +269,7 @@ export default function Backups() {
                 )}>
                   <td className="px-4 py-3">
                     <input type="checkbox" checked={selectedIds.has(b.id)} onChange={() => toggleSelect(b.id)}
-                      className="rounded border-gray-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" />
+                      className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-brand-600 focus:ring-brand-500 focus:ring-offset-0 dark:focus:ring-offset-gray-900 dark:checked:bg-brand-600" />
                   </td>
                   <td className="px-4 py-3 flex items-center gap-2">
                     <Icon className="w-4 h-4 text-gray-400" />
