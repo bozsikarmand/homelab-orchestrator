@@ -41,14 +41,37 @@ async function restic(args: string[], opts?: { timeout?: number; env?: Record<st
 }
 
 /**
- * Ensure the restic repository is initialized.
+ * Ensure the restic repository is initialized and accessible.
+ *
+ * Tries `restic snapshots` first — if it works, the repo is fine. If it
+ * fails, distinguishes between "repo doesn't exist" (→ init) and "repo
+ * exists but password is wrong / corruption" (→ throw a clear error
+ * instead of naively retrying init which would fail with a confusing
+ * "config file already exists" and mask the real problem).
  */
 async function ensureRepo(): Promise<void> {
   try {
     await restic(['snapshots', '--json', '--latest', '1']);
-  } catch {
-    // Repository doesn't exist — init it
-    await restic(['init']);
+  } catch (err: any) {
+    const msg = (err.stderr || err.message || '').toString();
+
+    // If the repo literally doesn't exist yet, init it
+    if (msg.includes('Is there a repository at') || msg.includes('unable to open config')) {
+      await restic(['init']);
+      return;
+    }
+
+    // Password mismatch / corruption — don't mask it with a useless init attempt
+    if (msg.includes('ciphertext verification failed') || msg.includes('wrong password')) {
+      throw new Error(
+        'Restic repository exists but the password is wrong (RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY ' +
+        'does not match the password used when the repo was created). Either restore the original ' +
+        'password, or delete /data/backups/restic and let the next backup run re-initialize it.',
+      );
+    }
+
+    // Unknown error — surface it
+    throw new Error(`Restic repository check failed: ${msg.slice(0, 300)}`);
   }
 }
 
