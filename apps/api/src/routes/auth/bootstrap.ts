@@ -387,26 +387,71 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
 // Verify current password — used by the frontend's ConfirmModal before
 // destructive operations (destroy VM, delete backups, etc.). Returns 200
 // if the password matches, 401 if not. Does NOT issue a new token.
+//
+// Unified for both auth modes:
+//   - Bootstrap users: verify against local argon2 hash
+//   - SSO users (Keycloak): verify against Keycloak's token endpoint
+//     via Resource Owner Password Credentials (ROPC) grant. The client
+//     must have "Direct Access Grants" enabled in Keycloak for this.
 bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
   try {
     const { password } = z.object({ password: z.string().min(1) }).parse(req.body);
 
     const user = await prisma.user.findUnique({
       where: { id: req.user!.userId },
-      select: { password: true },
+      select: { password: true, email: true },
     });
 
-    if (!user?.password) {
-      // SSO user without local password — can't verify
-      return res.status(400).json({ error: 'No local password set. SSO accounts use the identity provider.' });
+    if (!user) {
+      return res.status(401).json({ error: 'User not found', code: 'USER_NOT_FOUND' });
     }
 
-    const isValid = await verifyPassword(user.password, password);
-    if (!isValid) {
-      return res.status(401).json({ error: 'Incorrect password', code: 'INVALID_PASSWORD' });
+    // Local password exists → verify against argon2 hash
+    if (user.password) {
+      const isValid = await verifyPassword(user.password, password);
+      if (!isValid) {
+        return res.status(401).json({ error: 'Incorrect password', code: 'INVALID_PASSWORD' });
+      }
+      return res.json({ valid: true });
     }
 
-    res.json({ valid: true });
+    // No local password (SSO user) → verify against Keycloak token endpoint
+    const { getAuthMode } = await import('../../middleware/auth.js');
+    const { mode, issuerUrl, clientId } = await getAuthMode();
+    if (mode !== 'keycloak' || !issuerUrl || !clientId) {
+      return res.status(400).json({ error: 'No local password and no identity provider configured.' });
+    }
+
+    // ROPC grant: POST to Keycloak's token endpoint with the user's credentials
+    const tokenUrl = `${issuerUrl}/protocol/openid-connect/token`;
+    try {
+      const tokenRes = await fetch(tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'password',
+          client_id: clientId,
+          username: user.email,
+          password: password,
+        }),
+      });
+
+      if (tokenRes.ok) {
+        return res.json({ valid: true });
+      }
+
+      // 401 = wrong password, anything else = config issue
+      if (tokenRes.status === 401 || tokenRes.status === 400) {
+        return res.status(401).json({ error: 'Incorrect password', code: 'INVALID_PASSWORD' });
+      }
+
+      const errorBody = await tokenRes.text().catch(() => '');
+      console.warn(`Keycloak ROPC verify failed (${tokenRes.status}):`, errorBody.slice(0, 200));
+      return res.status(502).json({ error: 'Identity provider verification failed. Check Keycloak configuration.' });
+    } catch (err: any) {
+      console.error('Keycloak ROPC verify error:', err.message);
+      return res.status(502).json({ error: 'Could not reach identity provider.' });
+    }
   } catch (error) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Password is required' });
