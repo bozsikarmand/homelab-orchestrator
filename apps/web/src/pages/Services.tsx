@@ -8,7 +8,8 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { Boxes, ExternalLink, Globe, Trash2, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
+import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 const ACTIVE_STATUSES = ['DEPLOYING', 'DESTROYING', 'CONNECTING', 'HARDENING'];
 
@@ -197,42 +198,23 @@ export default function Services() {
         </div>
       )}
 
-      {/* Destroy confirmation modal */}
-      {confirmId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setConfirmId(null)}>
-          <div
-            className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-                <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                {t('common.destroy')}
-              </h3>
-            </div>
-            <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
-              {t('services.destroyConfirm', 'This will permanently destroy the service and its VM. This action cannot be undone.')}
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setConfirmId(null)}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={() => destroyMutation.mutate(confirmId)}
-                disabled={destroyMutation.isPending}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-              >
-                {destroyMutation.isPending ? t('common.loading') : t('common.destroy')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Destroy confirmation modal with password verification */}
+      <ConfirmModal
+        open={!!confirmId}
+        onClose={() => setConfirmId(null)}
+        onConfirm={() => {}}
+        onConfirmWithPassword={() => {
+          if (confirmId) {
+            destroyMutation.mutate(confirmId);
+            setConfirmId(null);
+          }
+        }}
+        title={t('common.destroy')}
+        message={t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
+        confirmLabel={t('common.destroy')}
+        requirePassword
+        loading={destroyMutation.isPending}
+      />
     </div>
   );
 }
