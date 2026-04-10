@@ -169,11 +169,16 @@ export async function buildTfVars(
     }
   }
 
-  // Pass config values that match terraform variable names directly
+  // Pass config values that match terraform variable names directly.
+  // Skip password-type fields that aren't in the variableMapping — those are
+  // user-provided secrets (like gemini_api_key) that go to OpenBao, not to
+  // terraform. Without this exclusion they end up as undeclared tfvars and
+  // cause a noisy "Value for undeclared variable" warning in the job log.
   const mappedKeys = new Set(Object.keys(definition.terraform?.variableMapping ?? {}));
   const internalKeys = new Set(['vm_id', 'ip_address', 'gateway', 'subnet']);
   for (const variable of definition.variables ?? []) {
     const tfName = variable.name;
+    if (variable.type === 'password' && !mappedKeys.has(tfName)) continue;
     if (effectiveConfig[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName) && !internalKeys.has(tfName)) {
       vars[tfName] = effectiveConfig[tfName];
     }
