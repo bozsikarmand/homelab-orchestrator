@@ -219,28 +219,31 @@ export function setupJobProcessor() {
   // crash, OOM), any jobs that were RUNNING at the time are now orphaned
   // — no worker will ever finish or fail them. Mark them as FAILED on
   // startup so the UI doesn't show a permanently-stuck "Running 10%" job.
-  try {
-    const staleJobs = await prisma.job.updateMany({
-      where: { status: 'RUNNING' },
-      data: {
-        status: 'FAILED',
-        completedAt: new Date(),
-        error: 'Worker was restarted while this job was running. The job did not complete.',
-      },
-    });
-    if (staleJobs.count > 0) {
-      console.log(`Startup cleanup: marked ${staleJobs.count} stale RUNNING job(s) as FAILED`);
+  // Runs async (fire-and-forget) because setupJobProcessor is synchronous.
+  (async () => {
+    try {
+      const staleJobs = await prisma.job.updateMany({
+        where: { status: 'RUNNING' },
+        data: {
+          status: 'FAILED',
+          completedAt: new Date(),
+          error: 'Worker was restarted while this job was running. The job did not complete.',
+        },
+      });
+      if (staleJobs.count > 0) {
+        console.log(`Startup cleanup: marked ${staleJobs.count} stale RUNNING job(s) as FAILED`);
+      }
+      const staleBackups = await prisma.backup.updateMany({
+        where: { status: 'RUNNING' },
+        data: { status: 'FAILED', error: 'Worker restarted during backup' },
+      });
+      if (staleBackups.count > 0) {
+        console.log(`Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`);
+      }
+    } catch (err) {
+      console.error('Startup cleanup failed:', err);
     }
-    const staleBackups = await prisma.backup.updateMany({
-      where: { status: 'RUNNING' },
-      data: { status: 'FAILED', error: 'Worker restarted during backup' },
-    });
-    if (staleBackups.count > 0) {
-      console.log(`Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`);
-    }
-  } catch (err) {
-    console.error('Startup cleanup failed:', err);
-  }
+  })();
 
   console.log('Job processor started');
 
