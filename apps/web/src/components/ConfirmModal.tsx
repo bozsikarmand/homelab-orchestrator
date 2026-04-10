@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { api } from '../lib/api';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -35,6 +36,8 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   const { t } = useTranslation();
   const [password, setPassword] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
 
   if (!open) return null;
 
@@ -47,17 +50,38 @@ export function ConfirmModal({
 
   const canConfirm = !requirePassword || password.length > 0;
 
-  const handleConfirm = () => {
-    if (requirePassword && onConfirmWithPassword) {
-      onConfirmWithPassword(password);
+  const handleConfirm = async () => {
+    if (requirePassword) {
+      // Verify password server-side before proceeding
+      setVerifying(true);
+      setPasswordError('');
+      try {
+        await api.post('/auth/bootstrap/verify-password', { password });
+        // Password correct — proceed with the action
+        if (onConfirmWithPassword) {
+          onConfirmWithPassword(password);
+        } else {
+          onConfirm();
+        }
+        setPassword('');
+        setPasswordError('');
+      } catch (err: any) {
+        setPasswordError(
+          err?.message?.includes('Incorrect')
+            ? t('confirm.wrongPassword', { defaultValue: 'Incorrect password.' })
+            : err?.message || t('confirm.verifyFailed', { defaultValue: 'Password verification failed.' }),
+        );
+      } finally {
+        setVerifying(false);
+      }
     } else {
       onConfirm();
     }
-    setPassword('');
   };
 
   const handleClose = () => {
     setPassword('');
+    setPasswordError('');
     onClose();
   };
 
@@ -95,9 +119,12 @@ export function ConfirmModal({
               className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               autoFocus
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && canConfirm && !loading) handleConfirm();
+                if (e.key === 'Enter' && canConfirm && !loading && !verifying) handleConfirm();
               }}
             />
+            {passwordError && (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{passwordError}</p>
+            )}
           </div>
         )}
 
@@ -110,10 +137,10 @@ export function ConfirmModal({
           </button>
           <button
             onClick={handleConfirm}
-            disabled={loading || !canConfirm}
+            disabled={loading || verifying || !canConfirm}
             className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${btnClass} disabled:opacity-50 transition-colors`}
           >
-            {loading ? t('common.loading') : confirmLabel || t('common.confirm', { defaultValue: 'Confirm' })}
+            {loading || verifying ? t('common.loading') : confirmLabel || t('common.confirm', { defaultValue: 'Confirm' })}
           </button>
         </div>
       </div>

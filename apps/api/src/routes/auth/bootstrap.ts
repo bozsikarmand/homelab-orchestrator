@@ -384,6 +384,37 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
   }
 });
 
+// Verify current password — used by the frontend's ConfirmModal before
+// destructive operations (destroy VM, delete backups, etc.). Returns 200
+// if the password matches, 401 if not. Does NOT issue a new token.
+bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
+  try {
+    const { password } = z.object({ password: z.string().min(1) }).parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.userId },
+      select: { password: true },
+    });
+
+    if (!user?.password) {
+      // SSO user without local password — can't verify
+      return res.status(400).json({ error: 'No local password set. SSO accounts use the identity provider.' });
+    }
+
+    const isValid = await verifyPassword(user.password, password);
+    if (!isValid) {
+      return res.status(401).json({ error: 'Incorrect password', code: 'INVALID_PASSWORD' });
+    }
+
+    res.json({ valid: true });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Password is required' });
+    }
+    res.status(500).json({ error: 'Password verification failed' });
+  }
+});
+
 // Change password
 bootstrapRouter.post('/change-password', authenticate, async (req, res) => {
   try {
