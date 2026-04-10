@@ -338,7 +338,32 @@ export class BackupService {
 
         await new Promise<void>((resolve, reject) => {
           const doBackup = (client: InstanceType<typeof ssh2.Client>) => {
-            client.exec(`sudo tar czf - -C ${dataPath} . 2>/dev/null`, (err: Error | undefined, stream: any) => {
+            // For game servers: pause auto-save before the tar to ensure a
+            // consistent snapshot. Without this, Minecraft can be mid-write on
+            // a chunk file while tar reads it, producing a corrupt backup.
+            //
+            // The save-all/save-off/save-on dance is the standard Minecraft
+            // backup procedure (works on Vanilla, Paper, Spigot, etc.):
+            //   1. save-all flush  — force-write all pending data to disk
+            //   2. save-off        — disable auto-save
+            //   3. <tar>           — take the snapshot
+            //   4. save-on         — re-enable auto-save
+            //
+            // rcon-cli runs inside the rootless container, so we need
+            // XDG_RUNTIME_DIR set. The `|| true` on save-off/save-on prevents
+            // backup failure if RCON is unreachable (e.g. server is stopped).
+            const isGameServer = svc.catalogSlug === 'game-server';
+            const rconPrefix = 'XDG_RUNTIME_DIR=/run/user/$(id -u) podman exec game-server rcon-cli';
+            const preBackupCmd = isGameServer
+              ? `${rconPrefix} save-all flush 2>/dev/null || true; sleep 2; ${rconPrefix} save-off 2>/dev/null || true; sleep 1; `
+              : '';
+            const postBackupCmd = isGameServer
+              ? `; ${rconPrefix} save-on 2>/dev/null || true`
+              : '';
+
+            const fullCmd = `${preBackupCmd}sudo tar czf - -C ${dataPath} . 2>/dev/null${postBackupCmd}`;
+
+            client.exec(fullCmd, (err: Error | undefined, stream: any) => {
               if (err) { client.end(); reject(err); return; }
 
               const chunks: Buffer[] = [];
@@ -350,7 +375,7 @@ export class BackupService {
                 client.end();
                 resolve();
               });
-              stream.stderr.on('data', () => {}); // Ignore tar warnings
+              stream.stderr.on('data', () => {}); // Ignore tar warnings + rcon output
             });
           };
 
