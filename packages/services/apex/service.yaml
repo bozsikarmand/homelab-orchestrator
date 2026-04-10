@@ -321,10 +321,19 @@ variables:
     type: boolean
     required: false
     label: "Enable AI Integration (Gemini)"
-    description: "Set up the Oracle DB to call Google Gemini for embeddings and chat. Creates the OPENBAO_SECRETS directory, grants the GENERATIVELANGUAGE.GOOGLEAPIS.COM network ACL to LIB, registers an OpenBao Agent template that materializes the API key into a local file, and grants LIB read access to the rendered file. After deploy you must set the actual key in OpenBao manually (the orchestrator does not store API keys)."
+    description: "Set up the Oracle DB to call Google Gemini for embeddings and chat. Creates the OPENBAO_SECRETS directory, grants the network ACL to LIB, and registers an OpenBao Agent template for the API key."
     default: false
     showWhen:
       field: install_custom_app
+      value: true
+
+  - name: gemini_api_key
+    type: password
+    required: false
+    label: "Gemini API Key"
+    description: "Your Google Gemini API key from aistudio.google.com. Stored securely in OpenBao and rendered to a local file on the DB VM by the OpenBao Agent. Leave empty to set it later."
+    showWhen:
+      field: enable_ai_integration
       value: true
 
   # --- Domain ---
