@@ -56,7 +56,7 @@ export function ConfirmModal({
       setVerifying(true);
       setPasswordError('');
       try {
-        await api.post('/auth/bootstrap/verify-password', { password });
+        await api.post('/auth/verify-password', { password });
         // Password correct — proceed with the action
         if (onConfirmWithPassword) {
           onConfirmWithPassword(password);
