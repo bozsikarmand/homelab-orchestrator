@@ -212,6 +212,7 @@ export default function Services() {
         title={t('common.destroy')}
         message={t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
         confirmLabel={t('common.destroy')}
+        confirmationText={services.find((s: any) => s.id === confirmId)?.name || 'DELETE'}
         requirePassword
         loading={destroyMutation.isPending}
       />
