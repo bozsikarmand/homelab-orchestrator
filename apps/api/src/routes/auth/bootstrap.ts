@@ -37,6 +37,18 @@ const loginSchema = z.object({
 // Register — first user becomes platform admin + creates default org
 bootstrapRouter.post('/register', async (req, res) => {
   try {
+    // When Keycloak is the auth provider, users are provisioned
+    // automatically on first OIDC login — direct registration is disabled
+    // to prevent creating accounts that bypass the identity provider.
+    const { getAuthMode } = await import('../../middleware/auth.js');
+    const { mode } = await getAuthMode();
+    if (mode === 'keycloak') {
+      return res.status(403).json({
+        error: 'Registration is disabled. Users are provisioned automatically through the identity provider.',
+        code: 'BOOTSTRAP_REGISTER_DISABLED',
+      });
+    }
+
     const data = registerSchema.parse(req.body);
 
     // Check password against Have I Been Pwned database
@@ -147,6 +159,20 @@ bootstrapRouter.post('/register', async (req, res) => {
 // Login
 bootstrapRouter.post('/login', async (req, res) => {
   try {
+    // When Keycloak is active, direct email+password login is disabled.
+    // Users must authenticate through the identity provider — this prevents
+    // bypassing SSO policies, MFA requirements, and session management
+    // that Keycloak enforces. The bootstrap login endpoint only exists for
+    // initial setup before Keycloak is deployed.
+    const { getAuthMode } = await import('../../middleware/auth.js');
+    const { mode } = await getAuthMode();
+    if (mode === 'keycloak') {
+      return res.status(403).json({
+        error: 'Direct login is disabled. Use your identity provider to sign in.',
+        code: 'BOOTSTRAP_LOGIN_DISABLED',
+      });
+    }
+
     const data = loginSchema.parse(req.body);
 
     const user = await prisma.user.findUnique({
