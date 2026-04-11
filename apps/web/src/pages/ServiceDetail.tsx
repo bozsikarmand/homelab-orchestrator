@@ -623,50 +623,62 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     }
   }, [selectedIdx, warps, hasBluemap, iframeLoaded]);
 
-  // Track the Bluemap camera's current look-at point.
+  // Pick a coordinate by clicking the Bluemap. Bluemap fires a custom
+  // `bluemapMapInteraction` event on its root element (`bluemap.events`)
+  // whenever the user clicks on the map — the event detail contains the
+  // raycast-resolved world position (`detail.pos` = THREE.Vector3). This
+  // is the same event Bluemap's built-in marker system uses.
   //
-  // Approach: poll and call Bluemap's own `updatePageAddress()` method,
-  // then parse the resulting URL hash. This is more robust than guessing
-  // the internal property path — we use Bluemap's own serializer so the
-  // format and data source follow the library. `updatePageAddress` uses
-  // `history.replaceState`, not pushState, so calling it 4x/sec doesn't
-  // spam browser history.
+  // `bluemap.events` is a DOM element (div#map-container per the object
+  // dump), so we attach a standard addEventListener. The current world
+  // comes from `bluemap.mapViewer.map.data.id`, which auto-tracks dim
+  // changes when the user switches between overworld/nether/end in the
+  // map selector.
   //
-  // Bluemap hash format:
-  //   #<map>:<x>:<y>:<z>:<dist>:<rx>:<ry>:<rz>:<projection>
-  //
-  // Same-origin iframe (orchestrator proxy at /api/services/:id/bluemap/)
-  // so we reach into contentWindow directly. `bluemap` may be undefined
-  // for a second or two after iframe `load` while the app boots — the
-  // poll tolerates that and starts reporting once the object appears.
+  // Bluemap boots asynchronously after the iframe `load` event — the
+  // bluemap global may be undefined for a moment — so we poll until it
+  // exists, attach once, and clean up on unmount.
   useEffect(() => {
     if (!hasBluemap || !iframeLoaded) return;
     const iframe = iframeRef.current;
     if (!iframe || !iframe.contentWindow) return;
     const win = iframe.contentWindow as any;
 
-    const readPosition = () => {
+    let attached: { events: any; handler: (e: any) => void } | null = null;
+
+    const handleInteraction = (e: any) => {
       try {
-        const bm = win.bluemap;
-        if (!bm || typeof bm.updatePageAddress !== 'function') return;
-        bm.updatePageAddress();
-        const hash = win.location.hash;
-        if (!hash) return;
-        const parts = hash.replace(/^#/, '').split(':');
-        if (parts.length < 4) return;
-        const world = decodeURIComponent(parts[0]);
-        const x = parseFloat(parts[1]);
-        const z = parseFloat(parts[3]);
-        if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-        setMapCoords({ world, x, z });
+        const pos = e?.detail?.pos ?? e?.detail?.data?.point;
+        if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return;
+        const map = win.bluemap?.mapViewer?.map;
+        const world = map?.data?.id ?? map?.id ?? 'world';
+        setMapCoords({ world, x: pos.x, z: pos.z });
       } catch {
-        // iframe not ready or cross-origin denied
+        // ignore
       }
     };
 
-    const interval = setInterval(readPosition, 250);
-    readPosition();
-    return () => clearInterval(interval);
+    const tryAttach = () => {
+      if (attached) return;
+      const bm = win.bluemap;
+      if (!bm || !bm.events || typeof bm.events.addEventListener !== 'function') return;
+      bm.events.addEventListener('bluemapMapInteraction', handleInteraction);
+      attached = { events: bm.events, handler: handleInteraction };
+    };
+
+    tryAttach();
+    const interval = setInterval(tryAttach, 250);
+
+    return () => {
+      clearInterval(interval);
+      if (attached) {
+        try {
+          attached.events.removeEventListener('bluemapMapInteraction', attached.handler);
+        } catch {
+          // iframe gone
+        }
+      }
+    };
   }, [hasBluemap, iframeLoaded]);
 
   // Initial src for the iframe. We compute it once from the first warp so the
@@ -793,7 +805,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                       </span>
                     ) : (
                       <span className="text-gray-400 italic">
-                        {t('services.coordsPanHint', { defaultValue: 'Pan the map to pick a spot' })}
+                        {t('services.coordsPanHint', { defaultValue: 'Click a spot on the map to pick it' })}
                       </span>
                     )}
                     <button
@@ -809,7 +821,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                   </div>
                   <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                     {t('services.coordsHint', {
-                      defaultValue: 'Drag the map to the target spot, then click Teleport here. Lands on the highest solid block — never inside a wall.',
+                      defaultValue: 'Click a spot on the map, then hit Teleport here. Lands on the highest solid block — never inside a wall.',
                     })}
                   </p>
                 </div>
