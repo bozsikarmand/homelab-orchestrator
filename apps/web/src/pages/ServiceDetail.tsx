@@ -623,20 +623,22 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     }
   }, [selectedIdx, warps, hasBluemap, iframeLoaded]);
 
-  // Track the Bluemap camera's current look-at point by polling the
-  // iframe's global `bluemap` object. The URL hash does NOT update during
-  // pan/drag (only on explicit share-link events), so hashchange isn't
-  // enough. Bluemap exposes the MapViewer on `window.bluemap` and the
-  // camera target lives at `mapViewer.controlsManager.position` (a
-  // THREE.Vector3 that the frame-loop writes to every tick).
+  // Track the Bluemap camera's current look-at point.
   //
-  // Same-origin (orchestrator proxy at /api/services/:id/bluemap/) so we
-  // can reach into contentWindow directly — no postMessage dance needed.
+  // Approach: poll and call Bluemap's own `updatePageAddress()` method,
+  // then parse the resulting URL hash. This is more robust than guessing
+  // the internal property path — we use Bluemap's own serializer so the
+  // format and data source follow the library. `updatePageAddress` uses
+  // `history.replaceState`, not pushState, so calling it 4x/sec doesn't
+  // spam browser history.
   //
-  // 4 Hz is plenty: the user pans, pauses, then clicks Teleport — we just
-  // need the value the moment they stop dragging. `bluemap` may be
-  // undefined for a second or two after the iframe `load` event while the
-  // app boots its THREE scene; the poll tolerates that.
+  // Bluemap hash format:
+  //   #<map>:<x>:<y>:<z>:<dist>:<rx>:<ry>:<rz>:<projection>
+  //
+  // Same-origin iframe (orchestrator proxy at /api/services/:id/bluemap/)
+  // so we reach into contentWindow directly. `bluemap` may be undefined
+  // for a second or two after iframe `load` while the app boots — the
+  // poll tolerates that and starts reporting once the object appears.
   useEffect(() => {
     if (!hasBluemap || !iframeLoaded) return;
     const iframe = iframeRef.current;
@@ -646,13 +648,17 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     const readPosition = () => {
       try {
         const bm = win.bluemap;
-        if (!bm || !bm.mapViewer) return;
-        const pos = bm.mapViewer.controlsManager?.position;
-        const map = bm.mapViewer.map;
-        if (!pos || !map) return;
-        const world = map.data?.id ?? map.id ?? 'world';
-        if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return;
-        setMapCoords({ world, x: pos.x, z: pos.z });
+        if (!bm || typeof bm.updatePageAddress !== 'function') return;
+        bm.updatePageAddress();
+        const hash = win.location.hash;
+        if (!hash) return;
+        const parts = hash.replace(/^#/, '').split(':');
+        if (parts.length < 4) return;
+        const world = decodeURIComponent(parts[0]);
+        const x = parseFloat(parts[1]);
+        const z = parseFloat(parts[3]);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+        setMapCoords({ world, x, z });
       } catch {
         // iframe not ready or cross-origin denied
       }
