@@ -623,53 +623,44 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     }
   }, [selectedIdx, warps, hasBluemap, iframeLoaded]);
 
-  // Parse the Bluemap iframe's URL hash to track the camera's current
-  // look-at point. Bluemap rewrites the hash on every camera move in the
-  // form `#<world>:<x>:<y>:<z>:<zoom>:<tilt>:<rot>:<dist>:<projection>`
-  // (URL-encoded). Since the iframe is same-origin (proxied through
-  // /api/services/:id/bluemap/), we can attach a hashchange listener on
-  // its contentWindow directly — no postMessage dance needed.
+  // Track the Bluemap camera's current look-at point by polling the
+  // iframe's global `bluemap` object. The URL hash does NOT update during
+  // pan/drag (only on explicit share-link events), so hashchange isn't
+  // enough. Bluemap exposes the MapViewer on `window.bluemap` and the
+  // camera target lives at `mapViewer.controlsManager.position` (a
+  // THREE.Vector3 that the frame-loop writes to every tick).
   //
-  // Initial parse runs on first load so the user sees a coord immediately;
-  // the listener then keeps it in sync as they pan/drag the map.
+  // Same-origin (orchestrator proxy at /api/services/:id/bluemap/) so we
+  // can reach into contentWindow directly — no postMessage dance needed.
+  //
+  // 4 Hz is plenty: the user pans, pauses, then clicks Teleport — we just
+  // need the value the moment they stop dragging. `bluemap` may be
+  // undefined for a second or two after the iframe `load` event while the
+  // app boots its THREE scene; the poll tolerates that.
   useEffect(() => {
     if (!hasBluemap || !iframeLoaded) return;
     const iframe = iframeRef.current;
     if (!iframe || !iframe.contentWindow) return;
+    const win = iframe.contentWindow as any;
 
-    const parseHash = (hash: string) => {
-      // `#world:x:y:z:zoom:tilt:rot:dist:projection`
-      const m = hash.replace(/^#/, '').split(':');
-      if (m.length < 4) return;
-      const world = decodeURIComponent(m[0]);
-      const x = parseFloat(m[1]);
-      const z = parseFloat(m[3]);
-      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-      setMapCoords({ world, x, z });
-    };
-
-    try {
-      parseHash(iframe.contentWindow.location.hash);
-    } catch {
-      // cross-origin or not ready yet
-    }
-
-    const onHashChange = () => {
+    const readPosition = () => {
       try {
-        parseHash(iframe.contentWindow!.location.hash);
+        const bm = win.bluemap;
+        if (!bm || !bm.mapViewer) return;
+        const pos = bm.mapViewer.controlsManager?.position;
+        const map = bm.mapViewer.map;
+        if (!pos || !map) return;
+        const world = map.data?.id ?? map.id ?? 'world';
+        if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return;
+        setMapCoords({ world, x: pos.x, z: pos.z });
       } catch {
-        // ignore
+        // iframe not ready or cross-origin denied
       }
     };
-    const win = iframe.contentWindow;
-    win.addEventListener('hashchange', onHashChange);
-    return () => {
-      try {
-        win.removeEventListener('hashchange', onHashChange);
-      } catch {
-        // iframe may already be gone
-      }
-    };
+
+    const interval = setInterval(readPosition, 250);
+    readPosition();
+    return () => clearInterval(interval);
   }, [hasBluemap, iframeLoaded]);
 
   // Initial src for the iframe. We compute it once from the first warp so the
