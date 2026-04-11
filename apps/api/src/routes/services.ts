@@ -28,7 +28,7 @@ import {
   getWhitelistEnabled,
   setWhitelistEnabled,
 } from '../services/game-whitelist.js';
-import { getOnlinePlayers, teleportPlayerToWarp } from '../services/game-rcon.js';
+import { getOnlinePlayers, teleportPlayerToWarp, bringEntitiesToPlayer, teleportPlayerToCoords } from '../services/game-rcon.js';
 
 const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
@@ -765,6 +765,61 @@ servicesRouter.post('/:id/teleport', requireServiceAccess('MEMBER'), async (req,
       resource: 'service',
       resourceId: serviceId,
       details: { warpTeleport: { player, warp } },
+    });
+    res.json({ success: true, message });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const teleportCoordsSchema = z.object({
+  player: z.string().min(1).max(32),
+  x: z.number().finite(),
+  z: z.number().finite(),
+  dimension: z.enum(['overworld', 'the_nether', 'the_end']).optional(),
+});
+
+// Teleport a player to (X, Z) on the map. Uses `spreadplayers ... under`
+// server-side so the landing spot is always the highest solid block —
+// never inside a wall. See teleportPlayerToCoords() for details.
+servicesRouter.post('/:id/teleport-coords', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { player, x, z, dimension } = teleportCoordsSchema.parse(req.body);
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const message = await teleportPlayerToCoords(target, player, x, z, dimension);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { coordTeleport: { player, x, z, dimension: dimension ?? 'overworld' } },
+    });
+    res.json({ success: true, message });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const bringEntitySchema = z.object({
+  player: z.string().min(1).max(32),
+  entityType: z.string().min(1).max(64),
+  radius: z.number().int().min(1).max(1000).optional(),
+});
+
+// Teleport all entities of a given type within `radius` blocks of a player
+// to that player — "bring my cows home" button. Uses the `execute at <player>
+// run tp @e[...]` pattern so the search is relative to the player's position.
+servicesRouter.post('/:id/bring-entity', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { player, entityType, radius } = bringEntitySchema.parse(req.body);
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const message = await bringEntitiesToPlayer(target, player, entityType, radius);
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { bringEntity: { player, entityType, radius: radius ?? 200 } },
     });
     res.json({ success: true, message });
   } catch (err) {

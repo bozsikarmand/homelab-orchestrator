@@ -110,3 +110,125 @@ export async function teleportPlayerToWarp(
   }
   return rconCli(target, 'essentials:warp', warpName, player);
 }
+
+// Minecraft entity IDs that are safe to expose as a "bring to me" target.
+// Restricted set to prevent someone using this to teleport hostile mobs or
+// game-breaking entities (dragons, withers, item_frames, etc.).
+const SAFE_ENTITY_TYPES = new Set([
+  'minecraft:cow',
+  'minecraft:pig',
+  'minecraft:sheep',
+  'minecraft:chicken',
+  'minecraft:horse',
+  'minecraft:donkey',
+  'minecraft:mule',
+  'minecraft:llama',
+  'minecraft:wolf',
+  'minecraft:cat',
+  'minecraft:ocelot',
+  'minecraft:fox',
+  'minecraft:rabbit',
+  'minecraft:goat',
+  'minecraft:bee',
+  'minecraft:villager',
+  'minecraft:allay',
+  'minecraft:axolotl',
+  'minecraft:parrot',
+  'minecraft:panda',
+  'minecraft:turtle',
+  'minecraft:frog',
+  'minecraft:camel',
+]);
+
+/**
+ * Teleport all entities of a given type within `radius` blocks of a player
+ * to that player. Uses Minecraft's `execute at <player> run tp @e[...]`
+ * pattern so the entity search is relative to the player's current
+ * position, not the console (which has no position).
+ *
+ * Entity type must be in the SAFE_ENTITY_TYPES whitelist — prevents
+ * operators from using this to spawn or move dragons/withers/item_frames
+ * by mistake, and prevents SQL-injection-style escapes into the command.
+ *
+ * Caps entity count at 50 to avoid accidentally moving a whole farm's
+ * worth of cows at once.
+ */
+export async function bringEntitiesToPlayer(
+  target: SshTarget,
+  player: string,
+  entityType: string,
+  radius: number = 200,
+): Promise<string> {
+  if (!SAFE_NAME_RE.test(player)) {
+    throw new Error(`Invalid player name: ${player}`);
+  }
+  if (!SAFE_ENTITY_TYPES.has(entityType)) {
+    throw new Error(`Entity type not allowed: ${entityType}`);
+  }
+  if (radius < 1 || radius > 1000) {
+    throw new Error(`Radius must be between 1 and 1000, got ${radius}`);
+  }
+  const selector = `@e[type=${entityType},distance=..${radius},limit=50]`;
+  const cmd = `execute at ${player} run tp ${selector} ${player}`;
+  return rconCli(target, ...cmd.split(' '));
+}
+
+// Export for the frontend so the UI can render the same list
+export const SAFE_ENTITY_TYPE_LIST = Array.from(SAFE_ENTITY_TYPES);
+
+// Allowed dimensions + the max Y to search *under* when locating a safe
+// surface block. The value must be below the dimension's build ceiling so
+// spreadplayers' raytrace starts in open air:
+//   - Overworld 1.18+: build height -64..320 → 319 is safe
+//   - Nether: bedrock roof at Y=128 → 125 keeps us under it
+//   - End: no ceiling → 255 is plenty
+const DIMENSION_MAX_Y: Record<string, number> = {
+  overworld: 319,
+  the_nether: 125,
+  the_end: 255,
+};
+
+// Minecraft world border clamp — vanilla default is ±29,999,984 but we
+// round down to 30M for a simple sanity check.
+const WORLD_BORDER = 30_000_000;
+
+/**
+ * Teleport a player to an (X, Z) coordinate on the map, letting
+ * `spreadplayers ... under <maxY>` find the highest solid block so the
+ * player always lands on the surface — never inside a wall or the void.
+ *
+ * Uses `execute in minecraft:<dimension>` so the teleport works regardless
+ * of which dimension the player is currently standing in, and so Nether
+ * coords get the right Y ceiling (bedrock roof at Y=128).
+ *
+ * The `spreadDistance=0 maxRange=1` pair pins the landing spot to within
+ * ~1 block of the requested (X, Z) — spreadplayers insists on a nonzero
+ * maxRange even for a single target.
+ */
+export async function teleportPlayerToCoords(
+  target: SshTarget,
+  player: string,
+  x: number,
+  z: number,
+  dimension: string = 'overworld',
+): Promise<string> {
+  if (!SAFE_NAME_RE.test(player)) {
+    throw new Error(`Invalid player name: ${player}`);
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(z)) {
+    throw new Error(`Coordinates must be finite numbers`);
+  }
+  if (Math.abs(x) > WORLD_BORDER || Math.abs(z) > WORLD_BORDER) {
+    throw new Error(`Coordinates out of world bounds`);
+  }
+  const maxY = DIMENSION_MAX_Y[dimension];
+  if (maxY === undefined) {
+    throw new Error(`Unknown dimension: ${dimension}`);
+  }
+  const xi = Math.round(x);
+  const zi = Math.round(z);
+  const cmd = `execute in minecraft:${dimension} run spreadplayers ${xi} ${zi} 0 1 under ${maxY} false ${player}`;
+  return rconCli(target, ...cmd.split(' '));
+}
+
+export const SAFE_DIMENSIONS = Object.keys(DIMENSION_MAX_Y);
