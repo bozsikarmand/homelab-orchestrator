@@ -623,57 +623,81 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     }
   }, [selectedIdx, warps, hasBluemap, iframeLoaded]);
 
-  // Pick a coordinate by clicking the Bluemap. Bluemap fires a custom
-  // `bluemapMapInteraction` event on its root element (`bluemap.events`)
-  // whenever the user clicks on the map — the event detail contains the
-  // raycast-resolved world position (`detail.pos` = THREE.Vector3). This
-  // is the same event Bluemap's built-in marker system uses.
+  // Pick a coordinate by clicking the Bluemap.
   //
-  // `bluemap.events` is a DOM element (div#map-container per the object
-  // dump), so we attach a standard addEventListener. The current world
-  // comes from `bluemap.mapViewer.map.data.id`, which auto-tracks dim
-  // changes when the user switches between overworld/nether/end in the
-  // map selector.
+  // Bluemap routes every successful click-raycast through the
+  // `bluemap.mapInteraction(data)` method on the BlueMapApp instance —
+  // this method internally dispatches the `bluemapMapInteraction` custom
+  // event and also handles marker placement. Rather than relying on the
+  // custom event name (which has drifted across Bluemap versions), we
+  // monkey-patch `mapInteraction` itself: our wrapper records the coord
+  // then calls the original so Bluemap's normal behavior (camera fly,
+  // marker, etc.) still runs.
   //
-  // Bluemap boots asynchronously after the iframe `load` event — the
-  // bluemap global may be undefined for a moment — so we poll until it
-  // exists, attach once, and clean up on unmount.
+  // `data` shape varies slightly: older versions pass `{pos, data}`,
+  // newer ones pass a bare vector-ish object with `x/y/z`. We probe a
+  // few common layouts.
+  //
+  // Bluemap boots asynchronously after iframe `load` so we poll until
+  // the global exists, patch once, restore on unmount.
   useEffect(() => {
     if (!hasBluemap || !iframeLoaded) return;
     const iframe = iframeRef.current;
     if (!iframe || !iframe.contentWindow) return;
     const win = iframe.contentWindow as any;
 
-    let attached: { events: any; handler: (e: any) => void } | null = null;
+    let patched: { bm: any; original: Function } | null = null;
 
-    const handleInteraction = (e: any) => {
-      try {
-        const pos = e?.detail?.pos ?? e?.detail?.data?.point;
-        if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return;
-        const map = win.bluemap?.mapViewer?.map;
-        const world = map?.data?.id ?? map?.id ?? 'world';
-        setMapCoords({ world, x: pos.x, z: pos.z });
-      } catch {
-        // ignore
+    const extractPos = (data: any): { x: number; z: number } | null => {
+      if (!data) return null;
+      // { pos: Vector3 }
+      if (data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z)) {
+        return { x: data.pos.x, z: data.pos.z };
       }
+      // { data: { point: Vector3 } }
+      if (data.data?.point && Number.isFinite(data.data.point.x) && Number.isFinite(data.data.point.z)) {
+        return { x: data.data.point.x, z: data.data.point.z };
+      }
+      // raw Vector3 / {x,y,z}
+      if (Number.isFinite(data.x) && Number.isFinite(data.z)) {
+        return { x: data.x, z: data.z };
+      }
+      // { point: Vector3 }
+      if (data.point && Number.isFinite(data.point.x) && Number.isFinite(data.point.z)) {
+        return { x: data.point.x, z: data.point.z };
+      }
+      return null;
     };
 
-    const tryAttach = () => {
-      if (attached) return;
+    const tryPatch = () => {
+      if (patched) return;
       const bm = win.bluemap;
-      if (!bm || !bm.events || typeof bm.events.addEventListener !== 'function') return;
-      bm.events.addEventListener('bluemapMapInteraction', handleInteraction);
-      attached = { events: bm.events, handler: handleInteraction };
+      if (!bm || typeof bm.mapInteraction !== 'function') return;
+      const original = bm.mapInteraction.bind(bm);
+      bm.mapInteraction = (data: any) => {
+        try {
+          const pos = extractPos(data);
+          if (pos) {
+            const map = bm.mapViewer?.map;
+            const world = map?.data?.id ?? map?.id ?? 'world';
+            setMapCoords({ world, ...pos });
+          }
+        } catch {
+          // ignore
+        }
+        return original(data);
+      };
+      patched = { bm, original };
     };
 
-    tryAttach();
-    const interval = setInterval(tryAttach, 250);
+    tryPatch();
+    const interval = setInterval(tryPatch, 250);
 
     return () => {
       clearInterval(interval);
-      if (attached) {
+      if (patched) {
         try {
-          attached.events.removeEventListener('bluemapMapInteraction', attached.handler);
+          patched.bm.mapInteraction = patched.original;
         } catch {
           // iframe gone
         }
