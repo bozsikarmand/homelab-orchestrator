@@ -451,6 +451,20 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const [onlinePlayers, setOnlinePlayers] = useState<string[]>([]);
   const [selectedPlayer, setSelectedPlayer] = useState<string>('');
   const [teleporting, setTeleporting] = useState(false);
+  // "Bring entities" — teleport all animals of a given type within `radius`
+  // to the selected player. Mirrors the server-side SAFE_ENTITY_TYPES
+  // whitelist in game-rcon.ts.
+  const [entityType, setEntityType] = useState<string>('minecraft:cow');
+  const [bringRadius, setBringRadius] = useState<number>(200);
+  const [bringing, setBringing] = useState(false);
+  // "Teleport to map view" — the Bluemap iframe writes the current camera
+  // look-at position into its URL hash (`#world:x:y:z:zoom:tilt:...`) on
+  // every camera move. We read it on hashchange and let the user click
+  // "teleport here" to jump to whatever the map is currently centered on.
+  // Server side uses `spreadplayers ... under` so the landing spot is
+  // always the highest solid block under the build ceiling — never a wall.
+  const [mapCoords, setMapCoords] = useState<{ world: string; x: number; z: number } | null>(null);
+  const [tpCoords, setTpCoords] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -488,6 +502,75 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   useEffect(() => {
     if (open && warps === null) refresh();
   }, [open]);
+
+  // Paper's default world folder names map to vanilla dimension IDs.
+  // If the user renamed them we fall back to overworld — worst case the
+  // backend will reject an unknown dimension and the user gets a toast.
+  const worldToDimension = (world: string): 'overworld' | 'the_nether' | 'the_end' => {
+    if (world.endsWith('_nether') || world === 'minecraft:the_nether') return 'the_nether';
+    if (world.endsWith('_the_end') || world.endsWith('_end') || world === 'minecraft:the_end') return 'the_end';
+    return 'overworld';
+  };
+
+  const teleportToCoords = async () => {
+    if (!selectedPlayer) {
+      toast.error(t('services.warpsNoPlayer', { defaultValue: 'Pick an online player first.' }));
+      return;
+    }
+    if (!mapCoords) {
+      toast.error(t('services.coordsNoMap', {
+        defaultValue: 'Pan the map to the target spot first.',
+      }));
+      return;
+    }
+    const { x, z } = mapCoords;
+    const dimension = worldToDimension(mapCoords.world);
+    setTpCoords(true);
+    try {
+      await api.post(`/services/${serviceId}/teleport-coords`, {
+        player: selectedPlayer,
+        x,
+        z,
+        dimension,
+      });
+      toast.success(t('services.coordsTeleported', {
+        defaultValue: 'Teleporting {{player}} → {{x}}, {{z}} ({{dim}})',
+        player: selectedPlayer,
+        x: Math.round(x),
+        z: Math.round(z),
+        dim: dimension,
+      }));
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setTpCoords(false);
+    }
+  };
+
+  const bringEntities = async () => {
+    if (!selectedPlayer) {
+      toast.error(t('services.warpsNoPlayer', { defaultValue: 'Pick an online player first.' }));
+      return;
+    }
+    setBringing(true);
+    try {
+      await api.post(`/services/${serviceId}/bring-entity`, {
+        player: selectedPlayer,
+        entityType,
+        radius: bringRadius,
+      });
+      toast.success(t('services.bringEntitiesSent', {
+        defaultValue: 'Bringing {{type}} to {{player}} (r={{radius}})',
+        type: entityType.replace('minecraft:', ''),
+        player: selectedPlayer,
+        radius: bringRadius,
+      }));
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setBringing(false);
+    }
+  };
 
   const teleport = async (warpName: string) => {
     if (!selectedPlayer) {
@@ -539,6 +622,55 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
       // ignore — iframe content not accessible for some reason
     }
   }, [selectedIdx, warps, hasBluemap, iframeLoaded]);
+
+  // Parse the Bluemap iframe's URL hash to track the camera's current
+  // look-at point. Bluemap rewrites the hash on every camera move in the
+  // form `#<world>:<x>:<y>:<z>:<zoom>:<tilt>:<rot>:<dist>:<projection>`
+  // (URL-encoded). Since the iframe is same-origin (proxied through
+  // /api/services/:id/bluemap/), we can attach a hashchange listener on
+  // its contentWindow directly — no postMessage dance needed.
+  //
+  // Initial parse runs on first load so the user sees a coord immediately;
+  // the listener then keeps it in sync as they pan/drag the map.
+  useEffect(() => {
+    if (!hasBluemap || !iframeLoaded) return;
+    const iframe = iframeRef.current;
+    if (!iframe || !iframe.contentWindow) return;
+
+    const parseHash = (hash: string) => {
+      // `#world:x:y:z:zoom:tilt:rot:dist:projection`
+      const m = hash.replace(/^#/, '').split(':');
+      if (m.length < 4) return;
+      const world = decodeURIComponent(m[0]);
+      const x = parseFloat(m[1]);
+      const z = parseFloat(m[3]);
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+      setMapCoords({ world, x, z });
+    };
+
+    try {
+      parseHash(iframe.contentWindow.location.hash);
+    } catch {
+      // cross-origin or not ready yet
+    }
+
+    const onHashChange = () => {
+      try {
+        parseHash(iframe.contentWindow!.location.hash);
+      } catch {
+        // ignore
+      }
+    };
+    const win = iframe.contentWindow;
+    win.addEventListener('hashchange', onHashChange);
+    return () => {
+      try {
+        win.removeEventListener('hashchange', onHashChange);
+      } catch {
+        // iframe may already be gone
+      }
+    };
+  }, [hasBluemap, iframeLoaded]);
 
   // Initial src for the iframe. We compute it once from the first warp so the
   // iframe never has to reload — subsequent warp clicks update the hash via
@@ -646,6 +778,98 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                   );
                 })}
               </ul>
+
+              {/* Teleport to map view — only makes sense when Bluemap is
+                  installed. User drags/pans the map iframe above; the
+                  iframe's URL hash holds the camera look-at point and the
+                  hashchange effect keeps mapCoords in sync. Clicking the
+                  button teleports the selected player to those coords. */}
+              {hasBluemap && (
+                <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
+                  <div className="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                    {t('services.coordsTitle', { defaultValue: 'Teleport to map view' })}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    {mapCoords ? (
+                      <span className="font-mono text-gray-700 dark:text-gray-300">
+                        {worldToDimension(mapCoords.world)} · {Math.round(mapCoords.x)}, {Math.round(mapCoords.z)}
+                      </span>
+                    ) : (
+                      <span className="text-gray-400 italic">
+                        {t('services.coordsPanHint', { defaultValue: 'Pan the map to pick a spot' })}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={teleportToCoords}
+                      disabled={tpCoords || !selectedPlayer || !mapCoords}
+                      className="ml-auto rounded-lg bg-brand-600 px-3 py-1 text-white hover:bg-brand-700 disabled:bg-gray-300 dark:disabled:bg-gray-700 disabled:cursor-not-allowed"
+                    >
+                      {tpCoords
+                        ? t('common.loading')
+                        : t('services.coordsAction', { defaultValue: 'Teleport here' })}
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {t('services.coordsHint', {
+                      defaultValue: 'Drag the map to the target spot, then click Teleport here. Lands on the highest solid block — never inside a wall.',
+                    })}
+                  </p>
+                </div>
+              )}
+
+              {/* Bring entities — teleport animals/villagers near the
+                  selected player. Entity list must match the server-side
+                  SAFE_ENTITY_TYPES whitelist in game-rcon.ts. */}
+              <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
+                <div className="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                  {t('services.bringEntitiesTitle', { defaultValue: 'Bring entities to player' })}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <select
+                    value={entityType}
+                    onChange={(e) => setEntityType(e.target.value)}
+                    className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  >
+                    {[
+                      'minecraft:cow', 'minecraft:pig', 'minecraft:sheep', 'minecraft:chicken',
+                      'minecraft:horse', 'minecraft:donkey', 'minecraft:mule', 'minecraft:llama',
+                      'minecraft:wolf', 'minecraft:cat', 'minecraft:ocelot', 'minecraft:fox',
+                      'minecraft:rabbit', 'minecraft:goat', 'minecraft:bee', 'minecraft:villager',
+                      'minecraft:allay', 'minecraft:axolotl', 'minecraft:parrot', 'minecraft:panda',
+                      'minecraft:turtle', 'minecraft:frog', 'minecraft:camel',
+                    ].map((id) => (
+                      <option key={id} value={id}>{id.replace('minecraft:', '')}</option>
+                    ))}
+                  </select>
+                  <label className="text-gray-500 dark:text-gray-400">
+                    {t('services.bringEntitiesRadius', { defaultValue: 'radius' })}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000}
+                    value={bringRadius}
+                    onChange={(e) => setBringRadius(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
+                    className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={bringEntities}
+                    disabled={bringing || !selectedPlayer}
+                    className="rounded-lg bg-brand-600 px-3 py-1 text-white hover:bg-brand-700 disabled:bg-gray-300 dark:disabled:bg-gray-700 disabled:cursor-not-allowed"
+                  >
+                    {bringing
+                      ? t('common.loading')
+                      : t('services.bringEntitiesAction', { defaultValue: 'Bring here' })}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {t('services.bringEntitiesHint', {
+                    defaultValue: 'Teleports up to 50 entities of this type within the radius to the selected player.',
+                  })}
+                </p>
+              </div>
             </>
           )}
           {warps && warps.length > 0 && !hasBluemap && (
