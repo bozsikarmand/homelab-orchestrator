@@ -9,26 +9,30 @@
 
 SET SERVEROUTPUT ON
 
+-- Runs as SYSDBA so all object references must be schema-qualified.
+-- The &workspace_schema substitution variable (e.g. CENTRAL) is set by
+-- the migration wrapper that invokes this script.
+
 DECLARE
     v_user_exists NUMBER;
     v_hashed_password VARCHAR2(4000);
     v_test_email VARCHAR2(320) := 'test@example.com';
     v_test_password VARCHAR2(100) := 'Test123!';
 BEGIN
-    -- Check if user already exists
+    -- Check if user already exists (LIB_USERS lives in the LIB schema)
     SELECT COUNT(*) INTO v_user_exists
-    FROM lib_users
+    FROM LIB.lib_users
     WHERE LOWER(email_address) = LOWER(v_test_email);
 
     IF v_user_exists > 0 THEN
         DBMS_OUTPUT.PUT_LINE('Test user already exists: ' || v_test_email);
     ELSE
-        -- Hash password using lib_crypto_pkg
+        -- Hash password using lib_crypto_pkg (package lives in workspace schema)
         BEGIN
-            v_hashed_password := lib_crypto_pkg.hash(p_password => v_test_password);
+            v_hashed_password := &workspace_schema..lib_crypto_pkg.hash(p_password => v_test_password);
 
             -- Insert test user
-            INSERT INTO lib_users (
+            INSERT INTO LIB.lib_users (
                 email_address,
                 password,
                 first_name,
@@ -40,8 +44,8 @@ BEGIN
                 v_hashed_password,
                 'Test',
                 'User',
-                TRUE,
-                FALSE
+                1,
+                0
             );
 
             COMMIT;
