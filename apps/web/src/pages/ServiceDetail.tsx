@@ -617,50 +617,71 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
 
   // Pick a coordinate by clicking the Bluemap.
   //
-  // When the user clicks on the map, Bluemap renders a popup marker in
-  // the DOM containing "Position: x: <N> z: <N>". The Bluemap JS API
-  // does NOT expose this through events or callbacks — so we observe the
-  // iframe's DOM for new elements and parse the coordinate text out of
-  // any popup that matches the "x: … z: …" pattern.
+  // When the user clicks the map, Bluemap renders a popup marker in the
+  // DOM with "Position: x: <N> z: <N>". The JS API does not fire click
+  // events, and accessing iframe.contentDocument directly from the parent
+  // is unreliable (timing / security context). So we inject a tiny
+  // <script> into the iframe that sets up a MutationObserver **inside**
+  // the iframe's own execution context. When the observer detects a
+  // marker popup, it posts the parsed coordinates back to the parent via
+  // window.parent.postMessage. The parent receives it in a standard
+  // message listener and updates React state.
   //
-  // The current world/dimension comes from `bluemap.mapViewer.map`,
-  // accessible via `iframe.contentWindow.bluemap` (same-origin proxy).
+  // The script also reads the current map id from window.bluemap (which
+  // IS available as a global inside the iframe) for dimension detection.
   useEffect(() => {
     if (!hasBluemap || !iframeLoaded) return;
     const iframe = iframeRef.current;
-    if (!iframe?.contentDocument?.body) return;
+    if (!iframe) return;
 
-    const coordRe = /x:\s*(-?\d+).*z:\s*(-?\d+)/s;
-
-    const observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        for (const node of m.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          const text = (node as HTMLElement).textContent || '';
-          const match = text.match(coordRe);
-          if (!match) continue;
-          const x = parseInt(match[1], 10);
-          const z = parseInt(match[2], 10);
-          if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
-          let world = 'world';
-          try {
-            const bm = (iframe.contentWindow as any)?.bluemap;
-            const map = bm?.mapViewer?.map;
-            world = map?.data?.id ?? map?.id ?? 'world';
-          } catch {
-            // ignore
-          }
-          setMapCoords({ world, x, z });
-        }
+    const handleMessage = (e: MessageEvent) => {
+      if (e.data?.type !== 'bluemap-coords') return;
+      const { x, z, world } = e.data;
+      if (Number.isFinite(x) && Number.isFinite(z)) {
+        setMapCoords({ world: world || 'world', x, z });
       }
-    });
+    };
+    window.addEventListener('message', handleMessage);
 
-    observer.observe(iframe.contentDocument.body, {
-      childList: true,
-      subtree: true,
-    });
+    // Inject the observer script into the iframe. Retry until the iframe
+    // body is ready (Bluemap boots async after the iframe `load` event).
+    const inject = (): boolean => {
+      try {
+        const doc = iframe.contentWindow?.document;
+        if (!doc?.body) return false;
+        if (doc.getElementById('bm-coord-observer')) return true;
+        const script = doc.createElement('script');
+        script.id = 'bm-coord-observer';
+        script.textContent = `
+          new MutationObserver(function(mutations) {
+            for (var i = 0; i < mutations.length; i++) {
+              for (var j = 0; j < mutations[i].addedNodes.length; j++) {
+                var node = mutations[i].addedNodes[j];
+                if (node.nodeType !== 1) continue;
+                var text = node.textContent || '';
+                var m = text.match(/x:\\s*(-?\\d+)[\\s\\S]*z:\\s*(-?\\d+)/);
+                if (m) {
+                  var world = 'world';
+                  try { world = window.bluemap.mapViewer.map.data.id || 'world'; } catch(e) {}
+                  window.parent.postMessage({ type: 'bluemap-coords', x: parseInt(m[1]), z: parseInt(m[2]), world: world }, '*');
+                }
+              }
+            }
+          }).observe(document.body, { childList: true, subtree: true });
+        `;
+        doc.body.appendChild(script);
+        return true;
+      } catch {
+        return false;
+      }
+    };
 
-    return () => observer.disconnect();
+    const interval = !inject() ? setInterval(() => { if (inject()) clearInterval(interval!); }, 500) : null;
+
+    return () => {
+      if (interval) clearInterval(interval);
+      window.removeEventListener('message', handleMessage);
+    };
   }, [hasBluemap, iframeLoaded]);
 
   // Initial src for the iframe. We compute it once from the first warp so the
