@@ -17,7 +17,7 @@ export function setAuthCookies(
   res.cookie('accessToken', accessToken, {
     httpOnly: true,
     secure: IS_PRODUCTION,
-    sameSite: 'strict',
+    sameSite: 'lax',
     maxAge: ACCESS_TOKEN_MAX_AGE,
     path: '/',
     domain: COOKIE_DOMAIN,
@@ -26,7 +26,7 @@ export function setAuthCookies(
   res.cookie('refreshToken', refreshToken, {
     httpOnly: true,
     secure: IS_PRODUCTION,
-    sameSite: 'strict',
+    sameSite: 'lax',
     maxAge: REFRESH_TOKEN_MAX_AGE,
     path: '/api/auth', // Only sent to auth endpoints
     domain: COOKIE_DOMAIN,
