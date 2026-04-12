@@ -256,8 +256,9 @@ run_migrations() {
         if [[ -f "$sql_file" ]]; then
             local filename=$(basename "$sql_file")
 
-            # Skip obsolete files and post-package migrations (90+)
-            if [[ "$filename" == _obsolete* ]]; then
+            # Skip obsolete files and post-package migrations (90+).
+            # 90+ files run after packages are installed (see run_post_package_migrations).
+            if [[ "$filename" == _obsolete* ]] || [[ "$filename" =~ ^9[0-9] ]]; then
                 continue
             fi
 
@@ -400,6 +401,79 @@ EOSQL
 }
 
 ################################################################################
+# Post-package migrations (90+)
+# These run AFTER packages are installed — e.g. granting EXECUTE on packages
+# that must already exist.
+################################################################################
+run_post_package_migrations() {
+    local MIGRATION_DIR="$SCRIPT_DIR/sql/migration"
+    if [[ ! -d "$MIGRATION_DIR" ]]; then
+        return 0
+    fi
+
+    local post_files=()
+    for sql_file in $(ls "$MIGRATION_DIR"/*.sql 2>/dev/null | sort -V); do
+        local filename=$(basename "$sql_file")
+        if [[ "$filename" =~ ^9[0-9] ]]; then
+            post_files+=("$sql_file")
+        fi
+    done
+
+    if [[ ${#post_files[@]} -eq 0 ]]; then
+        log_info "No post-package migrations found"
+        return 0
+    fi
+
+    log_info "Running ${#post_files[@]} post-package migration(s)..."
+
+    local SECURE_TEMP_DIR=$(mktemp -d -t schema-post-XXXXXX)
+    chmod 750 "$SECURE_TEMP_DIR"
+    chown oracle:oinstall "$SECURE_TEMP_DIR"
+
+    for sql_file in "${post_files[@]}"; do
+        local filename=$(basename "$sql_file")
+        log_info "Running: $filename"
+
+        local ORACLE_ESCAPED_LIB_PASSWORD="${ESCAPED_LIB_PASSWORD//&/\\&}"
+        local ORACLE_ESCAPED_LIB_LOG_PASSWORD="${ESCAPED_LIB_LOG_PASSWORD//&/\\&}"
+        local ORACLE_ESCAPED_WORKSPACE_PASSWORD="${ESCAPED_WORKSPACE_PASSWORD//&/\\&}"
+
+        cat > "$SECURE_TEMP_DIR/migration_wrapper.sql" << EOSQL
+SET ESCAPE ON
+DEFINE lib_password = '${ORACLE_ESCAPED_LIB_PASSWORD}'
+DEFINE lib_log_password = '${ORACLE_ESCAPED_LIB_LOG_PASSWORD}'
+DEFINE workspace_password = '${ORACLE_ESCAPED_WORKSPACE_PASSWORD}'
+DEFINE workspace_schema = '${WORKSPACE_SCHEMA}'
+DEFINE container_name = '${ORACLE_PDB}'
+
+SET FEEDBACK ON
+SET SERVEROUTPUT ON SIZE UNLIMITED
+WHENEVER SQLERROR EXIT FAILURE
+WHENEVER OSERROR EXIT FAILURE
+
+ALTER SESSION SET CONTAINER = ${ORACLE_PDB};
+
+@${sql_file}
+
+COMMIT;
+EXIT;
+EOSQL
+
+        chmod 600 "$SECURE_TEMP_DIR/migration_wrapper.sql"
+        chown oracle:oinstall "$SECURE_TEMP_DIR/migration_wrapper.sql"
+
+        if ! su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/migration_wrapper.sql" 2>&1; then
+            log_error "Post-package migration $filename failed"
+            rm -rf "$SECURE_TEMP_DIR"
+            return 1
+        fi
+    done
+
+    rm -rf "$SECURE_TEMP_DIR"
+    log_success "Post-package migrations complete"
+}
+
+################################################################################
 # Compile invalid objects
 ################################################################################
 compile_objects() {
@@ -529,7 +603,7 @@ main() {
     echo ""
 
     local step=1
-    local total_steps=6
+    local total_steps=7
 
     # Step 1: Download JAR dependencies
     log_info "[$step/$total_steps] Downloading JAR dependencies..."
@@ -556,7 +630,12 @@ main() {
     install_packages
     step=$((step + 1))
 
-    # Step 6: Compile objects
+    # Step 6: Post-package migrations (grants on newly created packages)
+    log_info "[$step/$total_steps] Running post-package migrations..."
+    run_post_package_migrations
+    step=$((step + 1))
+
+    # Step 7: Compile objects
     log_info "[$step/$total_steps] Compiling objects..."
     compile_objects
 
