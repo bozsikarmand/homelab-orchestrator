@@ -560,12 +560,13 @@ BEGIN
         DBMS_OUTPUT.PUT_LINE('Created developer user: ${DEV_USERNAME_UPPER}');
     EXCEPTION
         WHEN OTHERS THEN
-            IF SQLCODE = -20001 THEN
+            -- User already exists: APEX raises -20001, Oracle raises -1 (unique constraint)
+            IF SQLCODE IN (-20001, -1) THEN
                 APEX_UTIL.RESET_PASSWORD(
                     p_user_name    => '${DEV_USERNAME_UPPER}',
                     p_new_password => '${ESCAPED_DEV_PASSWORD}'
                 );
-                DBMS_OUTPUT.PUT_LINE('Reset password for: ${DEV_USERNAME_UPPER}');
+                DBMS_OUTPUT.PUT_LINE('User already exists — reset password for: ${DEV_USERNAME_UPPER}');
             ELSE
                 DBMS_OUTPUT.PUT_LINE('Error: ' || SQLERRM);
             END IF;
