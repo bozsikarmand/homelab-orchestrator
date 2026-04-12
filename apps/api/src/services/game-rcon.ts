@@ -170,7 +170,7 @@ export async function bringEntitiesToPlayer(
   }
   const selector = `@e[type=${entityType},distance=..${radius},limit=50]`;
   const cmd = `execute at ${player} run tp ${selector} ${player}`;
-  return rconCli(target, ...cmd.split(' '));
+  return rconCli(target, cmd);
 }
 
 // Export for the frontend so the UI can render the same list
@@ -227,8 +227,10 @@ export async function teleportPlayerToCoords(
   }
   const xi = Math.round(x);
   const zi = Math.round(z);
+  // Pass as a single string — splitting would make rcon-cli's flag parser
+  // interpret negative coordinates (e.g. -2554) as shorthand flags.
   const cmd = `execute in minecraft:${dimension} run spreadplayers ${xi} ${zi} 0 1 under ${maxY} false ${player}`;
-  return rconCli(target, ...cmd.split(' '));
+  return rconCli(target, cmd);
 }
 
 export const SAFE_DIMENSIONS = Object.keys(DIMENSION_MAX_Y);
