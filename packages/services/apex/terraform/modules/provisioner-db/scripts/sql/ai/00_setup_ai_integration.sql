@@ -63,3 +63,5 @@ SELECT directory_name, directory_path
 SELECT grantee, privilege
   FROM dba_tab_privs
  WHERE table_name = 'OPENBAO_SECRETS' AND grantee = 'LIB';
+
+EXIT;
