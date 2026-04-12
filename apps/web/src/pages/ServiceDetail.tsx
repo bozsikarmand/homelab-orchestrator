@@ -500,6 +500,28 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     if (open && warps === null) refresh();
   }, [open]);
 
+  // Auto-poll online players every 10s while the panel is open. Uses only
+  // the lightweight RCON `list` call — no SSH warps re-scan. Stops when
+  // the panel is collapsed or the component unmounts.
+  useEffect(() => {
+    if (!open || warps === null) return;
+    const poll = async () => {
+      try {
+        const res = await api.get<{ players: string[] }>(`/services/${serviceId}/players`);
+        setOnlinePlayers(res.players);
+        if (res.players.length > 0 && !res.players.includes(selectedPlayer)) {
+          setSelectedPlayer(res.players[0]);
+        } else if (res.players.length === 0) {
+          setSelectedPlayer('');
+        }
+      } catch {
+        // ignore — network blip, next poll will retry
+      }
+    };
+    const interval = setInterval(poll, 10_000);
+    return () => clearInterval(interval);
+  }, [open, warps, serviceId]);
+
   const worldToDimension = (world: string): 'overworld' | 'the_nether' | 'the_end' => {
     if (world.includes('nether')) return 'the_nether';
     if (world.includes('end')) return 'the_end';
