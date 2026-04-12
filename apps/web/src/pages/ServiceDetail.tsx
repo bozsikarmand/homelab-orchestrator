@@ -457,12 +457,9 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const [entityType, setEntityType] = useState<string>('minecraft:cow');
   const [bringRadius, setBringRadius] = useState<number>(200);
   const [bringing, setBringing] = useState(false);
-  // "Teleport to map view" — the Bluemap iframe writes the current camera
-  // look-at position into its URL hash (`#world:x:y:z:zoom:tilt:...`) on
-  // every camera move. We read it on hashchange and let the user click
-  // "teleport here" to jump to whatever the map is currently centered on.
-  // Server side uses `spreadplayers ... under` so the landing spot is
-  // always the highest solid block under the build ceiling — never a wall.
+  // Teleport to coordinates — auto-detected from clicking the Bluemap, or
+  // typed manually. Server side uses `spreadplayers ... under` so the
+  // landing is always the highest solid block — never inside a wall.
   const [mapCoords, setMapCoords] = useState<{ world: string; x: number; z: number } | null>(null);
   const [tpCoords, setTpCoords] = useState(false);
 
@@ -503,12 +500,9 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     if (open && warps === null) refresh();
   }, [open]);
 
-  // Paper's default world folder names map to vanilla dimension IDs.
-  // If the user renamed them we fall back to overworld — worst case the
-  // backend will reject an unknown dimension and the user gets a toast.
   const worldToDimension = (world: string): 'overworld' | 'the_nether' | 'the_end' => {
-    if (world.endsWith('_nether') || world === 'minecraft:the_nether') return 'the_nether';
-    if (world.endsWith('_the_end') || world.endsWith('_end') || world === 'minecraft:the_end') return 'the_end';
+    if (world.includes('nether')) return 'the_nether';
+    if (world.includes('end')) return 'the_end';
     return 'overworld';
   };
 
@@ -518,9 +512,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
       return;
     }
     if (!mapCoords) {
-      toast.error(t('services.coordsNoMap', {
-        defaultValue: 'Pan the map to the target spot first.',
-      }));
+      toast.error(t('services.coordsNoMap', { defaultValue: 'Click a spot on the map first.' }));
       return;
     }
     const { x, z } = mapCoords;
@@ -625,84 +617,50 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
 
   // Pick a coordinate by clicking the Bluemap.
   //
-  // Bluemap routes every successful click-raycast through the
-  // `bluemap.mapInteraction(data)` method on the BlueMapApp instance —
-  // this method internally dispatches the `bluemapMapInteraction` custom
-  // event and also handles marker placement. Rather than relying on the
-  // custom event name (which has drifted across Bluemap versions), we
-  // monkey-patch `mapInteraction` itself: our wrapper records the coord
-  // then calls the original so Bluemap's normal behavior (camera fly,
-  // marker, etc.) still runs.
+  // When the user clicks on the map, Bluemap renders a popup marker in
+  // the DOM containing "Position: x: <N> z: <N>". The Bluemap JS API
+  // does NOT expose this through events or callbacks — so we observe the
+  // iframe's DOM for new elements and parse the coordinate text out of
+  // any popup that matches the "x: … z: …" pattern.
   //
-  // `data` shape varies slightly: older versions pass `{pos, data}`,
-  // newer ones pass a bare vector-ish object with `x/y/z`. We probe a
-  // few common layouts.
-  //
-  // Bluemap boots asynchronously after iframe `load` so we poll until
-  // the global exists, patch once, restore on unmount.
+  // The current world/dimension comes from `bluemap.mapViewer.map`,
+  // accessible via `iframe.contentWindow.bluemap` (same-origin proxy).
   useEffect(() => {
     if (!hasBluemap || !iframeLoaded) return;
     const iframe = iframeRef.current;
-    if (!iframe || !iframe.contentWindow) return;
-    const win = iframe.contentWindow as any;
+    if (!iframe?.contentDocument?.body) return;
 
-    let patched: { bm: any; original: Function } | null = null;
+    const coordRe = /x:\s*(-?\d+).*z:\s*(-?\d+)/s;
 
-    const extractPos = (data: any): { x: number; z: number } | null => {
-      if (!data) return null;
-      // { pos: Vector3 }
-      if (data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z)) {
-        return { x: data.pos.x, z: data.pos.z };
-      }
-      // { data: { point: Vector3 } }
-      if (data.data?.point && Number.isFinite(data.data.point.x) && Number.isFinite(data.data.point.z)) {
-        return { x: data.data.point.x, z: data.data.point.z };
-      }
-      // raw Vector3 / {x,y,z}
-      if (Number.isFinite(data.x) && Number.isFinite(data.z)) {
-        return { x: data.x, z: data.z };
-      }
-      // { point: Vector3 }
-      if (data.point && Number.isFinite(data.point.x) && Number.isFinite(data.point.z)) {
-        return { x: data.point.x, z: data.point.z };
-      }
-      return null;
-    };
-
-    const tryPatch = () => {
-      if (patched) return;
-      const bm = win.bluemap;
-      if (!bm || typeof bm.mapInteraction !== 'function') return;
-      const original = bm.mapInteraction.bind(bm);
-      bm.mapInteraction = (data: any) => {
-        try {
-          const pos = extractPos(data);
-          if (pos) {
-            const map = bm.mapViewer?.map;
-            const world = map?.data?.id ?? map?.id ?? 'world';
-            setMapCoords({ world, ...pos });
+    const observer = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          const text = (node as HTMLElement).textContent || '';
+          const match = text.match(coordRe);
+          if (!match) continue;
+          const x = parseInt(match[1], 10);
+          const z = parseInt(match[2], 10);
+          if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+          let world = 'world';
+          try {
+            const bm = (iframe.contentWindow as any)?.bluemap;
+            const map = bm?.mapViewer?.map;
+            world = map?.data?.id ?? map?.id ?? 'world';
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
-        }
-        return original(data);
-      };
-      patched = { bm, original };
-    };
-
-    tryPatch();
-    const interval = setInterval(tryPatch, 250);
-
-    return () => {
-      clearInterval(interval);
-      if (patched) {
-        try {
-          patched.bm.mapInteraction = patched.original;
-        } catch {
-          // iframe gone
+          setMapCoords({ world, x, z });
         }
       }
-    };
+    });
+
+    observer.observe(iframe.contentDocument.body, {
+      childList: true,
+      subtree: true,
+    });
+
+    return () => observer.disconnect();
   }, [hasBluemap, iframeLoaded]);
 
   // Initial src for the iframe. We compute it once from the first warp so the
@@ -812,24 +770,22 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                 })}
               </ul>
 
-              {/* Teleport to map view — only makes sense when Bluemap is
-                  installed. User drags/pans the map iframe above; the
-                  iframe's URL hash holds the camera look-at point and the
-                  hashchange effect keeps mapCoords in sync. Clicking the
-                  button teleports the selected player to those coords. */}
+              {/* Teleport to coordinates — click on the Bluemap to pick
+                  a spot, or the panel shows the last clicked position.
+                  MutationObserver on the iframe reads the marker popup. */}
               {hasBluemap && (
                 <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
                   <div className="text-sm font-medium text-gray-900 dark:text-white mb-2">
-                    {t('services.coordsTitle', { defaultValue: 'Teleport to map view' })}
+                    {t('services.coordsTitle', { defaultValue: 'Teleport to coordinates' })}
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-sm">
                     {mapCoords ? (
                       <span className="font-mono text-gray-700 dark:text-gray-300">
-                        {worldToDimension(mapCoords.world)} · {Math.round(mapCoords.x)}, {Math.round(mapCoords.z)}
+                        {worldToDimension(mapCoords.world)} · {mapCoords.x}, {mapCoords.z}
                       </span>
                     ) : (
                       <span className="text-gray-400 italic">
-                        {t('services.coordsPanHint', { defaultValue: 'Click a spot on the map to pick it' })}
+                        {t('services.coordsClickHint', { defaultValue: 'Click a spot on the map to pick it' })}
                       </span>
                     )}
                     <button
@@ -845,7 +801,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                   </div>
                   <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                     {t('services.coordsHint', {
-                      defaultValue: 'Click a spot on the map, then hit Teleport here. Lands on the highest solid block — never inside a wall.',
+                      defaultValue: 'Click a spot on the map — the marker\'s position appears here. Lands on the highest solid block, never inside a wall.',
                     })}
                   </p>
                 </div>
