@@ -400,5 +400,38 @@ as
       raise;
   end update_hash;
 
+  -- APEX wrapper: parameter-less authenticate
+  function apex_authenticate return boolean
+  is
+  begin
+    return authenticate(
+      p_username => lower(trim(V('P101_USERNAME')))
+      , p_password => V('P101_PASSWORD')
+    );
+  end apex_authenticate;
+
+  -- APEX wrapper: parameter-less post-auth
+  procedure apex_post_auth
+  is
+    l_user_id lib_users.id%type;
+    l_ok      boolean;
+  begin
+    begin
+      select id into l_user_id
+      from lib_users
+      where lower(email_address) = lower(V('APP_USER'));
+    exception
+      when no_data_found then return;
+    end;
+
+    apex_util.set_session_state('G_USER_ID', l_user_id);
+
+    l_ok := post_authentication(
+      p_user_id    => l_user_id
+      , p_ip_address => owa_util.get_cgi_env('REMOTE_ADDR')
+      , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
+    );
+  end apex_post_auth;
+
 end lib_authentication_pkg;
 /

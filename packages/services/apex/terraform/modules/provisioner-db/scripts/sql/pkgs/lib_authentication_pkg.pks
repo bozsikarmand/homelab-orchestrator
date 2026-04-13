@@ -199,5 +199,18 @@ as
     , p_new_password in varchar2
   ) return boolean;
 
+  /**
+   * APEX Custom Authentication Scheme entry points.
+   * Parameter-less wrappers because APEX auth scheme fields
+   * only accept function/procedure names without arguments.
+   * Reads credentials from APEX session state (V('P101_USERNAME'), etc.).
+   */
+
+  -- Called by APEX on login — reads P101_USERNAME + P101_PASSWORD
+  function apex_authenticate return boolean;
+
+  -- Called after successful login — sets G_USER_ID, tracks session
+  procedure apex_post_auth;
+
 end lib_authentication_pkg;
 /
