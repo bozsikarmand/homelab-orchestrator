@@ -424,7 +424,8 @@ as
       when no_data_found then return;
     end;
 
-    apex_util.set_session_state('G_USER_ID', l_user_id);
+    -- Store user_id in server-side context (not manipulable from browser)
+    dbms_session.set_context('nxs_ctx', 'user_id', l_user_id);
 
     l_ok := post_authentication(
       p_user_id    => l_user_id
