@@ -206,11 +206,41 @@ as
    * Reads credentials from APEX session state (V('P101_USERNAME'), etc.).
    */
 
-  -- Called by APEX on login — reads P101_USERNAME + P101_PASSWORD
-  function apex_authenticate return boolean;
+  -- Check if a user exists and is active by email address.
+  -- Used by the two-step login flow: Page 1 validates email,
+  -- Page 2 validates password.
+  function user_exists(
+    p_email in lib_users.email_address%type
+  ) return boolean;
 
-  -- Called after successful login — sets G_USER_ID, tracks session
+  -- CHECK_USER scheme: validates only that the email exists (Page 1).
+  -- APEX passes p_username / p_password from the login form.
+  function apex_check_user(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean;
+
+  -- CHECK_USER post-auth: stores APP_USER for Stage 2 reuse.
+  procedure apex_post_check_user;
+
+  -- STANDARD_LOGIN scheme: full email + password authentication.
+  function apex_authenticate(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean;
+
+  -- STANDARD_LOGIN post-auth: sets nxs_ctx user_id, tracks session.
   procedure apex_post_auth;
+
+  -- Configuration Procedure: selects CHECK_USER on Page 1,
+  -- STANDARD_LOGIN otherwise. Set on BOTH schemes.
+  procedure apex_configure_scheme(
+    p_configuration in out nocopy apex_authentication.t_configuration
+  );
+
+  -- Verify Function: returns TRUE if nxs_ctx user_id is set
+  -- (= fully authenticated past stage 2).
+  function apex_verify_session return boolean;
 
 end lib_authentication_pkg;
 /

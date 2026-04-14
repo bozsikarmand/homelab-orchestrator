@@ -400,17 +400,128 @@ as
       raise;
   end update_hash;
 
-  -- APEX wrapper: parameter-less authenticate
-  function apex_authenticate return boolean
+  -- Check whether a user exists and is active (used by Page 1 of two-step login)
+  function user_exists(
+    p_email in lib_users.email_address%type
+  ) return boolean
+  is
+    l_count number;
+  begin
+    select count(*) into l_count
+    from lib_users
+    where lower(email_address) = lower(trim(p_email))
+      and is_user_active = 1
+      and (account_locked_until is null or account_locked_until < systimestamp);
+    return l_count > 0;
+  end user_exists;
+
+  -- CHECK_USER: stage-aware authentication.
+  -- Once CHECK_USER becomes the active scheme (Stage 1 login), APEX keeps
+  -- it active for the session — the Configuration Procedure runs only at
+  -- session init. So we dispatch by APP_PAGE_ID inside the function:
+  --   Page 1: email-only check (Stage 1)
+  --   Page 2+: full email + password auth (Stage 2)
+  function apex_check_user(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean
+  is
+  begin
+    if V('APP_PAGE_ID') = '1' then
+      return user_exists(p_username);
+    end if;
+    return authenticate(
+      p_username => lower(trim(p_username))
+      , p_password => p_password
+    );
+  end apex_check_user;
+
+  -- STANDARD_LOGIN: full email + password authentication (Stage 2 / Page 2).
+  function apex_authenticate(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean
   is
   begin
     return authenticate(
-      p_username => lower(trim(V('P101_USERNAME')))
-      , p_password => V('P101_PASSWORD')
+      p_username => lower(trim(p_username))
+      , p_password => p_password
     );
   end apex_authenticate;
 
-  -- APEX wrapper: parameter-less post-auth
+  -- Configuration Procedure: native APEX mechanism for per-page scheme
+  -- dispatch. APEX passes the active scheme's configuration record and
+  -- we rewrite authentication_name to the correct scheme for this page.
+  procedure apex_configure_scheme(
+    p_configuration in out nocopy apex_authentication.t_configuration
+  )
+  is
+  begin
+    -- Only the Auth app (101) Page 1 uses CHECK_USER (email-only step).
+    -- Everywhere else STANDARD_LOGIN is active.
+    if V('APP_ID') = '101' and V('APP_PAGE_ID') = '1' then
+      p_configuration.authentication_name := 'CHECK_USER';
+    else
+      p_configuration.authentication_name := 'STANDARD_LOGIN';
+    end if;
+  end apex_configure_scheme;
+
+  -- CHECK_USER post-auth, stage-aware:
+  --   Page 1: redirect to Page 2 (password step), no nxs_ctx yet
+  --   Page 2+: full auth complete — set nxs_ctx, track session
+  procedure apex_post_check_user
+  is
+    l_user_id lib_users.id%type;
+    l_ok      boolean;
+  begin
+    if V('APP_PAGE_ID') = '1' then
+      apex_util.set_session_state(
+        p_name   => 'FSP_AFTER_LOGIN_URL'
+        , p_value  => 'f?p=101:2:' || V('APP_SESSION')
+        , p_commit => true
+      );
+      return;
+    end if;
+
+    begin
+      select id into l_user_id
+      from lib_users
+      where lower(email_address) = lower(V('APP_USER'));
+    exception
+      when no_data_found then return;
+    end;
+
+    -- Persist the "fully authenticated" state in a DB table keyed by
+    -- APEX session ID. This survives across the per-request DB sessions
+    -- APEX creates, and is visible to all apps sharing the same APEX
+    -- session (via NXS_SESSION cookie).
+    merge into nxs_auth_sessions s
+    using dual on (s.apex_session_id = V('APP_SESSION'))
+    when matched then
+      update set user_id = l_user_id,
+                 authenticated_at = systimestamp,
+                 expires_at = systimestamp + interval '12' hour
+    when not matched then
+      insert (apex_session_id, user_id, expires_at)
+      values (V('APP_SESSION'), l_user_id, systimestamp + interval '12' hour);
+    commit;
+
+    l_ok := post_authentication(
+      p_user_id    => l_user_id
+      , p_ip_address => owa_util.get_cgi_env('REMOTE_ADDR')
+      , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
+    );
+
+    -- Stage 2 complete — redirect to Dashboard (App 102).
+    apex_util.set_session_state(
+      p_name   => 'FSP_AFTER_LOGIN_URL'
+      , p_value  => 'f?p=102:1:' || V('APP_SESSION')
+      , p_commit => true
+    );
+  end apex_post_check_user;
+
+  -- STANDARD_LOGIN post-auth: fully authenticated.
+  -- Sets nxs_ctx user_id (server-side) and tracks the session.
   procedure apex_post_auth
   is
     l_user_id lib_users.id%type;
@@ -424,7 +535,6 @@ as
       when no_data_found then return;
     end;
 
-    -- Store user_id in server-side context (not manipulable from browser)
     dbms_session.set_context('nxs_ctx', 'user_id', l_user_id);
 
     l_ok := post_authentication(
@@ -433,6 +543,34 @@ as
       , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
     );
   end apex_post_auth;
+
+  -- Verify Function — runs on every page request to check session validity.
+  -- Returns TRUE if:
+  --   - fully authenticated (row exists in nxs_auth_sessions — Stage 2 done), OR
+  --   - on the Auth app (101) with Stage 1 complete (APP_USER != nobody)
+  --     so user can proceed to Page 2 for password entry.
+  -- Apps 102-105 require full Stage 2 auth.
+  function apex_verify_session return boolean
+  is
+    l_count number;
+  begin
+    select count(*) into l_count
+    from nxs_auth_sessions
+    where apex_session_id = V('APP_SESSION')
+      and (expires_at is null or expires_at > systimestamp);
+
+    if l_count > 0 then
+      return true;
+    end if;
+
+    if V('APP_ID') = '101'
+       and V('APP_USER') is not null
+       and lower(V('APP_USER')) != 'nobody' then
+      return true;
+    end if;
+
+    return false;
+  end apex_verify_session;
 
 end lib_authentication_pkg;
 /
