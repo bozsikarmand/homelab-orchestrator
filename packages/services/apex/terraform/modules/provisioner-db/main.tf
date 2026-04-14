@@ -190,6 +190,8 @@ resource "null_resource" "install_custom_schema" {
         WORKSPACE_PASSWORD=${var.workspace_password}
         LIB_PASSWORD=${var.lib_password}
         LIB_LOG_PASSWORD=${var.lib_log_password}
+        NXS_PASSWORD=${var.nxs_password}
+        NXS_LOG_PASSWORD=${var.nxs_log_password}
         DEV_PASSWORD=${var.dev_password}
         CREDS
       EOT

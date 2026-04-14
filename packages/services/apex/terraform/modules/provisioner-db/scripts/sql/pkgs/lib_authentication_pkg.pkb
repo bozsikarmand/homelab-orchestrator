@@ -495,7 +495,7 @@ as
     -- APEX session ID. This survives across the per-request DB sessions
     -- APEX creates, and is visible to all apps sharing the same APEX
     -- session (via NXS_SESSION cookie).
-    merge into nxs_auth_sessions s
+    merge into lib_auth_sessions s
     using dual on (s.apex_session_id = V('APP_SESSION'))
     when matched then
       update set user_id = l_user_id,
@@ -546,7 +546,7 @@ as
 
   -- Verify Function — runs on every page request to check session validity.
   -- Returns TRUE if:
-  --   - fully authenticated (row exists in nxs_auth_sessions — Stage 2 done), OR
+  --   - fully authenticated (row exists in lib_auth_sessions — Stage 2 done), OR
   --   - on the Auth app (101) with Stage 1 complete (APP_USER != nobody)
   --     so user can proceed to Page 2 for password entry.
   -- Apps 102-105 require full Stage 2 auth.
@@ -555,7 +555,7 @@ as
     l_count number;
   begin
     select count(*) into l_count
-    from nxs_auth_sessions
+    from lib_auth_sessions
     where apex_session_id = V('APP_SESSION')
       and (expires_at is null or expires_at > systimestamp);
 

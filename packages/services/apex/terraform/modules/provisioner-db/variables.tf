@@ -202,6 +202,20 @@ variable "lib_log_password" {
   default     = ""
 }
 
+variable "nxs_password" {
+  description = "NXS schema password (Nexus domain tables)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "nxs_log_password" {
+  description = "NXS_LOG schema password (Nexus audit logs)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 # Portfolio API schema
 variable "portfolio_schema_password" {
   description = "PORTFOLIO schema password for public REST API (enables portfolio landing page)"

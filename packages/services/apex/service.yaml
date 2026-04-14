@@ -316,6 +316,24 @@ variables:
     generateLength: 20
     showWhen: { field: "install_custom_app", value: true }
 
+  - name: nxs_password
+    type: password
+    required: false
+    label: "NXS Schema Password"
+    description: "Password for the NXS schema (Nexus domain tables)"
+    generate: true
+    generateLength: 20
+    showWhen: { field: "install_custom_app", value: true }
+
+  - name: nxs_log_password
+    type: password
+    required: false
+    label: "NXS_LOG Schema Password"
+    description: "Password for the NXS_LOG schema (Nexus audit logs)"
+    generate: true
+    generateLength: 20
+    showWhen: { field: "install_custom_app", value: true }
+
   # --- AI Integration (Gemini via OpenBao Agent) ---
   - name: enable_ai_integration
     type: boolean
@@ -379,6 +397,8 @@ terraform:
     lib_password: lib_password
     lib_log_password: lib_log_password
     portfolio_schema_password: portfolio_schema_password
+    nxs_password: nxs_password
+    nxs_log_password: nxs_log_password
     enable_ai_integration: enable_ai_integration
     domain: domain
   outputs:
