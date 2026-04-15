@@ -326,5 +326,69 @@ as
     , p_method in varchar2 default 'EMAIL'
   );
 
+  -- ===== High-level user-facing TOTP enrollment flow =====
+
+  /**
+   * Generates a fresh TOTP secret for the user and the otpauth:// URI
+   * for QR-code rendering. Does NOT save anything yet — the user must
+   * scan the QR and confirm via complete_enrollment to persist.
+   *
+   * @param p_user_id User ID
+   * @param p_issuer Display name of the issuer (e.g. 'Nexus')
+   * @param p_secret OUT Base32 secret (display under QR for manual entry)
+   * @param p_uri    OUT otpauth://totp/<issuer>:<email>?secret=...&issuer=...
+   */
+  procedure start_enrollment(
+    p_user_id in lib_users.id%type
+    , p_issuer  in varchar2 default 'Nexus'
+    , p_secret  out varchar2
+    , p_uri     out varchar2
+  );
+
+  /**
+   * Verifies the OTP against the pending secret; on success persists the
+   * authenticator, marks the user as MFA-active, and generates a fresh
+   * batch of recovery codes (returned colon-delimited for one-time display).
+   *
+   * @param p_user_id User ID
+   * @param p_secret  The pending Base32 secret returned by start_enrollment
+   * @param p_otp     6-digit code the user typed from their authenticator
+   * @return Colon-delimited recovery codes (empty string on OTP failure)
+   */
+  function complete_enrollment(
+    p_user_id in lib_users.id%type
+    , p_secret  in varchar2
+    , p_otp     in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2;
+
+  /**
+   * Disable MFA for the user. Requires a current valid OTP (or recovery
+   * code via lib_mfa_pkg.validate_recovery_code first) — caller is
+   * responsible for providing the verified OTP.
+   * Removes all authenticators + recovery codes and clears is_mfa_active.
+   *
+   * @param p_user_id User ID
+   * @param p_otp     Current 6-digit code the user typed
+   * @return TRUE if disabled, FALSE if the OTP did not validate
+   */
+  function disable_for_user(
+    p_user_id in lib_users.id%type
+    , p_otp     in varchar2
+  ) return boolean;
+
+  /**
+   * Replace the user's recovery codes with a fresh batch.
+   * Requires a valid current OTP.
+   *
+   * @return Colon-delimited new codes for one-time display
+   *         (empty string on OTP failure)
+   */
+  function regenerate_recovery_codes(
+    p_user_id in lib_users.id%type
+    , p_otp     in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2;
+
 end lib_mfa_pkg;
 /

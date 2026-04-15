@@ -81,5 +81,20 @@ as
     p_blob in blob
   ) return clob;
 
+  /**
+   * Generates a cryptographically secure random code from a given alphabet.
+   * Used by lib_mfa_pkg for recovery codes; usable for any case where a
+   * short human-typable token is needed.
+   *
+   * @param p_length number Total characters in the output (default 10)
+   * @param p_alphabet varchar2 Allowed characters (default Crockford-safe
+   *   alphanumerics — no 0/O/1/I/L confusion)
+   * @return varchar2 Random code
+   */
+  function generate_random_code(
+    p_length   in number   default 10
+    , p_alphabet in varchar2 default '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+  ) return varchar2;
+
 end lib_util_pkg;
 /

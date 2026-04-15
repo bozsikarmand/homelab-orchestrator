@@ -167,5 +167,30 @@ as
       return null;
   end blob_to_clob;
 
+  function generate_random_code(
+    p_length   in number   default 10
+    , p_alphabet in varchar2 default '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+  ) return varchar2
+  is
+    l_alpha_len pls_integer := length(p_alphabet);
+    l_bytes     raw(4000);
+    l_result    varchar2(4000);
+    l_idx       pls_integer;
+  begin
+    if p_length is null or p_length <= 0 then
+      raise_application_error(-20001, 'p_length must be > 0');
+    end if;
+    if l_alpha_len is null or l_alpha_len < 2 then
+      raise_application_error(-20002, 'p_alphabet must contain at least 2 chars');
+    end if;
+
+    l_bytes := dbms_crypto.randombytes(p_length);
+    for i in 1..p_length loop
+      l_idx := mod(to_number(rawtohex(utl_raw.substr(l_bytes, i, 1)), 'XX'), l_alpha_len) + 1;
+      l_result := l_result || substr(p_alphabet, l_idx, 1);
+    end loop;
+    return l_result;
+  end generate_random_code;
+
 end lib_util_pkg;
 /
