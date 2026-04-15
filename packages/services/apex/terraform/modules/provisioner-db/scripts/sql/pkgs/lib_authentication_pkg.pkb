@@ -512,6 +512,31 @@ as
       , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
     );
 
+    -- If the user picked a non-default language on the login form, persist
+    -- it as their preference now that we know who they are. They can still
+    -- override later from the Appearance page.
+    declare
+      l_lang varchar2(20);
+      l_existing varchar2(20);
+    begin
+      l_lang := apex_util.get_session_lang;
+      if l_lang is not null then
+        l_existing := apex_util.get_preference(
+          p_preference => 'FSP_LANGUAGE_PREFERENCE'
+          , p_user      => lower(V('APP_USER'))
+        );
+        if l_existing is null then
+          apex_util.set_preference(
+            p_preference => 'FSP_LANGUAGE_PREFERENCE'
+            , p_value     => l_lang
+            , p_user      => lower(V('APP_USER'))
+          );
+        end if;
+      end if;
+    exception
+      when others then null;  -- best-effort, never block login
+    end;
+
     -- Stage 2 complete — redirect to Dashboard (App 102).
     apex_util.set_session_state(
       p_name   => 'FSP_AFTER_LOGIN_URL'
