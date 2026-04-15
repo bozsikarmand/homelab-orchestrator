@@ -390,5 +390,30 @@ as
     , p_recovery_count in number default 8
   ) return varchar2;
 
+  -- ===== Convenience wrappers for the current APEX session user =====
+  -- These resolve the user via lib_rbac_pkg.get_current_user_id so pages
+  -- don't have to pass :Pxx_USER_ID around.
+
+  procedure start_enrollment_current(
+    p_issuer in varchar2 default 'Nexus'
+    , p_secret  out varchar2
+    , p_uri     out varchar2
+  );
+
+  function complete_enrollment_current(
+    p_secret in varchar2
+    , p_otp    in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2;
+
+  function disable_for_current_user(
+    p_otp in varchar2
+  ) return boolean;
+
+  function regenerate_recovery_codes_current(
+    p_otp in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2;
+
 end lib_mfa_pkg;
 /
