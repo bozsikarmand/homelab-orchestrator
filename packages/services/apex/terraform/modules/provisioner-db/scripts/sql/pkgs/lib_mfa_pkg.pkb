@@ -710,5 +710,141 @@ as
       apex_debug.error('==> Error sending token: %s', sqlerrm);
   end send_token_procedure;
 
+  -- ===== High-level user-facing TOTP enrollment flow =====
+
+  procedure start_enrollment(
+    p_user_id in lib_users.id%type
+    , p_issuer  in varchar2 default 'Nexus'
+    , p_secret  out varchar2
+    , p_uri     out varchar2
+  )
+  is
+    l_email lib_users.email_address%type;
+  begin
+    select email_address into l_email from lib_users where id = p_user_id;
+    p_secret := generate_secret(p_length => 16);
+    p_uri := format_key_uri(
+      p_label_accountname => l_email
+      , p_label_issuer    => p_issuer
+      , p_secret          => p_secret
+      , p_issuer          => p_issuer
+    );
+  end start_enrollment;
+
+  function complete_enrollment(
+    p_user_id in lib_users.id%type
+    , p_secret  in varchar2
+    , p_otp     in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2
+  is
+    l_codes varchar2(4000);
+    l_code  varchar2(20);
+    l_dummy number;
+  begin
+    if validate_otp(p_secret => p_secret, p_otp => to_number(p_otp)) = 0 then
+      return null;
+    end if;
+
+    l_dummy := add_authenticator(p_user_id => p_user_id, p_secret => p_secret);
+    enable_mfa_on_user(p_user_id);
+    l_dummy := manage_mfa_auth_type_user(
+      p_user_id    => p_user_id
+      , p_auth_type => 'TOTP'
+      , p_auth_order => 1
+    );
+
+    -- Replace any existing recovery codes
+    remove_recovery_codes(p_user_id);
+    for i in 1..p_recovery_count loop
+      l_code := lib_util_pkg.generate_random_code(p_length => 10);
+      l_dummy := save_recovery_code(p_user_id => p_user_id, p_code => l_code);
+      l_codes := l_codes || case when l_codes is null then '' else ':' end || l_code;
+    end loop;
+
+    return l_codes;
+  exception
+    when others then
+      apex_debug.error('==> complete_enrollment error: %s', sqlerrm);
+      raise;
+  end complete_enrollment;
+
+  function disable_for_user(
+    p_user_id in lib_users.id%type
+    , p_otp     in varchar2
+  ) return boolean
+  is
+    l_secret varchar2(4000);
+  begin
+    -- Need the active secret to validate the OTP.
+    -- Fetch the encryption key in PL/SQL first; functions in private
+    -- packages cannot be referenced from SQL contexts.
+    declare
+      l_key varchar2(64) := get_mfa_encryption_key;
+      l_enc varchar2(4000);
+    begin
+      select secret into l_enc
+      from lib_authenticator
+      where user_id = p_user_id
+        and rownum = 1;
+      l_secret := lib_crypto_pkg.decrypt(l_enc, l_key);
+    end;
+
+    if validate_otp(p_secret => l_secret, p_otp => to_number(p_otp)) = 0 then
+      return false;
+    end if;
+
+    delete from lib_authenticator      where user_id = p_user_id;
+    delete from lib_recovery_codes     where user_id = p_user_id;
+    delete from lib_mfa_auth_types_user where user_id = p_user_id;
+    disable_mfa_on_user(p_user_id);
+    return true;
+  exception
+    when no_data_found then
+      -- Already disabled — still clear flag and report success.
+      disable_mfa_on_user(p_user_id);
+      return true;
+    when others then
+      apex_debug.error('==> disable_for_user error: %s', sqlerrm);
+      raise;
+  end disable_for_user;
+
+  function regenerate_recovery_codes(
+    p_user_id in lib_users.id%type
+    , p_otp     in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2
+  is
+    l_secret varchar2(4000);
+    l_codes  varchar2(4000);
+    l_code   varchar2(20);
+    l_dummy  number;
+  begin
+    -- Fetch the encryption key in PL/SQL first; functions in private
+    -- packages cannot be referenced from SQL contexts.
+    declare
+      l_key varchar2(64) := get_mfa_encryption_key;
+      l_enc varchar2(4000);
+    begin
+      select secret into l_enc
+      from lib_authenticator
+      where user_id = p_user_id
+        and rownum = 1;
+      l_secret := lib_crypto_pkg.decrypt(l_enc, l_key);
+    end;
+
+    if validate_otp(p_secret => l_secret, p_otp => to_number(p_otp)) = 0 then
+      return null;
+    end if;
+
+    remove_recovery_codes(p_user_id);
+    for i in 1..p_recovery_count loop
+      l_code := lib_util_pkg.generate_random_code(p_length => 10);
+      l_dummy := save_recovery_code(p_user_id => p_user_id, p_code => l_code);
+      l_codes := l_codes || case when l_codes is null then '' else ':' end || l_code;
+    end loop;
+    return l_codes;
+  end regenerate_recovery_codes;
+
 end lib_mfa_pkg;
 /
