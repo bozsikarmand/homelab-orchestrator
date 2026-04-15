@@ -512,15 +512,21 @@ as
       , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
     );
 
-    -- If the user picked a non-default language on the login form, persist
-    -- it as their preference now that we know who they are. They can still
-    -- override later from the Appearance page.
+    -- If the user picked a NON-default language on the login form,
+    -- persist it as their preference now that we know who they are.
+    -- We only act when the picked lang differs from the app's primary
+    -- language, otherwise every login would overwrite a deliberate
+    -- en-gb choice with the default.
     declare
       l_lang varchar2(20);
+      l_primary varchar2(20);
       l_existing varchar2(20);
     begin
       l_lang := apex_util.get_session_lang;
-      if l_lang is not null then
+      select application_primary_language into l_primary
+      from apex_applications where application_id = V('APP_ID');
+
+      if l_lang is not null and l_lang != l_primary then
         l_existing := apex_util.get_preference(
           p_preference => 'FSP_LANGUAGE_PREFERENCE'
           , p_user      => lower(V('APP_USER'))
