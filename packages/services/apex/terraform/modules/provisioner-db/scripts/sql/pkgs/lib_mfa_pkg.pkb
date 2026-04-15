@@ -846,5 +846,61 @@ as
     return l_codes;
   end regenerate_recovery_codes;
 
+  -- ===== Current-user wrappers =====
+
+  procedure start_enrollment_current(
+    p_issuer in varchar2 default 'Nexus'
+    , p_secret  out varchar2
+    , p_uri     out varchar2
+  )
+  is
+  begin
+    start_enrollment(
+      p_user_id => lib_rbac_pkg.get_current_user_id
+      , p_issuer  => p_issuer
+      , p_secret  => p_secret
+      , p_uri     => p_uri
+    );
+  end start_enrollment_current;
+
+  function complete_enrollment_current(
+    p_secret in varchar2
+    , p_otp    in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2
+  is
+  begin
+    return complete_enrollment(
+      p_user_id        => lib_rbac_pkg.get_current_user_id
+      , p_secret         => p_secret
+      , p_otp            => p_otp
+      , p_recovery_count => p_recovery_count
+    );
+  end complete_enrollment_current;
+
+  function disable_for_current_user(
+    p_otp in varchar2
+  ) return boolean
+  is
+  begin
+    return disable_for_user(
+      p_user_id => lib_rbac_pkg.get_current_user_id
+      , p_otp     => p_otp
+    );
+  end disable_for_current_user;
+
+  function regenerate_recovery_codes_current(
+    p_otp in varchar2
+    , p_recovery_count in number default 8
+  ) return varchar2
+  is
+  begin
+    return regenerate_recovery_codes(
+      p_user_id        => lib_rbac_pkg.get_current_user_id
+      , p_otp            => p_otp
+      , p_recovery_count => p_recovery_count
+    );
+  end regenerate_recovery_codes_current;
+
 end lib_mfa_pkg;
 /
