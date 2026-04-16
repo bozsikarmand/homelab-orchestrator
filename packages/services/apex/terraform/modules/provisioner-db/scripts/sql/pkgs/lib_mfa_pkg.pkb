@@ -600,10 +600,7 @@ as
     l_code_id number;
     l_code_hash varchar2(4000);
   begin
-    l_code_hash := rawtohex(dbms_crypto.hash(
-      utl_raw.cast_to_raw(p_code)
-      , dbms_crypto.hash_sh256
-    ));
+    l_code_hash := lib_crypto_pkg.hash(p_code);
 
     insert into lib_recovery_codes (user_id, code, is_active, number_of_tries, creation_date)
     values (p_user_id, l_code_hash, true, 0, systimestamp)
@@ -624,33 +621,30 @@ as
     , p_code in varchar2
   ) return boolean
   is
-    l_count number;
-    l_code_hash varchar2(4000);
+    l_found boolean := false;
   begin
-    l_code_hash := rawtohex(dbms_crypto.hash(
-      utl_raw.cast_to_raw(p_code)
-      , dbms_crypto.hash_sh256
-    ));
+    -- Argon2 hash includes salt, so we must verify each active code individually
+    for r in (
+      select id, code from lib_recovery_codes
+      where user_id = p_user_id and is_active = true and number_of_tries < 3
+    ) loop
+      if lib_crypto_pkg.verify(p_code, r.code) then
+        update lib_recovery_codes
+        set is_active = false, use_date = systimestamp
+        where id = r.id;
+        l_found := true;
+        exit;
+      end if;
+    end loop;
 
-    select count(*)
-    into l_count
-    from lib_recovery_codes
-    where user_id = p_user_id
-    and code = l_code_hash
-    and is_active = true
-    and number_of_tries < 3;
-
-    if l_count > 0 then
+    if not l_found then
+      -- Increment tries on all active codes (brute force protection)
       update lib_recovery_codes
-      set is_active = false
-        , use_date = systimestamp
-      where user_id = p_user_id
-      and code = l_code_hash;
-
-      return true;
+      set number_of_tries = number_of_tries + 1
+      where user_id = p_user_id and is_active = true;
     end if;
 
-    return false;
+    return l_found;
   exception
     when others then
       apex_debug.error('==> Error validating recovery code: %s', sqlerrm);
@@ -742,7 +736,7 @@ as
     l_code  varchar2(20);
     l_dummy number;
   begin
-    if validate_otp(p_secret => p_secret, p_otp => to_number(p_otp)) = 0 then
+    if validate_otp(p_secret => p_secret, p_otp => to_number(p_otp), p_skew => 90) = 0 then
       return null;
     end if;
 
@@ -790,7 +784,7 @@ as
       l_secret := lib_crypto_pkg.decrypt(l_enc, l_key);
     end;
 
-    if validate_otp(p_secret => l_secret, p_otp => to_number(p_otp)) = 0 then
+    if validate_otp(p_secret => l_secret, p_otp => to_number(p_otp), p_skew => 90) = 0 then
       return false;
     end if;
 
@@ -833,7 +827,7 @@ as
       l_secret := lib_crypto_pkg.decrypt(l_enc, l_key);
     end;
 
-    if validate_otp(p_secret => l_secret, p_otp => to_number(p_otp)) = 0 then
+    if validate_otp(p_secret => l_secret, p_otp => to_number(p_otp), p_skew => 90) = 0 then
       return null;
     end if;
 
@@ -901,6 +895,340 @@ as
       , p_recovery_count => p_recovery_count
     );
   end regenerate_recovery_codes_current;
+
+  -- ===== Email MFA =====
+
+  procedure enable_email_mfa(
+    p_user_id in lib_users.id%type
+    , p_as_primary in boolean default null
+  )
+  is
+    l_has_totp  number;
+    l_has_email number;
+    l_order     number;
+    l_dummy     number;
+  begin
+    -- Check if already enabled
+    select count(*) into l_has_email
+    from lib_mfa_auth_types_user
+    where user_id = p_user_id and auth_type = 'EMAIL' and is_enabled = true;
+
+    if l_has_email > 0 then
+      return; -- already enabled
+    end if;
+
+    -- Determine order: if p_as_primary is set, use it; otherwise auto
+    select count(*) into l_has_totp
+    from lib_mfa_auth_types_user
+    where user_id = p_user_id and auth_type = 'TOTP' and is_enabled = true;
+
+    if p_as_primary is not null then
+      if p_as_primary then
+        l_order := 1;
+        -- Demote existing primary to secondary
+        update lib_mfa_auth_types_user
+        set auth_order = 2, updated_at = systimestamp
+        where user_id = p_user_id and auth_order = 1 and is_enabled = true;
+      else
+        -- Can only be secondary if a primary exists
+        if l_has_totp = 0 then
+          raise_application_error(-20030, 'Cannot set secondary without a primary method');
+        end if;
+        l_order := 2;
+      end if;
+    else
+      -- Auto: primary if nothing else, secondary otherwise
+      l_order := case when l_has_totp > 0 then 2 else 1 end;
+    end if;
+
+    l_dummy := manage_mfa_auth_type_user(
+      p_user_id   => p_user_id
+      , p_auth_type => 'EMAIL'
+      , p_auth_order => l_order
+    );
+
+    -- Ensure user is marked as MFA active
+    enable_mfa_on_user(p_user_id);
+
+    -- Generate recovery codes if none exist
+    declare
+      l_cnt number;
+    begin
+      select count(*) into l_cnt from lib_recovery_codes
+      where user_id = p_user_id and is_active = true;
+      if l_cnt = 0 then
+        remove_recovery_codes(p_user_id);
+        for i in 1..8 loop
+          l_dummy := save_recovery_code(
+            p_user_id => p_user_id
+            , p_code => lib_util_pkg.generate_random_code(p_length => 10)
+          );
+        end loop;
+      end if;
+    end;
+  end enable_email_mfa;
+
+  procedure enable_email_mfa_current(
+    p_as_primary in boolean default null
+  ) is
+  begin
+    enable_email_mfa(lib_rbac_pkg.get_current_user_id, p_as_primary);
+  end enable_email_mfa_current;
+
+  procedure disable_email_mfa(
+    p_user_id in lib_users.id%type
+  )
+  is
+    l_was_primary number;
+  begin
+    -- Check if this was the primary method
+    select nvl(max(case when auth_order = 1 then 1 else 0 end), 0)
+    into l_was_primary
+    from lib_mfa_auth_types_user
+    where user_id = p_user_id and auth_type = 'EMAIL' and is_enabled = true;
+
+    -- Remove email auth type
+    delete from lib_mfa_auth_types_user
+    where user_id = p_user_id and auth_type = 'EMAIL';
+
+    -- If it was primary, promote secondary to primary
+    if l_was_primary = 1 then
+      update lib_mfa_auth_types_user
+      set auth_order = 1, updated_at = systimestamp
+      where user_id = p_user_id and auth_order = 2 and is_enabled = true
+        and rownum = 1;
+    end if;
+
+    -- If no methods remain, disable MFA entirely
+    declare
+      l_cnt number;
+    begin
+      select count(*) into l_cnt from lib_mfa_auth_types_user
+      where user_id = p_user_id and is_enabled = true;
+      if l_cnt = 0 then
+        disable_mfa_on_user(p_user_id);
+      end if;
+    end;
+  end disable_email_mfa;
+
+  procedure disable_email_mfa_current is
+  begin
+    disable_email_mfa(lib_rbac_pkg.get_current_user_id);
+  end disable_email_mfa_current;
+
+  function send_mfa_email_link(
+    p_user_id in lib_users.id%type
+    , p_apex_session_id in number
+    , p_base_url in varchar2 default null
+    , p_expiry_minutes in number default 10
+  ) return varchar2
+  is
+    l_token varchar2(200);
+    l_email lib_users.email_address%type;
+    l_url   varchar2(4000);
+    l_dummy number;
+  begin
+    -- Invalidate any pending EMAIL_MFA tokens for this user
+    update lib_token
+    set is_active = false, used_at = systimestamp
+    where user_id = p_user_id and action = 'EMAIL_MFA' and is_active = true;
+
+    -- Generate new token
+    l_token := generate_token(
+      p_user_id       => p_user_id
+      , p_token_type  => 'EMAIL_MFA'
+      , p_expiry_minutes => p_expiry_minutes
+    );
+
+    -- Store the APEX session ID in the token action field so we can
+    -- mark the correct session as verified. We encode it as EMAIL_MFA:<session_id>
+    update lib_token
+    set action = 'EMAIL_MFA:' || p_apex_session_id
+    where user_id = p_user_id and token = l_token and is_active = true;
+
+    -- Build verification URL
+    select email_address into l_email from lib_users where id = p_user_id;
+    l_url := nvl(p_base_url, apex_util.host_url('SCRIPT')) || 'f?p=' || v('APP_ID') || ':4:0::::P4_TOKEN:' || l_token;
+
+    -- Send email
+    l_dummy := lib_mail_pkg.send(
+      p_to        => l_email
+      , p_from    => 'noreply@armands.dev'
+      , p_subject => 'Nexus - Bejelentkezés megerősítése'
+      , p_body    => 'Kattints az alábbi linkre a bejelentkezés megerősítéséhez: ' || l_url
+      , p_body_html => '<h2>Bejelentkezés megerősítése</h2>'
+        || '<p>Kattints az alábbi gombra a bejelentkezés megerősítéséhez:</p>'
+        || '<p><a href="' || l_url || '" style="display:inline-block;padding:12px 24px;'
+        || 'background-color:#10B981;color:#fff;text-decoration:none;border-radius:6px;'
+        || 'font-weight:bold;">Megerősítés</a></p>'
+        || '<p>A link érvényessége: ' || p_expiry_minutes || ' perc.</p>'
+        || '<p>Ha nem te kezdeményezted, hagyd figyelmen kívül ezt az emailt.</p>'
+    );
+    lib_mail_pkg.push_queue;
+
+    return l_token;
+  end send_mfa_email_link;
+
+  function verify_mfa_email_link(
+    p_token in varchar2
+  ) return number
+  is
+    l_user_id number;
+    l_action  varchar2(200);
+    l_session_id number;
+  begin
+    -- Find valid token
+    select user_id, action into l_user_id, l_action
+    from lib_token
+    where token = p_token
+      and is_active = true
+      and expires_on > systimestamp
+      and action like 'EMAIL_MFA:%';
+
+    -- Extract session ID
+    l_session_id := to_number(substr(l_action, instr(l_action, ':') + 1));
+
+    -- Invalidate the token
+    update lib_token
+    set is_active = false, used_at = systimestamp
+    where token = p_token;
+
+    -- Mark session as MFA-verified
+    mark_session_mfa_verified(l_session_id);
+
+    return l_user_id;
+  exception
+    when no_data_found then
+      return null;
+  end verify_mfa_email_link;
+
+  -- ===== MFA Method Priority =====
+
+  function get_mfa_methods(
+    p_user_id in lib_users.id%type
+  ) return varchar2
+  is
+    l_json varchar2(4000);
+  begin
+    select '[' || listagg(
+      '{"type":"' || auth_type || '","order":' || auth_order || ',"enabled":' ||
+      case when is_enabled then 'true' else 'false' end || '}', ','
+    ) within group (order by auth_order) || ']'
+    into l_json
+    from lib_mfa_auth_types_user
+    where user_id = p_user_id;
+
+    return nvl(l_json, '[]');
+  exception
+    when no_data_found then return '[]';
+  end get_mfa_methods;
+
+  function get_mfa_methods_current return varchar2
+  is
+  begin
+    return get_mfa_methods(lib_rbac_pkg.get_current_user_id);
+  end get_mfa_methods_current;
+
+  procedure set_method_primary(
+    p_user_id in lib_users.id%type
+    , p_auth_type in varchar2
+  )
+  is
+    l_cnt number;
+  begin
+    -- Verify the method is enabled
+    select count(*) into l_cnt
+    from lib_mfa_auth_types_user
+    where user_id = p_user_id and auth_type = p_auth_type and is_enabled = true;
+
+    if l_cnt = 0 then
+      raise_application_error(-20031, 'Method ' || p_auth_type || ' is not enabled');
+    end if;
+
+    -- Demote current primary to secondary
+    update lib_mfa_auth_types_user
+    set auth_order = 2, updated_at = systimestamp
+    where user_id = p_user_id and auth_order = 1 and auth_type != p_auth_type and is_enabled = true;
+
+    -- Set the requested method as primary
+    update lib_mfa_auth_types_user
+    set auth_order = 1, updated_at = systimestamp
+    where user_id = p_user_id and auth_type = p_auth_type;
+  end set_method_primary;
+
+  procedure set_method_primary_current(
+    p_auth_type in varchar2
+  ) is
+  begin
+    set_method_primary(lib_rbac_pkg.get_current_user_id, p_auth_type);
+  end set_method_primary_current;
+
+  -- ===== Recovery Code Helpers =====
+
+  function get_active_recovery_count(
+    p_user_id in lib_users.id%type
+  ) return number
+  is
+    l_cnt number;
+  begin
+    select count(*) into l_cnt
+    from lib_recovery_codes
+    where user_id = p_user_id and is_active = true;
+    return l_cnt;
+  end get_active_recovery_count;
+
+  function get_active_recovery_count_current return number
+  is
+  begin
+    return get_active_recovery_count(lib_rbac_pkg.get_current_user_id);
+  end get_active_recovery_count_current;
+
+  function get_recovery_codes(
+    p_user_id in lib_users.id%type
+  ) return varchar2
+  is
+    l_codes varchar2(4000);
+  begin
+    select listagg(code, ':') within group (order by id)
+    into l_codes
+    from lib_recovery_codes
+    where user_id = p_user_id and is_active = true;
+    return l_codes;
+  exception
+    when no_data_found then return null;
+  end get_recovery_codes;
+
+  function get_recovery_codes_current return varchar2
+  is
+  begin
+    return get_recovery_codes(lib_rbac_pkg.get_current_user_id);
+  end get_recovery_codes_current;
+
+  -- ===== Session MFA Verification =====
+
+  procedure mark_session_mfa_verified(
+    p_apex_session_id in number
+  )
+  is
+  begin
+    update lib_auth_sessions
+    set mfa_verified = true
+    where apex_session_id = p_apex_session_id;
+  end mark_session_mfa_verified;
+
+  function is_session_mfa_verified(
+    p_apex_session_id in number
+  ) return boolean
+  is
+    l_verified boolean;
+  begin
+    select mfa_verified into l_verified
+    from lib_auth_sessions
+    where apex_session_id = p_apex_session_id;
+    return nvl(l_verified, false);
+  exception
+    when no_data_found then return false;
+  end is_session_mfa_verified;
 
 end lib_mfa_pkg;
 /

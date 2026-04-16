@@ -238,6 +238,33 @@ as
     p_configuration in out nocopy apex_authentication.t_configuration
   );
 
+  -- LOGIN_WITH_TOTP: verifies 6-digit TOTP code.
+  function apex_verify_totp(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean;
+
+  -- LOGIN_WITH_EMAIL_TOKEN: verifies email MFA token.
+  function apex_verify_email_token(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean;
+
+  -- LOGIN_WITH_RECOVERY_CODE: verifies recovery code.
+  function apex_verify_recovery(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean;
+
+  -- LOGIN_WITH_APP_CODE: verifies companion app code (future).
+  function apex_verify_app_code(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean;
+
+  -- Shared MFA post-auth: marks session as MFA-verified, redirects to dashboard.
+  procedure apex_post_mfa;
+
   -- Verify Function: returns TRUE if nxs_ctx user_id is set
   -- (= fully authenticated past stage 2).
   function apex_verify_session return boolean;
