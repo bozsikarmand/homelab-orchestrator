@@ -687,20 +687,30 @@ as
 
     dbms_session.set_context('nxs_ctx', 'user_id', l_user_id);
 
+    -- Persist session in lib_auth_sessions (used by apex_verify_session on Apps 102+)
+    merge into lib_auth_sessions s
+    using dual on (s.apex_session_id = V('APP_SESSION'))
+    when matched then
+      update set user_id = l_user_id,
+                 authenticated_at = systimestamp,
+                 expires_at = systimestamp + interval '12' hour
+    when not matched then
+      insert (apex_session_id, user_id, expires_at)
+      values (V('APP_SESSION'), l_user_id, systimestamp + interval '12' hour);
+    commit;
+
     l_ok := post_authentication(
       p_user_id    => l_user_id
       , p_ip_address => owa_util.get_cgi_env('REMOTE_ADDR')
       , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
     );
 
-    -- If MFA is enabled and this session is NOT yet verified, redirect to MFA challenge
-    if l_mfa_active and not lib_mfa_pkg.is_session_mfa_verified(V('APP_SESSION')) then
-      apex_util.set_session_state(
-        p_name   => 'FSP_AFTER_LOGIN_URL'
-        , p_value  => apex_page.get_url(p_application => 101, p_page => 3, p_session => V('APP_SESSION'))
-        , p_commit => true
-      );
-    end if;
+    -- Redirect to Dashboard (App 102) after successful authentication
+    apex_util.set_session_state(
+      p_name   => 'FSP_AFTER_LOGIN_URL'
+      , p_value  => 'f?p=102:1:' || V('APP_SESSION')
+      , p_commit => true
+    );
   end apex_post_auth;
 
   -- Verify Function — runs on every page request to check session validity.
