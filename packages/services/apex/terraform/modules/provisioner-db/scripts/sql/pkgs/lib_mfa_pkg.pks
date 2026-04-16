@@ -415,5 +415,134 @@ as
     , p_recovery_count in number default 8
   ) return varchar2;
 
+  -- ===== Email MFA =====
+
+  /**
+   * Enable email MFA for a user. Registers AUTH_TYPE='EMAIL' in
+   * lib_mfa_auth_types_user. No secret needed — uses the user's
+   * registered email address.
+   *
+   * @param p_user_id User ID
+   * @param p_as_primary TRUE to set as primary method (default: auto — primary if no other method, secondary otherwise)
+   */
+  procedure enable_email_mfa(
+    p_user_id in lib_users.id%type
+    , p_as_primary in boolean default null
+  );
+
+  procedure enable_email_mfa_current(
+    p_as_primary in boolean default null
+  );
+
+  /**
+   * Disable email MFA for a user. If this was the primary method,
+   * the secondary (if any) is promoted to primary.
+   *
+   * @param p_user_id User ID
+   */
+  procedure disable_email_mfa(
+    p_user_id in lib_users.id%type
+  );
+
+  procedure disable_email_mfa_current;
+
+  /**
+   * Send an MFA verification email link. Generates a token, invalidates
+   * any pending EMAIL_MFA tokens for the user, and sends the email.
+   *
+   * @param p_user_id User ID
+   * @param p_apex_session_id APEX session to mark as verified on click
+   * @param p_base_url Base URL for the verification link
+   * @param p_expiry_minutes Token expiry (default 10)
+   * @return varchar2 The generated token (for testing; callers don't normally need this)
+   */
+  function send_mfa_email_link(
+    p_user_id in lib_users.id%type
+    , p_apex_session_id in number
+    , p_base_url in varchar2 default null
+    , p_expiry_minutes in number default 10
+  ) return varchar2;
+
+  /**
+   * Verify an email MFA token (called when user clicks the link).
+   * Validates the token, marks the APEX session as MFA-verified,
+   * and invalidates the token.
+   *
+   * @param p_token The token from the URL
+   * @return number User ID if valid, NULL if invalid/expired
+   */
+  function verify_mfa_email_link(
+    p_token in varchar2
+  ) return number;
+
+  -- ===== MFA Method Priority =====
+
+  /**
+   * Get MFA methods for a user as JSON array.
+   * Returns: [{"type":"TOTP","order":1,"enabled":true},{"type":"EMAIL","order":2,"enabled":true}]
+   *
+   * @param p_user_id User ID
+   * @return varchar2 JSON array
+   */
+  function get_mfa_methods(
+    p_user_id in lib_users.id%type
+  ) return varchar2;
+
+  function get_mfa_methods_current return varchar2;
+
+  /**
+   * Set a method as primary (order=1). The other active method (if any)
+   * becomes secondary (order=2). Raises error if the method is not enabled.
+   *
+   * @param p_user_id User ID
+   * @param p_auth_type 'TOTP' or 'EMAIL'
+   */
+  procedure set_method_primary(
+    p_user_id in lib_users.id%type
+    , p_auth_type in varchar2
+  );
+
+  procedure set_method_primary_current(
+    p_auth_type in varchar2
+  );
+
+  -- ===== Recovery Code Helpers =====
+
+  /**
+   * Count of active (unused) recovery codes for a user.
+   */
+  function get_active_recovery_count(
+    p_user_id in lib_users.id%type
+  ) return number;
+
+  function get_active_recovery_count_current return number;
+
+  /**
+   * Get active recovery codes as colon-delimited string.
+   * Caller is responsible for verifying the user's identity (OTP/password)
+   * before calling this.
+   */
+  function get_recovery_codes(
+    p_user_id in lib_users.id%type
+  ) return varchar2;
+
+  function get_recovery_codes_current return varchar2;
+
+  -- ===== Session MFA Verification =====
+
+  /**
+   * Mark an APEX session as MFA-verified.
+   */
+  procedure mark_session_mfa_verified(
+    p_apex_session_id in number
+  );
+
+  /**
+   * Check if an APEX session has been MFA-verified.
+   */
+  function is_session_mfa_verified(
+    p_apex_session_id in number
+  ) return boolean;
+
 end lib_mfa_pkg;
 /

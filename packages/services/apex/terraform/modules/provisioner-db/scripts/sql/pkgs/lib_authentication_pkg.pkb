@@ -461,6 +461,15 @@ as
     -- Everywhere else STANDARD_LOGIN is active.
     if V('APP_ID') = '101' and V('APP_PAGE_ID') = '1' then
       p_configuration.authentication_name := 'CHECK_USER';
+    elsif V('APP_ID') = '101' and V('APP_PAGE_ID') = '3' then
+      -- Select MFA scheme based on request
+      case V('REQUEST')
+        when 'VERIFY_OTP'      then p_configuration.authentication_name := 'LOGIN_WITH_TOTP';
+        when 'VERIFY_EMAIL'    then p_configuration.authentication_name := 'LOGIN_WITH_EMAIL_TOKEN';
+        when 'VERIFY_RECOVERY' then p_configuration.authentication_name := 'LOGIN_WITH_RECOVERY_CODE';
+        when 'VERIFY_APP'      then p_configuration.authentication_name := 'LOGIN_WITH_APP_CODE';
+        else p_configuration.authentication_name := 'LOGIN_WITH_TOTP'; -- default
+      end case;
     else
       p_configuration.authentication_name := 'STANDARD_LOGIN';
     end if;
@@ -551,15 +560,125 @@ as
     );
   end apex_post_check_user;
 
-  -- STANDARD_LOGIN post-auth: fully authenticated.
-  -- Sets nxs_ctx user_id (server-side) and tracks the session.
-  procedure apex_post_auth
+  -- Helper: resolve user ID from email
+  function get_user_id_by_email(p_email in varchar2) return number
+  is
+    l_id number;
+  begin
+    select id into l_id from lib_users where lower(email_address) = lower(p_email);
+    return l_id;
+  exception when no_data_found then return null;
+  end get_user_id_by_email;
+
+  -- LOGIN_WITH_TOTP: verifies 6-digit TOTP code.
+  function apex_verify_totp(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean
+  is
+    l_user_id number := get_user_id_by_email(p_username);
+    l_secret  varchar2(4000);
+    l_key     varchar2(64);
+    l_enc     varchar2(4000);
+  begin
+    if l_user_id is null then return false; end if;
+    if not regexp_like(p_password, '^[0-9]{6}$') then return false; end if;
+
+    select secret into l_enc from lib_authenticator
+    where user_id = l_user_id and rownum = 1;
+
+    select config_value into l_key from lib_config
+    where config_key = 'MFA_ENCRYPTION_KEY';
+
+    l_secret := lib_crypto_pkg.decrypt(l_enc, l_key);
+
+    return lib_mfa_pkg.validate_otp(
+      p_secret => l_secret, p_otp => to_number(p_password), p_skew => 90
+    ) = 1;
+  exception
+    when no_data_found then return false;
+  end apex_verify_totp;
+
+  -- LOGIN_WITH_EMAIL_TOKEN: verifies email MFA token.
+  function apex_verify_email_token(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean
+  is
+    l_user_id number;
+  begin
+    -- p_password contains the email token
+    l_user_id := lib_mfa_pkg.verify_mfa_email_link(p_password);
+    return l_user_id is not null;
+  end apex_verify_email_token;
+
+  -- LOGIN_WITH_RECOVERY_CODE: verifies recovery code.
+  function apex_verify_recovery(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean
+  is
+    l_user_id number := get_user_id_by_email(p_username);
+  begin
+    if l_user_id is null then return false; end if;
+    return lib_mfa_pkg.validate_recovery_code(
+      p_user_id => l_user_id, p_code => p_password
+    );
+  end apex_verify_recovery;
+
+  -- LOGIN_WITH_APP_CODE: companion app (future).
+  function apex_verify_app_code(
+    p_username in varchar2
+    , p_password in varchar2
+  ) return boolean
+  is
+  begin
+    -- Placeholder for future companion app authentication
+    return false;
+  end apex_verify_app_code;
+
+  -- Shared MFA post-auth: mark session as MFA-verified, redirect to dashboard.
+  procedure apex_post_mfa
   is
     l_user_id lib_users.id%type;
-    l_ok      boolean;
+  begin
+    -- Ensure lib_auth_sessions row exists for this session
+    begin
+      select id into l_user_id from lib_users
+      where lower(email_address) = lower(V('APP_USER'));
+    exception when no_data_found then return;
+    end;
+
+    merge into lib_auth_sessions s
+    using dual on (s.apex_session_id = V('APP_SESSION'))
+    when matched then
+      update set mfa_verified = true
+    when not matched then
+      insert (apex_session_id, user_id, mfa_verified, expires_at)
+      values (V('APP_SESSION'), l_user_id, true, systimestamp + interval '12' hour);
+    commit;
+
+    -- Also set nxs_ctx if not already set
+    dbms_session.set_context('nxs_ctx', 'user_id', l_user_id);
+
+    apex_util.set_session_state(
+      p_name   => 'FSP_AFTER_LOGIN_URL'
+      , p_value  => apex_page.get_url(p_application => 102, p_page => 1, p_session => V('APP_SESSION'))
+      , p_commit => true
+    );
+  end apex_post_mfa;
+
+  -- STANDARD_LOGIN post-auth: fully authenticated.
+  -- Sets nxs_ctx user_id (server-side) and tracks the session.
+  -- If user has MFA enabled, redirects to MFA challenge page.
+  procedure apex_post_auth
+  is
+    l_user_id    lib_users.id%type;
+    l_mfa_active boolean;
+    l_ok         boolean;
   begin
     begin
-      select id into l_user_id
+      select id, is_mfa_active into l_user_id, l_mfa_active
       from lib_users
       where lower(email_address) = lower(V('APP_USER'));
     exception
@@ -573,14 +692,24 @@ as
       , p_ip_address => owa_util.get_cgi_env('REMOTE_ADDR')
       , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
     );
+
+    -- If MFA is enabled and this session is NOT yet verified, redirect to MFA challenge
+    if l_mfa_active and not lib_mfa_pkg.is_session_mfa_verified(V('APP_SESSION')) then
+      apex_util.set_session_state(
+        p_name   => 'FSP_AFTER_LOGIN_URL'
+        , p_value  => apex_page.get_url(p_application => 101, p_page => 3, p_session => V('APP_SESSION'))
+        , p_commit => true
+      );
+    end if;
   end apex_post_auth;
 
   -- Verify Function — runs on every page request to check session validity.
   -- Returns TRUE if:
   --   - fully authenticated (row exists in lib_auth_sessions — Stage 2 done), OR
   --   - on the Auth app (101) with Stage 1 complete (APP_USER != nobody)
-  --     so user can proceed to Page 2 for password entry.
-  -- Apps 102-105 require full Stage 2 auth.
+  --     so user can proceed to Page 2/3 for password/MFA entry.
+  -- NOTE: MFA check is NOT done here — it's handled by an Application Process
+  -- on Apps 102-105 (verify functions must not redirect, only return TRUE/FALSE).
   function apex_verify_session return boolean
   is
     l_count number;
@@ -594,6 +723,7 @@ as
       return true;
     end if;
 
+    -- Auth app: allow if user has started the login flow (APP_USER set)
     if V('APP_ID') = '101'
        and V('APP_USER') is not null
        and lower(V('APP_USER')) != 'nobody' then

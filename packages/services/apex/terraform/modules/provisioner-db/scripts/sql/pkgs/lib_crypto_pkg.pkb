@@ -38,35 +38,31 @@ as
     l_encrypted raw(32767);
     l_key_raw raw(32);
     l_data_raw raw(32767);
-    l_iv raw(16); -- Initialization Vector (IV) for GCM
+    l_iv raw(12);
+    l_tag raw(16);
     l_result raw(32767);
   begin
-    -- Convert data to RAW
     l_data_raw := utl_raw.cast_to_raw(p_data);
 
-    -- Hash the key to get a consistent 256-bit key
     l_key_raw := dbms_crypto.hash(
       src => utl_raw.cast_to_raw(p_key)
       , typ => dbms_crypto.hash_sh256
     );
 
-    -- Generate random IV (12 bytes is recommended for GCM)
     l_iv := dbms_crypto.randombytes(12);
 
-    -- Encrypt using AES-256-GCM
-    -- Note: Oracle 12.2+ supports GCM mode
+    -- AES-256-GCM: Oracle 23ai+ requires the tag OUT parameter
     l_encrypted := dbms_crypto.encrypt(
       src => l_data_raw
       , typ => dbms_crypto.encrypt_aes256 + dbms_crypto.chain_gcm + dbms_crypto.pad_none
       , key => l_key_raw
       , iv => l_iv
+      , tag => l_tag
     );
 
-    -- Prepend IV to encrypted data (IV is not secret, needed for decryption)
-    -- Format: [IV (12 bytes)][Encrypted Data + Auth Tag]
-    l_result := utl_raw.concat(l_iv, l_encrypted);
+    -- Format: [IV 12B][TAG 16B][Ciphertext]
+    l_result := utl_raw.concat(l_iv, l_tag, l_encrypted);
 
-    -- Return Base64 encoded result
     return utl_raw.cast_to_varchar2(utl_encode.base64_encode(l_result));
 
   exception
@@ -88,38 +84,36 @@ as
     l_decrypted raw(32767);
     l_key_raw raw(32);
     l_encrypted_raw raw(32767);
-    l_iv raw(16);
+    l_iv raw(12);
+    l_tag raw(16);
     l_ciphertext raw(32767);
   begin
-    -- Decode Base64 encrypted data
     l_encrypted_raw := utl_encode.base64_decode(utl_raw.cast_to_raw(p_encrypted_data));
 
-    -- Extract IV (first 12 bytes) and ciphertext (rest)
+    -- Format: [IV 12B][TAG 16B][Ciphertext]
     l_iv := utl_raw.substr(l_encrypted_raw, 1, 12);
-    l_ciphertext := utl_raw.substr(l_encrypted_raw, 13);
+    l_tag := utl_raw.substr(l_encrypted_raw, 13, 16);
+    l_ciphertext := utl_raw.substr(l_encrypted_raw, 29);
 
-    -- Hash the key to get the same 256-bit key used for encryption
     l_key_raw := dbms_crypto.hash(
       src => utl_raw.cast_to_raw(p_key)
       , typ => dbms_crypto.hash_sh256
     );
 
-    -- Decrypt using AES-256-GCM with the extracted IV
-    -- GCM will verify authentication tag and fail if data was tampered
+    -- AES-256-GCM: Oracle 23ai+ requires the tag IN parameter
     l_decrypted := dbms_crypto.decrypt(
       src => l_ciphertext
       , typ => dbms_crypto.encrypt_aes256 + dbms_crypto.chain_gcm + dbms_crypto.pad_none
       , key => l_key_raw
       , iv => l_iv
+      , tag => l_tag
     );
 
-    -- Convert RAW back to VARCHAR2
     return utl_raw.cast_to_varchar2(l_decrypted);
 
   exception
     when others then
       apex_debug.error('==> Error decrypting data: %s', sqlerrm);
-      -- GCM authentication failure will raise an error here
       raise_application_error(-20002, 'Decryption failed (data may be corrupted or tampered): ' || sqlerrm);
   end decrypt;
 
