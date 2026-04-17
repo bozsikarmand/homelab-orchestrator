@@ -372,6 +372,10 @@ install_packages() {
 ALTER SESSION SET CONTAINER = ${ORACLE_PDB};
 ALTER SESSION SET CURRENT_SCHEMA = ${WORKSPACE_SCHEMA};
 SET SERVEROUTPUT ON SIZE UNLIMITED
+-- DEFINE OFF: package source files contain literal '&' (e.g. URL fragments
+-- in doc comments like "secret=...&issuer=..."); without this sqlplus would
+-- prompt "Enter value for issuer:" on stdin and hang the whole install.
+SET DEFINE OFF
 WHENEVER SQLERROR CONTINUE
 
 @${pks_file}
@@ -399,6 +403,10 @@ EOSQL
 ALTER SESSION SET CONTAINER = ${ORACLE_PDB};
 ALTER SESSION SET CURRENT_SCHEMA = ${WORKSPACE_SCHEMA};
 SET SERVEROUTPUT ON SIZE UNLIMITED
+-- DEFINE OFF: package source files contain literal '&' (e.g. URL fragments
+-- in doc comments like "secret=...&issuer=..."); without this sqlplus would
+-- prompt "Enter value for issuer:" on stdin and hang the whole install.
+SET DEFINE OFF
 WHENEVER SQLERROR CONTINUE
 
 @${pkb_file}
