@@ -55,11 +55,9 @@ as
       return false;
     end if;
 
-    -- Check against HIBP Pwned Passwords database
-    if lib_hibp_pkg.check_password_pwned(p_password) then
-      apex_debug.warn('==> Password found in HIBP breach database');
-      return false;
-    end if;
+    -- HIBP check is intentionally NOT done here.
+    -- Callers (UI) decide whether to surface HIBP as advisory or hard block.
+    -- See lib_hibp_pkg.check_password_pwned / get_password_breach_count.
 
     return true;
 
@@ -107,10 +105,24 @@ as
   /**
    * Changes a user's password
    */
+  function check_hibp(
+    p_password in varchar2
+  ) return number
+  is
+  begin
+    if p_password is null then return 0; end if;
+    return nvl(lib_hibp_pkg.get_password_breach_count(p_password), 0);
+  exception
+    when others then
+      apex_debug.warn('==> HIBP check failed: %s', sqlerrm);
+      return 0;
+  end check_hibp;
+
   function change_password(
     p_user_id in lib_users.id%type
     , p_old_password in varchar2
     , p_new_password in varchar2
+    , p_block_on_hibp in boolean default true
   ) return boolean
   is
     l_current_hash varchar2(4000);
@@ -118,9 +130,15 @@ as
   begin
     apex_debug.info('==> Password change request for user ID: %s', p_user_id);
 
-    -- Validate new password
+    -- Validate new password (technical requirements only — HIBP separate)
     if not validate_password(p_new_password) then
       apex_debug.warn('==> New password does not meet requirements');
+      return false;
+    end if;
+
+    -- HIBP check — block if requested
+    if p_block_on_hibp and check_hibp(p_new_password) > 0 then
+      apex_debug.warn('==> Password found in HIBP — blocked by p_block_on_hibp=TRUE');
       return false;
     end if;
 

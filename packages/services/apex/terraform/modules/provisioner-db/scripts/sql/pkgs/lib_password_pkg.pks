@@ -30,7 +30,16 @@ as
     p_user_id in lib_users.id%type
     , p_old_password in varchar2
     , p_new_password in varchar2
+    , p_block_on_hibp in boolean default true
   ) return boolean;
+
+  /**
+   * Returns the HIBP breach count for a password (0 if clean or API unreachable).
+   * Centralized HIBP wrapper for UI advisory checks (e.g. password change form).
+   */
+  function check_hibp(
+    p_password in varchar2
+  ) return number;
 
   /**
    * Initiates forgotten password process
