@@ -462,13 +462,13 @@ as
     if V('APP_ID') = '101' and V('APP_PAGE_ID') = '1' then
       p_configuration.authentication_name := 'CHECK_USER';
     elsif V('APP_ID') = '101' and V('APP_PAGE_ID') = '3' then
-      -- Select MFA scheme based on request
+      -- Select MFA scheme based on REQUEST set by Page 3 buttons
       case V('REQUEST')
         when 'VERIFY_OTP'      then p_configuration.authentication_name := 'LOGIN_WITH_TOTP';
         when 'VERIFY_EMAIL'    then p_configuration.authentication_name := 'LOGIN_WITH_EMAIL_TOKEN';
         when 'VERIFY_RECOVERY' then p_configuration.authentication_name := 'LOGIN_WITH_RECOVERY_CODE';
         when 'VERIFY_APP'      then p_configuration.authentication_name := 'LOGIN_WITH_APP_CODE';
-        else p_configuration.authentication_name := 'LOGIN_WITH_TOTP'; -- default
+        else p_configuration.authentication_name := 'STANDARD_LOGIN'; -- non-submit page load
       end case;
     else
       p_configuration.authentication_name := 'STANDARD_LOGIN';
@@ -705,12 +705,21 @@ as
       , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
     );
 
-    -- Redirect to Dashboard (App 102) after successful authentication
-    apex_util.set_session_state(
-      p_name   => 'FSP_AFTER_LOGIN_URL'
-      , p_value  => 'f?p=102:1:' || V('APP_SESSION')
-      , p_commit => true
-    );
+    -- If MFA is enabled and session not yet verified → MFA challenge page.
+    -- Otherwise → Dashboard.
+    IF l_mfa_active AND NOT lib_mfa_pkg.is_session_mfa_verified(V('APP_SESSION')) THEN
+      apex_util.set_session_state(
+        p_name   => 'FSP_AFTER_LOGIN_URL'
+        , p_value  => 'f?p=101:3:' || V('APP_SESSION')
+        , p_commit => true
+      );
+    ELSE
+      apex_util.set_session_state(
+        p_name   => 'FSP_AFTER_LOGIN_URL'
+        , p_value  => 'f?p=102:1:' || V('APP_SESSION')
+        , p_commit => true
+      );
+    END IF;
   end apex_post_auth;
 
   -- Verify Function — runs on every page request to check session validity.

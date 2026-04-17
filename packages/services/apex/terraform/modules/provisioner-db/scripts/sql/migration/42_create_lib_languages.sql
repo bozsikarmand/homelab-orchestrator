@@ -88,8 +88,11 @@ BEGIN
            NVL(l.native_name, m.translated_app_language) AS native_name,
            1 AS sort_order
     FROM apex_application_trans_map m
-    LEFT JOIN lib_languages l ON l.language_code = m.translated_app_language
-    WHERE m.requires_synchronization = ''No''';
+    LEFT JOIN lib_languages l ON l.language_code = m.translated_app_language';
+  -- Note: previously filtered WHERE requires_synchronization = 'No', but that
+  -- flag flips to 'Yes' after any master change and stays that way even after
+  -- seed_and_publish, hiding the language from the LOV. Show all registered
+  -- translations; stale strings just fall back to source language.
   -- DBMS_UTILITY.EXEC_DDL_STATEMENT runs as the calling schema, but here
   -- we're in SYS context. Execute the DDL as &workspace_schema by changing
   -- current_schema first.
