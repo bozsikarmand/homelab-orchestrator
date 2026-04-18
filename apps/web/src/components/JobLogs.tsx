@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useJobLogs } from '../hooks/useJobLogs';
 import clsx from 'clsx';
@@ -55,14 +55,49 @@ function renderAnsi(text: string): ReactNode {
   return parts;
 }
 
+// Per-row component, memoised on (id, message). New incoming logs do NOT
+// cause already-rendered rows to re-parse their ANSI / re-format the
+// timestamp — the bottleneck that made scrolling stutter when thousands
+// of lines streamed in during a long install.
+type LogRow = {
+  id: string;
+  level: string;
+  message: string;
+  createdAt: string | Date;
+};
+
+const Row = memo(function Row({ log }: { log: LogRow }) {
+  const time = useMemo(() => new Date(log.createdAt).toLocaleTimeString(), [log.createdAt]);
+  const rendered = useMemo(() => renderAnsi(log.message), [log.message]);
+  return (
+    <div className="flex gap-2">
+      <span className="text-gray-500 shrink-0 text-xs mt-0.5">{time}</span>
+      <span className={clsx('text-xs font-bold w-12 shrink-0', levelColors[log.level])}>
+        [{log.level}]
+      </span>
+      <span className="text-gray-200 whitespace-pre-wrap break-all">{rendered}</span>
+    </div>
+  );
+}, (a, b) => a.log.id === b.log.id && a.log.message === b.log.message);
+
 export function JobLogs({ jobId }: { jobId: string | null }) {
   const { t } = useTranslation();
   const { logs, status, progress, isComplete, error } = useJobLogs(jobId);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Track whether the user has scrolled away from the bottom — if so, stop
+  // auto-scrolling so they can read / select / copy without being yanked
+  // back down on every new line. Resume once they scroll back to bottom.
+  const stickToBottomRef = useRef(true);
 
-  // Auto-scroll to bottom
+  function handleScroll() {
+    const el = containerRef.current;
+    if (!el) return;
+    // 32px tolerance — being "near the bottom" still counts as sticky.
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+  }
+
   useEffect(() => {
-    if (containerRef.current) {
+    if (containerRef.current && stickToBottomRef.current) {
       containerRef.current.scrollTop = containerRef.current.scrollHeight;
     }
   }, [logs]);
@@ -84,22 +119,13 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
       {/* Log output */}
       <div
         ref={containerRef}
+        onScroll={handleScroll}
         className="bg-gray-900 rounded-lg p-4 font-mono text-sm max-h-96 overflow-y-auto"
       >
         {logs.length === 0 && !isComplete && (
           <p className="text-gray-500">{t('jobs.waitingForLogs')}</p>
         )}
-        {logs.map((log) => (
-          <div key={log.id} className="flex gap-2">
-            <span className="text-gray-500 shrink-0 text-xs mt-0.5">
-              {new Date(log.createdAt).toLocaleTimeString()}
-            </span>
-            <span className={clsx('text-xs font-bold w-12 shrink-0', levelColors[log.level])}>
-              [{log.level}]
-            </span>
-            <span className="text-gray-200 whitespace-pre-wrap break-all">{renderAnsi(log.message)}</span>
-          </div>
-        ))}
+        {logs.map((log) => (<Row key={log.id} log={log} />))}
       </div>
 
       {/* Status */}
