@@ -557,7 +557,8 @@ create_dev_user() {
     local DEV_USERNAME_UPPER=$(echo "$DEV_USERNAME" | tr '[:lower:]' '[:upper:]')
 
     cat > "$SECURE_TEMP_DIR/create_dev_user.sql" << EOSQL
-ALTER SESSION SET CONTAINER = ${ORACLE_PDB};
+-- Already in ${ORACLE_PDB} via the connect string (CENTRAL/...@${ORACLE_PDB}).
+-- No ALTER SESSION SET CONTAINER here — only SYS can switch containers.
 SET SERVEROUTPUT ON SIZE UNLIMITED
 
 DECLARE
@@ -605,7 +606,12 @@ EOSQL
     chmod 600 "$SECURE_TEMP_DIR/create_dev_user.sql"
     chown oracle:oinstall "$SECURE_TEMP_DIR/create_dev_user.sql"
 
-    su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/create_dev_user.sql" 2>&1
+    # APEX 22+ enforces workspace-schema isolation: APEX_UTIL.CREATE_USER
+    # raises ORA-20987 ("Workspace ... has no privileges to parse as
+    # schema SYS") when invoked as SYSDBA against a workspace whose
+    # parse-as list only contains the workspace schema (CENTRAL). Connect
+    # as the workspace schema itself instead.
+    su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s ${WORKSPACE_SCHEMA}/${ESCAPED_WORKSPACE_PASSWORD}@${ORACLE_PDB} @$SECURE_TEMP_DIR/create_dev_user.sql" 2>&1
 
     # Cleanup temp directory
     rm -rf "$SECURE_TEMP_DIR"
