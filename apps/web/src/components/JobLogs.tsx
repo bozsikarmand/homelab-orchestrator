@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useJobLogs } from '../hooks/useJobLogs';
 import clsx from 'clsx';
@@ -9,6 +9,51 @@ const levelColors: Record<string, string> = {
   WARN: 'text-yellow-600 dark:text-yellow-400',
   ERROR: 'text-red-600 dark:text-red-400',
 };
+
+// Map bash ANSI SGR codes (the ones we emit from install scripts) to Tailwind classes.
+// Format we receive: ESC[<n>m or ESC[<n>;<n>m. ESC = \u001b = octal \033.
+const ANSI_REGEX = /\u001b\[((?:\d+;?)*)m/g;
+const ANSI_TO_TW: Record<string, string> = {
+  '0;30': 'text-gray-700', '0;31': 'text-red-500',  '0;32': 'text-green-500',
+  '0;33': 'text-yellow-500','0;34': 'text-blue-400', '0;35': 'text-fuchsia-500',
+  '0;36': 'text-cyan-400',  '0;37': 'text-gray-200',
+  '1;30': 'text-gray-500 font-bold', '1;31': 'text-red-400 font-bold',
+  '1;32': 'text-green-400 font-bold','1;33': 'text-yellow-400 font-bold',
+  '1;34': 'text-blue-300 font-bold', '1;35': 'text-fuchsia-400 font-bold',
+  '1;36': 'text-cyan-300 font-bold', '1;37': 'text-white font-bold',
+  '1': 'font-bold',
+};
+
+function renderAnsi(text: string): ReactNode {
+  // Quick exit if no escape codes — most lines don't have them.
+  if (!text.includes('\u001b[')) return text;
+
+  const parts: ReactNode[] = [];
+  let lastIdx = 0;
+  let currentClass = '';
+  let key = 0;
+  let m: RegExpExecArray | null;
+  ANSI_REGEX.lastIndex = 0;
+
+  while ((m = ANSI_REGEX.exec(text)) !== null) {
+    if (m.index > lastIdx) {
+      const seg = text.slice(lastIdx, m.index);
+      parts.push(currentClass
+        ? <span key={key++} className={currentClass}>{seg}</span>
+        : <Fragment key={key++}>{seg}</Fragment>);
+    }
+    const code = m[1] || '';
+    currentClass = (code === '0' || code === '') ? '' : (ANSI_TO_TW[code] || '');
+    lastIdx = m.index + m[0].length;
+  }
+  if (lastIdx < text.length) {
+    const seg = text.slice(lastIdx);
+    parts.push(currentClass
+      ? <span key={key++} className={currentClass}>{seg}</span>
+      : <Fragment key={key++}>{seg}</Fragment>);
+  }
+  return parts;
+}
 
 export function JobLogs({ jobId }: { jobId: string | null }) {
   const { t } = useTranslation();
@@ -52,7 +97,7 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
             <span className={clsx('text-xs font-bold w-12 shrink-0', levelColors[log.level])}>
               [{log.level}]
             </span>
-            <span className="text-gray-200 whitespace-pre-wrap break-all">{log.message}</span>
+            <span className="text-gray-200 whitespace-pre-wrap break-all">{renderAnsi(log.message)}</span>
           </div>
         ))}
       </div>
