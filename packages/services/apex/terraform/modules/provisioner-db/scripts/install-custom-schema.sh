@@ -105,36 +105,20 @@ log_info "  Migration dir: $MIGRATION_DIR"
 # Java JAR dependencies
 ################################################################################
 JAR_FILES=(
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.84/bcprov-jdk15to18-1.84.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk15to18/1.84/bcutil-jdk15to18-1.84.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk15to18/1.84/bcpkix-jdk15to18-1.84.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcmail-jdk15to18/1.84/bcmail-jdk15to18-1.84.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcpg-jdk15to18/1.84/bcpg-jdk15to18-1.84.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bctls-jdk15to18/1.84/bctls-jdk15to18-1.84.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.83/bcprov-jdk15to18-1.83.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk15to18/1.83/bcutil-jdk15to18-1.83.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk15to18/1.83/bcpkix-jdk15to18-1.83.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcmail-jdk15to18/1.83/bcmail-jdk15to18-1.83.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcpg-jdk15to18/1.83/bcpg-jdk15to18-1.83.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bctls-jdk15to18/1.83/bctls-jdk15to18-1.83.jar"
     "https://repo1.maven.org/maven2/org/cryptacular/cryptacular/1.2.7/cryptacular-1.2.7.jar"
     "https://repo1.maven.org/maven2/org/passay/passay/1.6.6/passay-1.6.6.jar"
-    # maxmind-db 3.2.0: Java 11 baseline (Oracle 26ai OJVM = Java 11.0.29).
-    # 4.x requires Java 16+ for its DatabaseRecord, but 3.2.0 already exposes
-    # the same DatabaseRecord<T> API so lib_geoip.java works against either.
-    "https://repo1.maven.org/maven2/com/maxmind/db/maxmind-db/3.2.0/maxmind-db-3.2.0.jar"
-    # slf4j 2.0.x: MR-JAR with only Java 9 module-info as overlay (no behaviour
-    # changes); ServiceLoader-based binding (slf4j-nop ships the provider at
-    # META-INF/services/org.slf4j.spi.SLF4JServiceProvider). Oracle OJVM 17
-    # handles MR-JARs and ServiceLoader correctly.
-    "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar"
-    "https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/2.0.17/slf4j-nop-2.0.17.jar"
-    "https://repo1.maven.org/maven2/com/password4j/password4j/1.8.4/password4j-1.8.4.jar"
-    # YAUAA 7.32.0 — user-agent analyzer with Sec-CH-UA-* Client Hints support.
-    # Stayed on the 7.x line because YAUAA 8.x requires Java 17 (major 61) and
-    # Oracle 26ai's OJVM is Java 11.0.29 (major 55) — 8.x bytecode would refuse
-    # to load. 7.32.0 is built with Java 8 baseline classes inside an MR-JAR.
-    # Replaces browscap-java; also dropped univocity-parsers (browscap-only dep).
-    # YAUAA 7.x shades antlr4 + commons-lang3 + snakeyaml + spring-utils, but
-    # commons-collections4 + caffeine + prefixmap remain external runtime deps.
-    "https://repo1.maven.org/maven2/com/github/ben-manes/caffeine/caffeine/3.2.2/caffeine-3.2.2.jar"
-    "https://repo1.maven.org/maven2/nl/basjes/collections/prefixmap/2.1.0/prefixmap-2.1.0.jar"
-    "https://repo1.maven.org/maven2/org/apache/commons/commons-collections4/4.5.0/commons-collections4-4.5.0.jar"
-    "https://repo1.maven.org/maven2/nl/basjes/parse/useragent/yauaa/7.32.0/yauaa-7.32.0.jar"
+    "https://repo1.maven.org/maven2/com/maxmind/db/maxmind-db/2.1.0/maxmind-db-2.1.0.jar"
+    "https://repo1.maven.org/maven2/com/sonofab1rd/univocity-parsers/2.10.2/univocity-parsers-2.10.2.jar"
+    "https://repo1.maven.org/maven2/com/blueconic/browscap-java/1.5.1/browscap-java-1.5.1.jar"
+    "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar"
+    "https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/1.7.36/slf4j-nop-1.7.36.jar"
+    "https://repo1.maven.org/maven2/com/password4j/password4j/1.8.2/password4j-1.8.2.jar"
 )
 
 ################################################################################

@@ -1,4 +1,3 @@
-import com.maxmind.db.DatabaseRecord;
 import com.maxmind.db.MaxMindDbConstructor;
 import com.maxmind.db.MaxMindDbParameter;
 import com.maxmind.db.Reader;
@@ -15,13 +14,7 @@ public class lib_geoip {
 
             try (Reader reader = new Reader(database)) {
                 InetAddress ipAddress = InetAddress.getByName(IP);
-                // maxmind-db 4.x: Reader.get() returns DatabaseRecord<T>, not T.
-                // Use the record() accessor (Java records) to get the data value.
-                DatabaseRecord<GeoLookupResult> rec = reader.get(ipAddress, GeoLookupResult.class);
-                GeoLookupResult result = rec != null ? rec.data() : null;
-                if (result == null) {
-                    return "UNKNOWN_COUNTRY:UNKNOWN_CITY:UNKNOWN_LATITUDE:UNKNOWN_LONGITUDE:UNKNOWN_ACCURACY_RADIUS";
-                }
+                GeoLookupResult result = reader.get(ipAddress, GeoLookupResult.class);
 
                 String country = result.getCountry() != null ? result.getCountry().getName() : "UNKNOWN_COUNTRY";
                 String city = result.getCity() != null ? result.getCity().getName() : "UNKNOWN_CITY";
