@@ -35,6 +35,29 @@ as
   ) return boolean;
 
   /**
+   * Strict variant of authenticate(): raises a specific error code for
+   * each failure mode instead of collapsing them into a single FALSE.
+   * Use this from APEX page processes / REST endpoints that need to
+   * surface a meaningful message ("account locked" vs "wrong password"
+   * vs "user not found") to the caller.
+   *
+   * Codes raised (see lib_errors_pkg):
+   *   c_user_not_found     -20101
+   *   c_account_inactive   -20102
+   *   c_account_locked     -20103   (reserved — wired in once lockout
+   *                                   policy is implemented)
+   *   c_password_invalid   -20104
+   *
+   * On success returns the lib_users.id of the authenticated user.
+   * Always emits a corresponding lib_event_pkg event (LOGIN_SUCCESS or
+   * LOGIN_FAIL_*).
+   */
+  function authenticate_strict(
+    p_username in lib_users.email_address%type
+    , p_password in lib_users.password%type
+  ) return lib_users.id%type;
+
+  /**
    * Authenticates a user with application code
    * For API or application-to-application authentication
    *
