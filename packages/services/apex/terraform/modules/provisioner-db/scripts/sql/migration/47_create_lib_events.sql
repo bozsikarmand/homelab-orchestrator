@@ -57,7 +57,8 @@ END;
 DECLARE
   l_ws VARCHAR2(30) := UPPER('&workspace_schema');
 BEGIN
-  EXECUTE IMMEDIATE 'GRANT SELECT, INSERT ON LIB.lib_events TO ' || l_ws;
+  -- DELETE needed for lib_event_pkg.purge_old housekeeping job.
+  EXECUTE IMMEDIATE 'GRANT SELECT, INSERT, DELETE ON LIB.lib_events TO ' || l_ws;
   BEGIN
     EXECUTE IMMEDIATE 'CREATE OR REPLACE SYNONYM ' || l_ws || '.lib_events FOR LIB.lib_events';
   EXCEPTION WHEN OTHERS THEN NULL; END;
