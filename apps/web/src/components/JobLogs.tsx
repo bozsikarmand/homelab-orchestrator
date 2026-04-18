@@ -1,5 +1,6 @@
-import { Fragment, memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Fragment, memo, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import { useJobLogs } from '../hooks/useJobLogs';
 import clsx from 'clsx';
 
@@ -83,24 +84,12 @@ const Row = memo(function Row({ log }: { log: LogRow }) {
 export function JobLogs({ jobId }: { jobId: string | null }) {
   const { t } = useTranslation();
   const { logs, status, progress, isComplete, error } = useJobLogs(jobId);
-  const containerRef = useRef<HTMLDivElement>(null);
-  // Track whether the user has scrolled away from the bottom — if so, stop
-  // auto-scrolling so they can read / select / copy without being yanked
-  // back down on every new line. Resume once they scroll back to bottom.
-  const stickToBottomRef = useRef(true);
-
-  function handleScroll() {
-    const el = containerRef.current;
-    if (!el) return;
-    // 32px tolerance — being "near the bottom" still counts as sticky.
-    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
-  }
-
-  useEffect(() => {
-    if (containerRef.current && stickToBottomRef.current) {
-      containerRef.current.scrollTop = containerRef.current.scrollHeight;
-    }
-  }, [logs]);
+  // Virtuoso handle so we can ask it to follow the bottom on each update.
+  // We pass `followOutput="auto"` which auto-scrolls only when the user is
+  // already near the bottom — exactly the UX we want: scroll up to read /
+  // copy and the view stops chasing new lines, scroll back to bottom and
+  // streaming resumes.
+  const virtuosoRef = useRef<VirtuosoHandle>(null);
 
   if (!jobId) return null;
 
@@ -117,15 +106,20 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
       )}
 
       {/* Log output */}
-      <div
-        ref={containerRef}
-        onScroll={handleScroll}
-        className="bg-gray-900 rounded-lg p-4 font-mono text-sm max-h-96 overflow-y-auto"
-      >
-        {logs.length === 0 && !isComplete && (
+      <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm">
+        {logs.length === 0 && !isComplete ? (
           <p className="text-gray-500">{t('jobs.waitingForLogs')}</p>
+        ) : (
+          <Virtuoso
+            ref={virtuosoRef}
+            style={{ height: 384 }}
+            data={logs}
+            followOutput="auto"
+            itemContent={(_index, log) => <Row log={log} />}
+            computeItemKey={(_index, log) => log.id}
+            increaseViewportBy={{ top: 200, bottom: 600 }}
+          />
         )}
-        {logs.map((log) => (<Row key={log.id} log={log} />))}
       </div>
 
       {/* Status */}
