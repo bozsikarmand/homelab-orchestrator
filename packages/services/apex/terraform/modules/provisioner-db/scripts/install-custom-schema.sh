@@ -242,6 +242,138 @@ load_java_sources() {
 }
 
 ################################################################################
+# Migration manifest helpers — track which .sql files already ran so re-deploys
+# don't re-execute everything (idempotency was per-migration before, brittle).
+################################################################################
+
+# Bootstrap the manifest table once. Idempotent. Pre-LIB-schema-creation safe:
+# the table lives in SYS until LIB exists, then we move it.
+bootstrap_migrations_table() {
+    local boot_sql="/tmp/_lib_migrations_bootstrap_$$.sql"
+    cat > "$boot_sql" <<'EOSQL'
+WHENEVER SQLERROR EXIT FAILURE
+SET ECHO OFF
+ALTER SESSION SET CONTAINER = FREEPDB1;
+DECLARE
+  l_cnt NUMBER;
+BEGIN
+  -- Try LIB first (preferred home — same schema as the rest of the infra);
+  -- create in SYS as fallback when LIB doesn't exist yet (first-ever deploy
+  -- before 01_create_lib_schema.sql runs). The runner will move it to LIB
+  -- once that schema appears.
+  SELECT COUNT(*) INTO l_cnt FROM dba_users WHERE username = 'LIB';
+  IF l_cnt > 0 THEN
+    SELECT COUNT(*) INTO l_cnt FROM dba_tables WHERE owner='LIB' AND table_name='LIB_MIGRATIONS';
+    IF l_cnt = 0 THEN
+      EXECUTE IMMEDIATE q'[CREATE TABLE LIB.lib_migrations (
+        name           VARCHAR2(200) PRIMARY KEY,
+        applied_at     TIMESTAMP     DEFAULT SYSTIMESTAMP NOT NULL,
+        duration_ms    NUMBER,
+        applied_by     VARCHAR2(100) DEFAULT SYS_CONTEXT('USERENV','SESSION_USER') NOT NULL,
+        checksum       VARCHAR2(64))]';
+    END IF;
+  ELSE
+    SELECT COUNT(*) INTO l_cnt FROM dba_tables WHERE owner='SYS' AND table_name='LIB_MIGRATIONS_BOOTSTRAP';
+    IF l_cnt = 0 THEN
+      EXECUTE IMMEDIATE q'[CREATE TABLE SYS.lib_migrations_bootstrap (
+        name VARCHAR2(200) PRIMARY KEY,
+        applied_at TIMESTAMP DEFAULT SYSTIMESTAMP)]';
+    END IF;
+  END IF;
+END;
+/
+EXIT;
+EOSQL
+    chown oracle:oinstall "$boot_sql" 2>/dev/null || true
+    su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$boot_sql" >/dev/null 2>&1 || true
+    rm -f "$boot_sql"
+}
+
+# After LIB exists, move the bootstrap rows into LIB.lib_migrations and drop
+# the temp SYS table. No-op if there was no fallback table.
+finalize_migrations_table() {
+    local sql="/tmp/_lib_migrations_finalize_$$.sql"
+    cat > "$sql" <<'EOSQL'
+WHENEVER SQLERROR CONTINUE
+SET ECHO OFF
+ALTER SESSION SET CONTAINER = FREEPDB1;
+DECLARE
+  l_lib NUMBER; l_boot NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO l_lib  FROM dba_tables WHERE owner='LIB' AND table_name='LIB_MIGRATIONS';
+  SELECT COUNT(*) INTO l_boot FROM dba_tables WHERE owner='SYS' AND table_name='LIB_MIGRATIONS_BOOTSTRAP';
+  IF l_lib > 0 AND l_boot > 0 THEN
+    EXECUTE IMMEDIATE q'[INSERT INTO LIB.lib_migrations (name, applied_at)
+      SELECT name, applied_at FROM SYS.lib_migrations_bootstrap b
+      WHERE NOT EXISTS (SELECT 1 FROM LIB.lib_migrations m WHERE m.name = b.name)]';
+    EXECUTE IMMEDIATE 'DROP TABLE SYS.lib_migrations_bootstrap';
+  END IF;
+END;
+/
+EXIT;
+EOSQL
+    chown oracle:oinstall "$sql" 2>/dev/null || true
+    su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$sql" >/dev/null 2>&1 || true
+    rm -f "$sql"
+}
+
+# Returns 0 if migration with $1 name has already been applied, else 1.
+migration_already_applied() {
+    local name="$1"
+    local q="/tmp/_check_mig_$$.sql"
+    cat > "$q" <<EOSQL
+WHENEVER SQLERROR EXIT 2
+SET HEADING OFF FEEDBACK OFF PAGESIZE 0 ECHO OFF
+ALTER SESSION SET CONTAINER = FREEPDB1;
+DECLARE
+  l NUMBER := 0;
+BEGIN
+  BEGIN SELECT 1 INTO l FROM LIB.lib_migrations WHERE name = '${name}'; EXCEPTION WHEN NO_DATA_FOUND THEN l := 0; END;
+  IF l = 0 THEN
+    BEGIN SELECT 1 INTO l FROM SYS.lib_migrations_bootstrap WHERE name = '${name}'; EXCEPTION WHEN NO_DATA_FOUND THEN l := 0; END;
+  END IF;
+  IF l = 1 THEN DBMS_OUTPUT.PUT_LINE('YES'); ELSE DBMS_OUTPUT.PUT_LINE('NO'); END IF;
+END;
+/
+EXIT;
+EOSQL
+    chown oracle:oinstall "$q" 2>/dev/null || true
+    local result
+    result=$(su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$q" 2>/dev/null | tr -d '[:space:]')
+    rm -f "$q"
+    [[ "$result" == "YES" ]]
+}
+
+# Record a successful migration in the manifest. Tolerates LIB-not-yet-existing
+# by writing into the SYS bootstrap table.
+record_migration() {
+    local name="$1"
+    local duration_ms="${2:-0}"
+    local sql="/tmp/_record_mig_$$.sql"
+    cat > "$sql" <<EOSQL
+WHENEVER SQLERROR CONTINUE
+SET ECHO OFF
+ALTER SESSION SET CONTAINER = FREEPDB1;
+DECLARE
+  l NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO l FROM dba_tables WHERE owner='LIB' AND table_name='LIB_MIGRATIONS';
+  IF l > 0 THEN
+    INSERT INTO LIB.lib_migrations (name, duration_ms) VALUES ('${name}', ${duration_ms});
+  ELSE
+    INSERT INTO SYS.lib_migrations_bootstrap (name) VALUES ('${name}');
+  END IF;
+  COMMIT;
+END;
+/
+EXIT;
+EOSQL
+    chown oracle:oinstall "$sql" 2>/dev/null || true
+    su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$sql" >/dev/null 2>&1 || true
+    rm -f "$sql"
+}
+
+################################################################################
 # Run migration scripts
 ################################################################################
 run_migrations() {
@@ -252,12 +384,15 @@ run_migrations() {
         return 1
     fi
 
+    bootstrap_migrations_table
+
     # Create secure temp directory
     local SECURE_TEMP_DIR=$(mktemp -d -t schema-install-XXXXXX)
     chmod 750 "$SECURE_TEMP_DIR"
     chown oracle:oinstall "$SECURE_TEMP_DIR"
 
     local migration_count=0
+    local migration_skipped=0
 
     for sql_file in $(ls "$MIGRATION_DIR"/*.sql 2>/dev/null | sort -V); do
         if [[ -f "$sql_file" ]]; then
@@ -266,6 +401,12 @@ run_migrations() {
             # Skip obsolete files and post-package migrations (90+).
             # 90+ files run after packages are installed (see run_post_package_migrations).
             if [[ "$filename" == _obsolete* ]] || [[ "$filename" =~ ^9[0-9] ]]; then
+                continue
+            fi
+
+            if migration_already_applied "$filename"; then
+                log_info "SKIP (already applied): $filename"
+                migration_skipped=$((migration_skipped + 1))
                 continue
             fi
 
@@ -319,20 +460,29 @@ EOSQL
             # job log. The script's `set -e` at the top will then halt the
             # whole install if a migration fails, instead of pretending it
             # all worked.
+            local _start_ms=$(($(date +%s%N) / 1000000))
             if ! su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/migration_wrapper.sql" 2>&1; then
                 log_error "Migration $filename failed — see sqlplus output above for the ORA-#### error"
                 rm -rf "$SECURE_TEMP_DIR"
                 return 1
             fi
+            local _dur_ms=$(($(date +%s%N) / 1000000 - _start_ms))
 
+            record_migration "$filename" "$_dur_ms"
             migration_count=$((migration_count + 1))
+
+            # If this migration just created the LIB schema, fold any
+            # bootstrap rows from SYS into LIB.lib_migrations.
+            if [[ "$filename" == "01_create_lib_schema.sql" ]]; then
+                finalize_migrations_table
+            fi
         fi
     done
 
     # Cleanup temp directory
     rm -rf "$SECURE_TEMP_DIR"
 
-    log_success "Processed $migration_count migration scripts"
+    log_success "Processed $migration_count migration scripts ($migration_skipped already applied, skipped)"
 }
 
 ################################################################################
@@ -451,6 +601,12 @@ run_post_package_migrations() {
 
     for sql_file in "${post_files[@]}"; do
         local filename=$(basename "$sql_file")
+
+        if migration_already_applied "$filename"; then
+            log_info "SKIP (already applied): $filename"
+            continue
+        fi
+
         log_info "Running: $filename"
 
         local ORACLE_ESCAPED_LIB_PASSWORD="${ESCAPED_LIB_PASSWORD//&/\\&}"
@@ -485,11 +641,14 @@ EOSQL
         chmod 600 "$SECURE_TEMP_DIR/migration_wrapper.sql"
         chown oracle:oinstall "$SECURE_TEMP_DIR/migration_wrapper.sql"
 
+        local _start_ms=$(($(date +%s%N) / 1000000))
         if ! su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s / as sysdba @$SECURE_TEMP_DIR/migration_wrapper.sql" 2>&1; then
             log_error "Post-package migration $filename failed"
             rm -rf "$SECURE_TEMP_DIR"
             return 1
         fi
+        local _dur_ms=$(($(date +%s%N) / 1000000 - _start_ms))
+        record_migration "$filename" "$_dur_ms"
     done
 
     rm -rf "$SECURE_TEMP_DIR"
