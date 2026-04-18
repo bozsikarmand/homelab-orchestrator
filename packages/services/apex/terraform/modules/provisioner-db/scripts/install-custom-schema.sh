@@ -557,8 +557,12 @@ create_dev_user() {
     local DEV_USERNAME_UPPER=$(echo "$DEV_USERNAME" | tr '[:lower:]' '[:upper:]')
 
     cat > "$SECURE_TEMP_DIR/create_dev_user.sql" << EOSQL
--- Already in ${ORACLE_PDB} via the connect string (CENTRAL/...@${ORACLE_PDB}).
--- No ALTER SESSION SET CONTAINER here — only SYS can switch containers.
+-- /nolog + CONNECT inside the script: keeps the password out of argv so
+-- it never shows up in 'ps aux'. The script lives in a 0600 dir owned
+-- by oracle:oinstall and is rm'd at the end of the function.
+WHENEVER SQLERROR EXIT FAILURE
+SET ECHO OFF
+CONNECT ${WORKSPACE_SCHEMA}/"${ESCAPED_WORKSPACE_PASSWORD}"@${ORACLE_PDB}
 SET SERVEROUTPUT ON SIZE UNLIMITED
 
 DECLARE
@@ -608,10 +612,10 @@ EOSQL
 
     # APEX 22+ enforces workspace-schema isolation: APEX_UTIL.CREATE_USER
     # raises ORA-20987 ("Workspace ... has no privileges to parse as
-    # schema SYS") when invoked as SYSDBA against a workspace whose
-    # parse-as list only contains the workspace schema (CENTRAL). Connect
-    # as the workspace schema itself instead.
-    su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s ${WORKSPACE_SCHEMA}/${ESCAPED_WORKSPACE_PASSWORD}@${ORACLE_PDB} @$SECURE_TEMP_DIR/create_dev_user.sql" 2>&1
+    # schema SYS") when invoked as SYSDBA. We connect as the workspace
+    # schema instead — but via /nolog + CONNECT inside the script, so
+    # the password never appears in argv (where 'ps aux' would catch it).
+    su - oracle -c "source /etc/profile.d/oracle.sh && sqlplus -s -L /nolog @$SECURE_TEMP_DIR/create_dev_user.sql" 2>&1
 
     # Cleanup temp directory
     rm -rf "$SECURE_TEMP_DIR"
