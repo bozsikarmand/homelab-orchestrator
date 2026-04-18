@@ -9,63 +9,71 @@ as
    */
 
   /**
-   * Parse a user agent (optionally with Sec-CH-UA-* Client Hints) into
-   * browser/OS/platform fields. Backed by YAUAA via lib_user_agent_pkg.
-   *
-   * Pass any Client Hints you have (read via owa_util.get_cgi_env from
-   * HTTP_SEC_CH_UA_*); the rest stay NULL. With all CH NULL, falls back
-   * to UA-string-only parsing.
-   *
-   * Backward-compatible: existing callers passing only the first 6 args
-   * keep working — the CH params default to NULL.
+   * Parses user agent string to extract browser and OS information
+   * Private helper function
    */
   procedure parse_user_agent(
-    p_user_agent              in  varchar2
-    , p_browser_name          out varchar2
-    , p_browser_version       out varchar2
-    , p_os_name               out varchar2
-    , p_os_version            out varchar2
-    , p_platform_type         out varchar2
-    , p_sec_ch_ua             in  varchar2 default null
-    , p_sec_ch_ua_platform    in  varchar2 default null
-    , p_sec_ch_ua_platform_ver in varchar2 default null
-    , p_sec_ch_ua_mobile      in  varchar2 default null
-    , p_sec_ch_ua_full_ver    in  varchar2 default null
-    , p_sec_ch_ua_model       in  varchar2 default null
+    p_user_agent in varchar2
+    , p_browser_name out varchar2
+    , p_browser_version out varchar2
+    , p_os_name out varchar2
+    , p_os_version out varchar2
+    , p_platform_type out varchar2
   )
   is
-    l_parsed lib_user_agent_pkg.t_parsed;
   begin
-    l_parsed := lib_user_agent_pkg.parse_with_hints(
-      p_user_agent              => p_user_agent,
-      p_sec_ch_ua               => p_sec_ch_ua,
-      p_sec_ch_ua_platform      => p_sec_ch_ua_platform,
-      p_sec_ch_ua_platform_ver  => p_sec_ch_ua_platform_ver,
-      p_sec_ch_ua_mobile        => p_sec_ch_ua_mobile,
-      p_sec_ch_ua_full_ver_list => p_sec_ch_ua_full_ver,
-      p_sec_ch_ua_model         => p_sec_ch_ua_model);
+    -- Simplified user agent parsing
+    -- In production, use a proper user agent parser library
 
-    p_browser_name    := l_parsed.browser_name;
-    p_browser_version := l_parsed.browser_version;
-    p_os_name         := l_parsed.os_name;
-    p_os_version      := l_parsed.os_version;
-    -- Map YAUAA DeviceClass → legacy 'Mobile'/'Tablet'/'Desktop' bucket.
-    p_platform_type := case
-      when l_parsed.device_class in ('Phone','Mobile')   then 'Mobile'
-      when l_parsed.device_class = 'Tablet'              then 'Tablet'
-      when l_parsed.device_class in ('Robot','Hacker')   then l_parsed.device_class
-      when l_parsed.device_class is null                 then null
-      else 'Desktop'
-    end;
+    -- Detect browser
+    if p_user_agent like '%Chrome%' then
+      p_browser_name := 'Chrome';
+    elsif p_user_agent like '%Firefox%' then
+      p_browser_name := 'Firefox';
+    elsif p_user_agent like '%Safari%' and p_user_agent not like '%Chrome%' then
+      p_browser_name := 'Safari';
+    elsif p_user_agent like '%Edge%' then
+      p_browser_name := 'Edge';
+    else
+      p_browser_name := 'Unknown';
+    end if;
+
+    -- Detect OS
+    if p_user_agent like '%Windows%' then
+      p_os_name := 'Windows';
+    elsif p_user_agent like '%Mac OS%' then
+      p_os_name := 'macOS';
+    elsif p_user_agent like '%Linux%' then
+      p_os_name := 'Linux';
+    elsif p_user_agent like '%Android%' then
+      p_os_name := 'Android';
+    elsif p_user_agent like '%iOS%' or p_user_agent like '%iPhone%' or p_user_agent like '%iPad%' then
+      p_os_name := 'iOS';
+    else
+      p_os_name := 'Unknown';
+    end if;
+
+    -- Detect platform type
+    if p_user_agent like '%Mobile%' or p_user_agent like '%Android%' or p_user_agent like '%iPhone%' then
+      p_platform_type := 'Mobile';
+    elsif p_user_agent like '%Tablet%' or p_user_agent like '%iPad%' then
+      p_platform_type := 'Tablet';
+    else
+      p_platform_type := 'Desktop';
+    end if;
+
+    -- Set default versions
+    p_browser_version := null;
+    p_os_version := null;
 
   exception
     when others then
       apex_debug.error('==> Error parsing user agent: %s', sqlerrm);
-      p_browser_name    := null;
+      p_browser_name := 'Unknown';
       p_browser_version := null;
-      p_os_name         := null;
-      p_os_version      := null;
-      p_platform_type   := null;
+      p_os_name := 'Unknown';
+      p_os_version := null;
+      p_platform_type := 'Unknown';
   end parse_user_agent;
 
   /**

@@ -46,7 +46,6 @@ as
     l_latitude number;
     l_longitude number;
     l_accuracy number;
-    l_ua  lib_user_agent_pkg.t_parsed;
   begin
     apex_debug.info('==> Creating session for user ID: %s', p_user_id);
 
@@ -67,28 +66,16 @@ as
       exception
         when others then
           apex_debug.warn('==> GeoIP lookup failed: %s', sqlerrm);
+          -- Continue without geolocation data
           null;
       end;
     end if;
 
-    -- Parse UA: prefer Sec-CH-UA-* from current request (modern Chromium
-    -- needs CH to identify itself accurately). owa_util.get_cgi_env can
-    -- raise outside a HTTP context (e.g. background jobs) — fall back to
-    -- UA-string-only parsing in that case.
-    begin
-      l_ua := lib_user_agent_pkg.parse_current_request;
-    exception when others then
-      l_ua := lib_user_agent_pkg.parse(p_user_agent);
-    end;
-
+    -- Create session record with basic data
+    -- User agent parsing would be done by lib_user_agent_parser Java class
     insert into lib_session (
       ip_address,
       user_agent,
-      browser_name,
-      browser_version,
-      os_name,
-      os_version,
-      platform_type,
       start_time,
       last_activity_time,
       country,
@@ -100,11 +87,6 @@ as
     ) values (
       p_ip_address,
       p_user_agent,
-      l_ua.browser_name,
-      l_ua.browser_version,
-      l_ua.os_name,
-      l_ua.os_version,
-      l_ua.device_class,
       systimestamp,
       systimestamp,
       l_country,

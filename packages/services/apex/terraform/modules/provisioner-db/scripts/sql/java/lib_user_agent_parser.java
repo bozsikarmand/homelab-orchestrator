@@ -1,134 +1,107 @@
-import java.util.HashMap;
-import java.util.Map;
+import java.io.InputStream;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 
-import nl.basjes.parse.useragent.UserAgent;
-import nl.basjes.parse.useragent.UserAgentAnalyzer;
+import com.blueconic.browscap.BrowsCapField;
+import com.blueconic.browscap.Capabilities;
+import com.blueconic.browscap.ParseException;
+import com.blueconic.browscap.UserAgentParser;
+import com.blueconic.browscap.UserAgentService;
 
 /**
- * User-Agent + Sec-CH-UA-* Client Hints parser, backed by YAUAA 8.x.
+ * Parser implementation backed by browscap-java (https://github.com/blueconic/browscap-java)
+ * Output format kept identical to prior YAUAA version for compatibility:
+ *   AgentName|AgentVersion|OperatingSystemName|OperatingSystemVersion|DeviceClass
+ * Mappings (Browscap -> Output field names):
+ *   browser -> AgentName
+ *   browserVersion (full if available, else major version) -> AgentVersion
+ *   platform -> OperatingSystemName
+ *   platformVersion -> OperatingSystemVersion
+ *   deviceType -> DeviceClass
+ * Unknown/empty values normalized to "UNKNOWN".
  *
- * Output format (pipe-separated, kept stable for PL/SQL callers):
- *   AgentName|AgentVersion|OperatingSystemName|OperatingSystemVersion|DeviceClass|AgentClass
- *
- * The trailing AgentClass is new vs. the previous browscap-backed parser —
- * lets callers tell a Browser/Robot/Mobile App/etc. apart for audit logging.
- * Existing callers that split on "|" and only read the first 5 fields keep
- * working unchanged.
- *
- * Two entry points:
- *  - parse(String userAgent)                      — UA-string only (legacy path)
- *  - parseWithHints(String userAgent,             — UA + Sec-CH-UA-* headers
- *      String secChUa, String secChUaPlatform,
- *      String secChUaPlatformVersion, String secChUaMobile,
- *      String secChUaFullVersionList, String secChUaModel)
- *
- * Empty / null Client Hint params are simply omitted (passing them in still
- * yields an answer for legacy browsers that don't send CH).
- *
- * Why YAUAA over browscap-java:
- *  - Native Sec-CH-UA-* support (Chrome's reduced UA needs CH for accuracy)
- *  - Bot/crawler detection via AgentClass
- *  - Actively maintained vs. browscap dataset rot
+ * The library bundles a browscap dataset. If a newer browscap-latest.zip was downloaded
+ * (placed alongside the JARs and loaded as a resource) it can be picked up by placing
+ * that zip on the classpath before this class. For now we fall back to the bundled data.
  */
 public class lib_user_agent_parser {
 
-    private static final AtomicReference<UserAgentAnalyzer> ANALYZER = new AtomicReference<>();
-    private static final String UNKNOWN = "UNKNOWN";
+    // Lazy holder for the singleton parser to avoid heavy initialization at class load.
+    private static final AtomicReference<UserAgentParser> PARSER_REF = new AtomicReference<>();
 
-    private static UserAgentAnalyzer analyzer() {
-        UserAgentAnalyzer existing = ANALYZER.get();
-        if (existing != null) return existing;
-        synchronized (ANALYZER) {
-            existing = ANALYZER.get();
+    private static UserAgentParser getParser() {
+        UserAgentParser existing = PARSER_REF.get();
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (PARSER_REF) {
+            existing = PARSER_REF.get();
             if (existing != null) return existing;
             try {
-                UserAgentAnalyzer a = UserAgentAnalyzer.newBuilder()
-                    .withCache(2000)              // memoize parsed UA strings
-                    .hideMatcherLoadStats()       // quiet startup output
-                    .withFields(
-                        UserAgent.AGENT_NAME,
-                        UserAgent.AGENT_VERSION,
-                        UserAgent.OPERATING_SYSTEM_NAME,
-                        UserAgent.OPERATING_SYSTEM_VERSION,
-                        UserAgent.DEVICE_CLASS,
-                        UserAgent.AGENT_CLASS)
-                    .build();
-                ANALYZER.set(a);
-                return a;
-            } catch (Throwable t) {
-                // Rule engine failed to load — leave analyzer null so parse()
-                // returns UNKNOWN sentinel rather than throwing into PL/SQL.
+                UserAgentParser parser;
+                java.io.File browscapZip = new java.io.File("resources/browscap-latest.zip");
+                if (browscapZip.exists() && browscapZip.isFile()) {
+                    parser = new UserAgentService(browscapZip.getAbsolutePath()).loadParser(
+                            Arrays.asList(
+                                    BrowsCapField.BROWSER,
+                                    BrowsCapField.BROWSER_VERSION,
+                                    BrowsCapField.BROWSER_MAJOR_VERSION,
+                                    BrowsCapField.PLATFORM,
+                                    BrowsCapField.PLATFORM_VERSION,
+                                    BrowsCapField.DEVICE_TYPE
+                            )
+                    );
+                } else {
+                    parser = new UserAgentService().loadParser(
+                            Arrays.asList(
+                                    BrowsCapField.BROWSER,
+                                    BrowsCapField.BROWSER_VERSION,
+                                    BrowsCapField.BROWSER_MAJOR_VERSION,
+                                    BrowsCapField.PLATFORM,
+                                    BrowsCapField.PLATFORM_VERSION,
+                                    BrowsCapField.DEVICE_TYPE
+                            )
+                    );
+                }
+                PARSER_REF.set(parser);
+                return parser;
+            } catch (Exception e) {
+                // Parser failed to initialize; leave null so parse() returns UNKNOWN.
                 return null;
             }
         }
     }
 
-    /** Pure UA-string parse — backward-compat with the previous browscap version. */
-    public static String parse(String userAgent) {
-        return parseWithHints(userAgent, null, null, null, null, null, null);
-    }
-
     /**
-     * Parse UA + Client Hints. Pass null for any CH header you don't have.
-     * @param userAgent              raw User-Agent header
-     * @param secChUa                Sec-CH-UA       (e.g. '"Chromium";v="124", "Google Chrome";v="124"')
-     * @param secChUaPlatform        Sec-CH-UA-Platform        (e.g. '"Windows"')
-     * @param secChUaPlatformVersion Sec-CH-UA-Platform-Version (e.g. '"10.0.0"')
-     * @param secChUaMobile          Sec-CH-UA-Mobile          (e.g. '?0' or '?1')
-     * @param secChUaFullVersionList Sec-CH-UA-Full-Version-List
-     * @param secChUaModel           Sec-CH-UA-Model
+     * Returns pipe separated string: AgentName|AgentVersion|OperatingSystemName|OperatingSystemVersion|DeviceClass
      */
-    public static String parseWithHints(
-            String userAgent,
-            String secChUa,
-            String secChUaPlatform,
-            String secChUaPlatformVersion,
-            String secChUaMobile,
-            String secChUaFullVersionList,
-            String secChUaModel) {
-
-        if ((userAgent == null || userAgent.isEmpty())
-                && (secChUa == null || secChUa.isEmpty())) {
+    public static String parse(String userAgent) {
+        if (userAgent == null || userAgent.isEmpty()) {
             return "USER_AGENT_IS_UNKNOWN";
         }
-
-        UserAgentAnalyzer aa = analyzer();
-        if (aa == null) {
+        UserAgentParser parser = getParser();
+        if (parser == null) {
             return "USER_AGENT_IS_UNKNOWN";
         }
-
-        Map<String, String> headers = new HashMap<>();
-        if (userAgent != null && !userAgent.isEmpty()) {
-            headers.put("User-Agent", userAgent);
-        }
-        addIfPresent(headers, "Sec-CH-UA",                  secChUa);
-        addIfPresent(headers, "Sec-CH-UA-Platform",         secChUaPlatform);
-        addIfPresent(headers, "Sec-CH-UA-Platform-Version", secChUaPlatformVersion);
-        addIfPresent(headers, "Sec-CH-UA-Mobile",           secChUaMobile);
-        addIfPresent(headers, "Sec-CH-UA-Full-Version-List",secChUaFullVersionList);
-        addIfPresent(headers, "Sec-CH-UA-Model",            secChUaModel);
-
         try {
-            UserAgent ua = aa.parse(headers);
-            return norm(ua.getValue(UserAgent.AGENT_NAME))
-                + '|' + norm(ua.getValue(UserAgent.AGENT_VERSION))
-                + '|' + norm(ua.getValue(UserAgent.OPERATING_SYSTEM_NAME))
-                + '|' + norm(ua.getValue(UserAgent.OPERATING_SYSTEM_VERSION))
-                + '|' + norm(ua.getValue(UserAgent.DEVICE_CLASS))
-                + '|' + norm(ua.getValue(UserAgent.AGENT_CLASS));
-        } catch (RuntimeException e) {
+            Capabilities cap = parser.parse(userAgent);
+            // Browscap provides full browserVersion; if absent we fallback to major version.
+            String browser = norm(cap.getBrowser());
+            String version = cap.getValue(BrowsCapField.BROWSER_VERSION);
+            if (version == null || version.isEmpty() || "Unknown".equalsIgnoreCase(version)) {
+                version = cap.getBrowserMajorVersion();
+            }
+            String browserVersion = norm(version);
+            String platform = norm(cap.getPlatform());
+            String platformVersion = norm(cap.getPlatformVersion());
+            String deviceType = norm(cap.getDeviceType());
+            return browser + '|' + browserVersion + '|' + platform + '|' + platformVersion + '|' + deviceType;
+        } catch (RuntimeException e) { // includes ParseException wrapped
             return "USER_AGENT_IS_UNKNOWN";
         }
-    }
-
-    private static void addIfPresent(Map<String, String> m, String key, String value) {
-        if (value != null && !value.isEmpty()) m.put(key, value);
     }
 
     private static String norm(String v) {
-        return (v == null || v.isEmpty()
-                || "Unknown".equalsIgnoreCase(v)
-                || "??".equals(v)) ? UNKNOWN : v;
+        return (v == null || v.isEmpty() || "Unknown".equalsIgnoreCase(v)) ? "UNKNOWN" : v;
     }
 }
