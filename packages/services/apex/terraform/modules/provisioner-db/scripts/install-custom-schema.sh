@@ -289,8 +289,8 @@ EOSQL
     rm -f "$boot_sql"
 }
 
-# After LIB exists, move the bootstrap rows into LIB.lib_migrations and drop
-# the temp SYS table. No-op if there was no fallback table.
+# After LIB exists, create LIB.lib_migrations (if missing), copy any
+# bootstrap rows from SYS, drop the temp SYS table. Idempotent.
 finalize_migrations_table() {
     local sql="/tmp/_lib_migrations_finalize_$$.sql"
     cat > "$sql" <<'EOSQL'
@@ -300,9 +300,23 @@ ALTER SESSION SET CONTAINER = FREEPDB1;
 DECLARE
   l_lib NUMBER; l_boot NUMBER;
 BEGIN
-  SELECT COUNT(*) INTO l_lib  FROM dba_tables WHERE owner='LIB' AND table_name='LIB_MIGRATIONS';
+  -- 1. Make sure LIB.lib_migrations exists (bootstrap_migrations_table
+  -- couldn't create it on the first run because LIB didn't exist yet).
+  SELECT COUNT(*) INTO l_lib FROM dba_users WHERE username='LIB';
+  IF l_lib = 0 THEN RETURN; END IF;
+  SELECT COUNT(*) INTO l_lib FROM dba_tables WHERE owner='LIB' AND table_name='LIB_MIGRATIONS';
+  IF l_lib = 0 THEN
+    EXECUTE IMMEDIATE q'[CREATE TABLE LIB.lib_migrations (
+      name           VARCHAR2(200) PRIMARY KEY,
+      applied_at     TIMESTAMP     DEFAULT SYSTIMESTAMP NOT NULL,
+      duration_ms    NUMBER,
+      applied_by     VARCHAR2(100) DEFAULT SYS_CONTEXT('USERENV','SESSION_USER') NOT NULL,
+      checksum       VARCHAR2(64))]';
+  END IF;
+
+  -- 2. Move bootstrap rows over and drop the temp SYS table.
   SELECT COUNT(*) INTO l_boot FROM dba_tables WHERE owner='SYS' AND table_name='LIB_MIGRATIONS_BOOTSTRAP';
-  IF l_lib > 0 AND l_boot > 0 THEN
+  IF l_boot > 0 THEN
     EXECUTE IMMEDIATE q'[INSERT INTO LIB.lib_migrations (name, applied_at)
       SELECT name, applied_at FROM SYS.lib_migrations_bootstrap b
       WHERE NOT EXISTS (SELECT 1 FROM LIB.lib_migrations m WHERE m.name = b.name)]';
