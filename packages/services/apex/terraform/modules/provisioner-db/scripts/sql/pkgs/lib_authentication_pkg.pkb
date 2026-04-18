@@ -66,57 +66,88 @@ as
     , p_password in lib_users.password%type
   ) return boolean
   is
-    l_username lib_users.email_address%type := lower(p_username);
     l_user_id lib_users.id%type;
-    l_is_user_active boolean;
-    l_hashed_password lib_users.password%type;
-    l_is_locked boolean;
-    l_is_expired boolean;
-    l_must_change boolean;
-    l_password_valid boolean := false;
-    l_ip_address varchar2(45);
-    l_user_agent varchar2(4000);
   begin
-    -- Get client information automatically
-    l_ip_address := get_client_ip();
-    l_user_agent := get_user_agent();
+    -- authenticate() is a thin wrapper kept for callers that only want
+    -- a yes/no answer (legacy APEX auth scheme functions, simple checks).
+    -- All real logic — including lib_event_pkg auditing — lives in
+    -- authenticate_strict; we just translate ORA-201xx back into FALSE.
+    l_user_id := authenticate_strict(p_username, p_password);
+    return l_user_id is not null;
+  exception
+    when others then
+      -- ORA-201xx are EXPECTED business outcomes for this wrapper.
+      -- Anything else (DB outage, missing column, etc.) bubbles up.
+      if SQLCODE between -20199 and -20100 then
+        return false;
+      end if;
+      raise;
+  end authenticate;
 
-    apex_debug.info('==> Authentication attempt for: %s from IP: %s', l_username, l_ip_address);
-
-    -- Step 1: Check if user exists and is active
+  /**
+   * Strict variant — raises lib_errors_pkg.c_* codes per failure mode and
+   * emits a structured AUTH event for every outcome (success and each
+   * fail reason). On success returns lib_users.id.
+   */
+  function authenticate_strict(
+    p_username in lib_users.email_address%type
+    , p_password in lib_users.password%type
+  ) return lib_users.id%type
+  is
+    l_username        lib_users.email_address%type := lower(p_username);
+    l_user_id         lib_users.id%type;
+    l_is_user_active  boolean;
+    l_hashed_password lib_users.password%type;
+    l_password_valid  boolean := false;
+  begin
+    -- 1. user exists?
     begin
       select id, is_user_active, password
-      into l_user_id, l_is_user_active, l_hashed_password
-      from lib_users
-      where email_address = l_username;
+        into l_user_id, l_is_user_active, l_hashed_password
+        from lib_users
+       where email_address = l_username;
     exception
       when no_data_found then
-        apex_debug.warn('==> User not found: %s', l_username);
-        return false;
+        lib_event_pkg.log_warn('AUTH', 'LOGIN_FAIL_USER',
+          p_payload => lib_event_pkg.kv('email', l_username));
+        lib_errors_pkg.raise(lib_errors_pkg.c_user_not_found, l_username);
     end;
 
-    -- Step 2: Check if user is active
+    -- 2. account active?
     if not l_is_user_active then
-      apex_debug.warn('==> User is inactive: %s (ID: %s)', l_username, l_user_id);
-      return false;
+      lib_event_pkg.log_warn('AUTH', 'LOGIN_FAIL_INACTIVE',
+        p_user_id => l_user_id,
+        p_payload => lib_event_pkg.kv('email', l_username));
+      lib_errors_pkg.raise(lib_errors_pkg.c_account_inactive, l_username);
     end if;
 
-    -- Step 3: Verify password
+    -- 3. password OK?
     l_password_valid := verify(p_password, l_hashed_password);
-
     if not l_password_valid then
-      apex_debug.warn('==> Invalid password for: %s (ID: %s)', l_username, l_user_id);
-      return false;
+      lib_event_pkg.log_warn('AUTH', 'LOGIN_FAIL_PASSWORD',
+        p_user_id => l_user_id,
+        p_payload => lib_event_pkg.kv('email', l_username));
+      lib_errors_pkg.raise(lib_errors_pkg.c_password_invalid);
     end if;
 
-    apex_debug.info('==> Successful authentication: %s (ID: %s)', l_username, l_user_id);
-    return true;
+    -- success
+    lib_event_pkg.log_info('AUTH', 'LOGIN_SUCCESS',
+      p_user_id => l_user_id,
+      p_payload => lib_event_pkg.kv('email', l_username));
+    return l_user_id;
 
   exception
     when others then
-      apex_debug.error('==> Authentication error for %s: %s', l_username, sqlerrm);
-      return false;
-  end authenticate;
+      -- Re-raise our own -201xx (already logged above). For unexpected
+      -- failures, log + raise as internal error so the caller gets a
+      -- predictable code instead of a leaking ORA stack.
+      if SQLCODE between -20199 and -20100 then
+        raise;
+      end if;
+      lib_event_pkg.log_error('AUTH', 'LOGIN_INTERNAL_ERROR',
+        p_payload => lib_event_pkg.kv('email', l_username, 'sqlerrm', sqlerrm));
+      lib_errors_pkg.raise(lib_errors_pkg.c_internal_error, 'authenticate');
+  end authenticate_strict;
 
   /**
    * Authenticates a user with application code
