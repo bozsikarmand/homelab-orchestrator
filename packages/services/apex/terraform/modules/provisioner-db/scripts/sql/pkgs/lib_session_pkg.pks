@@ -97,9 +97,9 @@ as
   /**
    * Initialization hook for APEX Security Attributes → Initialization PL/SQL Code.
    * Resolves the current user from lib_auth_sessions (persistent across
-   * connection pool DB-session swaps), populates nxs_ctx and the standard
+   * connection pool DB-session swaps) and populates the standard
    * G_USER_ID / G_TENANT_ID / G_LOCALE / G_USERNAME / G_USER_EMAIL
-   * application items. Idempotent — no-op when items already populated
+   * application items. Idempotent — no-op when G_USER_ID is already set
    * for the current APEX session.
    *
    * @example
@@ -110,9 +110,9 @@ as
 
   /**
    * Cleanup hook for APEX Security Attributes → Cleanup PL/SQL Code.
-   * Clears the nxs_ctx context before the DB session goes back to the
-   * connection pool, preventing user_id leakage to the next request that
-   * acquires this session. Best-effort — never raises.
+   * Currently a no-op extension point. Wired into Security Attributes now
+   * so future per-request teardown (VPD context, DB link close, etc.) can
+   * be added centrally without revisiting APEX configuration.
    *
    * @example
    * -- In APEX → Edit Security Attributes → Cleanup PL/SQL Code:

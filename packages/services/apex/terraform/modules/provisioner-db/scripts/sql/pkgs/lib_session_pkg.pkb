@@ -299,10 +299,11 @@ as
   -- APEX session, so the per-request cost is one V() call after first hit.
   procedure apex_init_request
   is
-    l_user_id lib_users.id%type;
-    l_tenant  lib_users.tenant_id%type;
-    l_locale  lib_users.locale%type;
-    l_email   lib_users.email_address%type;
+    l_user_id   lib_users.id%type;
+    l_tenant    lib_users.tenant_id%type;
+    l_locale    lib_users.locale%type;
+    l_email     lib_users.email_address%type;
+    l_client_id varchar2(64) := sys_context('userenv', 'client_identifier');
   begin
     if V('G_USER_ID') is not null then
       return;
@@ -314,7 +315,13 @@ as
        and (expires_at is null or expires_at > systimestamp)
        and rownum = 1;
 
-    dbms_session.set_context('nxs_ctx', 'user_id', to_char(l_user_id));
+    -- Set nxs_ctx via the 5-param signature so the value is keyed to
+    -- the current CLIENT_IDENTIFIER (not just this DB session). APEX
+    -- sets the CLIENT_IDENTIFIER at request start, and reuses it for
+    -- every DB session it pulls from the connection pool during the
+    -- same page lifecycle — so a Pre-Header process running on a
+    -- different pool session can still read this context value.
+    dbms_session.set_context('nxs_ctx', 'user_id', to_char(l_user_id), null, l_client_id);
 
     apex_util.set_session_state('G_USER_ID',  to_char(l_user_id),     p_commit => false);
     apex_util.set_session_state('G_USERNAME', apex_application.g_user, p_commit => false);
@@ -325,11 +332,60 @@ as
         from lib_users
        where id = l_user_id;
 
+      if l_tenant is not null then
+        dbms_session.set_context('nxs_ctx', 'tenant_id', to_char(l_tenant), null, l_client_id);
+      end if;
+
+      if l_email is not null then
+        dbms_session.set_context('nxs_ctx', 'login_email_address', l_email, null, l_client_id);
+      end if;
+
       apex_util.set_session_state('G_TENANT_ID',  to_char(l_tenant), p_commit => false);
       apex_util.set_session_state('G_LOCALE',     l_locale,          p_commit => false);
       apex_util.set_session_state('G_USER_EMAIL', l_email,           p_commit => false);
     exception
       when no_data_found then null;
+    end;
+
+    -- role_codes: comma-separated list (with leading + trailing comma so
+    -- VPD predicates can do ',admin,' LIKE '%,'||search||',%' safely).
+    declare
+      l_roles varchar2(4000);
+    begin
+      select ',' || listagg(r.name, ',') within group (order by r.name) || ','
+        into l_roles
+        from lib_user_roles ur
+        join lib_roles r on r.id = ur.role_id
+       where ur.user_id = l_user_id;
+
+      if l_roles is not null and l_roles != ',,' then
+        dbms_session.set_context('nxs_ctx', 'role_codes', l_roles, null, l_client_id);
+        dbms_session.set_context(
+          'nxs_ctx',
+          'is_super_admin',
+          case when l_roles like '%,super_admin,%' then 'Y' else 'N' end,
+          null,
+          l_client_id
+        );
+      else
+        dbms_session.set_context('nxs_ctx', 'is_super_admin', 'N', null, l_client_id);
+      end if;
+    end;
+
+    -- module_codes: comma-wrapped list of granted module names
+    declare
+      l_modules varchar2(4000);
+    begin
+      select ',' || listagg(m.name, ',') within group (order by m.name) || ','
+        into l_modules
+        from lib_user_modules um
+        join lib_modules m on m.id = um.module_id
+       where um.user_id = l_user_id
+         and m.is_active = 1;
+
+      if l_modules is not null and l_modules != ',,' then
+        dbms_session.set_context('nxs_ctx', 'module_codes', l_modules, null, l_client_id);
+      end if;
     end;
   exception
     when no_data_found then
@@ -337,15 +393,17 @@ as
   end apex_init_request;
 
   -- Cleanup hook called from APEX Security Attributes → Cleanup PL/SQL Code.
-  -- Wipes nxs_ctx so the DB session returns to the pool without our user_id
-  -- attached. Without this, the next acquirer of this DB session could see
-  -- a stale user_id via SYS_CONTEXT('nxs_ctx','user_id') for any code path
-  -- that runs before apex_init_request fires (e.g. a query in a Pre-Header
-  -- process on a public page).
+  -- Wipes nxs_ctx so the DB session returns to the connection pool clean,
+  -- preventing user_id / tenant_id leakage to the next request that
+  -- acquires this session.
   procedure apex_cleanup_request
   is
+    l_client_id varchar2(64) := sys_context('userenv', 'client_identifier');
   begin
-    dbms_session.clear_context('nxs_ctx');
+    -- 3-param clear (no client_id) wipes the entire namespace for this
+    -- DB session, which is what we want: namespace state must not leak
+    -- back to the connection pool for the next request.
+    dbms_session.clear_context('nxs_ctx', client_id => l_client_id);
   exception
     when others then
       null;  -- cleanup must never block the response
