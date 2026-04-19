@@ -707,9 +707,6 @@ as
       values (V('APP_SESSION'), l_user_id, true, systimestamp + interval '12' hour);
     commit;
 
-    -- Also set nxs_ctx if not already set
-    dbms_session.set_context('nxs_ctx', 'user_id', l_user_id);
-
     apex_util.set_session_state(
       p_name   => 'FSP_AFTER_LOGIN_URL'
       , p_value  => apex_page.get_url(
@@ -722,8 +719,9 @@ as
   end apex_post_mfa;
 
   -- STANDARD_LOGIN post-auth: fully authenticated.
-  -- Sets nxs_ctx user_id (server-side) and tracks the session.
-  -- If user has MFA enabled, redirects to MFA challenge page.
+  -- Persists the session in lib_auth_sessions (the source of truth for
+  -- apex_verify_session). If the user has MFA enabled and not yet verified,
+  -- redirects to the MFA challenge page; otherwise to the dashboard.
   procedure apex_post_auth
   is
     l_user_id    lib_users.id%type;
@@ -737,8 +735,6 @@ as
     exception
       when no_data_found then return;
     end;
-
-    dbms_session.set_context('nxs_ctx', 'user_id', l_user_id);
 
     -- Persist session in lib_auth_sessions (used by apex_verify_session on Apps 102+)
     merge into lib_auth_sessions s
