@@ -747,7 +747,7 @@ servicesRouter.get('/:id/players', requireServiceAccess('MEMBER'), async (req, r
 
 const teleportSchema = z.object({
   player: z.string().min(1).max(32),
-  warp: z.string().min(1).max(32),
+  warp: z.string().min(1).max(255),
 });
 
 // Teleport an in-game player to a saved EssentialsX warp from the UI.
