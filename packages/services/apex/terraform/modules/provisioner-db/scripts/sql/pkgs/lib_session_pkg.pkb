@@ -299,15 +299,17 @@ as
   -- APEX session, so the per-request cost is one V() call after first hit.
   procedure apex_init_request
   is
-    l_user_id   lib_users.id%type;
-    l_tenant    lib_users.tenant_id%type;
-    l_locale    lib_users.locale%type;
-    l_email     lib_users.email_address%type;
-    l_client_id varchar2(64) := sys_context('userenv', 'client_identifier');
+    l_user_id       lib_users.id%type;
+    l_tenant        lib_users.tenant_id%type;
+    l_locale        lib_users.locale%type;
+    l_login_email   lib_users.email_address%type;
+    l_display_email lib_users.email_address%type;
+    l_client_id     varchar2(64) := sys_context('userenv', 'client_identifier');
   begin
-    if V('G_USER_ID') is not null then
-      return;
-    end if;
+    -- Always run: context values are cleared by apex_cleanup_request at
+    -- the end of every request, so they must be re-populated each time
+    -- (otherwise the second request in an APEX session would see empty
+    -- SYS_CONTEXT lookups). The cost is a handful of PK lookups.
 
     select user_id into l_user_id
       from lib_auth_sessions
@@ -327,8 +329,14 @@ as
     apex_util.set_session_state('G_USERNAME', apex_application.g_user, p_commit => false);
 
     begin
-      select tenant_id, coalesce(locale, 'hu'), email_address
-        into l_tenant, l_locale, l_email
+      select tenant_id,
+             coalesce(locale, 'hu'),
+             email_address,
+             coalesce(display_email_address, email_address)
+        into l_tenant,
+             l_locale,
+             l_login_email,
+             l_display_email
         from lib_users
        where id = l_user_id;
 
@@ -336,13 +344,19 @@ as
         dbms_session.set_context('nxs_ctx', 'tenant_id', to_char(l_tenant), null, l_client_id);
       end if;
 
-      if l_email is not null then
-        dbms_session.set_context('nxs_ctx', 'login_email_address', l_email, null, l_client_id);
+      if l_login_email is not null then
+        dbms_session.set_context('nxs_ctx', 'login_email_address', l_login_email, null, l_client_id);
+      end if;
+
+      if l_display_email is not null then
+        dbms_session.set_context('nxs_ctx', 'display_email_address', l_display_email, null, l_client_id);
       end if;
 
       apex_util.set_session_state('G_TENANT_ID',  to_char(l_tenant), p_commit => false);
       apex_util.set_session_state('G_LOCALE',     l_locale,          p_commit => false);
-      apex_util.set_session_state('G_USER_EMAIL', l_email,           p_commit => false);
+      -- G_USER_EMAIL is the display email — fall back to login email if
+      -- the user hasn't set a separate public address yet.
+      apex_util.set_session_state('G_USER_EMAIL', l_display_email,   p_commit => false);
     exception
       when no_data_found then null;
     end;
