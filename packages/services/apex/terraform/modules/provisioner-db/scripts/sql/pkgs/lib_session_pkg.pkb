@@ -294,5 +294,62 @@ as
       return null;
   end get_active_session;
 
+  -- Initialization hook called from APEX Security Attributes → Initialization PL/SQL Code.
+  -- Idempotent: returns immediately if G_USER_ID is already populated for this
+  -- APEX session, so the per-request cost is one V() call after first hit.
+  procedure apex_init_request
+  is
+    l_user_id lib_users.id%type;
+    l_tenant  lib_users.tenant_id%type;
+    l_locale  lib_users.locale%type;
+    l_email   lib_users.email_address%type;
+  begin
+    if V('G_USER_ID') is not null then
+      return;
+    end if;
+
+    select user_id into l_user_id
+      from lib_auth_sessions
+     where apex_session_id = V('APP_SESSION')
+       and (expires_at is null or expires_at > systimestamp)
+       and rownum = 1;
+
+    dbms_session.set_context('nxs_ctx', 'user_id', to_char(l_user_id));
+
+    apex_util.set_session_state('G_USER_ID',  to_char(l_user_id),     p_commit => false);
+    apex_util.set_session_state('G_USERNAME', apex_application.g_user, p_commit => false);
+
+    begin
+      select tenant_id, coalesce(locale, 'hu'), email_address
+        into l_tenant, l_locale, l_email
+        from lib_users
+       where id = l_user_id;
+
+      apex_util.set_session_state('G_TENANT_ID',  to_char(l_tenant), p_commit => false);
+      apex_util.set_session_state('G_LOCALE',     l_locale,          p_commit => false);
+      apex_util.set_session_state('G_USER_EMAIL', l_email,           p_commit => false);
+    exception
+      when no_data_found then null;
+    end;
+  exception
+    when no_data_found then
+      null;  -- not authenticated yet; subsequent request will retry
+  end apex_init_request;
+
+  -- Cleanup hook called from APEX Security Attributes → Cleanup PL/SQL Code.
+  -- Wipes nxs_ctx so the DB session returns to the pool without our user_id
+  -- attached. Without this, the next acquirer of this DB session could see
+  -- a stale user_id via SYS_CONTEXT('nxs_ctx','user_id') for any code path
+  -- that runs before apex_init_request fires (e.g. a query in a Pre-Header
+  -- process on a public page).
+  procedure apex_cleanup_request
+  is
+  begin
+    dbms_session.clear_context('nxs_ctx');
+  exception
+    when others then
+      null;  -- cleanup must never block the response
+  end apex_cleanup_request;
+
 end lib_session_pkg;
 /

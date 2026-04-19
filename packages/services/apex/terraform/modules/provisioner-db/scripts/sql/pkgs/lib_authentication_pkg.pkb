@@ -25,6 +25,23 @@ as
       return null;
   end get_client_ip;
 
+  -- Resolve target APEX app ID for cross-app redirects.
+  -- Phase 2 (multi-app): lib_config holds explicit values like
+  --   AUTH_APP_ID=101, DASHBOARD_APP_ID=102, MFA_APP_ID=101
+  -- Phase 1 (single-app): no lib_config rows → falls back to V('APP_ID')
+  -- so all redirects stay within the current app.
+  function get_target_app_id(p_config_key in varchar2) return varchar2
+  is
+    l_value lib_config.config_value%type;
+  begin
+    select config_value into l_value
+      from lib_config
+     where config_key = p_config_key;
+    return coalesce(l_value, V('APP_ID'));
+  exception
+    when no_data_found then return V('APP_ID');
+  end get_target_app_id;
+
   -- Private helper function to get user agent from CGI environment
   function get_user_agent return varchar2
   is
@@ -488,11 +505,12 @@ as
   )
   is
   begin
-    -- Only the Auth app (101) Page 1 uses CHECK_USER (email-only step).
+    -- Only the Auth app Page 1 uses CHECK_USER (email-only step).
     -- Everywhere else STANDARD_LOGIN is active.
-    if V('APP_ID') = '101' and V('APP_PAGE_ID') = '1' then
+    -- AUTH_APP_ID resolves to Phase 2 explicit (101) or Phase 1 current app.
+    if V('APP_ID') = get_target_app_id('AUTH_APP_ID') and V('APP_PAGE_ID') = '1' then
       p_configuration.authentication_name := 'CHECK_USER';
-    elsif V('APP_ID') = '101' and V('APP_PAGE_ID') = '3' then
+    elsif V('APP_ID') = get_target_app_id('MFA_APP_ID') and V('APP_PAGE_ID') = '3' then
       -- Select MFA scheme based on REQUEST set by Page 3 buttons
       case V('REQUEST')
         when 'VERIFY_OTP'      then p_configuration.authentication_name := 'LOGIN_WITH_TOTP';
@@ -517,7 +535,7 @@ as
     if V('APP_PAGE_ID') = '1' then
       apex_util.set_session_state(
         p_name   => 'FSP_AFTER_LOGIN_URL'
-        , p_value  => 'f?p=101:2:' || V('APP_SESSION')
+        , p_value  => 'f?p=' || get_target_app_id('AUTH_APP_ID') || ':2:' || V('APP_SESSION')
         , p_commit => true
       );
       return;
@@ -583,10 +601,10 @@ as
       when others then null;  -- best-effort, never block login
     end;
 
-    -- Stage 2 complete — redirect to Dashboard (App 102).
+    -- Stage 2 complete — redirect to Dashboard.
     apex_util.set_session_state(
       p_name   => 'FSP_AFTER_LOGIN_URL'
-      , p_value  => 'f?p=102:1:' || V('APP_SESSION')
+      , p_value  => 'f?p=' || get_target_app_id('DASHBOARD_APP_ID') || ':1:' || V('APP_SESSION')
       , p_commit => true
     );
   end apex_post_check_user;
@@ -694,7 +712,11 @@ as
 
     apex_util.set_session_state(
       p_name   => 'FSP_AFTER_LOGIN_URL'
-      , p_value  => apex_page.get_url(p_application => 102, p_page => 1, p_session => V('APP_SESSION'))
+      , p_value  => apex_page.get_url(
+                       p_application => get_target_app_id('DASHBOARD_APP_ID')
+                     , p_page        => 1
+                     , p_session     => V('APP_SESSION')
+                     )
       , p_commit => true
     );
   end apex_post_mfa;
@@ -741,13 +763,13 @@ as
     IF l_mfa_active AND NOT lib_mfa_pkg.is_session_mfa_verified(V('APP_SESSION')) THEN
       apex_util.set_session_state(
         p_name   => 'FSP_AFTER_LOGIN_URL'
-        , p_value  => 'f?p=101:3:' || V('APP_SESSION')
+        , p_value  => 'f?p=' || get_target_app_id('MFA_APP_ID') || ':3:' || V('APP_SESSION')
         , p_commit => true
       );
     ELSE
       apex_util.set_session_state(
         p_name   => 'FSP_AFTER_LOGIN_URL'
-        , p_value  => 'f?p=102:1:' || V('APP_SESSION')
+        , p_value  => 'f?p=' || get_target_app_id('DASHBOARD_APP_ID') || ':1:' || V('APP_SESSION')
         , p_commit => true
       );
     END IF;
@@ -774,7 +796,7 @@ as
     end if;
 
     -- Auth app: allow if user has started the login flow (APP_USER set)
-    if V('APP_ID') = '101'
+    if V('APP_ID') = get_target_app_id('AUTH_APP_ID')
        and V('APP_USER') is not null
        and lower(V('APP_USER')) != 'nobody' then
       return true;
