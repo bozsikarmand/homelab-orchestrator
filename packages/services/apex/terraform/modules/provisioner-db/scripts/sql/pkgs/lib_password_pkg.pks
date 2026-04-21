@@ -110,5 +110,49 @@ as
     p_password in varchar2
   ) return varchar2;
 
+  /**
+   * APEX-aware wrapper: changes the current authenticated user's password.
+   * Decoupled from page-item naming — values are passed in directly so
+   * the same procedure can serve any page regardless of item name choice.
+   *
+   * In APEX Page Designer use the "Invoke API" process and map the three
+   * parameters to your actual page items via the Parameters panel.
+   *
+   * The wrapper:
+   *   - Reads the user from V('G_USER_ID')
+   *   - Validates that p_new == p_confirm and neither is null
+   *     (server-side belt-and-braces — page validation can be bypassed
+   *     by JS being off or the API being called from elsewhere)
+   *   - Calls lib_password_pkg.change_password (verifies the old
+   *     password, validates the new one, runs HIBP, updates the hash)
+   *   - Sets apex_application.g_print_success_message to LIB_PASSWORD_CHANGED
+   *   - On failure raises via lib_errors_pkg (apex_filter renders the
+   *     localized message inline)
+   *
+   * Sensitive item clearing is the page's responsibility — APEX 24.2
+   * already auto-clears Password-type items after submit; if the page
+   * uses Text items for some reason, add a Process(es) on the page.
+   *
+   * @param p_current_password varchar2 Current password (verified against
+   *                                    stored hash inside change_password)
+   * @param p_new_password     varchar2 New plain-text password
+   * @param p_confirm_password varchar2 Confirmation of the new password
+   *
+   * @example
+   * -- In Page Designer:
+   * --   Processing -> Process -> Type: Invoke API
+   * --   Package: LIB_PASSWORD_PKG
+   * --   Procedure: APEX_CHANGE_MY_PASSWORD
+   * --   Parameters:
+   * --     p_current_password -> &P104_CURRENT_PASSWORD.
+   * --     p_new_password     -> &P104_NEW_PASSWORD.
+   * --     p_confirm_password -> &P104_CONFIRM_NEW_PASSWORD.
+   */
+  procedure apex_change_my_password(
+    p_current_password in varchar2
+  , p_new_password     in varchar2
+  , p_confirm_password in varchar2
+  );
+
 end lib_password_pkg;
 /
