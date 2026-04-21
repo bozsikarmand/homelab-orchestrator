@@ -244,5 +244,49 @@ as
       return false;
   end reset_password_with_token;
 
+  procedure apex_change_my_password(
+    p_current_password in varchar2
+  , p_new_password     in varchar2
+  , p_confirm_password in varchar2
+  )
+  is
+    l_user_id lib_users.id%type := to_number(V('G_USER_ID'));
+    l_ok      boolean;
+  begin
+    if l_user_id is null then
+      lib_errors_pkg.raise(p_code => lib_errors_pkg.c_no_current_user);
+    end if;
+
+    -- Server-side belt-and-braces: page-level Dynamic Action / validation
+    -- can be bypassed (JS off, direct API call). Always re-check here.
+    if p_new_password is null or p_confirm_password is null then
+      lib_errors_pkg.raise(p_code => lib_errors_pkg.c_required_field);
+    end if;
+
+    if p_new_password <> p_confirm_password then
+      lib_errors_pkg.raise(p_code => lib_errors_pkg.c_password_invalid);
+    end if;
+
+    l_ok := change_password(
+      p_user_id       => l_user_id
+    , p_old_password  => p_current_password
+    , p_new_password  => p_new_password
+    , p_block_on_hibp => true
+    );
+
+    if not l_ok then
+      -- change_password swallows internal errors and returns false; surface
+      -- a generic password error to the user. The detailed diagnostic is in
+      -- apex_debug already (logged inside change_password itself).
+      lib_errors_pkg.raise(p_code => lib_errors_pkg.c_password_invalid);
+    end if;
+
+    apex_application.g_print_success_message := apex_lang.message('LIB_PASSWORD_CHANGED');
+  exception
+    when others then
+      apex_debug.error('==> lib_password_pkg.apex_change_my_password error: %s', sqlerrm);
+      raise;
+  end apex_change_my_password;
+
 end lib_password_pkg;
 /
