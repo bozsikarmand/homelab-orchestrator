@@ -69,19 +69,11 @@ CREATE TABLE LIB.lib_user_permissions (
         REFERENCES LIB.lib_permissions(id) ON DELETE CASCADE
 );
 
--- Authenticated APEX session tracking (fully authenticated Stage 2)
-CREATE TABLE LIB.lib_auth_sessions (
-    apex_session_id  NUMBER         PRIMARY KEY,
-    user_id          NUMBER         NOT NULL,
-    authenticated_at TIMESTAMP      DEFAULT SYSTIMESTAMP NOT NULL,
-    expires_at       TIMESTAMP,
-    CONSTRAINT fk_lib_auth_sess_user FOREIGN KEY (user_id)
-        REFERENCES LIB.lib_users(id) ON DELETE CASCADE
-);
-
-CREATE INDEX LIB.idx_lib_auth_sess_user ON LIB.lib_auth_sessions(user_id);
-
-COMMENT ON TABLE LIB.lib_auth_sessions IS 'Tracks fully-authenticated APEX sessions for cross-app session sharing';
+-- NOTE: lib_auth_sessions was consolidated into LIB.lib_session by
+-- migration 49 (apex_session_id, user_id, authenticated_at, expires_at,
+-- mfa_verified columns added) and the standalone table was dropped by
+-- migration 50. Single-table model — lib_session is now the source of
+-- truth for both device-level and APEX-binding session state.
 
 COMMIT;
 

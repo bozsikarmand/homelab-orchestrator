@@ -224,11 +224,10 @@ create or replace package body lib_security_pkg is
     if l_active_count >= gc_max_concurrent_sessions then
       -- End oldest session
       begin
-        select us.session_id
+        select s.id
         into l_oldest_session_id
-        from lib_user_sessions us
-        join lib_session s on us.session_id = s.id
-        where us.user_id = p_user_id
+        from lib_session s
+        where s.user_id   = p_user_id
         and s.is_active = true
         order by s.last_activity_time asc
         fetch first 1 row only;
@@ -335,9 +334,8 @@ create or replace package body lib_security_pkg is
   begin
     select count(*)
     into l_count
-    from lib_user_sessions us
-    join lib_session s on us.session_id = s.id
-    where us.user_id = p_user_id
+    from lib_session s
+    where s.user_id   = p_user_id
     and s.is_active = true
     and s.last_activity_time > systimestamp - interval '1' minute * gc_session_timeout_minutes;
 

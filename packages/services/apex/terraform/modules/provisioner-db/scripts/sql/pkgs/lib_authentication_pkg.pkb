@@ -323,9 +323,12 @@ as
    * Post-authentication processing
    */
   function post_authentication(
-    p_user_id in lib_users.id%type
-    , p_ip_address in varchar2 default null
-    , p_user_agent in varchar2 default null
+    p_user_id          in lib_users.id%type
+    , p_ip_address       in varchar2 default null
+    , p_user_agent       in varchar2 default null
+    , p_apex_session_id  in number   default null
+    , p_expires_at       in timestamp default null
+    , p_mfa_verified     in boolean   default false
   ) return boolean
   is
     l_ip_address varchar2(45);
@@ -338,12 +341,17 @@ as
 
     apex_debug.info('==> Post-authentication processing for user ID: %s', p_user_id);
 
-    -- Create session
+    -- Create / refresh session row in lib_session (single source of truth
+    -- for both APEX-binding and device data — see migrations 49-50).
+    -- create_session is idempotent on apex_session_id when supplied.
     begin
       l_session_id := lib_session_pkg.create_session(
-        p_user_id => p_user_id
-        , p_ip_address => l_ip_address
-        , p_user_agent => l_user_agent
+        p_user_id         => p_user_id
+        , p_ip_address      => l_ip_address
+        , p_user_agent      => l_user_agent
+        , p_apex_session_id => p_apex_session_id
+        , p_expires_at      => p_expires_at
+        , p_mfa_verified    => p_mfa_verified
       );
 
       if l_session_id is null then
@@ -549,25 +557,16 @@ as
       when no_data_found then return;
     end;
 
-    -- Persist the "fully authenticated" state in a DB table keyed by
-    -- APEX session ID. This survives across the per-request DB sessions
-    -- APEX creates, and is visible to all apps sharing the same APEX
-    -- session (via NXS_SESSION cookie).
-    merge into lib_auth_sessions s
-    using dual on (s.apex_session_id = V('APP_SESSION'))
-    when matched then
-      update set user_id = l_user_id,
-                 authenticated_at = systimestamp,
-                 expires_at = systimestamp + interval '12' hour
-    when not matched then
-      insert (apex_session_id, user_id, expires_at)
-      values (V('APP_SESSION'), l_user_id, systimestamp + interval '12' hour);
-    commit;
-
+    -- Persist the "fully authenticated" state on the lib_session row keyed
+    -- by V('APP_SESSION'). post_authentication() now writes this directly
+    -- (single-table model from migration 49); the previous merge-into
+    -- lib_auth_sessions block is no longer needed.
     l_ok := post_authentication(
-      p_user_id    => l_user_id
-      , p_ip_address => owa_util.get_cgi_env('REMOTE_ADDR')
-      , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
+      p_user_id         => l_user_id
+      , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
+      , p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT')
+      , p_apex_session_id => V('APP_SESSION')
+      , p_expires_at      => systimestamp + interval '12' hour
     );
 
     -- If the user picked a NON-default language on the login form,
@@ -691,21 +690,35 @@ as
   is
     l_user_id lib_users.id%type;
   begin
-    -- Ensure lib_auth_sessions row exists for this session
+    -- Ensure a lib_session row exists for the current APEX session and
+    -- mark it MFA-verified. The user lookup is kept for the rare bootstrap
+    -- case where the row was not yet created (set_mfa_verified is a no-op
+    -- in that case; create_session below seeds it).
     begin
       select id into l_user_id from lib_users
       where lower(email_address) = lower(V('APP_USER'));
     exception when no_data_found then return;
     end;
 
-    merge into lib_auth_sessions s
-    using dual on (s.apex_session_id = V('APP_SESSION'))
-    when matched then
-      update set mfa_verified = true
-    when not matched then
-      insert (apex_session_id, user_id, mfa_verified, expires_at)
-      values (V('APP_SESSION'), l_user_id, true, systimestamp + interval '12' hour);
-    commit;
+    declare
+      l_existing number;
+    begin
+      select count(*) into l_existing
+        from lib_session
+       where apex_session_id = V('APP_SESSION');
+      if l_existing = 0 then
+        l_existing := lib_session_pkg.create_session(
+          p_user_id         => l_user_id
+          , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
+          , p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT')
+          , p_apex_session_id => V('APP_SESSION')
+          , p_expires_at      => systimestamp + interval '12' hour
+          , p_mfa_verified    => true
+        );
+      else
+        lib_session_pkg.set_mfa_verified(p_apex_session_id => V('APP_SESSION'));
+      end if;
+    end;
 
     apex_util.set_session_state(
       p_name   => 'FSP_AFTER_LOGIN_URL'
@@ -736,22 +749,15 @@ as
       when no_data_found then return;
     end;
 
-    -- Persist session in lib_auth_sessions (used by apex_verify_session on Apps 102+)
-    merge into lib_auth_sessions s
-    using dual on (s.apex_session_id = V('APP_SESSION'))
-    when matched then
-      update set user_id = l_user_id,
-                 authenticated_at = systimestamp,
-                 expires_at = systimestamp + interval '12' hour
-    when not matched then
-      insert (apex_session_id, user_id, expires_at)
-      values (V('APP_SESSION'), l_user_id, systimestamp + interval '12' hour);
-    commit;
-
+    -- post_authentication writes to lib_session (used by apex_verify_session
+    -- on Apps 102+). Single-table model — the previous merge into
+    -- lib_auth_sessions was retired by migration 50.
     l_ok := post_authentication(
-      p_user_id    => l_user_id
-      , p_ip_address => owa_util.get_cgi_env('REMOTE_ADDR')
-      , p_user_agent => owa_util.get_cgi_env('HTTP_USER_AGENT')
+      p_user_id         => l_user_id
+      , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
+      , p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT')
+      , p_apex_session_id => V('APP_SESSION')
+      , p_expires_at      => systimestamp + interval '12' hour
     );
 
     -- If MFA is enabled and session not yet verified → MFA challenge page.
@@ -773,7 +779,7 @@ as
 
   -- Verify Function — runs on every page request to check session validity.
   -- Returns TRUE if:
-  --   - fully authenticated (row exists in lib_auth_sessions — Stage 2 done), OR
+  --   - fully authenticated (row exists in lib_session — Stage 2 done), OR
   --   - on the Auth app (101) with Stage 1 complete (APP_USER != nobody)
   --     so user can proceed to Page 2/3 for password/MFA entry.
   -- NOTE: MFA check is NOT done here — it's handled by an Application Process
@@ -783,8 +789,9 @@ as
     l_count number;
   begin
     select count(*) into l_count
-    from lib_auth_sessions
+    from lib_session
     where apex_session_id = V('APP_SESSION')
+      and is_active       = true
       and (expires_at is null or expires_at > systimestamp);
 
     if l_count > 0 then
@@ -800,6 +807,22 @@ as
 
     return false;
   end apex_verify_session;
+
+  procedure apex_logout
+  is
+  begin
+    update lib_session
+       set end_time   = systimestamp
+         , expires_at = systimestamp
+         , is_active  = false
+     where apex_session_id = nv('APP_SESSION')
+       and is_active       = true;
+    commit;
+  exception
+    when others then
+      apex_debug.error('==> lib_authentication_pkg.apex_logout error: %s', sqlerrm);
+      -- Intentionally swallow: logout must not fail from cleanup errors.
+  end apex_logout;
 
 end lib_authentication_pkg;
 /

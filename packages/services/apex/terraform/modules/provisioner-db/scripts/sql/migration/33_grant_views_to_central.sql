@@ -7,9 +7,10 @@ PROMPT ======================================
 PROMPT Granting SELECT on LIB tables to &workspace_schema for views
 PROMPT ======================================
 
--- Grant SELECT privileges on LIB tables needed by views
+-- Grant SELECT privileges on LIB tables needed by views.
+-- lib_user_sessions was consolidated into lib_session.user_id by migration 49
+-- (dropped by migration 50), so no grant is needed for it anymore.
 GRANT SELECT ON LIB.lib_session TO &workspace_schema;
-GRANT SELECT ON LIB.lib_user_sessions TO &workspace_schema;
 GRANT SELECT ON LIB.lib_users TO &workspace_schema;
 GRANT SELECT ON LIB.lib_session_events TO &workspace_schema;
 GRANT SELECT ON LIB.lib_themes TO &workspace_schema;

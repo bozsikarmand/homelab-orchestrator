@@ -1211,7 +1211,7 @@ as
   )
   is
   begin
-    update lib_auth_sessions
+    update lib_session
     set mfa_verified = true
     where apex_session_id = p_apex_session_id;
   end mark_session_mfa_verified;
@@ -1223,7 +1223,7 @@ as
     l_verified boolean;
   begin
     select mfa_verified into l_verified
-    from lib_auth_sessions
+    from lib_session
     where apex_session_id = p_apex_session_id;
     return nvl(l_verified, false);
   exception

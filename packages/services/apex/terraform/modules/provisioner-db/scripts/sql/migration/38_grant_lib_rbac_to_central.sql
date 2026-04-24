@@ -11,7 +11,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_permissions       TO &workspace_
 GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_role_permissions  TO &workspace_schema;
 GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_user_roles        TO &workspace_schema;
 GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_user_permissions  TO &workspace_schema;
-GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_auth_sessions     TO &workspace_schema;
+-- lib_auth_sessions consolidated into lib_session by migration 49 (dropped by 50)
 
 PROMPT ✓ Permissions granted
 PROMPT ======================================
@@ -27,8 +27,8 @@ DECLARE
         'lib_permissions',
         'lib_role_permissions',
         'lib_user_roles',
-        'lib_user_permissions',
-        'lib_auth_sessions'
+        'lib_user_permissions'
+        -- lib_auth_sessions consolidated into lib_session by migration 49
     );
 BEGIN
     FOR i IN 1..l_synonyms.COUNT LOOP
