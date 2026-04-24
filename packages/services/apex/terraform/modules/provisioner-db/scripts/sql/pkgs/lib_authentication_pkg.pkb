@@ -757,6 +757,17 @@ as
       , p_expires_at      => systimestamp + interval '12' hour
     );
 
+    -- Browser / OS were parsed client-side on the login page (via bowser.js)
+    -- and submitted as hidden items. Fill them in on the row post_authentication
+    -- just created. No-op when the login flow ran without JS (items NULL).
+    if V('P9999_BROWSER_NAME') is not null or V('P9999_OS_NAME') is not null then
+      update lib_session
+         set browser_name = coalesce(V('P9999_BROWSER_NAME'), browser_name)
+           , os_name      = coalesce(V('P9999_OS_NAME'),      os_name)
+       where apex_session_id = V('APP_SESSION');
+      commit;
+    end if;
+
     -- If MFA is enabled and session not yet verified → MFA challenge page.
     -- Otherwise → Dashboard.
     IF l_mfa_active AND NOT lib_mfa_pkg.is_session_mfa_verified(V('APP_SESSION')) THEN
