@@ -22,12 +22,16 @@ as
   is
     l_session_id number;
     l_geoip_data varchar2(4000);
-    l_country    varchar2(100);
-    l_city       varchar2(200);
-    l_latitude   number;
-    l_longitude  number;
-    l_accuracy   number;
-    l_expires    timestamp := nvl(p_expires_at, systimestamp + interval '12' hour);
+    l_country      varchar2(100);
+    l_city         varchar2(200);
+    l_latitude     number;
+    l_longitude    number;
+    l_accuracy     number;
+    l_continent    varchar2(30);
+    l_subdivision  varchar2(100);
+    l_postal       varchar2(10);
+    l_time_zone    varchar2(50);
+    l_expires      timestamp := nvl(p_expires_at, systimestamp + interval '12' hour);
   begin
     apex_debug.info('==> Creating session for user ID: %s, apex_session_id: %s',
                     p_user_id, p_apex_session_id);
@@ -40,8 +44,13 @@ as
           json_value(l_geoip_data, '$.city'),
           to_number(json_value(l_geoip_data, '$.latitude')),
           to_number(json_value(l_geoip_data, '$.longitude')),
-          to_number(json_value(l_geoip_data, '$.accuracy'))
-        into l_country, l_city, l_latitude, l_longitude, l_accuracy
+          to_number(json_value(l_geoip_data, '$.accuracy')),
+          json_value(l_geoip_data, '$.continent'),
+          json_value(l_geoip_data, '$.subdivision'),
+          json_value(l_geoip_data, '$.postal_code'),
+          json_value(l_geoip_data, '$.time_zone')
+        into l_country, l_city, l_latitude, l_longitude, l_accuracy,
+             l_continent, l_subdivision, l_postal, l_time_zone
         from dual;
       exception
         when others then
@@ -59,20 +68,24 @@ as
          where apex_session_id = p_apex_session_id;
 
         update lib_session
-           set user_id           = p_user_id
-             , ip_address        = nvl(p_ip_address,  ip_address)
-             , user_agent        = nvl(p_user_agent,  user_agent)
-             , authenticated_at  = systimestamp
-             , expires_at        = l_expires
-             , mfa_verified      = p_mfa_verified
+           set user_id            = p_user_id
+             , ip_address         = nvl(p_ip_address,  ip_address)
+             , user_agent         = nvl(p_user_agent,  user_agent)
+             , authenticated_at   = systimestamp
+             , expires_at         = l_expires
+             , mfa_verified       = p_mfa_verified
              , last_activity_time = systimestamp
-             , is_active         = true
-             , end_time          = null
-             , country           = nvl(l_country, country)
-             , city              = nvl(l_city, city)
-             , latitude          = nvl(l_latitude, latitude)
-             , longitude         = nvl(l_longitude, longitude)
-             , accuracy          = nvl(l_accuracy, accuracy)
+             , is_active          = true
+             , end_time           = null
+             , country            = nvl(l_country,     country)
+             , city               = nvl(l_city,        city)
+             , latitude           = nvl(l_latitude,    latitude)
+             , longitude          = nvl(l_longitude,   longitude)
+             , accuracy           = nvl(l_accuracy,    accuracy)
+             , continent_name     = nvl(l_continent,   continent_name)
+             , subdivision_1_name = nvl(l_subdivision, subdivision_1_name)
+             , postal_code        = nvl(l_postal,      postal_code)
+             , time_zone          = nvl(l_time_zone,   time_zone)
          where id = l_session_id;
         commit;
         apex_debug.info('==> Session updated: %s for apex_session_id: %s',
@@ -99,6 +112,10 @@ as
       latitude,
       longitude,
       accuracy,
+      continent_name,
+      subdivision_1_name,
+      postal_code,
+      time_zone,
       is_active
     ) values (
       p_apex_session_id,
@@ -115,6 +132,10 @@ as
       l_latitude,
       l_longitude,
       l_accuracy,
+      l_continent,
+      l_subdivision,
+      l_postal,
+      l_time_zone,
       true
     ) returning id into l_session_id;
 
