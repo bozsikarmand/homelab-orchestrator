@@ -1,121 +1,131 @@
 create or replace package body lib_geoip_pkg
 as
   /**
-   * GeoIP Package Body
-   * Implements IP address geolocation
-   *
-   * @author System
-   * @created 2025
+   * GeoIP Package Body — IPv4 lookup against LIB.lib_geoip_blocks_v4 +
+   * LIB.lib_geoip_locations (via CENTRAL synonyms). Populated by
+   * nexus/scripts/refresh-geoip-data.sh from MaxMind GeoLite2-City-CSV.
    */
 
-  /**
-   * Gets location information from IP address
-   * Currently returns a JSON string with location data
-   * Can be extended to call external GeoIP services
-   */
+  function ip_to_number(
+    p_ip_address in varchar2
+  ) return number
+  is
+  begin
+    if p_ip_address is null then return null; end if;
+    return to_number(regexp_substr(p_ip_address, '\d+', 1, 1)) * 16777216
+         + to_number(regexp_substr(p_ip_address, '\d+', 1, 2)) *    65536
+         + to_number(regexp_substr(p_ip_address, '\d+', 1, 3)) *      256
+         + to_number(regexp_substr(p_ip_address, '\d+', 1, 4));
+  exception
+    when others then
+      return null;
+  end ip_to_number;
+
   function get_location(
     p_ip_address in varchar2
   ) return varchar2
   is
-    l_country varchar2(100);
-    l_city varchar2(100);
-    l_latitude number;
-    l_longitude number;
-    l_location_json varchar2(4000);
+    l_ip number := ip_to_number(p_ip_address);
+    l_json varchar2(4000);
   begin
-    apex_debug.info('==> Getting location for IP: %s', p_ip_address);
+    if l_ip is null then
+      return null;
+    end if;
 
-    -- Get individual location components
-    l_country := get_country(p_ip_address);
-    l_city := get_city(p_ip_address);
-    get_coordinates(p_ip_address, l_latitude, l_longitude);
+    select json_object(
+             'ip_address'         value p_ip_address,
+             'country'            value l.country_name,
+             'country_iso'        value l.country_iso_code,
+             'continent'          value l.continent_name,
+             'continent_code'     value l.continent_code,
+             'subdivision'        value l.subdivision_1_name,
+             'subdivision_iso'    value l.subdivision_1_iso_code,
+             'city'               value l.city_name,
+             'postal_code'        value b.postal_code,
+             'latitude'           value b.latitude,
+             'longitude'          value b.longitude,
+             'accuracy'           value b.accuracy_radius,
+             'time_zone'          value l.time_zone,
+             'is_eu'              value l.is_in_european_union,
+             'is_anonymous_proxy' value b.is_anonymous_proxy
+             absent on null
+           )
+      into l_json
+      from lib_geoip_blocks_v4 b
+      left join lib_geoip_locations l on l.geoname_id = b.geoname_id
+     where l_ip between b.start_ip and b.end_ip
+     fetch first 1 rows only;
 
-    -- Build JSON response
-    l_location_json := json_object(
-      'ip_address' value p_ip_address
-      , 'country' value l_country
-      , 'city' value l_city
-      , 'latitude' value l_latitude
-      , 'longitude' value l_longitude
-    );
-
-    return l_location_json;
-
+    return l_json;
   exception
+    when no_data_found then
+      return null;
     when others then
-      apex_debug.error('==> Error getting location: %s', sqlerrm);
+      apex_debug.error('==> lib_geoip_pkg.get_location: %s', sqlerrm);
       return null;
   end get_location;
 
-  /**
-   * Gets country code from IP address
-   * Placeholder implementation - should be replaced with actual GeoIP lookup
-   */
   function get_country(
     p_ip_address in varchar2
   ) return varchar2
   is
+    l_ip number := ip_to_number(p_ip_address);
+    l_country lib_geoip_locations.country_name%type;
   begin
-    -- Placeholder: In production, this would call a GeoIP service or database
-    -- For now, return Unknown
-    apex_debug.info('==> Getting country for IP: %s', p_ip_address);
+    if l_ip is null then return null; end if;
 
-    -- Could integrate with:
-    -- - MaxMind GeoIP database
-    -- - IP2Location database
-    -- - External REST API (ip-api.com, ipinfo.io, etc.)
+    select l.country_name
+      into l_country
+      from lib_geoip_blocks_v4 b
+      left join lib_geoip_locations l on l.geoname_id = b.geoname_id
+     where l_ip between b.start_ip and b.end_ip
+     fetch first 1 rows only;
 
-    return 'Unknown';
-
+    return l_country;
   exception
-    when others then
-      apex_debug.error('==> Error getting country: %s', sqlerrm);
-      return null;
+    when no_data_found then return null;
   end get_country;
 
-  /**
-   * Gets city from IP address
-   * Placeholder implementation - should be replaced with actual GeoIP lookup
-   */
   function get_city(
     p_ip_address in varchar2
   ) return varchar2
   is
+    l_ip number := ip_to_number(p_ip_address);
+    l_city lib_geoip_locations.city_name%type;
   begin
-    -- Placeholder: In production, this would call a GeoIP service or database
-    apex_debug.info('==> Getting city for IP: %s', p_ip_address);
+    if l_ip is null then return null; end if;
 
-    return 'Unknown';
+    select l.city_name
+      into l_city
+      from lib_geoip_blocks_v4 b
+      left join lib_geoip_locations l on l.geoname_id = b.geoname_id
+     where l_ip between b.start_ip and b.end_ip
+     fetch first 1 rows only;
 
+    return l_city;
   exception
-    when others then
-      apex_debug.error('==> Error getting city: %s', sqlerrm);
-      return null;
+    when no_data_found then return null;
   end get_city;
 
-  /**
-   * Gets coordinates from IP address
-   * Placeholder implementation - should be replaced with actual GeoIP lookup
-   */
   procedure get_coordinates(
     p_ip_address in varchar2
     , p_latitude out number
     , p_longitude out number
   )
   is
+    l_ip number := ip_to_number(p_ip_address);
   begin
-    -- Placeholder: In production, this would call a GeoIP service or database
-    apex_debug.info('==> Getting coordinates for IP: %s', p_ip_address);
-
-    -- Default to null coordinates
     p_latitude := null;
     p_longitude := null;
+    if l_ip is null then return; end if;
 
+    select b.latitude, b.longitude
+      into p_latitude, p_longitude
+      from lib_geoip_blocks_v4 b
+     where l_ip between b.start_ip and b.end_ip
+     fetch first 1 rows only;
   exception
-    when others then
-      apex_debug.error('==> Error getting coordinates: %s', sqlerrm);
-      p_latitude := null;
-      p_longitude := null;
+    when no_data_found then null;
   end get_coordinates;
 
 end lib_geoip_pkg;

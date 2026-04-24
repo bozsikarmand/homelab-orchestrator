@@ -2,87 +2,54 @@
  * GeoIP Package for Location Services
  * Provides IP address geolocation functions
  *
- * References:
- * - Integrates with external GeoIP services or databases
- * - Returns location data including country, city, coordinates
+ * Backed by LIB.lib_geoip_blocks_v4 + LIB.lib_geoip_locations (CENTRAL
+ * synonyms), reloaded by nexus/scripts/refresh-geoip-data.sh from MaxMind
+ * GeoLite2-City-CSV. Pure local lookup — no external HTTP.
  *
  * @author System
- * @created 2025
+ * @created 2025, geo-table lookup 2026-04-24
  */
 create or replace package lib_geoip_pkg
 as
 
   /**
-   * Gets location information from IP address
-   * Returns location details including country, city, coordinates
-   *
-   * @example
-   * declare
-   *   l_location lib_geoip_pkg.t_location;
-   * begin
-   *   l_location := lib_geoip_pkg.get_location(p_ip_address => '8.8.8.8');
-   *   dbms_output.put_line('Country: ' || l_location.country);
-   * end;
-   *
-   * @param p_ip_address varchar2 IP address to lookup
-   * @return t_location Location information record
+   * Converts a dotted-quad IPv4 string (e.g. "192.168.1.10") to the
+   * numeric form stored in LIB.lib_geoip_blocks_v4.start_ip / end_ip.
+   * Returns NULL on malformed input or IPv6.
+   */
+  function ip_to_number(
+    p_ip_address in varchar2
+  ) return number;
+
+  /**
+   * Looks up the full location for an IPv4 address and returns a JSON
+   * object with every GeoLite2-City field we track:
+   *   ip_address, country, country_iso, continent, continent_code,
+   *   subdivision, subdivision_iso, city, postal_code, latitude,
+   *   longitude, accuracy_radius, time_zone, is_eu, is_anonymous_proxy.
+   * Returns NULL for unknown / malformed IPs.
    */
   function get_location(
     p_ip_address in varchar2
   ) return varchar2;
 
   /**
-   * Gets country code from IP address
-   *
-   * @example
-   * declare
-   *   l_country varchar2(100);
-   * begin
-   *   l_country := lib_geoip_pkg.get_country(p_ip_address => '8.8.8.8');
-   * end;
-   *
-   * @param p_ip_address varchar2 IP address to lookup
-   * @return varchar2 Country name
+   * Country name for the given IPv4 address. NULL if not found.
    */
   function get_country(
     p_ip_address in varchar2
   ) return varchar2;
 
   /**
-   * Gets city from IP address
-   *
-   * @example
-   * declare
-   *   l_city varchar2(100);
-   * begin
-   *   l_city := lib_geoip_pkg.get_city(p_ip_address => '8.8.8.8');
-   * end;
-   *
-   * @param p_ip_address varchar2 IP address to lookup
-   * @return varchar2 City name
+   * City name for the given IPv4 address. NULL if not found.
    */
   function get_city(
     p_ip_address in varchar2
   ) return varchar2;
 
   /**
-   * Gets coordinates from IP address
-   *
-   * @example
-   * declare
-   *   l_latitude number;
-   *   l_longitude number;
-   * begin
-   *   lib_geoip_pkg.get_coordinates(
-   *     p_ip_address => '8.8.8.8'
-   *     , p_latitude => l_latitude
-   *     , p_longitude => l_longitude
-   *   );
-   * end;
-   *
-   * @param p_ip_address varchar2 IP address to lookup
-   * @param p_latitude out number Latitude coordinate
-   * @param p_longitude out number Longitude coordinate
+   * Latitude / longitude for the given IPv4 address. Both OUT params are
+   * NULL when the IP cannot be resolved.
    */
   procedure get_coordinates(
     p_ip_address in varchar2
