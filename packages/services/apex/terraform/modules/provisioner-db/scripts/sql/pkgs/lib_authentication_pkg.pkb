@@ -14,12 +14,22 @@ as
    * @created 2025
    */
 
-  -- Private helper function to get IP address from CGI environment
+  -- Private helper: resolves the real client IP, looking through the
+  -- Cloudflare Tunnel + reverse-proxy chain before falling back to the
+  -- TCP peer (which for CF-Tunnel deployments is ::1 / the ORDS localhost).
+  -- Priority:
+  --   1. CF-Connecting-IP        — set by the Cloudflare edge
+  --   2. X-Forwarded-For (first) — leftmost IP = original client
+  --   3. REMOTE_ADDR             — raw TCP peer (fallback)
   function get_client_ip return varchar2
   is
   begin
-    -- Get IP address from OWA_UTIL (works in all Oracle web environments)
-    return owa_util.get_cgi_env('REMOTE_ADDR');
+    return coalesce(
+             owa_util.get_cgi_env('HTTP_CF_CONNECTING_IP'),
+             regexp_substr(owa_util.get_cgi_env('HTTP_X_FORWARDED_FOR'),
+                           '[^, ]+', 1, 1),
+             owa_util.get_cgi_env('REMOTE_ADDR')
+           );
   exception
     when others then
       return null;
@@ -561,7 +571,7 @@ as
     -- by V('APP_SESSION') — post_authentication() writes the row directly.
     l_ok := post_authentication(
       p_user_id         => l_user_id
-      , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
+      , p_ip_address      => get_client_ip()
       , p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT')
       , p_apex_session_id => V('APP_SESSION')
       , p_expires_at      => systimestamp + interval '12' hour
@@ -707,7 +717,7 @@ as
       if l_existing = 0 then
         l_existing := lib_session_pkg.create_session(
           p_user_id         => l_user_id
-          , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
+          , p_ip_address      => get_client_ip()
           , p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT')
           , p_apex_session_id => V('APP_SESSION')
           , p_expires_at      => systimestamp + interval '12' hour
@@ -751,7 +761,7 @@ as
     -- on Apps 102+).
     l_ok := post_authentication(
       p_user_id         => l_user_id
-      , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
+      , p_ip_address      => get_client_ip()
       , p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT')
       , p_apex_session_id => V('APP_SESSION')
       , p_expires_at      => systimestamp + interval '12' hour
