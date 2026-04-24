@@ -558,9 +558,7 @@ as
     end;
 
     -- Persist the "fully authenticated" state on the lib_session row keyed
-    -- by V('APP_SESSION'). post_authentication() now writes this directly
-    -- (single-table model from migration 49); the previous merge-into
-    -- lib_auth_sessions block is no longer needed.
+    -- by V('APP_SESSION') — post_authentication() writes the row directly.
     l_ok := post_authentication(
       p_user_id         => l_user_id
       , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
@@ -732,7 +730,7 @@ as
   end apex_post_mfa;
 
   -- STANDARD_LOGIN post-auth: fully authenticated.
-  -- Persists the session in lib_auth_sessions (the source of truth for
+  -- Persists the session in lib_session (the source of truth for
   -- apex_verify_session). If the user has MFA enabled and not yet verified,
   -- redirects to the MFA challenge page; otherwise to the dashboard.
   procedure apex_post_auth
@@ -750,8 +748,7 @@ as
     end;
 
     -- post_authentication writes to lib_session (used by apex_verify_session
-    -- on Apps 102+). Single-table model — the previous merge into
-    -- lib_auth_sessions was retired by migration 50.
+    -- on Apps 102+).
     l_ok := post_authentication(
       p_user_id         => l_user_id
       , p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR')
