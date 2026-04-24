@@ -1,24 +1,32 @@
--- Add mfa_verified flag to lib_auth_sessions.
---
--- The lib_authentication_pkg.apex_post_auth flow MERGEs into this table
--- with mfa_verified=true once the user clears the MFA challenge, and
--- lib_mfa_pkg.is_session_mfa_verified queries it on every page request
--- to gate access. The column was missing from the original migration 37.
+-- HISTORICAL: Originally added mfa_verified to lib_auth_sessions.
+-- That table was consolidated into lib_session by migration 49 and dropped
+-- by migration 50, so this script is now a no-op. The mfa_verified column
+-- now lives on LIB.lib_session (added by migration 49).
 
 PROMPT ======================================
-PROMPT Adding mfa_verified column to LIB.lib_auth_sessions
+PROMPT Migration 45: lib_auth_sessions table no longer exists (see 49-50)
 PROMPT ======================================
 
 DECLARE
-  l_cnt NUMBER;
+  l_tbl NUMBER;
 BEGIN
-  SELECT COUNT(*) INTO l_cnt FROM dba_tab_columns
-   WHERE owner='LIB' AND table_name='LIB_AUTH_SESSIONS' AND column_name='MFA_VERIFIED';
-  IF l_cnt = 0 THEN
-    EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_auth_sessions ADD mfa_verified BOOLEAN DEFAULT FALSE NOT NULL';
-    DBMS_OUTPUT.PUT_LINE('  ✓ added mfa_verified BOOLEAN');
+  SELECT COUNT(*) INTO l_tbl FROM dba_tables
+   WHERE owner='LIB' AND table_name='LIB_AUTH_SESSIONS';
+  IF l_tbl = 0 THEN
+    DBMS_OUTPUT.PUT_LINE('  - lib_auth_sessions absent (migration 50 has run); nothing to do');
   ELSE
-    DBMS_OUTPUT.PUT_LINE('  - mfa_verified already exists');
+    DECLARE
+      l_cnt NUMBER;
+    BEGIN
+      SELECT COUNT(*) INTO l_cnt FROM dba_tab_columns
+       WHERE owner='LIB' AND table_name='LIB_AUTH_SESSIONS' AND column_name='MFA_VERIFIED';
+      IF l_cnt = 0 THEN
+        EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_auth_sessions ADD mfa_verified BOOLEAN DEFAULT FALSE NOT NULL';
+        DBMS_OUTPUT.PUT_LINE('  ✓ added mfa_verified BOOLEAN');
+      ELSE
+        DBMS_OUTPUT.PUT_LINE('  - mfa_verified already exists');
+      END IF;
+    END;
   END IF;
 END;
 /

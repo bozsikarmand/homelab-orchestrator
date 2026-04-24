@@ -175,9 +175,12 @@ as
    * @return boolean TRUE if successful, FALSE otherwise
    */
   function post_authentication(
-    p_user_id in lib_users.id%type
-    , p_ip_address in varchar2 default null
-    , p_user_agent in varchar2 default null
+    p_user_id          in lib_users.id%type
+    , p_ip_address       in varchar2 default null
+    , p_user_agent       in varchar2 default null
+    , p_apex_session_id  in number   default null
+    , p_expires_at       in timestamp default null
+    , p_mfa_verified     in boolean   default false
   ) return boolean;
 
   /**
@@ -291,6 +294,22 @@ as
   -- Verify Function: returns TRUE if nxs_ctx user_id is set
   -- (= fully authenticated past stage 2).
   function apex_verify_session return boolean;
+
+  /**
+   * Ends the CURRENT caller's lib_session row (is_active=false, end_time=now,
+   * expires_at=now). Intended to be called via an AJAX on-demand process
+   * immediately BEFORE the browser is redirected to apex_authentication.logout
+   * (or &LOGOUT_URL.), so the DB-side session record matches the APEX-side
+   * teardown.
+   *
+   * No-op (and never raises) when the current session cannot be resolved or
+   * the row is already inactive — logout must always appear to succeed.
+   *
+   * Counterpart to lib_session_pkg.apex_terminate_session, which refuses to
+   * terminate the caller's own session and is reserved for "sign out another
+   * device" flows.
+   */
+  procedure apex_logout;
 
 end lib_authentication_pkg;
 /

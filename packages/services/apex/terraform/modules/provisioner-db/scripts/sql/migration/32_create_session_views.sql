@@ -11,7 +11,7 @@ PROMPT ======================================
 CREATE OR REPLACE VIEW &workspace_schema..LIB_USER_SESSION_SESSION_ALL_V AS
 SELECT
     s.id AS session_id,
-    us.user_id,
+    s.user_id,
     u.email_address,
     u.first_name,
     u.last_name,
@@ -48,8 +48,7 @@ SELECT
             EXTRACT(MINUTE FROM (SYSTIMESTAMP - s.start_time))
     END AS duration_minutes
 FROM LIB.lib_session s
-JOIN LIB.lib_user_sessions us ON s.id = us.session_id
-JOIN LIB.lib_users u ON us.user_id = u.id;
+JOIN LIB.lib_users u ON s.user_id = u.id;
 
 COMMENT ON TABLE &workspace_schema..LIB_USER_SESSION_SESSION_ALL_V IS 'Complete session view with user details for all sessions';
 

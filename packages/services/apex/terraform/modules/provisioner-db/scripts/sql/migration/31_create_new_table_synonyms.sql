@@ -19,8 +19,8 @@ DECLARE
         'lib_token',
         'lib_recovery_codes',
         'lib_session',
-        'lib_session_events',
-        'lib_user_sessions'
+        'lib_session_events'
+        -- lib_user_sessions removed by migration 50 (consolidated into lib_session.user_id)
     );
 BEGIN
     FOR i IN 1..l_synonyms.COUNT LOOP

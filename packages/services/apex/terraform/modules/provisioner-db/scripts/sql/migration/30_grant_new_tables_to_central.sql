@@ -13,7 +13,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_token TO &workspace_schema;
 GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_recovery_codes TO &workspace_schema;
 GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_session TO &workspace_schema;
 GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_session_events TO &workspace_schema;
-GRANT SELECT, INSERT, UPDATE, DELETE ON LIB.lib_user_sessions TO &workspace_schema;
+-- lib_user_sessions removed by migration 50 (consolidated into lib_session.user_id)
 
 PROMPT ✓ Permissions granted successfully on all new tables
 PROMPT ======================================

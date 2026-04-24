@@ -124,8 +124,9 @@ as
     l_user_id number;
   begin
     select user_id into l_user_id
-    from lib_auth_sessions
+    from lib_session
     where apex_session_id = V('APP_SESSION')
+      and is_active       = true
       and (expires_at is null or expires_at > systimestamp);
     return l_user_id;
   exception
