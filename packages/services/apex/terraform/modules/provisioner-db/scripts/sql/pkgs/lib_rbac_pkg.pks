@@ -1,7 +1,7 @@
 /**
  * RBAC (Role-Based Access Control) engine.
  * Generic, reusable: role + permission checks, role assignment, and
- * lookup of the current authenticated user via lib_auth_sessions.
+ * lookup of the current authenticated user via lib_session.
  *
  * Domain-specific concepts (modules, tenants) live in separate packages.
  *
@@ -50,7 +50,7 @@ as
   ) return varchar2;
 
   -- Numeric user id for the current APEX session. Looks up the
-  -- row in lib_auth_sessions keyed by V('APP_SESSION'). Returns
+  -- row in lib_session keyed by V('APP_SESSION'). Returns
   -- -1 if no active authenticated row is found.
   function get_current_user_id return number;
 
