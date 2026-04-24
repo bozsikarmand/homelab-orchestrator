@@ -23,10 +23,15 @@ as
   --   3. REMOTE_ADDR             — raw TCP peer (fallback)
   function get_client_ip return varchar2
   is
+    -- ORDS exposes standard CGI vars (REMOTE_ADDR, HTTP_*) uppercase
+    -- but custom forwarded-chain headers with their ORIGINAL lowercase
+    -- names ('cf-connecting-ip', 'x-forwarded-for', ...). No HTTP_
+    -- prefix is added for those. Empirically verified by dumping
+    -- owa.cgi_var_name() on a live Cloudflare-Tunnel login.
   begin
     return coalesce(
-             owa_util.get_cgi_env('HTTP_CF_CONNECTING_IP'),
-             regexp_substr(owa_util.get_cgi_env('HTTP_X_FORWARDED_FOR'),
+             owa_util.get_cgi_env('cf-connecting-ip'),
+             regexp_substr(owa_util.get_cgi_env('x-forwarded-for'),
                            '[^, ]+', 1, 1),
              owa_util.get_cgi_env('REMOTE_ADDR')
            );
