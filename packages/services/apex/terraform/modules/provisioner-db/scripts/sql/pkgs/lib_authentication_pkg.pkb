@@ -757,16 +757,36 @@ as
       , p_expires_at      => systimestamp + interval '12' hour
     );
 
-    -- Browser / OS were parsed client-side on the login page (via bowser.js)
-    -- and submitted as hidden items. Fill them in on the row post_authentication
-    -- just created. No-op when the login flow ran without JS (items NULL).
-    if V('P9999_BROWSER_NAME') is not null or V('P9999_OS_NAME') is not null then
-      update lib_session
-         set browser_name = coalesce(V('P9999_BROWSER_NAME'), browser_name)
-           , os_name      = coalesce(V('P9999_OS_NAME'),      os_name)
-       where apex_session_id = V('APP_SESSION');
-      commit;
-    end if;
+    -- Fill browser_name / os_name from the request's User-Agent header.
+    -- Server-side parse (no JS on the login page) — Page SSP on 9999 is 'C',
+    -- so JS can't set hidden items without tripping session-state protection.
+    declare
+      l_ua      varchar2(4000) := owa_util.get_cgi_env('HTTP_USER_AGENT');
+      l_browser varchar2(100);
+      l_os      varchar2(100);
+    begin
+      l_browser := case
+        when l_ua like '%Firefox%' then 'Firefox'
+        when l_ua like '%Edg/%'    then 'Edge'
+        when l_ua like '%OPR/%'    then 'Opera'
+        when l_ua like '%Chrome%'  then 'Chrome'
+        when l_ua like '%Safari%'  then 'Safari'
+      end;
+      l_os := case
+        when l_ua like '%Windows%' then 'Windows'
+        when l_ua like '%Mac OS%'  then 'macOS'
+        when l_ua like '%Android%' then 'Android'
+        when l_ua like '%iPhone%' or l_ua like '%iPad%' then 'iOS'
+        when l_ua like '%Linux%'   then 'Linux'
+      end;
+      if l_browser is not null or l_os is not null then
+        update lib_session
+           set browser_name = coalesce(l_browser, browser_name)
+             , os_name      = coalesce(l_os, os_name)
+         where apex_session_id = V('APP_SESSION');
+        commit;
+      end if;
+    end;
 
     -- If MFA is enabled and session not yet verified → MFA challenge page.
     -- Otherwise → Dashboard.
