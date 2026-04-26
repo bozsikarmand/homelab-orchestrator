@@ -354,6 +354,35 @@ variables:
       field: enable_ai_integration
       value: true
 
+  # --- GeoIP (MaxMind GeoLite2-City) ---
+  - name: enable_geoip
+    type: boolean
+    required: false
+    label: "Enable GeoIP (MaxMind GeoLite2-City)"
+    description: "Populate LIB.lib_geoip_blocks_v4 / lib_geoip_blocks_v6 / lib_geoip_locations from MaxMind. The orchestrator's weekly refresh-geoip BullMQ job downloads the GeoLite2-City CSV with the credentials below."
+    default: false
+    showWhen:
+      field: install_custom_app
+      value: true
+
+  - name: maxmind_account_id
+    type: password
+    required: false
+    label: "MaxMind Account ID"
+    description: "Numeric account ID from your MaxMind account (Account → Manage License Keys). Stored in OpenBao at secret/services/apex/<service-id> alongside other APEX secrets."
+    showWhen:
+      field: enable_geoip
+      value: true
+
+  - name: maxmind_license_key
+    type: password
+    required: false
+    label: "MaxMind License Key"
+    description: "License key paired with the MaxMind account ID. Same OpenBao path as the account ID."
+    showWhen:
+      field: enable_geoip
+      value: true
+
   # --- Domain ---
   - name: domain
     type: string

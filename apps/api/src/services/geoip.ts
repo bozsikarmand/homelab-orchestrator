@@ -35,6 +35,8 @@ import { createInterface } from 'readline';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { buildSshArgs, PROVIDER_KEY_PATH } from './deploy/ssh.js';
+import { prisma } from '../lib/prisma.js';
+import { getOpenBaoClient } from './openbao.js';
 
 const exec = promisify(execFile);
 
@@ -101,11 +103,13 @@ const BLOCKS_V6_CTL = BLOCKS_V4_CTL.replace('LIB_GEOIP_BLOCKS_V4', 'LIB_GEOIP_BL
 
 export class GeoipService {
   async refresh(logger: GeoipLogger): Promise<void> {
-    const accountId = process.env.MAXMIND_ACCOUNT_ID;
-    const licenseKey = process.env.MAXMIND_LICENSE_KEY;
-    if (!accountId || !licenseKey) {
-      throw new Error('MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY env vars are required');
+    const creds = await this.resolveCredentials(logger);
+    if (!creds) {
+      await logger.info('No MaxMind credentials configured — skipping refresh');
+      return;
     }
+    const { accountId, licenseKey, source } = creds;
+    await logger.info(`MaxMind credentials sourced from ${source}`);
 
     const work = await mkdtemp(join(tmpdir(), 'geoip-'));
     try {
@@ -188,6 +192,46 @@ export class GeoipService {
     } finally {
       await rm(work, { recursive: true, force: true }).catch(() => {});
     }
+  }
+
+  /**
+   * Find MaxMind credentials. Preferred source is the OpenBao secret of
+   * the deployed APEX service (`secret/services/apex/<service-id>` keys
+   * `maxmind_account_id` + `maxmind_license_key`, populated by the
+   * service-deploy form). Falls back to MAXMIND_* env vars when nothing
+   * is in OpenBao yet — useful in dev and for the period before the
+   * APEX deploy is updated to capture the values.
+   */
+  private async resolveCredentials(
+    logger: GeoipLogger,
+  ): Promise<{ accountId: string; licenseKey: string; source: string } | null> {
+    try {
+      const apex = await prisma.service.findFirst({
+        where: { catalogSlug: 'apex' },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+      if (apex) {
+        const bao = await getOpenBaoClient();
+        if (bao) {
+          const secrets = await bao.readServiceSecrets('apex', apex.id);
+          const a = secrets?.maxmind_account_id;
+          const k = secrets?.maxmind_license_key;
+          if (a && k) {
+            return { accountId: String(a), licenseKey: String(k), source: `openbao(apex:${apex.id})` };
+          }
+        }
+      }
+    } catch (err) {
+      await logger.warn?.(`OpenBao lookup failed, falling back to env: ${err instanceof Error ? err.message : err}`);
+    }
+
+    const envA = process.env.MAXMIND_ACCOUNT_ID;
+    const envK = process.env.MAXMIND_LICENSE_KEY;
+    if (envA && envK) {
+      return { accountId: envA, licenseKey: envK, source: 'env' };
+    }
+    return null;
   }
 
   /**
