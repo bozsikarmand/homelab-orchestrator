@@ -78,6 +78,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # MaxMind GeoLite2-City credentials for the weekly geoip refresh job.
+      # Empty = job will fail (logged) until set; not blocking for the rest of the API.
+      MAXMIND_ACCOUNT_ID: ${MAXMIND_ACCOUNT_ID:-}
+      MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
     volumes:
       - tf_workspaces:/data/tf-workspaces
       - backups:/data/backups

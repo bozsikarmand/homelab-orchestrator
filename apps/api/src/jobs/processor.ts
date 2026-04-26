@@ -18,6 +18,7 @@ import { handleBackupCreate } from './handlers/backup-create.js';
 import { handleBackupRestore } from './handlers/backup-restore.js';
 import { handleBackupCleanup } from './handlers/backup-cleanup.js';
 import { handleHealthCheck } from './handlers/health-check.js';
+import { handleRefreshGeoIP } from './handlers/refresh-geoip.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -34,6 +35,7 @@ const handlers: Record<string, JobHandler> = {
   'backup-restore': handleBackupRestore,
   'backup-cleanup': handleBackupCleanup,
   'health-check': handleHealthCheck,
+  'refresh-geoip': handleRefreshGeoIP,
 };
 
 // Track running jobs for cancellation
@@ -65,7 +67,7 @@ export function setupJobProcessor() {
       let { jobId, orgId } = job.data;
 
       // Pure system jobs (health-check, backup-cleanup) don't track status in DB
-      const isSystemJob = ['health-check', 'backup-cleanup'].includes(job.name);
+      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip'].includes(job.name);
 
       if (isSystemJob) {
         try {
@@ -321,6 +323,14 @@ async function initializeBackupSchedules() {
   await jobQueue.add('health-check', { jobId: 'health-check' }, {
     repeat: { every: 60_000 },
     jobId: 'health-check-loop',
+  });
+
+  // --- GeoLite2 refresh repeatable: Sundays 04:30 UTC ---
+  // System job (no DB tracking). Skipped silently when MAXMIND_* env vars
+  // are missing — handler raises and BullMQ logs.
+  await jobQueue.add('refresh-geoip', { jobId: 'refresh-geoip' }, {
+    repeat: { pattern: '30 4 * * 0' },
+    jobId: 'refresh-geoip-weekly',
   });
 
   // Seed default alert rules
