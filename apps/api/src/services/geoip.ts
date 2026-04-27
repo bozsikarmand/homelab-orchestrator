@@ -153,8 +153,11 @@ export class GeoipService {
       const dbTarget = `${DB_USER}@${DB_HOST}`;
 
       await logger.info(`Uploading 6 files to ${dbTarget}:${REMOTE_TMP}`);
+      // Wipe any leftovers from a previous failed run — files in there
+      // would be oracle-owned (from the chown step) and scp wouldn't be
+      // able to overwrite them as the deploy user.
       await exec('ssh', [...sshArgs, dbTarget,
-        `sudo mkdir -p ${REMOTE_TMP} && sudo chmod 777 ${REMOTE_TMP}`,
+        `sudo rm -rf ${REMOTE_TMP} && sudo install -d -m 777 ${REMOTE_TMP}`,
       ]);
       await exec('scp', [...sshArgs,
         blocksV4, blocksV6, locations,
