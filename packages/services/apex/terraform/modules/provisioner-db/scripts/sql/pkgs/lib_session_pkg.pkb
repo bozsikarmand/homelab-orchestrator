@@ -285,18 +285,37 @@ as
   procedure apex_init_request
   is
     l_user_id       lib_users.id%type;
+    l_session_id    lib_session.id%type;
     l_tenant        lib_users.tenant_id%type;
     l_locale        lib_users.locale%type;
     l_login_email   lib_users.email_address%type;
     l_display_email lib_users.email_address%type;
     l_client_id     varchar2(64) := sys_context('userenv', 'client_identifier');
   begin
-    select user_id into l_user_id
+    select id, user_id into l_session_id, l_user_id
       from lib_session
      where apex_session_id = V('APP_SESSION')
        and is_active       = true
        and (expires_at is null or expires_at > systimestamp)
        and rownum          = 1;
+
+    -- Log the page hit + bump last activity. AJAX / on-demand requests
+    -- don't carry an APP_PAGE_ID; skip them so the event log only
+    -- captures full page renders.
+    if V('APP_PAGE_ID') is not null then
+      begin
+        insert into lib_session_events(session_id, page, action, creation_time)
+        values (
+          l_session_id,
+          coalesce(V('APP_PAGE_ALIAS'), V('APP_PAGE_ID')),
+          'Oldal megnyitása',
+          systimestamp
+        );
+        update lib_session set last_activity_time = systimestamp where id = l_session_id;
+      exception when others then
+        apex_debug.warn('lib_session_pkg.apex_init_request log: %s', sqlerrm);
+      end;
+    end if;
 
     dbms_session.set_context('nxs_ctx', 'user_id', to_char(l_user_id), null, l_client_id);
 
