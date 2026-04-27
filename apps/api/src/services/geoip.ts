@@ -344,14 +344,26 @@ export class GeoipService {
     throw new Error(`workspace_password not found under ${root}`);
   }
 
+  /**
+   * Run a SYSDBA SQL block on the DB VM. We base64 the SQL and decode
+   * remotely so neither single quotes inside the SQL nor the outer
+   * `bash -lc '...'` quoting can collide. Same trick the
+   * scripts/set-maxmind-env.sh uses.
+   */
   private async runSysdba(sshArgs: string[], target: string, statements: string[]): Promise<void> {
-    const sql = statements.join('\n');
+    const sql = statements.join('\n') + '\nexit;\n';
+    const sqlB64 = Buffer.from(sql).toString('base64');
     const cmd =
-      `sudo -u oracle bash -lc 'source /etc/profile.d/oracle.sh && ` +
-      `printf %s ${shellSingleQuote(sql + '\nexit;\n')} | sqlplus -s / as sysdba'`;
+      `sudo -u oracle bash -lc "source /etc/profile.d/oracle.sh && ` +
+      `echo ${sqlB64} | base64 -d | sqlplus -s / as sysdba"`;
     await exec('ssh', [...sshArgs, target, cmd], { maxBuffer: 16 * 1024 * 1024 });
   }
 
+  /**
+   * Run sqlldr on the DB VM as the workspace user. The password may
+   * contain shell metacharacters, so we pass it via env (base64-decoded
+   * remotely) instead of inlining it into the connect string.
+   */
   private async runSqlldr(
     sshArgs: string[],
     target: string,
@@ -360,22 +372,16 @@ export class GeoipService {
     dataFile: string,
     label: string,
   ): Promise<void> {
-    // CENTRAL/${pw} — workspace user has INSERT on lib_geoip_* via the
-    // grants set up in migration 51 / 53.
+    const pwB64 = Buffer.from(wsPassword).toString('base64');
     const cmd =
-      `sudo -u oracle bash -lc 'source /etc/profile.d/oracle.sh && cd ${REMOTE_TMP} && ` +
-      `sqlldr userid=${WORKSPACE}/${shellSingleQuote(wsPassword)}@localhost:1521/${PDB} ` +
+      `sudo -u oracle bash -lc "source /etc/profile.d/oracle.sh && cd ${REMOTE_TMP} && ` +
+      `WSPW=\\$(echo ${pwB64} | base64 -d) && ` +
+      `sqlldr userid=${WORKSPACE}/\\$WSPW@localhost:1521/${PDB} ` +
       `control=${ctlFile} data=${dataFile} skip=1 ` +
       `log=${label}.log bad=${label}.bad direct=true ` +
-      `silent=header,feedback,partitions,discards errors=200'`;
+      `silent=header,feedback,partitions,discards errors=200"`;
     await exec('ssh', [...sshArgs, target, cmd], { maxBuffer: 64 * 1024 * 1024 });
   }
-}
-
-/* ---------- helpers ---------- */
-
-function shellSingleQuote(s: string): string {
-  return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
 /** Convert an IPv6 string (with optional :: shortcut) to BigInt. */
