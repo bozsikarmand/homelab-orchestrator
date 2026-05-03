@@ -82,6 +82,7 @@ services:
       # Empty = job will fail (logged) until set; not blocking for the rest of the API.
       MAXMIND_ACCOUNT_ID: ${MAXMIND_ACCOUNT_ID:-}
       MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
+      SCRIPT_API_TOKEN: ${SCRIPT_API_TOKEN:-}
     volumes:
       - tf_workspaces:/data/tf-workspaces
       - backups:/data/backups
@@ -93,6 +94,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    ports:
+      - "127.0.0.1:3001:3001"
     networks:
       - internal
 

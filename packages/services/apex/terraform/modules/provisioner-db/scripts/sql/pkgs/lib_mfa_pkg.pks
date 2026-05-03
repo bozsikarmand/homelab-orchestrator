@@ -475,6 +475,18 @@ as
     p_token in varchar2
   ) return number;
 
+  /**
+   * Verify a short numeric email MFA code (called when user types the code).
+   * Validates the 6-digit code, marks the APEX session as MFA-verified,
+   * and invalidates the token.
+   *
+   * @param p_code The 6-digit code from the email
+   * @return number User ID if valid, NULL if invalid/expired
+   */
+  function verify_mfa_email_code(
+    p_code in varchar2
+  ) return number;
+
   -- ===== MFA Method Priority =====
 
   /**

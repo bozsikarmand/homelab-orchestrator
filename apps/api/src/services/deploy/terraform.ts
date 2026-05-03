@@ -315,5 +315,15 @@ export async function buildTfVars(
     vars['orchestrator_public_url'] = `${publicUrl}/api`;
   }
 
+  // Inject central SMTP config for APEX DB provisioning
+  // (reads from orchestrator env vars set by podman-compose from .env)
+  if (process.env.SMTP_HOST) {
+    vars['smtp_host'] = process.env.SMTP_HOST;
+    if (process.env.SMTP_PORT) vars['smtp_port'] = process.env.SMTP_PORT;
+    if (process.env.SMTP_USER) vars['smtp_user'] = process.env.SMTP_USER;
+    if (process.env.SMTP_PASS) vars['smtp_pass'] = process.env.SMTP_PASS;
+    if (process.env.SMTP_FROM) vars['smtp_from'] = process.env.SMTP_FROM;
+  }
+
   return vars;
 }

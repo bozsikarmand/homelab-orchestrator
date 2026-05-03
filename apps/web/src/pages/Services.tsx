@@ -181,7 +181,7 @@ export default function Services() {
                         {t('services.admin')}
                       </a>
                     )}
-                    {service.status !== 'DESTROYING' && (
+                    {service.status === 'STOPPED' && (
                       <button
                         onClick={() => setConfirmId(service.id)}
                         className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 transition-colors"

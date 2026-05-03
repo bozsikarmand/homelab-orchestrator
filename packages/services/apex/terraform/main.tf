@@ -299,6 +299,38 @@ variable "domain" {
   default     = ""
 }
 
+# --- SMTP (injected from orchestrator central config) ---
+variable "smtp_host" {
+  description = "SMTP server host for APEX instance email"
+  type        = string
+  default     = ""
+}
+
+variable "smtp_port" {
+  description = "SMTP server port for APEX instance email"
+  type        = string
+  default     = ""
+}
+
+variable "smtp_user" {
+  description = "SMTP username for APEX instance email"
+  type        = string
+  default     = ""
+}
+
+variable "smtp_pass" {
+  description = "SMTP password for APEX instance email"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "smtp_from" {
+  description = "SMTP from address for APEX instance email"
+  type        = string
+  default     = ""
+}
+
 # ---------------------------------------------------------------------------
 # Locals — extract bare IPs from CIDR notation
 # ---------------------------------------------------------------------------
@@ -472,6 +504,13 @@ module "provisioner_db" {
   # it through unconditionally so the count = 0 inside the module short-
   # circuits the resource cleanly.
   enable_ai_integration = var.install_custom_app && var.enable_ai_integration
+
+  # SMTP (injected from orchestrator central config)
+  smtp_host = var.smtp_host
+  smtp_port = var.smtp_port
+  smtp_user = var.smtp_user
+  smtp_pass = var.smtp_pass
+  smtp_from = var.smtp_from
 }
 
 # ---------------------------------------------------------------------------

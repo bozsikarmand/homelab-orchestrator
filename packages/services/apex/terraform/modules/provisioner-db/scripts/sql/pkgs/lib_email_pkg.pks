@@ -41,5 +41,15 @@ as
     , p_tenant_id   in number   default null
   );
 
+  -- Send a system template wrapped in a standard HTML layout.
+  -- The template stores only text; the HTML wrapper is applied here.
+  procedure send_system_email(
+    p_system_key  in varchar2
+    , p_recipient   in varchar2
+    , p_variables   in clob     default '{}'
+    , p_locale      in varchar2 default 'hu'
+    , p_tenant_id   in number   default null
+  );
+
 end lib_email_pkg;
 /

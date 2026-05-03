@@ -216,6 +216,38 @@ variable "nxs_log_password" {
   default     = ""
 }
 
+# SMTP configuration for APEX instance
+variable "smtp_host" {
+  description = "SMTP server host for APEX instance email"
+  type        = string
+  default     = ""
+}
+
+variable "smtp_port" {
+  description = "SMTP server port for APEX instance email"
+  type        = string
+  default     = ""
+}
+
+variable "smtp_user" {
+  description = "SMTP username for APEX instance email"
+  type        = string
+  default     = ""
+}
+
+variable "smtp_pass" {
+  description = "SMTP password for APEX instance email"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "smtp_from" {
+  description = "SMTP from address for APEX instance email"
+  type        = string
+  default     = ""
+}
+
 # Portfolio API schema
 variable "portfolio_schema_password" {
   description = "PORTFOLIO schema password for public REST API (enables portfolio landing page)"

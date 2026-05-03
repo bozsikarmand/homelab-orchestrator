@@ -1255,12 +1255,14 @@ export default function ServiceDetail() {
               </button>
             </>
           )}
-          <button
-            onClick={() => setConfirmDestroyOpen(true)}
-            className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
-          >
-            <Trash2 className="w-4 h-4" /> {t('common.destroy')}
-          </button>
+          {service.status === 'STOPPED' && (
+            <button
+              onClick={() => setConfirmDestroyOpen(true)}
+              className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
+            >
+              <Trash2 className="w-4 h-4" /> {t('common.destroy')}
+            </button>
+          )}
           <StatusBadge status={service.status} />
         </div>
       </div>

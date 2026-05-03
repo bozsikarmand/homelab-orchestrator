@@ -276,6 +276,13 @@ as
     , p_password in varchar2
   ) return boolean;
 
+  -- LOGIN_WITH_EMAIL_TOKEN direct link entry point (Page 4).
+  -- Reads the email from the token, then calls apex_authentication.login
+  -- so the standard auth scheme handles the rest.
+  procedure apex_login_email_token(
+    p_token in varchar2
+  );
+
   -- LOGIN_WITH_RECOVERY_CODE: verifies recovery code.
   function apex_verify_recovery(
     p_username in varchar2
@@ -290,6 +297,14 @@ as
 
   -- Shared MFA post-auth: marks session as MFA-verified, redirects to dashboard.
   procedure apex_post_mfa;
+
+  -- Return the APEX page number for the user's primary MFA method.
+  -- Returns 3 (TOTP), 4 (Email), or 5 (Recovery). NULL if no MFA.
+  function get_primary_mfa_page return number;
+
+  -- Return the APEX page number for the user's secondary MFA method.
+  -- Returns 3 (TOTP), 4 (Email), or 5 (Recovery). NULL if no secondary.
+  function get_secondary_mfa_page return number;
 
   -- Verify Function: returns TRUE if nxs_ctx user_id is set
   -- (= fully authenticated past stage 2).

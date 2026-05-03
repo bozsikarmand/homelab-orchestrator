@@ -533,14 +533,14 @@ as
     -- AUTH_APP_ID resolves to Phase 2 explicit (101) or Phase 1 current app.
     if V('APP_ID') = get_target_app_id('AUTH_APP_ID') and V('APP_PAGE_ID') = '1' then
       p_configuration.authentication_name := 'CHECK_USER';
-    elsif V('APP_ID') = get_target_app_id('MFA_APP_ID') and V('APP_PAGE_ID') = '3' then
-      -- Select MFA scheme based on REQUEST set by Page 3 buttons
-      case V('REQUEST')
-        when 'VERIFY_OTP'      then p_configuration.authentication_name := 'LOGIN_WITH_TOTP';
-        when 'VERIFY_EMAIL'    then p_configuration.authentication_name := 'LOGIN_WITH_EMAIL_TOKEN';
-        when 'VERIFY_RECOVERY' then p_configuration.authentication_name := 'LOGIN_WITH_RECOVERY_CODE';
-        when 'VERIFY_APP'      then p_configuration.authentication_name := 'LOGIN_WITH_APP_CODE';
-        else p_configuration.authentication_name := 'STANDARD_LOGIN'; -- non-submit page load
+    elsif V('APP_ID') = get_target_app_id('MFA_APP_ID') then
+      -- Per-page MFA scheme dispatch. Each MFA method has its own page
+      -- so the scheme is selected by page number, not by request.
+      case V('APP_PAGE_ID')
+        when '3' then p_configuration.authentication_name := 'LOGIN_WITH_TOTP';
+        when '4' then p_configuration.authentication_name := 'LOGIN_WITH_EMAIL_TOKEN';
+        when '5' then p_configuration.authentication_name := 'LOGIN_WITH_RECOVERY_CODE';
+        else p_configuration.authentication_name := 'STANDARD_LOGIN';
       end case;
     else
       p_configuration.authentication_name := 'STANDARD_LOGIN';
@@ -660,7 +660,7 @@ as
     when no_data_found then return false;
   end apex_verify_totp;
 
-  -- LOGIN_WITH_EMAIL_TOKEN: verifies email MFA token.
+  -- LOGIN_WITH_EMAIL_TOKEN: verifies email MFA token or short code.
   function apex_verify_email_token(
     p_username in varchar2
     , p_password in varchar2
@@ -668,10 +668,56 @@ as
   is
     l_user_id number;
   begin
-    -- p_password contains the email token
-    l_user_id := lib_mfa_pkg.verify_mfa_email_link(p_password);
+    -- p_password contains either the long token (from direct link)
+    -- or the 6-digit short code (typed manually on Page 4).
+    if length(p_password) = 6 and regexp_like(p_password, '^\d{6}$') then
+      l_user_id := lib_mfa_pkg.verify_mfa_email_code(p_password);
+    else
+      l_user_id := lib_mfa_pkg.verify_mfa_email_link(p_password);
+    end if;
     return l_user_id is not null;
   end apex_verify_email_token;
+
+  -- LOGIN_WITH_EMAIL_TOKEN direct link entry point (Page 4).
+  -- Verifies the token, seeds lib_session as MFA-verified, then calls
+  -- apex_authentication.post_login so the standard auth scheme skips
+  -- credential checking and runs only post-auth / redirect.
+  procedure apex_login_email_token(
+    p_token in varchar2
+  )
+  is
+    l_email   lib_users.email_address%type;
+    l_user_id lib_users.id%type;
+  begin
+    select u.email_address, u.id into l_email, l_user_id
+    from lib_token t
+    join lib_users u on t.user_id = u.id
+    where t.token = p_token
+      and t.is_active = true
+      and t.expires_on > systimestamp
+      and t.action = 'EMAIL_MFA';
+
+    -- Seed the session row upfront as MFA-verified so that when
+    -- apex_post_auth (STANDARD_LOGIN) runs after post_login it sees
+    -- the session is already verified and redirects to the dashboard.
+    if not post_authentication(
+      p_user_id         => l_user_id
+      , p_apex_session_id => V('APP_SESSION')
+      , p_expires_at      => systimestamp + interval '12' hour
+      , p_mfa_verified    => true
+    ) then
+      apex_util.redirect_url(apex_page.get_url(p_page => 4));
+      return;
+    end if;
+
+    apex_authentication.post_login(
+      p_username => l_email,
+      p_password => p_token
+    );
+  exception
+    when others then
+      apex_util.redirect_url(apex_page.get_url(p_page => 4));
+  end apex_login_email_token;
 
   -- LOGIN_WITH_RECOVERY_CODE: verifies recovery code.
   function apex_verify_recovery(
@@ -744,15 +790,76 @@ as
     );
   end apex_post_mfa;
 
+  -- Return the APEX page number for the user's primary MFA method.
+  function get_primary_mfa_page return number
+  is
+    l_page number;
+  begin
+    select case type
+             when 'TOTP'     then 3
+             when 'EMAIL'    then 4
+             when 'RECOVERY' then 5
+           end
+    into l_page
+    from json_table(
+      lib_mfa_pkg.get_mfa_methods_current,
+      '$[*]' columns (
+        type    varchar2 path '$.type',
+        "ORDER" number   path '$.order',
+        enabled varchar2 path '$.enabled'
+      )
+    )
+    where "ORDER" = 1 and enabled = 'true';
+
+    return l_page;
+  exception
+    when no_data_found then return null;
+  end get_primary_mfa_page;
+
+  -- Return the APEX page number for the user's secondary MFA method.
+  function get_secondary_mfa_page return number
+  is
+    l_page number;
+  begin
+    -- First try the secondary MFA method from JSON
+    begin
+      select case type
+               when 'TOTP'     then 3
+               when 'EMAIL'    then 4
+               when 'RECOVERY' then 5
+             end
+      into l_page
+      from json_table(
+        lib_mfa_pkg.get_mfa_methods_current,
+        '$[*]' columns (
+          type    varchar2 path '$.type',
+          "ORDER" number   path '$.order',
+          enabled varchar2 path '$.enabled'
+        )
+      )
+      where "ORDER" = 2 and enabled = 'true';
+
+      return l_page;
+    exception
+      when no_data_found then
+        -- If no secondary MFA method, check for recovery codes
+        if lib_mfa_pkg.get_active_recovery_count_current > 0 then
+          return 5;
+        end if;
+        return null;
+    end;
+  end get_secondary_mfa_page;
+
   -- STANDARD_LOGIN post-auth: fully authenticated.
   -- Persists the session in lib_session (the source of truth for
   -- apex_verify_session). If the user has MFA enabled and not yet verified,
-  -- redirects to the MFA challenge page; otherwise to the dashboard.
+  -- redirects to the primary MFA challenge page; otherwise to the dashboard.
   procedure apex_post_auth
   is
     l_user_id    lib_users.id%type;
     l_mfa_active boolean;
     l_ok         boolean;
+    l_mfa_verified boolean := false;
   begin
     begin
       select id, is_mfa_active into l_user_id, l_mfa_active
@@ -760,6 +867,15 @@ as
       where lower(email_address) = lower(V('APP_USER'));
     exception
       when no_data_found then return;
+    end;
+
+    -- Preserve existing MFA verified state (e.g. set by apex_login_email_token
+    -- before post_login triggers this routine).
+    begin
+      select mfa_verified into l_mfa_verified
+      from lib_session
+      where apex_session_id = V('APP_SESSION');
+    exception when no_data_found then null;
     end;
 
     -- post_authentication writes to lib_session (used by apex_verify_session
@@ -770,6 +886,7 @@ as
       , p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT')
       , p_apex_session_id => V('APP_SESSION')
       , p_expires_at      => systimestamp + interval '12' hour
+      , p_mfa_verified    => l_mfa_verified
     );
 
     -- Fill browser_name / os_name from the request's User-Agent header.
@@ -803,12 +920,12 @@ as
       end if;
     end;
 
-    -- If MFA is enabled and session not yet verified → MFA challenge page.
+    -- If MFA is enabled and session not yet verified → primary MFA challenge page.
     -- Otherwise → Dashboard.
     IF l_mfa_active AND NOT lib_mfa_pkg.is_session_mfa_verified(V('APP_SESSION')) THEN
       apex_util.set_session_state(
         p_name   => 'FSP_AFTER_LOGIN_URL'
-        , p_value  => 'f?p=' || get_target_app_id('MFA_APP_ID') || ':3:' || V('APP_SESSION')
+        , p_value  => 'f?p=' || get_target_app_id('MFA_APP_ID') || ':' || get_primary_mfa_page || ':' || V('APP_SESSION')
         , p_commit => true
       );
     ELSE
@@ -841,8 +958,11 @@ as
       return true;
     end if;
 
-    -- Auth app: allow if user has started the login flow (APP_USER set)
-    if V('APP_ID') = get_target_app_id('AUTH_APP_ID')
+    -- Phase 2 (multi-app): allow if user has started the login flow
+    -- on the Auth app Pages 1-3 before full session is created.
+    -- Phase 1 (single-app): login is single-page (Page 9999), so
+    -- lib_session is created immediately — no intermediate stage.
+    if get_target_app_id('AUTH_APP_ID') != V('APP_ID')
        and V('APP_USER') is not null
        and lower(V('APP_USER')) != 'nobody' then
       return true;

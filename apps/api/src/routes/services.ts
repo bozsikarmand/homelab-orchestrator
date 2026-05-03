@@ -257,6 +257,10 @@ servicesRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, ne
       throw new AppError(404, 'Service not found', 'NOT_FOUND');
     }
 
+    if (service.status === 'RUNNING') {
+      throw new AppError(400, 'Service is running. Stop it before destroying.', 'SERVICE_RUNNING');
+    }
+
     const job = await prisma.job.create({
       data: {
         type: 'DESTROY_SERVICE',

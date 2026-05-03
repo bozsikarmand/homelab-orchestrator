@@ -419,7 +419,7 @@ as
     l_expires_at := current_timestamp + interval '1' minute * p_expiry_minutes;
 
     insert into lib_token (user_id, token, action, expires_on, is_active)
-    values (p_user_id, l_token_hash, p_token_type || '_MFA', l_expires_at, true)
+    values (p_user_id, l_token_hash, p_token_type, l_expires_at, true)
     returning id into l_token_id;
 
     return l_token;
@@ -1023,10 +1023,11 @@ as
     , p_expiry_minutes in number default 10
   ) return varchar2
   is
-    l_token varchar2(200);
-    l_email lib_users.email_address%type;
-    l_url   varchar2(4000);
-    l_dummy number;
+    l_token      varchar2(200);
+    l_short_code varchar2(6);
+    l_email      lib_users.email_address%type;
+    l_url        varchar2(4000);
+    l_locale     varchar2(10);
   begin
     -- Invalidate any pending EMAIL_MFA tokens for this user
     update lib_token
@@ -1040,31 +1041,29 @@ as
       , p_expiry_minutes => p_expiry_minutes
     );
 
-    -- Store the APEX session ID in the token action field so we can
-    -- mark the correct session as verified. We encode it as EMAIL_MFA:<session_id>
+    -- Generate a 6-digit short code for manual entry
+    l_short_code := lpad(to_char(trunc(dbms_random.value(100000, 999999))), 6, '0');
+
+    -- Store the APEX session ID and short code
     update lib_token
-    set action = 'EMAIL_MFA:' || p_apex_session_id
+    set apex_session_id = p_apex_session_id
+      , short_code      = l_short_code
     where user_id = p_user_id and token = l_token and is_active = true;
 
-    -- Build verification URL
-    select email_address into l_email from lib_users where id = p_user_id;
+    -- Get user email and locale
+    select email_address, nvl(locale, 'hu') into l_email, l_locale
+    from lib_users where id = p_user_id;
+
+    -- Build verification URL for direct link
     l_url := nvl(p_base_url, apex_util.host_url('SCRIPT')) || 'f?p=' || v('APP_ID') || ':4:0::::P4_TOKEN:' || l_token;
 
-    -- Send email
-    l_dummy := lib_mail_pkg.send(
-      p_to        => l_email
-      , p_from    => 'noreply@armands.dev'
-      , p_subject => 'Nexus - Bejelentkezés megerősítése'
-      , p_body    => 'Kattints az alábbi linkre a bejelentkezés megerősítéséhez: ' || l_url
-      , p_body_html => '<h2>Bejelentkezés megerősítése</h2>'
-        || '<p>Kattints az alábbi gombra a bejelentkezés megerősítéséhez:</p>'
-        || '<p><a href="' || l_url || '" style="display:inline-block;padding:12px 24px;'
-        || 'background-color:#10B981;color:#fff;text-decoration:none;border-radius:6px;'
-        || 'font-weight:bold;">Megerősítés</a></p>'
-        || '<p>A link érvényessége: ' || p_expiry_minutes || ' perc.</p>'
-        || '<p>Ha nem te kezdeményezted, hagyd figyelmen kívül ezt az emailt.</p>'
+    -- Send email via template system
+    lib_email_pkg.send_system_email(
+      p_system_key  => 'MFA_EMAIL'
+      , p_recipient   => l_email
+      , p_variables   => '{"token":"' || l_token || '","url":"' || l_url || '","short_code":"' || l_short_code || '","expiry_minutes":"' || to_char(p_expiry_minutes) || '"}'
+      , p_locale      => l_locale
     );
-    lib_mail_pkg.push_queue;
 
     return l_token;
   end send_mfa_email_link;
@@ -1074,19 +1073,15 @@ as
   ) return number
   is
     l_user_id number;
-    l_action  varchar2(200);
     l_session_id number;
   begin
     -- Find valid token
-    select user_id, action into l_user_id, l_action
+    select user_id, apex_session_id into l_user_id, l_session_id
     from lib_token
     where token = p_token
       and is_active = true
       and expires_on > systimestamp
-      and action like 'EMAIL_MFA:%';
-
-    -- Extract session ID
-    l_session_id := to_number(substr(l_action, instr(l_action, ':') + 1));
+      and action = 'EMAIL_MFA';
 
     -- Invalidate the token
     update lib_token
@@ -1101,6 +1096,42 @@ as
     when no_data_found then
       return null;
   end verify_mfa_email_link;
+
+  function verify_mfa_email_code(
+    p_code in varchar2
+  ) return number
+  is
+    l_user_id    number;
+    l_session_id number;
+  begin
+    -- Find valid token by short code
+    select user_id, apex_session_id into l_user_id, l_session_id
+    from lib_token
+    where short_code = p_code
+      and is_active = true
+      and expires_on > systimestamp
+      and action = 'EMAIL_MFA';
+
+    -- Increment try counter (optional hardening)
+    update lib_token
+    set number_of_tries = number_of_tries + 1
+    where short_code = p_code
+      and is_active = true
+      and action = 'EMAIL_MFA';
+
+    -- Invalidate the token on successful verification
+    update lib_token
+    set is_active = false, used_at = systimestamp
+    where short_code = p_code;
+
+    -- Mark session as MFA-verified
+    mark_session_mfa_verified(l_session_id);
+
+    return l_user_id;
+  exception
+    when no_data_found then
+      return null;
+  end verify_mfa_email_code;
 
   -- ===== MFA Method Priority =====
 

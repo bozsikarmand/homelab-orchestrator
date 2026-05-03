@@ -350,6 +350,23 @@
       "placeholderConfigured": "••••••••••••",
       "placeholderNew": "Paste secret key",
       "saved": "Playit.gg secret key saved"
+    },
+    "smtp": {
+      "title": "SMTP / Email",
+      "configured": "Configured",
+      "notConfigured": "Not configured",
+      "host": "Host",
+      "port": "Port",
+      "user": "User",
+      "pass": "Password",
+      "from": "From Address",
+      "edit": "Edit",
+      "configure": "Configure SMTP",
+      "save": "Save SMTP Settings",
+      "saved": "SMTP settings saved",
+      "restartRequired": "API restart required to apply new settings",
+      "restartApi": "Restart API",
+      "restarting": "API restarting..."
     }
   },
   "security": {
