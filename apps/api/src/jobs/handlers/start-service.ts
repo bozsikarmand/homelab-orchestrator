@@ -1,6 +1,24 @@
 import { Job } from 'bullmq';
 import { initServiceJob, createInfraProvider, updateServiceStatus } from './shared.js';
 
+function extractVmIds(service: { vmId: number | null; outputs: unknown }): number[] {
+  const vmIds = new Set<number>();
+  if (service.vmId) vmIds.add(service.vmId);
+
+  const outputs = service.outputs as Record<string, unknown> | null;
+  if (outputs) {
+    for (const [key, val] of Object.entries(outputs)) {
+      if (key.includes('vm_id') && val != null) {
+        const raw = typeof val === 'object' ? (val as Record<string, unknown>).value : val;
+        const num = Number(raw);
+        if (!isNaN(num) && num > 0) vmIds.add(num);
+      }
+    }
+  }
+
+  return [...vmIds];
+}
+
 export async function handleStartService(job: Job): Promise<void> {
   const { serviceId, service, logger } = await initServiceJob(job);
 
@@ -9,13 +27,17 @@ export async function handleStartService(job: Job): Promise<void> {
 
   const infra = createInfraProvider(service);
 
-  await logger.info(`Starting VM ${service.vmId}...`);
-  await logger.progress(30);
+  const vmIds = extractVmIds(service);
+  if (vmIds.length === 0) {
+    throw new Error('Service has no associated VM');
+  }
 
-  await infra.startVM(String(service.vmId));
-  await logger.progress(80);
+  for (const vmId of vmIds) {
+    await logger.info(`Starting VM ${vmId}...`);
+    await infra.startVM(String(vmId));
+  }
 
-  await updateServiceStatus(serviceId, String(service.vmId), infra, 'RUNNING');
+  await updateServiceStatus(serviceId, String(vmIds[0]), infra, 'RUNNING');
 
   await logger.info('Service started');
   await logger.progress(100);
