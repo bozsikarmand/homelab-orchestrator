@@ -206,16 +206,6 @@ export function CloudflareSection() {
             </div>
           )}
 
-          {/* Access Service Token */}
-          {status.accessClientId && (
-            <div className="flex items-center gap-2 text-sm">
-              <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
-              <span className="text-gray-700 dark:text-gray-300">
-                {t('settings.cloudflare.accessToken')} <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1 rounded">{status.accessClientId}</code>
-              </span>
-            </div>
-          )}
-
           {/* Summary */}
           {status.zoneName && status.tunnelName && (
             <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400">
