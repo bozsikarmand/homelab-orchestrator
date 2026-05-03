@@ -11,6 +11,7 @@ import { SecretsBackendSection } from '../components/settings/SecretsBackendSect
 import { NetworkSection } from '../components/settings/NetworkSection';
 import { CloudflareSection } from '../components/settings/CloudflareSection';
 import { ProvidersSection } from '../components/settings/ProvidersSection';
+import { SmtpSection } from '../components/settings/SmtpSection';
 
 export default function Settings() {
   const { t, i18n } = useTranslation();
@@ -72,6 +73,9 @@ export default function Settings() {
 
         {/* Cloudflare */}
         <CloudflareSection />
+
+        {/* SMTP / Email */}
+        <SmtpSection />
 
         {/* Playit.gg */}
         <PlayitSection />

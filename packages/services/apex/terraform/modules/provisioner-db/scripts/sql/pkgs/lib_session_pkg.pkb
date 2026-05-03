@@ -308,7 +308,7 @@ as
         values (
           l_session_id,
           coalesce(V('APP_PAGE_ALIAS'), V('APP_PAGE_ID')),
-          'Oldal megnyitása',
+          apex_lang.message('NXS_EVENT_PAGE_VIEW'),
           systimestamp
         );
         update lib_session set last_activity_time = systimestamp where id = l_session_id;
@@ -324,7 +324,7 @@ as
 
     begin
       select tenant_id,
-             coalesce(locale, 'hu'),
+             locale,
              email_address,
              coalesce(display_email_address, email_address)
         into l_tenant,
@@ -347,6 +347,12 @@ as
       apex_util.set_session_state('G_TENANT_ID',  to_char(l_tenant), p_commit => false);
       apex_util.set_session_state('G_LOCALE',     l_locale,          p_commit => false);
       apex_util.set_session_state('G_USER_EMAIL', l_display_email,   p_commit => false);
+      -- Drive apex_lang.message() off the user's preferred locale. The app's
+      -- p_flow_language_derived_from is 'SESSION', so this controls what
+      -- language all message lookups resolve to for the rest of the request.
+      if l_locale is not null then
+        apex_util.set_session_lang(p_lang => l_locale);
+      end if;
     exception
       when no_data_found then null;
     end;

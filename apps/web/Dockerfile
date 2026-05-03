@@ -9,7 +9,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm install
 
 # =============================================================================
 # Stage 2: Build

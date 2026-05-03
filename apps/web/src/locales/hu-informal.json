@@ -350,6 +350,23 @@
       "placeholderConfigured": "••••••••••••",
       "placeholderNew": "Illeszd be a titkos kulcsot",
       "saved": "Playit.gg titkos kulcs mentve"
+    },
+    "smtp": {
+      "title": "SMTP / E-mail",
+      "configured": "Beállítva",
+      "notConfigured": "Nincs beállítva",
+      "host": "Kiszolgáló",
+      "port": "Port",
+      "user": "Felhasználó",
+      "pass": "Jelszó",
+      "from": "Küldő cím",
+      "edit": "Szerkesztés",
+      "configure": "SMTP beállítása",
+      "save": "SMTP beállítások mentése",
+      "saved": "SMTP beállítások mentve",
+      "restartRequired": "API újraindítás szükséges az új beállítások alkalmazásához",
+      "restartApi": "API újraindítása",
+      "restarting": "API újraindítása folyamatban..."
     }
   },
   "security": {

@@ -259,3 +259,115 @@ settingsRouter.delete('/auth', requirePlatformAdmin, async (req, res, next) => {
     next(err);
   }
 });
+
+// --- SMTP settings ---
+
+// Get SMTP config (reads from OpenBao, falls back to env)
+settingsRouter.get('/smtp', requirePlatformAdmin, async (_req, res, next) => {
+  try {
+    const client = await getOpenBaoClient();
+    if (client) {
+      const secrets = await client.requestOptional<{ data: { data: Record<string, string> } }>('secret/data/nexus/smtp/resend');
+      if (secrets) {
+        res.json({
+          configured: true,
+          host: secrets.data.data.host || process.env.SMTP_HOST || '',
+          port: secrets.data.data.port || process.env.SMTP_PORT || '587',
+          user: secrets.data.data.user || process.env.SMTP_USER || '',
+          from: secrets.data.data.from || process.env.SMTP_FROM || '',
+          pass: secrets.data.data.api_key ? '***configured***' : '',
+        });
+        return;
+      }
+    }
+    // Fallback to env vars
+    res.json({
+      configured: !!(process.env.SMTP_HOST && process.env.SMTP_PASS),
+      host: process.env.SMTP_HOST || '',
+      port: process.env.SMTP_PORT || '587',
+      user: process.env.SMTP_USER || '',
+      from: process.env.SMTP_FROM || '',
+      pass: process.env.SMTP_PASS ? '***configured***' : '',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update SMTP config — stores in OpenBao and updates orchestrator .env
+settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const body = z.object({
+      host: z.string().min(1),
+      port: z.string().min(1),
+      user: z.string().min(1),
+      pass: z.string().min(1),
+      from: z.string().min(1),
+    }).parse(req.body);
+
+    // 1. Store in OpenBao (preferred)
+    const client = await getOpenBaoClient();
+    let openbaoOk = false;
+    if (client) {
+      try {
+        await client.request('secret/data/nexus/smtp/resend', {
+          method: 'POST',
+          body: {
+            data: {
+              api_key: body.pass,
+              host: body.host,
+              port: body.port,
+              user: body.user,
+              from: body.from,
+            },
+          },
+        });
+        openbaoOk = true;
+      } catch (baoErr: any) {
+        console.warn('Failed to write SMTP to OpenBao:', baoErr.message);
+      }
+    }
+
+    // 2. Update orchestrator .env file
+    const { exec } = await import('child_process');
+    const { promisify } = await import('util');
+    const execAsync = promisify(exec);
+
+    const envPath = '/opt/orchestrator/.env';
+    const updateEnv = async (key: string, value: string) => {
+      try {
+        await execAsync(`grep -q '^${key}=' '${envPath}' && sed -i 's|^${key}=.*|${key}=${value}|' '${envPath}' || echo '${key}=${value}' >> '${envPath}'`);
+      } catch {
+        // ignore
+      }
+    };
+
+    await updateEnv('SMTP_HOST', body.host);
+    await updateEnv('SMTP_PORT', body.port);
+    await updateEnv('SMTP_USER', body.user);
+    await updateEnv('SMTP_PASS', body.pass);
+    await updateEnv('SMTP_FROM', body.from);
+
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'system_config',
+      details: { keys: ['smtp.host', 'smtp.port', 'smtp.user', 'smtp.from'], openbao: openbaoOk },
+    });
+
+    res.json({ success: true, openbao: openbaoOk, restartRequired: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Restart API container (Podman will auto-restart due to restart: unless-stopped)
+settingsRouter.post('/restart-api', requirePlatformAdmin, async (req, res) => {
+  await auditRequest(req, {
+    action: 'CONFIG_UPDATED',
+    resource: 'system_config',
+    details: { action: 'restart-api' },
+  });
+  res.json({ success: true, message: 'API container restarting...' });
+  // Give the response time to flush before exiting
+  setTimeout(() => process.exit(0), 500);
+});

@@ -146,5 +146,75 @@ as
       raise;
   end send_template_email;
 
+  procedure send_system_email(
+    p_system_key  in varchar2
+    , p_recipient   in varchar2
+    , p_variables   in clob     default '{}'
+    , p_locale      in varchar2 default 'hu'
+    , p_tenant_id   in number   default null
+  )
+  is
+    l_tpl     lib_email_templates%rowtype;
+    l_subject varchar2(500);
+    l_body    clob;
+    l_html    clob;
+    l_result  number;
+  begin
+    l_tpl := get_system_template(
+      p_system_key => p_system_key
+      , p_locale     => p_locale
+      , p_tenant_id  => p_tenant_id
+    );
+
+    if l_tpl.id is null then
+      raise_application_error(-20001, 'Email template not found: ' || p_system_key);
+    end if;
+
+    l_subject := render_template(l_tpl.subject, p_variables);
+    l_body    := render_template(l_tpl.body, p_variables);
+
+    -- HTML wrapper: template stores only text, layout is code
+    l_html := '<!DOCTYPE html>'
+      || '<html><head><meta charset="UTF-8"></head>'
+      || '<body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f5f5f5;">'
+      || '<div style="max-width: 600px; margin: 0 auto; background-color: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">'
+      || '<h2 style="color: #333; border-bottom: 2px solid #10B981; padding-bottom: 10px; margin-top: 0;">' || htf.escape_sc(l_subject) || '</h2>'
+      || '<div style="color: #555; line-height: 1.6; font-size: 16px;">' || l_body || '</div>'
+      || '<hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">'
+      || '<p style="color: #999; font-size: 12px; margin-bottom: 0;">Nexus | ' || htf.escape_sc(l_tpl.name) || '</p>'
+      || '</div></body></html>';
+
+    l_result := lib_mail_pkg.send(
+      p_to        => p_recipient
+      , p_from      => 'noreply@apex.armands.dev'
+      , p_subject   => l_subject
+      , p_body      => l_body
+      , p_body_html => l_html
+    );
+
+    lib_mail_pkg.push_queue;
+
+    log_email(
+      p_tenant_id   => p_tenant_id
+      , p_module      => l_tpl.module
+      , p_template_id => l_tpl.id
+      , p_recipient   => p_recipient
+      , p_subject     => l_subject
+      , p_status      => 'sent'
+    );
+  exception
+    when others then
+      log_email(
+        p_tenant_id   => p_tenant_id
+        , p_module      => l_tpl.module
+        , p_template_id => l_tpl.id
+        , p_recipient   => p_recipient
+        , p_subject     => l_subject
+        , p_status      => 'failed'
+        , p_error       => sqlerrm
+      );
+      raise;
+  end send_system_email;
+
 end lib_email_pkg;
 /

@@ -80,7 +80,7 @@ export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   maxRequests: 10,
   message: 'Too many authentication attempts, please try again later',
-  skip: (req) => req.path === '/mode' || req.path === '/refresh',
+  skip: (req) => req.path === '/mode' || req.path === '/refresh' || req.path === '/me' || req.path === '/logout',
   prefix: 'rl:auth',
 });
 

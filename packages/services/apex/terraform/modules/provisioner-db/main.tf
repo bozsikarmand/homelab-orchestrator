@@ -263,9 +263,46 @@ resource "null_resource" "setup_ai_integration" {
   }
 }
 
+# Update APEX instance SMTP settings (only if SMTP variables are provided)
+resource "null_resource" "update_apex_smtp" {
+  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema]
+
+  count = var.smtp_host != "" && var.smtp_pass != "" ? 1 : 0
+
+  connection {
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    private_key = file(var.ssh_private_key_path)
+    port        = var.ssh_port
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+    bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
+  }
+
+  provisioner "file" {
+    content     = templatefile("${path.module}/scripts/sql/update-apex-smtp.sql", {
+      SMTP_HOST = var.smtp_host
+      SMTP_PORT = var.smtp_port
+      SMTP_USER = var.smtp_user
+      SMTP_PASS = var.smtp_pass
+      SMTP_FROM = var.smtp_from
+    })
+    destination = "/tmp/update-apex-smtp.sql"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo -u oracle bash -lc 'sqlplus -S / as sysdba @/tmp/update-apex-smtp.sql'",
+      "rm -f /tmp/update-apex-smtp.sql",
+    ]
+  }
+}
+
 # Finalize database installation
 resource "null_resource" "finalize_db" {
-  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema, null_resource.install_portfolio_api, null_resource.setup_ai_integration]
+  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema, null_resource.install_portfolio_api, null_resource.setup_ai_integration, null_resource.update_apex_smtp]
 
   connection {
     type        = "ssh"
