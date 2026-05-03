@@ -30,12 +30,8 @@ export async function initServiceJob(job: Job) {
 
 /**
  * Create infrastructure provider from a service's server.
- * Validates that the service has a VM ID.
  */
 export function createInfraProvider(service: ServiceWithInfra): InfraProvider {
-  if (!service.vmId) {
-    throw new Error('Service has no associated VM');
-  }
   return createProvider(
     service.server.provider.type as ProviderType,
     service.server.provider.credentials as Record<string, unknown>,
