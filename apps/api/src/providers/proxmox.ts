@@ -67,7 +67,7 @@ export class ProxmoxProvider implements InfraProvider {
 
     const headers: Record<string, string> = {
       Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
-      'Content-Type': 'application/json',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers as Record<string, string> || {}),
     };
 
