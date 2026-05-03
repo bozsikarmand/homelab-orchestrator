@@ -192,12 +192,14 @@ export function SmtpSection() {
               {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : t('settings.smtp.save')}
             </button>
           </div>
-          {showRestart && (
-            <div className="mt-3 p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
-              <p className="text-sm text-yellow-800 dark:text-yellow-200 mb-2">{t('settings.smtp.restartRequired')}</p>
-              <RestartApiButton onRestart={() => setShowRestart(false)} />
-            </div>
-          )}
+        </div>
+      )}
+
+      {/* Restart banner — shown after save even when editor is closed */}
+      {showRestart && (
+        <div className="mt-4 p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
+          <p className="text-sm text-yellow-800 dark:text-yellow-200 mb-2">{t('settings.smtp.restartRequired')}</p>
+          <RestartApiButton onRestart={() => setShowRestart(false)} />
         </div>
       )}
     </div>
