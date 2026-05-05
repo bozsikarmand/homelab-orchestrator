@@ -93,6 +93,22 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
 
   if (!jobId) return null;
 
+  const handleDownload = () => {
+    const text = logs
+      .map((log) => {
+        const time = new Date(log.createdAt).toLocaleString('sv-SE');
+        return `${time} [${log.level}] ${log.message}`;
+      })
+      .join('\n');
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `job-${jobId}.log`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex flex-col gap-2">
       {/* Progress bar */}
@@ -102,6 +118,18 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
             className="bg-brand-500 h-2 rounded-full transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
+        </div>
+      )}
+
+      {/* Log toolbar */}
+      {logs.length > 0 && (
+        <div className="flex justify-end">
+          <button
+            onClick={handleDownload}
+            className="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-medium"
+          >
+            {t('jobs.downloadLogs')}
+          </button>
         </div>
       )}
 
