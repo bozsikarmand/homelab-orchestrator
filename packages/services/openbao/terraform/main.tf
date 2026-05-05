@@ -87,6 +87,12 @@ variable "openbao_shamir_threshold" {
   default     = 2
 }
 
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs (must match what the browser sees)"
+  type        = string
+  default     = ""
+}
+
 variable "software_version" {
   description = "OpenBao software version (injected from versions.json)"
   type        = string

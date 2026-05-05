@@ -337,6 +337,12 @@ variable "enable_geoip" {
   default     = false
 }
 
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs (must match what the browser sees)"
+  type        = string
+  default     = ""
+}
+
 variable "orchestrator_api_url" {
   description = "Internal orchestrator API URL (used by Traefik HTTP provider, not by APEX directly)"
   type        = string

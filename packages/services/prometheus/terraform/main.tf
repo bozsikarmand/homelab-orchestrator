@@ -45,6 +45,12 @@ variable "operator_ssh_public_key" {
   default = ""
 }
 
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs (must match what the browser sees)"
+  type        = string
+  default     = ""
+}
+
 variable "orchestrator_api_url" {
   type    = string
   default = ""

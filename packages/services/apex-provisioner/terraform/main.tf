@@ -128,6 +128,12 @@ variable "app_git_repo" {
   default     = ""
 }
 
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs (must match what the browser sees)"
+  type        = string
+  default     = ""
+}
+
 variable "git_deploy_key_b64" {
   description = "Git deploy key (base64)"
   type        = string
