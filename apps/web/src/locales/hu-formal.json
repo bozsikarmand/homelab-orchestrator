@@ -205,7 +205,8 @@
     "completedSuccessfully": "Feladat sikeresen befejezve",
     "failedWithError": "Feladat sikertelen: {{error}}",
     "unknownError": "Ismeretlen hiba",
-    "waitingForLogs": "Várakozás a naplókra..."
+    "waitingForLogs": "Várakozás a naplókra...",
+    "downloadLogs": "Napló letöltése"
   },
   "audit": {
     "title": "Napló",

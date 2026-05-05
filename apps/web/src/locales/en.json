@@ -205,7 +205,8 @@
     "completedSuccessfully": "Job completed successfully",
     "failedWithError": "Job failed: {{error}}",
     "unknownError": "Unknown error",
-    "waitingForLogs": "Waiting for logs..."
+    "waitingForLogs": "Waiting for logs...",
+    "downloadLogs": "Download log"
   },
   "audit": {
     "title": "Audit Log",
