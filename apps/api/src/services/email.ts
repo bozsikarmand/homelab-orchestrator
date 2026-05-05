@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { prisma } from '../lib/prisma.js';
+import { getConfigService } from './config.js';
 
 interface EmailConfig {
   host: string;
@@ -9,9 +10,76 @@ interface EmailConfig {
   from: string;
 }
 
-let transporter: nodemailer.Transporter | null = null;
-let emailConfig: EmailConfig | null = null;
+let cachedConfig: EmailConfig | null = null;
+let cachedAt = 0;
+const CACHE_TTL_MS = 30_000; // 30 seconds
 
+/**
+ * Read SMTP configuration from SystemConfig (with short in-memory cache).
+ * Falls back to process.env for bootstrap compatibility.
+ */
+async function getEmailConfig(): Promise<EmailConfig | null> {
+  const now = Date.now();
+  if (cachedConfig && now - cachedAt < CACHE_TTL_MS) {
+    return cachedConfig;
+  }
+
+  const configService = getConfigService();
+  const host = await configService.getConfig<string>('smtp.host');
+
+  if (!host) {
+    // Fallback to env vars for bootstrap / legacy compatibility
+    const envHost = process.env.SMTP_HOST;
+    if (!envHost) {
+      cachedConfig = null;
+      cachedAt = now;
+      return null;
+    }
+    const port = parseInt(process.env.SMTP_PORT || '587', 10);
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+    const from = process.env.SMTP_FROM || 'Homelab Orchestrator <noreply@homelab.local>';
+    cachedConfig = {
+      host: envHost,
+      port,
+      secure: port === 465,
+      auth: user && pass ? { user, pass } : undefined,
+      from,
+    };
+    cachedAt = now;
+    return cachedConfig;
+  }
+
+  const port = parseInt((await configService.getConfig<string>('smtp.port')) || '587', 10);
+  const user = await configService.getConfig<string>('smtp.user');
+  const pass = await configService.getConfig<string>('smtp.pass');
+  const from = (await configService.getConfig<string>('smtp.from')) || 'Homelab Orchestrator <noreply@homelab.local>';
+
+  cachedConfig = {
+    host,
+    port,
+    secure: port === 465,
+    auth: user && pass ? { user, pass } : undefined,
+    from,
+  };
+  cachedAt = now;
+  return cachedConfig;
+}
+
+/**
+ * Invalidate the in-memory SMTP config cache.
+ * Call this after SMTP settings are updated.
+ */
+export function invalidateEmailCache(): void {
+  cachedConfig = null;
+  cachedAt = 0;
+}
+
+/**
+ * Synchronous bootstrap initializer — reads from process.env only.
+ * Kept for backward compatibility with existing startup code.
+ * The actual runtime config comes from SystemConfig via getEmailConfig().
+ */
 export function initializeEmail(): void {
   const host = process.env.SMTP_HOST;
   const port = parseInt(process.env.SMTP_PORT || '587', 10);
@@ -24,26 +92,30 @@ export function initializeEmail(): void {
     return;
   }
 
-  emailConfig = {
+  cachedConfig = {
     host,
     port,
     secure: port === 465,
     auth: user && pass ? { user, pass } : undefined,
     from,
   };
-
-  transporter = nodemailer.createTransport({
-    host: emailConfig.host,
-    port: emailConfig.port,
-    secure: emailConfig.secure,
-    auth: emailConfig.auth,
-  });
+  cachedAt = Date.now();
 
   console.log(`Email notifications enabled via ${host}:${port}`);
 }
 
-export function isEmailEnabled(): boolean {
-  return transporter !== null;
+export async function isEmailEnabled(): Promise<boolean> {
+  const cfg = await getEmailConfig();
+  return cfg !== null;
+}
+
+function createTransporter(config: EmailConfig): nodemailer.Transporter {
+  return nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: config.auth,
+  });
 }
 
 /**
@@ -54,7 +126,10 @@ export async function sendJobStatusEmail(
   status: 'COMPLETED' | 'FAILED' | 'CANCELLED',
   error?: string,
 ): Promise<void> {
-  if (!transporter || !emailConfig) return;
+  const emailConfig = await getEmailConfig();
+  if (!emailConfig) return;
+
+  const transporter = createTransporter(emailConfig);
 
   try {
     const job = await prisma.job.findUnique({
@@ -136,7 +211,10 @@ export async function sendServiceStatusEmail(
   action: 'DEPLOYED' | 'DESTROYED' | 'FAILED',
   error?: string,
 ): Promise<void> {
-  if (!transporter || !emailConfig) return;
+  const emailConfig = await getEmailConfig();
+  if (!emailConfig) return;
+
+  const transporter = createTransporter(emailConfig);
 
   try {
     const service = await prisma.service.findUnique({

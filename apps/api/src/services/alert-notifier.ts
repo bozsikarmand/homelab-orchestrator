@@ -39,8 +39,8 @@ export async function notifyAlertResolved(alert: Alert): Promise<void> {
 
 async function sendAlertEmail(alert: Alert, event: 'fired' | 'resolved'): Promise<void> {
   try {
-    const { isEmailEnabled, sendJobStatusEmail } = await import('./email.js');
-    if (!isEmailEnabled()) return;
+    const { isEmailEnabled } = await import('./email.js');
+    if (!(await isEmailEnabled())) return;
 
     // Use the existing sendServiceStatusEmail or log a note
     // For now, log the alert — email integration can be extended with a generic sendEmail

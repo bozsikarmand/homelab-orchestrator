@@ -22,7 +22,7 @@ log_warn() { echo -e "${YELLOW}[WARN]${NC} $(date '+%H:%M:%S') $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $(date '+%H:%M:%S') $*" >&2; }
 
 # Default values
-TOMCAT_VERSION="9.0.113"
+TOMCAT_VERSION="9.0.117"
 TOMCAT_HOME="/opt/tomcat"
 TOMCAT_USER="tomcat"
 TOMCAT_HTTP_PORT="8080"
