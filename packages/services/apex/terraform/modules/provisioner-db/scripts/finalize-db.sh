@@ -55,7 +55,7 @@ su - oracle -c "source /etc/profile.d/oracle.sh && lsnrctl status" || log_warn "
 
 # Verify APEX
 log_info "Verifying APEX installation..."
-APEX_VERSION=$(su - oracle -c "source /etc/profile.d/oracle.sh && echo \"SELECT version FROM dba_registry WHERE comp_id = 'APEX';\" | sqlplus -s / as sysdba" 2>/dev/null | grep -E '^[0-9]+\.' | head -1 || echo "unknown")
+APEX_VERSION=$(su - oracle -c "source /etc/profile.d/oracle.sh && echo -e \"ALTER SESSION SET CONTAINER = ${ORACLE_PDB:-FREEPDB1};\nSELECT version FROM dba_registry WHERE comp_id = 'APEX';\" | sqlplus -s / as sysdba" 2>/dev/null | grep -E '^[0-9]+\.' | head -1 || echo "unknown")
 if [[ "$APEX_VERSION" != "unknown" ]]; then
     log_success "APEX version: $APEX_VERSION"
 else
