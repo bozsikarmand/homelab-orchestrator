@@ -82,6 +82,12 @@ variable "cloudflare_tunnel_token" {
   sensitive   = true
 }
 
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs (must match what the browser sees)"
+  type        = string
+  default     = ""
+}
+
 variable "software_version" {
   description = "Traefik software version (injected from versions.json)"
   type        = string

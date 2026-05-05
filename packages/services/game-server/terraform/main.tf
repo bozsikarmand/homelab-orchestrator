@@ -86,6 +86,12 @@ variable "modrinth_projects_extra" {
   default     = ""
 }
 
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs (must match what the browser sees)"
+  type        = string
+  default     = ""
+}
+
 variable "operator_ssh_public_key" {
   type    = string
   default = ""
