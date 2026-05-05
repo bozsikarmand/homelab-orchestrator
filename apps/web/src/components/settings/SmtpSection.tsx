@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { Mail, CheckCircle, XCircle, Loader2 } from 'lucide-react';
-import { RestartApiButton } from './RestartApiButton';
 
 export function SmtpSection() {
   const { t } = useTranslation();
@@ -15,7 +14,7 @@ export function SmtpSection() {
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [from, setFrom] = useState('');
-  const [showRestart, setShowRestart] = useState(false);
+
 
   const { data: config, refetch } = useQuery({
     queryKey: ['smtp-config'],
@@ -31,16 +30,13 @@ export function SmtpSection() {
 
   const saveMutation = useMutation({
     mutationFn: (data: { host: string; port: string; user: string; pass: string; from: string }) =>
-      api.put<{ success: boolean; openbao?: boolean; restartRequired?: boolean }>('/settings/smtp', data),
+      api.put<{ success: boolean; openbao?: boolean }>('/settings/smtp', data),
     onSuccess: (res) => {
       if (res.success) {
         toast.success(t('settings.smtp.saved'));
         setEditing(false);
         setPass('');
         refetch();
-        if (res.restartRequired) {
-          setShowRestart(true);
-        }
       }
     },
     onError: (err) => toast.error(err.message),
@@ -195,13 +191,7 @@ export function SmtpSection() {
         </div>
       )}
 
-      {/* Restart banner — shown after save even when editor is closed */}
-      {showRestart && (
-        <div className="mt-4 p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
-          <p className="text-sm text-yellow-800 dark:text-yellow-200 mb-2">{t('settings.smtp.restartRequired')}</p>
-          <RestartApiButton onRestart={() => setShowRestart(false)} />
-        </div>
-      )}
+
     </div>
   );
 }

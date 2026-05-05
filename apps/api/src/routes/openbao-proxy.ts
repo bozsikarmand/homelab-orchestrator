@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getOpenBaoClient } from '../services/openbao.js';
+import { getConfigService } from '../services/config.js';
 import { AppError } from '../middleware/error.js';
 
 export const openbaoProxyRouter: Router = Router();
@@ -79,7 +80,8 @@ openbaoProxyRouter.get('/kv', async (req, res, next) => {
 });
 
 /**
- * Configure SMTP settings — stores in OpenBao and updates orchestrator .env.
+ * Configure SMTP settings — stores in SystemConfig (primary) and OpenBao (optional).
+ * Also keeps .env in sync for Terraform / container bootstrap fallback.
  * Body: { host, port, user, pass, from }
  */
 openbaoProxyRouter.post('/smtp', async (req, res, next) => {
@@ -90,7 +92,20 @@ openbaoProxyRouter.post('/smtp', async (req, res, next) => {
       return;
     }
 
-    // 1. Store in OpenBao
+    const configService = getConfigService();
+
+    // 1. Persist in SystemConfig (primary source of truth, no restart needed)
+    await configService.setConfig('smtp.host', host);
+    await configService.setConfig('smtp.port', port);
+    await configService.setConfig('smtp.user', user);
+    await configService.setConfig('smtp.from', from);
+    await configService.setConfig('smtp.pass', pass, true); // encrypted
+
+    // Invalidate runtime email cache so new config is picked up immediately
+    const { invalidateEmailCache } = await import('../services/email.js');
+    invalidateEmailCache();
+
+    // 2. Store in OpenBao (optional)
     const client = await getOpenBaoClient();
     let openbaoOk = false;
     if (client) {
@@ -113,7 +128,7 @@ openbaoProxyRouter.post('/smtp', async (req, res, next) => {
       }
     }
 
-    // 2. Update orchestrator .env file
+    // 3. Keep .env in sync for Terraform / container bootstrap fallback
     const { exec } = await import('child_process');
     const { promisify } = await import('util');
     const execAsync = promisify(exec);
@@ -133,7 +148,7 @@ openbaoProxyRouter.post('/smtp', async (req, res, next) => {
     await updateEnv('SMTP_PASS', pass);
     await updateEnv('SMTP_FROM', from);
 
-    res.json({ success: true, openbao: openbaoOk, restartRequired: true });
+    res.json({ success: true, openbao: openbaoOk, restartRequired: false });
   } catch (err) {
     next(err);
   }

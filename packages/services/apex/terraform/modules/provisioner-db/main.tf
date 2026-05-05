@@ -269,6 +269,14 @@ resource "null_resource" "update_apex_smtp" {
 
   count = var.smtp_host != "" && var.smtp_pass != "" ? 1 : 0
 
+  triggers = {
+    smtp_host = var.smtp_host
+    smtp_port = var.smtp_port
+    smtp_user = var.smtp_user
+    smtp_pass = var.smtp_pass
+    smtp_from = var.smtp_from
+  }
+
   connection {
     type        = "ssh"
     host        = var.ssh_host
@@ -283,11 +291,12 @@ resource "null_resource" "update_apex_smtp" {
 
   provisioner "file" {
     content     = templatefile("${path.module}/scripts/sql/update-apex-smtp.sql", {
-      SMTP_HOST = var.smtp_host
-      SMTP_PORT = var.smtp_port
-      SMTP_USER = var.smtp_user
-      SMTP_PASS = var.smtp_pass
-      SMTP_FROM = var.smtp_from
+      ORACLE_PDB = var.oracle_pdb
+      SMTP_HOST  = var.smtp_host
+      SMTP_PORT  = var.smtp_port
+      SMTP_USER  = var.smtp_user
+      SMTP_PASS  = var.smtp_pass
+      SMTP_FROM  = var.smtp_from
     })
     destination = "/tmp/update-apex-smtp.sql"
   }

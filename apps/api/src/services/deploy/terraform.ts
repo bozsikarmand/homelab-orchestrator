@@ -12,6 +12,7 @@ import type { Provider } from '../../generated/prisma/client.js';
 import type { ServiceDefinition } from '../catalog.js';
 import type { EphemeralKeyPair } from '../ssh-keygen.js';
 import { inferGateway } from './utils.js';
+import { getConfigService } from '../config.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -316,13 +317,19 @@ export async function buildTfVars(
   }
 
   // Inject central SMTP config for APEX DB provisioning
-  // (reads from orchestrator env vars set by podman-compose from .env)
-  if (process.env.SMTP_HOST) {
-    vars['smtp_host'] = process.env.SMTP_HOST;
-    if (process.env.SMTP_PORT) vars['smtp_port'] = process.env.SMTP_PORT;
-    if (process.env.SMTP_USER) vars['smtp_user'] = process.env.SMTP_USER;
-    if (process.env.SMTP_PASS) vars['smtp_pass'] = process.env.SMTP_PASS;
-    if (process.env.SMTP_FROM) vars['smtp_from'] = process.env.SMTP_FROM;
+  // (reads from SystemConfig at runtime, falls back to env vars)
+  const configService = getConfigService();
+  const smtpHost = await configService.getConfig<string>('smtp.host') || process.env.SMTP_HOST;
+  if (smtpHost) {
+    vars['smtp_host'] = smtpHost;
+    const smtpPort = await configService.getConfig<string>('smtp.port') || process.env.SMTP_PORT;
+    if (smtpPort) vars['smtp_port'] = smtpPort;
+    const smtpUser = await configService.getConfig<string>('smtp.user') || process.env.SMTP_USER;
+    if (smtpUser) vars['smtp_user'] = smtpUser;
+    const smtpPass = await configService.getConfig<string>('smtp.pass') || process.env.SMTP_PASS;
+    if (smtpPass) vars['smtp_pass'] = smtpPass;
+    const smtpFrom = await configService.getConfig<string>('smtp.from') || process.env.SMTP_FROM;
+    if (smtpFrom) vars['smtp_from'] = smtpFrom;
   }
 
   return vars;

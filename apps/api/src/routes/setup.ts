@@ -311,7 +311,7 @@ setupRouter.post('/email', async (req, res) => {
     await configService.setConfig('smtp.host', parsed.data.host);
     await configService.setConfig('smtp.port', parsed.data.port);
     if (parsed.data.user) await configService.setConfig('smtp.user', parsed.data.user);
-    if (parsed.data.password) await configService.setConfig('smtp.password', parsed.data.password, true);
+    if (parsed.data.password) await configService.setConfig('smtp.pass', parsed.data.password, true);
     await configService.setConfig('smtp.from', parsed.data.from);
     await configService.markStepComplete('email');
 

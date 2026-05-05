@@ -262,24 +262,28 @@ settingsRouter.delete('/auth', requirePlatformAdmin, async (req, res, next) => {
 
 // --- SMTP settings ---
 
-// Get SMTP config (reads from OpenBao, falls back to env)
+// Get SMTP config (reads from SystemConfig, falls back to env)
 settingsRouter.get('/smtp', requirePlatformAdmin, async (_req, res, next) => {
   try {
-    const client = await getOpenBaoClient();
-    if (client) {
-      const secrets = await client.requestOptional<{ data: { data: Record<string, string> } }>('secret/data/nexus/smtp/resend');
-      if (secrets) {
-        res.json({
-          configured: true,
-          host: secrets.data.data.host || process.env.SMTP_HOST || '',
-          port: secrets.data.data.port || process.env.SMTP_PORT || '587',
-          user: secrets.data.data.user || process.env.SMTP_USER || '',
-          from: secrets.data.data.from || process.env.SMTP_FROM || '',
-          pass: secrets.data.data.api_key ? '***configured***' : '',
-        });
-        return;
-      }
+    const configService = getConfigService();
+    const host = await configService.getConfig<string>('smtp.host');
+
+    if (host) {
+      const port = await configService.getConfig<string>('smtp.port');
+      const user = await configService.getConfig<string>('smtp.user');
+      const from = await configService.getConfig<string>('smtp.from');
+      const pass = await configService.getConfig<string>('smtp.pass');
+      res.json({
+        configured: true,
+        host,
+        port: port || '587',
+        user: user || '',
+        from: from || '',
+        pass: pass ? '***configured***' : '',
+      });
+      return;
     }
+
     // Fallback to env vars
     res.json({
       configured: !!(process.env.SMTP_HOST && process.env.SMTP_PASS),
@@ -294,18 +298,31 @@ settingsRouter.get('/smtp', requirePlatformAdmin, async (_req, res, next) => {
   }
 });
 
-// Update SMTP config — stores in OpenBao and updates orchestrator .env
+// Update SMTP config — stores in SystemConfig (encrypted) and OpenBao (optional)
 settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
   try {
     const body = z.object({
       host: z.string().min(1),
-      port: z.string().min(1),
+      port: z.coerce.string().min(1),
       user: z.string().min(1),
       pass: z.string().min(1),
       from: z.string().min(1),
     }).parse(req.body);
 
-    // 1. Store in OpenBao (preferred)
+    const configService = getConfigService();
+
+    // 1. Persist in SystemConfig (primary source of truth, no restart needed)
+    await configService.setConfig('smtp.host', body.host);
+    await configService.setConfig('smtp.port', body.port);
+    await configService.setConfig('smtp.user', body.user);
+    await configService.setConfig('smtp.from', body.from);
+    await configService.setConfig('smtp.pass', body.pass, true); // encrypted
+
+    // Invalidate runtime email cache so new config is picked up immediately
+    const { invalidateEmailCache } = await import('../services/email.js');
+    invalidateEmailCache();
+
+    // 2. Store in OpenBao (optional, for external consumers)
     const client = await getOpenBaoClient();
     let openbaoOk = false;
     if (client) {
@@ -328,7 +345,7 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
       }
     }
 
-    // 2. Update orchestrator .env file
+    // 3. Keep .env in sync for Terraform / container bootstrap fallback
     const { exec } = await import('child_process');
     const { promisify } = await import('util');
     const execAsync = promisify(exec);
@@ -351,10 +368,10 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
       resource: 'system_config',
-      details: { keys: ['smtp.host', 'smtp.port', 'smtp.user', 'smtp.from'], openbao: openbaoOk },
+      details: { keys: ['smtp.host', 'smtp.port', 'smtp.user', 'smtp.from', 'smtp.pass'], openbao: openbaoOk },
     });
 
-    res.json({ success: true, openbao: openbaoOk, restartRequired: true });
+    res.json({ success: true, openbao: openbaoOk, restartRequired: false });
   } catch (err) {
     next(err);
   }

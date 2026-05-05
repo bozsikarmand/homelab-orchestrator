@@ -1255,7 +1255,7 @@ export default function ServiceDetail() {
               </button>
             </>
           )}
-          {service.status === 'STOPPED' && (
+          {['STOPPED', 'DEPLOYING', 'ERROR'].includes(service.status) && (
             <button
               onClick={() => setConfirmDestroyOpen(true)}
               className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"

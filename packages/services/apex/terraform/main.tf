@@ -331,6 +331,18 @@ variable "smtp_from" {
   default     = ""
 }
 
+variable "enable_geoip" {
+  description = "Enable MaxMind GeoIP download and load into LIB.lib_geoip_* tables"
+  type        = bool
+  default     = false
+}
+
+variable "orchestrator_api_url" {
+  description = "Internal orchestrator API URL (used by Traefik HTTP provider, not by APEX directly)"
+  type        = string
+  default     = ""
+}
+
 # ---------------------------------------------------------------------------
 # Locals — extract bare IPs from CIDR notation
 # ---------------------------------------------------------------------------

@@ -12,6 +12,7 @@ CREATE TABLE LIB.lib_users (
     first_name VARCHAR2(4000),
     middle_name VARCHAR2(4000),
     last_name VARCHAR2(4000),
+    locale VARCHAR2(10) DEFAULT 'hu',
     is_user_active BOOLEAN DEFAULT TRUE CHECK (is_user_active IN (FALSE, TRUE)),
     is_mfa_active BOOLEAN DEFAULT FALSE CHECK (is_mfa_active IN (FALSE, TRUE))
 );
