@@ -10,7 +10,7 @@ PROMPT ======================================
 -- Create the lib_recovery_codes table in LIB schema
 CREATE TABLE LIB.lib_recovery_codes (
     id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    code VARCHAR2(100) NOT NULL,
+    code VARCHAR2(500) NOT NULL,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
     number_of_tries NUMBER DEFAULT 0 NOT NULL,
     max_tries NUMBER DEFAULT 1 NOT NULL,
