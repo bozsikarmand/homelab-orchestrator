@@ -616,7 +616,7 @@ as
     -- Stage 2 complete — redirect to Dashboard.
     apex_util.set_session_state(
       p_name   => 'FSP_AFTER_LOGIN_URL'
-      , p_value  => 'f?p=' || get_target_app_id('DASHBOARD_APP_ID') || ':1:' || V('APP_SESSION')
+      , p_value  => 'f?p=' || get_target_app_id('DASHBOARD_APP_ID') || ':10:' || V('APP_SESSION')
       , p_commit => true
     );
   end apex_post_check_user;
@@ -931,7 +931,7 @@ as
     ELSE
       apex_util.set_session_state(
         p_name   => 'FSP_AFTER_LOGIN_URL'
-        , p_value  => 'f?p=' || get_target_app_id('DASHBOARD_APP_ID') || ':1:' || V('APP_SESSION')
+        , p_value  => 'f?p=' || get_target_app_id('DASHBOARD_APP_ID') || ':10:' || V('APP_SESSION')
         , p_commit => true
       );
     END IF;
