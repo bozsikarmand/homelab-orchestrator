@@ -909,7 +909,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                 <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                   {t('services.bringEntitiesHint', {
                     defaultValue: 'Teleports up to the specified max count of this entity type within the radius to the selected player.',
-                  })
+                  })}
                 </p>
               </div>
             </>
