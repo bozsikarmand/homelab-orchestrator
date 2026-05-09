@@ -165,6 +165,8 @@ export async function bringEntitiesToPlayer(
   entityType: string,
   radius: number = 200,
   limit: number = 50,
+  fromX?: number,
+  fromZ?: number,
 ): Promise<string> {
   if (!SAFE_NAME_RE.test(player)) {
     throw new Error(`Invalid player name: ${player}`);
@@ -178,8 +180,41 @@ export async function bringEntitiesToPlayer(
   if (limit < 1 || limit > 200) {
     throw new Error(`Limit must be between 1 and 200, got ${limit}`);
   }
-  const selector = `@e[type=${entityType},distance=..${radius},limit=${limit}]`;
-  const cmd = `execute at ${player} run tp ${selector} ${player}`;
+
+  let cmd: string;
+  if (fromX !== undefined && fromZ !== undefined) {
+    const xi = Math.round(fromX);
+    const zi = Math.round(fromZ);
+    // Search around the specified X,Z coordinates at the player's Y level
+    cmd = `execute as ${player} at @s positioned ${xi} ~ ${zi} run tp @e[type=${entityType},distance=..${radius},limit=${limit}] @s`;
+  } else {
+    cmd = `execute at ${player} run tp @e[type=${entityType},distance=..${radius},limit=${limit}] ${player}`;
+  }
+  return rconCli(target, cmd);
+}
+
+/**
+ * Teleport all leashed entities near a player to that player.
+ * Best-effort: teleports up to `limit` leashed entities within `radius`
+ * blocks of the player's current position.
+ */
+export async function bringLeashedEntitiesToPlayer(
+  target: SshTarget,
+  player: string,
+  radius: number = 100,
+  limit: number = 20,
+): Promise<string> {
+  if (!SAFE_NAME_RE.test(player)) {
+    throw new Error(`Invalid player name: ${player}`);
+  }
+  if (radius < 1 || radius > 1000) {
+    throw new Error(`Radius must be between 1 and 1000, got ${radius}`);
+  }
+  if (limit < 1 || limit > 200) {
+    throw new Error(`Limit must be between 1 and 200, got ${limit}`);
+  }
+  const selector = `@e[distance=..${radius},nbt={Leash:{}},type=!player,limit=${limit}]`;
+  const cmd = `execute as ${player} at @s run tp ${selector} @s`;
   return rconCli(target, cmd);
 }
 
@@ -240,7 +275,14 @@ export async function teleportPlayerToCoords(
   // Pass as a single string — splitting would make rcon-cli's flag parser
   // interpret negative coordinates (e.g. -2554) as shorthand flags.
   const cmd = `execute in minecraft:${dimension} run spreadplayers ${xi} ${zi} 0 1 under ${maxY} false ${player}`;
-  return rconCli(target, cmd);
+  const result = await rconCli(target, cmd);
+  // Best-effort: bring leashed pets to the new location after teleport
+  try {
+    await bringLeashedEntitiesToPlayer(target, player, 100, 20);
+  } catch {
+    // Ignore — leashed pets teleport is best-effort
+  }
+  return result;
 }
 
 export const SAFE_DIMENSIONS = Object.keys(DIMENSION_MAX_Y);

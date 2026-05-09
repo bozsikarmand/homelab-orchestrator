@@ -809,6 +809,8 @@ const bringEntitySchema = z.object({
   entityType: z.string().min(1).max(64),
   radius: z.number().int().min(1).max(1000).optional(),
   limit: z.number().int().min(1).max(200).optional(),
+  fromX: z.number().finite().optional(),
+  fromZ: z.number().finite().optional(),
 });
 
 // Teleport all entities of a given type within `radius` blocks of a player
@@ -817,14 +819,14 @@ const bringEntitySchema = z.object({
 servicesRouter.post('/:id/bring-entity', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const { player, entityType, radius, limit } = bringEntitySchema.parse(req.body);
+    const { player, entityType, radius, limit, fromX, fromZ } = bringEntitySchema.parse(req.body);
     const { target } = await loadGameServerForPlugins(serviceId);
-    const message = await bringEntitiesToPlayer(target, player, entityType, radius, limit);
+    const message = await bringEntitiesToPlayer(target, player, entityType, radius, limit, fromX, fromZ);
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
       resource: 'service',
       resourceId: serviceId,
-      details: { bringEntity: { player, entityType, radius: radius ?? 200, limit: limit ?? 50 } },
+      details: { bringEntity: { player, entityType, radius: radius ?? 200, limit: limit ?? 50, fromX, fromZ } },
     });
     res.json({ success: true, message });
   } catch (err) {
