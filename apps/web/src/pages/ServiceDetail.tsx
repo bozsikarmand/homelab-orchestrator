@@ -457,6 +457,8 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const [entityType, setEntityType] = useState<string>('minecraft:cow');
   const [bringRadius, setBringRadius] = useState<number>(200);
   const [bringLimit, setBringLimit] = useState<number>(50);
+  const [bringFromX, setBringFromX] = useState<string>('');
+  const [bringFromZ, setBringFromZ] = useState<string>('');
   const [bringing, setBringing] = useState(false);
   // Teleport to coordinates — auto-detected from clicking the Bluemap, or
   // typed manually. Server side uses `spreadplayers ... under` so the
@@ -569,18 +571,27 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     }
     setBringing(true);
     try {
-      await api.post(`/services/${serviceId}/bring-entity`, {
+      const payload: Record<string, unknown> = {
         player: selectedPlayer,
         entityType,
         radius: bringRadius,
         limit: bringLimit,
-      });
+      };
+      if (bringFromX !== '' && bringFromZ !== '') {
+        payload.fromX = Number(bringFromX);
+        payload.fromZ = Number(bringFromZ);
+      }
+      await api.post(`/services/${serviceId}/bring-entity`, payload);
+      const coordsSuffix = (bringFromX !== '' && bringFromZ !== '')
+        ? ` (from ${bringFromX},${bringFromZ})`
+        : '';
       toast.success(t('services.bringEntitiesSent', {
-        defaultValue: 'Bringing {{type}} to {{player}} (r={{radius}}, max={{limit}})',
+        defaultValue: 'Bringing {{type}} to {{player}} (r={{radius}}, max={{limit}}){{coords}}',
         type: entityType.replace('minecraft:', ''),
         player: selectedPlayer,
         radius: bringRadius,
         limit: bringLimit,
+        coords: coordsSuffix,
       }));
     } catch (err: any) {
       toast.error(err.message);
@@ -894,6 +905,26 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                     value={bringLimit}
                     onChange={(e) => setBringLimit(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
                     className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  />
+                  <label className="text-gray-500 dark:text-gray-400">
+                    {t('services.bringEntitiesFromX', { defaultValue: 'from X' })}
+                  </label>
+                  <input
+                    type="number"
+                    value={bringFromX}
+                    onChange={(e) => setBringFromX(e.target.value)}
+                    placeholder="X"
+                    className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  />
+                  <label className="text-gray-500 dark:text-gray-400">
+                    {t('services.bringEntitiesFromZ', { defaultValue: 'Z' })}
+                  </label>
+                  <input
+                    type="number"
+                    value={bringFromZ}
+                    onChange={(e) => setBringFromZ(e.target.value)}
+                    placeholder="Z"
+                    className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
                   />
                   <button
                     type="button"
