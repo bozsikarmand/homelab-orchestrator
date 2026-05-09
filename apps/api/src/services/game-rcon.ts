@@ -138,6 +138,12 @@ const SAFE_ENTITY_TYPES = new Set([
   'minecraft:turtle',
   'minecraft:frog',
   'minecraft:camel',
+  'minecraft:mooshroom',
+  'minecraft:strider',
+  'minecraft:polar_bear',
+  'minecraft:trader_llama',
+  'minecraft:armadillo',
+  'minecraft:sniffer',
 ]);
 
 /**
@@ -158,6 +164,7 @@ export async function bringEntitiesToPlayer(
   player: string,
   entityType: string,
   radius: number = 200,
+  limit: number = 50,
 ): Promise<string> {
   if (!SAFE_NAME_RE.test(player)) {
     throw new Error(`Invalid player name: ${player}`);
@@ -168,7 +175,10 @@ export async function bringEntitiesToPlayer(
   if (radius < 1 || radius > 1000) {
     throw new Error(`Radius must be between 1 and 1000, got ${radius}`);
   }
-  const selector = `@e[type=${entityType},distance=..${radius},limit=50]`;
+  if (limit < 1 || limit > 200) {
+    throw new Error(`Limit must be between 1 and 200, got ${limit}`);
+  }
+  const selector = `@e[type=${entityType},distance=..${radius},limit=${limit}]`;
   const cmd = `execute at ${player} run tp ${selector} ${player}`;
   return rconCli(target, cmd);
 }

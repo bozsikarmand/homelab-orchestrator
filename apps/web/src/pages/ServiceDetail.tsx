@@ -456,6 +456,7 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   // whitelist in game-rcon.ts.
   const [entityType, setEntityType] = useState<string>('minecraft:cow');
   const [bringRadius, setBringRadius] = useState<number>(200);
+  const [bringLimit, setBringLimit] = useState<number>(50);
   const [bringing, setBringing] = useState(false);
   // Teleport to coordinates — auto-detected from clicking the Bluemap, or
   // typed manually. Server side uses `spreadplayers ... under` so the
@@ -572,12 +573,14 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
         player: selectedPlayer,
         entityType,
         radius: bringRadius,
+        limit: bringLimit,
       });
       toast.success(t('services.bringEntitiesSent', {
-        defaultValue: 'Bringing {{type}} to {{player}} (r={{radius}})',
+        defaultValue: 'Bringing {{type}} to {{player}} (r={{radius}}, max={{limit}})',
         type: entityType.replace('minecraft:', ''),
         player: selectedPlayer,
         radius: bringRadius,
+        limit: bringLimit,
       }));
     } catch (err: any) {
       toast.error(err.message);
@@ -860,10 +863,12 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                     {[
                       'minecraft:cow', 'minecraft:pig', 'minecraft:sheep', 'minecraft:chicken',
                       'minecraft:horse', 'minecraft:donkey', 'minecraft:mule', 'minecraft:llama',
-                      'minecraft:wolf', 'minecraft:cat', 'minecraft:ocelot', 'minecraft:fox',
-                      'minecraft:rabbit', 'minecraft:goat', 'minecraft:bee', 'minecraft:villager',
-                      'minecraft:allay', 'minecraft:axolotl', 'minecraft:parrot', 'minecraft:panda',
-                      'minecraft:turtle', 'minecraft:frog', 'minecraft:camel',
+                      'minecraft:trader_llama', 'minecraft:wolf', 'minecraft:cat', 'minecraft:ocelot',
+                      'minecraft:fox', 'minecraft:rabbit', 'minecraft:goat', 'minecraft:bee',
+                      'minecraft:villager', 'minecraft:allay', 'minecraft:axolotl', 'minecraft:parrot',
+                      'minecraft:panda', 'minecraft:turtle', 'minecraft:frog', 'minecraft:camel',
+                      'minecraft:mooshroom', 'minecraft:strider', 'minecraft:polar_bear',
+                      'minecraft:armadillo', 'minecraft:sniffer',
                     ].map((id) => (
                       <option key={id} value={id}>{id.replace('minecraft:', '')}</option>
                     ))}
@@ -879,6 +884,17 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                     onChange={(e) => setBringRadius(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
                     className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
                   />
+                  <label className="text-gray-500 dark:text-gray-400">
+                    {t('services.bringEntitiesLimit', { defaultValue: 'max' })}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={bringLimit}
+                    onChange={(e) => setBringLimit(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
+                    className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  />
                   <button
                     type="button"
                     onClick={bringEntities}
@@ -892,8 +908,8 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                 </div>
                 <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                   {t('services.bringEntitiesHint', {
-                    defaultValue: 'Teleports up to 50 entities of this type within the radius to the selected player.',
-                  })}
+                    defaultValue: 'Teleports up to the specified max count of this entity type within the radius to the selected player.',
+                  })
                 </p>
               </div>
             </>
