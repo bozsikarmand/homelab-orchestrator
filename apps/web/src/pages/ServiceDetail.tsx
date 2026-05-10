@@ -8,9 +8,8 @@ import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
 import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, MapPin, UserCheck, Plus } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { useState, useRef, lazy, Suspense, useEffect } from 'react';
-
-const Terminal = lazy(() => import('../components/Terminal').then(m => ({ default: m.Terminal })));
+import { useState, useRef, Suspense, useEffect } from 'react';
+import { Terminal } from '../components/Terminal';
 
 function ResourceEditor({ serviceId }: { serviceId: string }) {
   const { t } = useTranslation();
@@ -452,14 +451,6 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   const [selectedPlayer, setSelectedPlayer] = useState<string>('');
   const [teleporting, setTeleporting] = useState(false);
   // "Bring entities" — teleport all animals of a given type within `radius`
-  // to the selected player. Mirrors the server-side SAFE_ENTITY_TYPES
-  // whitelist in game-rcon.ts.
-  const [entityType, setEntityType] = useState<string>('minecraft:cow');
-  const [bringRadius, setBringRadius] = useState<number>(200);
-  const [bringLimit, setBringLimit] = useState<number>(50);
-  const [bringFromX, setBringFromX] = useState<string>('');
-  const [bringFromZ, setBringFromZ] = useState<string>('');
-  const [bringing, setBringing] = useState(false);
   // Teleport to coordinates — auto-detected from clicking the Bluemap, or
   // typed manually. Server side uses `spreadplayers ... under` so the
   // landing is always the highest solid block — never inside a wall.
@@ -561,42 +552,6 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
       toast.error(err.message);
     } finally {
       setTpCoords(false);
-    }
-  };
-
-  const bringEntities = async () => {
-    if (!selectedPlayer) {
-      toast.error(t('services.warpsNoPlayer', { defaultValue: 'Pick an online player first.' }));
-      return;
-    }
-    setBringing(true);
-    try {
-      const payload: Record<string, unknown> = {
-        player: selectedPlayer,
-        entityType,
-        radius: bringRadius,
-        limit: bringLimit,
-      };
-      if (bringFromX !== '' && bringFromZ !== '') {
-        payload.fromX = Number(bringFromX);
-        payload.fromZ = Number(bringFromZ);
-      }
-      await api.post(`/services/${serviceId}/bring-entity`, payload);
-      const coordsSuffix = (bringFromX !== '' && bringFromZ !== '')
-        ? ` (from ${bringFromX},${bringFromZ})`
-        : '';
-      toast.success(t('services.bringEntitiesSent', {
-        defaultValue: 'Bringing {{type}} to {{player}} (r={{radius}}, max={{limit}}){{coords}}',
-        type: entityType.replace('minecraft:', ''),
-        player: selectedPlayer,
-        radius: bringRadius,
-        limit: bringLimit,
-        coords: coordsSuffix,
-      }));
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally {
-      setBringing(false);
     }
   };
 
@@ -858,91 +813,6 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                 </div>
               )}
 
-              {/* Bring entities — teleport animals/villagers near the
-                  selected player. Entity list must match the server-side
-                  SAFE_ENTITY_TYPES whitelist in game-rcon.ts. */}
-              <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
-                <div className="text-sm font-medium text-gray-900 dark:text-white mb-2">
-                  {t('services.bringEntitiesTitle', { defaultValue: 'Bring entities to player' })}
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <select
-                    value={entityType}
-                    onChange={(e) => setEntityType(e.target.value)}
-                    className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                  >
-                    {[
-                      'minecraft:cow', 'minecraft:pig', 'minecraft:sheep', 'minecraft:chicken',
-                      'minecraft:horse', 'minecraft:donkey', 'minecraft:mule', 'minecraft:llama',
-                      'minecraft:trader_llama', 'minecraft:wolf', 'minecraft:cat', 'minecraft:ocelot',
-                      'minecraft:fox', 'minecraft:rabbit', 'minecraft:goat', 'minecraft:bee',
-                      'minecraft:villager', 'minecraft:allay', 'minecraft:axolotl', 'minecraft:parrot',
-                      'minecraft:panda', 'minecraft:turtle', 'minecraft:frog', 'minecraft:camel',
-                      'minecraft:mooshroom', 'minecraft:strider', 'minecraft:polar_bear',
-                      'minecraft:armadillo', 'minecraft:sniffer',
-                    ].map((id) => (
-                      <option key={id} value={id}>{id.replace('minecraft:', '')}</option>
-                    ))}
-                  </select>
-                  <label className="text-gray-500 dark:text-gray-400">
-                    {t('services.bringEntitiesRadius', { defaultValue: 'radius' })}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={bringRadius}
-                    onChange={(e) => setBringRadius(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
-                    className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                  />
-                  <label className="text-gray-500 dark:text-gray-400">
-                    {t('services.bringEntitiesLimit', { defaultValue: 'max' })}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={200}
-                    value={bringLimit}
-                    onChange={(e) => setBringLimit(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
-                    className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                  />
-                  <label className="text-gray-500 dark:text-gray-400">
-                    {t('services.bringEntitiesFromX', { defaultValue: 'from X' })}
-                  </label>
-                  <input
-                    type="number"
-                    value={bringFromX}
-                    onChange={(e) => setBringFromX(e.target.value)}
-                    placeholder="X"
-                    className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                  />
-                  <label className="text-gray-500 dark:text-gray-400">
-                    {t('services.bringEntitiesFromZ', { defaultValue: 'Z' })}
-                  </label>
-                  <input
-                    type="number"
-                    value={bringFromZ}
-                    onChange={(e) => setBringFromZ(e.target.value)}
-                    placeholder="Z"
-                    className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={bringEntities}
-                    disabled={bringing || !selectedPlayer}
-                    className="rounded-lg bg-brand-600 px-3 py-1 text-white hover:bg-brand-700 disabled:bg-gray-300 dark:disabled:bg-gray-700 disabled:cursor-not-allowed"
-                  >
-                    {bringing
-                      ? t('common.loading')
-                      : t('services.bringEntitiesAction', { defaultValue: 'Bring here' })}
-                  </button>
-                </div>
-                <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {t('services.bringEntitiesHint', {
-                    defaultValue: 'Teleports up to the specified max count of this entity type within the radius to the selected player.',
-                  })}
-                </p>
-              </div>
             </>
           )}
           {warps && warps.length > 0 && !hasBluemap && (
