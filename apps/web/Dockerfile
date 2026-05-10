@@ -28,12 +28,8 @@ RUN pnpm --filter @homelab/shared build
 RUN pnpm --filter @homelab/web build
 
 # Inject build timestamp into index.html so browsers always fetch fresh HTML
-RUN BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%S) && \
-    awk -v bt="$BUILD_TIME" '{
-      if (/<\/head>/) print "  <meta name=\"build-time\" content=\"" bt "Z\" />";
-      print
-    }' /app/apps/web/dist/index.html > /tmp/index.html && \
-    mv /tmp/index.html /app/apps/web/dist/index.html
+RUN BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%S)Z && \
+    sed -i "s|</head>|  <meta name=\"build-time\" content=\"${BUILD_TIME}\" /></head>|" /app/apps/web/dist/index.html
 
 # =============================================================================
 # Stage 3: Runtime — nginx
