@@ -181,6 +181,17 @@ export async function bringEntitiesToPlayer(
     throw new Error(`Limit must be between 1 and 200, got ${limit}`);
   }
 
+  // Pre-flight check: verify at least one matching entity exists so the
+  // caller gets a useful error instead of a silent no-op when the radius
+  // is too small or the entity is in another dimension.
+  const checkCmd = fromX !== undefined && fromZ !== undefined
+    ? `execute as ${player} at @s positioned ${Math.round(fromX)} ~ ${Math.round(fromZ)} run data get entity @e[type=${entityType},distance=..${radius},limit=1] Pos`
+    : `execute at ${player} run data get entity @e[type=${entityType},distance=..${radius},limit=1] Pos`;
+  const checkResult = await rconCli(target, checkCmd);
+  if (checkResult.includes('No entity was found')) {
+    throw new Error(`No ${entityType} found within ${radius} blocks`);
+  }
+
   let cmd: string;
   if (fromX !== undefined && fromZ !== undefined) {
     const xi = Math.round(fromX);
