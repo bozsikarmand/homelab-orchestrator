@@ -102,9 +102,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Check existing session via cookie (no token in JS needed)
       try {
-        const { user, orgs } = await api.get<{ user: User; orgs: Org[] }>('/auth/me');
+        const user = await api.get<User & { orgs: Org[] }>('/auth/me');
         if (cancelled) return;
         api.setAuthenticated(true);
+        const orgs = user.orgs;
         const savedOrgId = api.getCurrentOrgId();
         const currentOrg = orgs.find((o) => o.id === savedOrgId) ?? orgs[0] ?? null;
         if (currentOrg) api.setCurrentOrg(currentOrg.id);
@@ -188,7 +189,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginWithTokens = useCallback(async (_accessToken: string, _refreshToken: string) => {
     api.setAuthenticated(true);
 
-    const { user, orgs } = await api.get<{ user: User; orgs: Org[] }>('/auth/me');
+    const user = await api.get<User & { orgs: Org[] }>('/auth/me');
+    const orgs = user.orgs;
     const savedOrgId = api.getCurrentOrgId();
     const currentOrg = orgs.find((o) => o.id === savedOrgId) ?? orgs[0] ?? null;
     if (currentOrg) api.setCurrentOrg(currentOrg.id);

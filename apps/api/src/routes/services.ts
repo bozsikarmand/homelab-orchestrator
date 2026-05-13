@@ -28,7 +28,7 @@ import {
   getWhitelistEnabled,
   setWhitelistEnabled,
 } from '../services/game-whitelist.js';
-import { getOnlinePlayers, teleportPlayerToWarp, bringEntitiesToPlayer, teleportPlayerToCoords } from '../services/game-rcon.js';
+import { getOnlinePlayers, teleportPlayerToWarp, bringEntitiesToPlayer, teleportPlayerToCoords, rconCli } from '../services/game-rcon.js';
 
 const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
 
@@ -827,6 +827,31 @@ servicesRouter.post('/:id/bring-entity', requireServiceAccess('MEMBER'), async (
       resource: 'service',
       resourceId: serviceId,
       details: { bringEntity: { player, entityType, radius: radius ?? 200, limit: limit ?? 50, fromX, fromZ } },
+    });
+    res.json({ success: true, message });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const giveSchema = z.object({
+  player: z.string().min(1).max(32),
+  item: z.string().min(1).max(255),
+  count: z.number().int().min(1).max(64).default(1),
+});
+
+// Give an item to an online player via RCON `give`.
+servicesRouter.post('/:id/give', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const { player, item, count } = giveSchema.parse(req.body);
+    const { target } = await loadGameServerForPlugins(serviceId);
+    const message = await rconCli(target, 'give', player, item, String(count));
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { give: { player, item, count } },
     });
     res.json({ success: true, message });
   } catch (err) {
