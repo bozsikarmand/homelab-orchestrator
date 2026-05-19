@@ -216,13 +216,14 @@ locals {
           findtime = 10m
           maxretry = 5
           banaction = firewallcmd-rich-rules[actiontype="<multiport>"]
+          ignoreip = 127.0.0.1/8 ${var.gateway_ip} ${var.admin_ssh_source_ip != null ? var.admin_ssh_source_ip : ""}
 
           [sshd]
           enabled = true
           port = 22
           filter = sshd
           logpath = /var/log/secure
-          maxretry = 3
+          maxretry = 10
           bantime = 3600
         EOT
       },
