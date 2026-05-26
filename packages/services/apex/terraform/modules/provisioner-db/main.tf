@@ -190,8 +190,6 @@ resource "null_resource" "install_custom_schema" {
         WORKSPACE_PASSWORD=${var.workspace_password}
         LIB_PASSWORD=${var.lib_password}
         LIB_LOG_PASSWORD=${var.lib_log_password}
-        NXS_PASSWORD=${var.nxs_password}
-        NXS_LOG_PASSWORD=${var.nxs_log_password}
         DEV_PASSWORD=${var.dev_password}
         CREDS
       EOT
@@ -206,6 +204,49 @@ resource "null_resource" "install_custom_schema" {
   provisioner "remote-exec" {
     inline = [
       "sudo bash -c 'set -a; source /tmp/custom-schema.env; set +a; /opt/install/scripts/install-custom-schema.sh --workspace-schema ${var.workspace_name} --dev-username ${var.dev_username} --dev-email ${var.dev_email}; rc=$?; rm -f /tmp/custom-schema.env; exit $rc'",
+    ]
+  }
+}
+
+# Install Nexus schema (optional - theatre domain tables in NXS)
+# Depends on custom schema because Nexus tables FK-reference LIB tables
+# (lib_tenants, lib_users) and CENTRAL packages (lib_session_pkg).
+resource "null_resource" "install_nexus_schema" {
+  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema]
+
+  # Only run if explicitly enabled
+  count = var.install_nexus_schema ? 1 : 0
+
+  connection {
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    private_key = file(var.ssh_private_key_path)
+    port        = var.ssh_port
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+    bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
+  }
+
+  # Step 1: write the sensitive env file
+  provisioner "remote-exec" {
+    inline = [
+      <<-EOT
+        sudo install -m 600 -o root -g root /dev/null /tmp/nexus-schema.env
+        sudo tee /tmp/nexus-schema.env > /dev/null <<'CREDS'
+        NXS_PASSWORD=${var.nxs_password}
+        NXS_LOG_PASSWORD=${var.nxs_log_password}
+        WORKSPACE_SCHEMA=${var.workspace_name}
+        CREDS
+      EOT
+    ]
+  }
+
+  # Step 2: run the install script
+  provisioner "remote-exec" {
+    inline = [
+      "sudo bash -c 'set -a; source /tmp/nexus-schema.env; set +a; /opt/install/scripts/install-nexus-schema.sh; rc=$?; rm -f /tmp/nexus-schema.env; exit $rc'",
     ]
   }
 }
@@ -309,9 +350,63 @@ resource "null_resource" "update_apex_smtp" {
   }
 }
 
+# Install SQLcl 26.1.2+ (required for APEXlang support)
+# Must run before install_apex_ai_skills so SQLcl binary exists
+resource "null_resource" "install_sqlcl" {
+  depends_on = [null_resource.install_apex]
+
+  # Only run if APEX version is 26.x (which needs SQLcl for APEXlang)
+  count = startswith(var.apex_version, "26.") ? 1 : 0
+
+  connection {
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    private_key = file(var.ssh_private_key_path)
+    port        = var.ssh_port
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+    bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo /opt/install/scripts/install-sqlcl.sh",
+    ]
+  }
+}
+
+# Install APEX AI Skills (APEXlang support for SQLcl)
+# Only for APEX 26.1+ which includes APEXlang and AI application generation
+resource "null_resource" "install_apex_ai_skills" {
+  depends_on = [null_resource.install_apex, null_resource.install_sqlcl]
+
+  # Only run if APEX version is 26.x (which includes APEXlang)
+  count = startswith(var.apex_version, "26.") ? 1 : 0
+
+  connection {
+    type        = "ssh"
+    host        = var.ssh_host
+    user        = var.ssh_user
+    private_key = file(var.ssh_private_key_path)
+    port        = var.ssh_port
+
+    bastion_host        = var.bastion_host
+    bastion_user        = var.bastion_user
+    bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo /opt/install/scripts/install-ai-skills.sh",
+    ]
+  }
+}
+
 # Finalize database installation
 resource "null_resource" "finalize_db" {
-  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema, null_resource.install_portfolio_api, null_resource.setup_ai_integration, null_resource.update_apex_smtp]
+  depends_on = [null_resource.install_apex, null_resource.create_workspace, null_resource.install_custom_schema, null_resource.install_nexus_schema, null_resource.install_portfolio_api, null_resource.setup_ai_integration, null_resource.update_apex_smtp, null_resource.install_sqlcl, null_resource.install_apex_ai_skills]
 
   connection {
     type        = "ssh"

@@ -241,6 +241,13 @@ if [[ -f "$SECURE_TEMP_DIR/create_dev_user.sql" ]]; then
     log_success "Developer user $DEV_USERNAME created successfully"
 fi
 
+# Persist workspace password for deploy scripts (readable by oracle and deploy users)
+PASSWORD_FILE="/opt/oracle/workspace-password"
+echo "$WORKSPACE_PASSWORD" > "$PASSWORD_FILE"
+chmod 640 "$PASSWORD_FILE"
+chown oracle:oinstall "$PASSWORD_FILE"
+log_info "Workspace password saved to $PASSWORD_FILE"
+
 # Clear sensitive variables
 unset WORKSPACE_PASSWORD
 unset DEV_PASSWORD

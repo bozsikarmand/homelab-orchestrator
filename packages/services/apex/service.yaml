@@ -176,11 +176,16 @@ variables:
 
   # --- APEX ---
   - name: apex_version
-    type: string
+    type: select
     required: false
     label: "APEX Version"
     description: "Oracle APEX version to install"
-    default: "24.2"
+    default: "26.1"
+    options:
+      - value: "26.1"
+        label: "Oracle APEX 26.1 (with AI / APEXlang support)"
+      - value: "24.2"
+        label: "Oracle APEX 24.2"
 
   - name: apex_admin_password
     type: password
@@ -223,11 +228,20 @@ variables:
 
   # --- ORDS ---
   - name: ords_version
-    type: string
+    type: select
     required: false
     label: "ORDS Version"
-    description: "Oracle REST Data Services version (full build number, e.g., 25.4.2.050.2119)"
-    default: "25.4.2.050.2119"
+    description: "Oracle REST Data Services version"
+    default: "26.1.1"
+    options:
+      - value: "26.1.1"
+        label: "ORDS 26.1.1 (latest stable)"
+      - value: "25.4.2.050.2119"
+        label: "ORDS 25.4.2"
+      - value: "25.1.0.123.4567"
+        label: "ORDS 25.1"
+      - value: "24.4.0.345.6789"
+        label: "ORDS 24.4"
 
   - name: ords_public_user_password
     type: password
@@ -239,11 +253,20 @@ variables:
 
   # --- Tomcat ---
   - name: tomcat_version
-    type: string
+    type: select
     required: false
     label: "Tomcat Version"
-    description: "Apache Tomcat version (must be 9.x)"
-    default: "9.0.113"
+    description: "Apache Tomcat version (must be 9.x for ORDS compatibility)"
+    default: "9.0.118"
+    options:
+      - value: "9.0.118"
+        label: "Tomcat 9.0.118 (latest stable)"
+      - value: "9.0.113"
+        label: "Tomcat 9.0.113"
+      - value: "9.0.116"
+        label: "Tomcat 9.0.116"
+      - value: "9.0.119"
+        label: "Tomcat 9.0.119"
 
   # --- APEX Workspace (optional) ---
   - name: workspace_name
@@ -316,6 +339,14 @@ variables:
     generateLength: 20
     showWhen: { field: "install_custom_app", value: true }
 
+  - name: install_nexus_schema
+    type: boolean
+    required: false
+    label: "Install Nexus Schema"
+    description: "Install Nexus domain tables (venues, performances, hours, assignments) in the NXS schema. Requires Custom Application (LIB tables must exist)."
+    default: false
+    showWhen: { field: "install_custom_app", value: true }
+
   - name: nxs_password
     type: password
     required: false
@@ -323,7 +354,7 @@ variables:
     description: "Password for the NXS schema (Nexus domain tables)"
     generate: true
     generateLength: 20
-    showWhen: { field: "install_custom_app", value: true }
+    showWhen: { field: "install_nexus_schema", value: true }
 
   - name: nxs_log_password
     type: password
@@ -332,7 +363,7 @@ variables:
     description: "Password for the NXS_LOG schema (Nexus audit logs)"
     generate: true
     generateLength: 20
-    showWhen: { field: "install_custom_app", value: true }
+    showWhen: { field: "install_nexus_schema", value: true }
 
   # --- AI Integration (Gemini via OpenBao Agent) ---
   - name: enable_ai_integration
@@ -426,6 +457,7 @@ terraform:
     lib_password: lib_password
     lib_log_password: lib_log_password
     portfolio_schema_password: portfolio_schema_password
+    install_nexus_schema: install_nexus_schema
     nxs_password: nxs_password
     nxs_log_password: nxs_log_password
     enable_ai_integration: enable_ai_integration
@@ -457,6 +489,11 @@ openbaoAgentTemplates:
     name: gemini-api-key
     field: gemini_api_key
     destination: /var/lib/openbao-agent/rendered/gemini-api-key
+    perms: "0640"
+  - vmRole: db
+    name: workspace-password
+    field: workspace_password
+    destination: /var/lib/openbao-agent/rendered/workspace-password
     perms: "0640"
 
 postDeploy:
