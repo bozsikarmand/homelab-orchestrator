@@ -102,7 +102,12 @@ variable "apex_rest_public_user_password" {
 variable "apex_version" {
   description = "APEX version to install"
   type        = string
-  default     = "24.2"
+  default     = "26.1"
+
+  validation {
+    condition     = can(regex("^(24\\.2|26\\.1)$", var.apex_version))
+    error_message = "apex_version must be 24.2 or 26.1"
+  }
 }
 
 variable "apex_tablespace" {
@@ -200,6 +205,12 @@ variable "lib_log_password" {
   type        = string
   sensitive   = true
   default     = ""
+}
+
+variable "install_nexus_schema" {
+  description = "Install Nexus domain tables (venues, performances, hours, assignments) in the NXS schema"
+  type        = bool
+  default     = false
 }
 
 variable "nxs_password" {
