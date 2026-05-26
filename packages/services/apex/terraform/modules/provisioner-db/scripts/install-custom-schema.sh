@@ -60,8 +60,6 @@ done
 WORKSPACE_PASSWORD="${WORKSPACE_PASSWORD:-}"
 LIB_PASSWORD="${LIB_PASSWORD:-}"
 LIB_LOG_PASSWORD="${LIB_LOG_PASSWORD:-}"
-NXS_PASSWORD="${NXS_PASSWORD:-}"
-NXS_LOG_PASSWORD="${NXS_LOG_PASSWORD:-}"
 DEV_PASSWORD="${DEV_PASSWORD:-}"
 
 # Validate required parameters
@@ -70,9 +68,8 @@ if [[ -z "$WORKSPACE_SCHEMA" ]]; then
     exit 0
 fi
 
-if [[ -z "$WORKSPACE_PASSWORD" ]] || [[ -z "$LIB_PASSWORD" ]] || [[ -z "$LIB_LOG_PASSWORD" ]] \
-   || [[ -z "$NXS_PASSWORD" ]] || [[ -z "$NXS_LOG_PASSWORD" ]]; then
-    log_error "WORKSPACE_PASSWORD, LIB_PASSWORD, LIB_LOG_PASSWORD, NXS_PASSWORD, NXS_LOG_PASSWORD environment variables are required"
+if [[ -z "$WORKSPACE_PASSWORD" ]] || [[ -z "$LIB_PASSWORD" ]] || [[ -z "$LIB_LOG_PASSWORD" ]]; then
+    log_error "WORKSPACE_PASSWORD, LIB_PASSWORD, LIB_LOG_PASSWORD environment variables are required"
     exit 1
 fi
 
@@ -132,8 +129,6 @@ escape_oracle_password() {
 ESCAPED_WORKSPACE_PASSWORD=$(escape_oracle_password "$WORKSPACE_PASSWORD")
 ESCAPED_LIB_PASSWORD=$(escape_oracle_password "$LIB_PASSWORD")
 ESCAPED_LIB_LOG_PASSWORD=$(escape_oracle_password "$LIB_LOG_PASSWORD")
-ESCAPED_NXS_PASSWORD=$(escape_oracle_password "$NXS_PASSWORD")
-ESCAPED_NXS_LOG_PASSWORD=$(escape_oracle_password "$NXS_LOG_PASSWORD")
 ESCAPED_DEV_PASSWORD=$(escape_oracle_password "$DEV_PASSWORD")
 
 ################################################################################
@@ -430,8 +425,6 @@ run_migrations() {
             # Escape & characters in passwords for Oracle DEFINE (& -> \& with SET ESCAPE ON)
             local ORACLE_ESCAPED_LIB_PASSWORD="${ESCAPED_LIB_PASSWORD//&/\\&}"
             local ORACLE_ESCAPED_LIB_LOG_PASSWORD="${ESCAPED_LIB_LOG_PASSWORD//&/\\&}"
-            local ORACLE_ESCAPED_NXS_PASSWORD="${ESCAPED_NXS_PASSWORD//&/\\&}"
-            local ORACLE_ESCAPED_NXS_LOG_PASSWORD="${ESCAPED_NXS_LOG_PASSWORD//&/\\&}"
             local ORACLE_ESCAPED_WORKSPACE_PASSWORD="${ESCAPED_WORKSPACE_PASSWORD//&/\\&}"
 
             cat > "$SECURE_TEMP_DIR/migration_wrapper.sql" << EOSQL
@@ -442,8 +435,6 @@ SET VERIFY OFF
 -- Define substitution variables
 DEFINE lib_password = '${ORACLE_ESCAPED_LIB_PASSWORD}'
 DEFINE lib_log_password = '${ORACLE_ESCAPED_LIB_LOG_PASSWORD}'
-DEFINE nxs_password = '${ORACLE_ESCAPED_NXS_PASSWORD}'
-DEFINE nxs_log_password = '${ORACLE_ESCAPED_NXS_LOG_PASSWORD}'
 DEFINE workspace_password = '${ORACLE_ESCAPED_WORKSPACE_PASSWORD}'
 DEFINE workspace_schema = '${WORKSPACE_SCHEMA}'
 DEFINE container_name = '${ORACLE_PDB}'
@@ -625,16 +616,12 @@ run_post_package_migrations() {
 
         local ORACLE_ESCAPED_LIB_PASSWORD="${ESCAPED_LIB_PASSWORD//&/\\&}"
         local ORACLE_ESCAPED_LIB_LOG_PASSWORD="${ESCAPED_LIB_LOG_PASSWORD//&/\\&}"
-        local ORACLE_ESCAPED_NXS_PASSWORD="${ESCAPED_NXS_PASSWORD//&/\\&}"
-        local ORACLE_ESCAPED_NXS_LOG_PASSWORD="${ESCAPED_NXS_LOG_PASSWORD//&/\\&}"
         local ORACLE_ESCAPED_WORKSPACE_PASSWORD="${ESCAPED_WORKSPACE_PASSWORD//&/\\&}"
 
         cat > "$SECURE_TEMP_DIR/migration_wrapper.sql" << EOSQL
 SET ESCAPE ON
 DEFINE lib_password = '${ORACLE_ESCAPED_LIB_PASSWORD}'
 DEFINE lib_log_password = '${ORACLE_ESCAPED_LIB_LOG_PASSWORD}'
-DEFINE nxs_password = '${ORACLE_ESCAPED_NXS_PASSWORD}'
-DEFINE nxs_log_password = '${ORACLE_ESCAPED_NXS_LOG_PASSWORD}'
 DEFINE workspace_password = '${ORACLE_ESCAPED_WORKSPACE_PASSWORD}'
 DEFINE workspace_schema = '${WORKSPACE_SCHEMA}'
 DEFINE container_name = '${ORACLE_PDB}'

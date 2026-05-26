@@ -6,7 +6,7 @@ class ApiClient {
   private authenticated = false;
 
   constructor() {
-    this.currentOrgId = localStorage.getItem('currentOrgId');
+    this.currentOrgId = null;
   }
 
   // ---------------------------------------------------------------------------
@@ -23,11 +23,6 @@ class ApiClient {
 
   setCurrentOrg(orgId: string | null) {
     this.currentOrgId = orgId;
-    if (orgId) {
-      localStorage.setItem('currentOrgId', orgId);
-    } else {
-      localStorage.removeItem('currentOrgId');
-    }
   }
 
   getCurrentOrgId() {

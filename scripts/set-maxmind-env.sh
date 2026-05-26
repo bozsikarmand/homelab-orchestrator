@@ -32,7 +32,7 @@ KEY_B64=$(printf %s    "$MAXMIND_LICENSE_KEY" | base64 -w0)
 ssh -i "$SSH_KEY" \
     -o IdentitiesOnly=yes \
     -o ProxyJump="$BASTION" \
-    -o StrictHostKeyChecking=no \
+    -o StrictHostKeyChecking=accept-new \
     -o LogLevel=ERROR \
     "$ORCH" \
     "ACCOUNT_B64='$ACCOUNT_B64' KEY_B64='$KEY_B64' bash -s" <<'REMOTE'

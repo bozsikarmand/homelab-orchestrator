@@ -1,12 +1,17 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
+import { requireOrg } from '../middleware/rbac.js';
 import { prisma } from '../lib/prisma.js';
 import { MonitorService } from '../services/monitor.js';
 
 export const monitoringRouter: Router = Router();
 
 monitoringRouter.use(authenticate);
+// TODO: Monitoring data is currently global (no orgId on HealthCheckResult/Alert models).
+// Add orgId to these models and replace requirePlatformAdmin with requireOrg('VIEWER')
+// to allow org-scoped monitoring access.
+monitoringRouter.use(requirePlatformAdmin);
 
 // Current health status (latest per target)
 monitoringRouter.get('/health', async (_req, res, next) => {

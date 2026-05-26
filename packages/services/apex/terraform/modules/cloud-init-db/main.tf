@@ -164,7 +164,7 @@ locals {
           PermitRootLogin no
           PasswordAuthentication no
           PubkeyAuthentication yes
-          MaxAuthTries 3
+          MaxAuthTries 10
           ClientAliveInterval 300
           ClientAliveCountMax 2
           X11Forwarding no

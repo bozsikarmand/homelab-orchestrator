@@ -272,6 +272,12 @@ variable "lib_log_password" {
   default     = ""
 }
 
+variable "install_nexus_schema" {
+  description = "Install Nexus domain tables (venues, performances, hours, assignments) in the NXS schema"
+  type        = bool
+  default     = false
+}
+
 variable "nxs_password" {
   description = "NXS schema password (Nexus domain tables)"
   type        = string
@@ -513,9 +519,12 @@ module "provisioner_db" {
   # Custom application (optional — only installed if install_custom_app is true)
   lib_password              = var.install_custom_app ? var.lib_password : ""
   lib_log_password          = var.install_custom_app ? var.lib_log_password : ""
-  nxs_password              = var.install_custom_app ? var.nxs_password : ""
-  nxs_log_password          = var.install_custom_app ? var.nxs_log_password : ""
   portfolio_schema_password = var.install_custom_app ? var.portfolio_schema_password : ""
+
+  # Nexus schema (optional — only installed if install_custom_app and install_nexus_schema are true)
+  install_nexus_schema = var.install_custom_app && var.install_nexus_schema
+  nxs_password         = var.install_custom_app && var.install_nexus_schema ? var.nxs_password : ""
+  nxs_log_password     = var.install_custom_app && var.install_nexus_schema ? var.nxs_log_password : ""
 
   # AI integration (Gemini). Only meaningful if install_custom_app is true
   # because the AI integration grants live on the LIB schema; we still pass

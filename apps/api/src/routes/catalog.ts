@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getFullCatalog, getServiceDefinition } from '../services/catalog.js';
+import { getFullCatalog, getServiceDefinition, clearCatalogCache } from '../services/catalog.js';
 import { authenticate } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 
@@ -27,6 +27,17 @@ catalogRouter.get('/:slug', async (req, res, next) => {
     }
 
     res.json({ service });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Refresh catalog cache (picks up service.yaml edits without API restart)
+catalogRouter.post('/refresh', async (_req, res, next) => {
+  try {
+    clearCatalogCache();
+    const catalog = await getFullCatalog();
+    res.json({ message: 'Catalog cache refreshed', services: catalog.services.length });
   } catch (err) {
     next(err);
   }
