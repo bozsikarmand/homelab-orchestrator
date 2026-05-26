@@ -81,6 +81,11 @@ variable "apex_version" {
   description = "APEX version (for downloading static files)"
   type        = string
   default     = "24.2"
+
+  validation {
+    condition     = contains(["24.2", "26.1"], var.apex_version)
+    error_message = "apex_version must be 24.2 or 26.1"
+  }
 }
 
 # Network - bind to private IP only for security

@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 
 export const jobsRouter: Router = Router();
 
 jobsRouter.use(authenticate);
+jobsRouter.use(requireOrg('VIEWER'));
 
 // List jobs
 jobsRouter.get('/', async (req, res, next) => {
@@ -14,6 +16,7 @@ jobsRouter.get('/', async (req, res, next) => {
 
     const jobs = await prisma.job.findMany({
       where: {
+        orgId: req.user!.orgId,
         ...(status && { status: status as any }),
         ...(type && { type: type as any }),
         ...(serverId && { serverId: serverId as string }),
@@ -44,7 +47,7 @@ jobsRouter.get('/:id', async (req, res, next) => {
       },
     });
 
-    if (!job) {
+    if (!job || job.orgId !== req.user!.orgId) {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
@@ -59,10 +62,10 @@ jobsRouter.get('/:id/logs', async (req, res, next) => {
   try {
     const job = await prisma.job.findUnique({
       where: { id: req.params.id },
-      select: { id: true },
+      select: { id: true, orgId: true },
     });
 
-    if (!job) {
+    if (!job || job.orgId !== req.user!.orgId) {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
@@ -85,7 +88,7 @@ jobsRouter.post('/:id/cancel', async (req, res, next) => {
       where: { id: req.params.id },
     });
 
-    if (!job) {
+    if (!job || job.orgId !== req.user!.orgId) {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 

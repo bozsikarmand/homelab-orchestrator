@@ -1,0 +1,51 @@
+-- Nexus: Extend LIB.lib_users with tenant_id + approval + GDPR columns.
+-- Note: tenant_id references LIB.lib_tenants — both in LIB schema, so no
+-- cross-schema grant is required.
+-- Idempotent: ORA-01430 (column exists) is caught and skipped.
+
+ALTER SESSION SET CONTAINER = FREEPDB1;
+
+BEGIN
+    BEGIN
+        EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_users ADD tenant_id NUMBER REFERENCES LIB.lib_tenants(id)';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+
+    BEGIN
+        EXECUTE IMMEDIATE q'[ALTER TABLE LIB.lib_users ADD approval_status VARCHAR2(20) DEFAULT 'approved']';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+
+    BEGIN
+        EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_users ADD approved_by NUMBER';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+
+    BEGIN
+        EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_users ADD approved_at TIMESTAMP';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+
+    BEGIN
+        EXECUTE IMMEDIATE q'[ALTER TABLE LIB.lib_users ADD locale VARCHAR2(5) DEFAULT 'hu']';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+
+    BEGIN
+        EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_users ADD gdpr_consent_at TIMESTAMP';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+
+    BEGIN
+        EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_users ADD deleted_at TIMESTAMP';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+
+    BEGIN
+        EXECUTE IMMEDIATE 'ALTER TABLE LIB.lib_users ADD anonymized_at TIMESTAMP';
+    EXCEPTION WHEN OTHERS THEN IF SQLCODE != -1430 THEN RAISE; END IF; END;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'CREATE INDEX LIB.idx_lib_users_tenant ON LIB.lib_users(tenant_id)';
+EXCEPTION WHEN OTHERS THEN IF SQLCODE != -955 THEN RAISE; END IF; END;
+/
+
+COMMIT;
+
+PROMPT Nexus: lib_users extended with tenant/approval/GDPR columns
+EXIT;

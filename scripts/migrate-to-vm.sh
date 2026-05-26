@@ -46,7 +46,7 @@ HOMELAB_CORE_REPO="git@gitlab.com:bozsikarmand/homelab-core.git"
 TRAEFIK_VM="192.168.100.110"
 DUMP_FILE="/tmp/orchestrator-dump.sql"
 
-SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes"
+SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes"
 SSH_PROXY="-J ${PROXMOX_USER}@${PROXMOX_HOST}"
 
 echo "============================================"

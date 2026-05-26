@@ -52,8 +52,9 @@ export function rateLimit(options: RateLimitOptions) {
 
       next();
     } catch {
-      // Redis unavailable — fall through without rate limiting
-      next();
+      // Redis unavailable — deny requests rather than allowing unlimited access
+      res.setHeader('Retry-After', windowSec);
+      return res.status(503).json({ error: 'Service temporarily unavailable', retryAfter: windowSec });
     }
   };
 }
