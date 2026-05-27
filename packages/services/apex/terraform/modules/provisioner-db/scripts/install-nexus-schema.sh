@@ -159,6 +159,7 @@ run_pkg_file() {
     # Also SET DEFINE OFF so & in comments is not treated as substitution.
     local wrapper_file="/tmp/nexus_pkg_wrapper_$$_${filename}.sql"
     {
+        echo "ALTER SESSION SET CONTAINER = FREEPDB1;"
         echo "SET DEFINE OFF"
         echo "SET ECHO OFF"
         echo "SET VERIFY OFF"

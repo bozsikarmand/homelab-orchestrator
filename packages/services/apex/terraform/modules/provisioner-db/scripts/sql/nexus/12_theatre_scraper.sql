@@ -50,7 +50,13 @@ DECLARE
   l_tenant NUMBER;
   l_n NUMBER;
 BEGIN
-  SELECT id INTO l_tenant FROM lib.lib_tenants WHERE slug = 'default';
+  BEGIN
+    SELECT id INTO l_tenant FROM lib.lib_tenants WHERE slug = 'default';
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+      DBMS_OUTPUT.PUT_LINE('No default tenant found — skipping Vígszínház venue seed');
+      RETURN;
+  END;
 
   -- Drop "Nagyszínpad" / "Stúdiószínpad" demo seeds if they have no perfs/assignments
   FOR r IN (
