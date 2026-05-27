@@ -117,6 +117,7 @@ run_sql_file() {
     # are not interpreted as substitution variables by sqlplus.
     local wrapper_file="/tmp/nexus_sql_wrapper_$$_${filename}.sql"
     {
+        echo "WHENEVER SQLERROR EXIT SQL.SQLCODE;"
         echo "SET DEFINE OFF"
         cat "$sql_file"
     } > "$wrapper_file"
@@ -160,6 +161,10 @@ run_pkg_file() {
     local wrapper_file="/tmp/nexus_pkg_wrapper_$$_${filename}.sql"
     {
         echo "ALTER SESSION SET CONTAINER = FREEPDB1;"
+        if [[ -n "${WORKSPACE_SCHEMA}" ]]; then
+            echo "ALTER SESSION SET CURRENT_SCHEMA = ${WORKSPACE_SCHEMA};"
+        fi
+        echo "WHENEVER SQLERROR EXIT SQL.SQLCODE;"
         echo "SET DEFINE OFF"
         echo "SET ECHO OFF"
         echo "SET VERIFY OFF"
