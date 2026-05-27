@@ -11,7 +11,13 @@ DECLARE
   l_venue_studio NUMBER;
   l_perf_count   NUMBER;
 BEGIN
-  SELECT id INTO l_tenant_id FROM lib.lib_tenants WHERE slug = 'default';
+  BEGIN
+    SELECT id INTO l_tenant_id FROM lib.lib_tenants WHERE slug = 'default';
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+      DBMS_OUTPUT.PUT_LINE('No default tenant found — skipping theatre demo seed');
+      RETURN;
+  END;
 
   -- Venues
   MERGE INTO nxs_venues v USING (
