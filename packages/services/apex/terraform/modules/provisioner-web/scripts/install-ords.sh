@@ -22,7 +22,7 @@ log_warn() { echo -e "${YELLOW}[WARN]${NC} $(date '+%H:%M:%S') $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $(date '+%H:%M:%S') $*" >&2; }
 
 # Default values
-ORDS_VERSION="25.4.0.357.1607"
+ORDS_VERSION="26.1.2"
 ORDS_CONFIG_DIR="/etc/ords"
 ORDS_INSTALL_DIR="/opt/ords"
 DB_HOSTNAME="localhost"

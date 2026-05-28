@@ -1,7 +1,8 @@
-import org.passay.CharacterData;
-import org.passay.CharacterRule;
-import org.passay.EnglishCharacterData;
-import org.passay.PasswordGenerator;
+import org.passay.data.CharacterData;
+import org.passay.data.EnglishCharacterData;
+import org.passay.rule.CharacterRule;
+import org.passay.generate.PasswordGenerator;
+import org.passay.Rule;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +55,7 @@ public class lib_password_generator {
         }
 
         // Create password generator and generate password
-        PasswordGenerator passGenerator = new PasswordGenerator();
-        return passGenerator.generatePassword(length, rules);
+        PasswordGenerator passGenerator = new PasswordGenerator(length, rules);
+        return passGenerator.generate();
     }
 }
