@@ -94,8 +94,10 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 log_info "Installing APEX AI Skills via SQLcl (skills sync)..."
 
-# Run skills sync as oracle user so skills land in oracle's home directory
-su - oracle -c "export PATH=/opt/oracle/sqlcl/bin:\$PATH; ${JAVA_HOME:+export JAVA_HOME=\"$JAVA_HOME\"; export PATH=\"\$JAVA_HOME/bin:\$PATH\"; } sql /nolog <<'SKILLEOF'
+# Run skills sync as oracle user so skills land in oracle's home directory.
+# install-sqlcl.sh already sets JAVA_HOME in oracle's .bashrc, but we also
+# pass it explicitly here for robustness (login shell may not source .bashrc).
+su - oracle -c "export JAVA_HOME='$JAVA_HOME'; export PATH=\"\$JAVA_HOME/bin:/opt/oracle/sqlcl/bin:\$PATH\"; sql /nolog <<'SKILLEOF'
 skills sync
 exit
 SKILLEOF
@@ -103,9 +105,10 @@ SKILLEOF
 
 SYNC_RC=$?
 if [[ $SYNC_RC -ne 0 ]]; then
-    log_warn "SQLcl skills sync exited with code $SYNC_RC (non-fatal — skills may still be partially installed)"
-else
-    log_success "APEX AI Skills sync completed successfully"
+    log_error "SQLcl skills sync failed with exit code $SYNC_RC"
+    log_info "Check $LOG_FILE for details"
+    exit $SYNC_RC
 fi
 
+log_success "APEX AI Skills sync completed successfully"
 log_info "Check $LOG_FILE for details"

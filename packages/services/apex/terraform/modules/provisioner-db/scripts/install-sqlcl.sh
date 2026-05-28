@@ -132,6 +132,12 @@ if ! grep -q "sqlcl/bin" /home/oracle/.bashrc 2>/dev/null; then
     echo 'export PATH=/opt/oracle/sqlcl/bin:$PATH' >> /home/oracle/.bashrc
 fi
 
+# Also persist JAVA_HOME for oracle user so SQLcl wrapper finds correct Java
+if ! grep -q "JAVA_HOME=" /home/oracle/.bashrc 2>/dev/null; then
+    echo "export JAVA_HOME=$JAVA_HOME" >> /home/oracle/.bashrc
+    echo 'export PATH=$JAVA_HOME/bin:$PATH' >> /home/oracle/.bashrc
+fi
+
 # Verify installation
 SQLCL_VER=$(su - oracle -c "export PATH=/opt/oracle/sqlcl/bin:\$PATH; sql -v 2>&1 | head -1" || true)
 log_info "SQLcl version: ${SQLCL_VER:-unknown}"
