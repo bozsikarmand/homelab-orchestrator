@@ -65,7 +65,20 @@ fi
 if [[ -z "$JAVA_HOME" ]]; then
     log_warn "No Java 17+ found in Oracle Home, installing OpenJDK 17..."
     dnf install -y java-17-openjdk
-    JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+    # Resolve actual path: some distros use versioned dir (e.g. java-17-openjdk-17.0.19...)
+    JAVA_HOME=$(find /usr/lib/jvm -maxdepth 1 -type l -name 'java-17-openjdk' -print -quit 2>/dev/null | xargs -r readlink -f 2>/dev/null)
+    if [[ -z "$JAVA_HOME" ]] || [[ ! -x "$JAVA_HOME/bin/java" ]]; then
+        JAVA_HOME=$(find /usr/lib/jvm -maxdepth 1 -type d -name 'java-17-openjdk*' -print -quit 2>/dev/null)
+    fi
+    if [[ -z "$JAVA_HOME" ]] || [[ ! -x "$JAVA_HOME/bin/java" ]]; then
+        # Fallback: ask alternatives where java points
+        JAVA_HOME=$(alternatives --display java 2>/dev/null | grep -oP 'link currently points to \K.+' | sed 's|/bin/java||' | head -1)
+    fi
+    if [[ -z "$JAVA_HOME" ]] || [[ ! -x "$JAVA_HOME/bin/java" ]]; then
+        log_error "Failed to locate OpenJDK 17 after installation"
+        exit 1
+    fi
+    log_info "Resolved JAVA_HOME: $JAVA_HOME"
 fi
 export JAVA_HOME
 export PATH="$JAVA_HOME/bin:$PATH"

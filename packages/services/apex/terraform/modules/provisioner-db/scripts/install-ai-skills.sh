@@ -43,8 +43,29 @@ java_major_version() {
 
 # Ensure Java 17+ is available for SQLcl (JGit requires Java 17 / class file version 61)
 JAVA_HOME=""
-if [[ -d "/usr/lib/jvm/java-17-openjdk" ]]; then
-    JAVA_HOME="/usr/lib/jvm/java-17-openjdk"
+# Helper: resolve OpenJDK 17 path (handles symlinks and versioned dirs)
+resolve_openjdk17() {
+    local jdk_path
+    jdk_path=$(find /usr/lib/jvm -maxdepth 1 -type l -name 'java-17-openjdk' -print -quit 2>/dev/null | xargs -r readlink -f 2>/dev/null)
+    if [[ -n "$jdk_path" && -x "$jdk_path/bin/java" ]]; then
+        echo "$jdk_path"
+        return
+    fi
+    jdk_path=$(find /usr/lib/jvm -maxdepth 1 -type d -name 'java-17-openjdk*' -print -quit 2>/dev/null)
+    if [[ -n "$jdk_path" && -x "$jdk_path/bin/java" ]]; then
+        echo "$jdk_path"
+        return
+    fi
+    jdk_path=$(alternatives --display java 2>/dev/null | grep -oP 'link currently points to \K.+' | sed 's|/bin/java||' | head -1)
+    if [[ -n "$jdk_path" && -x "$jdk_path/bin/java" ]]; then
+        echo "$jdk_path"
+        return
+    fi
+}
+
+JAVA_HOME=$(resolve_openjdk17)
+if [[ -n "$JAVA_HOME" ]]; then
+    log_info "Using OpenJDK 17: $JAVA_HOME"
 elif [[ -n "${ORACLE_HOME:-}" && -d "$ORACLE_HOME/jdk" ]]; then
     ORACLE_JAVA="$ORACLE_HOME/jdk/bin/java"
     if [[ -x "$ORACLE_JAVA" ]] && [[ "$(java_major_version "$ORACLE_JAVA")" -ge 17 ]]; then
@@ -60,7 +81,12 @@ fi
 if [[ -z "$JAVA_HOME" ]]; then
     log_warn "No Java 17+ found, installing OpenJDK 17..."
     dnf install -y java-17-openjdk
-    JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+    JAVA_HOME=$(resolve_openjdk17)
+    if [[ -z "$JAVA_HOME" ]] || [[ ! -x "$JAVA_HOME/bin/java" ]]; then
+        log_error "Failed to locate OpenJDK 17 after installation"
+        exit 1
+    fi
+    log_info "Resolved JAVA_HOME: $JAVA_HOME"
 fi
 
 export JAVA_HOME
