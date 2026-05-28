@@ -100,7 +100,17 @@ log_info "  Migration dir: $MIGRATION_DIR"
 
 ################################################################################
 # Java JAR dependencies
+# maxmind-db: Oracle 19c JVM is Java 8 → use 2.1.0; 21c+ JVM supports Java 11+ → use 4.0.2
 ################################################################################
+ORACLE_VERSION="${ORACLE_VERSION:-}"
+if [[ "$ORACLE_VERSION" == "19c" ]]; then
+    MAXMIND_DB_VERSION="2.1.0"
+    log_info "Oracle 19c detected — using maxmind-db $MAXMIND_DB_VERSION (Java 8 compatible)"
+else
+    MAXMIND_DB_VERSION="4.0.2"
+    log_info "Oracle $ORACLE_VERSION detected — using maxmind-db $MAXMIND_DB_VERSION"
+fi
+
 JAR_FILES=(
     "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.83/bcprov-jdk15to18-1.83.jar"
     "https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk15to18/1.83/bcutil-jdk15to18-1.83.jar"
@@ -110,7 +120,7 @@ JAR_FILES=(
     "https://repo1.maven.org/maven2/org/bouncycastle/bctls-jdk15to18/1.83/bctls-jdk15to18-1.83.jar"
     "https://repo1.maven.org/maven2/org/cryptacular/cryptacular/1.2.7/cryptacular-1.2.7.jar"
     "https://repo1.maven.org/maven2/org/passay/passay/2.0.0/passay-2.0.0.jar"
-    "https://repo1.maven.org/maven2/com/maxmind/db/maxmind-db/4.0.2/maxmind-db-4.0.2.jar"
+    "https://repo1.maven.org/maven2/com/maxmind/db/maxmind-db/${MAXMIND_DB_VERSION}/maxmind-db-${MAXMIND_DB_VERSION}.jar"
     "https://repo1.maven.org/maven2/com/sonofab1rd/univocity-parsers/2.10.2/univocity-parsers-2.10.2.jar"
     "https://repo1.maven.org/maven2/com/blueconic/browscap-java/1.5.1/browscap-java-1.5.1.jar"
     "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar"

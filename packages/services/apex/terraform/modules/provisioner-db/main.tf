@@ -191,6 +191,7 @@ resource "null_resource" "install_custom_schema" {
         LIB_PASSWORD=${var.lib_password}
         LIB_LOG_PASSWORD=${var.lib_log_password}
         DEV_PASSWORD=${var.dev_password}
+        ORACLE_VERSION=${var.oracle_version}
         CREDS
       EOT
     ]
@@ -283,7 +284,8 @@ resource "null_resource" "install_portfolio_api" {
 resource "null_resource" "setup_ai_integration" {
   depends_on = [null_resource.install_apex, null_resource.install_custom_schema]
 
-  count = var.enable_ai_integration ? 1 : 0
+  # AI integration requires 26ai (Java 11+ JVM, vector support, etc.)
+  count = var.enable_ai_integration && var.oracle_version != "19c" ? 1 : 0
 
   connection {
     type        = "ssh"
@@ -382,8 +384,9 @@ resource "null_resource" "install_sqlcl" {
 resource "null_resource" "install_apex_ai_skills" {
   depends_on = [null_resource.install_apex, null_resource.install_sqlcl]
 
-  # Only run if APEX version is 26.x (which includes APEXlang)
-  count = startswith(var.apex_version, "26.") ? 1 : 0
+  # Only run if APEX version is 26.x (which includes APEXlang) AND Oracle is not 19c
+  # (AI skills require Java 17+ JVM features not available in 19c)
+  count = startswith(var.apex_version, "26.") && var.oracle_version != "19c" ? 1 : 0
 
   connection {
     type        = "ssh"
