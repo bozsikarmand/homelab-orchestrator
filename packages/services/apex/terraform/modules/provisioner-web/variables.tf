@@ -48,7 +48,7 @@ variable "ords_public_user_password" {
 variable "tomcat_version" {
   description = "Tomcat version (9.0.x required for ORDS)"
   type        = string
-  default     = "9.0.113"
+  default     = "9.0.118"
 }
 
 variable "tomcat_home" {
@@ -67,7 +67,7 @@ variable "tomcat_port" {
 variable "ords_version" {
   description = "ORDS version to install"
   type        = string
-  default     = "25.1"
+  default     = "26.1.1"
 }
 
 variable "ords_config_dir" {

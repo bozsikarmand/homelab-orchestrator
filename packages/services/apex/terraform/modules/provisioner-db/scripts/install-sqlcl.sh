@@ -35,18 +35,39 @@ if [[ -d "$SQLCL_INSTALL_DIR" ]] && [[ -x "$SQLCL_INSTALL_DIR/bin/sql" ]]; then
     exit 0
 fi
 
+# Helper: extract major Java version from `java -version` output
+java_major_version() {
+    "$1" -version 2>&1 | awk -F '"' '/version/ {
+        split($2, a, ".");
+        if (a[1] == "1") print a[2]; else print a[1];
+    }'
+}
+
 # Find Java — Oracle Home usually bundles one, otherwise install OpenJDK
+# SQLcl + JGit require Java 17+ (class file version 61)
+JAVA_HOME=""
 if [[ -n "${ORACLE_HOME:-}" && -d "$ORACLE_HOME/jdk" ]]; then
-    export JAVA_HOME="$ORACLE_HOME/jdk"
-    log_info "Using Java from Oracle Home: $JAVA_HOME"
-elif [[ -n "${ORACLE_HOME:-}" ]] && ls -d "$ORACLE_HOME"/jdk-* &>/dev/null; then
-    export JAVA_HOME=$(ls -d "$ORACLE_HOME"/jdk-* 2>/dev/null | head -1)
-    log_info "Using Java from Oracle Home: $JAVA_HOME"
-else
-    log_warn "No Java found in Oracle Home, installing OpenJDK 17..."
-    dnf install -y java-17-openjdk
-    export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+    ORACLE_JAVA="$ORACLE_HOME/jdk/bin/java"
+    if [[ -x "$ORACLE_JAVA" ]] && [[ "$(java_major_version "$ORACLE_JAVA")" -ge 17 ]]; then
+        JAVA_HOME="$ORACLE_HOME/jdk"
+        log_info "Using Java 17+ from Oracle Home: $JAVA_HOME"
+    fi
 fi
+
+if [[ -z "$JAVA_HOME" ]] && [[ -n "${ORACLE_HOME:-}" ]]; then
+    ORACLE_JAVA=$(ls "$ORACLE_HOME"/jdk-*/bin/java 2>/dev/null | head -1)
+    if [[ -n "$ORACLE_JAVA" && -x "$ORACLE_JAVA" ]] && [[ "$(java_major_version "$ORACLE_JAVA")" -ge 17 ]]; then
+        JAVA_HOME=$(dirname "$(dirname "$ORACLE_JAVA")")
+        log_info "Using Java 17+ from Oracle Home: $JAVA_HOME"
+    fi
+fi
+
+if [[ -z "$JAVA_HOME" ]]; then
+    log_warn "No Java 17+ found in Oracle Home, installing OpenJDK 17..."
+    dnf install -y java-17-openjdk
+    JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+fi
+export JAVA_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 
 # Verify Java

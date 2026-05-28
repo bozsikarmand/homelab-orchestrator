@@ -109,13 +109,13 @@ JAR_FILES=(
     "https://repo1.maven.org/maven2/org/bouncycastle/bcpg-jdk15to18/1.83/bcpg-jdk15to18-1.83.jar"
     "https://repo1.maven.org/maven2/org/bouncycastle/bctls-jdk15to18/1.83/bctls-jdk15to18-1.83.jar"
     "https://repo1.maven.org/maven2/org/cryptacular/cryptacular/1.2.7/cryptacular-1.2.7.jar"
-    "https://repo1.maven.org/maven2/org/passay/passay/1.6.6/passay-1.6.6.jar"
-    "https://repo1.maven.org/maven2/com/maxmind/db/maxmind-db/2.1.0/maxmind-db-2.1.0.jar"
+    "https://repo1.maven.org/maven2/org/passay/passay/2.0.0/passay-2.0.0.jar"
+    "https://repo1.maven.org/maven2/com/maxmind/db/maxmind-db/4.0.2/maxmind-db-4.0.2.jar"
     "https://repo1.maven.org/maven2/com/sonofab1rd/univocity-parsers/2.10.2/univocity-parsers-2.10.2.jar"
     "https://repo1.maven.org/maven2/com/blueconic/browscap-java/1.5.1/browscap-java-1.5.1.jar"
-    "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar"
-    "https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/1.7.36/slf4j-nop-1.7.36.jar"
-    "https://repo1.maven.org/maven2/com/password4j/password4j/1.8.2/password4j-1.8.2.jar"
+    "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar"
+    "https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/2.0.17/slf4j-nop-2.0.17.jar"
+    "https://repo1.maven.org/maven2/com/password4j/password4j/1.8.4/password4j-1.8.4.jar"
 )
 
 ################################################################################

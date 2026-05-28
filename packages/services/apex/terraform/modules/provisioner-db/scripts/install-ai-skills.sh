@@ -33,15 +33,38 @@ if [[ -f /etc/profile.d/oracle.sh ]]; then
     source /etc/profile.d/oracle.sh
 fi
 
-# Ensure Java is available for SQLcl
-if [[ -n "${ORACLE_HOME:-}" && -d "$ORACLE_HOME/jdk" ]]; then
-    export JAVA_HOME="$ORACLE_HOME/jdk"
-elif [[ -n "${ORACLE_HOME:-}" ]] && ls -d "$ORACLE_HOME"/jdk-* &>/dev/null; then
-    export JAVA_HOME=$(ls -d "$ORACLE_HOME"/jdk-* 2>/dev/null | head -1)
+# Helper: extract major Java version from `java -version` output
+java_major_version() {
+    "$1" -version 2>&1 | awk -F '"' '/version/ {
+        split($2, a, ".");
+        if (a[1] == "1") print a[2]; else print a[1];
+    }'
+}
+
+# Ensure Java 17+ is available for SQLcl (JGit requires Java 17 / class file version 61)
+JAVA_HOME=""
+if [[ -d "/usr/lib/jvm/java-17-openjdk" ]]; then
+    JAVA_HOME="/usr/lib/jvm/java-17-openjdk"
+elif [[ -n "${ORACLE_HOME:-}" && -d "$ORACLE_HOME/jdk" ]]; then
+    ORACLE_JAVA="$ORACLE_HOME/jdk/bin/java"
+    if [[ -x "$ORACLE_JAVA" ]] && [[ "$(java_major_version "$ORACLE_JAVA")" -ge 17 ]]; then
+        JAVA_HOME="$ORACLE_HOME/jdk"
+    fi
+elif [[ -n "${ORACLE_HOME:-}" ]]; then
+    ORACLE_JAVA=$(ls "$ORACLE_HOME"/jdk-*/bin/java 2>/dev/null | head -1)
+    if [[ -n "$ORACLE_JAVA" && -x "$ORACLE_JAVA" ]] && [[ "$(java_major_version "$ORACLE_JAVA")" -ge 17 ]]; then
+        JAVA_HOME=$(dirname "$(dirname "$ORACLE_JAVA")")
+    fi
 fi
-if [[ -n "${JAVA_HOME:-}" ]]; then
-    export PATH="$JAVA_HOME/bin:$PATH"
+
+if [[ -z "$JAVA_HOME" ]]; then
+    log_warn "No Java 17+ found, installing OpenJDK 17..."
+    dnf install -y java-17-openjdk
+    JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 fi
+
+export JAVA_HOME
+export PATH="$JAVA_HOME/bin:$PATH"
 
 log_info "Installing APEX AI Skills via SQLcl (skills sync)..."
 
