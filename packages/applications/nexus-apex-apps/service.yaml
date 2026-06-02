@@ -1,0 +1,82 @@
+slug: nexus-apex-apps
+name: Nexus APEX Apps
+displayName: "Nexus APEX Applications"
+description: "Deploy Nexus APEX applications (Auth, Ambulance, Invoicing) onto an existing Oracle APEX environment"
+version: "1.0.0"
+icon: "code"
+category: development
+
+docs:
+  url: "https://github.com/your-repo/nexus-apex-apps"
+  setup: |
+    Requires an existing Oracle APEX service deployment.
+    
+    The service deploys three APEXlang applications:
+    1. Auth (App 102) — User authentication and profile management
+    2. Ambulance (App 103) — Volunteer scheduling and hours tracking
+    3. Invoicing (App 104) — Invoice generation and management
+
+resources:
+  minCores: 0
+  minMemoryMB: 0
+  minDiskGB: 0
+
+dependencies:
+  - apex
+
+dependents: []
+
+ports: []
+
+variables:
+  - name: apex_db_ip
+    type: string
+    required: true
+    label: "APEX Database VM IP"
+    description: "IP address of the APEX database VM (e.g., 192.168.100.150)"
+
+  - name: db_password
+    type: password
+    required: true
+    label: "CENTRAL Schema Password"
+    description: "Password for the CENTRAL schema used by SQLcl"
+
+  - name: deploy_mode
+    type: select
+    required: false
+    label: "Deploy Mode"
+    description: "What to deploy"
+    default: "apps-only"
+    options:
+      - value: "fresh"
+        label: "Fresh (schema + seeds + apps) — DESTROYS DATA"
+      - value: "schema-only"
+        label: "Schema + Seeds only"
+      - value: "apps-only"
+        label: "APEX Apps only (safe for re-install)"
+
+  - name: project_root
+    type: string
+    required: false
+    label: "Project Root Path"
+    description: "Absolute path on the orchestrator host to the Nexus app directories"
+    default: "/projects"
+
+terraform:
+  module: "./terraform"
+  variableMapping:
+    apex_db_ip: apex_db_ip
+    db_password: db_password
+    deploy_mode: deploy_mode
+    project_root: project_root
+  outputs:
+    - name: vm_ip
+      label: "Target VM IP"
+
+skipCloudflareDns: true
+
+healthCheck:
+  type: tcp
+  port: 1521
+  interval: 60
+  timeout: 10

@@ -88,6 +88,8 @@ services:
       - backups:/data/backups
       - ${HOMELAB_CORE_PATH:-../homelab-core}:/homelab-core:ro,z
       - ${SSH_KEY_PATH:-~/.ssh/terraform-deploy}:/run/secrets/ssh_key:ro,z
+      - ./packages/services:/app/packages/services:ro,z
+      - ${PROJECTS_ROOT:-/home/abozsik/Projects}:/projects:ro,z
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
       interval: 15s

@@ -52,6 +52,11 @@ const SERVICES_DIR = path.join(
   '../../../../../packages/services',
 );
 
+const APPLICATIONS_DIR = path.join(
+  path.dirname(new URL(import.meta.url).pathname),
+  '../../../../../packages/applications',
+);
+
 /**
  * Terraform/OpenTofu runner with streaming output.
  * Each instance manages a single workspace.
@@ -106,8 +111,14 @@ export class TerraformRunner extends EventEmitter {
     const workspacePath = path.join(WORKSPACE_BASE, orgId, serviceId);
     await fs.mkdir(workspacePath, { recursive: true, mode: 0o700 });
 
-    // Copy terraform files from service definition
-    const tfSourceDir = path.join(SERVICES_DIR, catalogSlug, 'terraform');
+    // Copy terraform files from service definition (services or applications)
+    let tfSourceDir = path.join(SERVICES_DIR, catalogSlug, 'terraform');
+    try {
+      await fs.access(tfSourceDir);
+    } catch {
+      // Not in services — try applications
+      tfSourceDir = path.join(APPLICATIONS_DIR, catalogSlug, 'terraform');
+    }
 
     try {
       await this.copyDirRecursive(tfSourceDir, workspacePath);
