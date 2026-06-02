@@ -488,12 +488,6 @@ export default function Applications() {
     config: {},
   });
 
-  const { data: orgSettings } = useQuery({
-    queryKey: ['org-settings', orgId],
-    queryFn: () => api.get<Record<string, any>>(`/orgs/${orgId}/settings`),
-    enabled: !!orgId,
-  });
-
   const { data: catalogData, isLoading } = useQuery({
     queryKey: ['catalog'],
     queryFn: () => api.get<{ catalog: any }>('/catalog/applications'),
