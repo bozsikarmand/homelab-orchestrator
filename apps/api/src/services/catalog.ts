@@ -5,6 +5,7 @@ import { parse as parseYaml } from 'yaml';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../packages/services');
+const APPLICATIONS_DIR = process.env.APPLICATIONS_DIR || join(__dirname, '../../../../packages/applications');
 
 export interface ServiceVariable {
   name: string;
@@ -129,6 +130,8 @@ export interface Catalog {
 
 let catalogCache: Catalog | null = null;
 let serviceCache: Map<string, ServiceDefinition> = new Map();
+let applicationsCatalogCache: Catalog | null = null;
+let applicationCache: Map<string, ServiceDefinition> = new Map();
 
 export async function loadCatalog(): Promise<Catalog> {
   if (catalogCache) {
@@ -150,18 +153,53 @@ export async function loadCatalog(): Promise<Catalog> {
   }
 }
 
+export async function loadApplicationsCatalog(): Promise<Catalog> {
+  if (applicationsCatalogCache) {
+    return applicationsCatalogCache;
+  }
+
+  try {
+    const catalogPath = join(APPLICATIONS_DIR, 'catalog.yaml');
+    const content = await readFile(catalogPath, 'utf-8');
+    applicationsCatalogCache = parseYaml(content) as Catalog;
+    return applicationsCatalogCache;
+  } catch (err) {
+    // Return empty catalog if file doesn't exist
+    return {
+      version: '1.0',
+      categories: [],
+      services: [],
+    };
+  }
+}
+
 export async function getServiceDefinition(
   slug: string
 ): Promise<ServiceDefinition | null> {
   if (serviceCache.has(slug)) {
     return serviceCache.get(slug)!;
   }
+  if (applicationCache.has(slug)) {
+    return applicationCache.get(slug)!;
+  }
 
+  // Try services directory first
   try {
     const servicePath = join(SERVICES_DIR, slug, 'service.yaml');
     const content = await readFile(servicePath, 'utf-8');
     const service = parseYaml(content) as ServiceDefinition;
     serviceCache.set(slug, service);
+    return service;
+  } catch {
+    // Not found in services — try applications
+  }
+
+  // Fallback to applications directory
+  try {
+    const servicePath = join(APPLICATIONS_DIR, slug, 'service.yaml');
+    const content = await readFile(servicePath, 'utf-8');
+    const service = parseYaml(content) as ServiceDefinition;
+    applicationCache.set(slug, service);
     return service;
   } catch (err) {
     return null;
@@ -189,8 +227,31 @@ export async function getFullCatalog(): Promise<{
   };
 }
 
+export async function getFullApplicationsCatalog(): Promise<{
+  categories: CatalogCategory[];
+  services: (ServiceDefinition & { featured: boolean })[];
+}> {
+  const catalog = await loadApplicationsCatalog();
+
+  const services = await Promise.all(
+    catalog.services.map(async (s) => {
+      const def = await getServiceDefinition(s.slug);
+      return def ? { ...def, featured: s.featured } : null;
+    })
+  );
+
+  return {
+    categories: catalog.categories,
+    services: services.filter(Boolean) as (ServiceDefinition & {
+      featured: boolean;
+    })[],
+  };
+}
+
 // Clear cache (useful for development)
 export function clearCatalogCache() {
   catalogCache = null;
   serviceCache.clear();
+  applicationsCatalogCache = null;
+  applicationCache.clear();
 }

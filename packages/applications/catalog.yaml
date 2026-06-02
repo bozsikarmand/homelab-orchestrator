@@ -1,0 +1,12 @@
+version: "1.0"
+
+categories:
+  - slug: applications
+    name: "Applications"
+    description: "Self-developed applications"
+    order: 1
+
+services:
+  - slug: nexus-apex-apps
+    path: ./nexus-apex-apps
+    featured: true

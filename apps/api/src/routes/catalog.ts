@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getFullCatalog, getServiceDefinition, clearCatalogCache } from '../services/catalog.js';
+import { getFullCatalog, getFullApplicationsCatalog, getServiceDefinition, clearCatalogCache } from '../services/catalog.js';
 import { authenticate } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 
@@ -32,12 +32,23 @@ catalogRouter.get('/:slug', async (req, res, next) => {
   }
 });
 
+// Applications catalog (self-developed apps)
+catalogRouter.get('/applications', async (_req, res, next) => {
+  try {
+    const catalog = await getFullApplicationsCatalog();
+    res.json({ catalog });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Refresh catalog cache (picks up service.yaml edits without API restart)
 catalogRouter.post('/refresh', async (_req, res, next) => {
   try {
     clearCatalogCache();
     const catalog = await getFullCatalog();
-    res.json({ message: 'Catalog cache refreshed', services: catalog.services.length });
+    const apps = await getFullApplicationsCatalog();
+    res.json({ message: 'Catalog cache refreshed', services: catalog.services.length, applications: apps.services.length });
   } catch (err) {
     next(err);
   }

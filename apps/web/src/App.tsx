@@ -11,6 +11,7 @@ import Servers from './pages/Servers';
 import ServerDetail from './pages/ServerDetail';
 import AddServer from './pages/AddServer';
 import Marketplace from './pages/Marketplace';
+import Applications from './pages/Applications';
 import Jobs from './pages/Jobs';
 import Services from './pages/Services';
 import ServiceDetail from './pages/ServiceDetail';
@@ -119,6 +120,7 @@ export default function App() {
           <Route path="/servers/add" element={<AddServer />} />
           <Route path="/servers/:id" element={<ServerDetail />} />
           <Route path="/marketplace" element={<Marketplace />} />
+          <Route path="/applications" element={<Applications />} />
           <Route path="/services" element={<Services />} />
           <Route path="/services/:id" element={<ServiceDetail />} />
           <Route path="/jobs" element={<Jobs />} />
