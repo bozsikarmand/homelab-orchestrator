@@ -17,6 +17,16 @@ catalogRouter.get('/', async (_req, res, next) => {
   }
 });
 
+// Applications catalog (self-developed apps)
+catalogRouter.get('/applications', async (_req, res, next) => {
+  try {
+    const catalog = await getFullApplicationsCatalog();
+    res.json({ catalog });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Get single service definition
 catalogRouter.get('/:slug', async (req, res, next) => {
   try {
@@ -31,9 +41,6 @@ catalogRouter.get('/:slug', async (req, res, next) => {
     next(err);
   }
 });
-
-// Applications catalog (self-developed apps)
-catalogRouter.get('/applications', async (_req, res, next) => {
   try {
     const catalog = await getFullApplicationsCatalog();
     res.json({ catalog });
