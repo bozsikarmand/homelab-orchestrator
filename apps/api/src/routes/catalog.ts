@@ -41,13 +41,6 @@ catalogRouter.get('/:slug', async (req, res, next) => {
     next(err);
   }
 });
-  try {
-    const catalog = await getFullApplicationsCatalog();
-    res.json({ catalog });
-  } catch (err) {
-    next(err);
-  }
-});
 
 // Refresh catalog cache (picks up service.yaml edits without API restart)
 catalogRouter.post('/refresh', async (_req, res, next) => {
