@@ -489,7 +489,7 @@ export default function Applications() {
   });
 
   const { data: catalogData, isLoading } = useQuery({
-    queryKey: ['catalog'],
+    queryKey: ['catalog', 'applications'],
     queryFn: () => api.get<{ catalog: any }>('/catalog/applications'),
   });
 
@@ -625,7 +625,7 @@ export default function Applications() {
                   }}
                   className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
                 >
-                  {'Install'}
+                  {t('common.deploy')}
                 </button>
               </div>
             </div>
