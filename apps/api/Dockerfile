@@ -74,9 +74,6 @@ COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 COPY packages/services/package.json packages/services/
 
-# Install all dependencies (prisma generate needs the CLI at install time)
-RUN pnpm install --frozen-lockfile
-
 # Copy built artifacts
 COPY --from=build /app/apps/api/dist/ apps/api/dist/
 COPY --from=build /app/apps/api/prisma/ apps/api/prisma/
@@ -86,10 +83,12 @@ COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
 # Copy service catalog + terraform modules (needed at runtime)
 COPY packages/services/ packages/services/
 
-# Generate Prisma client for production platform, then prune dev deps
-# Clean up test fixtures with SSH keys (trivy flags these)
-RUN pnpm --filter @homelab/api exec prisma generate && \
-    pnpm prune --prod && \
+# Install deps, generate Prisma client, then reinstall prod-only in one layer
+RUN pnpm install --frozen-lockfile && \
+    pnpm --filter @homelab/api exec prisma generate && \
+    rm -rf node_modules apps/*/node_modules packages/*/node_modules && \
+    pnpm install --prod --frozen-lockfile && \
+    rm -rf /root/.cache/pnpm /root/.local/share/pnpm/store && \
     rm -rf /app/node_modules/.pnpm/ssh2@*/node_modules/ssh2/test 2>/dev/null; \
     rm -rf /etc/ssh/ssh_host_* 2>/dev/null; true
 
