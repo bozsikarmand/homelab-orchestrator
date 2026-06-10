@@ -45,8 +45,8 @@ export function showWhenSatisfied(
   if (Array.isArray(normExpected)) {
     const normArray = normExpected.map((v) =>
       v === true ? 'true' : v === false ? 'false' : v,
-    );
-    return normArray.includes(normCurrent as string | boolean | number);
+    ) as (string | number)[];
+    return normArray.includes(normCurrent as string | number);
   }
 
   return normCurrent === normExpected;
