@@ -2,6 +2,10 @@ import { readFile } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { parse as parseYaml } from 'yaml';
+import {
+  validateServiceDefinition,
+  validateCatalog,
+} from './catalog-schema.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../packages/services');
@@ -25,7 +29,7 @@ export interface ServiceVariable {
   generateLength?: number;
   // showWhen.value can be a single value or an array — when array, the field
   // matches if its current value is included in the list.
-  showWhen?: { field: string; value: string | boolean | (string | boolean)[] };
+  showWhen?: { field: string; value: string | boolean | number | (string | boolean | number)[] };
 }
 
 export interface ServicePort {
@@ -78,11 +82,11 @@ export interface ServiceDefinition {
     variableMapping: Record<string, string>;
     outputs: { name: string; label: string }[];
   };
-  postDeploy?: Array<{
-    type: 'ssh';
-    command: string;
-    saveAs: string;
-  }>;
+  postDeploy?: Array<
+    | { type: 'ssh'; command: string; saveAs: string }
+    | { type: 'wait'; seconds: number; description?: string }
+    | { type: 'http'; method: string; url: string; expectStatus?: number }
+  >;
   // OpenBao Agent template registration. The deploy engine reads this list
   // when installOpenBaoAgent runs and registers each entry as a `template`
   // stanza in the agent's agent.hcl. The agent then renders each entry on
@@ -141,10 +145,14 @@ export async function loadCatalog(): Promise<Catalog> {
   try {
     const catalogPath = join(SERVICES_DIR, 'catalog.yaml');
     const content = await readFile(catalogPath, 'utf-8');
-    catalogCache = parseYaml(content) as Catalog;
+    const raw = parseYaml(content);
+    catalogCache = validateCatalog(raw);
     return catalogCache;
   } catch (err) {
-    // Return empty catalog if file doesn't exist
+    // Log validation errors but don't crash — return empty catalog
+    if (err instanceof Error && err.name === 'ZodError') {
+      console.error('Invalid services catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+    }
     return {
       version: '1.0',
       categories: [],
@@ -161,10 +169,14 @@ export async function loadApplicationsCatalog(): Promise<Catalog> {
   try {
     const catalogPath = join(APPLICATIONS_DIR, 'catalog.yaml');
     const content = await readFile(catalogPath, 'utf-8');
-    applicationsCatalogCache = parseYaml(content) as Catalog;
+    const raw = parseYaml(content);
+    applicationsCatalogCache = validateCatalog(raw);
     return applicationsCatalogCache;
   } catch (err) {
-    // Return empty catalog if file doesn't exist
+    // Log validation errors but don't crash — return empty catalog
+    if (err instanceof Error && err.name === 'ZodError') {
+      console.error('Invalid applications catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+    }
     return {
       version: '1.0',
       categories: [],
@@ -187,10 +199,14 @@ export async function getServiceDefinition(
   try {
     const servicePath = join(SERVICES_DIR, slug, 'service.yaml');
     const content = await readFile(servicePath, 'utf-8');
-    const service = parseYaml(content) as ServiceDefinition;
+    const raw = parseYaml(content);
+    const service = validateServiceDefinition(raw);
     serviceCache.set(slug, service);
     return service;
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === 'ZodError') {
+      console.error(`Invalid service definition for "${slug}" (services):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+    }
     // Not found in services — try applications
   }
 
@@ -198,10 +214,14 @@ export async function getServiceDefinition(
   try {
     const servicePath = join(APPLICATIONS_DIR, slug, 'service.yaml');
     const content = await readFile(servicePath, 'utf-8');
-    const service = parseYaml(content) as ServiceDefinition;
+    const raw = parseYaml(content);
+    const service = validateServiceDefinition(raw);
     applicationCache.set(slug, service);
     return service;
   } catch (err) {
+    if (err instanceof Error && err.name === 'ZodError') {
+      console.error(`Invalid service definition for "${slug}" (applications):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+    }
     return null;
   }
 }
