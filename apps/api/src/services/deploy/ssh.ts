@@ -76,7 +76,11 @@ export async function resolveProviderKeyPath(workspaceFallbackDir?: string): Pro
  * Uses the ephemeral SSH key before it's destroyed.
  */
 export async function runPostDeploy(
-  steps: Array<{ type: string; command: string; saveAs: string }>,
+  steps: Array<
+    | { type: 'ssh'; command: string; saveAs: string }
+    | { type: 'wait'; seconds: number; description?: string }
+    | { type: 'http'; method: string; url: string; expectStatus?: number }
+  >,
   ipAddress: string,
   ephemeralKey: EphemeralKeyPair,
   provider: Provider,
@@ -94,21 +98,22 @@ export async function runPostDeploy(
 
   for (const step of steps) {
     if (step.type !== 'ssh') continue;
+    const sshStep = step as { type: 'ssh'; command: string; saveAs: string };
 
     try {
       const { stdout } = await execFileAsync('ssh', [
         ...sshArgs,
         `deploy@${ip}`,
-        step.command,
+        sshStep.command,
       ], { timeout: 30000 });
 
       const trimmed = stdout.trim();
       if (trimmed) {
-        collected[step.saveAs] = trimmed;
-        await logger.info(`Collected: ${step.saveAs}`);
+        collected[sshStep.saveAs] = trimmed;
+        await logger.info(`Collected: ${sshStep.saveAs}`);
       }
     } catch (err: any) {
-      await logger.warn(`PostDeploy step '${step.saveAs}' failed: ${err.message}`);
+      await logger.warn(`PostDeploy step '${sshStep.saveAs}' failed: ${err.message}`);
     }
   }
 

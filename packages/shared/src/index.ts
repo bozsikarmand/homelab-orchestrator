@@ -1,5 +1,8 @@
 // Shared types and utilities
 
+export { showWhenSatisfied, filterVisibleVariables } from './showWhen.js';
+export type { ShowWhenCondition, ShowWhenVariable, ShowWhenConfig } from './showWhen.js';
+
 export interface Server {
   id: string;
   name: string;

@@ -112,6 +112,53 @@ export class DeployEngine {
       // Load org-level settings (domain, default gateway, subnet)
       const orgSettings = await getConfigService().getOrgSettings(service.orgId);
 
+      // Auto-resolve apex dependency: if the service depends on 'apex', find the
+      // deployed apex service automatically and fill in apex_db_ip / db_password.
+      const hasApexDep = (definition.dependencies ?? []).includes('apex');
+      if (hasApexDep) {
+        let apexServiceId = serviceConfig.apex_service_id as string | undefined;
+        if (!apexServiceId) {
+          const apexService = await prisma.service.findFirst({
+            where: { orgId: service.orgId, catalogSlug: 'apex', status: 'RUNNING' },
+            orderBy: { createdAt: 'desc' },
+          });
+          if (apexService) {
+            apexServiceId = apexService.id;
+            serviceConfig.apex_service_id = apexServiceId;
+            // Auto-fill apex_db_ip from the apex service
+            const apexIp = apexService.ipAddress || (apexService.outputs as Record<string, unknown>)?.db_vm_ip as string | undefined;
+            if (apexIp && !serviceConfig.apex_db_ip) {
+              serviceConfig.apex_db_ip = apexIp;
+              await logger.info(`Auto-resolved apex_db_ip: ${apexIp}`);
+            }
+            await logger.info(`Auto-resolved apex service: ${apexService.name} (${apexServiceId})`);
+          } else {
+            await logger.warn('No running apex service found for dependency resolution');
+          }
+        }
+
+        // Fetch workspace_password from OpenBao if we have an apex service
+        if (apexServiceId && !serviceConfig.db_password) {
+          try {
+            const bao = await getOpenBaoClient();
+            if (bao) {
+              const secrets = await bao.readServiceSecrets('apex', apexServiceId);
+              if (secrets && secrets.workspace_password) {
+                serviceConfig.db_password = secrets.workspace_password;
+                await logger.info('Fetched CENTRAL schema password (workspace_password) from OpenBao');
+              } else if (secrets && secrets.db_password) {
+                serviceConfig.db_password = secrets.db_password;
+                await logger.info('Fetched CENTRAL schema password (db_password) from OpenBao');
+              } else {
+                await logger.warn('No workspace_password or db_password found in OpenBao for the selected APEX service');
+              }
+            }
+          } catch (err: any) {
+            await logger.warn(`Failed to fetch password from OpenBao: ${err.message}`);
+          }
+        }
+      }
+
       const tfvars = await buildTfVars(
         definition,
         serviceConfig,
