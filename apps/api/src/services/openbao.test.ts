@@ -1,4 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const mockFetch = vi.fn();
+vi.mock('undici', () => ({
+  fetch: (...args: any[]) => mockFetch(...args),
+  Agent: vi.fn(),
+}));
+
 import { OpenBaoClient, extractSecrets } from './openbao.js';
 
 describe('extractSecrets', () => {
@@ -52,14 +59,15 @@ describe('OpenBaoClient', () => {
   describe('healthCheck', () => {
     beforeEach(() => {
       vi.restoreAllMocks();
+      mockFetch.mockReset();
     });
 
     it('returns healthy on 200', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
         json: () => Promise.resolve({ version: '2.5.1' }),
-      }));
+      });
 
       const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
       const result = await client.healthCheck();
@@ -68,10 +76,10 @@ describe('OpenBaoClient', () => {
     });
 
     it('returns healthy on 429 (standby)', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      mockFetch.mockResolvedValue({
         ok: false,
         status: 429,
-      }));
+      });
 
       const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
       const result = await client.healthCheck();
@@ -79,10 +87,10 @@ describe('OpenBaoClient', () => {
     });
 
     it('returns unhealthy on 500', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      mockFetch.mockResolvedValue({
         ok: false,
         status: 500,
-      }));
+      });
 
       const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
       const result = await client.healthCheck();
@@ -91,7 +99,7 @@ describe('OpenBaoClient', () => {
     });
 
     it('returns unhealthy on network error', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+      mockFetch.mockRejectedValue(new Error('ECONNREFUSED'));
 
       const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
       const result = await client.healthCheck();

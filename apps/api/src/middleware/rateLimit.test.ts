@@ -144,7 +144,7 @@ describe('rateLimit middleware', () => {
     );
   });
 
-  it('should fall through if Redis is unavailable', async () => {
+  it('should return 503 if Redis is unavailable', async () => {
     mockRedis.incr.mockRejectedValue(new Error('Redis connection refused'));
 
     const limiter = rateLimit({
@@ -154,7 +154,7 @@ describe('rateLimit middleware', () => {
 
     await limiter(mockReq as Request, mockRes as Response, mockNext);
 
-    expect(mockNext).toHaveBeenCalled();
-    expect(mockRes.status).not.toHaveBeenCalled();
+    expect(mockRes.status).toHaveBeenCalledWith(503);
+    expect(mockRes.setHeader).toHaveBeenCalledWith('Retry-After', 60);
   });
 });
