@@ -1,17 +1,20 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Shield } from 'lucide-react';
+import { Modal } from '../components/ui/Modal';
+import { ArrowLeft, Play, Shield, PlusCircle, Server } from 'lucide-react';
 
 export default function ServerDetail() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const [showVmModal, setShowVmModal] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['server', id],
@@ -34,6 +37,28 @@ export default function ServerDetail() {
     onSuccess: () => {
       toast.success(t('servers.hardenStarted'));
       queryClient.invalidateQueries({ queryKey: ['server', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const { data: vmsData, isLoading: vmsLoading } = useQuery({
+    queryKey: ['server-vms', id],
+    queryFn: () => api.get<{ vms: any[] }>(`/servers/${id}/vms`),
+    enabled: !!id && showVmModal,
+  });
+
+  const adoptVmMutation = useMutation({
+    mutationFn: ({ vm, orgId }: { vm: any; orgId: string }) => api.post('/services/adopt', {
+      orgId,
+      serverId: id,
+      vmId: Number(vm.id),
+      name: vm.name,
+    }),
+    onSuccess: (_data, variables) => {
+      toast.success(t('servers.vmAdopted'));
+      queryClient.invalidateQueries({ queryKey: ['server-vms', id] });
+      queryClient.invalidateQueries({ queryKey: ['server', id] });
+      queryClient.invalidateQueries({ queryKey: ['services', variables.orgId] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -83,6 +108,15 @@ export default function ServerDetail() {
             >
               <Shield className="w-4 h-4" />
               {t('servers.harden')}
+            </button>
+          )}
+          {server.status === 'CONNECTED' && server.provider?.type === 'PROXMOX' && (
+            <button
+              onClick={() => setShowVmModal(true)}
+              className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            >
+              <PlusCircle className="w-4 h-4" />
+              {t('servers.importVms')}
             </button>
           )}
           <StatusBadge status={server.status} />
@@ -151,6 +185,49 @@ export default function ServerDetail() {
           </div>
         </div>
       )}
+
+      <Modal
+        open={showVmModal}
+        onClose={() => setShowVmModal(false)}
+        title={t('servers.importVmsTitle')}
+        maxWidth="lg"
+      >
+        {vmsLoading ? (
+          <div className="space-y-3">
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
+        ) : !vmsData?.vms?.length ? (
+          <p className="text-gray-500 dark:text-gray-400">{t('servers.noVmsToImport')}</p>
+        ) : (
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {vmsData.vms.map((vm: any) => (
+              <div
+                key={vm.id}
+                className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-gray-800 p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <Server className="w-5 h-5 text-gray-400" />
+                  <div>
+                    <div className="font-medium text-gray-900 dark:text-white">{vm.name}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                      VMID: {vm.id} · {vm.type} · {vm.cores} cores · {Math.round((vm.memoryMB || 0) / 1024)} GB
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => adoptVmMutation.mutate({ vm, orgId: server.orgId })}
+                  disabled={adoptVmMutation.isPending}
+                  className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  {t('servers.adoptVm')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

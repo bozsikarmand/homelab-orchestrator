@@ -6,6 +6,7 @@ import { authenticate } from '../middleware/auth.js';
 import { requireOrg, requireServerAccess } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
+import { createProvider } from '../providers/registry.js';
 
 export const serversRouter: Router = Router();
 
@@ -56,6 +57,57 @@ serversRouter.get('/:id', requireServerAccess('VIEWER'), async (req, res, next) 
     }
 
     res.json({ server });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List VMs available on this server (for adoption)
+serversRouter.get('/:id/vms', requireServerAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const server = await prisma.server.findUnique({
+      where: { id: (req.params as Record<string, string>).id },
+      include: { provider: true },
+    });
+
+    if (!server) {
+      throw new AppError(404, 'Server not found', 'NOT_FOUND');
+    }
+
+    if (server.provider.type !== 'PROXMOX') {
+      throw new AppError(400, 'VM listing is only supported for Proxmox servers', 'UNSUPPORTED_PROVIDER');
+    }
+
+    const infra = createProvider(server.provider.type, server.provider.credentials as Record<string, unknown>);
+    try {
+      const vms = await infra.listVMs(server.name);
+
+      // Exclude VMs that are already adopted as services
+      const adoptedVmIds = new Set(
+        (await prisma.service.findMany({
+          where: { serverId: server.id, vmId: { not: null } },
+          select: { vmId: true },
+        }))
+          .map((s) => s.vmId)
+          .filter((id): id is number => id !== null),
+      );
+
+      const available = vms
+        .filter((vm) => !adoptedVmIds.has(Number(vm.id)))
+        .map((vm) => ({
+          id: vm.id,
+          name: vm.name,
+          status: vm.status,
+          type: vm.type,
+          node: vm.node,
+          cores: vm.config?.cores,
+          memoryMB: vm.config?.memory,
+        }));
+
+      res.json({ vms: available });
+    } finally {
+      infra.disconnect();
+    }
   } catch (err) {
     next(err);
   }

@@ -76,7 +76,7 @@ export interface ServiceDefinition {
   // exposed through other tunnels, etc.).
   skipCloudflareDns?: boolean;
   variables: ServiceVariable[];
-  terraform: {
+  terraform?: {
     module: string;
     injectOrchestratorUrl?: boolean;
     variableMapping: Record<string, string>;

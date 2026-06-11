@@ -22,6 +22,10 @@ categories:
     order: 4
 
 services:
+  - slug: imported-vm
+    path: ./imported-vm
+    featured: false
+
   - slug: openbao
     path: ./openbao
     featured: true

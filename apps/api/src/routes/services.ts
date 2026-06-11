@@ -188,6 +188,110 @@ servicesRouter.post('/', async (req, res, next) => {
   }
 });
 
+// Adopt an existing VM as a service (terraform-less import)
+const adoptVmSchema = z.object({
+  orgId: z.string(),
+  serverId: z.string(),
+  vmId: z.number().int().min(1),
+  name: z.string().min(1).max(100).optional(),
+  ipAddress: z.string().optional(),
+});
+
+servicesRouter.post('/adopt', async (req, res, next) => {
+  try {
+    const data = adoptVmSchema.parse(req.body);
+
+    // Verify org access
+    const member = await prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
+    });
+
+    if (!member || !['OWNER', 'ADMIN', 'MEMBER'].includes(member.role)) {
+      throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
+    }
+
+    const server = await prisma.server.findUnique({
+      where: { id: data.serverId },
+      include: { provider: true },
+    });
+
+    if (!server || server.orgId !== data.orgId) {
+      throw new AppError(404, 'Server not found', 'NOT_FOUND');
+    }
+
+    if (server.status !== 'READY' && server.status !== 'CONNECTED') {
+      throw new AppError(400, 'Server not ready', 'SERVER_NOT_READY');
+    }
+
+    // Validate VM exists and fetch its name
+    const infra = createProvider(server.provider.type, server.provider.credentials as Record<string, unknown>);
+    let vmName: string;
+    try {
+      const vm = await infra.getVM(String(data.vmId));
+      vmName = vm.name;
+    } finally {
+      infra.disconnect();
+    }
+
+    // Prevent duplicate adoption
+    const existing = await prisma.service.findFirst({
+      where: { serverId: data.serverId, vmId: data.vmId },
+    });
+    if (existing) {
+      throw new AppError(409, 'VM already adopted as a service', 'ALREADY_ADOPTED');
+    }
+
+    const service = await prisma.service.create({
+      data: {
+        orgId: data.orgId,
+        serverId: data.serverId,
+        catalogSlug: 'imported-vm',
+        name: data.name || vmName,
+        config: {
+          vm_id: data.vmId,
+          ...(data.ipAddress ? { ip_address: data.ipAddress } : {}),
+        } as any,
+        status: 'PENDING',
+      },
+    });
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'DEPLOY_SERVICE',
+        orgId: data.orgId,
+        serviceId: service.id,
+        serverId: data.serverId,
+        triggeredById: req.user!.userId,
+        payload: { config: service.config } as any,
+      },
+    });
+
+    await jobQueue.add('deploy-service', {
+      jobId: job.id,
+      serviceId: service.id,
+      serverId: data.serverId,
+      catalogSlug: 'imported-vm',
+      config: service.config,
+    }, { attempts: 1 });
+
+    await prisma.service.update({
+      where: { id: service.id },
+      data: { status: 'DEPLOYING' },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_ADOPTED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { vmId: data.vmId, name: service.name },
+    });
+
+    res.status(201).json({ service, job });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Get service credentials (encrypted, admin only)
 servicesRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {

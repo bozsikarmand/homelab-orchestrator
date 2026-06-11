@@ -19,6 +19,7 @@ import { JobLogger } from '../jobs/log.js';
 import { generateEphemeralKeyPair, generateEphemeralKeyPairs, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
 import { encrypt, getConfigService } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
+import { createProvider } from '../providers/registry.js';
 import { getOpenBaoClient } from './openbao.js';
 
 // Extracted modules
@@ -57,6 +58,13 @@ export class DeployEngine {
     runner.on('log', (entry) => {
       logger.log(entry.level, entry.message).catch(() => {});
     });
+
+    // Terraform-less path: import/adopt an existing VM without recreating it.
+    if (!definition.terraform) {
+      await logger.info(`Deploying ${definition.name} without Terraform (existing VM import)...`);
+      await this.deployWithoutTerraform(service, definition, provider, logger);
+      return;
+    }
 
     // 1. Prepare workspace
     await logger.info(`Preparing workspace for ${definition.name}...`);
@@ -552,6 +560,66 @@ export class DeployEngine {
   }
 
   /**
+   * Deploy a service without Terraform — used for importing existing VMs.
+   * Only queries the provider API and updates the service record.
+   */
+  private async deployWithoutTerraform(
+    service: Service,
+    definition: ServiceDefinition,
+    provider: Provider,
+    logger: JobLogger,
+  ): Promise<void> {
+    const config = (service.config as Record<string, unknown>) || {};
+    const vmId = Number(config.vm_id);
+    if (!vmId || isNaN(vmId)) {
+      throw new Error('Missing or invalid vm_id in service config for imported VM');
+    }
+
+    await logger.info(`Importing existing VM ${vmId} from ${provider.type}...`);
+    await logger.progress(30);
+
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+    try {
+      const vm = await infra.getVM(String(vmId));
+      await logger.progress(60);
+
+      let ipAddress = (config.ip_address as string) || null;
+      if (!ipAddress) {
+        ipAddress = await infra.getVMIP(String(vmId));
+      }
+      await logger.progress(80);
+
+      const outputs: Record<string, unknown> = {
+        vm_id: vmId,
+        _vmConfig: {
+          cores: vm.config.cores,
+          memory: vm.config.memory,
+          sockets: vm.config.sockets,
+          disks: vm.config.disks,
+          status: vm.status,
+          node: vm.node,
+          type: vm.type,
+        },
+      };
+
+      await prisma.service.update({
+        where: { id: service.id },
+        data: {
+          vmId,
+          ipAddress,
+          status: vm.status === 'running' ? 'RUNNING' : 'STOPPED',
+          outputs,
+        },
+      });
+
+      await logger.info(`Imported VM ${vmId} (${vm.name}) with IP ${ipAddress ?? 'unknown'}`);
+      await logger.progress(100);
+    } finally {
+      infra.disconnect();
+    }
+  }
+
+  /**
    * Destroy a service and clean up all resources.
    * Tries terraform destroy first, falls back to Proxmox API if that fails.
    */
@@ -610,8 +678,10 @@ export class DeployEngine {
       }
     }
 
-    // Fallback: destroy VM(s) directly via Proxmox API
-    if (!tfDestroyed && provider.type === 'PROXMOX') {
+    // Fallback: destroy VM(s) directly via Proxmox API.
+    // Skip for terraform-less services (imported VMs) — only the record should be deleted.
+    const fallbackDef = await getServiceDefinition(service.catalogSlug);
+    if (!tfDestroyed && provider.type === 'PROXMOX' && fallbackDef?.terraform) {
       const vmIds = new Set<number>();
       if (service.vmId) vmIds.add(service.vmId);
 
