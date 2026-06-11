@@ -19,7 +19,7 @@ COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 COPY packages/services/package.json packages/services/
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm install
 
 # =============================================================================
 # Stage 3: Build — compile TypeScript
@@ -84,7 +84,7 @@ COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
 COPY packages/services/ packages/services/
 
 # Install deps, generate Prisma client, then reinstall prod-only in one layer
-RUN pnpm install --frozen-lockfile && \
+RUN pnpm install && \
     pnpm --filter @homelab/api exec prisma generate && \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules && \
     pnpm install --prod --frozen-lockfile && \
