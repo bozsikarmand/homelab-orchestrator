@@ -18,6 +18,10 @@ function getInviteExpiry(): Date {
   return new Date(Date.now() + INVITE_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 }
 
+function asString(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 // ---------------------------------------------------------------------------
 // POST /invites — Create an invite (org admin/owner only)
 // ---------------------------------------------------------------------------
@@ -27,22 +31,18 @@ inviteRouter.post(
   requireOrg('ADMIN'),
   async (req, res, next) => {
     try {
-      const orgId = req.params.orgId || req.user?.orgId;
+      const orgId = asString(req.params.orgId) || req.user?.orgId;
       const { email, role = 'MEMBER' } = req.body;
+
+      if (!orgId) {
+        throw new AppError(400, 'Organization ID is required', 'INVALID_INPUT');
+      }
 
       if (!email || typeof email !== 'string') {
         throw new AppError(400, 'Email is required', 'INVALID_INPUT');
       }
 
       const normalizedEmail = email.toLowerCase().trim();
-
-      // Check if user is already a member
-      const existingMember = await prisma.orgMember.findUnique({
-        where: { orgId_userId: { orgId, userId: '' } },
-      });
-      if (existingMember) {
-        throw new AppError(409, 'User is already a member of this organization', 'ALREADY_MEMBER');
-      }
 
       // Check for existing pending invite to same email
       const existingInvite = await prisma.invite.findFirst({
@@ -65,13 +65,18 @@ inviteRouter.post(
         },
         include: {
           org: { select: { name: true, slug: true } },
-          invitedBy: { select: { name: true, email: true } },
         },
+      });
+
+      // Fetch inviter separately
+      const inviter = await prisma.user.findUnique({
+        where: { id: req.user!.userId },
+        select: { name: true, email: true },
       });
 
       // TODO: send email with invite link
       // const inviteUrl = `${process.env.APP_URL}/invite/${token}`;
-      // await sendInviteEmail(invite.email, inviteUrl, invite.org.name, invite.invitedBy.name);
+      // await sendInviteEmail(invite.email, inviteUrl, invite.org.name, inviter?.name);
 
       await audit({ ...getAuditContext(req), orgId }, {
         action: 'INVITE_CREATED',
@@ -86,7 +91,7 @@ inviteRouter.post(
         role: invite.role,
         status: invite.status,
         expiresAt: invite.expiresAt,
-        invitedBy: invite.invitedBy,
+        invitedBy: inviter,
       });
     } catch (err) {
       next(err);
@@ -103,16 +108,21 @@ inviteRouter.get(
   requireOrg('ADMIN'),
   async (req, res, next) => {
     try {
-      const orgId = req.params.orgId || req.user?.orgId;
+      const orgId = asString(req.params.orgId) || req.user?.orgId;
       const invites = await prisma.invite.findMany({
         where: { orgId },
         orderBy: { createdAt: 'desc' },
-        include: {
-          invitedBy: { select: { name: true, email: true } },
-        },
       });
 
-      res.json(invites);
+      // Fetch inviters separately
+      const inviterIds = [...new Set(invites.map((i) => i.invitedById))];
+      const inviters = await prisma.user.findMany({
+        where: { id: { in: inviterIds } },
+        select: { id: true, name: true, email: true },
+      });
+      const inviterMap = new Map(inviters.map((u) => [u.id, u]));
+
+      res.json(invites.map((i) => ({ ...i, invitedBy: inviterMap.get(i.invitedById) || null })));
     } catch (err) {
       next(err);
     }
@@ -124,7 +134,10 @@ inviteRouter.get(
 // ---------------------------------------------------------------------------
 inviteRouter.post('/accept/:token', async (req, res, next) => {
   try {
-    const { token } = req.params;
+    const token = asString(req.params.token);
+    if (!token) {
+      throw new AppError(400, 'Token is required', 'INVALID_INPUT');
+    }
 
     const invite = await prisma.invite.findUnique({
       where: { token },
@@ -161,7 +174,7 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
       const payload = verifyBootstrapToken(accessToken);
       userId = payload.userId;
     } catch {
-      const { getAuthMode, verifyKeycloakToken } = await import('../utils/jwt.js');
+      const { verifyKeycloakToken } = await import('../utils/jwt.js');
       const { ConfigService } = await import('../services/config.js');
       const configService = new ConfigService();
       const keycloakConfig = await configService.getConfig('auth.keycloak');
@@ -218,8 +231,12 @@ inviteRouter.delete(
   requireOrg('ADMIN'),
   async (req, res, next) => {
     try {
-      const { id } = req.params;
-      const orgId = req.params.orgId || req.user?.orgId;
+      const id = asString(req.params.id);
+      const orgId = asString(req.params.orgId) || req.user?.orgId;
+
+      if (!id) {
+        throw new AppError(400, 'Invite ID is required', 'INVALID_INPUT');
+      }
 
       const invite = await prisma.invite.findFirst({
         where: { id, orgId },
