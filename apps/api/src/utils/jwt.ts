@@ -76,6 +76,7 @@ interface KeycloakTokenPayload {
   resource_access?: Record<string, { roles: string[] }>;
   azp?: string; // authorized party (client_id)
   nonce?: string;
+  sid?: string; // session ID for backchannel logout
   exp: number;
   iat: number;
   iss: string;

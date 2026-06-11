@@ -19,6 +19,7 @@ import { settingsRouter } from './routes/settings.js';
 import { auditRouter } from './routes/audit.js';
 import { eventsRouter } from './routes/events.js';
 import { mfaRouter } from './routes/mfa.js';
+import { inviteRouter } from './routes/invites.js';
 import { ssoRouter } from './routes/sso.js';
 import { apiKeysRouter } from './routes/api-keys.js';
 import { billingRouter, stripeWebhookRouter } from './routes/billing.js';
@@ -193,6 +194,7 @@ app.use('/api/settings', apiRateLimit, settingsRouter);
 app.use('/api/audit', apiRateLimit, auditRouter);
 app.use('/api/events', eventsRouter); // SSE — no rate limit (long-lived connections)
 app.use('/api/mfa', apiRateLimit, mfaRouter);
+app.use('/api/invites', apiRateLimit, inviteRouter);
 app.use('/api/sso', authRateLimit, ssoRouter);
 app.use('/api/api-keys', apiRateLimit, apiKeysRouter);
 app.use('/api/billing', apiRateLimit, billingRouter);
