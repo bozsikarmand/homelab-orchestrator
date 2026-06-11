@@ -8,7 +8,7 @@ function makeProvider(type: string, credentials: Record<string, unknown>): Provi
     orgId: 'test-org',
     type: type as any,
     name: 'Test Provider',
-    credentials,
+    credentials: credentials as any,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
