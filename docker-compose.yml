@@ -98,7 +98,7 @@ services:
       retries: 3
       start_period: 30s
     ports:
-      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3002:3001"
     networks:
       - internal
 
