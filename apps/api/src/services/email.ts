@@ -287,6 +287,64 @@ const STATUS_EMOJI: Record<string, string> = {
   DESTROYED: '🗑️',
 };
 
+/**
+ * Send an organization invite email with a magic link.
+ */
+export async function sendInviteEmail(
+  email: string,
+  inviteUrl: string,
+  orgName: string,
+  inviterName?: string | null,
+): Promise<void> {
+  const emailConfig = await getEmailConfig();
+  if (!emailConfig) {
+    console.log('Invite email skipped: SMTP not configured');
+    return;
+  }
+
+  const transporter = createTransporter(emailConfig);
+  const inviterText = inviterName ? ` by ${inviterName}` : '';
+
+  const subject = `You've been invited to join ${orgName}`;
+
+  const html = buildEmailHtml(`
+    <p>Hi there,</p>
+    <p>You've been invited${escapeHtml(inviterText)} to join <strong>${escapeHtml(orgName)}</strong> on Homelab Orchestrator.</p>
+    <p>Click the button below to accept your invitation:</p>
+    <a href="${escapeHtml(inviteUrl)}" class="cta-button">Accept Invitation</a>
+    <p style="margin-top: 20px; font-size: 13px; color: #6b7280;">
+      Or copy and paste this link into your browser:<br>
+      <span style="font-family: monospace;">${escapeHtml(inviteUrl)}</span>
+    </p>
+    <p style="font-size: 13px; color: #6b7280;">This invitation expires in 7 days.</p>
+  `);
+
+  const text = [
+    `Hi there,`,
+    ``,
+    `You've been invited${inviterText} to join ${orgName} on Homelab Orchestrator.`,
+    ``,
+    `Accept your invitation: ${inviteUrl}`,
+    ``,
+    `This invitation expires in 7 days.`,
+    ``,
+    'This is an automated message from Homelab Orchestrator.',
+  ].join('\n');
+
+  try {
+    await transporter.sendMail({
+      from: emailConfig.from,
+      to: email,
+      subject,
+      text,
+      html,
+    });
+    console.log(`Invite email sent to ${email} for org ${orgName}`);
+  } catch (err) {
+    console.error('Failed to send invite email:', err);
+  }
+}
+
 function escapeHtml(text: string): string {
   const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   return text.replace(/[&<>"']/g, (c) => entities[c]);

@@ -16,6 +16,7 @@ import Jobs from './pages/Jobs';
 import Services from './pages/Services';
 import ServiceDetail from './pages/ServiceDetail';
 import Audit from './pages/Audit';
+import Members from './pages/Members';
 import Settings from './pages/Settings';
 import Security from './pages/Security';
 import Billing from './pages/Billing';
@@ -127,6 +128,7 @@ export default function App() {
           <Route path="/backups" element={<Backups />} />
           <Route path="/monitoring" element={<Monitoring />} />
           <Route path="/audit" element={<Audit />} />
+          <Route path="/members" element={<Members />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/security" element={<Security />} />
           <Route path="/settings/billing" element={<Billing />} />

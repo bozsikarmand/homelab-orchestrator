@@ -5,6 +5,7 @@ import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { audit, getAuditContext } from '../services/audit.js';
+import { sendInviteEmail } from '../services/email.js';
 
 export const inviteRouter: Router = Router();
 
@@ -74,9 +75,14 @@ inviteRouter.post(
         select: { name: true, email: true },
       });
 
-      // TODO: send email with invite link
-      // const inviteUrl = `${process.env.APP_URL}/invite/${token}`;
-      // await sendInviteEmail(invite.email, inviteUrl, invite.org.name, inviter?.name);
+      // Send invite email (non-blocking — don't fail if SMTP is down)
+      const appUrl = process.env.ORCHESTRATOR_PUBLIC_URL || process.env.APP_URL || '';
+      if (appUrl) {
+        const inviteUrl = `${appUrl.replace(/\/$/, '')}/invite/${token}`;
+        sendInviteEmail(invite.email, inviteUrl, invite.org.name, inviter?.name).catch((err) => {
+          console.error('Failed to send invite email:', err);
+        });
+      }
 
       await audit({ ...getAuditContext(req), orgId }, {
         action: 'INVITE_CREATED',

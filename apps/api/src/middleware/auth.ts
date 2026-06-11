@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { verifyBootstrapToken, verifyKeycloakToken, extractKeycloakProfile, JwtPayload } from '../utils/jwt.js';
 import { validateApiKey, hasScope } from '../services/api-keys.js';
 import { AppError } from './error.js';
+import { enforceEnterprise } from './enterprise.js';
+export { enforceEnterprise as requireEnterprise };
 
 export interface AuthUser extends JwtPayload {
   isPlatformAdmin?: boolean;
