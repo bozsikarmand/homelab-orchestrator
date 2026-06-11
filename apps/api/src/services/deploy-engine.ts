@@ -608,7 +608,7 @@ export class DeployEngine {
           vmId,
           ipAddress,
           status: vm.status === 'running' ? 'RUNNING' : 'STOPPED',
-          outputs,
+          outputs: outputs as object,
         },
       });
 
@@ -680,7 +680,8 @@ export class DeployEngine {
 
     // Fallback: destroy VM(s) directly via Proxmox API.
     // Skip for terraform-less services (imported VMs) — only the record should be deleted.
-    const fallbackDef = await getServiceDefinition(service.catalogSlug);
+    const { getServiceDefinition: getFallbackDef } = await import('./catalog.js');
+    const fallbackDef = await getFallbackDef(service.catalogSlug);
     if (!tfDestroyed && provider.type === 'PROXMOX' && fallbackDef?.terraform) {
       const vmIds = new Set<number>();
       if (service.vmId) vmIds.add(service.vmId);

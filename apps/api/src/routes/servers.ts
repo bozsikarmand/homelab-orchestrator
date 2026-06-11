@@ -100,8 +100,8 @@ serversRouter.get('/:id/vms', requireServerAccess('VIEWER'), async (req, res, ne
           status: vm.status,
           type: vm.type,
           node: vm.node,
-          cores: vm.config?.cores,
-          memoryMB: vm.config?.memory,
+          cores: vm.cpus,
+          memoryMB: Math.round(vm.maxMem / 1024 / 1024),
         }));
 
       res.json({ vms: available });

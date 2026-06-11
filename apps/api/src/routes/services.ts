@@ -280,7 +280,7 @@ servicesRouter.post('/adopt', async (req, res, next) => {
     });
 
     await auditRequest(req, {
-      action: 'SERVICE_ADOPTED',
+      action: 'SERVICE_DEPLOYED',
       resource: 'service',
       resourceId: service.id,
       details: { vmId: data.vmId, name: service.name },
