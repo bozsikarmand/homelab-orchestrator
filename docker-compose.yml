@@ -98,7 +98,7 @@ services:
       retries: 3
       start_period: 30s
     ports:
-      - "127.0.0.1:3002:3001"
+      - "127.0.0.1:3003:3001"
     networks:
       - internal
 
@@ -113,7 +113,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-8081}:80"
+      - "${WEB_PORT:-8082}:80"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:80/"]
       interval: 15s
