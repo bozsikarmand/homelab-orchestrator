@@ -9,6 +9,7 @@ function makeProvider(type: string, credentials: Record<string, unknown>): Provi
     type: type as any,
     name: 'Test Provider',
     credentials: credentials as any,
+    status: 'PENDING' as any,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
