@@ -1,0 +1,34 @@
+slug: imported-vm
+name: Imported VM
+displayName: "Imported Proxmox VM"
+description: "Import an already-existing Proxmox VM without recreating it. The Orchestrator will only track and manage the VM; destroying the service will NOT delete the VM."
+version: "1.0.0"
+icon: "server"
+category: core
+providers:
+  - PROXMOX
+
+resources:
+  minCores: 1
+  minMemoryMB: 512
+  minDiskGB: 1
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 20
+
+dependencies: []
+dependents: []
+ports: []
+
+variables:
+  - name: vm_id
+    type: number
+    required: true
+    label: "Proxmox VM ID"
+    description: "The existing Proxmox VM ID (vmid) to import."
+
+  - name: ip_address
+    type: string
+    required: false
+    label: "IP Address"
+    description: "Override the detected IP address if Proxmox guest agent is unavailable."

@@ -1314,7 +1314,8 @@ export default function ServiceDetail() {
               onClick={() => setConfirmDestroyOpen(true)}
               className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
             >
-              <Trash2 className="w-4 h-4" /> {t('common.destroy')}
+              <Trash2 className="w-4 h-4" />
+              {service.catalogSlug === 'imported-vm' ? t('services.remove') : t('common.destroy')}
             </button>
           )}
           <StatusBadge status={service.status} />
@@ -1501,9 +1502,11 @@ export default function ServiceDetail() {
           setConfirmDestroyOpen(false);
           deleteMutation.mutate();
         }}
-        title={t('common.destroy')}
-        message={t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
-        confirmLabel={t('common.destroy')}
+        title={service.catalogSlug === 'imported-vm' ? t('services.remove') : t('common.destroy')}
+        message={service.catalogSlug === 'imported-vm'
+          ? t('services.removeImportedConfirm', { defaultValue: 'This will only remove the service record from the Orchestrator. The underlying VM will NOT be deleted from Proxmox.' })
+          : t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
+        confirmLabel={service.catalogSlug === 'imported-vm' ? t('services.remove') : t('common.destroy')}
         requirePassword
         loading={deleteMutation.isPending}
       />

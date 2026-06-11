@@ -90,19 +90,21 @@ export const ServiceDefinitionSchema = z.object({
   ports: z.array(ServicePortSchema).default([]),
   skipCloudflareDns: z.boolean().optional(),
   variables: z.array(ServiceVariableSchema).default([]),
-  terraform: z.object({
-    module: z.string().min(1),
-    injectOrchestratorUrl: z.boolean().optional(),
-    variableMapping: z.custom<Record<string, string>>((val) => typeof val === 'object' && val !== null && Object.values(val).every((v) => typeof v === 'string')).default({}),
-    outputs: z
-      .array(
-        z.object({
-          name: z.string(),
-          label: z.string(),
-        })
-      )
-      .default([]),
-  }),
+  terraform: z
+    .object({
+      module: z.string().min(1),
+      injectOrchestratorUrl: z.boolean().optional(),
+      variableMapping: z.custom<Record<string, string>>((val) => typeof val === 'object' && val !== null && Object.values(val).every((v) => typeof v === 'string')).default({}),
+      outputs: z
+        .array(
+          z.object({
+            name: z.string(),
+            label: z.string(),
+          })
+        )
+        .default([]),
+    })
+    .optional(),
   postDeploy: z
     .array(
       z.discriminatedUnion('type', [
