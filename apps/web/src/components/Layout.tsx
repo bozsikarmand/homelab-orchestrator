@@ -21,6 +21,7 @@ import {
   Sun,
   ChevronDown,
   Bell,
+  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -43,6 +44,7 @@ export default function Layout() {
     { path: '/monitoring', icon: Activity, label: t('nav.monitoring') },
     { path: '/backups', icon: Archive, label: t('nav.backups') },
     { path: '/audit', icon: Shield, label: t('nav.audit') },
+    { path: '/members', icon: Users, label: t('nav.members') },
     { path: '/settings', icon: Settings, label: t('nav.settings') },
     { path: '/settings/security', icon: ShieldCheck, label: t('nav.security') },
     { path: '/settings/billing', icon: CreditCard, label: t('nav.billing') },
