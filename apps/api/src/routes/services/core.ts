@@ -1,0 +1,600 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../../lib/prisma.js';
+import { jobQueue } from '../../lib/queue.js';
+import { requireOrg, requireServiceAccess } from '../../middleware/rbac.js';
+import { AppError } from '../../middleware/error.js';
+import { auditRequest } from '../../services/audit.js';
+import { decrypt } from '../../services/config.js';
+import { getOpenBaoClient } from '../../services/openbao.js';
+import { createProvider } from '../../providers/registry.js';
+import multer from 'multer';
+import { readFileSync, unlinkSync } from 'fs';
+import { Client as SSHClient } from 'ssh2';
+
+const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB max
+
+export const coreRouter: Router = Router();
+
+const deployServiceSchema = z.object({
+  orgId: z.string(),
+  serverId: z.string(),
+  catalogSlug: z.string().min(1),
+  name: z.string().min(1).max(100),
+  config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
+});
+
+// List services for org
+coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const { serverId } = req.query;
+
+    const where: Record<string, unknown> = { orgId };
+    if (serverId) where.serverId = serverId;
+
+    const services = await prisma.service.findMany({
+      where,
+      include: {
+        server: { select: { id: true, name: true, ipAddress: true } },
+        jobs: {
+          where: { status: { in: ['PENDING', 'RUNNING'] } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { id: true, status: true, type: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const result = services.map((s) => ({
+      ...s,
+      activeJobId: s.jobs[0]?.id ?? null,
+      jobs: undefined,
+    }));
+
+    res.json({ services: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get single service
+coreRouter.get('/:id', requireServiceAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const service = await prisma.service.findUnique({
+      where: { id: (req.params as Record<string, string>).id },
+      include: {
+        server: true,
+        jobs: { take: 10, orderBy: { createdAt: 'desc' } },
+      },
+    });
+
+    if (!service) {
+      throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    }
+
+    res.json({ service });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Deploy new service
+coreRouter.post('/', async (req, res, next) => {
+  try {
+    const data = deployServiceSchema.parse(req.body);
+
+    const member = await prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
+    });
+
+    if (!member || !['OWNER', 'ADMIN', 'MEMBER'].includes(member.role)) {
+      throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
+    }
+
+    const server = await prisma.server.findUnique({
+      where: { id: data.serverId },
+    });
+
+    if (!server || server.orgId !== data.orgId) {
+      throw new AppError(404, 'Server not found', 'NOT_FOUND');
+    }
+
+    if (server.status !== 'READY' && server.status !== 'CONNECTED') {
+      throw new AppError(400, 'Server not ready for deployments', 'SERVER_NOT_READY');
+    }
+
+    const existingDeploy = await prisma.service.findFirst({
+      where: {
+        orgId: data.orgId,
+        catalogSlug: data.catalogSlug,
+        status: { in: ['PENDING', 'DEPLOYING'] },
+      },
+    });
+    if (existingDeploy) {
+      throw new AppError(409, 'A deployment for this service is already in progress', 'DEPLOY_IN_PROGRESS');
+    }
+
+    const service = await prisma.service.create({
+      data: {
+        orgId: data.orgId,
+        serverId: data.serverId,
+        catalogSlug: data.catalogSlug,
+        name: data.name,
+        config: data.config as any,
+        status: 'PENDING',
+      },
+    });
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'DEPLOY_SERVICE',
+        orgId: data.orgId,
+        serviceId: service.id,
+        serverId: data.serverId,
+        triggeredById: req.user!.userId,
+        payload: { config: data.config } as any,
+      },
+    });
+
+    await jobQueue.add('deploy-service', {
+      jobId: job.id,
+      serviceId: service.id,
+      serverId: data.serverId,
+      catalogSlug: data.catalogSlug,
+      config: data.config,
+    }, { attempts: 1 });
+
+    await prisma.service.update({
+      where: { id: service.id },
+      data: { status: 'DEPLOYING' },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { catalogSlug: data.catalogSlug, name: data.name },
+    });
+
+    res.status(201).json({ service, job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get service credentials (encrypted, admin only)
+coreRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      select: { credentials: true, secretsBackend: true, catalogSlug: true },
+    });
+
+    if (!service) {
+      throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    }
+
+    let credentials: Record<string, any> | null = null;
+    const isOpenBaoService = service.catalogSlug === 'openbao';
+
+    if (isOpenBaoService && service.credentials) {
+      credentials = JSON.parse(decrypt(service.credentials));
+    } else {
+      const bao = await getOpenBaoClient();
+      if (!bao) {
+        res.json({ credentials: null, backend: 'openbao', error: 'OpenBao not configured' });
+        return;
+      }
+      const secrets = await bao.readServiceSecrets(service.catalogSlug, serviceId);
+      if (secrets) {
+        const configSecrets: Record<string, string> = {};
+        const postDeploySecrets: Record<string, any> = {};
+        for (const [k, v] of Object.entries(secrets)) {
+          if (k.startsWith('_postdeploy_')) {
+            const key = k.replace('_postdeploy_', '');
+            try { postDeploySecrets[key] = JSON.parse(v); } catch { postDeploySecrets[key] = v; }
+          } else {
+            configSecrets[k] = v;
+          }
+        }
+        credentials = { ...postDeploySecrets, _passwords: configSecrets };
+      }
+    }
+
+    if (!credentials) {
+      res.json({ credentials: null, backend: isOpenBaoService ? 'local' : 'openbao' });
+      return;
+    }
+
+    await auditRequest(req, {
+      action: 'CREDENTIALS_VIEWED',
+      resource: 'service',
+      resourceId: serviceId,
+    });
+
+    res.json({ credentials, backend: service.secretsBackend });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Destroy service
+coreRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) {
+      throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    }
+
+    if (service.status === 'RUNNING') {
+      throw new AppError(400, 'Service is running. Stop it before destroying.', 'SERVICE_RUNNING');
+    }
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'DESTROY_SERVICE',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+        payload: {},
+      },
+    });
+
+    await jobQueue.add('destroy-service', {
+      jobId: job.id,
+      serviceId: service.id,
+    }, { attempts: 1 });
+
+    await prisma.service.update({
+      where: { id: service.id },
+      data: { status: 'DESTROYING' },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DESTROYED',
+      resource: 'service',
+      resourceId: service.id,
+    });
+
+    res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Start service
+coreRouter.post('/:id/start', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.status !== 'STOPPED') throw new AppError(400, 'Service is not stopped', 'INVALID_STATUS');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'START_SERVICE',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('start-service', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, { action: 'SERVICE_STARTED', resource: 'service', resourceId: service.id });
+
+    res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Stop service
+coreRouter.post('/:id/stop', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.status !== 'RUNNING') throw new AppError(400, 'Service is not running', 'INVALID_STATUS');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'STOP_SERVICE',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('stop-service', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, { action: 'SERVICE_STOPPED', resource: 'service', resourceId: service.id });
+
+    res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Rotate credentials for a service
+coreRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.status !== 'RUNNING') throw new AppError(400, 'Service must be running', 'INVALID_STATUS');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'ROTATE_CREDENTIALS',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('rotate-credentials', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, {
+      action: 'CREDENTIALS_ROTATED',
+      resource: 'service',
+      resourceId: service.id,
+    });
+
+    res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Restart service
+coreRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'RESTART_SERVICE',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('restart-service', { jobId: job.id, serviceId: service.id });
+
+    await auditRequest(req, { action: 'SERVICE_RESTARTED', resource: 'service', resourceId: service.id });
+
+    res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update VM resources (CPU, RAM, disk)
+coreRouter.put('/:id/resources', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const schema = z.object({
+      cores: z.number().min(1).max(32).optional(),
+      memory: z.number().min(512).max(65536).optional(),
+      diskSize: z.number().min(10).max(2000).optional(),
+    });
+    const config = schema.parse(req.body);
+
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: { server: { include: { provider: true } } },
+    });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!service.vmId) throw new AppError(400, 'Service has no VM', 'NO_VM');
+
+    const infra = createProvider(
+      service.server.provider.type,
+      service.server.provider.credentials as Record<string, unknown>,
+    );
+
+    await infra.updateVM(String(service.vmId), config);
+    infra.disconnect();
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: config,
+    });
+
+    res.json({ success: true, updated: config });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Sync VM config from Proxmox
+coreRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: { server: { include: { provider: true } } },
+    });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!service.vmId) throw new AppError(400, 'Service has no VM', 'NO_VM');
+
+    const infra = createProvider(
+      service.server.provider.type,
+      service.server.provider.credentials as Record<string, unknown>,
+    );
+
+    const vm = await infra.getVM(String(service.vmId));
+    const ip = await infra.getVMIP(String(service.vmId));
+    infra.disconnect();
+
+    const updateData: Record<string, unknown> = {};
+    if (ip && ip !== service.ipAddress) updateData.ipAddress = ip;
+
+    const currentOutputs = (service.outputs as Record<string, unknown>) || {};
+    updateData.outputs = {
+      ...currentOutputs,
+      _vmConfig: {
+        cores: vm.config.cores,
+        memory: vm.config.memory,
+        disks: vm.config.disks.map(d => ({ id: d.id, size: d.size })),
+        status: vm.status,
+      },
+    };
+
+    await prisma.service.update({ where: { id: serviceId }, data: updateData });
+
+    res.json({
+      vmConfig: {
+        cores: vm.config.cores,
+        sockets: vm.config.sockets,
+        memory: vm.config.memory,
+        disks: vm.config.disks,
+        status: vm.status,
+        ipAddress: ip,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Upload file to service VM
+coreRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single('file'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const file = req.file;
+    if (!file) throw new AppError(400, 'No file uploaded', 'NO_FILE');
+
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: { server: { include: { provider: true } } },
+    });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!service.ipAddress) throw new AppError(400, 'Service has no IP address', 'NO_IP');
+
+    const creds = service.server.provider.credentials as Record<string, unknown>;
+    const jumpHost = creds.sshJumpHost as string | undefined;
+    const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+    const privateKey = readFileSync(sshKeyPath);
+
+    const dataPath = service.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
+    const isZip = file.originalname.endsWith('.zip');
+    const isTarGz = file.originalname.endsWith('.tar.gz') || file.originalname.endsWith('.tgz');
+
+    if (!isZip && !isTarGz) {
+      try { unlinkSync(file.path); } catch { /* cleanup */ }
+      throw new AppError(400, 'Only .zip and .tar.gz files are supported', 'INVALID_FORMAT');
+    }
+
+    const fileData = readFileSync(file.path);
+    const magic = fileData.subarray(0, 4);
+    const isValidZip = isZip && magic[0] === 0x50 && magic[1] === 0x4B;
+    const isValidGzip = isTarGz && magic[0] === 0x1F && magic[1] === 0x8B;
+    if (!isValidZip && !isValidGzip) {
+      try { unlinkSync(file.path); } catch { /* cleanup */ }
+      throw new AppError(400, 'Invalid file format — file header does not match extension', 'INVALID_FORMAT');
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const doUpload = (client: SSHClient) => {
+        client.sftp((err, sftp) => {
+          if (err) { client.end(); reject(err); return; }
+
+          const remotePath = `/tmp/upload-${Date.now()}${isZip ? '.zip' : '.tar.gz'}`;
+          const ws = sftp.createWriteStream(remotePath);
+          ws.on('close', () => {
+            const extractCmd = isZip
+              ? `cd ${dataPath} && sudo unzip -o -j ${remotePath} -d ${dataPath} && sudo rm ${remotePath}`
+              : `cd ${dataPath} && sudo tar xzf ${remotePath} --no-absolute-filenames && sudo rm ${remotePath}`;
+
+            client.exec(extractCmd, (err2, stream) => {
+              if (err2) { client.end(); reject(err2); return; }
+              stream.on('close', (code: number) => {
+                client.exec('systemctl --user restart game-server', (err3, stream2) => {
+                  if (err3) { client.end(); reject(err3); return; }
+                  stream2.on('close', () => {
+                    client.end();
+                    resolve();
+                  });
+                });
+              });
+              stream.stderr.on('data', () => {});
+            });
+          });
+          ws.on('error', (e: Error) => { client.end(); reject(e); });
+          ws.end(fileData);
+        });
+      };
+
+      const targetClient = new SSHClient();
+      const connectOpts: any = {
+        host: service.ipAddress,
+        port: 22,
+        username: 'deploy',
+        privateKey,
+        readyTimeout: 30000,
+      };
+
+      if (jumpHost) {
+        const bastion = new SSHClient();
+        bastion.on('ready', () => {
+          bastion.forwardOut('127.0.0.1', 0, service.ipAddress!, 22, (err, stream) => {
+            if (err) { bastion.end(); reject(err); return; }
+            targetClient.on('ready', () => doUpload(targetClient));
+            targetClient.on('error', (e) => { bastion.end(); reject(e); });
+            targetClient.connect({ ...connectOpts, host: undefined, port: undefined, sock: stream });
+          });
+        });
+        bastion.on('error', reject);
+        const bastionUser = (creds.sshUsername as string) || 'root';
+        bastion.connect({
+          host: jumpHost.replace(/.*@/, ''),
+          port: 22,
+          username: bastionUser,
+          privateKey,
+          readyTimeout: 15000,
+        });
+        targetClient.on('close', () => bastion.end());
+      } else {
+        targetClient.on('ready', () => doUpload(targetClient));
+        targetClient.on('error', reject);
+        targetClient.connect(connectOpts);
+      }
+    });
+
+    try { unlinkSync(file.path); } catch {}
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { upload: file.originalname, size: file.size },
+    });
+
+    res.json({ success: true, filename: file.originalname, size: file.size });
+  } catch (err) {
+    if (req.file?.path) try { unlinkSync(req.file.path); } catch {}
+    next(err);
+  }
+});

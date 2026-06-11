@@ -133,6 +133,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
+        oidcSid: payload.sid,
       },
     });
 

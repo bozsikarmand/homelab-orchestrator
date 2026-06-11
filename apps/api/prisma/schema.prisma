@@ -32,6 +32,7 @@ model Organization {
   providers Provider[]
   servers   Server[]
   services  Service[]
+  invites   Invite[]
   jobs      Job[]
   apiKeys   ApiKey[]
   auditLogs AuditLog[]
@@ -69,6 +70,12 @@ enum OrgRole {
   VIEWER   // Read-only access
 }
 
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+}
+
 model Team {
   id    String @id @default(cuid())
   orgId String
@@ -82,6 +89,26 @@ model Team {
 
   @@unique([orgId, name])
   @@map("teams")
+}
+
+model Invite {
+  id          String      @id @default(cuid())
+  email       String
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  invitedById String
+  invitedBy   User         @relation(fields: [invitedById], references: [id], onDelete: Cascade)
+  role        OrgRole      @default(MEMBER)
+  token       String       @unique
+  status      InviteStatus @default(PENDING)
+  expiresAt   DateTime
+  createdAt   DateTime     @default(now())
+  acceptedAt  DateTime?
+
+  @@index([orgId])
+  @@index([token])
+  @@index([email])
+  @@map("invites")
 }
 
 model TeamMember {
@@ -119,6 +146,7 @@ model User {
   sessions       Session[]
   mfaMethods     MfaMethod[]
   apiKeys        ApiKey[]
+  invitesSent    Invite[]
 
   @@index([email])
   @@index([oidcSubject])
@@ -136,10 +164,14 @@ model Session {
   userAgent    String?
   ipAddress    String?
 
+  // OIDC session ID for backchannel logout (Keycloak, etc.)
+  oidcSid      String?
+
   createdAt    DateTime @default(now())
 
   @@index([userId])
   @@index([expiresAt])
+  @@index([oidcSid])
   @@map("sessions")
 }
 
