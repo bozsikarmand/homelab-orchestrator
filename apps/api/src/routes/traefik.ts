@@ -91,10 +91,13 @@ traefikRouter.get('/config', async (req, res, next) => {
 
     const routers: Record<string, unknown> = {};
     const traefikServices: Record<string, unknown> = {};
+    const tcpRouters: Record<string, unknown> = {};
+    const tcpServices: Record<string, unknown> = {};
     let needsTransport = false;
 
     for (const service of services) {
       const routerName = `svc-${service.catalogSlug}`;
+      const serviceIdSuffix = service.id.slice(-8);
       const config = service.config as Record<string, unknown> | null;
       const customHostname = config?.hostname as string | undefined;
       const domain = await getOrgDomain(service.orgId);
@@ -108,6 +111,105 @@ traefikRouter.get('/config', async (req, res, next) => {
           entryPoints: ['websecure'],
           tls: {},
         };
+        continue;
+      }
+
+      // Imported VM: generate routes based on service_type config
+      if (service.catalogSlug === 'imported-vm') {
+        const importedType = (config?.service_type as string) || 'generic';
+        const ip = service.ipAddress;
+        if (!ip) continue;
+
+        if (importedType === 'prometheus') {
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-prometheus`] = { loadBalancer: { servers: [{ url: `http://${ip}:9090` }] } };
+          routers[`svc-imported-vm-${serviceIdSuffix}-prometheus`] = {
+            rule: `Host(\`prometheus.${domain}\`)`,
+            service: `svc-imported-vm-${serviceIdSuffix}-prometheus`,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-grafana`] = { loadBalancer: { servers: [{ url: `http://${ip}:3000` }] } };
+          routers[`svc-imported-vm-${serviceIdSuffix}-grafana`] = {
+            rule: `Host(\`grafana.${domain}\`)`,
+            service: `svc-imported-vm-${serviceIdSuffix}-grafana`,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        } else if (importedType === 'keycloak') {
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-keycloak`] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+          routers[`svc-imported-vm-${serviceIdSuffix}-keycloak`] = {
+            rule: `Host(\`auth.${domain}\`)`,
+            service: `svc-imported-vm-${serviceIdSuffix}-keycloak`,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        } else if (importedType === 'traefik') {
+          routers[`svc-imported-vm-${serviceIdSuffix}-traefik`] = {
+            rule: `Host(\`traefik.${domain}\`)`,
+            service: 'api@internal',
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        } else if (importedType === 'openbao') {
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-openbao`] = { loadBalancer: { servers: [{ url: `http://${ip}:8200` }] } };
+          routers[`svc-imported-vm-${serviceIdSuffix}-openbao`] = {
+            rule: `Host(\`openbao.${domain}\`)`,
+            service: `svc-imported-vm-${serviceIdSuffix}-openbao`,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        } else if (importedType === 'minecraft') {
+          tcpServices[`svc-imported-vm-${serviceIdSuffix}-minecraft`] = { loadBalancer: { servers: [{ address: `${ip}:25565` }] } };
+          tcpRouters[`svc-imported-vm-${serviceIdSuffix}-minecraft`] = {
+            rule: 'HostSNI(`*`)',
+            service: `svc-imported-vm-${serviceIdSuffix}-minecraft`,
+            entryPoints: ['gaming'],
+          };
+        } else if (importedType === 'apex-web') {
+          const apexServiceName = `svc-imported-vm-${serviceIdSuffix}-apex`;
+          traefikServices[apexServiceName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+          routers[`${apexServiceName}-public`] = {
+            rule: `Host(\`apex.${domain}\`) && (Path(\`/\`) || PathPrefix(\`/ords/r/\`) || PathPrefix(\`/ords/apex_public\`) || PathPrefix(\`/i/\`) || PathPrefix(\`/favicon\`))`,
+            service: apexServiceName,
+            entryPoints: ['websecure'],
+            tls: {},
+            priority: 20,
+          };
+          routers[`${apexServiceName}-admin`] = {
+            rule: `Host(\`apex-admin.${domain}\`)`,
+            service: apexServiceName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+          routers[`${apexServiceName}-ws`] = {
+            rule: `Host(\`apex-ws.${domain}\`)`,
+            service: apexServiceName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        } else if (importedType === 'custom') {
+          const customHost = (config?.custom_hostname as string) || service.catalogSlug;
+          const customPort = Number(config?.custom_port) || 80;
+          const customServiceName = `svc-imported-vm-${serviceIdSuffix}-custom`;
+          traefikServices[customServiceName] = { loadBalancer: { servers: [{ url: `http://${ip}:${customPort}` }] } };
+          routers[customServiceName] = {
+            rule: `Host(\`${customHost}.${domain}\`)`,
+            service: customServiceName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        } else {
+          // generic: fallback to IP-only route
+          const genericBackend = getServiceBackend(service);
+          if (!genericBackend) continue;
+          traefikServices[routerName] = { loadBalancer: { servers: [{ url: genericBackend }] } };
+          routers[routerName] = {
+            rule: `Host(\`${host}\`)`,
+            service: routerName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        }
         continue;
       }
 
@@ -212,7 +314,20 @@ traefikRouter.get('/config', async (req, res, next) => {
       }
     }
 
-    res.json({ http });
+    const tcp: Record<string, unknown> = {};
+    if (Object.keys(tcpRouters).length > 0) {
+      tcp.routers = tcpRouters;
+    }
+    if (Object.keys(tcpServices).length > 0) {
+      tcp.services = tcpServices;
+    }
+
+    const response: Record<string, unknown> = { http };
+    if (Object.keys(tcp).length > 0) {
+      response.tcp = tcp;
+    }
+
+    res.json(response);
   } catch (err) {
     next(err);
   }
