@@ -44,6 +44,31 @@ const deployServiceSchema = z.object({
   config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
 });
 
+/**
+ * Determine whether a service should expose game-server management features.
+ * This includes real game-server deployments and imported VMs that were
+ * originally game servers (e.g. a Minecraft VM adopted as imported-vm).
+ */
+function isGameServerService(service: { catalogSlug: string; config: unknown }): boolean {
+  if (service.catalogSlug === 'game-server') return true;
+  if (service.catalogSlug === 'imported-vm') {
+    const cfg = service.config as Record<string, unknown> | null;
+    return cfg?.service_type === 'minecraft' || typeof cfg?.game_type === 'string';
+  }
+  return false;
+}
+
+function isMinecraftService(service: { catalogSlug: string; config: unknown }): boolean {
+  const cfg = service.config as Record<string, unknown> | null;
+  if (service.catalogSlug === 'game-server') {
+    return typeof cfg?.game_type === 'string' && (cfg.game_type as string).startsWith('minecraft-');
+  }
+  if (service.catalogSlug === 'imported-vm') {
+    return cfg?.service_type === 'minecraft' || (typeof cfg?.game_type === 'string' && (cfg.game_type as string).startsWith('minecraft-'));
+  }
+  return false;
+}
+
 // List services for org
 servicesRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
@@ -651,7 +676,7 @@ servicesRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single(
     const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
     const privateKey = readFileSync(sshKeyPath);
 
-    const dataPath = service.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
+    const dataPath = isGameServerService(service) ? '/opt/game-server/data' : '/opt/service-data';
     const isZip = file.originalname.endsWith('.zip');
     const isTarGz = file.originalname.endsWith('.tar.gz') || file.originalname.endsWith('.tgz');
 
@@ -772,7 +797,7 @@ async function loadGameServerForPlugins(serviceId: string): Promise<{ target: Ss
     include: { server: { include: { provider: true } } },
   });
   if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-  if (service.catalogSlug !== 'game-server') {
+  if (!isGameServerService(service)) {
     throw new AppError(400, 'Plugin management is only available for game-server', 'NOT_GAME_SERVER');
   }
   if (!service.ipAddress) throw new AppError(400, 'Service has no IP address', 'NO_IP');
@@ -782,9 +807,14 @@ async function loadGameServerForPlugins(serviceId: string): Promise<{ target: Ss
   const creds = service.server.provider.credentials as Record<string, unknown>;
   const ip = service.ipAddress.includes('/') ? service.ipAddress.split('/')[0] : service.ipAddress;
   const cfg = (service.config as Record<string, unknown>) || {};
+  const gameType = typeof cfg.game_type === 'string'
+    ? cfg.game_type
+    : cfg.service_type === 'minecraft'
+      ? 'minecraft-paper'
+      : undefined;
   return {
     target: { ip, jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined },
-    gameType: typeof cfg.game_type === 'string' ? cfg.game_type : undefined,
+    gameType,
   };
 }
 
@@ -1111,7 +1141,7 @@ async function proxyBluemap(
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
   });
-  if (!service || service.catalogSlug !== 'game-server' || !service.ipAddress) {
+  if (!service || !isGameServerService(service) || !service.ipAddress) {
     res.status(404).send('Not Found');
     return;
   }
