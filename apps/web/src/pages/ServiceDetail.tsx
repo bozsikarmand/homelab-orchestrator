@@ -11,6 +11,24 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { useState, useRef, Suspense, useEffect } from 'react';
 import { Terminal } from '../components/Terminal';
 
+function isGameServerService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
+  if (service.catalogSlug === 'game-server') return true;
+  if (service.catalogSlug === 'imported-vm') {
+    return service.config?.service_type === 'minecraft' || typeof service.config?.game_type === 'string';
+  }
+  return false;
+}
+
+function isMinecraftService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
+  if (service.catalogSlug === 'game-server') {
+    return typeof service.config?.game_type === 'string' && (service.config.game_type as string).startsWith('minecraft-');
+  }
+  if (service.catalogSlug === 'imported-vm') {
+    return service.config?.service_type === 'minecraft' || (typeof service.config?.game_type === 'string' && (service.config.game_type as string).startsWith('minecraft-'));
+  }
+  return false;
+}
+
 function ResourceEditor({ serviceId }: { serviceId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -1260,7 +1278,7 @@ export default function ServiceDetail() {
               <button onClick={() => setShowTerminal(!showTerminal)} className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600">
                 <TerminalSquare className="w-4 h-4" /> {t('services.console')}
               </button>
-              {service.catalogSlug === 'game-server' && (
+              {isGameServerService(service) && (
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
@@ -1445,27 +1463,24 @@ export default function ServiceDetail() {
       )}
 
       {/* Game-server plugin / mod manager */}
-      {service.catalogSlug === 'game-server' && service.status === 'RUNNING' && (
+      {isGameServerService(service) && service.status === 'RUNNING' && (
         <GamePluginsPanel serviceId={service.id} />
       )}
 
       {/* EssentialsX warps */}
-      {service.catalogSlug === 'game-server' && service.status === 'RUNNING' && (
+      {isGameServerService(service) && service.status === 'RUNNING' && (
         <GameWarpsPanel serviceId={service.id} />
       )}
 
       {/* Give items */}
-      {service.catalogSlug === 'game-server' && service.status === 'RUNNING' && (
+      {isGameServerService(service) && service.status === 'RUNNING' && (
         <GameGivePanel serviceId={service.id} />
       )}
 
       {/* Minecraft whitelist */}
-      {service.catalogSlug === 'game-server' &&
-        service.status === 'RUNNING' &&
-        typeof service.config?.game_type === 'string' &&
-        service.config.game_type.startsWith('minecraft-') && (
-          <GameWhitelistPanel serviceId={service.id} />
-        )}
+      {isMinecraftService(service) && service.status === 'RUNNING' && (
+        <GameWhitelistPanel serviceId={service.id} />
+      )}
 
       {/* Recent jobs */}
       {service.jobs?.length > 0 && (
