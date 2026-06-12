@@ -2,6 +2,17 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
+
+const SERVICE_TYPES = [
+  { value: 'generic', label: 'Generic / No route' },
+  { value: 'prometheus', label: 'Prometheus + Grafana' },
+  { value: 'keycloak', label: 'Keycloak' },
+  { value: 'traefik', label: 'Traefik' },
+  { value: 'openbao', label: 'OpenBao' },
+  { value: 'minecraft', label: 'Minecraft' },
+  { value: 'apex-web', label: 'Oracle APEX Web / ORDS' },
+  { value: 'custom', label: 'Custom hostname + port' },
+];
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
@@ -15,6 +26,9 @@ export default function ServerDetail() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [showVmModal, setShowVmModal] = useState(false);
+  const [vmServiceTypes, setVmServiceTypes] = useState<Record<number, string>>({});
+  const [vmCustomHostnames, setVmCustomHostnames] = useState<Record<number, string>>({});
+  const [vmCustomPorts, setVmCustomPorts] = useState<Record<number, string>>({});
 
   const { data, isLoading } = useQuery({
     queryKey: ['server', id],
@@ -48,11 +62,13 @@ export default function ServerDetail() {
   });
 
   const adoptVmMutation = useMutation({
-    mutationFn: ({ vm, orgId }: { vm: any; orgId: string }) => api.post('/services/adopt', {
+    mutationFn: ({ vm, orgId, serviceType, customHostname, customPort }: { vm: any; orgId: string; serviceType: string; customHostname?: string; customPort?: number }) => api.post('/services/adopt', {
       orgId,
       serverId: id,
       vmId: Number(vm.id),
       name: vm.name,
+      serviceType,
+      ...(serviceType === 'custom' ? { customHostname, customPort } : {}),
     }),
     onSuccess: (_data, variables) => {
       toast.success(t('servers.vmAdopted'));
@@ -215,14 +231,51 @@ export default function ServerDetail() {
                     </div>
                   </div>
                 </div>
-                <button
-                  onClick={() => adoptVmMutation.mutate({ vm, orgId: server.orgId })}
-                  disabled={adoptVmMutation.isPending}
-                  className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  {t('servers.adoptVm')}
-                </button>
+                <div className="flex flex-col items-end gap-2">
+                  <select
+                    value={vmServiceTypes[vm.id] || 'generic'}
+                    onChange={(e) => setVmServiceTypes((prev) => ({ ...prev, [vm.id]: e.target.value }))}
+                    className="rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm text-gray-900 dark:text-white"
+                  >
+                    {SERVICE_TYPES.map((type) => (
+                      <option key={type.value} value={type.value}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                  {vmServiceTypes[vm.id] === 'custom' && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="hostname"
+                        value={vmCustomHostnames[vm.id] || ''}
+                        onChange={(e) => setVmCustomHostnames((prev) => ({ ...prev, [vm.id]: e.target.value }))}
+                        className="w-32 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm text-gray-900 dark:text-white"
+                      />
+                      <input
+                        type="number"
+                        placeholder="port"
+                        value={vmCustomPorts[vm.id] || '80'}
+                        onChange={(e) => setVmCustomPorts((prev) => ({ ...prev, [vm.id]: e.target.value }))}
+                        className="w-20 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm text-gray-900 dark:text-white"
+                      />
+                    </div>
+                  )}
+                  <button
+                    onClick={() => adoptVmMutation.mutate({
+                      vm,
+                      orgId: server.orgId,
+                      serviceType: vmServiceTypes[vm.id] || 'generic',
+                      customHostname: vmCustomHostnames[vm.id],
+                      customPort: vmCustomPorts[vm.id] ? Number(vmCustomPorts[vm.id]) : undefined,
+                    })}
+                    disabled={adoptVmMutation.isPending}
+                    className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    {t('servers.adoptVm')}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

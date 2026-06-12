@@ -195,6 +195,18 @@ const adoptVmSchema = z.object({
   vmId: z.number().int().min(1),
   name: z.string().min(1).max(100).optional(),
   ipAddress: z.string().optional(),
+  serviceType: z.enum([
+    'generic',
+    'prometheus',
+    'keycloak',
+    'traefik',
+    'openbao',
+    'minecraft',
+    'apex-web',
+    'custom',
+  ]).optional().default('generic'),
+  customHostname: z.string().optional(),
+  customPort: z.number().int().min(1).max(65535).optional(),
 });
 
 servicesRouter.post('/adopt', async (req, res, next) => {
@@ -241,16 +253,25 @@ servicesRouter.post('/adopt', async (req, res, next) => {
       throw new AppError(409, 'VM already adopted as a service', 'ALREADY_ADOPTED');
     }
 
+    const serviceConfig: Record<string, unknown> = {
+      vm_id: data.vmId,
+      service_type: data.serviceType,
+      ...(data.ipAddress ? { ip_address: data.ipAddress } : {}),
+      ...(data.serviceType === 'custom'
+        ? {
+            custom_hostname: data.customHostname,
+            custom_port: data.customPort,
+          }
+        : {}),
+    };
+
     const service = await prisma.service.create({
       data: {
         orgId: data.orgId,
         serverId: data.serverId,
         catalogSlug: 'imported-vm',
         name: data.name || vmName,
-        config: {
-          vm_id: data.vmId,
-          ...(data.ipAddress ? { ip_address: data.ipAddress } : {}),
-        } as any,
+        config: serviceConfig as any,
         status: 'PENDING',
       },
     });
