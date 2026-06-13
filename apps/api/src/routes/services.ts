@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { jobQueue } from '../lib/queue.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg, requireServiceAccess } from '../middleware/rbac.js';
@@ -502,14 +503,76 @@ servicesRouter.post('/:id/stop', requireServiceAccess('MEMBER'), async (req, res
   }
 });
 
+const rotateCredentialsSchema = z.object({
+  rotationType: z.enum(['database-root', 'openbao-service-token', 'kv-secret']).default('database-root'),
+  path: z.string().optional(),
+  key: z.string().optional(),
+  newValue: z.string().optional(),
+  policyName: z.string().optional(),
+  displayName: z.string().optional(),
+  ttl: z.string().optional(),
+  tokenFilePath: z.string().optional(),
+  vmTargets: z.array(z.object({
+    ipAddress: z.string(),
+    tokenFilePath: z.string().optional(),
+    refreshScript: z.string().optional(),
+    serviceName: z.string().optional(),
+    jumpHost: z.string().optional(),
+  })).optional(),
+});
+
 // Rotate credentials for a service
 servicesRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
+    const body = rotateCredentialsSchema.parse(req.body);
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      include: { server: { include: { provider: true } } },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.status !== 'RUNNING') throw new AppError(400, 'Service must be running', 'INVALID_STATUS');
+
+    const providerCreds = service.server.provider.credentials as Record<string, unknown> | null;
+    const jumpHost = providerCreds?.sshJumpHost ? String(providerCreds.sshJumpHost) : undefined;
+
+    const payload: Record<string, unknown> = {
+      jobId: '', // filled below after job creation
+      serviceId: service.id,
+      rotationType: body.rotationType,
+      jumpHost,
+    };
+
+    if (body.rotationType === 'kv-secret') {
+      if (!body.path || !body.key) {
+        throw new AppError(400, 'KV rotation requires path and key', 'INVALID_INPUT');
+      }
+      payload.path = body.path;
+      payload.key = body.key;
+      payload.newValue = body.newValue ?? '';
+      payload.vmTargets = body.vmTargets ?? [{
+        ipAddress: service.ipAddress || '',
+        refreshScript: '/home/deploy/.local/bin/update-playit-env.sh',
+        serviceName: 'playit',
+      }].filter((t) => t.ipAddress);
+    }
+
+    if (body.rotationType === 'openbao-service-token') {
+      if (!body.policyName || !body.displayName) {
+        throw new AppError(400, 'Service token rotation requires policyName and displayName', 'INVALID_INPUT');
+      }
+      payload.policyName = body.policyName;
+      payload.displayName = body.displayName;
+      payload.ttl = body.ttl;
+      payload.tokenFilePath = body.tokenFilePath;
+      payload.vmTargets = body.vmTargets ?? [{
+        ipAddress: service.ipAddress || '',
+        tokenFilePath: body.tokenFilePath || '/home/deploy/.config/openbao-token',
+        refreshScript: '/home/deploy/.local/bin/update-playit-env.sh',
+        serviceName: 'playit',
+      }].filter((t) => t.ipAddress);
+    }
 
     const job = await prisma.job.create({
       data: {
@@ -518,15 +581,18 @@ servicesRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), as
         serviceId: service.id,
         serverId: service.serverId,
         triggeredById: req.user!.userId,
+        payload: payload as Prisma.InputJsonValue,
       },
     });
 
-    await jobQueue.add('rotate-credentials', { jobId: job.id, serviceId: service.id });
+    payload.jobId = job.id;
+    await jobQueue.add('rotate-credentials', payload);
 
     await auditRequest(req, {
       action: 'CREDENTIALS_ROTATED',
       resource: 'service',
       resourceId: service.id,
+      details: { rotationType: body.rotationType },
     });
 
     res.json({ job });

@@ -192,11 +192,11 @@ export default function Members() {
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               {t('members.roleLabel')}
             </label>
-            <Select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              options={ROLE_OPTIONS}
-            />
+            <Select value={role} onChange={(e) => setRole(e.target.value)}>
+              {ROLE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </Select>
           </div>
           <div className="flex justify-end gap-3 pt-2">
             <Button type="button" variant="ghost" onClick={() => setShowModal(false)}>
