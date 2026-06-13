@@ -91,6 +91,7 @@ services:
       - ./packages/services:/app/packages/services:ro,z
       - ./packages/applications:/app/packages/applications:ro,z
       - ${PROJECTS_ROOT:-/home/abozsik/Projects}:/projects:ro,z
+      - ./.env:/opt/orchestrator/.env:rw,z
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
       interval: 15s

@@ -18,7 +18,7 @@ if (!envKey) {
   );
 }
 
-const ENCRYPTION_KEY = envKey;
+export const ENCRYPTION_KEY = envKey;
 const TRANSIT_KEY_NAME = 'config-encryption';
 
 // --- Transit engine helpers ---
@@ -57,48 +57,66 @@ async function getTransitClient(): Promise<{ encrypt: (plaintext: string) => Pro
 
 // --- Local AES-256-GCM (bootstrap fallback) ---
 
+export interface LocalCipher {
+  encrypt(text: string): string;
+  decrypt(encryptedText: string): string;
+}
+
+export function createLocalCipher(key: string): LocalCipher {
+  return {
+    encrypt(text: string): string {
+      const salt = crypto.randomBytes(16);
+      const derived = crypto.scryptSync(key, salt, 32);
+      const iv = crypto.randomBytes(16);
+      const cipher = crypto.createCipheriv('aes-256-gcm', derived, iv);
+
+      let encrypted = cipher.update(text, 'utf8', 'hex');
+      encrypted += cipher.final('hex');
+      const authTag = cipher.getAuthTag();
+
+      return `local:${salt.toString('hex')}:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
+    },
+
+    decrypt(encryptedText: string): string {
+      const raw = encryptedText.startsWith('local:') ? encryptedText.slice(6) : encryptedText;
+      const parts = raw.split(':');
+
+      let salt: Buffer;
+      let ivHex: string;
+      let authTagHex: string;
+      let encrypted: string;
+
+      if (parts.length === 4) {
+        [, ivHex, authTagHex, encrypted] = parts;
+        salt = Buffer.from(parts[0], 'hex');
+      } else {
+        // Legacy format: iv:authTag:encrypted (static salt)
+        [ivHex, authTagHex, encrypted] = parts;
+        salt = Buffer.from('salt');
+      }
+
+      const derived = crypto.scryptSync(key, salt, 32);
+      const iv = Buffer.from(ivHex, 'hex');
+      const authTag = Buffer.from(authTagHex, 'hex');
+
+      const decipher = crypto.createDecipheriv('aes-256-gcm', derived, iv);
+      decipher.setAuthTag(authTag);
+
+      let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+      decrypted += decipher.final('utf8');
+      return decrypted;
+    },
+  };
+}
+
+const localCipher = createLocalCipher(ENCRYPTION_KEY);
+
 function localEncrypt(text: string): string {
-  const salt = crypto.randomBytes(16);
-  const key = crypto.scryptSync(ENCRYPTION_KEY, salt, 32);
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-
-  let encrypted = cipher.update(text, 'utf8', 'hex');
-  encrypted += cipher.final('hex');
-  const authTag = cipher.getAuthTag();
-
-  return `local:${salt.toString('hex')}:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
+  return localCipher.encrypt(text);
 }
 
 function localDecrypt(encryptedText: string): string {
-  // Strip prefix if present
-  const raw = encryptedText.startsWith('local:') ? encryptedText.slice(6) : encryptedText;
-  const parts = raw.split(':');
-
-  let salt: Buffer;
-  let ivHex: string;
-  let authTagHex: string;
-  let encrypted: string;
-
-  if (parts.length === 4) {
-    [, ivHex, authTagHex, encrypted] = parts;
-    salt = Buffer.from(parts[0], 'hex');
-  } else {
-    // Legacy format: iv:authTag:encrypted (static salt)
-    [ivHex, authTagHex, encrypted] = parts;
-    salt = Buffer.from('salt');
-  }
-
-  const key = crypto.scryptSync(ENCRYPTION_KEY, salt, 32);
-  const iv = Buffer.from(ivHex, 'hex');
-  const authTag = Buffer.from(authTagHex, 'hex');
-
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(authTag);
-
-  let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-  decrypted += decipher.final('utf8');
-  return decrypted;
+  return localCipher.decrypt(encryptedText);
 }
 
 // --- Public API: auto-selects Transit or local ---
@@ -137,6 +155,41 @@ export function decrypt(encryptedText: string): string {
     throw new Error('Cannot decrypt Transit-encrypted value synchronously — use decryptAsync()');
   }
   return localDecrypt(encryptedText);
+}
+
+/**
+ * Re-encrypt all locally encrypted SystemConfig rows with a new encryption key.
+ * Throws if any Transit-encrypted rows exist — those must be rotated in OpenBao.
+ */
+export async function reEncryptAllLocalConfigs(newKey: string): Promise<number> {
+  const transitCount = await prisma.systemConfig.count({
+    where: { encrypted: true, value: { startsWith: 'transit:' } },
+  });
+
+  if (transitCount > 0) {
+    throw new Error(
+      'Cannot rotate local CONFIG_ENCRYPTION_KEY while Transit-encrypted values exist. ' +
+      'Rotate the key in OpenBao Transit instead.'
+    );
+  }
+
+  const oldCipher = createLocalCipher(ENCRYPTION_KEY);
+  const newCipher = createLocalCipher(newKey);
+
+  const rows = await prisma.systemConfig.findMany({ where: { encrypted: true } });
+  let rotated = 0;
+
+  for (const row of rows) {
+    const plaintext = oldCipher.decrypt(row.value);
+    const reEncrypted = newCipher.encrypt(plaintext);
+    await prisma.systemConfig.update({
+      where: { id: row.id },
+      data: { value: reEncrypted },
+    });
+    rotated++;
+  }
+
+  return rotated;
 }
 
 export interface SetupStatus {

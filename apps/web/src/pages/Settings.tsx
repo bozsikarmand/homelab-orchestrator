@@ -9,6 +9,7 @@ import { PasswordSection } from '../components/settings/PasswordSection';
 import { PlayitSection } from '../components/settings/PlayitSection';
 import { SecretsBackendSection } from '../components/settings/SecretsBackendSection';
 import { SecretsRotationSection } from '../components/settings/SecretsRotationSection';
+import { PlatformSecretsSection } from '../components/settings/PlatformSecretsSection';
 import { NetworkSection } from '../components/settings/NetworkSection';
 import { CloudflareSection } from '../components/settings/CloudflareSection';
 import { ProvidersSection } from '../components/settings/ProvidersSection';
@@ -68,6 +69,9 @@ export default function Settings() {
 
         {/* Secret Rotation */}
         <SecretsRotationSection />
+
+        {/* Platform Secrets */}
+        <PlatformSecretsSection />
 
         {/* Authentication */}
         <AuthSection />
