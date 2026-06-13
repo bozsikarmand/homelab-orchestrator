@@ -25,8 +25,10 @@ if [ -d "/data/tf-workspaces" ]; then
 fi
 
 # Ensure the app user can write .env for platform secret rotation
+# while keeping the host group readable (usually the deploy user's group).
 if [ -f "/opt/orchestrator/.env" ]; then
-  chown app:app /opt/orchestrator/.env 2>/dev/null || true
+  chown app /opt/orchestrator/.env 2>/dev/null || true
+  chmod 640 /opt/orchestrator/.env 2>/dev/null || true
 fi
 
 # Run Prisma migrations as app user
