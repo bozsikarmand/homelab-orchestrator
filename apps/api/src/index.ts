@@ -31,6 +31,7 @@ import { metricsRouter } from './routes/metrics.js';
 import { cloudflareRouter } from './routes/cloudflare.js';
 import { openbaoProxyRouter } from './routes/openbao-proxy.js';
 import { secretRotationRouter } from './routes/secret-rotation.js';
+import { platformSecretsRouter } from './routes/platform-secrets.js';
 import { errorHandler } from './middleware/error.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
 import { requestLogger, getRequestMetrics } from './middleware/requestLogger.js';
@@ -204,6 +205,7 @@ app.use('/api/monitoring', apiRateLimit, monitoringRouter);
 app.use('/api/cloudflare', apiRateLimit, cloudflareRouter);
 app.use('/api/secrets/openbao', openbaoProxyRouter);
 app.use('/api', apiRateLimit, secretRotationRouter);
+app.use('/api/settings/platform-secrets', apiRateLimit, platformSecretsRouter);
 
 // Prometheus metrics (no auth, no rate limit — scraped by Prometheus)
 app.use('/metrics', metricsRouter);

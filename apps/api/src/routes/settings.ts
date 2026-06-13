@@ -4,6 +4,7 @@ import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
 import { getConfigService } from '../services/config.js';
 import { auditRequest } from '../services/audit.js';
 import { OpenBaoClient, getOpenBaoClient } from '../services/openbao.js';
+import { updateEnvValue } from '../lib/env-writer.js';
 
 export const settingsRouter: Router = Router();
 
@@ -346,24 +347,11 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
     }
 
     // 3. Keep .env in sync for Terraform / container bootstrap fallback
-    const { exec } = await import('child_process');
-    const { promisify } = await import('util');
-    const execAsync = promisify(exec);
-
-    const envPath = '/opt/orchestrator/.env';
-    const updateEnv = async (key: string, value: string) => {
-      try {
-        await execAsync(`grep -q '^${key}=' '${envPath}' && sed -i 's|^${key}=.*|${key}=${value}|' '${envPath}' || echo '${key}=${value}' >> '${envPath}'`);
-      } catch {
-        // ignore
-      }
-    };
-
-    await updateEnv('SMTP_HOST', body.host);
-    await updateEnv('SMTP_PORT', body.port);
-    await updateEnv('SMTP_USER', body.user);
-    await updateEnv('SMTP_PASS', body.pass);
-    await updateEnv('SMTP_FROM', body.from);
+    updateEnvValue('SMTP_HOST', body.host);
+    updateEnvValue('SMTP_PORT', body.port);
+    updateEnvValue('SMTP_USER', body.user);
+    updateEnvValue('SMTP_PASS', body.pass);
+    updateEnvValue('SMTP_FROM', body.from);
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getOpenBaoClient } from '../services/openbao.js';
 import { getConfigService } from '../services/config.js';
 import { AppError } from '../middleware/error.js';
+import { updateEnvValue } from '../lib/env-writer.js';
 
 export const openbaoProxyRouter: Router = Router();
 
@@ -129,24 +130,11 @@ openbaoProxyRouter.post('/smtp', async (req, res, next) => {
     }
 
     // 3. Keep .env in sync for Terraform / container bootstrap fallback
-    const { exec } = await import('child_process');
-    const { promisify } = await import('util');
-    const execAsync = promisify(exec);
-
-    const envPath = '/opt/orchestrator/.env';
-    const updateEnv = async (key: string, value: string) => {
-      try {
-        await execAsync(`grep -q '^${key}=' '${envPath}' && sed -i 's|^${key}=.*|${key}=${value}|' '${envPath}' || echo '${key}=${value}' >> '${envPath}'`);
-      } catch {
-        // ignore
-      }
-    };
-
-    await updateEnv('SMTP_HOST', host);
-    await updateEnv('SMTP_PORT', port);
-    await updateEnv('SMTP_USER', user);
-    await updateEnv('SMTP_PASS', pass);
-    await updateEnv('SMTP_FROM', from);
+    updateEnvValue('SMTP_HOST', host);
+    updateEnvValue('SMTP_PORT', port);
+    updateEnvValue('SMTP_USER', user);
+    updateEnvValue('SMTP_PASS', pass);
+    updateEnvValue('SMTP_FROM', from);
 
     res.json({ success: true, openbao: openbaoOk, restartRequired: false });
   } catch (err) {
