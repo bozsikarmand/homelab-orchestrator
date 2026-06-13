@@ -24,6 +24,11 @@ if [ -d "/data/tf-workspaces" ]; then
   chown -R app:app /data/tf-workspaces /data/backups 2>/dev/null || true
 fi
 
+# Ensure the app user can write .env for platform secret rotation
+if [ -f "/opt/orchestrator/.env" ]; then
+  chown app:app /opt/orchestrator/.env 2>/dev/null || true
+fi
+
 # Run Prisma migrations as app user
 echo "Running database migrations..."
 echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
