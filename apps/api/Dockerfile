@@ -83,11 +83,15 @@ COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
 # Copy service catalog + terraform modules (needed at runtime)
 COPY packages/services/ packages/services/
 
-# Install deps, generate Prisma client, then reinstall prod-only in one layer
-RUN pnpm install && \
+# Install deps, generate Prisma client, then reinstall prod-only in one layer.
+# Build tools are kept only for the install phase so optional native bindings
+# (ssh2 crypto, cpu-features) actually compile instead of silently falling back.
+RUN apk add --no-cache build-base python3 make g++ && \
+    pnpm install && \
     pnpm --filter @homelab/api exec prisma generate && \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules && \
     pnpm install --prod --frozen-lockfile && \
+    apk del build-base python3 make g++ && \
     rm -rf /root/.cache/pnpm /root/.local/share/pnpm/store && \
     rm -rf /app/node_modules/.pnpm/ssh2@*/node_modules/ssh2/test 2>/dev/null; \
     rm -rf /etc/ssh/ssh_host_* 2>/dev/null; true
