@@ -196,7 +196,15 @@
     "admin": "Admin",
     "logs": "Logs",
     "confirmDestroy": "Are you sure?",
-    "uploadFailed": "Upload failed"
+    "uploadFailed": "Upload failed",
+    "rotateCredentials": "Rotate credentials",
+    "rotateStarted": "Credential rotation started",
+    "rotateType": "Rotation type",
+    "rotateDatabaseRoot": "Database root password",
+    "rotatePlayitSecret": "playit.gg secret",
+    "rotateOpenBaoToken": "OpenBao service token",
+    "rotateNewValue": "New secret value",
+    "rotateNewValuePlaceholder": "Paste the new secret value"
   },
   "jobs": {
     "title": "Jobs",
@@ -444,7 +452,17 @@
     "licenseActivated": "License activated successfully",
     "licenseInvalid": "Invalid license key",
     "activate": "Activate",
-    "noLicenseKey": "No license key configured"
+    "noLicenseKey": "No license key configured",
+    "rotationTitle": "Secret rotation",
+    "rotateAll": "Rotate all",
+    "noRotationTargets": "No rotatable secrets found.",
+    "rotationKvPath": "KV: {{path}}/{{key}}",
+    "rotationOpenBaoRoot": "OpenBao root token",
+    "rotate": "Rotate",
+    "playitNewSecret": "New playit.gg secret",
+    "playitNewSecretPlaceholder": "Paste the new secret key from playit.gg",
+    "affectedServices": "Affected services:",
+    "rotationStarted": "Rotation started"
   },
   "setup": {
     "steps": {

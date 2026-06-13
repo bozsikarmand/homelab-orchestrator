@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
+import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
@@ -1196,10 +1197,42 @@ export default function ServiceDetail() {
     refetchInterval: 5000,
   });
 
+  const { currentOrg, user } = useAuth();
+  const canRotate = currentOrg?.role === 'ADMIN' || currentOrg?.role === 'OWNER' || user?.isPlatformAdmin;
+
+  const [rotateModalOpen, setRotateModalOpen] = useState(false);
+  const [rotateType, setRotateType] = useState<'database-root' | 'kv-secret' | 'openbao-service-token'>('database-root');
+  const [rotateNewValue, setRotateNewValue] = useState('');
+
   const actionMutation = useMutation({
     mutationFn: ({ action }: { action: string }) => api.post(`/services/${id}/${action}`),
     onSuccess: (res: any) => {
       toast.success(t('services.actionStarted'));
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+      if (res.job?.id) setActiveJobId(res.job.id);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const rotateMutation = useMutation({
+    mutationFn: async () => {
+      const body: Record<string, unknown> = { rotationType: rotateType };
+      if (rotateType === 'kv-secret') {
+        body.path = 'playit/minecraft';
+        body.key = 'secret_key';
+        body.newValue = rotateNewValue;
+      }
+      if (rotateType === 'openbao-service-token') {
+        body.policyName = 'playit-minecraft-read';
+        body.displayName = 'playit-minecraft';
+        body.tokenFilePath = '/home/deploy/.config/openbao-token';
+      }
+      return api.post(`/services/${id}/rotate-credentials`, body);
+    },
+    onSuccess: (res: any) => {
+      toast.success(t('services.rotateStarted'));
+      setRotateModalOpen(false);
+      setRotateNewValue('');
       queryClient.invalidateQueries({ queryKey: ['service', id] });
       if (res.job?.id) setActiveJobId(res.job.id);
     },
@@ -1325,6 +1358,14 @@ export default function ServiceDetail() {
               <button onClick={() => actionMutation.mutate({ action: 'restart' })} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700">
                 <RotateCcw className="w-4 h-4" /> {t('common.restart')}
               </button>
+              {canRotate && (
+                <button
+                  onClick={() => setRotateModalOpen(true)}
+                  className="flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-1.5 text-sm text-white hover:bg-purple-700"
+                >
+                  <Key className="w-4 h-4" /> {t('services.rotateCredentials')}
+                </button>
+              )}
             </>
           )}
           {['STOPPED', 'DEPLOYING', 'ERROR'].includes(service.status) && (
@@ -1525,6 +1566,65 @@ export default function ServiceDetail() {
         requirePassword
         loading={deleteMutation.isPending}
       />
+
+      {/* Rotate credentials modal */}
+      {rotateModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setRotateModalOpen(false)}>
+          <div
+            className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+              {t('services.rotateCredentials')}
+            </h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {t('services.rotateType', { defaultValue: 'Rotation type' })}
+                </label>
+                <select
+                  value={rotateType}
+                  onChange={(e) => setRotateType(e.target.value as typeof rotateType)}
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                >
+                  <option value="database-root">{t('services.rotateDatabaseRoot', { defaultValue: 'Database root password' })}</option>
+                  <option value="kv-secret">{t('services.rotatePlayitSecret', { defaultValue: 'playit.gg secret' })}</option>
+                  <option value="openbao-service-token">{t('services.rotateOpenBaoToken', { defaultValue: 'OpenBao service token' })}</option>
+                </select>
+              </div>
+              {rotateType === 'kv-secret' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    {t('services.rotateNewValue', { defaultValue: 'New secret value' })}
+                  </label>
+                  <input
+                    type="text"
+                    value={rotateNewValue}
+                    onChange={(e) => setRotateNewValue(e.target.value)}
+                    placeholder={t('services.rotateNewValuePlaceholder', { defaultValue: 'Paste the new playit secret key' })}
+                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setRotateModalOpen(false)}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={() => rotateMutation.mutate()}
+                disabled={rotateMutation.isPending || (rotateType === 'kv-secret' && !rotateNewValue)}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 transition-colors"
+              >
+                {rotateMutation.isPending ? t('common.loading') : t('services.rotateCredentials')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

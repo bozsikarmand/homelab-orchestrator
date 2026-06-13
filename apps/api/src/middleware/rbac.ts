@@ -22,6 +22,16 @@ declare global {
 }
 
 /**
+ * Require platform admin privileges.
+ */
+export function requirePlatformAdmin(req: Request, _res: Response, next: NextFunction) {
+  if (!req.user?.isPlatformAdmin) {
+    return next(new AppError(403, 'Platform admin access required', 'FORBIDDEN'));
+  }
+  next();
+}
+
+/**
  * Require org membership with minimum role.
  * Reads orgId from req.params.orgId or req.user.orgId (from JWT).
  */

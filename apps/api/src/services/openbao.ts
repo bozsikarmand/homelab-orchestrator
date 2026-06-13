@@ -98,6 +98,82 @@ export class OpenBaoClient {
     await this.kvDeleteMetadata(path);
   }
 
+  // --- Token management ---
+
+  /**
+   * Create a new root token. Requires a token with root policy.
+   * Returns the new client token.
+   */
+  async createRootToken(): Promise<string> {
+    const result = await this.request<{ auth: { client_token: string } }>('auth/token/create', {
+      method: 'POST',
+      body: {
+        policies: ['root'],
+        ttl: '0',
+        renewable: false,
+        no_parent: true,
+      },
+    });
+    return result.auth.client_token;
+  }
+
+  /**
+   * Create a service token scoped to the given policies.
+   */
+  async createServiceToken(
+    policies: string[],
+    displayName: string,
+    ttl = '8760h',
+  ): Promise<string> {
+    const result = await this.request<{ auth: { client_token: string } }>('auth/token/create', {
+      method: 'POST',
+      body: {
+        policies,
+        ttl,
+        display_name: displayName,
+        renewable: true,
+      },
+    });
+    return result.auth.client_token;
+  }
+
+  /**
+   * Revoke a specific token (requires sufficient privileges).
+   */
+  async revokeToken(token: string): Promise<void> {
+    await this.request('auth/token/revoke', {
+      method: 'POST',
+      body: { token },
+    });
+  }
+
+  /**
+   * Revoke the token currently used by this client.
+   */
+  async revokeSelfToken(): Promise<void> {
+    await this.request('auth/token/revoke-self', { method: 'POST' });
+  }
+
+  // --- Generic KV v2 helpers ---
+
+  /**
+   * Write data to an arbitrary KV v2 path.
+   */
+  async writeKv(path: string, data: Record<string, string>): Promise<void> {
+    await this.request(`${this.mount}/data/${path}`, {
+      method: 'POST',
+      body: { data },
+    });
+  }
+
+  /**
+   * Read data from an arbitrary KV v2 path.
+   */
+  async readKv(path: string): Promise<Record<string, string> | null> {
+    const result = await this.requestOptional<KvReadResponse>(`${this.mount}/data/${path}`);
+    return result?.data?.data ?? null;
+  }
+
   /**
    * Check if OpenBao is reachable and the token is valid.
    */

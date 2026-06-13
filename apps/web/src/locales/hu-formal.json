@@ -189,7 +189,15 @@
     "admin": "Admin",
     "logs": "Napló",
     "confirmDestroy": "Biztosan törli?",
-    "uploadFailed": "Feltöltés sikertelen"
+    "uploadFailed": "Feltöltés sikertelen",
+    "rotateCredentials": "Hitelesítő adatok cseréje",
+    "rotateStarted": "Hitelesítő adatok cseréje elindult",
+    "rotateType": "Csere típusa",
+    "rotateDatabaseRoot": "Adatbázis root jelszó",
+    "rotatePlayitSecret": "playit.gg kulcs",
+    "rotateOpenBaoToken": "OpenBao service token",
+    "rotateNewValue": "Új titkos érték",
+    "rotateNewValuePlaceholder": "Illessze be az új titkos értéket"
   },
   "jobs": {
     "title": "Feladatok",
@@ -437,7 +445,17 @@
     "licenseActivated": "Licensz sikeresen aktiválva",
     "licenseInvalid": "Érvénytelen licensz kulcs",
     "activate": "Aktiválás",
-    "noLicenseKey": "Nincs licensz kulcs konfigurálva"
+    "noLicenseKey": "Nincs licensz kulcs konfigurálva",
+    "rotationTitle": "Titkos kulcsok cseréje",
+    "rotateAll": "Összes cseréje",
+    "noRotationTargets": "Nincs elérhető cserélhető titkos kulcs.",
+    "rotationKvPath": "KV: {{path}}/{{key}}",
+    "rotationOpenBaoRoot": "OpenBao root token",
+    "rotate": "Csere",
+    "playitNewSecret": "Új playit.gg kulcs",
+    "playitNewSecretPlaceholder": "Illessze be az új playit secret key-t",
+    "affectedServices": "Érintett szolgáltatások:",
+    "rotationStarted": "Csere elindult"
   },
   "setup": {
     "steps": {
