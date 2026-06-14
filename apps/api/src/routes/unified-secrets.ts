@@ -60,10 +60,23 @@ unifiedSecretsRouter.post('/rotate-all', requirePlatformAdmin, async (req, res, 
       }
     }
 
+    const orgId = req.user!.orgId
+      || (await prisma.orgMember.findFirst({
+        where: { userId: req.user!.userId },
+        select: { orgId: true },
+      }))?.orgId
+      || (await prisma.organization.findFirst({
+        select: { id: true },
+      }))?.id
+      || '';
+    if (!orgId) {
+      throw new AppError(400, 'No organization context found for user', 'INVALID_INPUT');
+    }
+
     const job = await prisma.job.create({
       data: {
         type: 'ROTATE_ALL_SECRETS',
-        orgId: req.user!.orgId ?? '',
+        orgId,
         triggeredById: req.user!.userId,
         payload: {
           steps: requestedSteps,
