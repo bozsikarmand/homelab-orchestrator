@@ -11,14 +11,19 @@ export type RotationStepId =
   | 'OPENBAO_ROOT'
   | 'PLAYIT_GLOBAL';
 
-export interface RotationStepInfo {
-  id: RotationStepId;
+interface RotationStepMeta {
   name: string;
   type: 'platform' | 'external-api' | 'openbao-root' | 'kv-secret' | 'manual';
   description: string;
   restartRequired: boolean;
   manualInputRequired: boolean;
   irreversible: boolean;
+}
+
+export interface RotationStepInfo extends RotationStepMeta {
+  id: RotationStepId;
+  configured: boolean;
+  currentPrefix: string | null;
 }
 
 export interface RotationStepResult {
@@ -41,10 +46,7 @@ export interface RotationExecutionResult {
   restartRequired: boolean;
 }
 
-const STEP_META: Record<
-  RotationStepId,
-  Omit<RotationStepInfo, 'id'> & { dependsOnEnv?: string[] }
-> = {
+const STEP_META: Record<RotationStepId, RotationStepMeta & { dependsOnEnv?: string[] }> = {
   JWT_SECRET: {
     name: 'JWT Secret',
     type: 'platform',
@@ -150,6 +152,7 @@ function isConfigured(envKeys: string[]): boolean {
 
 export async function buildRotationPlan(): Promise<RotationPlan> {
   const platformSecrets = listPlatformSecrets();
+  const platformMap = new Map(platformSecrets.map((s) => [s.key, s]));
   const steps: RotationStepInfo[] = [];
 
   // Platform secrets: include all that are configured, except SMTP_PASS and PVE_API_TOKEN
@@ -161,15 +164,27 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
     if (secret.key === 'SMTP_PASS' && resendActive) continue;
     if (secret.key === 'PVE_API_TOKEN' && proxmoxActive) continue;
     const meta = STEP_META[secret.key];
-    steps.push({ id: secret.key, ...meta });
+    steps.push({ id: secret.key, ...meta, configured: secret.configured, currentPrefix: secret.currentPrefix });
   }
 
   // External API rotators
   if (resendActive) {
-    steps.push({ id: 'RESEND_API_KEY', ...STEP_META.RESEND_API_KEY });
+    const smtp = platformMap.get('SMTP_PASS');
+    steps.push({
+      id: 'RESEND_API_KEY',
+      ...STEP_META.RESEND_API_KEY,
+      configured: smtp?.configured ?? false,
+      currentPrefix: smtp?.currentPrefix ?? null,
+    });
   }
   if (proxmoxActive) {
-    steps.push({ id: 'PROXMOX_API_KEY', ...STEP_META.PROXMOX_API_KEY });
+    const pve = platformMap.get('PVE_API_TOKEN');
+    steps.push({
+      id: 'PROXMOX_API_KEY',
+      ...STEP_META.PROXMOX_API_KEY,
+      configured: pve?.configured ?? false,
+      currentPrefix: pve?.currentPrefix ?? null,
+    });
   }
 
   // OpenBao root
@@ -177,7 +192,12 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
   const configService = getConfigService();
   const openbaoConfig = await configService.getConfig<{ token?: string }>('secrets.openbao');
   if (openbaoConfig?.token) {
-    steps.push({ id: 'OPENBAO_ROOT', ...STEP_META.OPENBAO_ROOT });
+    steps.push({
+      id: 'OPENBAO_ROOT',
+      ...STEP_META.OPENBAO_ROOT,
+      configured: true,
+      currentPrefix: openbaoConfig.token.length > 8 ? `${openbaoConfig.token.slice(0, 4)}****${openbaoConfig.token.slice(-4)}` : '****',
+    });
   }
 
   // playit.gg
@@ -193,11 +213,15 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
   });
 
   // Always show playit as a manual target if it is configured somewhere.
-  const playitConfigured =
-    (await configService.getConfig<string>('playit.secretKey')) != null ||
-    minecraftServices.length > 0;
+  const playitSecret = await configService.getConfig<string>('playit.secretKey');
+  const playitConfigured = playitSecret != null || minecraftServices.length > 0;
   if (playitConfigured) {
-    steps.push({ id: 'PLAYIT_GLOBAL', ...STEP_META.PLAYIT_GLOBAL });
+    steps.push({
+      id: 'PLAYIT_GLOBAL',
+      ...STEP_META.PLAYIT_GLOBAL,
+      configured: playitSecret != null,
+      currentPrefix: playitSecret && playitSecret.length > 8 ? `${playitSecret.slice(0, 4)}****${playitSecret.slice(-4)}` : null,
+    });
   }
 
   const restartRequired = steps.some((s) => s.restartRequired);
@@ -241,7 +265,7 @@ export async function executeRotationPlan(
       await logger.error(`Rotation step failed: ${meta.name}: ${errorMessage}`);
       return {
         completedSteps,
-        failedStep: { id, ...meta },
+        failedStep: { id, ...meta, configured: false, currentPrefix: null },
         error: errorMessage,
         restartRequired,
       };
