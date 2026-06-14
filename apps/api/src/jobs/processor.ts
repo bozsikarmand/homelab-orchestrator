@@ -14,6 +14,7 @@ import { handleStartService } from './handlers/start-service.js';
 import { handleStopService } from './handlers/stop-service.js';
 import { handleRestartService } from './handlers/restart-service.js';
 import { handleRotateCredentials } from './handlers/rotate-credentials.js';
+import { handleRotateAllSecrets } from './handlers/rotate-all-secrets.js';
 import { handleBackupCreate } from './handlers/backup-create.js';
 import { handleBackupRestore } from './handlers/backup-restore.js';
 import { handleBackupCleanup } from './handlers/backup-cleanup.js';
@@ -31,6 +32,7 @@ const handlers: Record<string, JobHandler> = {
   'stop-service': handleStopService,
   'restart-service': handleRestartService,
   'rotate-credentials': handleRotateCredentials,
+  'rotate-all-secrets': handleRotateAllSecrets,
   'backup-create': handleBackupCreate,
   'backup-restore': handleBackupRestore,
   'backup-cleanup': handleBackupCleanup,

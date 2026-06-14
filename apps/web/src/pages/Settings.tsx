@@ -8,8 +8,7 @@ import { AuthSection } from '../components/settings/AuthSection';
 import { PasswordSection } from '../components/settings/PasswordSection';
 import { PlayitSection } from '../components/settings/PlayitSection';
 import { SecretsBackendSection } from '../components/settings/SecretsBackendSection';
-import { SecretsRotationSection } from '../components/settings/SecretsRotationSection';
-import { PlatformSecretsSection } from '../components/settings/PlatformSecretsSection';
+import { SecretsSection } from '../components/settings/SecretsSection';
 import { NetworkSection } from '../components/settings/NetworkSection';
 import { CloudflareSection } from '../components/settings/CloudflareSection';
 import { ProvidersSection } from '../components/settings/ProvidersSection';
@@ -67,11 +66,8 @@ export default function Settings() {
         {/* Secrets Backend */}
         <SecretsBackendSection />
 
-        {/* Secret Rotation */}
-        <SecretsRotationSection />
-
-        {/* Platform Secrets */}
-        <PlatformSecretsSection />
+        {/* Secrets (platform + external + OpenBao + playit) */}
+        <SecretsSection />
 
         {/* Authentication */}
         <AuthSection />
