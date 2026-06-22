@@ -590,10 +590,22 @@
       "enableAndContinue": "Engedélyezés és folytatás",
       "skipAndContinue": "Kihagyás és folytatás",
       "schedules": {
-        "postgres": { "label": "PostgreSQL adatbázis", "desc": "Szolgáltatás konfigurációk, hitelesítő adatok, napló" },
-        "tfstate": { "label": "Terraform állapot", "desc": "Infrastruktúra állapotfájlok" },
-        "openbao": { "label": "OpenBao titkok", "desc": "Titoktároló adatok" },
-        "vmsnapshots": { "label": "VM pillanatképek", "desc": "Proxmox VM pillanatképek" }
+        "postgres": {
+          "label": "PostgreSQL adatbázis",
+          "desc": "Szolgáltatás konfigurációk, hitelesítő adatok, napló"
+        },
+        "tfstate": {
+          "label": "Terraform állapot",
+          "desc": "Infrastruktúra állapotfájlok"
+        },
+        "openbao": {
+          "label": "OpenBao titkok",
+          "desc": "Titoktároló adatok"
+        },
+        "vmsnapshots": {
+          "label": "VM pillanatképek",
+          "desc": "Proxmox VM pillanatképek"
+        }
       }
     },
     "step": "{{step}}. lépés"
@@ -867,5 +879,19 @@
     "COMPLETED": "Kész",
     "FAILED": "Sikertelen",
     "CANCELLED": "Megszakítva"
+  },
+  "members": {
+    "title": "Tagok",
+    "invite": "Tag meghívasa",
+    "pendingInvites": "Fuggy meghívasok",
+    "noInvites": "Nincsenek fuggy meghívasok",
+    "revokeConfirm": "Biztosan viszza szeretnét vonni ez a meghívatót?",
+    "noOrg": "Nincs kivásztva szervezet",
+    "expires": "Lejárat",
+    "invitedBy": "Meghívta",
+    "inviteTitle": "Tag meghívasa",
+    "emailLabel": "E-mail cím",
+    "roleLabel": "Szerekrór",
+    "sendInvite": "Meghívó kuldése"
   }
 }

@@ -597,10 +597,22 @@
       "enableAndContinue": "Enable & Continue",
       "skipAndContinue": "Skip & Continue",
       "schedules": {
-        "postgres": { "label": "PostgreSQL Database", "desc": "Service configs, credentials, audit logs" },
-        "tfstate": { "label": "Terraform State", "desc": "Infrastructure state files" },
-        "openbao": { "label": "OpenBao Secrets", "desc": "Secret vault data" },
-        "vmsnapshots": { "label": "VM Snapshots", "desc": "Proxmox VM snapshots" }
+        "postgres": {
+          "label": "PostgreSQL Database",
+          "desc": "Service configs, credentials, audit logs"
+        },
+        "tfstate": {
+          "label": "Terraform State",
+          "desc": "Infrastructure state files"
+        },
+        "openbao": {
+          "label": "OpenBao Secrets",
+          "desc": "Secret vault data"
+        },
+        "vmsnapshots": {
+          "label": "VM Snapshots",
+          "desc": "Proxmox VM snapshots"
+        }
       }
     },
     "step": "Step {{step}}"
@@ -874,5 +886,19 @@
     "COMPLETED": "Completed",
     "FAILED": "Failed",
     "CANCELLED": "Cancelled"
+  },
+  "members": {
+    "title": "Members",
+    "invite": "Invite member",
+    "pendingInvites": "Pending invites",
+    "noInvites": "No pending invites",
+    "revokeConfirm": "Are you sure you want to revoke this invite?",
+    "noOrg": "No organization selected",
+    "expires": "Expires",
+    "invitedBy": "Invited by",
+    "inviteTitle": "Invite member",
+    "emailLabel": "Email",
+    "roleLabel": "Role",
+    "sendInvite": "Send invite"
   }
 }
