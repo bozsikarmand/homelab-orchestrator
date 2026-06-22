@@ -10,7 +10,8 @@
     "settings": "Beállítások",
     "security": "Biztonság",
     "billing": "Számlázás",
-    "services": "Szolgáltatások"
+    "services": "Szolgáltatások",
+    "members": "Tagok"
   },
   "common": {
     "loading": "Betöltés...",
