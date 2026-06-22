@@ -70,6 +70,22 @@ function isMinecraftService(service: { catalogSlug: string; config: unknown }): 
   return false;
 }
 
+/**
+ * Identify the orchestrator's own IP from its API URL so the orchestrator VM
+ * is not listed as a regular managed service.
+ */
+function getOrchestratorIp(): string | null {
+  try {
+    const url = process.env.ORCHESTRATOR_API_URL;
+    if (url) {
+      return new URL(url).hostname;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return null;
+}
+
 // List services for org
 servicesRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
@@ -94,11 +110,15 @@ servicesRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) =
     });
 
     // Flatten: attach activeJobId to each service
-    const result = services.map((s) => ({
-      ...s,
-      activeJobId: s.jobs[0]?.id ?? null,
-      jobs: undefined,
-    }));
+    // Filter out the orchestrator VM so it cannot manage itself as a service.
+    const orchestratorIp = getOrchestratorIp();
+    const result = services
+      .filter((s) => s.ipAddress !== orchestratorIp)
+      .map((s) => ({
+        ...s,
+        activeJobId: s.jobs[0]?.id ?? null,
+        jobs: undefined,
+      }));
 
     res.json({ services: result });
   } catch (err) {
