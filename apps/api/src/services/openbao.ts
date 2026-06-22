@@ -357,11 +357,29 @@ path "sys/leases/renew" {
  * Returns null if OpenBao is not configured or not available.
  */
 export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
-  const configService = getConfigService();
-  const config = await configService.getConfig<OpenBaoConfig>('secrets.openbao');
-
-  if (config?.url && config?.token) {
-    return new OpenBaoClient(config);
+  // Avoid recursive Transit decryption: decrypting the OpenBao config through
+  // OpenBao itself creates a deadlock because the config stores the root token.
+  // Read the raw row and only attempt local decryption; if it is Transit-encrypted,
+  // fall back to auto-detection (which cannot use OpenBao either).
+  const raw = await prisma.systemConfig.findUnique({ where: { key: 'secrets.openbao' } });
+  if (raw?.value) {
+    let value = raw.value;
+    if (value.startsWith('transit:')) {
+      return autoDetectOpenBao();
+    }
+    if (raw.encrypted) {
+      try {
+        value = decrypt(value);
+      } catch {
+        return autoDetectOpenBao();
+      }
+    }
+    try {
+      const config = JSON.parse(value) as OpenBaoConfig;
+      if (config?.url && config?.token) {
+        return new OpenBaoClient(config);
+      }
+    } catch {}
   }
 
   // Auto-detect from deployed OpenBao service instance
