@@ -10,7 +10,8 @@
     "settings": "Settings",
     "security": "Security",
     "billing": "Billing",
-    "services": "Services"
+    "services": "Services",
+    "members": "Members"
   },
   "common": {
     "loading": "Loading...",
