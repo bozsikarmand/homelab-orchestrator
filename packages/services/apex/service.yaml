@@ -421,6 +421,26 @@ variables:
     label: "Domain"
     description: "Domain for the APEX instance (e.g., apex.example.com)"
 
+  # --- Git integration (optional) ---
+  - name: git_repo_url
+    type: string
+    required: false
+    label: "Git Repository URL"
+    description: "SSH URL of the git repository for APEX app export/import (e.g., git@gitlab.com:org/apex-apps.git). Leave empty to disable git sync."
+
+  - name: git_branch
+    type: string
+    required: false
+    label: "Git Branch"
+    description: "Branch to use for APEX app export/import"
+    default: "main"
+
+  - name: git_deploy_key
+    type: password
+    required: false
+    label: "Git Deploy Key"
+    description: "SSH private key for git push. Stored in OpenBao alongside other APEX secrets. Leave empty to use the orchestrator's default key."
+
 terraform:
   module: "./terraform"
   variableMapping:

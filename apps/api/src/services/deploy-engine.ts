@@ -239,8 +239,11 @@ export class DeployEngine {
       const outputs = await runner.getOutput(workspacePath);
 
       // 8. Extract IP address from outputs
+      // APEX services emit web_vm_ip/db_vm_ip instead of vm_ip — the web VM is
+      // the public face, so fall back to web_vm_ip (fixes CF DNS + Traefik
+      // routing never running for apex).
       let ipAddress: string | null = null;
-      const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'] ?? outputs['public_ip'];
+      const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'] ?? outputs['public_ip'] ?? outputs['web_vm_ip'];
       if (ipOutput) {
         ipAddress = typeof ipOutput === 'object' && ipOutput !== null
           ? (ipOutput as Record<string, unknown>).value as string

@@ -343,6 +343,7 @@ model Service {
   updatedAt       DateTime      @updatedAt
 
   jobs            Job[]
+  logs            ServiceLog[]
 
   @@index([orgId])
   @@index([serverId])
@@ -427,6 +428,11 @@ enum JobType {
 
   // Monitoring
   HEALTH_CHECK
+
+  // APEX service jobs
+  APEX_GIT_SYNC
+  APEX_UPDATE
+  APEX_WORKSPACE
 }
 
 enum JobStatus {
@@ -769,6 +775,8 @@ enum BackupType {
   VM_SNAPSHOT
   CONFIG_FILES
   SERVICE_DATA
+  ORACLE_EXPDB
+  APEX_EXPORT
 }
 
 enum BackupStatus {
@@ -798,4 +806,24 @@ model SystemConfig {
   updatedAt DateTime @updatedAt
 
   @@map("system_config")
+}
+
+// =============================================================================
+// Service Logs (aggregated from service VMs)
+// =============================================================================
+
+model ServiceLog {
+  id        String   @id @default(cuid())
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  source    String   // e.g., "tomcat", "ords", "oracle-alert", "journald"
+  level     LogLevel @default(INFO)
+  message   String
+  loggedAt  DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([serviceId, source, loggedAt])
+  @@map("service_logs")
 }

@@ -152,6 +152,81 @@ export class MonitorService {
       } as any);
     }
 
+    // 1b. APEX deep health checks
+    const apexServices = services.filter((s) => s.catalogSlug === 'apex');
+    for (const service of apexServices) {
+      try {
+        const { resolveApexTargets, runOnDb, runOnWeb } = await import('./apex/common.js');
+        const targets = await resolveApexTargets(service as any);
+
+        // DB status
+        const dbStatusRes = await runOnDb(targets, 'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select status from v\\$instance;\\" | sqlplus -s / as sysdba"', { timeout: 30000 });
+        const dbStatus = dbStatusRes.stdout.includes('OPEN') ? 'UP' : 'DOWN';
+
+        // Session count
+        const sessionsRes = await runOnDb(targets, 'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select count(*) from v\\$session;\\" | sqlplus -s / as sysdba"', { timeout: 30000 });
+        const sessions = parseInt(sessionsRes.stdout.trim().split('\n').pop() || '0', 10);
+
+        // Tablespace usage
+        const tbsRes = await runOnDb(targets, 'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select round(sum(bytes)/1024/1024/1024,2) used_gb, round(sum(maxbytes)/1024/1024/1024,2) max_gb from dba_data_files;\\" | sqlplus -s / as sysdba"', { timeout: 30000 });
+        const tbsLines = tbsRes.stdout.trim().split('\n');
+        const tbsLast = tbsLines[tbsLines.length - 1] || '';
+        const [usedGb, maxGb] = tbsLast.split(/\s+/).map(Number);
+
+        // Listener
+        const listenerProbe = await tcpProbe(targets.dbIp, 1521, 5000);
+
+        // ORDS
+        const ordsRes = await runOnWeb(targets, 'systemctl is-active tomcat', { timeout: 10000 });
+        const ordsUp = ordsRes.stdout.trim() === 'active';
+
+        // Tomcat memory
+        const memRes = await runOnWeb(targets, 'systemctl show tomcat -p MemoryCurrent -p MemoryMax', { timeout: 10000 });
+        const memLines = memRes.stdout.trim().split('\n');
+        let memCurrent = 0, memMax = 0;
+        for (const line of memLines) {
+          if (line.startsWith('MemoryCurrent=')) memCurrent = parseInt(line.split('=')[1], 10);
+          if (line.startsWith('MemoryMax=')) memMax = parseInt(line.split('=')[1], 10);
+        }
+        const memPct = memMax > 0 ? Math.round((memCurrent / memMax) * 100) : null;
+
+        const overall = dbStatus === 'UP' && listenerProbe.status === 'UP' && ordsUp ? 'UP' : 'DEGRADED';
+
+        results.push({
+          targetType: 'SERVICE',
+          targetId: service.id,
+          targetName: `${service.name} (deep)`,
+          status: overall,
+          latencyMs: null,
+          statusCode: null,
+          error: overall === 'DEGRADED' ? 'One or more APEX components degraded' : null,
+          metadata: {
+            checks: {
+              dbStatus,
+              sessions,
+              tablespace: { usedGb, maxGb },
+              listener: listenerProbe.status,
+              ordsUp,
+              tomcatMemPct: memPct,
+            },
+          } as any,
+          checkedAt: new Date(),
+        } as any);
+      } catch (err: any) {
+        results.push({
+          targetType: 'SERVICE',
+          targetId: service.id,
+          targetName: `${service.name} (deep)`,
+          status: 'DOWN',
+          latencyMs: null,
+          statusCode: null,
+          error: err.message,
+          metadata: null,
+          checkedAt: new Date(),
+        } as any);
+      }
+    }
+
     // 2. Server stats (Proxmox)
     const servers = await prisma.server.findMany({
       where: { status: { in: ['READY', 'CONNECTED'] } },
@@ -388,6 +463,13 @@ export class MonitorService {
         return meta?.daysUntilExpiry ?? null;
       case 'latency':
         return result.latencyMs ?? null;
+      // APEX deep-check metrics (metadata.checks from the apex section of collectAll)
+      case 'apex_db_up':
+        return meta?.checks?.dbStatus === 'UP' ? 1 : meta?.checks?.dbStatus ? 0 : null;
+      case 'apex_ords_up':
+        return meta?.checks?.ordsUp === true ? 1 : meta?.checks?.ordsUp === false ? 0 : null;
+      case 'apex_tomcat_mem_pct':
+        return meta?.checks?.tomcatMemPct ?? null;
       default:
         return null;
     }
@@ -421,6 +503,27 @@ export class MonitorService {
 
     for (const rule of defaults) {
       await prisma.alertRule.create({ data: rule });
+    }
+  }
+
+  /**
+   * Seed APEX-specific alert rules. Idempotent by name — unlike
+   * seedDefaultRules() this also runs when other rules already exist.
+   * Non-apex services never produce these metrics (extractMetric returns
+   * null without metadata.checks), so the rules only fire on apex targets.
+   */
+  async seedApexRules(): Promise<void> {
+    const apexRules = [
+      { name: 'APEX Database Down', targetType: 'SERVICE' as const, metric: 'apex_db_up', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
+      { name: 'APEX ORDS Down', targetType: 'SERVICE' as const, metric: 'apex_ords_up', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
+      { name: 'APEX Tomcat Memory > 90%', targetType: 'SERVICE' as const, metric: 'apex_tomcat_mem_pct', operator: 'GT' as const, threshold: 90, severity: 'WARNING' as const, cooldownMinutes: 60, channels: ['in_app'] },
+    ];
+
+    for (const rule of apexRules) {
+      const existing = await prisma.alertRule.findFirst({ where: { name: rule.name } });
+      if (!existing) {
+        await prisma.alertRule.create({ data: rule });
+      }
     }
   }
 

@@ -93,6 +93,7 @@ traefikRouter.get('/config', async (req, res, next) => {
     const traefikServices: Record<string, unknown> = {};
     const tcpRouters: Record<string, unknown> = {};
     const tcpServices: Record<string, unknown> = {};
+    const middlewares: Record<string, unknown> = {};
     let needsTransport = false;
 
     for (const service of services) {
@@ -227,6 +228,37 @@ traefikRouter.get('/config', async (req, res, next) => {
       traefikServices[routerName] = { loadBalancer: lb };
 
       if (service.catalogSlug === 'apex') {
+        // ORDS/Tomcat listens on 8080 — getServiceBackend() returns a bare
+        // http://ip URL, so build the backend explicitly with the port.
+        const ip = service.ipAddress;
+        if (!ip) continue;
+        traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+
+        // Optional WAF middlewares (rate limit + in-flight cap + security
+        // headers), toggled per-service via PATCH /services/:id/apex/waf.
+        const waf = config?.waf as { enabled?: boolean; average?: number; burst?: number } | undefined;
+        let apexMiddlewares: string[] = [];
+        if (waf?.enabled) {
+          const wafSuffix = serviceIdSuffix;
+          middlewares[`apex-ratelimit-${wafSuffix}`] = {
+            rateLimit: { average: waf.average ?? 100, burst: waf.burst ?? 50 },
+          };
+          middlewares[`apex-inflight-${wafSuffix}`] = {
+            inFlightReq: { amount: 100 },
+          };
+          middlewares[`apex-headers-${wafSuffix}`] = {
+            headers: {
+              stsSeconds: 31536000,
+              stsIncludeSubdomains: true,
+              frameDeny: true,
+              contentTypeNosniff: true,
+              referrerPolicy: 'strict-origin-when-cross-origin',
+            },
+          };
+          apexMiddlewares = [`apex-ratelimit-${wafSuffix}`, `apex-inflight-${wafSuffix}`, `apex-headers-${wafSuffix}`];
+        }
+        const wafOpts = apexMiddlewares.length > 0 ? { middlewares: apexMiddlewares } : {};
+
         // Public route: apex.domain — allowlist: only root + public ORDS app paths
         // Everything else (admin, workspace, ords landing) is NOT routed on this subdomain
         routers[routerName] = {
@@ -235,6 +267,7 @@ traefikRouter.get('/config', async (req, res, next) => {
           entryPoints: ['websecure'],
           tls: {},
           priority: 20,
+          ...wafOpts,
         };
 
         // apex-admin.domain → CF Access protected, full access
@@ -243,6 +276,7 @@ traefikRouter.get('/config', async (req, res, next) => {
           service: routerName,
           entryPoints: ['websecure'],
           tls: {},
+          ...wafOpts,
         };
 
         // apex-ws.domain → CF Access protected, full access
@@ -251,6 +285,7 @@ traefikRouter.get('/config', async (req, res, next) => {
           service: routerName,
           entryPoints: ['websecure'],
           tls: {},
+          ...wafOpts,
         };
       } else if (service.catalogSlug === 'keycloak') {
         // Keycloak: auth.domain → :8080
@@ -299,6 +334,10 @@ traefikRouter.get('/config', async (req, res, next) => {
 
     if (Object.keys(routers).length > 0) {
       http.routers = routers;
+    }
+
+    if (Object.keys(middlewares).length > 0) {
+      http.middlewares = middlewares;
     }
 
     if (Object.keys(traefikServices).length > 0) {

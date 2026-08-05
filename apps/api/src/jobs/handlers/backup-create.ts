@@ -53,6 +53,20 @@ export async function handleBackupCreate(job: Job): Promise<void> {
         result = await service.backupServiceData(logger, job.data.config);
         break;
 
+      case 'ORACLE_EXPDB':
+      case 'APEX_EXPORT': {
+        const apexConfig = job.data.config as { serviceId?: string; method?: 'expdp' | 'rman' } | undefined;
+        if (!apexConfig?.serviceId) {
+          throw new Error('ORACLE_EXPDB/APEX_EXPORT backup requires config.serviceId');
+        }
+        result = await service.backupOracleApex(logger, {
+          serviceId: apexConfig.serviceId,
+          method: backupType === 'ORACLE_EXPDB' ? 'expdp' : 'expdp',
+          includeApexExport: backupType === 'APEX_EXPORT' || backupType === 'ORACLE_EXPDB',
+        });
+        break;
+      }
+
       case 'VM_SNAPSHOT': {
         const config = schedule?.config as { vmIds?: number[] } | undefined;
         const vmResult = await service.backupVmSnapshots(logger, config);

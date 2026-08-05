@@ -53,6 +53,7 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   curl \
   unzip \
   jq \
+  git \
   su-exec
 
 # Install OpenTofu (multi-arch)

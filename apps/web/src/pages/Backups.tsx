@@ -7,7 +7,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 import {
   Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
-  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2,
+  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive,
 } from 'lucide-react';
 
 const TYPE_ICONS: Record<string, typeof Database> = {
@@ -16,6 +16,8 @@ const TYPE_ICONS: Record<string, typeof Database> = {
   OPENBAO_SNAPSHOT: Shield,
   VM_SNAPSHOT: Server,
   SERVICE_DATA: Gamepad2,
+  ORACLE_EXPDB: Database,
+  APEX_EXPORT: FileArchive,
 };
 
 const STATUS_STYLES: Record<string, string> = {
