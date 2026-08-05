@@ -1,6 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-vi.mock('../../lib/prisma.js', () => ({
+vi.mock('../lib/prisma.js', () => ({
   prisma: {
     invite: {
       findFirst: vi.fn(),
@@ -16,23 +16,44 @@ vi.mock('../../lib/prisma.js', () => ({
     user: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
   },
 }));
 
-vi.mock('../../services/audit.js', () => ({
+vi.mock('../services/audit.js', () => ({
   audit: vi.fn().mockResolvedValue(undefined),
   getAuditContext: vi.fn().mockReturnValue({}),
 }));
 
-vi.mock('../../services/email.js', () => ({
+vi.mock('../services/email.js', () => ({
   sendInviteEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { prisma } from '../../lib/prisma.js';
+// The router applies authenticate + requireOrg('ADMIN') at the route level —
+// mock both as pass-throughs that inject the test user.
+vi.mock('../middleware/auth.js', () => ({
+  authenticate: (req: any, _res: any, next: any) => {
+    req.user = { userId: 'admin-1', orgId: 'org-1', isPlatformAdmin: false };
+    next();
+  },
+}));
+
+vi.mock('../middleware/rbac.js', () => ({
+  requireOrg: () => (_req: any, _res: any, next: any) => next(),
+}));
+
+vi.mock('../utils/jwt.js', () => ({
+  verifyBootstrapToken: vi.fn().mockReturnValue({ userId: 'user-1' }),
+  verifyKeycloakToken: vi.fn(),
+  extractKeycloakProfile: vi.fn(),
+}));
+
+import { prisma } from '../lib/prisma.js';
 import request from 'supertest';
 import express from 'express';
 import { inviteRouter } from './invites.js';
+import { errorHandler } from '../middleware/error.js';
 
 const mockPrisma = prisma as unknown as {
   invite: {
@@ -49,6 +70,7 @@ const mockPrisma = prisma as unknown as {
   user: {
     findUnique: ReturnType<typeof vi.fn>;
     findFirst: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -63,6 +85,7 @@ describe('Invites', () => {
   app.use(express.json());
   app.use(mockAuth);
   app.use('/invites', inviteRouter);
+  app.use(errorHandler);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -98,7 +121,7 @@ describe('Invites', () => {
         .send({ email: 'existing@example.com' });
 
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe('INVITE_EXISTS');
+      expect(res.body.error.code).toBe('INVITE_EXISTS');
     });
 
     it('rejects invalid email', async () => {
@@ -169,7 +192,7 @@ describe('Invites', () => {
       const res = await request(app).post('/invites/accept/test-token');
 
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe('INVITE_ALREADY_ACCEPTED');
+      expect(res.body.error.code).toBe('INVITE_ALREADY_ACCEPTED');
     });
   });
 
