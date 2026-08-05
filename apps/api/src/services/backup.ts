@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma.js';
 import { createProvider } from '../providers/registry.js';
 import { JobLogger } from '../jobs/log.js';
 import type { BackupType } from '../generated/prisma/client.js';
+import { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript } from './apex/common.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -311,6 +312,102 @@ export class BackupService {
 
     infra.disconnect();
     return { vmSnapshots: results };
+  }
+
+  /**
+   * Oracle APEX database backup via expdp + APEX app export.
+   * Streams the result into a restic repository.
+   */
+  async backupOracleApex(
+    logger: JobLogger,
+    config: { serviceId: string; method?: 'expdp' | 'rman'; includeApexExport?: boolean },
+  ): Promise<BackupResult> {
+    const { serviceId, method = 'expdp', includeApexExport = true } = config;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new Error('Service not found');
+    if (service.catalogSlug !== 'apex') throw new Error('Service is not an APEX service');
+
+    await ensureRepo();
+
+    const targets = await resolveApexTargets(service);
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const remoteBackupDir = `/tmp/orchestrator-backup-${timestamp}`;
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), `apex-backup-${serviceId}-`));
+
+    try {
+      // 1. Create remote backup directory
+      await runOnDb(targets, `mkdir -p ${remoteBackupDir}`);
+
+      // 2. Run database backup (expdp or rman)
+      if (method === 'rman') {
+        await uploadRuntimeScript(targets, 'db-backup-rman.sh', '/tmp/db-backup-rman.sh');
+        await logger.info('Running RMAN backup...');
+        await runOnDb(targets, `sudo /tmp/db-backup-rman.sh ${remoteBackupDir}`, { timeout: 1800000 });
+      } else {
+        await uploadRuntimeScript(targets, 'db-backup-expdp.sh', '/tmp/db-backup-expdp.sh');
+        // Determine schemas from workspace config
+        const config = (service.config as Record<string, unknown>) || {};
+        const schemas = ['CENTRAL'];
+        if (config.workspace_name) schemas.push(String(config.workspace_name));
+        if (config.install_nexus_schema) schemas.push('NXS', 'NXS_LOG');
+        if (config.install_custom_app) schemas.push('LIB', 'LIB_LOG', 'PORTFOLIO');
+
+        await logger.info(`Running expdp backup for schemas: ${schemas.join(', ')}...`);
+        await runOnDb(targets, `sudo /tmp/db-backup-expdp.sh ${remoteBackupDir} ${schemas.join(' ')}`, { timeout: 1800000 });
+      }
+
+      // 3. Run APEX app export if requested
+      if (includeApexExport) {
+        await uploadRuntimeScript(targets, 'apex-export.sh', '/tmp/apex-export.sh');
+        const config = (service.config as Record<string, unknown>) || {};
+        const workspace = (config.workspace_name as string) || 'CENTRAL';
+        const appIds = [100, 101, 102, 103, 104, 105]; // default Nexus apps
+
+        await logger.info('Running APEX application export...');
+        await runOnDb(targets, `WORKSPACE=${workspace} /tmp/apex-export.sh ${appIds.join(' ')}`, { timeout: 600000 });
+
+        // Copy APEX export into backup dir
+        const { stdout: exportDir } = await runOnDb(targets, 'ls -td /tmp/apex_export_* | head -1');
+        await runOnDb(targets, `cp -r ${exportDir.trim()}/* ${remoteBackupDir}/ 2>/dev/null || true`);
+      }
+
+      // 4. Create tarball on DB VM
+      const tarballName = `oracle-apex-backup-${timestamp}.tar.gz`;
+      const remoteTarball = `/tmp/${tarballName}`;
+      await logger.info('Creating tarball...');
+      await runOnDb(targets, `tar -czf ${remoteTarball} -C ${remoteBackupDir} .`);
+
+      // 5. Download tarball
+      const localTarball = path.join(tmpDir, tarballName);
+      await execFileAsync('scp', [...targets.scpArgs, `deploy@${targets.dbIp}:${remoteTarball}`, localTarball], {
+        timeout: 1800000,
+      });
+
+      // 6. Upload to restic
+      await logger.info('Uploading to restic repository...');
+      const output = await restic([
+        'backup', localTarball,
+        '--tag', 'oracle-apex',
+        '--tag', `svc:${serviceId}`,
+        '--tag', `ts:${timestamp}`,
+        '--json',
+      ]);
+
+      const snapshotId = extractSnapshotId(output);
+      const stat = await fs.stat(localTarball);
+
+      // 7. Cleanup remote
+      await runOnDb(targets, `rm -rf ${remoteBackupDir} ${remoteTarball} /tmp/db-backup-expdp.sh /tmp/db-backup-rman.sh /tmp/apex-export.sh`).catch(() => {});
+
+      return {
+        snapshotId,
+        storagePath: `restic:${snapshotId}`,
+        sizeBytes: BigInt(stat.size),
+      };
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    }
   }
 
   /**

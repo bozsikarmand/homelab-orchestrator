@@ -1,6 +1,7 @@
 import { Job } from 'bullmq';
 import * as path from 'path';
 import * as os from 'os';
+import * as fs from 'fs/promises';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { prisma } from '../../lib/prisma.js';
@@ -126,6 +127,56 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       try { await execFileAsync('rm', ['-rf', stagingDir]); } catch { /* best effort */ }
 
       await logger.info(`Game world restored. Previous data preserved at /opt/game-server/data.prev on ${target.ipAddress}.`);
+      break;
+    }
+
+    case 'ORACLE_EXPDB':
+    case 'APEX_EXPORT': {
+      if (!snapshotId) throw new Error('No restic snapshot ID in backup metadata');
+      if (!job.data.confirmServiceId) throw new Error('confirmServiceId is required for APEX restore');
+      if (!job.data.overwrite) throw new Error('overwrite: true is required for APEX restore');
+
+      const apexService = await prisma.service.findUnique({
+        where: { id: job.data.confirmServiceId },
+        include: { server: { include: { provider: true } } },
+      });
+      if (!apexService) throw new Error('Target APEX service not found');
+      if (apexService.catalogSlug !== 'apex') throw new Error('Target service is not an APEX service');
+
+      const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript } = await import('../../services/apex/common.js');
+      const targets = await resolveApexTargets(apexService);
+
+      // 1. Extract the snapshot locally
+      const stagingDir = path.join(os.tmpdir(), `restore-${backupId}`);
+      await service.restore(snapshotId, stagingDir, logger);
+      await logger.progress(30);
+
+      // 2. Find the tarball inside the staging dir
+      const files = await fs.readdir(stagingDir);
+      const tarball = files.find((f) => f.endsWith('.tar.gz'));
+      if (!tarball) throw new Error('No tarball found in restored snapshot');
+
+      // 3. Upload tarball to DB VM
+      const remoteTarball = `/tmp/${tarball}`;
+      await scpToDb(targets, path.join(stagingDir, tarball), remoteTarball);
+      await logger.progress(50);
+
+      // 4. Extract on DB VM
+      const remoteRestoreDir = `/tmp/apex-restore-${backupId}`;
+      await runOnDb(targets, `mkdir -p ${remoteRestoreDir} && tar -xzf ${remoteTarball} -C ${remoteRestoreDir}`);
+      await logger.progress(60);
+
+      // 5. Run restore script
+      await uploadRuntimeScript(targets, 'db-restore.sh', '/tmp/db-restore.sh');
+      await logger.info('Running database restore...');
+      await runOnDb(targets, `sudo /tmp/db-restore.sh ${remoteRestoreDir}`, { timeout: 1800000 });
+      await logger.progress(90);
+
+      // 6. Cleanup
+      await runOnDb(targets, `rm -rf ${remoteRestoreDir} ${remoteTarball} /tmp/db-restore.sh`).catch(() => {});
+      try { await execFileAsync('rm', ['-rf', stagingDir]); } catch { /* best effort */ }
+
+      await logger.info('APEX database restore completed.');
       break;
     }
 

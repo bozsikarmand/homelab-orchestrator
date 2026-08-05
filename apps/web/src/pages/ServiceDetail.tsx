@@ -11,6 +11,13 @@ import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, Ter
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useState, useRef, Suspense, useEffect } from 'react';
 import { Terminal } from '../components/Terminal';
+import { ApexGitPanel } from '../components/service-detail/ApexGitPanel';
+import { ApexLifecyclePanel } from '../components/service-detail/ApexLifecyclePanel';
+import { ApexWorkspacesPanel } from '../components/service-detail/ApexWorkspacesPanel';
+import { ApexBackupPanel } from '../components/service-detail/ApexBackupPanel';
+import { ApexHealthPanel } from '../components/service-detail/ApexHealthPanel';
+import { ApexLogsPanel } from '../components/service-detail/ApexLogsPanel';
+import { ApexSecurityPanel } from '../components/service-detail/ApexSecurityPanel';
 
 function isGameServerService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
   if (service.catalogSlug === 'game-server') return true;
@@ -28,6 +35,10 @@ function isMinecraftService(service: { catalogSlug: string; config?: Record<stri
     return service.config?.service_type === 'minecraft' || (typeof service.config?.game_type === 'string' && (service.config.game_type as string).startsWith('minecraft-'));
   }
   return false;
+}
+
+function isApexService(service: { catalogSlug: string }): boolean {
+  return service.catalogSlug === 'apex';
 }
 
 function ResourceEditor({ serviceId }: { serviceId: string }) {
@@ -1521,6 +1532,41 @@ export default function ServiceDetail() {
       {/* Minecraft whitelist */}
       {isMinecraftService(service) && service.status === 'RUNNING' && (
         <GameWhitelistPanel serviceId={service.id} />
+      )}
+
+      {/* APEX Git integration */}
+      {isApexService(service) && service.status === 'RUNNING' && (
+        <ApexGitPanel serviceId={service.id} />
+      )}
+
+      {/* APEX Lifecycle management */}
+      {isApexService(service) && service.status === 'RUNNING' && (
+        <ApexLifecyclePanel serviceId={service.id} />
+      )}
+
+      {/* APEX Workspaces */}
+      {isApexService(service) && service.status === 'RUNNING' && (
+        <ApexWorkspacesPanel serviceId={service.id} />
+      )}
+
+      {/* APEX Backup */}
+      {isApexService(service) && service.status === 'RUNNING' && (
+        <ApexBackupPanel serviceId={service.id} />
+      )}
+
+      {/* APEX Health (deep checks + EM Express) */}
+      {isApexService(service) && service.status === 'RUNNING' && (
+        <ApexHealthPanel serviceId={service.id} />
+      )}
+
+      {/* APEX Logs */}
+      {isApexService(service) && service.status === 'RUNNING' && (
+        <ApexLogsPanel serviceId={service.id} />
+      )}
+
+      {/* APEX Security (SSL / SSO / WAF) */}
+      {isApexService(service) && service.status === 'RUNNING' && (
+        <ApexSecurityPanel serviceId={service.id} />
       )}
 
       {/* Recent jobs */}

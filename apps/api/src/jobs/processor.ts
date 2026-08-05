@@ -20,6 +20,10 @@ import { handleBackupRestore } from './handlers/backup-restore.js';
 import { handleBackupCleanup } from './handlers/backup-cleanup.js';
 import { handleHealthCheck } from './handlers/health-check.js';
 import { handleRefreshGeoIP } from './handlers/refresh-geoip.js';
+import { handleApexGitSync } from './handlers/apex-git-sync.js';
+import { handleApexUpdate } from './handlers/apex-update.js';
+import { handleApexWorkspace } from './handlers/apex-workspace.js';
+import { handleApexLogsCollect } from './handlers/apex-logs-collect.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -38,6 +42,10 @@ const handlers: Record<string, JobHandler> = {
   'backup-cleanup': handleBackupCleanup,
   'health-check': handleHealthCheck,
   'refresh-geoip': handleRefreshGeoIP,
+  'apex-git-sync': handleApexGitSync,
+  'apex-update': handleApexUpdate,
+  'apex-workspace': handleApexWorkspace,
+  'apex-logs-collect': handleApexLogsCollect,
 };
 
 // Track running jobs for cancellation
@@ -69,7 +77,7 @@ export function setupJobProcessor() {
       let { jobId, orgId } = job.data;
 
       // Pure system jobs (health-check, backup-cleanup) don't track status in DB
-      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip'].includes(job.name);
+      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip', 'apex-logs-collect'].includes(job.name);
 
       if (isSystemJob) {
         try {
@@ -244,6 +252,15 @@ export function setupJobProcessor() {
       if (staleBackups.count > 0) {
         console.log(`Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`);
       }
+
+      // One-time backfill: apex services deployed before the deploy engine
+      // learned the web_vm_ip fallback have ipAddress = NULL, which excludes
+      // them from CF DNS, Traefik routing, and generic health probes.
+      const { backfillApexIpAddresses } = await import('../services/apex/common.js');
+      const backfilled = await backfillApexIpAddresses();
+      if (backfilled > 0) {
+        console.log(`Startup backfill: set ipAddress on ${backfilled} APEX service(s)`);
+      }
     } catch (err) {
       console.error('Startup cleanup failed:', err);
     }
@@ -267,7 +284,7 @@ async function initializeBackupSchedules() {
   // Default schedules (created on first run)
   const defaults: Array<{
     name: string;
-    type: 'POSTGRES_DUMP' | 'TF_STATE' | 'OPENBAO_SNAPSHOT' | 'VM_SNAPSHOT' | 'SERVICE_DATA' | 'CONFIG_FILES';
+    type: 'POSTGRES_DUMP' | 'TF_STATE' | 'OPENBAO_SNAPSHOT' | 'VM_SNAPSHOT' | 'SERVICE_DATA' | 'CONFIG_FILES' | 'ORACLE_EXPDB' | 'APEX_EXPORT';
     cron: string;
     retention: number;
   }> = [
@@ -276,6 +293,8 @@ async function initializeBackupSchedules() {
     { name: 'openbao-daily', type: 'OPENBAO_SNAPSHOT', cron: '0 3 * * *', retention: 7 },
     { name: 'vm-snapshots-weekly', type: 'VM_SNAPSHOT', cron: '0 4 * * 0', retention: 28 },
     { name: 'service-data-daily', type: 'SERVICE_DATA', cron: '0 4 * * *', retention: 14 },
+    { name: 'apex-export-daily', type: 'APEX_EXPORT', cron: '0 5 * * *', retention: 14 },
+    { name: 'oracle-expdp-weekly', type: 'ORACLE_EXPDB', cron: '0 6 * * 0', retention: 28 },
   ];
 
   for (const def of defaults) {
@@ -335,7 +354,17 @@ async function initializeBackupSchedules() {
     jobId: 'refresh-geoip-weekly',
   });
 
+  // --- APEX log aggregation repeatable: every 5 minutes ---
+  // System job (no DB tracking). Collects Tomcat/ORDS/alert-log entries
+  // from running APEX services into ServiceLog.
+  await jobQueue.add('apex-logs-collect', { jobId: 'apex-logs-collect' }, {
+    repeat: { every: 5 * 60_000 },
+    jobId: 'apex-logs-collect-loop',
+  });
+
   // Seed default alert rules
   const { MonitorService } = await import('../services/monitor.js');
-  await new MonitorService().seedDefaultRules();
+  const monitor = new MonitorService();
+  await monitor.seedDefaultRules();
+  await monitor.seedApexRules();
 }

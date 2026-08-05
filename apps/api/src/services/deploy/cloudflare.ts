@@ -64,6 +64,14 @@ export async function configureServiceDns(
   const extras: Array<{ host: string; port: number }> = [];
   if (definition.slug === 'prometheus') extras.push({ host: `grafana.${orgDomain}`, port: 3000 });
   if (definition.slug === 'keycloak') extras.push({ host: `auth.${orgDomain}`, port: 8080 });
+  // Mirrors cleanupServiceDns(): the Traefik config emits apex-admin/apex-ws
+  // routers, so their CNAMEs + tunnel ingress must exist too.
+  if (definition.slug === 'apex') {
+    extras.push(
+      { host: `apex-admin.${orgDomain}`, port: backendPort },
+      { host: `apex-ws.${orgDomain}`, port: backendPort },
+    );
+  }
 
   for (const { host, port } of extras) {
     try {
