@@ -1,8 +1,58 @@
 import type { Alert, AlertRule } from '../generated/prisma/client.js';
+import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
 
 /**
- * Send notifications for a fired alert via configured channels.
+ * Chat/webhook notification channel configuration (system config key
+ * `monitoring.notifications`, stored encrypted).
+ */
+export interface NotificationChannelConfig {
+  discordWebhookUrl?: string;
+  slackWebhookUrl?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  ntfyUrl?: string;
+  ntfyTopic?: string;
+  ntfyToken?: string;
+}
+
+const SEVERITY_COLORS: Record<string, number> = {
+  CRITICAL: 0xdc2626, // red-600
+  WARNING: 0xd97706,  // amber-600
+  INFO: 0x2563eb,     // blue-600
+};
+
+/** Discord webhook payload (embed with severity color). */
+export function buildDiscordPayload(title: string, message: string, severity: string, event: string): object {
+  return {
+    embeds: [{
+      title: `[${event.toUpperCase()}] ${title}`,
+      description: message,
+      color: SEVERITY_COLORS[severity] ?? 0x6b7280,
+      footer: { text: 'Homelab Orchestrator' },
+      timestamp: new Date().toISOString(),
+    }],
+  };
+}
+
+/** Slack incoming-webhook payload (plain text with emoji marker). */
+export function buildSlackPayload(title: string, message: string, severity: string, event: string): object {
+  const emoji = severity === 'CRITICAL' ? ':rotating_light:' : severity === 'WARNING' ? ':warning:' : ':information_source:';
+  return { text: `${emoji} *[${event.toUpperCase()}] ${title}*\n${message}` };
+}
+
+/** Telegram sendMessage text (Markdown). */
+export function buildTelegramText(title: string, message: string, severity: string, event: string): string {
+  const emoji = severity === 'CRITICAL' ? '🚨' : severity === 'WARNING' ? '⚠️' : 'ℹ️';
+  return `${emoji} *[${event.toUpperCase()}] ${escapeMarkdown(title)}*\n${escapeMarkdown(message)}`;
+}
+
+function escapeMarkdown(text: string): string {
+  return text.replace(/([_*[\]`])/g, '\\$1');
+}
+
+/**
+ * Send notifications for a fired alert via the rule's configured channels.
  */
 export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> {
   for (const channel of rule.channels) {
@@ -14,8 +64,14 @@ export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> 
         case 'webhook':
           await sendWebhook(alert, 'fired');
           break;
+        case 'discord':
+        case 'slack':
+        case 'telegram':
+        case 'ntfy':
+          await sendChatChannel(channel, alert, 'fired');
+          break;
         case 'in_app':
-          broadcastAlert(alert, 'fired');
+          await broadcastAlert(alert, 'fired');
           break;
       }
     } catch (err) {
@@ -29,29 +85,42 @@ export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> 
  */
 export async function notifyAlertResolved(alert: Alert): Promise<void> {
   try {
-    broadcastAlert(alert, 'resolved');
+    await broadcastAlert(alert, 'resolved');
   } catch { /* best effort */ }
 }
 
 // ---------------------------------------------------------------------------
-// Email
+// Email (to all platform admins)
 // ---------------------------------------------------------------------------
 
 async function sendAlertEmail(alert: Alert, event: 'fired' | 'resolved'): Promise<void> {
-  try {
-    const { isEmailEnabled } = await import('./email.js');
-    if (!(await isEmailEnabled())) return;
+  const { isEmailEnabled, sendEmail } = await import('./email.js');
+  if (!(await isEmailEnabled())) return;
 
-    // Use the existing sendServiceStatusEmail or log a note
-    // For now, log the alert — email integration can be extended with a generic sendEmail
-    console.log(`[ALERT ${event.toUpperCase()}] ${alert.severity}: ${alert.title} — ${alert.message}`);
-  } catch (err) {
-    console.error('Alert email failed:', err);
-  }
+  const admins = await prisma.user.findMany({
+    where: { isPlatformAdmin: true },
+    select: { email: true },
+  });
+  const recipients = admins.map((a) => a.email).filter((e): e is string => !!e);
+  if (recipients.length === 0) return;
+
+  const subject = `[${alert.severity}] ${alert.title}`;
+  const text = [
+    `Alert ${event}: ${alert.title}`,
+    '',
+    alert.message,
+    '',
+    `Severity: ${alert.severity}`,
+    `Fired at: ${alert.firedAt.toISOString()}`,
+    '',
+    'This is an automated message from Homelab Orchestrator.',
+  ].join('\n');
+
+  await sendEmail(recipients, subject, text);
 }
 
 // ---------------------------------------------------------------------------
-// Webhook
+// Generic JSON webhook
 // ---------------------------------------------------------------------------
 
 async function sendWebhook(alert: Alert, event: 'fired' | 'resolved'): Promise<void> {
@@ -89,13 +158,76 @@ async function sendWebhook(alert: Alert, event: 'fired' | 'resolved'): Promise<v
 }
 
 // ---------------------------------------------------------------------------
+// Chat channels (Discord / Slack / Telegram / ntfy)
+// ---------------------------------------------------------------------------
+
+async function sendChatChannel(channel: string, alert: Alert, event: 'fired' | 'resolved'): Promise<void> {
+  const configService = getConfigService();
+  const cfg = await configService.getConfig<NotificationChannelConfig>('monitoring.notifications');
+  if (!cfg) return;
+
+  switch (channel) {
+    case 'discord': {
+      if (!cfg.discordWebhookUrl) return;
+      const res = await fetch(cfg.discordWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildDiscordPayload(alert.title, alert.message, alert.severity, event)),
+      });
+      if (!res.ok) throw new Error(`Discord webhook returned ${res.status}`);
+      break;
+    }
+    case 'slack': {
+      if (!cfg.slackWebhookUrl) return;
+      const res = await fetch(cfg.slackWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildSlackPayload(alert.title, alert.message, alert.severity, event)),
+      });
+      if (!res.ok) throw new Error(`Slack webhook returned ${res.status}`);
+      break;
+    }
+    case 'telegram': {
+      if (!cfg.telegramBotToken || !cfg.telegramChatId) return;
+      const res = await fetch(`https://api.telegram.org/bot${cfg.telegramBotToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: cfg.telegramChatId,
+          text: buildTelegramText(alert.title, alert.message, alert.severity, event),
+          parse_mode: 'Markdown',
+        }),
+      });
+      if (!res.ok) throw new Error(`Telegram API returned ${res.status}`);
+      break;
+    }
+    case 'ntfy': {
+      if (!cfg.ntfyUrl || !cfg.ntfyTopic) return;
+      const headers: Record<string, string> = {
+        Title: `[${event.toUpperCase()}] ${alert.title}`,
+        Priority: alert.severity === 'CRITICAL' ? 'urgent' : alert.severity === 'WARNING' ? 'high' : 'default',
+        Tags: alert.severity === 'CRITICAL' ? 'rotating_light' : 'warning',
+      };
+      if (cfg.ntfyToken) headers.Authorization = `Bearer ${cfg.ntfyToken}`;
+      const res = await fetch(`${cfg.ntfyUrl.replace(/\/$/, '')}/${cfg.ntfyTopic}`, {
+        method: 'POST',
+        headers,
+        body: alert.message,
+      });
+      if (!res.ok) throw new Error(`ntfy returned ${res.status}`);
+      break;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // In-app (WebSocket broadcast)
 // ---------------------------------------------------------------------------
 
-function broadcastAlert(alert: Alert, event: 'fired' | 'resolved'): void {
+async function broadcastAlert(alert: Alert, event: 'fired' | 'resolved'): Promise<void> {
   try {
     // Dynamic import to avoid circular dependency with index.ts
-    const { wss } = require('../index.js');
+    const { wss } = await import('../index.js');
     if (!wss) return;
 
     const message = JSON.stringify({

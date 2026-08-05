@@ -657,7 +657,14 @@
     "alertRules": "Riasztási szabályok",
     "cooldown": "lehűlés",
     "activeAlertsCount": "{{count}} aktív riasztás",
-    "noAlerts": "Nincs riasztás"
+    "noAlerts": "Nincs riasztás",
+    "notifications": {
+      "title": "Értesítési csatornák",
+      "saved": "Értesítési beállítások mentve",
+      "test": "Tesztértesítés küldése",
+      "testSent": "Tesztértesítés elküldve",
+      "optional": "opcionális"
+    }
   },
   "terminal": {
     "connected": "Csatlakozva",
@@ -868,6 +875,26 @@
       "burst": "Burst",
       "wafSaved": "WAF beállítások mentve (a következő Traefik config-lekérésnél érvényesül)"
     }
+  },
+  "serviceLogs": {
+    "title": "Naplók",
+    "selectTarget": "Válasszon naplócélt…",
+    "noTarget": "Válasszon konténert vagy szolgáltatást a naplóihoz.",
+    "unavailable": "A naplócélok nem érhetők el ehhez a szolgáltatáshoz (SSH hiba vagy nincs IP-cím).",
+    "noLogs": "Nincsenek naplósorok."
+  },
+  "serviceTasks": {
+    "title": "Ütemezett feladatok",
+    "new": "Új feladat",
+    "namePlaceholder": "Feladat neve",
+    "commandPlaceholder": "Parancs (SSH-n fut a szolgáltatás VM-jén)",
+    "cronHint": "cron formátum: perc óra nap hónap hétnap",
+    "created": "Feladat létrehozva",
+    "queued": "Feladat várólistára téve — lásd a Legutóbbi feladatokat",
+    "runNow": "Futtatás most",
+    "lastRun": "Utolsó futás",
+    "noTasks": "Nincsenek ütemezett feladatok.",
+    "confirmDelete": "Törli ezt az ütemezett feladatot?"
   },
   "status": {
     "PENDING": "Várakozik",

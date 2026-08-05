@@ -18,6 +18,8 @@ import { ApexBackupPanel } from '../components/service-detail/ApexBackupPanel';
 import { ApexHealthPanel } from '../components/service-detail/ApexHealthPanel';
 import { ApexLogsPanel } from '../components/service-detail/ApexLogsPanel';
 import { ApexSecurityPanel } from '../components/service-detail/ApexSecurityPanel';
+import { ServiceLogsPanel } from '../components/service-detail/ServiceLogsPanel';
+import { ServiceTasksPanel } from '../components/service-detail/ServiceTasksPanel';
 
 function isGameServerService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
   if (service.catalogSlug === 'game-server') return true;
@@ -1567,6 +1569,16 @@ export default function ServiceDetail() {
       {/* APEX Security (SSL / SSO / WAF) */}
       {isApexService(service) && service.status === 'RUNNING' && (
         <ApexSecurityPanel serviceId={service.id} />
+      )}
+
+      {/* Generic service logs (docker/journald on the service VM) — APEX has its own aggregated panel */}
+      {!isApexService(service) && service.status === 'RUNNING' && (
+        <ServiceLogsPanel serviceId={service.id} />
+      )}
+
+      {/* Scheduled tasks (cron-driven SSH commands on the service VM) */}
+      {service.status === 'RUNNING' && (
+        <ServiceTasksPanel serviceId={service.id} />
       )}
 
       {/* Recent jobs */}

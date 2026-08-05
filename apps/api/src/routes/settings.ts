@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
+import { AppError } from '../middleware/error.js';
 import { getConfigService } from '../services/config.js';
 import { auditRequest } from '../services/audit.js';
 import { OpenBaoClient, getOpenBaoClient } from '../services/openbao.js';
@@ -375,4 +376,113 @@ settingsRouter.post('/restart-api', requirePlatformAdmin, async (req, res) => {
   res.json({ success: true, message: 'API container restarting...' });
   // Give the response time to flush before exiting
   setTimeout(() => process.exit(0), 500);
+});
+
+// --- Notification channels (Discord / Slack / Telegram / ntfy) ---
+
+const NOTIFICATIONS_KEY = 'monitoring.notifications';
+const MASKED = '***configured***';
+
+interface NotificationsConfig {
+  discordWebhookUrl?: string;
+  slackWebhookUrl?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  ntfyUrl?: string;
+  ntfyTopic?: string;
+  ntfyToken?: string;
+}
+
+settingsRouter.get('/notifications', requirePlatformAdmin, async (_req, res, next) => {
+  try {
+    const configService = getConfigService();
+    const cfg = await configService.getConfig<NotificationsConfig>(NOTIFICATIONS_KEY);
+
+    res.json({
+      configured: !!cfg,
+      // Secret-bearing fields are masked, like the SMTP password
+      discordWebhookUrl: cfg?.discordWebhookUrl ? MASKED : '',
+      slackWebhookUrl: cfg?.slackWebhookUrl ? MASKED : '',
+      telegramBotToken: cfg?.telegramBotToken ? MASKED : '',
+      telegramChatId: cfg?.telegramChatId || '',
+      ntfyUrl: cfg?.ntfyUrl || '',
+      ntfyTopic: cfg?.ntfyTopic || '',
+      ntfyToken: cfg?.ntfyToken ? MASKED : '',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+settingsRouter.put('/notifications', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const body = z.object({
+      discordWebhookUrl: z.string().optional().default(''),
+      slackWebhookUrl: z.string().optional().default(''),
+      telegramBotToken: z.string().optional().default(''),
+      telegramChatId: z.string().optional().default(''),
+      ntfyUrl: z.string().optional().default(''),
+      ntfyTopic: z.string().optional().default(''),
+      ntfyToken: z.string().optional().default(''),
+    }).parse(req.body);
+
+    const configService = getConfigService();
+    const existing = (await configService.getConfig<NotificationsConfig>(NOTIFICATIONS_KEY)) ?? {};
+
+    // Masked fields keep their stored value; empty string clears
+    const next: NotificationsConfig = {
+      discordWebhookUrl: body.discordWebhookUrl === MASKED ? existing.discordWebhookUrl : body.discordWebhookUrl || undefined,
+      slackWebhookUrl: body.slackWebhookUrl === MASKED ? existing.slackWebhookUrl : body.slackWebhookUrl || undefined,
+      telegramBotToken: body.telegramBotToken === MASKED ? existing.telegramBotToken : body.telegramBotToken || undefined,
+      telegramChatId: body.telegramChatId || undefined,
+      ntfyUrl: body.ntfyUrl || undefined,
+      ntfyTopic: body.ntfyTopic || undefined,
+      ntfyToken: body.ntfyToken === MASKED ? existing.ntfyToken : body.ntfyToken || undefined,
+    };
+
+    await configService.setConfig(NOTIFICATIONS_KEY, next, true); // encrypted
+
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'system_config',
+      details: { keys: [NOTIFICATIONS_KEY] },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Send a test notification through a single channel
+settingsRouter.post('/notifications/test', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const { channel } = z.object({
+      channel: z.enum(['discord', 'slack', 'telegram', 'ntfy']),
+    }).parse(req.body);
+
+    const configService = getConfigService();
+    const cfg = await configService.getConfig<NotificationsConfig>(NOTIFICATIONS_KEY);
+    if (!cfg) throw new AppError(400, 'Notification channels not configured', 'NOT_CONFIGURED');
+
+    const testAlert = {
+      id: 'test',
+      ruleId: 'test',
+      severity: 'INFO',
+      title: 'Test notification',
+      message: 'This is a test alert from Homelab Orchestrator.',
+      status: 'FIRING',
+      firedAt: new Date(),
+      resolvedAt: null,
+      metadata: null,
+    } as any;
+
+    // Reuse the notifier's channel dispatch via a synthetic one-channel rule
+    const { notifyAlert } = await import('../services/alert-notifier.js');
+    await notifyAlert(testAlert, { channels: [channel] } as any);
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
 });
