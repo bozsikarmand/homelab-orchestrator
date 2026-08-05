@@ -75,6 +75,17 @@ by an explicit `{confirmServiceId, overwrite: true}` payload on the API side.
 - Env: `PDB_NAME`
 - Used by: `backup-restore` job, type `ORACLE_EXPDB`
 
+### `db-restore-drill.sh <backup_dir> [schema ...]`
+
+Restore **drill**: imports each dump file into a throwaway `<schema>_DRILL`
+user, verifies the object count, then drops the user. Proves a backup is
+restorable without touching production schemas. Prints per-schema
+`DRILL PASS/FAIL` lines and finishes with `DRILL RESULT: PASS|FAIL`
+(exit code matches).
+
+- Env: `PDB_NAME`, `KEEP_DRILL=1` keeps the drill schemas for inspection
+- Used by: `apex-backup-drill` job (`POST /services/:id/apex/backup/drill`)
+
 ## Monitoring (Phase 4)
 
 ### `em-express.sh enable|disable|status`

@@ -102,7 +102,14 @@ export async function handleBackupCreate(job: Job): Promise<void> {
         storagePath: result.storagePath,
         sizeBytes: result.sizeBytes,
         completedAt: new Date(),
-        metadata: { resticSnapshotId: result.snapshotId },
+        // serviceId in metadata links oracle/apex backups to their service
+        // (per-service listing + restore-drill selection).
+        metadata: {
+          resticSnapshotId: result.snapshotId,
+          ...((job.data.config as { serviceId?: string } | undefined)?.serviceId
+            ? { serviceId: (job.data.config as { serviceId: string }).serviceId }
+            : {}),
+        },
       },
     });
 

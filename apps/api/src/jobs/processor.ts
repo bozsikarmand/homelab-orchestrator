@@ -24,6 +24,7 @@ import { handleApexGitSync } from './handlers/apex-git-sync.js';
 import { handleApexUpdate } from './handlers/apex-update.js';
 import { handleApexWorkspace } from './handlers/apex-workspace.js';
 import { handleApexLogsCollect } from './handlers/apex-logs-collect.js';
+import { handleApexBackupDrill } from './handlers/apex-backup-drill.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -46,6 +47,7 @@ const handlers: Record<string, JobHandler> = {
   'apex-update': handleApexUpdate,
   'apex-workspace': handleApexWorkspace,
   'apex-logs-collect': handleApexLogsCollect,
+  'apex-backup-drill': handleApexBackupDrill,
 };
 
 // Track running jobs for cancellation

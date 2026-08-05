@@ -227,6 +227,36 @@ export class MonitorService {
       }
     }
 
+    // 1c. APEX alert-log ORA- error counts (from aggregated service logs)
+    for (const service of apexServices) {
+      try {
+        const since = new Date(Date.now() - 15 * 60 * 1000);
+        const oraErrors = await prisma.serviceLog.count({
+          where: {
+            serviceId: service.id,
+            source: 'oracle-alert',
+            level: 'ERROR',
+            loggedAt: { gte: since },
+          },
+        });
+
+        results.push({
+          targetType: 'SERVICE',
+          targetId: service.id,
+          targetName: `${service.name} (alert-log)`,
+          status: oraErrors > 0 ? 'DEGRADED' : 'UP',
+          latencyMs: null,
+          statusCode: null,
+          error: oraErrors > 0 ? `${oraErrors} ORA- error(s) in the last 15 min` : null,
+          metadata: { oraErrors } as any,
+          checkedAt: new Date(),
+        } as any);
+      } catch (err: any) {
+        // Best-effort — a counting hiccup must not fail the whole collection
+        console.error(`APEX alert-log check failed for service ${service.id}:`, err.message);
+      }
+    }
+
     // 2. Server stats (Proxmox)
     const servers = await prisma.server.findMany({
       where: { status: { in: ['READY', 'CONNECTED'] } },
@@ -388,16 +418,24 @@ export class MonitorService {
     const rules = await prisma.alertRule.findMany({ where: { enabled: true } });
 
     for (const rule of rules) {
-      // Find matching result
-      const match = results.find((r) =>
+      // Find the first matching result that actually carries the rule's
+      // metric. (Plain service probes have no metadata — without this scan,
+      // metric-specific rules like apex_* would never evaluate.)
+      const candidates = results.filter((r) =>
         r.targetType === rule.targetType &&
         (rule.targetId === null || r.targetId === rule.targetId),
       );
-      if (!match) continue;
-
-      // Extract metric value
-      const value = this.extractMetric(match, rule.metric);
-      if (value === null) continue;
+      let match: HealthCheckResult | null = null;
+      let value: number | null = null;
+      for (const candidate of candidates) {
+        const v = this.extractMetric(candidate, rule.metric);
+        if (v !== null) {
+          match = candidate;
+          value = v;
+          break;
+        }
+      }
+      if (!match || value === null) continue;
 
       // Evaluate condition
       const triggered = this.evaluateCondition(value, rule.operator, rule.threshold);
@@ -470,6 +508,8 @@ export class MonitorService {
         return meta?.checks?.ordsUp === true ? 1 : meta?.checks?.ordsUp === false ? 0 : null;
       case 'apex_tomcat_mem_pct':
         return meta?.checks?.tomcatMemPct ?? null;
+      case 'apex_ora_errors':
+        return meta?.oraErrors ?? null;
       default:
         return null;
     }
@@ -517,6 +557,7 @@ export class MonitorService {
       { name: 'APEX Database Down', targetType: 'SERVICE' as const, metric: 'apex_db_up', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
       { name: 'APEX ORDS Down', targetType: 'SERVICE' as const, metric: 'apex_ords_up', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
       { name: 'APEX Tomcat Memory > 90%', targetType: 'SERVICE' as const, metric: 'apex_tomcat_mem_pct', operator: 'GT' as const, threshold: 90, severity: 'WARNING' as const, cooldownMinutes: 60, channels: ['in_app'] },
+      { name: 'APEX Alert Log ORA- Errors', targetType: 'SERVICE' as const, metric: 'apex_ora_errors', operator: 'GT' as const, threshold: 0, severity: 'WARNING' as const, cooldownMinutes: 60, channels: ['email', 'in_app'] },
     ];
 
     for (const rule of apexRules) {
@@ -528,13 +569,24 @@ export class MonitorService {
   }
 
   /**
-   * Prune old health check results (keep 7 days).
+   * Prune old health check results (keep 7 days), aggregated service logs
+   * (keep 14 days), and resolved alerts (30 days).
    */
   async cleanup(): Promise<number> {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const { count } = await prisma.healthCheckResult.deleteMany({
       where: { checkedAt: { lt: cutoff } },
     });
+
+    // apex-logs-collect inserts every 5 minutes per service — without
+    // pruning the service_logs table grows unboundedly.
+    const logCutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    const { count: logCount } = await prisma.serviceLog.deleteMany({
+      where: { loggedAt: { lt: logCutoff } },
+    });
+    if (logCount > 0) {
+      console.log(`Cleanup: pruned ${logCount} service log(s) older than 14 days`);
+    }
 
     // Also clean resolved alerts older than 30 days
     const alertCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);

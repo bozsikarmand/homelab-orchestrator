@@ -433,6 +433,7 @@ enum JobType {
   APEX_GIT_SYNC
   APEX_UPDATE
   APEX_WORKSPACE
+  APEX_BACKUP_DRILL
 }
 
 enum JobStatus {

@@ -199,7 +199,7 @@ export default function Monitoring() {
           </thead>
           <tbody>
             {health.map((h: any) => (
-              <tr key={`${h.targetType}-${h.targetId}`} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
+              <tr key={h.id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
                 <td className="px-4 py-2 text-gray-900 dark:text-white">{h.targetName}</td>
                 <td className="px-4 py-2">
                   <span className={clsx('inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full', HEALTH_BADGE[h.status as keyof typeof HEALTH_BADGE])}>

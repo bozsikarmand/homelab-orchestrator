@@ -19,6 +19,23 @@ const execFileAsync = promisify(execFile);
 
 const GIT_CACHE_ROOT = process.env.APEX_GIT_CACHE || '/data/apex-git';
 
+/**
+ * Parse APEX application directory names (`f<appId>`) into numeric app IDs.
+ */
+export function parseAppDirNames(names: string[]): number[] {
+  return names
+    .filter((name) => /^f\d+$/.test(name))
+    .map((name) => parseInt(name.slice(1), 10));
+}
+
+/**
+ * Build the GIT_SSH_COMMAND value used for pushing with a per-service
+ * deploy key (no known_hosts persistence — the key file is a temp file).
+ */
+export function buildGitSshCommand(keyPath: string): string {
+  return `ssh -i ${keyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`;
+}
+
 export interface GitSyncOptions {
   workspace?: string;
   appIds?: number[];
@@ -162,7 +179,7 @@ export async function exportToGit(serviceId: string, options: GitSyncOptions): P
         if (keyContent) {
           deployKeyPath = await writeDeployKeyTemp(keyContent);
           await git(['-C', repoDir, 'push', 'origin', branch], {
-            GIT_SSH_COMMAND: `ssh -i ${deployKeyPath} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`,
+            GIT_SSH_COMMAND: buildGitSshCommand(deployKeyPath),
           });
         }
       }
@@ -193,9 +210,7 @@ export async function importFromGit(serviceId: string, options: GitSyncOptions):
   let appIds = options.appIds || [];
   if (appIds.length === 0) {
     const entries = await fs.readdir(repoDir, { withFileTypes: true });
-    appIds = entries
-      .filter((e) => e.isDirectory() && /^f\d+$/.test(e.name))
-      .map((e) => parseInt(e.name.slice(1), 10));
+    appIds = parseAppDirNames(entries.filter((e) => e.isDirectory()).map((e) => e.name));
   }
 
   if (appIds.length === 0) {

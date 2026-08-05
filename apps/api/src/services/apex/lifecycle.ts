@@ -18,6 +18,20 @@ export interface ApexVersions {
 export type ApexComponent = 'apex' | 'ords' | 'tomcat' | 'oracle';
 
 /**
+ * Extract a version string from command output. With a pattern, returns the
+ * first capture group; without one, returns the trimmed output (or null when
+ * empty).
+ */
+export function extractVersion(stdout: string, pattern?: RegExp): string | null {
+  const out = stdout.trim();
+  if (pattern) {
+    const m = out.match(pattern);
+    return m ? m[1] : null;
+  }
+  return out || null;
+}
+
+/**
  * Get installed versions of APEX components.
  */
 export async function getInstalledVersions(serviceId: string): Promise<ApexVersions> {
@@ -35,19 +49,14 @@ export async function getInstalledVersions(serviceId: string): Promise<ApexVersi
 
   const extract = (res: PromiseSettledResult<{ stdout: string; stderr: string }>, pattern?: RegExp): string | null => {
     if (res.status !== 'fulfilled') return null;
-    const out = res.value.stdout.trim();
-    if (pattern) {
-      const m = out.match(pattern);
-      return m ? m[1] : null;
-    }
-    return out || null;
+    return extractVersion(res.value.stdout, pattern);
   };
 
   return {
     apex: extract(apexRes, /(\d+\.\d+\.\d+\.\d+\.\d+)/),
     ords: extract(ordsRes, /(\d+\.\d+\.\d+\.\d+\.\d+)/) || extract(ordsRes, /(\d+\.\d+\.\d+)/),
     tomcat: extract(tomcatRes, /(\d+\.\d+\.\d+)/),
-    oracle: extract(oracleRes, /oracle-database-(\w+)-(\d+\.\d+\.\d+)-(\d+)/),
+    oracle: extract(oracleRes, /oracle-database-\w+-(\d+\.\d+\.\d+)-\d+/),
   };
 }
 

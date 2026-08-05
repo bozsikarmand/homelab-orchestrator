@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useToast } from '../../lib/toast';
-import { Archive, RefreshCw, Play, AlertTriangle } from 'lucide-react';
+import { Archive, RefreshCw, Play, AlertTriangle, FlaskConical } from 'lucide-react';
 
 interface Backup {
   id: string;
@@ -24,9 +24,19 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
   const { data: backups, isLoading } = useQuery({
     queryKey: ['apex-backups', serviceId],
     queryFn: async () => {
-      const res = await api.get<{ backups: Backup[] }>(`/backups?serviceId=${serviceId}&type=ORACLE_EXPDB,APEX_EXPORT&limit=10`);
+      const res = await api.get<{ backups: Backup[] }>(`/services/${serviceId}/apex/backups`);
       return res.backups;
     },
+  });
+
+  const drillMutation = useMutation({
+    mutationFn: async () => {
+      await api.post(`/services/${serviceId}/apex/backup/drill`, {});
+    },
+    onSuccess: () => {
+      toast.success(t('apex.backup.drillStarted'));
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const backupMutation = useMutation({
@@ -97,6 +107,16 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
           >
             <Play className="w-3.5 h-3.5" />
             {backupMutation.isPending ? t('common.loading') : t('apex.backup.startBackup')}
+          </button>
+          <button
+            onClick={() => {
+              if (confirm(t('apex.backup.confirmDrill'))) drillMutation.mutate();
+            }}
+            disabled={drillMutation.isPending}
+            className="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            {drillMutation.isPending ? t('common.loading') : t('apex.backup.drill')}
           </button>
           {method === 'rman' && (
             <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">

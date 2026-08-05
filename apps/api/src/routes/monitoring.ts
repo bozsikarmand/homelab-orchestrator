@@ -16,12 +16,14 @@ monitoringRouter.use(requirePlatformAdmin);
 // Current health status (latest per target)
 monitoringRouter.get('/health', async (_req, res, next) => {
   try {
-    // Get latest health check per target
+    // Get latest health check per target. targetName is part of the key
+    // because one service can have several probe variants (plain probe,
+    // "X (deep)" APEX checks, "X (alert-log)" ORA- error count).
     const results = await prisma.$queryRaw<any[]>`
-      SELECT DISTINCT ON ("targetType", "targetId")
+      SELECT DISTINCT ON ("targetType", "targetId", "targetName")
         id, "targetType", "targetId", "targetName", status, "latencyMs", "statusCode", error, metadata, "checkedAt"
       FROM health_check_results
-      ORDER BY "targetType", "targetId", "checkedAt" DESC
+      ORDER BY "targetType", "targetId", "targetName", "checkedAt" DESC
     `;
     res.json({ health: results });
   } catch (err) {

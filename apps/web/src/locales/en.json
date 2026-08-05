@@ -823,7 +823,10 @@
       "noBackups": "No backups found.",
       "restore": "Restore",
       "confirmRestore": "This will overwrite the current database and APEX applications. Continue?",
-      "rmanWarning": "RMAN backup requires ARCHIVELOG mode. Enable it first or use expdp."
+      "rmanWarning": "RMAN backup requires ARCHIVELOG mode. Enable it first or use expdp.",
+      "drill": "Restore drill",
+      "drillStarted": "Restore drill started — track it under Recent jobs",
+      "confirmDrill": "Restore the latest completed backup into throwaway DRILL schemas to verify restorability? Production schemas are not touched."
     },
     "health": {
       "title": "Health (deep checks)",
