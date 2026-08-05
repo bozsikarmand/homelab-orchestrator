@@ -63,7 +63,7 @@ export function cancelRunningJob(jobId: string): boolean {
   return false;
 }
 
-export function setupJobProcessor() {
+export function setupJobProcessor(): Worker {
   // Initialize email transport for notifications
   initializeEmail();
 
@@ -274,6 +274,8 @@ export function setupJobProcessor() {
   initializeBackupSchedules().catch((err) =>
     console.error('Failed to initialize backup schedules:', err),
   );
+
+  return worker;
 }
 
 /**

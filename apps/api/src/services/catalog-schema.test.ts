@@ -151,10 +151,15 @@ describe('validateServiceDefinition', () => {
       expect(() => validateServiceDefinition(def)).toThrow();
     });
 
-    it('rejects missing terraform.module', () => {
+    it('accepts missing terraform (optional for non-terraform services)', () => {
       const def = minimalService();
       delete (def as any).terraform;
-      expect(() => validateServiceDefinition(def)).toThrow();
+      const result = validateServiceDefinition(def);
+      expect(result.slug).toBe('test-service');
+    });
+
+    it('rejects terraform with an empty module', () => {
+      expect(() => validateServiceDefinition(minimalService({ terraform: { module: '' } }))).toThrow();
     });
   });
 

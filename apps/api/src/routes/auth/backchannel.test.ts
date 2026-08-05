@@ -12,9 +12,13 @@ vi.mock('../../lib/prisma.js', () => ({
 }));
 
 vi.mock('../../services/config.js', () => ({
-  ConfigService: vi.fn().mockImplementation(() => ({
-    getConfig: vi.fn().mockResolvedValue({ enabled: true, issuerUrl: 'https://idp.example.com', clientId: 'test-client' }),
-  })),
+  // Regular function (not arrow) so `new ConfigService()` works — vitest 4
+  // rejects arrow implementations as constructors.
+  ConfigService: vi.fn().mockImplementation(function () {
+    return {
+      getConfig: vi.fn().mockResolvedValue({ enabled: true, issuerUrl: 'https://idp.example.com', clientId: 'test-client' }),
+    };
+  }),
 }));
 
 vi.mock('../../utils/jwt.js', () => ({

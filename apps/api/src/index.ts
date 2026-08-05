@@ -219,7 +219,44 @@ app.use(errorHandler);
 const PORT = parseInt(process.env.API_PORT || '3001', 10);
 const HOST = process.env.API_HOST || '127.0.0.1';
 
-setupJobProcessor();
+const jobWorker = setupJobProcessor();
+
+// Graceful shutdown. Node runs as PID 1 in the container, and the kernel
+// only delivers signals to PID 1 when a handler is installed — without
+// these, `podman stop` always falls back to SIGKILL after the timeout.
+const SHUTDOWN_TIMEOUT_MS = 8000;
+let shuttingDown = false;
+
+function shutdown(signal: string): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received — shutting down gracefully`);
+
+  const forceExit = setTimeout(() => {
+    console.error('Graceful shutdown timed out — forcing exit');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExit.unref();
+
+  // Stop accepting new HTTP/WS connections
+  server.close(() => wss.close());
+
+  void (async () => {
+    try {
+      await jobWorker.close(); // waits for in-flight BullMQ jobs
+      const { prisma } = await import('./lib/prisma.js');
+      await prisma.$disconnect();
+    } catch (err) {
+      console.error('Shutdown error:', err);
+    } finally {
+      clearTimeout(forceExit);
+      process.exit(0);
+    }
+  })();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 server.listen(PORT, HOST, () => {
   console.log(`Homelab Orchestrator API running at http://${HOST}:${PORT}`);
