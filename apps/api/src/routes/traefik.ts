@@ -232,7 +232,19 @@ traefikRouter.get('/config', async (req, res, next) => {
         // http://ip URL, so build the backend explicitly with the port.
         const ip = service.ipAddress;
         if (!ip) continue;
-        traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+
+        // Per-service names: the generic routerName is svc-apex for every
+        // apex service, which would let multiple apex deployments overwrite
+        // each other's routers/backends.
+        const apexName = `svc-apex-${serviceIdSuffix}`;
+        delete traefikServices[routerName];
+        traefikServices[apexName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+
+        // Admin/workspace hostnames derive from the service host's first
+        // label (apex.example.com → apex-admin.example.com).
+        const firstDot = host.indexOf('.');
+        const adminHost = firstDot > 0 ? `${host.slice(0, firstDot)}-admin${host.slice(firstDot)}` : `apex-admin.${domain}`;
+        const wsHost = firstDot > 0 ? `${host.slice(0, firstDot)}-ws${host.slice(firstDot)}` : `apex-ws.${domain}`;
 
         // Optional WAF middlewares (rate limit + in-flight cap + security
         // headers), toggled per-service via PATCH /services/:id/apex/waf.
@@ -261,28 +273,28 @@ traefikRouter.get('/config', async (req, res, next) => {
 
         // Public route: apex.domain — allowlist: only root + public ORDS app paths
         // Everything else (admin, workspace, ords landing) is NOT routed on this subdomain
-        routers[routerName] = {
+        routers[apexName] = {
           rule: `Host(\`${host}\`) && (Path(\`/\`) || PathPrefix(\`/ords/r/\`) || PathPrefix(\`/ords/apex_public\`) || PathPrefix(\`/i/\`) || PathPrefix(\`/favicon\`))`,
-          service: routerName,
+          service: apexName,
           entryPoints: ['websecure'],
           tls: {},
           priority: 20,
           ...wafOpts,
         };
 
-        // apex-admin.domain → CF Access protected, full access
-        routers[`svc-apex-admin`] = {
-          rule: `Host(\`apex-admin.${domain}\`)`,
-          service: routerName,
+        // <host>-admin.<domain> → CF Access protected, full access
+        routers[`${apexName}-admin`] = {
+          rule: `Host(\`${adminHost}\`)`,
+          service: apexName,
           entryPoints: ['websecure'],
           tls: {},
           ...wafOpts,
         };
 
-        // apex-ws.domain → CF Access protected, full access
-        routers[`svc-apex-ws`] = {
-          rule: `Host(\`apex-ws.${domain}\`)`,
-          service: routerName,
+        // <host>-ws.<domain> → CF Access protected, full access
+        routers[`${apexName}-ws`] = {
+          rule: `Host(\`${wsHost}\`)`,
+          service: apexName,
           entryPoints: ['websecure'],
           tls: {},
           ...wafOpts,

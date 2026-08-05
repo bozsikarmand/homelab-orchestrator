@@ -33,7 +33,7 @@ interface TerraformOutputValue {
   type: unknown;
 }
 
-function unwrapOutput<T>(raw: unknown): T | null {
+export function unwrapOutput<T>(raw: unknown): T | null {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'object' && 'value' in raw) {
     return (raw as TerraformOutputValue).value as T;

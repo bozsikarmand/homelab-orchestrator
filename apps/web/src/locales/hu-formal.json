@@ -816,7 +816,10 @@
       "noBackups": "Nem találhatók mentések.",
       "restore": "Visszaállítás",
       "confirmRestore": "Ez felülírja a jelenlegi adatbázist és APEX alkalmazásokat. Folytatja?",
-      "rmanWarning": "Az RMAN mentés ARCHIVELOG módot igényel. Engedélyezze előbb, vagy használja az expdp-t."
+      "rmanWarning": "Az RMAN mentés ARCHIVELOG módot igényel. Engedélyezze előbb, vagy használja az expdp-t.",
+      "drill": "Visszaállítási próba",
+      "drillStarted": "Visszaállítási próba elindítva — követhető a Legutóbbi feladatoknál",
+      "confirmDrill": "Visszaállítja a legutolsó kész mentést eldobható DRILL sémákba a visszaállíthatóság ellenőrzéséhez? Az éles sémákhoz nem nyúl."
     },
     "health": {
       "title": "Állapot (mélyellenőrzés)",

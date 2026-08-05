@@ -591,3 +591,77 @@ apexRouter.patch('/:id/apex/waf', requireServiceAccess('ADMIN'), async (req, res
     next(err);
   }
 });
+
+// --- Restore drill ---
+
+// GET /:id/apex/backups — service-scoped backup list. Unlike /api/backups
+// (platform-admin only, no service filter), this is usable from the service
+// detail page by org members.
+apexRouter.get('/:id/apex/backups', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
+
+    const rows = await prisma.backup.findMany({
+      where: {
+        type: { in: ['ORACLE_EXPDB', 'APEX_EXPORT'] },
+        metadata: { path: ['serviceId'], equals: service.id },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+
+    res.json({
+      backups: rows.map((b) => ({
+        id: b.id,
+        type: b.type,
+        status: b.status,
+        createdAt: b.createdAt,
+        sizeBytes: b.sizeBytes?.toString() ?? null,
+        storagePath: b.storagePath,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /:id/apex/backup/drill — restore the latest completed expdp backup
+// into throwaway <schema>_DRILL users to prove restorability.
+apexRouter.post('/:id/apex/backup/drill', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'APEX_BACKUP_DRILL',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+        payload: { serviceId: service.id } as any,
+      },
+    });
+
+    await jobQueue.add('apex-backup-drill', {
+      jobId: job.id,
+      serviceId: service.id,
+    }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { operation: 'apex_backup_drill' },
+    });
+
+    res.status(202).json({ job });
+  } catch (err) {
+    next(err);
+  }
+});

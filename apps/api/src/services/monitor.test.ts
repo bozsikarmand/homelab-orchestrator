@@ -64,6 +64,31 @@ describe('MonitorService.extractMetric', () => {
   it('null metadata returns null for metadata-based metrics', () => {
     expect(extract(makeResult({ metadata: null }), 'cpu')).toBeNull();
   });
+
+  it('apex_db_up: 1 when checks.dbStatus is UP, 0 otherwise, null without checks', () => {
+    expect(extract(makeResult({ metadata: { checks: { dbStatus: 'UP' } } as any }), 'apex_db_up')).toBe(1);
+    expect(extract(makeResult({ metadata: { checks: { dbStatus: 'DOWN' } } as any }), 'apex_db_up')).toBe(0);
+    expect(extract(makeResult({ metadata: null }), 'apex_db_up')).toBeNull();
+    expect(extract(makeResult(), 'apex_db_up')).toBeNull();
+  });
+
+  it('apex_ords_up: 1/0 from checks.ordsUp boolean, null when absent', () => {
+    expect(extract(makeResult({ metadata: { checks: { ordsUp: true } } as any }), 'apex_ords_up')).toBe(1);
+    expect(extract(makeResult({ metadata: { checks: { ordsUp: false } } as any }), 'apex_ords_up')).toBe(0);
+    expect(extract(makeResult({ metadata: { checks: {} } as any }), 'apex_ords_up')).toBeNull();
+  });
+
+  it('apex_tomcat_mem_pct reads checks.tomcatMemPct', () => {
+    expect(extract(makeResult({ metadata: { checks: { tomcatMemPct: 87 } } as any }), 'apex_tomcat_mem_pct')).toBe(87);
+    expect(extract(makeResult({ metadata: { checks: { tomcatMemPct: null } } as any }), 'apex_tomcat_mem_pct')).toBeNull();
+    expect(extract(makeResult({ metadata: null }), 'apex_tomcat_mem_pct')).toBeNull();
+  });
+
+  it('apex_ora_errors reads metadata.oraErrors', () => {
+    expect(extract(makeResult({ metadata: { oraErrors: 3 } as any }), 'apex_ora_errors')).toBe(3);
+    expect(extract(makeResult({ metadata: { oraErrors: 0 } as any }), 'apex_ora_errors')).toBe(0);
+    expect(extract(makeResult({ metadata: null }), 'apex_ora_errors')).toBeNull();
+  });
 });
 
 describe('MonitorService.evaluateCondition', () => {
