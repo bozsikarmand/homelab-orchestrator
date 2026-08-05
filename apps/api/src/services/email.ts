@@ -386,3 +386,20 @@ function buildEmailHtml(content: string): string {
 </body>
 </html>`.trim();
 }
+
+/**
+ * Send a plain-text notification email to explicit recipients.
+ * Used by alert notifications. No-op when email is not configured.
+ */
+export async function sendEmail(to: string[], subject: string, text: string): Promise<void> {
+  const emailConfig = await getEmailConfig();
+  if (!emailConfig || to.length === 0) return;
+
+  const transporter = createTransporter(emailConfig);
+  await transporter.sendMail({
+    from: emailConfig.from,
+    to: to.join(', '),
+    subject,
+    text,
+  });
+}

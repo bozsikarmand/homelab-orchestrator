@@ -7,6 +7,9 @@ import {
   Activity,
   AlertTriangle, CheckCircle, XCircle, Bell, Loader2,
 } from 'lucide-react';
+import { NotificationChannels } from '../components/monitoring/NotificationChannels';
+
+const RULE_CHANNELS = ['email', 'in_app', 'webhook', 'discord', 'slack', 'telegram', 'ntfy'];
 
 const STATUS_COLORS = {
   HEALTHY: 'text-green-600 dark:text-green-400',
@@ -87,6 +90,23 @@ export default function Monitoring() {
       queryClient.invalidateQueries({ queryKey: ['monitoring-rules'] });
     },
   });
+
+  const setRuleChannels = useMutation({
+    mutationFn: ({ id, channels }: { id: string; channels: string[] }) =>
+      api.put(`/monitoring/rules/${id}`, { channels }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['monitoring-rules'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const toggleChannel = (rule: any, channel: string) => {
+    const current: string[] = rule.channels ?? [];
+    const next = current.includes(channel)
+      ? current.filter((c) => c !== channel)
+      : [...current, channel];
+    setRuleChannels.mutate({ id: rule.id, channels: next });
+  };
 
   const health = healthData?.health ?? [];
   const alerts = alertsData?.alerts ?? [];
@@ -218,6 +238,9 @@ export default function Monitoring() {
         </table>
       </div>
 
+      {/* Notification channels */}
+      <NotificationChannels />
+
       {/* Alert Rules */}
       <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
@@ -231,11 +254,27 @@ export default function Monitoring() {
                 <span className="ml-2 text-xs text-gray-400">
                   {r.metric} {r.operator} {r.threshold} — {t('monitoring.cooldown')} {r.cooldownMinutes}m
                 </span>
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {RULE_CHANNELS.map((ch) => (
+                    <button
+                      key={ch}
+                      onClick={() => toggleChannel(r, ch)}
+                      className={clsx(
+                        'px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors',
+                        (r.channels ?? []).includes(ch)
+                          ? 'bg-brand-600 border-brand-600 text-white'
+                          : 'border-gray-300 dark:border-gray-600 text-gray-400 hover:border-gray-400',
+                      )}
+                    >
+                      {ch}
+                    </button>
+                  ))}
+                </div>
               </div>
               <button
                 onClick={() => toggleRule.mutate({ id: r.id, enabled: !r.enabled })}
                 className={clsx(
-                  'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
+                  'relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ml-3',
                   r.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600',
                 )}
               >

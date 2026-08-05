@@ -25,6 +25,7 @@ import { handleApexUpdate } from './handlers/apex-update.js';
 import { handleApexWorkspace } from './handlers/apex-workspace.js';
 import { handleApexLogsCollect } from './handlers/apex-logs-collect.js';
 import { handleApexBackupDrill } from './handlers/apex-backup-drill.js';
+import { handleServiceTask } from './handlers/service-task.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -48,6 +49,7 @@ const handlers: Record<string, JobHandler> = {
   'apex-workspace': handleApexWorkspace,
   'apex-logs-collect': handleApexLogsCollect,
   'apex-backup-drill': handleApexBackupDrill,
+  'service-task': handleServiceTask,
 };
 
 // Track running jobs for cancellation
@@ -79,7 +81,7 @@ export function setupJobProcessor(): Worker {
       let { jobId, orgId } = job.data;
 
       // Pure system jobs (health-check, backup-cleanup) don't track status in DB
-      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip', 'apex-logs-collect'].includes(job.name);
+      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip', 'apex-logs-collect', 'service-task'].includes(job.name);
 
       if (isSystemJob) {
         try {
@@ -365,6 +367,16 @@ async function initializeBackupSchedules() {
     repeat: { every: 5 * 60_000 },
     jobId: 'apex-logs-collect-loop',
   });
+
+  // --- Per-service scheduled tasks (user-defined cron) ---
+  const { registerServiceTask } = await import('./service-task-registry.js');
+  const serviceTasks = await prisma.serviceTask.findMany({ where: { enabled: true } });
+  for (const task of serviceTasks) {
+    await registerServiceTask(task);
+  }
+  if (serviceTasks.length > 0) {
+    console.log(`Service tasks: ${serviceTasks.length} active schedule(s)`);
+  }
 
   // Seed default alert rules
   const { MonitorService } = await import('../services/monitor.js');

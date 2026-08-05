@@ -344,6 +344,7 @@ model Service {
 
   jobs            Job[]
   logs            ServiceLog[]
+  tasks           ServiceTask[]
 
   @@index([orgId])
   @@index([serverId])
@@ -428,6 +429,9 @@ enum JobType {
 
   // Monitoring
   HEALTH_CHECK
+
+  // Scheduled per-service tasks
+  SERVICE_TASK
 
   // APEX service jobs
   APEX_GIT_SYNC
@@ -827,4 +831,28 @@ model ServiceLog {
 
   @@index([serviceId, source, loggedAt])
   @@map("service_logs")
+}
+
+// =============================================================================
+// Scheduled per-service tasks (cron-driven SSH commands on the service VM)
+// =============================================================================
+
+model ServiceTask {
+  id        String   @id @default(cuid())
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  name           String
+  command        String   // executed via SSH as deploy@<service-ip>
+  cronExpression String
+  enabled        Boolean  @default(true)
+
+  lastRunAt  DateTime?
+  lastStatus String?   // SUCCESS | FAILED
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([serviceId])
+  @@map("service_tasks")
 }

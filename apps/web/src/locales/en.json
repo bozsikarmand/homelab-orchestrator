@@ -664,7 +664,14 @@
     "alertRules": "Alert Rules",
     "cooldown": "cooldown",
     "activeAlertsCount": "{{count}} active alert(s)",
-    "noAlerts": "No alerts"
+    "noAlerts": "No alerts",
+    "notifications": {
+      "title": "Notification channels",
+      "saved": "Notification settings saved",
+      "test": "Send test notification",
+      "testSent": "Test notification sent",
+      "optional": "optional"
+    }
   },
   "terminal": {
     "connected": "Connected",
@@ -875,6 +882,26 @@
       "burst": "Burst",
       "wafSaved": "WAF settings saved (applied on next Traefik config poll)"
     }
+  },
+  "serviceLogs": {
+    "title": "Logs",
+    "selectTarget": "Select a log target…",
+    "noTarget": "Select a container or service to view its logs.",
+    "unavailable": "Log targets are not available for this service (SSH unreachable or no IP address).",
+    "noLogs": "No log lines."
+  },
+  "serviceTasks": {
+    "title": "Scheduled tasks",
+    "new": "New task",
+    "namePlaceholder": "Task name",
+    "commandPlaceholder": "Command (runs via SSH on the service VM)",
+    "cronHint": "cron format: min hour day month weekday",
+    "created": "Task created",
+    "queued": "Task queued — see Recent jobs",
+    "runNow": "Run now",
+    "lastRun": "Last run",
+    "noTasks": "No scheduled tasks.",
+    "confirmDelete": "Delete this scheduled task?"
   },
   "status": {
     "PENDING": "Pending",
