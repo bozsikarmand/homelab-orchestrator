@@ -163,6 +163,56 @@ sessionRouter.get('/me', authenticate, async (req, res) => {
   }
 });
 
+// Get current user's notification preferences
+sessionRouter.get('/me/notifications', authenticate, async (req, res) => {
+  try {
+    const prefs = await prisma.userNotificationPreference.findUnique({
+      where: { userId: req.user!.userId },
+    });
+
+    res.json({
+      email: prefs?.email ?? true,
+      discord: prefs?.discord ?? '',
+      slack: prefs?.slack ?? '',
+      telegram: prefs?.telegram ?? '',
+      ntfy: prefs?.ntfy ?? '',
+      onJobSuccess: prefs?.onJobSuccess ?? false,
+      onJobFailure: prefs?.onJobFailure ?? true,
+    });
+  } catch (error) {
+    console.error('Failed to get notification preferences:', error);
+    res.status(500).json({ error: 'Failed to get notification preferences' });
+  }
+});
+
+// Update current user's notification preferences
+sessionRouter.put('/me/notifications', authenticate, async (req, res) => {
+  try {
+    const body = req.body as Record<string, unknown>;
+
+    const data = {
+      email: typeof body.email === 'boolean' ? body.email : true,
+      discord: typeof body.discord === 'string' ? body.discord || null : null,
+      slack: typeof body.slack === 'string' ? body.slack || null : null,
+      telegram: typeof body.telegram === 'string' ? body.telegram || null : null,
+      ntfy: typeof body.ntfy === 'string' ? body.ntfy || null : null,
+      onJobSuccess: typeof body.onJobSuccess === 'boolean' ? body.onJobSuccess : false,
+      onJobFailure: typeof body.onJobFailure === 'boolean' ? body.onJobFailure : true,
+    };
+
+    const prefs = await prisma.userNotificationPreference.upsert({
+      where: { userId: req.user!.userId },
+      create: { userId: req.user!.userId, ...data },
+      update: data,
+    });
+
+    res.json(prefs);
+  } catch (error) {
+    console.error('Failed to update notification preferences:', error);
+    res.status(500).json({ error: 'Failed to update notification preferences' });
+  }
+});
+
 // Switch org context
 sessionRouter.post('/switch-org', authenticate, async (req, res) => {
   try {

@@ -147,10 +147,34 @@ model User {
   mfaMethods     MfaMethod[]
   apiKeys        ApiKey[]
   invitesSent    Invite[]
+  notificationPrefs UserNotificationPreference?
 
   @@index([email])
   @@index([oidcSubject])
   @@map("users")
+}
+
+model UserNotificationPreference {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Channel endpoints
+  email     Boolean  @default(true)
+  discord   String?  // webhook URL
+  slack     String?  // webhook URL
+  telegram  String?  // chat id or bot URL
+  ntfy      String?  // topic or server URL
+
+  // Event filters
+  onJobSuccess Boolean @default(false)
+  onJobFailure Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("user_notification_preferences")
 }
 
 model Session {

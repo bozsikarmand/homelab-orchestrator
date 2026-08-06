@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
-import { ShieldCheck, Key, Trash2, Plus, Copy, Eye, EyeOff } from 'lucide-react';
+import { ShieldCheck, Key, Trash2, Plus, Copy, Eye, EyeOff, Bell } from 'lucide-react';
 import clsx from 'clsx';
 
 export default function Security() {
@@ -18,6 +18,7 @@ export default function Security() {
       <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('security.title')}</h1>
 
       <div className="space-y-8">
+        <NotificationSection />
         <MfaSection userId={user?.id} />
         {isAdmin && orgId && <ApiKeysSection orgId={orgId} />}
         {isAdmin && orgId && <SsoSection orgId={orgId} />}
@@ -497,6 +498,151 @@ function SsoSection({ orgId }: { orgId: string }) {
               {t('security.ssoRemoveConfig')}
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Notification Preferences Section
+// ---------------------------------------------------------------------------
+
+interface NotificationPrefs {
+  email: boolean;
+  discord: string;
+  slack: string;
+  telegram: string;
+  ntfy: string;
+  onJobSuccess: boolean;
+  onJobFailure: boolean;
+}
+
+function NotificationSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState<NotificationPrefs>({
+    email: true,
+    discord: '',
+    slack: '',
+    telegram: '',
+    ntfy: '',
+    onJobSuccess: false,
+    onJobFailure: true,
+  });
+
+  const { data: prefs, isLoading } = useQuery({
+    queryKey: ['notification-prefs'],
+    queryFn: () => api.get<NotificationPrefs>('/auth/me/notifications'),
+  });
+
+  useState(() => {
+    if (prefs) setForm(prefs);
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (data: NotificationPrefs) => api.put<NotificationPrefs>('/auth/me/notifications', data),
+    onSuccess: () => {
+      toast.success(t('security.notificationsSaved'));
+      queryClient.invalidateQueries({ queryKey: ['notification-prefs'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const value = prefs || form;
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center gap-2 mb-4">
+        <Bell className="w-5 h-5 text-brand-600" />
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.notifications')}</h2>
+      </div>
+
+      {isLoading ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p>
+      ) : (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.checked }))}
+                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              />
+              <span className="text-sm text-gray-700 dark:text-gray-300">{t('security.notifyEmail')}</span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.onJobSuccess}
+                onChange={(e) => setForm((f) => ({ ...f, onJobSuccess: e.target.checked }))}
+                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              />
+              <span className="text-sm text-gray-700 dark:text-gray-300">{t('security.notifyOnSuccess')}</span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={value.onJobFailure}
+                onChange={(e) => setForm((f) => ({ ...f, onJobFailure: e.target.checked }))}
+                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              />
+              <span className="text-sm text-gray-700 dark:text-gray-300">{t('security.notifyOnFailure')}</span>
+            </label>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.discordWebhook')}</label>
+              <input
+                type="url"
+                value={value.discord}
+                onChange={(e) => setForm((f) => ({ ...f, discord: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                placeholder="https://discord.com/api/webhooks/..."
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.slackWebhook')}</label>
+              <input
+                type="url"
+                value={value.slack}
+                onChange={(e) => setForm((f) => ({ ...f, slack: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                placeholder="https://hooks.slack.com/services/..."
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.telegramChat')}</label>
+              <input
+                type="text"
+                value={value.telegram}
+                onChange={(e) => setForm((f) => ({ ...f, telegram: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                placeholder="@username or chat ID"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.ntfyTopic')}</label>
+              <input
+                type="text"
+                value={value.ntfy}
+                onChange={(e) => setForm((f) => ({ ...f, ntfy: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                placeholder="homelab-alerts"
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={() => saveMutation.mutate(form)}
+            disabled={saveMutation.isPending}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {saveMutation.isPending ? t('common.saving') : t('common.save')}
+          </button>
         </div>
       )}
     </div>
