@@ -186,6 +186,39 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
   }
 });
 
+// Trigger a full restore drill (backup-verify job)
+backupsRouter.post('/:id/drill', async (req, res, next) => {
+  try {
+    const backup = await prisma.backup.findUnique({ where: { id: req.params.id as string } });
+    if (!backup) return res.status(404).json({ error: 'Backup not found' });
+    if (backup.status !== 'COMPLETED') return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        type: 'BACKUP_VERIFY',
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('backup-verify', {
+      jobId: job.id,
+      backupId: backup.id,
+    }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'BACKUP_RESTORED',
+      resource: 'backup',
+      resourceId: backup.id,
+      details: { type: backup.type, drill: true },
+    });
+
+    res.json({ success: true, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Schedules ---
 
 // List schedules

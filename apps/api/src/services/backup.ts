@@ -671,6 +671,15 @@ export class BackupService {
   }
 
   /**
+   * Run restic check on a snapshot (read-data-subset for speed).
+   */
+  async check(snapshotId: string, logger: JobLogger, samplePercent = 10): Promise<void> {
+    await logger.info(`Running restic check on snapshot ${snapshotId} (reading ${samplePercent}% of data)...`);
+    await restic(['check', '--read-data-subset', `${samplePercent}%`, snapshotId], { timeout: 3600000 });
+    await logger.info('Restic check passed.');
+  }
+
+  /**
    * List restic snapshots, optionally filtered by tag.
    */
   async listSnapshots(tag?: string): Promise<Record<string, unknown>[]> {

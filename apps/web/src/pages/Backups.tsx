@@ -7,7 +7,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 import {
   Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
-  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive,
+  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive, FlaskConical,
 } from 'lucide-react';
 
 const TYPE_ICONS: Record<string, typeof Database> = {
@@ -143,6 +143,16 @@ export default function Backups() {
     onError: (err) => toast.error(err.message),
   });
 
+  const drillMutation = useMutation({
+    mutationFn: (id: string) => api.post<{ jobId: string }>(`/backups/${id}/drill`),
+    onSuccess: (res) => {
+      toast.success(t('backups.drillStarted', { defaultValue: 'Restore drill started' }));
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
+      if (res.jobId) window.open(`/jobs?highlight=${res.jobId}`, '_blank');
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const toggleSchedule = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.put(`/backups/schedules/${id}`, { enabled }),
     onSuccess: () => { toast.success(t('backups.scheduleUpdated')); queryClient.invalidateQueries({ queryKey: ['backup-schedules'] }); },
@@ -251,6 +261,7 @@ export default function Backups() {
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.size')}</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.created')}</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.expires')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('backups.verified', { defaultValue: 'Verified' })}</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">{t('backups.actions')}</th>
             </tr>
           </thead>
@@ -286,6 +297,17 @@ export default function Backups() {
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{formatSize(b.sizeBytes)}</td>
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{formatDate(b.createdAt)}</td>
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{formatDate(b.expiresAt)}</td>
+                  <td className="px-4 py-3">
+                    {b.verificationStatus ? (
+                      <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', b.verificationStatus === 'OK' ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300' : 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300')}>
+                        {b.verificationStatus}
+                      </span>
+                    ) : b.verifiedAt ? (
+                      <span className="text-xs text-gray-500 dark:text-gray-400">{formatDate(b.verifiedAt)}</span>
+                    ) : (
+                      '-'
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       {b.status === 'COMPLETED' && (b.checksum || b.metadata?.resticSnapshotId) && (
@@ -298,6 +320,13 @@ export default function Backups() {
                         <button onClick={() => setRestoreModal({ id: b.id })}
                           className="p-1 text-gray-400 hover:text-yellow-600" title={t('backups.restore')}>
                           <Play className="w-4 h-4" />
+                        </button>
+                      )}
+                      {b.status === 'COMPLETED' && ['POSTGRES_DUMP', 'POSTGRES_BASEBACKUP', 'TF_STATE', 'OPENBAO_SNAPSHOT', 'CONFIG_FILES', 'SERVICE_DATA'].includes(b.type) && (
+                        <button onClick={() => drillMutation.mutate(b.id)}
+                          disabled={drillMutation.isPending}
+                          className="p-1 text-gray-400 hover:text-purple-600 disabled:opacity-50" title={t('backups.drill', { defaultValue: 'Restore drill' })}>
+                          <FlaskConical className="w-4 h-4" />
                         </button>
                       )}
                       <button onClick={() => setDeleteModal({ ids: [b.id] })}
