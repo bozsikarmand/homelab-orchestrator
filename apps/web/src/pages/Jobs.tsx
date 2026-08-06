@@ -7,7 +7,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { TableSkeleton } from '../components/Skeleton';
 import { formatDistanceToNow } from '../lib/utils';
-import { Eye, XCircle } from 'lucide-react';
+import { Eye, XCircle, RotateCcw } from 'lucide-react';
 
 export default function Jobs() {
   const { t } = useTranslation();
@@ -26,6 +26,16 @@ export default function Jobs() {
     onSuccess: () => {
       toast.success(t('jobs.cancelled'));
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: (jobId: string) => api.post<{ jobId: string }>(`/jobs/${jobId}/retry`),
+    onSuccess: (res) => {
+      toast.success(t('jobs.retried', { defaultValue: 'Job retried' }));
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      setViewingJobId(res.jobId);
     },
     onError: (err) => toast.error(err.message),
   });
@@ -102,6 +112,15 @@ export default function Jobs() {
                           title={t('jobs.cancel')}
                         >
                           <XCircle className="w-4 h-4" />
+                        </button>
+                      )}
+                      {['COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status) && (
+                        <button
+                          onClick={() => retryMutation.mutate(job.id)}
+                          className="p-1 text-gray-400 hover:text-brand-600"
+                          title={t('jobs.retry', { defaultValue: 'Retry' })}
+                        >
+                          <RotateCcw className="w-4 h-4" />
                         </button>
                       )}
                     </div>

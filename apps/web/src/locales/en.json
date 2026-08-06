@@ -260,6 +260,8 @@
     "triggeredBy": "Triggered by",
     "duration": "Duration",
     "cancelled": "Job cancelled",
+    "retried": "Job retried",
+    "retry": "Retry",
     "target": "Target",
     "close": "Close",
     "completedSuccessfully": "Job completed successfully",

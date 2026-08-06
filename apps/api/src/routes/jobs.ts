@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { jobQueue } from '../lib/queue.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
+import { auditRequest } from '../services/audit.js';
 
 export const jobsRouter: Router = Router();
 
@@ -105,6 +107,50 @@ jobsRouter.post('/:id/cancel', async (req, res, next) => {
     });
 
     res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Retry a completed/failed job
+jobsRouter.post('/:id/retry', async (req, res, next) => {
+  try {
+    const job = await prisma.job.findUnique({
+      where: { id: req.params.id },
+      include: { server: true, service: true },
+    });
+
+    if (!job || job.orgId !== req.user!.orgId) {
+      throw new AppError(404, 'Job not found', 'NOT_FOUND');
+    }
+
+    const retryableStatuses = ['COMPLETED', 'FAILED', 'CANCELLED'];
+    if (!retryableStatuses.includes(job.status)) {
+      throw new AppError(400, 'Job can only be retried when completed, failed or cancelled', 'INVALID_STATUS');
+    }
+
+    const newJob = await prisma.job.create({
+      data: {
+        orgId: job.orgId,
+        type: job.type,
+        serverId: job.serverId,
+        serviceId: job.serviceId,
+        triggeredById: req.user!.userId,
+        payload: job.payload ?? {},
+      },
+    });
+
+    const payload = { ...(job.payload as Record<string, unknown> || {}), jobId: newJob.id };
+    await jobQueue.add(job.type, payload);
+
+    await auditRequest(req, {
+      action: 'JOB_CREATED',
+      resource: 'job',
+      resourceId: newJob.id,
+      details: { retriedFrom: job.id, type: job.type },
+    });
+
+    res.json({ success: true, jobId: newJob.id });
   } catch (err) {
     next(err);
   }

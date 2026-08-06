@@ -253,6 +253,8 @@
     "triggeredBy": "Indította",
     "duration": "Időtartam",
     "cancelled": "Feladat megszakítva",
+    "retried": "Feladat újraindítva",
+    "retry": "Újraindítás",
     "target": "Célpont",
     "close": "Bezárás",
     "completedSuccessfully": "Feladat sikeresen befejezve",

@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { prisma } from '../lib/prisma.js';
+import { jobQueue } from '../lib/queue.js';
 
 export const jobCommand = new Command('job')
   .description('Inspect orchestrator jobs');
@@ -153,4 +154,40 @@ jobCommand
 
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
+  });
+
+jobCommand
+  .command('retry <id>')
+  .description('Retry a completed, failed or cancelled job')
+  .action(async (id: string) => {
+    const job = await prisma.job.findFirst({
+      where: { id: { startsWith: id } },
+    });
+
+    if (!job) {
+      console.error(`Job not found: ${id}`);
+      process.exit(1);
+    }
+
+    const retryableStatuses = ['COMPLETED', 'FAILED', 'CANCELLED'];
+    if (!retryableStatuses.includes(job.status)) {
+      console.error(`Job status ${job.status} cannot be retried. Allowed: ${retryableStatuses.join(', ')}`);
+      process.exit(1);
+    }
+
+    const newJob = await prisma.job.create({
+      data: {
+        orgId: job.orgId,
+        type: job.type,
+        serverId: job.serverId,
+        serviceId: job.serviceId,
+        payload: job.payload ?? {},
+      },
+    });
+
+    const payload = { ...(job.payload as Record<string, unknown> || {}), jobId: newJob.id };
+    await jobQueue.add(job.type, payload);
+
+    console.log(`Retried job ${job.id.slice(0, 8)} as ${newJob.id.slice(0, 8)}`);
+    process.exit(0);
   });
