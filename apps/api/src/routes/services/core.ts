@@ -64,6 +64,93 @@ coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next)
   }
 });
 
+// List service config versions
+coreRouter.get('/:id/versions', requireServiceAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const versions = await prisma.serviceVersion.findMany({
+      where: { serviceId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: { id: true, createdAt: true, createdById: true, config: true },
+    });
+    res.json({ versions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Snapshot current service config as a version
+coreRouter.post('/:id/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { config: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const version = await prisma.serviceVersion.create({
+      data: {
+        serviceId,
+        config: service.config as any,
+        createdById: req.user!.userId,
+      },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { versionCreated: version.id },
+    });
+
+    res.json({ id: version.id, createdAt: version.createdAt });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Rollback service to a previous version and redeploy
+coreRouter.post('/:id/rollback/:versionId', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const versionId = (req.params as Record<string, string>).versionId;
+
+    const [service, version] = await Promise.all([
+      prisma.service.findUnique({ where: { id: serviceId } }),
+      prisma.serviceVersion.findFirst({ where: { id: versionId, serviceId } }),
+    ]);
+
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (!version) throw new AppError(404, 'Version not found', 'NOT_FOUND');
+
+    await prisma.service.update({
+      where: { id: serviceId },
+      data: { config: version.config as any },
+    });
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: service.orgId,
+        type: 'DEPLOY_SERVICE',
+        serviceId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('deploy-service', { jobId: job.id, serviceId });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { rollbackToVersion: versionId },
+    });
+
+    res.json({ success: true, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update service tags
 coreRouter.patch('/:id/tags', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {

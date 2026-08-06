@@ -688,8 +688,16 @@
     "emailPasswordPlaceholder": "App password or SMTP password",
     "loadingSetup": "Loading setup...",
     "initialSetup": "Initial Setup",
-    "backups": {
-      "title": "Automatic Backups",
+  "serviceDetail": {
+    "versions": "Config versions",
+    "saveVersion": "Save version",
+    "noVersions": "No saved versions",
+    "rollback": "Rollback",
+    "rollbackStarted": "Rollback started",
+    "versionSaved": "Version saved"
+  },
+  "backups": {
+    "title": "Automatic Backups",
       "description": "Enable scheduled backups to protect your data. All backups are encrypted at rest.",
       "enableBackups": "Enable automatic backups",
       "recommended": "Recommended — protects against data loss",
