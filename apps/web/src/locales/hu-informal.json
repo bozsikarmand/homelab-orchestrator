@@ -631,7 +631,12 @@
     "noTargets": "Nincs elérhető szolgáltatás",
     "jobLog": "Feladat napló",
     "restoreStarted": "Visszaállítás elindítva",
-    "drillStarted": "Visszaállítási próba elindítva"
+    "drillStarted": "Visszaállítási próba elindítva",
+    "runbookExecutions": "Runbook futtatások",
+    "runbookName": "Runbook neve",
+    "startExecution": "Indítás",
+    "executionStarted": "Runbook futtatás elindítva",
+    "noExecutions": "Még nincs runbook futtatás"
   },
   "setup": {
     "steps": {
