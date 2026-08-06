@@ -1244,6 +1244,13 @@ export default function ServiceDetail() {
   });
 
   const [serviceCostForm, setServiceCostForm] = useState({ monthlyCost: '0', costCurrency: 'EUR' });
+  const [autoScaleForm, setAutoScaleForm] = useState({
+    autoScaleEnabled: false,
+    autoScaleMinReplicas: 1,
+    autoScaleMaxReplicas: 3,
+    autoScaleCpuThreshold: 70,
+    autoScaleMemoryThreshold: 80,
+  });
   const costMutation = useMutation({
     mutationFn: () => api.patch(`/services/${id}/cost`, {
       monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
@@ -1251,6 +1258,15 @@ export default function ServiceDetail() {
     }),
     onSuccess: () => {
       toast.success(t('services.costSaved'));
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const autoScaleMutation = useMutation({
+    mutationFn: () => api.patch(`/services/${id}/autoscale`, autoScaleForm),
+    onSuccess: () => {
+      toast.success(t('services.autoScaleSaved'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
     },
     onError: (err) => toast.error(err.message),
@@ -1330,7 +1346,14 @@ export default function ServiceDetail() {
 
   useEffect(() => {
     setServiceCostForm({ monthlyCost: String(service.monthlyCost || 0), costCurrency: service.costCurrency || 'EUR' });
-  }, [service.monthlyCost, service.costCurrency]);
+    setAutoScaleForm({
+      autoScaleEnabled: service.autoScaleEnabled ?? false,
+      autoScaleMinReplicas: service.autoScaleMinReplicas ?? 1,
+      autoScaleMaxReplicas: service.autoScaleMaxReplicas ?? 3,
+      autoScaleCpuThreshold: service.autoScaleCpuThreshold ?? 70,
+      autoScaleMemoryThreshold: service.autoScaleMemoryThreshold ?? 80,
+    });
+  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold]);
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -1649,6 +1672,73 @@ export default function ServiceDetail() {
               {t('common.save')}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Auto-scaling */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.autoScale', { defaultValue: 'Auto-scaling' })}</h2>
+          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+            <input
+              type="checkbox"
+              checked={autoScaleForm.autoScaleEnabled}
+              onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleEnabled: e.target.checked }))}
+              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+            />
+            {t('services.autoScaleEnabled', { defaultValue: 'Enable auto-scaling' })}
+          </label>
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleMin', { defaultValue: 'Min replicas' })}</label>
+              <input
+                type="number"
+                min={1}
+                value={autoScaleForm.autoScaleMinReplicas}
+                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleMinReplicas: Number(e.target.value) }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleMax', { defaultValue: 'Max replicas' })}</label>
+              <input
+                type="number"
+                min={1}
+                value={autoScaleForm.autoScaleMaxReplicas}
+                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleMaxReplicas: Number(e.target.value) }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleCpu', { defaultValue: 'CPU %' })}</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={autoScaleForm.autoScaleCpuThreshold}
+                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleCpuThreshold: Number(e.target.value) }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleMemory', { defaultValue: 'Memory %' })}</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={autoScaleForm.autoScaleMemoryThreshold}
+                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleMemoryThreshold: Number(e.target.value) }))}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+            </div>
+          </div>
+          <button
+            onClick={() => autoScaleMutation.mutate()}
+            disabled={autoScaleMutation.isPending}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {t('common.save')}
+          </button>
         </div>
       )}
 

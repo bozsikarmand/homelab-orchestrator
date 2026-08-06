@@ -68,6 +68,44 @@ function topoSort(services: Array<{ id: string; dependsOn: string[] }>, edges: {
   return { order, cycle: order.length !== services.length };
 }
 
+// Update auto-scaling configuration for a service
+coreRouter.patch('/:id/autoscale', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const body = z.object({
+      autoScaleEnabled: z.boolean().optional(),
+      autoScaleMinReplicas: z.number().int().min(1).optional(),
+      autoScaleMaxReplicas: z.number().int().min(1).optional(),
+      autoScaleCpuThreshold: z.number().min(0).max(100).optional(),
+      autoScaleMemoryThreshold: z.number().min(0).max(100).optional(),
+    }).parse(req.body);
+
+    const service = await prisma.service.update({
+      where: { id: serviceId },
+      data: body,
+      select: {
+        id: true,
+        autoScaleEnabled: true,
+        autoScaleMinReplicas: true,
+        autoScaleMaxReplicas: true,
+        autoScaleCpuThreshold: true,
+        autoScaleMemoryThreshold: true,
+      },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { autoscale: body },
+    });
+
+    res.json({ service });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Deploy all org services in dependency order
 coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res, next) => {
   try {
