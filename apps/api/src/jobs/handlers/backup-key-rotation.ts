@@ -1,0 +1,54 @@
+import { spawn } from 'child_process';
+import { prisma } from '../../lib/prisma.js';
+import { JobLogger } from '../log.js';
+
+const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
+const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '';
+
+export async function handleBackupKeyRotation(job: { data: { jobId: string; newPassword: string } }): Promise<void> {
+  const { jobId, newPassword } = job.data;
+  const logger = new JobLogger(jobId);
+
+  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await logger.info('Starting backup encryption key rotation');
+
+  try {
+    if (!RESTIC_PASSWORD) throw new Error('Current RESTIC_PASSWORD not configured');
+
+    const child = spawn('restic', ['key', 'passwd'], {
+      env: { ...process.env, RESTIC_REPOSITORY: RESTIC_REPO, RESTIC_PASSWORD },
+      timeout: 300000,
+    });
+
+    let output = '';
+    let errorOutput = '';
+
+    child.stdout.on('data', (data) => { output += data.toString(); });
+    child.stderr.on('data', (data) => { errorOutput += data.toString(); });
+
+    await new Promise<void>((resolve, reject) => {
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(`restic key passwd exited with ${code}: ${errorOutput || output}`));
+      });
+
+      // restic key passwd prompts: enter password for new key, then again
+      child.stdin.write(`${newPassword}\n${newPassword}\n`);
+      child.stdin.end();
+    });
+
+    await logger.info('Backup encryption password rotated successfully');
+
+    await prisma.job.update({
+      where: { id: jobId },
+      data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
+    });
+  } catch (err: any) {
+    await logger.error(`Backup key rotation failed: ${err.message}`);
+    await prisma.job.update({
+      where: { id: jobId },
+      data: { status: 'FAILED', completedAt: new Date(), error: err.message },
+    });
+  }
+}

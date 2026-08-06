@@ -754,7 +754,12 @@
     "verified": "Verified",
     "retentionDays": "days",
     "cronExpression": "Cron expression",
-    "retentionLabel": "Retention (days)"
+    "retentionLabel": "Retention (days)",
+    "rotateKey": "Rotate key",
+    "rotateKeyTitle": "Rotate backup encryption key",
+    "rotateKeyDesc": "Enter a new password for the restic repository. This will update the key used to access backups.",
+    "newPassword": "New password",
+    "keyRotationStarted": "Backup key rotation started"
   },
   "monitoring": {
     "title": "Monitoring",

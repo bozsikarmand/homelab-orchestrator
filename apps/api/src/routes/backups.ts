@@ -228,6 +228,36 @@ backupsRouter.delete('/:id', async (req, res, next) => {
   }
 });
 
+// Rotate backup encryption key (restic password)
+backupsRouter.post('/key-rotation', async (req, res, next) => {
+  try {
+    const body = z.object({ newPassword: z.string().min(8) }).parse(req.body);
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        type: 'BACKUP_KEY_ROTATION',
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('backup-key-rotation', {
+      jobId: job.id,
+      newPassword: body.newPassword,
+    }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'BACKUP_SCHEDULE_UPDATED',
+      resource: 'backup',
+      details: { keyRotation: true },
+    });
+
+    res.json({ success: true, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Verify backup checksum integrity
 backupsRouter.post('/:id/verify', async (req, res, next) => {
   try {
