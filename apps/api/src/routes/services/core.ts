@@ -201,6 +201,72 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
   }
 });
 
+// SLO / SLI tracking for a service
+coreRouter.get('/:id/slo', requireServiceAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const slo = await prisma.serviceSlo.findUnique({ where: { serviceId } });
+
+    const lookbackDays = slo?.lookbackDays ?? 30;
+    const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
+    const results = await prisma.healthCheckResult.findMany({
+      where: { targetId: serviceId, targetType: 'SERVICE', checkedAt: { gte: since } },
+      select: { status: true, latencyMs: true, checkedAt: true },
+    });
+
+    const total = results.length || 1;
+    const up = results.filter((r) => r.status === 'UP').length;
+    const availability = (up / total) * 100;
+    const latencies = results.map((r) => r.latencyMs ?? 0).filter((l) => l > 0);
+    const avgLatency = latencies.length ? latencies.reduce((a, b) => a + b, 0) / latencies.length : 0;
+    const p95Latency = latencies.length ? latencies.sort((a, b) => a - b)[Math.floor(latencies.length * 0.95)] : 0;
+
+    res.json({
+      slo,
+      sli: {
+        availability: Math.round(availability * 100) / 100,
+        avgLatency: Math.round(avgLatency),
+        p95Latency: Math.round(p95Latency),
+        totalChecks: results.length,
+        up,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.put('/:id/slo', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const body = z.object({
+      targetAvailability: z.number().min(0).max(100).optional(),
+      targetLatencyMs: z.number().int().min(1).optional().nullable(),
+      lookbackDays: z.number().int().min(1).optional(),
+    }).parse(req.body);
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const slo = await prisma.serviceSlo.upsert({
+      where: { serviceId },
+      create: { serviceId, ...body },
+      update: body,
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { slo: body },
+    });
+
+    res.json({ slo });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Vulnerability reports for a service
 coreRouter.get('/:id/vulnerabilities', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {

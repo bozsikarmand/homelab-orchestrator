@@ -1244,6 +1244,13 @@ export default function ServiceDetail() {
     enabled: !!id,
   });
 
+  const { data: sloData } = useQuery({
+    queryKey: ['service-slo', id],
+    queryFn: () => api.get<{ slo: any; sli: any }>(`/services/${id}/slo`),
+    enabled: !!id,
+    refetchInterval: 30000,
+  });
+
   const [rotateModalOpen, setRotateModalOpen] = useState(false);
   const [rotateType, setRotateType] = useState<'database-root' | 'kv-secret' | 'openbao-service-token'>('database-root');
   const [rotateNewValue, setRotateNewValue] = useState('');
@@ -1376,6 +1383,26 @@ export default function ServiceDetail() {
       toast.success(t('services.vulnerabilityScanStarted'));
       queryClient.invalidateQueries({ queryKey: ['service-vulnerabilities', id] });
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const [sloForm, setSloForm] = useState({ targetAvailability: 99.9, targetLatencyMs: 500, lookbackDays: 30 });
+  useEffect(() => {
+    if (sloData?.slo) {
+      setSloForm({
+        targetAvailability: sloData.slo.targetAvailability ?? 99.9,
+        targetLatencyMs: sloData.slo.targetLatencyMs ?? 500,
+        lookbackDays: sloData.slo.lookbackDays ?? 30,
+      });
+    }
+  }, [sloData?.slo]);
+
+  const sloMutation = useMutation({
+    mutationFn: () => api.put(`/services/${id}/slo`, sloForm),
+    onSuccess: () => {
+      toast.success(t('services.sloSaved'));
+      queryClient.invalidateQueries({ queryKey: ['service-slo', id] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -2117,6 +2144,56 @@ export default function ServiceDetail() {
               <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noVulnerabilityReports', { defaultValue: 'No vulnerability reports' })}</p>
             )}
           </div>
+        </div>
+      )}
+
+      {/* SLO / SLI */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.slo', { defaultValue: 'SLO / SLI' })}</h2>
+          {sloData?.sli && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
+                <div className="text-xs text-gray-500">{t('services.availability', { defaultValue: 'Availability' })}</div>
+                <div className={clsx('text-lg font-semibold', sloData.sli.availability >= (sloData.slo?.targetAvailability || 99.9) ? 'text-green-600' : 'text-red-600')}>
+                  {sloData.sli.availability}%
+                </div>
+              </div>
+              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
+                <div className="text-xs text-gray-500">{t('services.avgLatency', { defaultValue: 'Avg latency' })}</div>
+                <div className="text-lg font-semibold text-gray-900 dark:text-white">{sloData.sli.avgLatency}ms</div>
+              </div>
+              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
+                <div className="text-xs text-gray-500">{t('services.p95Latency', { defaultValue: 'P95 latency' })}</div>
+                <div className="text-lg font-semibold text-gray-900 dark:text-white">{sloData.sli.p95Latency}ms</div>
+              </div>
+              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
+                <div className="text-xs text-gray-500">{t('services.checks', { defaultValue: 'Checks' })}</div>
+                <div className="text-lg font-semibold text-gray-900 dark:text-white">{sloData.sli.up}/{sloData.sli.totalChecks}</div>
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-2 mb-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{t('services.targetAvailability', { defaultValue: 'Target avail. %' })}</label>
+              <input type="number" step="0.1" value={sloForm.targetAvailability} onChange={(e) => setSloForm((f) => ({ ...f, targetAvailability: Number(e.target.value) }))} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{t('services.targetLatency', { defaultValue: 'Target latency ms' })}</label>
+              <input type="number" value={sloForm.targetLatencyMs} onChange={(e) => setSloForm((f) => ({ ...f, targetLatencyMs: Number(e.target.value) }))} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">{t('services.lookbackDays', { defaultValue: 'Lookback days' })}</label>
+              <input type="number" value={sloForm.lookbackDays} onChange={(e) => setSloForm((f) => ({ ...f, lookbackDays: Number(e.target.value) }))} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+            </div>
+          </div>
+          <button
+            onClick={() => sloMutation.mutate()}
+            disabled={sloMutation.isPending}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {t('common.save')}
+          </button>
         </div>
       )}
 
