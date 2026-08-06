@@ -153,6 +153,7 @@ model User {
   invitesSent    Invite[]
   serviceMembers ServiceMember[]
   notificationPrefs UserNotificationPreference?
+  passwordResetTokens PasswordResetToken[]
 
   @@index([email])
   @@index([oidcSubject])
@@ -218,6 +219,20 @@ model MfaMethod {
 
   @@index([userId])
   @@map("mfa_methods")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 enum MfaType {

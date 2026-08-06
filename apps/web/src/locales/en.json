@@ -84,7 +84,17 @@
     "authFailed": "Authentication Failed",
     "authFailedGeneric": "Authentication failed",
     "missingTokens": "Missing authentication tokens",
-    "ssoLoginFailed": "SSO login failed"
+    "ssoLoginFailed": "SSO login failed",
+    "forgotPassword": "Forgot password?",
+    "resetInstructions": "Enter your email address. If an account exists, a reset token will be sent.",
+    "sendResetToken": "Send reset token",
+    "resetTokenSent": "Reset token sent to your email.",
+    "resetToken": "Reset token",
+    "newPassword": "New password",
+    "resetPassword": "Reset password",
+    "resetSuccess": "Password reset successfully. You can now sign in.",
+    "resetRequestFailed": "Failed to request password reset",
+    "resetFailed": "Failed to reset password"
   },
   "dashboard": {
     "title": "Dashboard",

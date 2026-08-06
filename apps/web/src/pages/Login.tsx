@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth, type MfaChallenge } from '../lib/auth';
 import { Server, ShieldCheck } from 'lucide-react';
@@ -186,6 +186,14 @@ export default function Login() {
                 >
                   {loading ? t('common.loading') : isRegister ? t('auth.register') : t('auth.login')}
                 </button>
+
+                {!isRegister && (
+                  <div className="mt-2 text-right">
+                    <Link to="/forgot-password" className="text-xs text-brand-600 hover:text-brand-500">
+                      {t('auth.forgotPassword')}
+                    </Link>
+                  </div>
+                )}
               </form>
 
               <div className="mt-6 text-center">
