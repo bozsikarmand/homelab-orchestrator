@@ -89,6 +89,7 @@ export const ServiceDefinitionSchema = z.object({
   dependents: z.array(z.string()).default([]),
   ports: z.array(ServicePortSchema).default([]),
   skipCloudflareDns: z.boolean().optional(),
+  skipTraefikRouter: z.boolean().optional(),
   variables: z.array(ServiceVariableSchema).default([]),
   terraform: z
     .object({

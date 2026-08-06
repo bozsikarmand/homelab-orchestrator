@@ -115,6 +115,12 @@ describe('validateServiceDefinition', () => {
     expect(result.postDeploy).toHaveLength(3);
   });
 
+  it('accepts skipTraefikRouter and preserves it', () => {
+    const result = validateServiceDefinition(minimalService({ skipCloudflareDns: true, skipTraefikRouter: true }));
+    expect(result.skipTraefikRouter).toBe(true);
+    expect(result.skipCloudflareDns).toBe(true);
+  });
+
   describe('slug validation', () => {
     it('rejects uppercase letters', () => {
       expect(() => validateServiceDefinition(minimalService({ slug: 'Test-Service' }))).toThrow();

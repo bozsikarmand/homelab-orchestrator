@@ -45,6 +45,9 @@ export function getServicePort(slug: string): number {
     prometheus: 9090,
     grafana: 3000,
     apex: 8080,
+    mysql: 3306,
+    redis: 6379,
+    mongodb: 27017,
   };
   return ports[slug] || 80;
 }

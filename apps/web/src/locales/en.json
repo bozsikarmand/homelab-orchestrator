@@ -890,6 +890,9 @@
     "unavailable": "Log targets are not available for this service (SSH unreachable or no IP address).",
     "noLogs": "No log lines."
   },
+  "serviceMetrics": {
+    "title": "Container resources"
+  },
   "serviceTasks": {
     "title": "Scheduled tasks",
     "new": "New task",

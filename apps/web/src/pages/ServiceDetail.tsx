@@ -20,6 +20,7 @@ import { ApexLogsPanel } from '../components/service-detail/ApexLogsPanel';
 import { ApexSecurityPanel } from '../components/service-detail/ApexSecurityPanel';
 import { ServiceLogsPanel } from '../components/service-detail/ServiceLogsPanel';
 import { ServiceTasksPanel } from '../components/service-detail/ServiceTasksPanel';
+import { ServiceMetricsPanel } from '../components/service-detail/ServiceMetricsPanel';
 
 function isGameServerService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
   if (service.catalogSlug === 'game-server') return true;
@@ -1574,6 +1575,11 @@ export default function ServiceDetail() {
       {/* Generic service logs (docker/journald on the service VM) — APEX has its own aggregated panel */}
       {!isApexService(service) && service.status === 'RUNNING' && (
         <ServiceLogsPanel serviceId={service.id} />
+      )}
+
+      {/* Per-container resource usage (docker stats) — hidden when no containers */}
+      {!isApexService(service) && service.status === 'RUNNING' && (
+        <ServiceMetricsPanel serviceId={service.id} />
       )}
 
       {/* Scheduled tasks (cron-driven SSH commands on the service VM) */}

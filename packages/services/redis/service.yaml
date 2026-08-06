@@ -1,0 +1,64 @@
+slug: redis
+name: Redis
+displayName: "Redis"
+description: "Redis 7 in-memory data store on a dedicated VM (AOF persistence enabled). The requirepass credential is generated and stored in OpenBao."
+version: "7"
+icon: "database"
+category: databases
+tags: [database, redis, cache, keyvalue]
+
+docs:
+  url: "https://redis.io/docs/"
+  setup: |
+    After deployment:
+
+    1. Connect to `redis://<vm-ip>:6379`
+    2. The `requirepass` password is stored in the service secrets (OpenBao)
+    3. Persistence: AOF (appendonly) is enabled by default
+
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 1
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 6379
+    protocol: tcp
+    description: "Redis protocol"
+
+skipCloudflareDns: true
+skipTraefikRouter: true
+
+variables:
+  - name: password
+    label: Redis Password (requirepass)
+    type: password
+    generate: true
+    generateLength: 24
+  - name: operator_ssh_public_key
+    label: SSH Public Key (for debug access)
+    type: textarea
+    required: false
+
+terraform:
+  module: file:///app/packages/services/redis/terraform
+  variableMapping:
+    password: password
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+
+healthCheck:
+  type: tcp
+  port: 6379
+  interval: 30
+  timeout: 5

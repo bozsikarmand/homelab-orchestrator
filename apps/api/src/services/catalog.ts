@@ -75,6 +75,10 @@ export interface ServiceDefinition {
   // their own external access (game servers via playit.gg, services
   // exposed through other tunnels, etc.).
   skipCloudflareDns?: boolean;
+  // If true, no Traefik router is emitted for this service — for services
+  // that must not be publicly reachable (databases and other internal-only
+  // workloads).
+  skipTraefikRouter?: boolean;
   variables: ServiceVariable[];
   terraform?: {
     module: string;
