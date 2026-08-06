@@ -3,11 +3,42 @@ import https from 'https';
 import http from 'http';
 import tls from 'tls';
 import net from 'net';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 import { getServiceDefinition, type ServiceDefinition } from './catalog.js';
 import { createProvider } from '../providers/registry.js';
 import type { HealthCheckResult, AlertRule, HealthStatus, MonitorTargetType } from '../generated/prisma/client.js';
 
 const INSECURE_AGENT = new https.Agent({ rejectUnauthorized: false });
+
+/**
+ * Calculate total size of a directory in gigabytes (recursive, best-effort).
+ */
+async function dirSizeGb(dirPath: string): Promise<number> {
+  let totalBytes = 0;
+
+  async function walk(currentPath: string): Promise<void> {
+    const entries = await fs.readdir(currentPath, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(currentPath, entry.name);
+      if (entry.isDirectory()) {
+        await walk(fullPath);
+      } else if (entry.isFile()) {
+        const stat = await fs.stat(fullPath);
+        totalBytes += stat.size;
+      }
+    }
+  }
+
+  try {
+    await walk(dirPath);
+  } catch {
+    // Directory may not exist yet → 0 GB
+    return 0;
+  }
+
+  return totalBytes / (1024 * 1024 * 1024);
+}
 
 // ---------------------------------------------------------------------------
 // Health Probes
@@ -379,7 +410,35 @@ export class MonitorService {
       });
     }
 
-    // 5. Certificate expiry
+    // 5. PostgreSQL WAL archive size (PITR)
+    try {
+      const walArchiveSizeGb = await dirSizeGb('/wal-archive');
+      results.push({
+        targetType: 'ORCHESTRATOR',
+        targetId: null,
+        targetName: 'WAL Archive',
+        status: walArchiveSizeGb > 50 ? 'DOWN' : walArchiveSizeGb > 20 ? 'DEGRADED' : 'UP',
+        latencyMs: null,
+        statusCode: null,
+        error: null,
+        metadata: { walArchiveSizeGb } as any,
+        checkedAt: new Date(),
+      });
+    } catch (err: any) {
+      results.push({
+        targetType: 'ORCHESTRATOR',
+        targetId: null,
+        targetName: 'WAL Archive',
+        status: 'DOWN',
+        latencyMs: null,
+        statusCode: null,
+        error: err.message,
+        metadata: null,
+        checkedAt: new Date(),
+      });
+    }
+
+    // 6. Certificate expiry
     for (const service of services) {
       if (!service.ipAddress) continue;
 
@@ -510,6 +569,8 @@ export class MonitorService {
         return meta?.checks?.tomcatMemPct ?? null;
       case 'apex_ora_errors':
         return meta?.oraErrors ?? null;
+      case 'wal_archive_size_gb':
+        return meta?.walArchiveSizeGb ?? null;
       default:
         return null;
     }
@@ -539,6 +600,7 @@ export class MonitorService {
       { name: 'Queue Depth > 50', targetType: 'QUEUE' as const, metric: 'queue_depth', operator: 'GT' as const, threshold: 50, severity: 'WARNING' as const, cooldownMinutes: 30, channels: ['in_app'] },
       { name: 'Backup Stale > 48h', targetType: 'BACKUP' as const, metric: 'backup_age', operator: 'GT' as const, threshold: 48, severity: 'CRITICAL' as const, cooldownMinutes: 360, channels: ['email', 'in_app'] },
       { name: 'Cert Expiry < 14 days', targetType: 'CERTIFICATE' as const, metric: 'cert_expiry', operator: 'LT' as const, threshold: 14, severity: 'WARNING' as const, cooldownMinutes: 1440, channels: ['email', 'in_app'] },
+      { name: 'WAL Archive > 20 GB', targetType: 'ORCHESTRATOR' as const, metric: 'wal_archive_size_gb', operator: 'GT' as const, threshold: 20, severity: 'WARNING' as const, cooldownMinutes: 1440, channels: ['email', 'in_app'] },
     ];
 
     for (const rule of defaults) {
