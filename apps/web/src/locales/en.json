@@ -227,6 +227,8 @@
     "tagPlaceholder": "Add tag...",
     "tagsSaved": "Tags saved",
     "noServicesForTag": "No services match this tag",
+    "deployChain": "Deploy chain",
+    "deployChainStarted": "Deploy chain started ({{count}} services)",
     "monthlyCost": "Monthly cost",
     "remove": "Remove",
     "removeImportedConfirm": "This will only remove the service record from the Orchestrator. The underlying VM will NOT be deleted from Proxmox.",

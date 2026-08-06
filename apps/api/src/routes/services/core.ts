@@ -42,23 +42,73 @@ coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next)
       }
     }
 
-    // Topological order (Kahn's algorithm)
-    const inDegree = new Map<string, number>();
-    for (const s of services) inDegree.set(s.id, 0);
-    for (const e of edges) inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1);
-    const queue = services.filter((s) => (inDegree.get(s.id) || 0) === 0).map((s) => s.id);
-    const order: string[] = [];
-    while (queue.length > 0) {
-      const id = queue.shift()!;
-      order.push(id);
-      for (const e of edges.filter((e) => e.from === id)) {
-        const next = (inDegree.get(e.to) || 0) - 1;
-        inDegree.set(e.to, next);
-        if (next === 0) queue.push(e.to);
+    const { order, cycle } = topoSort(services, edges);
+
+    res.json({ nodes, edges, order: cycle ? null : order, cycle });
+  } catch (err) {
+    next(err);
+  }
+});
+
+function topoSort(services: Array<{ id: string; dependsOn: string[] }>, edges: { from: string; to: string }[]) {
+  const inDegree = new Map<string, number>();
+  for (const s of services) inDegree.set(s.id, 0);
+  for (const e of edges) inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1);
+  const queue = services.filter((s) => (inDegree.get(s.id) || 0) === 0).map((s) => s.id);
+  const order: string[] = [];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    order.push(id);
+    for (const e of edges.filter((e) => e.from === id)) {
+      const next = (inDegree.get(e.to) || 0) - 1;
+      inDegree.set(e.to, next);
+      if (next === 0) queue.push(e.to);
+    }
+  }
+  return { order, cycle: order.length !== services.length };
+}
+
+// Deploy all org services in dependency order
+coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const services = await prisma.service.findMany({
+      where: { orgId },
+      select: { id: true, name: true, status: true, dependsOn: true },
+    });
+
+    const serviceIds = new Set(services.map((s) => s.id));
+    const edges: { from: string; to: string }[] = [];
+    for (const s of services) {
+      for (const depId of s.dependsOn) {
+        if (serviceIds.has(depId)) edges.push({ from: depId, to: s.id });
       }
     }
 
-    res.json({ nodes, edges, order: order.length === services.length ? order : null, cycle: order.length !== services.length });
+    const { order, cycle } = topoSort(services, edges);
+    if (cycle) throw new AppError(400, 'Dependency cycle detected', 'DEPENDENCY_CYCLE');
+
+    const jobs: string[] = [];
+    for (const serviceId of order) {
+      const job = await prisma.job.create({
+        data: {
+          orgId,
+          type: 'DEPLOY_SERVICE',
+          serviceId,
+          triggeredById: req.user!.userId,
+        },
+      });
+      await jobQueue.add('deploy-service', { jobId: job.id, serviceId }, { attempts: 1 });
+      jobs.push(job.id);
+    }
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      details: { deployChain: true, count: jobs.length },
+    });
+
+    res.json({ success: true, jobIds: jobs, order });
   } catch (err) {
     next(err);
   }

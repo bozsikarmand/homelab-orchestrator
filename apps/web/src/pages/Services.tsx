@@ -8,7 +8,7 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp, Play, Square, RotateCcw, GitBranch } from 'lucide-react';
+import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp, Play, Square, RotateCcw, GitBranch, PlayCircle } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 
@@ -58,7 +58,16 @@ export default function Services() {
   const { data: graphData } = useQuery({
     queryKey: ['services-graph', orgId],
     queryFn: () => api.get<{ nodes: any[]; edges: any[]; order: string[] | null; cycle: boolean }>(`/services/org/${orgId}/graph`),
-    enabled: !!orgId && showGraph,
+    enabled: !!orgId,
+  });
+
+  const deployChainMutation = useMutation({
+    mutationFn: () => api.post<{ jobIds: string[] }>(`/services/org/${orgId}/deploy-chain`),
+    onSuccess: (data) => {
+      toast.success(t('services.deployChainStarted', { defaultValue: 'Deploy chain started', count: data.jobIds.length }));
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err) => toast.error(err.message),
   });
 
   const destroyMutation = useMutation({
@@ -122,6 +131,14 @@ export default function Services() {
           >
             <GitBranch className="w-4 h-4" />
             {t('services.dependencies', { defaultValue: 'Dependencies' })}
+          </button>
+          <button
+            onClick={() => deployChainMutation.mutate()}
+            disabled={deployChainMutation.isPending || graphData?.cycle}
+            className="flex items-center gap-2 rounded-lg bg-white dark:bg-gray-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+          >
+            <PlayCircle className="w-4 h-4" />
+            {t('services.deployChain', { defaultValue: 'Deploy chain' })}
           </button>
           <Link
             to="/marketplace"
