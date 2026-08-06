@@ -883,6 +883,9 @@
     "unavailable": "A naplócélok nem érhetők el ehhez a szolgáltatáshoz (SSH hiba vagy nincs IP-cím).",
     "noLogs": "Nincsenek naplósorok."
   },
+  "serviceMetrics": {
+    "title": "Konténer-erőforrások"
+  },
   "serviceTasks": {
     "title": "Ütemezett feladatok",
     "new": "Új feladat",

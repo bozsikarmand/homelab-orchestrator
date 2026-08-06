@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { getConfigService } from '../services/config.js';
+import { getServiceDefinition } from '../services/catalog.js';
 
 export const traefikRouter: Router = Router();
 
@@ -213,6 +214,10 @@ traefikRouter.get('/config', async (req, res, next) => {
         }
         continue;
       }
+
+      // Services that must not be publicly routed (e.g. databases)
+      const serviceDef = await getServiceDefinition(service.catalogSlug);
+      if (serviceDef?.skipTraefikRouter) continue;
 
       const backendUrl = getServiceBackend(service);
       if (!backendUrl) continue;

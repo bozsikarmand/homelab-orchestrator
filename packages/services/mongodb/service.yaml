@@ -1,0 +1,64 @@
+slug: mongodb
+name: MongoDB
+displayName: "MongoDB"
+description: "MongoDB 8 document database on a dedicated VM. The admin credentials are generated and stored in OpenBao."
+version: "8.0"
+icon: "database"
+category: databases
+tags: [database, mongodb, nosql, document]
+
+docs:
+  url: "https://www.mongodb.com/docs/"
+  setup: |
+    After deployment:
+
+    1. Connect to `mongodb://admin:<password>@<vm-ip>:27017`
+    2. The admin password is stored in the service secrets (OpenBao)
+    3. Create application databases/users per need — do not share admin
+
+resources:
+  minCores: 1
+  minMemoryMB: 2048
+  minDiskGB: 40
+  recommendedCores: 2
+  recommendedMemoryMB: 4096
+  recommendedDiskGB: 80
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 27017
+    protocol: tcp
+    description: "MongoDB protocol"
+
+skipCloudflareDns: true
+skipTraefikRouter: true
+
+variables:
+  - name: root_password
+    label: Admin Password
+    type: password
+    generate: true
+    generateLength: 24
+  - name: operator_ssh_public_key
+    label: SSH Public Key (for debug access)
+    type: textarea
+    required: false
+
+terraform:
+  module: file:///app/packages/services/mongodb/terraform
+  variableMapping:
+    root_password: root_password
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+
+healthCheck:
+  type: tcp
+  port: 27017
+  interval: 30
+  timeout: 5

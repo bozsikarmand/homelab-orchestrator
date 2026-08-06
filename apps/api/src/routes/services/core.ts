@@ -630,6 +630,44 @@ coreRouter.get('/:id/logs', requireServiceAccess('MEMBER'), async (req, res, nex
   }
 });
 
+// GET /:id/metrics — live per-container resource usage (docker stats on the
+// service VM). Returns an empty list when the VM has no docker.
+coreRouter.get('/:id/metrics', requireServiceAccess('MEMBER'), async (req, res, next) => {
+  try {
+    const { sshExecOnService } = await import('../../services/service-logs.js');
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const result = await sshExecOnService(
+      serviceId,
+      `command -v docker >/dev/null 2>&1 && docker stats --no-stream --format '{{json .}}' 2>/dev/null || true`,
+      { timeout: 20000 },
+    );
+
+    const containers = result.stdout
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        try {
+          const obj = JSON.parse(line);
+          return {
+            name: obj.Name as string,
+            cpuPct: parseFloat(String(obj.CPUPerc).replace('%', '')) || 0,
+            memUsage: String(obj.MemUsage ?? ''),
+            memPct: parseFloat(String(obj.MemPerc).replace('%', '')) || 0,
+          };
+        } catch {
+          return null;
+        }
+      })
+      .filter((c) => c !== null);
+
+    res.json({ containers });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Scheduled per-service tasks (cron-driven SSH commands) ---
 
 const CRON_PATTERN = /^(\S+\s+){4}\S+$/;

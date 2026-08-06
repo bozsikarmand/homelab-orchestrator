@@ -21,6 +21,11 @@ categories:
     description: "Development and deployment tools"
     order: 4
 
+  - slug: databases
+    name: "Databases"
+    description: "Database services"
+    order: 5
+
 services:
   - slug: imported-vm
     path: ./imported-vm
@@ -49,3 +54,15 @@ services:
   - slug: apex
     path: ./apex
     featured: true
+
+  - slug: mysql
+    path: ./mysql
+    featured: false
+
+  - slug: redis
+    path: ./redis
+    featured: false
+
+  - slug: mongodb
+    path: ./mongodb
+    featured: false
