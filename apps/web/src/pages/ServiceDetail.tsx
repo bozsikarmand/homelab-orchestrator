@@ -1251,6 +1251,12 @@ export default function ServiceDetail() {
     refetchInterval: 30000,
   });
 
+  const { data: driftData } = useQuery({
+    queryKey: ['service-drift', id],
+    queryFn: () => api.get<{ reports: any[] }>(`/services/${id}/drift`),
+    enabled: !!id,
+  });
+
   const [rotateModalOpen, setRotateModalOpen] = useState(false);
   const [rotateType, setRotateType] = useState<'database-root' | 'kv-secret' | 'openbao-service-token'>('database-root');
   const [rotateNewValue, setRotateNewValue] = useState('');
@@ -1403,6 +1409,16 @@ export default function ServiceDetail() {
     onSuccess: () => {
       toast.success(t('services.sloSaved'));
       queryClient.invalidateQueries({ queryKey: ['service-slo', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const driftScanMutation = useMutation({
+    mutationFn: () => api.post(`/services/${id}/drift`),
+    onSuccess: () => {
+      toast.success(t('services.driftScanStarted'));
+      queryClient.invalidateQueries({ queryKey: ['service-drift', id] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -2194,6 +2210,45 @@ export default function ServiceDetail() {
           >
             {t('common.save')}
           </button>
+        </div>
+      )}
+
+      {/* Configuration drift */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.drift', { defaultValue: 'Config drift' })}</h2>
+            <button
+              onClick={() => driftScanMutation.mutate()}
+              disabled={driftScanMutation.isPending}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('services.scanDrift', { defaultValue: 'Scan drift' })}
+            </button>
+          </div>
+          <div className="space-y-2">
+            {driftData?.reports && driftData.reports.length > 0 ? (
+              driftData.reports.map((r: any) => (
+                <div key={r.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{new Date(r.createdAt).toLocaleString()}</span>
+                    {r.driftDetected ? (
+                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-700">{t('services.driftDetected', { defaultValue: 'Drift detected' })}</span>
+                    ) : (
+                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-green-100 text-green-700">{t('services.noDrift', { defaultValue: 'No drift' })}</span>
+                    )}
+                  </div>
+                  {r.driftDetected && r.diffs && (
+                    <div className="text-xs text-gray-600 dark:text-gray-400">
+                      {(r.diffs as any[]).length} {t('services.diffs', { defaultValue: 'differences' })}
+                    </div>
+                  )}
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noDriftReports', { defaultValue: 'No drift reports' })}</p>
+            )}
+          </div>
         </div>
       )}
 

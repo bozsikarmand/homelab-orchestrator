@@ -201,6 +201,45 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
   }
 });
 
+// Configuration drift detection for a service
+coreRouter.get('/:id/drift', requireServiceAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const reports = await prisma.configDriftReport.findMany({
+      where: { serviceId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+    res.json({ reports });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/drift', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true, config: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: service.orgId,
+        type: 'SECURITY_SCAN',
+        serviceId,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('config-drift-scan', { jobId: job.id, serviceId }, { attempts: 1 });
+
+    res.json({ jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // SLO / SLI tracking for a service
 coreRouter.get('/:id/slo', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {

@@ -41,6 +41,7 @@ import { handleServiceTask } from './handlers/service-task.js';
 import { handleSecurityScan } from './handlers/security-scan.js';
 import { handleCtLogCheck } from './handlers/ct-log-check.js';
 import { handleVulnerabilityScan } from './handlers/vulnerability-scan.js';
+import { handleConfigDriftScan } from './handlers/config-drift-scan.js';
 import { handleAppRollback } from './handlers/app-rollback.js';
 import { handleAppPreview } from './handlers/app-preview.js';
 
@@ -79,6 +80,7 @@ const handlers: Record<string, JobHandler> = {
   'security-scan': handleSecurityScan,
   'ct-log-check': handleCtLogCheck,
   'vulnerability-scan': handleVulnerabilityScan,
+  'config-drift-scan': handleConfigDriftScan,
   'acme-renewal': handleAcmeRenewal,
   'db-migration': handleDbMigration,
   'app-rollback': handleAppRollback,

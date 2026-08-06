@@ -485,6 +485,7 @@ model Service {
   tfStateSnapshots TfStateSnapshot[]
   vulnerabilityReports VulnerabilityReport[]
   slo ServiceSlo?
+  driftReports ConfigDriftReport[]
 
   @@index([orgId])
   @@index([serverId])
@@ -1175,6 +1176,22 @@ model ServiceSlo {
 
   @@unique([serviceId])
   @@map("service_slos")
+}
+
+model ConfigDriftReport {
+  id            String   @id @default(cuid())
+  serviceId     String
+  service       Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  driftDetected Boolean  @default(false)
+  diffs         Json?    // [{ path, expected, actual }]
+  expectedHash  String?
+  actualHash    String?
+
+  createdAt     DateTime @default(now())
+
+  @@index([serviceId])
+  @@map("config_drift_reports")
 }
 
 model SecurityScan {
