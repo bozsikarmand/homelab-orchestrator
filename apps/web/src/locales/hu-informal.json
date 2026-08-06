@@ -863,6 +863,12 @@
     "noUptime": "Még nincs elérhetőségi adat",
     "prometheus": "Prometheus metrikák",
     "prometheusDesc": "A /metrics endpoint scrapelésével behúzhatod az orchestrator metrikáit Prometheusba.",
+    "firewallRules": "Tűzfalszabályok",
+    "newFirewallRule": "Új szabály",
+    "ruleName": "Szabály neve",
+    "firewallRuleCreated": "Tűzfalszabály létrehozva",
+    "firewallRuleDeleted": "Tűzfalszabály törölve",
+    "noFirewallRules": "Nincsenek tűzfalszabályok",
     "activeAlertsCount": "{{count}} aktív riasztás",
     "noAlerts": "Nincs riasztás",
     "notifications": {

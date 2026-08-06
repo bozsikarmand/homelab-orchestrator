@@ -870,6 +870,12 @@
     "noUptime": "No uptime data yet",
     "prometheus": "Prometheus metrics",
     "prometheusDesc": "Scrape the /metrics endpoint to pull orchestrator metrics into Prometheus.",
+    "firewallRules": "Firewall Rules",
+    "newFirewallRule": "New rule",
+    "ruleName": "Rule name",
+    "firewallRuleCreated": "Firewall rule created",
+    "firewallRuleDeleted": "Firewall rule deleted",
+    "noFirewallRules": "No firewall rules",
     "activeAlertsCount": "{{count}} active alert(s)",
     "noAlerts": "No alerts",
     "notifications": {

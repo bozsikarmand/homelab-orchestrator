@@ -129,6 +129,43 @@ export default function Monitoring() {
     channels: ['in_app'],
   });
 
+  const [showFirewallForm, setShowFirewallForm] = useState(false);
+  const [newFirewallRule, setNewFirewallRule] = useState({
+    name: '',
+    direction: 'INGRESS',
+    source: '',
+    destination: '',
+    port: '',
+    protocol: 'tcp',
+    action: 'ALLOW',
+  });
+
+  const { data: firewallData } = useQuery({
+    queryKey: ['firewall-rules', orgId],
+    queryFn: () => api.get<{ rules: any[] }>(`/monitoring/firewall-rules/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const createFirewallMutation = useMutation({
+    mutationFn: (data: any) => api.post(`/monitoring/firewall-rules/${orgId}`, data),
+    onSuccess: () => {
+      toast.success(t('monitoring.firewallRuleCreated', { defaultValue: 'Firewall rule created' }));
+      setShowFirewallForm(false);
+      setNewFirewallRule({ name: '', direction: 'INGRESS', source: '', destination: '', port: '', protocol: 'tcp', action: 'ALLOW' });
+      queryClient.invalidateQueries({ queryKey: ['firewall-rules', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteFirewallMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/monitoring/firewall-rules/${orgId}/${id}`),
+    onSuccess: () => {
+      toast.success(t('monitoring.firewallRuleDeleted', { defaultValue: 'Firewall rule deleted' }));
+      queryClient.invalidateQueries({ queryKey: ['firewall-rules', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const [showWindowForm, setShowWindowForm] = useState(false);
   const [newWindow, setNewWindow] = useState({
     name: '',
@@ -396,6 +433,78 @@ export default function Monitoring() {
         </div>
       )}
 
+      {/* Firewall rules */}
+      {orgId && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.firewallRules', { defaultValue: 'Firewall Rules' })}</span>
+            <button
+              onClick={() => setShowFirewallForm(true)}
+              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+            >
+              <Plus className="w-3 h-3" />
+              {t('monitoring.newFirewallRule', { defaultValue: 'New rule' })}
+            </button>
+          </div>
+          {showFirewallForm && (
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={newFirewallRule.name}
+                onChange={(e) => setNewFirewallRule((r) => ({ ...r, name: e.target.value }))}
+                placeholder={t('monitoring.ruleName', { defaultValue: 'Rule name' })}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <select value={newFirewallRule.direction} onChange={(e) => setNewFirewallRule((r) => ({ ...r, direction: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                <option value="INGRESS">INGRESS</option>
+                <option value="EGRESS">EGRESS</option>
+              </select>
+              <input type="text" value={newFirewallRule.source} onChange={(e) => setNewRule((r) => ({ ...r, source: e.target.value }))} placeholder="Source CIDR" className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <input type="text" value={newFirewallRule.destination} onChange={(e) => setNewRule((r) => ({ ...r, destination: e.target.value }))} placeholder="Destination CIDR" className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <input type="text" value={newFirewallRule.port} onChange={(e) => setNewRule((r) => ({ ...r, port: e.target.value }))} placeholder="Port" className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <select value={newFirewallRule.protocol} onChange={(e) => setNewRule((r) => ({ ...r, protocol: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                <option value="tcp">tcp</option>
+                <option value="udp">udp</option>
+                <option value="icmp">icmp</option>
+                <option value="any">any</option>
+              </select>
+              <select value={newFirewallRule.action} onChange={(e) => setNewRule((r) => ({ ...r, action: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                <option value="ALLOW">ALLOW</option>
+                <option value="DENY">DENY</option>
+              </select>
+              <div className="flex gap-2 justify-end">
+                <button onClick={() => setShowFirewallForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+                <button
+                  onClick={() => createFirewallMutation.mutate(newRule)}
+                  disabled={!newRule.name || !newFirewallRule.source || !newFirewallRule.destination || !newFirewallRule.port || createFirewallMutation.isPending}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {createFirewallMutation.isPending ? t('common.loading') : t('common.create')}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {firewallData?.rules && firewallData.rules.length > 0 ? (
+              firewallData.rules.map((rule: any) => (
+                <div key={rule.id} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{rule.name}</span>
+                    <span className="ml-2 text-xs text-gray-500">{rule.direction} {rule.source} → {rule.destination}:{rule.port}/{rule.protocol}</span>
+                    <span className={clsx('ml-2 text-xs font-medium px-1.5 py-0.5 rounded', rule.action === 'ALLOW' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700')}>{rule.action}</span>
+                  </div>
+                  <button onClick={() => deleteFirewallMutation.mutate(rule.id)} disabled={deleteFirewallMutation.isPending} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title={t('common.delete')}>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noFirewallRules', { defaultValue: 'No firewall rules' })}</div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Prometheus metrics */}
       <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
@@ -568,8 +677,8 @@ export default function Monitoring() {
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                value={newRule.name}
-                onChange={(e) => setNewRule((r) => ({ ...r, name: e.target.value }))}
+                value={newFirewallRule.name}
+                onChange={(e) => setNewFirewallRule((r) => ({ ...r, name: e.target.value }))}
                 placeholder={t('monitoring.ruleName', { defaultValue: 'Rule name' })}
                 className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
