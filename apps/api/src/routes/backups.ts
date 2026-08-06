@@ -16,12 +16,14 @@ backupsRouter.get('/', async (req, res, next) => {
   try {
     const type = req.query.type as string | undefined;
     const status = req.query.status as string | undefined;
+    const orgId = req.query.orgId as string | undefined;
     const limit = Math.min(Number(req.query.limit) || 50, 200);
     const offset = Number(req.query.offset) || 0;
 
     const where: Record<string, unknown> = {};
     if (type) where.type = type;
     if (status) where.status = status;
+    if (orgId) where.orgId = orgId;
 
     const [backups, total] = await Promise.all([
       prisma.backup.findMany({
@@ -360,9 +362,11 @@ backupsRouter.post('/:id/drill', async (req, res, next) => {
 
 // --- Backup targets ---
 
-backupsRouter.get('/targets', async (_req, res, next) => {
+backupsRouter.get('/targets', async (req, res, next) => {
   try {
+    const orgId = req.query.orgId as string | undefined;
     const targets = await prisma.backupTarget.findMany({
+      where: orgId ? { orgId } : {},
       orderBy: { name: 'asc' },
       include: { replicationTarget: { select: { id: true, name: true } } },
     });
@@ -425,9 +429,11 @@ backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
 // --- Schedules ---
 
 // List schedules
-backupsRouter.get('/schedules/list', async (_req, res, next) => {
+backupsRouter.get('/schedules/list', async (req, res, next) => {
   try {
+    const orgId = req.query.orgId as string | undefined;
     const schedules = await prisma.backupSchedule.findMany({
+      where: orgId ? { target: { orgId } } : {},
       orderBy: { name: 'asc' },
       include: { target: { select: { name: true, type: true } } },
     });
