@@ -483,6 +483,7 @@ model Service {
   meshPolicy ServiceMeshPolicy?
   tfStateSnapshots TfStateSnapshot[]
   vulnerabilityReports VulnerabilityReport[]
+  slo ServiceSlo?
 
   @@index([orgId])
   @@index([serverId])
@@ -1157,6 +1158,22 @@ model VulnerabilityReport {
 
   @@index([serviceId])
   @@map("vulnerability_reports")
+}
+
+model ServiceSlo {
+  id                String   @id @default(cuid())
+  serviceId         String
+  service           Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  targetAvailability Float   @default(99.9)
+  targetLatencyMs    Int?    @default(500)
+  lookbackDays       Int     @default(30)
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([serviceId])
+  @@map("service_slos")
 }
 
 model SecurityScan {
