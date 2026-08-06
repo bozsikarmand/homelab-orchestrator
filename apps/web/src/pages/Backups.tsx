@@ -7,7 +7,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 import {
   Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
-  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive, FlaskConical,
+  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive, FlaskConical, Plus,
 } from 'lucide-react';
 
 const TYPE_ICONS: Record<string, typeof Database> = {
@@ -98,6 +98,15 @@ export default function Backups() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [showSchedules, setShowSchedules] = useState(false);
+  const [creatingSchedule, setCreatingSchedule] = useState(false);
+  const [newSchedule, setNewSchedule] = useState({
+    name: '',
+    type: 'POSTGRES_DUMP',
+    cronExpression: '0 2 * * *',
+    retentionDays: 7,
+    targetId: '',
+    enabled: true,
+  });
 
   // Selection state for bulk operations
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -115,6 +124,12 @@ export default function Backups() {
   const { data: schedulesData } = useQuery({
     queryKey: ['backup-schedules'],
     queryFn: () => api.get<{ schedules: any[] }>('/backups/schedules/list'),
+  });
+
+  const { data: targetsData } = useQuery({
+    queryKey: ['backup-targets'],
+    queryFn: () => api.get<{ targets: any[] }>('/backups/targets'),
+    enabled: creatingSchedule,
   });
 
   const triggerMutation = useMutation({
@@ -166,6 +181,26 @@ export default function Backups() {
   const updateSchedule = useMutation({
     mutationFn: ({ id, ...data }: { id: string; cronExpression?: string; retentionDays?: number }) => api.put(`/backups/schedules/${id}`, data),
     onSuccess: () => { toast.success(t('backups.scheduleUpdated')); queryClient.invalidateQueries({ queryKey: ['backup-schedules'] }); },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const createSchedule = useMutation({
+    mutationFn: (data: any) => api.post('/backups/schedules', data),
+    onSuccess: () => {
+      toast.success(t('backups.scheduleCreated', { defaultValue: 'Schedule created' }));
+      setCreatingSchedule(false);
+      setNewSchedule({ name: '', type: 'POSTGRES_DUMP', cronExpression: '0 2 * * *', retentionDays: 7, targetId: '', enabled: true });
+      queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteSchedule = useMutation({
+    mutationFn: (id: string) => api.delete(`/backups/schedules/${id}`),
+    onSuccess: () => {
+      toast.success(t('backups.scheduleDeleted', { defaultValue: 'Schedule deleted' }));
+      queryClient.invalidateQueries({ queryKey: ['backup-schedules'] });
+    },
     onError: (err) => toast.error(err.message),
   });
 
@@ -240,15 +275,75 @@ export default function Backups() {
             <Clock className="w-4 h-4" />
             {t('backups.schedules')} ({t('backups.schedulesActive', { count: schedules.filter((s: any) => s.enabled).length })})
           </span>
-          <ChevronDown className={clsx('w-4 h-4 text-gray-400 transition-transform', showSchedules && 'rotate-180')} />
+          <div className="flex items-center gap-2">
+            <button
+              onClick={(e) => { e.stopPropagation(); setCreatingSchedule(true); setShowSchedules(true); }}
+              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+            >
+              <Plus className="w-3 h-3" />
+              {t('backups.newSchedule', { defaultValue: 'New schedule' })}
+            </button>
+            <ChevronDown className={clsx('w-4 h-4 text-gray-400 transition-transform', showSchedules && 'rotate-180')} />
+          </div>
         </button>
         {showSchedules && (
           <div className="px-6 pb-4 space-y-3">
+            {creatingSchedule && (
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={newSchedule.name}
+                    onChange={(e) => setNewSchedule((s) => ({ ...s, name: e.target.value }))}
+                    placeholder={t('backups.scheduleName', { defaultValue: 'Schedule name' })}
+                    className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                  />
+                  <select
+                    value={newSchedule.type}
+                    onChange={(e) => setNewSchedule((s) => ({ ...s, type: e.target.value }))}
+                    className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                  >
+                    {Object.keys(TYPE_ICONS).map((type) => (
+                      <option key={type} value={type}>{t(`backupTypes.${type}`, { defaultValue: type })}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center gap-3">
+                  <ScheduleEditor cron={newSchedule.cronExpression} onChange={(next) => setNewSchedule((s) => ({ ...s, cronExpression: next }))} />
+                  <input type="number" value={newSchedule.retentionDays}
+                    onChange={(e) => setNewSchedule((s) => ({ ...s, retentionDays: Number(e.target.value) }))}
+                    className="w-16 text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                    min={1} max={365} />
+                  <span className="text-xs text-gray-500">{t('backups.retentionDays')}</span>
+                </div>
+                <select
+                  value={newSchedule.targetId}
+                  onChange={(e) => setNewSchedule((s) => ({ ...s, targetId: e.target.value }))}
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                >
+                  <option value="">{t('backups.defaultTarget', { defaultValue: 'Default target' })}</option>
+                  {(targetsData?.targets || []).map((target: any) => (
+                    <option key={target.id} value={target.id}>{target.name} ({target.type})</option>
+                  ))}
+                </select>
+                <div className="flex gap-2">
+                  <button onClick={() => setCreatingSchedule(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+                  <button
+                    onClick={() => createSchedule.mutate(newSchedule)}
+                    disabled={!newSchedule.name || createSchedule.isPending}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    {createSchedule.isPending ? t('common.loading') : t('common.create')}
+                  </button>
+                </div>
+              </div>
+            )}
             {schedules.map((s: any) => (
               <div key={s.id} className="flex items-center justify-between py-2 border-t border-gray-100 dark:border-gray-800">
                 <div>
                   <span className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</span>
                   <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{t(`backupTypes.${s.type}`, { defaultValue: s.type })}</span>
+                  {s.target && <span className="ml-2 text-xs text-gray-400">→ {s.target.name}</span>}
                 </div>
                 <div className="flex items-center gap-3">
                   <ScheduleEditor cron={s.cronExpression} onChange={(next) => updateSchedule.mutate({ id: s.id, cronExpression: next })} />
@@ -260,6 +355,10 @@ export default function Backups() {
                   <button onClick={() => toggleSchedule.mutate({ id: s.id, enabled: !s.enabled })}
                     className={clsx('relative inline-flex h-5 w-9 items-center rounded-full transition-colors', s.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600')}>
                     <span className={clsx('inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform', s.enabled ? 'translate-x-4.5' : 'translate-x-0.5')} />
+                  </button>
+                  <button onClick={() => deleteSchedule.mutate(s.id)}
+                    className="p-1 text-gray-400 hover:text-red-500" title={t('common.delete')}>
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
