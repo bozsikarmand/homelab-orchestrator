@@ -731,7 +731,10 @@
     "noVersions": "Nincs mentett verzió",
     "rollback": "Visszaállás",
     "rollbackStarted": "Visszaállás elindítva",
-    "versionSaved": "Verzió mentve"
+    "versionSaved": "Verzió mentve",
+    "builds": "Build-ek",
+    "noBuilds": "Még nincs build státusz",
+    "buildLogs": "Logok"
   },
   "backups": {
     "title": "Automatikus mentések",

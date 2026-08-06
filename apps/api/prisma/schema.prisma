@@ -435,6 +435,7 @@ model Service {
   members         ServiceMember[]
   securityScans   SecurityScan[]
   versions        ServiceVersion[]
+  gitBuildStatuses GitBuildStatus[]
 
   @@index([orgId])
   @@index([serverId])
@@ -1023,6 +1024,23 @@ model ServiceVersion {
 
   @@index([serviceId, createdAt])
   @@map("service_versions")
+}
+
+model GitBuildStatus {
+  id            String   @id @default(cuid())
+  serviceId     String
+  service       Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  commitSha     String
+  branch        String?
+  status        String   // PENDING | RUNNING | SUCCESS | FAILURE | CANCELLED
+  logUrl        String?
+  startedAt     DateTime @default(now())
+  completedAt   DateTime?
+
+  @@index([serviceId])
+  @@index([status])
+  @@map("git_build_statuses")
 }
 
 model SecurityScan {
