@@ -391,6 +391,7 @@ interface NotificationsConfig {
   ntfyUrl?: string;
   ntfyTopic?: string;
   ntfyToken?: string;
+  webhookUrl?: string;
 }
 
 settingsRouter.get('/notifications', requirePlatformAdmin, async (_req, res, next) => {
@@ -408,6 +409,7 @@ settingsRouter.get('/notifications', requirePlatformAdmin, async (_req, res, nex
       ntfyUrl: cfg?.ntfyUrl || '',
       ntfyTopic: cfg?.ntfyTopic || '',
       ntfyToken: cfg?.ntfyToken ? MASKED : '',
+      webhookUrl: cfg?.webhookUrl ? MASKED : '',
     });
   } catch (err) {
     next(err);
@@ -424,6 +426,7 @@ settingsRouter.put('/notifications', requirePlatformAdmin, async (req, res, next
       ntfyUrl: z.string().optional().default(''),
       ntfyTopic: z.string().optional().default(''),
       ntfyToken: z.string().optional().default(''),
+      webhookUrl: z.string().optional().default(''),
     }).parse(req.body);
 
     const configService = getConfigService();
@@ -438,6 +441,7 @@ settingsRouter.put('/notifications', requirePlatformAdmin, async (req, res, next
       ntfyUrl: body.ntfyUrl || undefined,
       ntfyTopic: body.ntfyTopic || undefined,
       ntfyToken: body.ntfyToken === MASKED ? existing.ntfyToken : body.ntfyToken || undefined,
+      webhookUrl: body.webhookUrl === MASKED ? existing.webhookUrl : body.webhookUrl || undefined,
     };
 
     await configService.setConfig(NOTIFICATIONS_KEY, next, true); // encrypted
@@ -454,16 +458,56 @@ settingsRouter.put('/notifications', requirePlatformAdmin, async (req, res, next
   }
 });
 
+// Generic alert webhooks (JSON POST to custom URLs)
+const WEBHOOKS_KEY = 'monitoring.webhooks';
+
+settingsRouter.get('/notifications/webhooks', requirePlatformAdmin, async (_req, res, next) => {
+  try {
+    const configService = getConfigService();
+    const webhooks = await configService.getConfig<Array<{ url: string; secret?: string }>>(WEBHOOKS_KEY) ?? [];
+    res.json({ webhooks: webhooks.map((w) => ({ url: w.url, secret: w.secret ? MASKED : '' })) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+settingsRouter.put('/notifications/webhooks', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const body = z.object({
+      webhooks: z.array(z.object({
+        url: z.string().url(),
+        secret: z.string().optional(),
+      })),
+    }).parse(req.body);
+
+    const configService = getConfigService();
+    const existing = (await configService.getConfig<Array<{ url: string; secret?: string }>>(WEBHOOKS_KEY)) ?? [];
+
+    const next = body.webhooks.map((w, i) => ({
+      url: w.url,
+      secret: w.secret === MASKED ? existing[i]?.secret : w.secret,
+    }));
+
+    await configService.setConfig(WEBHOOKS_KEY, next, true);
+
+    await auditRequest(req, {
+      action: 'CONFIG_UPDATED',
+      resource: 'system_config',
+      details: { keys: [WEBHOOKS_KEY] },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Send a test notification through a single channel
 settingsRouter.post('/notifications/test', requirePlatformAdmin, async (req, res, next) => {
   try {
     const { channel } = z.object({
-      channel: z.enum(['discord', 'slack', 'telegram', 'ntfy']),
+      channel: z.enum(['discord', 'slack', 'telegram', 'ntfy', 'webhook']),
     }).parse(req.body);
-
-    const configService = getConfigService();
-    const cfg = await configService.getConfig<NotificationsConfig>(NOTIFICATIONS_KEY);
-    if (!cfg) throw new AppError(400, 'Notification channels not configured', 'NOT_CONFIGURED');
 
     const testAlert = {
       id: 'test',
