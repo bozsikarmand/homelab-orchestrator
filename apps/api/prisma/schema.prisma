@@ -148,6 +148,7 @@ model User {
   mfaMethods     MfaMethod[]
   apiKeys        ApiKey[]
   invitesSent    Invite[]
+  serviceMembers ServiceMember[]
   notificationPrefs UserNotificationPreference?
 
   @@index([email])
@@ -383,12 +384,36 @@ model Service {
   jobs            Job[]
   logs            ServiceLog[]
   tasks           ServiceTask[]
+  members         ServiceMember[]
 
   @@index([orgId])
   @@index([serverId])
   @@index([status])
   @@index([catalogSlug])
   @@map("services")
+}
+
+model ServiceMember {
+  id        String   @id @default(cuid())
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      ServiceRole @default(VIEWER)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([serviceId, userId])
+  @@index([serviceId])
+  @@index([userId])
+  @@map("service_members")
+}
+
+enum ServiceRole {
+  VIEWER
+  MEMBER
+  ADMIN
 }
 
 model ServiceTemplate {

@@ -491,6 +491,68 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
   }
 });
 
+// List service members
+coreRouter.get('/:id/members', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const members = await prisma.serviceMember.findMany({
+      where: { serviceId },
+      include: { user: { select: { id: true, email: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ members });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Add or update service member
+coreRouter.put('/:id/members', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const schema = z.object({ userId: z.string(), role: z.enum(['VIEWER', 'MEMBER', 'ADMIN']) });
+    const { userId, role } = schema.parse(req.body);
+
+    const member = await prisma.serviceMember.upsert({
+      where: { serviceId_userId: { serviceId, userId } },
+      create: { serviceId, userId, role },
+      update: { role },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { memberUpdated: userId, role },
+    });
+
+    res.json(member);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Remove service member
+coreRouter.delete('/:id/members/:userId', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const userId = (req.params as Record<string, string>).userId;
+
+    await prisma.serviceMember.deleteMany({ where: { serviceId, userId } });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { memberRemoved: userId },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update service cost
 coreRouter.patch('/:id/cost', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {

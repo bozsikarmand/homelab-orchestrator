@@ -1,7 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
-import { OrgRole } from '../generated/prisma/client.js';
+import { OrgRole, ServiceRole } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from './error.js';
+
+const SERVICE_ROLE_HIERARCHY: Record<ServiceRole, number> = {
+  ADMIN: 3,
+  MEMBER: 2,
+  VIEWER: 1,
+};
 
 const ROLE_HIERARCHY: Record<OrgRole, number> = {
   OWNER: 4,
@@ -163,6 +169,27 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
 
       if (!member) {
         return next(new AppError(403, 'No access to this service', 'FORBIDDEN'));
+      }
+
+      // Org OWNER/ADMIN bypass per-service restrictions
+      if (['OWNER', 'ADMIN'].includes(member.role)) {
+        req.orgMember = { orgId: service.orgId, role: member.role };
+        return next();
+      }
+
+      // For MEMBER/VIEWER org roles, check per-service membership
+      if (member.role === 'MEMBER' || member.role === 'VIEWER') {
+        const serviceMember = await prisma.serviceMember.findUnique({
+          where: { serviceId_userId: { serviceId, userId } },
+        });
+
+        if (!serviceMember) {
+          return next(new AppError(403, 'No access to this service', 'FORBIDDEN'));
+        }
+
+        if (SERVICE_ROLE_HIERARCHY[serviceMember.role] < SERVICE_ROLE_HIERARCHY[minRole as ServiceRole]) {
+          return next(new AppError(403, `Requires ${minRole} service role or higher`, 'FORBIDDEN'));
+        }
       }
 
       if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
