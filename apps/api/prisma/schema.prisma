@@ -57,6 +57,7 @@ model Organization {
   firewallRules FirewallRule[]
   webhookSubscriptions WebhookSubscription[]
   drRunbookExecutions DrRunbookExecution[]
+  serviceMeshPolicies ServiceMeshPolicy[]
 
   @@index([slug])
   @@map("organizations")
@@ -458,6 +459,7 @@ model Service {
   versions        ServiceVersion[]
   gitBuildStatuses GitBuildStatus[]
   credentialVersions ServiceCredentialVersion[]
+  meshPolicy ServiceMeshPolicy?
 
   @@index([orgId])
   @@index([serverId])
@@ -1213,4 +1215,24 @@ model DrRunbookExecution {
 
   @@index([orgId, startedAt])
   @@map("dr_runbook_executions")
+}
+
+model ServiceMeshPolicy {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  serviceId   String
+  service     Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  mtlsEnabled Boolean   @default(false)
+  ingressEnabled Boolean @default(true)
+  allowedServices String[] // service IDs allowed to connect
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([serviceId])
+  @@index([orgId])
+  @@map("service_mesh_policies")
 }
