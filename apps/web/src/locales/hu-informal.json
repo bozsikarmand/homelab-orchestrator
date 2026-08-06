@@ -681,8 +681,16 @@
     "emailPasswordPlaceholder": "Alkalmazás jelszó vagy SMTP jelszó",
     "loadingSetup": "Beállítás betöltése...",
     "initialSetup": "Kezdeti beállítás",
-    "backups": {
-      "title": "Automatikus mentések",
+  "serviceDetail": {
+    "versions": "Konfig verziók",
+    "saveVersion": "Verzió mentése",
+    "noVersions": "Nincs mentett verzió",
+    "rollback": "Visszaállás",
+    "rollbackStarted": "Visszaállás elindítva",
+    "versionSaved": "Verzió mentve"
+  },
+  "backups": {
+    "title": "Automatikus mentések",
       "description": "Engedélyezd az ütemezett mentéseket az adataid védelméhez. Minden backup titkosítva van.",
       "enableBackups": "Automatikus mentések engedélyezése",
       "recommended": "Ajánlott — véd az adatvesztés ellen",
