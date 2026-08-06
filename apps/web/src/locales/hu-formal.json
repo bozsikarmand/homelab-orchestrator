@@ -281,6 +281,7 @@
     "providerAccessKey": "Access Key ID",
     "providerSecretKey": "Secret Access Key",
     "providerRegion": "Régió",
+    "providerGroup": "Csoport",
     "providerHost": "Host / IP cím",
     "providerPort": "SSH port",
     "providerUsername": "Felhasználónév",

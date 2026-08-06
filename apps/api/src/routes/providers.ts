@@ -12,6 +12,8 @@ const createProviderSchema = z.object({
   orgId: z.string(),
   type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
   name: z.string().min(1).max(100),
+  region: z.string().max(50).optional(),
+  providerGroup: z.string().max(50).optional(),
   credentials: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
 });
 
@@ -84,6 +86,8 @@ providersRouter.post('/', authenticate, async (req, res) => {
         orgId: data.orgId,
         type: data.type,
         name: data.name,
+        region: data.region,
+        providerGroup: data.providerGroup,
         credentials: data.credentials as any,
       },
     });
@@ -212,7 +216,7 @@ providersRouter.get('/:orgId/:providerId/storage-pools', authenticate, requireOr
 providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {
     const { providerId } = req.params as Record<string, string>;
-    const { name, credentials } = req.body;
+    const { name, region, providerGroup, credentials } = req.body;
 
     const provider = await prisma.provider.findUnique({
       where: { id: providerId },
@@ -240,6 +244,8 @@ providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), as
       where: { id: providerId },
       data: {
         ...(name && { name }),
+        ...(region !== undefined && { region }),
+        ...(providerGroup !== undefined && { providerGroup }),
         ...(mergedCredentials && { credentials: mergedCredentials }),
       },
     });
