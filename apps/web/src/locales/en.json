@@ -831,6 +831,8 @@
     "windowCreated": "Maintenance window created",
     "windowDeleted": "Maintenance window deleted",
     "noWindows": "No maintenance windows",
+    "uptime": "Uptime / SLA",
+    "noUptime": "No uptime data yet",
     "activeAlertsCount": "{{count}} active alert(s)",
     "noAlerts": "No alerts",
     "notifications": {

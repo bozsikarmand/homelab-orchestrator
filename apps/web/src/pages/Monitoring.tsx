@@ -189,6 +189,14 @@ export default function Monitoring() {
     refetchInterval: 300000,
   });
 
+  const [uptimeDays, setUptimeDays] = useState(30);
+  const { data: uptimeData } = useQuery({
+    queryKey: ['monitoring-uptime', orgId, uptimeDays],
+    queryFn: () => api.get<{ uptime: any[] }>(`/monitoring/uptime/${orgId}?days=${uptimeDays}`),
+    enabled: !!orgId,
+    refetchInterval: 60000,
+  });
+
   const [resourceHours, setResourceHours] = useState(24);
   const { data: resourcesData } = useQuery({
     queryKey: ['monitoring-resources', resourceHours],
@@ -383,6 +391,46 @@ export default function Monitoring() {
               ))
             ) : (
               <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noScans', { defaultValue: 'No security scans yet' })}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Uptime / SLA */}
+      {orgId && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.uptime', { defaultValue: 'Uptime / SLA' })}</span>
+            <div className="flex items-center gap-2">
+              {[7, 30, 90].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setUptimeDays(d)}
+                  className={clsx('px-2 py-1 text-xs rounded transition-colors', uptimeDays === d ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+                >
+                  {d}d
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {uptimeData?.uptime && uptimeData.uptime.length > 0 ? (
+              uptimeData.uptime.map((entry: any) => (
+                <div key={`${entry.type}:${entry.id}`} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{entry.name}</span>
+                    <span className="ml-2 text-xs text-gray-500">{entry.type}</span>
+                  </div>
+                  <div className="text-right">
+                    <div className={clsx('text-sm font-bold', (entry.uptime ?? 0) >= 99 ? 'text-green-600' : (entry.uptime ?? 0) >= 95 ? 'text-yellow-600' : 'text-red-600')}>
+                      {entry.uptime ?? 0}%
+                    </div>
+                    <div className="text-xs text-gray-500">{entry.checks} checks</div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noUptime', { defaultValue: 'No uptime data yet' })}</div>
             )}
           </div>
         </div>
