@@ -10,6 +10,7 @@
     "backups": "Backups",
     "audit": "Audit Log",
     "disasterRecovery": "Disaster Recovery",
+    "dns": "DNS",
     "settings": "Settings",
     "security": "Security",
     "billing": "Billing",
@@ -651,6 +652,13 @@
     "saved": "Template saved",
     "deleted": "Template deleted",
     "empty": "No custom templates yet"
+  },
+  "dns": {
+    "title": "DNS Records",
+    "newRecord": "New record",
+    "recordCreated": "DNS record created",
+    "recordDeleted": "DNS record deleted",
+    "noRecords": "No DNS records"
   },
   "dr": {
     "title": "Disaster Recovery",

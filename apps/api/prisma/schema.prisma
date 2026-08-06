@@ -59,6 +59,7 @@ model Organization {
   drRunbookExecutions DrRunbookExecution[]
   serviceMeshPolicies ServiceMeshPolicy[]
   ldapDirectoryConfig LdapDirectoryConfig?
+  dnsRecords DnsRecord[]
 
   @@index([slug])
   @@map("organizations")
@@ -1274,4 +1275,24 @@ model LdapDirectoryConfig {
 
   @@unique([orgId])
   @@map("ldap_directory_configs")
+}
+
+model DnsRecord {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  zone        String
+  name        String
+  type        String   // A, AAAA, CNAME, TXT, MX, NS
+  content     String
+  ttl         Int      @default(300)
+  proxied     Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orgId])
+  @@index([zone])
+  @@map("dns_records")
 }
