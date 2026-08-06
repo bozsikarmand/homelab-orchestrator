@@ -299,3 +299,33 @@ monitoringRouter.put('/rules/:id', requirePlatformAdmin, async (req, res, next) 
     next(err);
   }
 });
+
+monitoringRouter.post('/rules', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const body = z.object({
+      name: z.string().min(1).max(100),
+      targetType: z.enum(['SERVER', 'SERVICE', 'QUEUE', 'BACKUP']),
+      targetId: z.string().optional(),
+      metric: z.string().min(1),
+      operator: z.enum(['GT', 'LT', 'EQ', 'NEQ']),
+      threshold: z.number(),
+      severity: z.enum(['CRITICAL', 'WARNING', 'INFO']),
+      cooldownMinutes: z.number().int().min(1).default(60),
+      channels: z.array(z.string()).default(['in_app']),
+    }).parse(req.body);
+
+    const rule = await prisma.alertRule.create({ data: body });
+    res.status(201).json({ rule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.delete('/rules/:id', requirePlatformAdmin, async (req, res, next) => {
+  try {
+    await prisma.alertRule.delete({ where: { id: req.params.id as string } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
