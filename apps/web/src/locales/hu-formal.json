@@ -1244,6 +1244,12 @@
   },
   "members": {
     "title": "Tagok",
+    "teamQuotas": "Csapat kvóták",
+    "noTeams": "Nincsenek csapatok",
+    "maxCpu": "Max CPU",
+    "maxMemory": "Max memória MB",
+    "maxDisk": "Max disk GB",
+    "maxServices": "Max szolgáltatások",
     "invite": "Tag meghívasa",
     "pendingInvites": "Fuggy meghívasok",
     "noInvites": "Nincsenek fuggy meghívasok",

@@ -1251,6 +1251,12 @@
   },
   "members": {
     "title": "Members",
+    "teamQuotas": "Team quotas",
+    "noTeams": "No teams",
+    "maxCpu": "Max CPU",
+    "maxMemory": "Max memory MB",
+    "maxDisk": "Max disk GB",
+    "maxServices": "Max services",
     "invite": "Invite member",
     "pendingInvites": "Pending invites",
     "noInvites": "No pending invites",

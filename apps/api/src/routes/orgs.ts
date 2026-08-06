@@ -428,6 +428,54 @@ orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async
   }
 });
 
+// Team management
+orgsRouter.get('/:orgId/teams', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const teams = await prisma.team.findMany({
+      where: { orgId },
+      include: { members: { include: { user: { select: { id: true, email: true, name: true } } } }, quota: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    res.json({ teams });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Team quotas
+orgsRouter.get('/:orgId/teams/:teamId/quota', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const teamId = (req.params as Record<string, string>).teamId;
+    const quota = await prisma.teamQuota.findUnique({ where: { teamId } });
+    res.json({ quota });
+  } catch (err) {
+    next(err);
+  }
+});
+
+orgsRouter.put('/:orgId/teams/:teamId/quota', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const teamId = (req.params as Record<string, string>).teamId;
+    const body = z.object({
+      maxCpuCores: z.number().int().min(1).optional().nullable(),
+      maxMemoryMB: z.number().int().min(1).optional().nullable(),
+      maxDiskGB: z.number().int().min(1).optional().nullable(),
+      maxServices: z.number().int().min(1).optional().nullable(),
+    }).parse(req.body);
+
+    const quota = await prisma.teamQuota.upsert({
+      where: { teamId },
+      create: { teamId, ...body },
+      update: body,
+    });
+
+    res.json({ quota });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // LDAP directory sync configuration
 orgsRouter.get('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
