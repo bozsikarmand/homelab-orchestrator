@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, MapPin, UserCheck, Plus, Gift, Wrench } from 'lucide-react';
+import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, MapPin, UserCheck, Plus, Gift, Wrench, Database } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useState, useRef, Suspense, useEffect } from 'react';
 import clsx from 'clsx';
@@ -1269,7 +1269,16 @@ export default function ServiceDetail() {
       toast.success(t('services.autoScaleSaved'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const migrateMutation = useMutation({
+    mutationFn: () => api.post<{ jobId: string }>(`/services/${id}/migrate`, { command: 'migrate' }),
+    onSuccess: () => {
+      toast.success(t('services.migrationStarted'));
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const rotateMutation = useMutation({
@@ -1449,6 +1458,15 @@ export default function ServiceDetail() {
             >
               <Wrench className="w-4 h-4" />
               {service.maintenanceMode ? t('services.maintenanceOn') : t('services.maintenanceOff')}
+            </button>
+          )}
+          {canRotate && (
+            <button
+              onClick={() => migrateMutation.mutate()}
+              disabled={migrateMutation.isPending}
+              className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <Database className="w-4 h-4" /> {t('services.migrateDatabase', { defaultValue: 'Migrate DB' })}
             </button>
           )}
           {['STOPPED', 'DEPLOYING', 'ERROR'].includes(service.status) && (

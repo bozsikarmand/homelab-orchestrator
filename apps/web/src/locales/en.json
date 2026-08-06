@@ -229,6 +229,8 @@
     "autoScaleCpu": "CPU threshold %",
     "autoScaleMemory": "Memory threshold %",
     "autoScaleSaved": "Auto-scaling settings saved",
+    "migrateDatabase": "Migrate DB",
+    "migrationStarted": "Database migration started",
     "members": "Members",
     "noMembers": "No service-specific members yet",
     "memberAdded": "Member added",

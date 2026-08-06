@@ -201,6 +201,40 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
   }
 });
 
+// Trigger database migration job for a service
+coreRouter.post('/:id/migrate', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const body = z.object({ command: z.string().min(1).default('migrate') }).parse(req.body);
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: service.orgId,
+        type: 'DB_MIGRATION',
+        serviceId,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('db-migration', { jobId: job.id, serviceId, command: body.command }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { dbMigration: true, command: body.command },
+    });
+
+    res.json({ success: true, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update auto-scaling configuration for a service
 coreRouter.patch('/:id/autoscale', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
