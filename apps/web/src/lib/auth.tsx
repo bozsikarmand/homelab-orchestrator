@@ -25,6 +25,7 @@ export interface User {
   email: string;
   name: string;
   isPlatformAdmin: boolean;
+  mfaEnrolled?: boolean;
 }
 
 export interface Org {
@@ -33,6 +34,7 @@ export interface Org {
   slug: string;
   plan: string;
   role: string;
+  requireMfa?: boolean;
 }
 
 interface AuthState {

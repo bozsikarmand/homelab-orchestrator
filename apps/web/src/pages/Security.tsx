@@ -21,6 +21,7 @@ export default function Security() {
         <SessionsSection />
         <NotificationSection />
         <MfaSection userId={user?.id} />
+        {isAdmin && orgId && <OrgMfaSection orgId={orgId} />}
         {isAdmin && orgId && <ApiKeysSection orgId={orgId} />}
         {isAdmin && orgId && <SsoSection orgId={orgId} />}
       </div>
@@ -480,6 +481,46 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Org MFA Section
+// ---------------------------------------------------------------------------
+
+function OrgMfaSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+
+  const mutation = useMutation({
+    mutationFn: (requireMfa: boolean) => api.patch(`/orgs/${orgId}/require-mfa`, { requireMfa }),
+    onSuccess: () => {
+      toast.success(t('security.orgMfaUpdated'));
+      queryClient.invalidateQueries({ queryKey: ['auth-me'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const enabled = currentOrg?.requireMfa ?? false;
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.orgMfa')}</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t('security.orgMfaDescription')}</p>
+        </div>
+        <button
+          onClick={() => mutation.mutate(!enabled)}
+          disabled={mutation.isPending}
+          className={clsx('relative inline-flex h-6 w-11 items-center rounded-full transition-colors', enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600')}
+        >
+          <span className={clsx('inline-block h-4 w-4 transform rounded-full bg-white transition-transform', enabled ? 'translate-x-6' : 'translate-x-1')} />
+        </button>
+      </div>
     </div>
   );
 }
