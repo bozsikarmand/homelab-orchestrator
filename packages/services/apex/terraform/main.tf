@@ -133,9 +133,9 @@ variable "oracle_version" {
 }
 
 variable "oracle_edition" {
-  description = "Oracle Database edition (free, xe)"
+  description = "DEPRECATED — the edition is derived from oracle_version (23ai/26ai only exist as Free, 19c/21c only as XE). Kept declared so older tfvars don't warn."
   type        = string
-  default     = "free"
+  default     = ""
 }
 
 variable "oracle_sys_password" {
@@ -371,12 +371,16 @@ locals {
   eff_web_ssh_keys     = local.is_single ? var.ssh_public_keys : var.web_ssh_public_keys
   eff_web_ssh_key_path = local.is_single ? var.ssh_private_key_path : var.web_ssh_private_key_path
 
+  # Oracle edition is derived from the version — 23ai/26ai only exist as
+  # Free, 19c/21c only as XE. (var.oracle_edition is deprecated/ignored.)
+  oracle_edition = contains(["23ai", "26ai"], var.oracle_version) ? "free" : "xe"
+
   # Oracle SID/PDB based on edition
-  oracle_sid = var.oracle_edition == "xe" ? "XE" : "FREE"
-  oracle_pdb = var.oracle_edition == "xe" ? "XEPDB1" : "FREEPDB1"
+  oracle_sid = local.oracle_edition == "xe" ? "XE" : "FREE"
+  oracle_pdb = local.oracle_edition == "xe" ? "XEPDB1" : "FREEPDB1"
 
   # Oracle home path based on version/edition
-  oracle_home_suffix = var.oracle_edition == "xe" ? "dbhomeXE" : "dbhomeFree"
+  oracle_home_suffix = local.oracle_edition == "xe" ? "dbhomeXE" : "dbhomeFree"
   oracle_home        = "/opt/oracle/product/${var.oracle_version}/${local.oracle_home_suffix}"
 }
 
@@ -486,7 +490,7 @@ module "provisioner_db" {
 
   # Oracle Database
   oracle_version = var.oracle_version
-  oracle_edition = var.oracle_edition
+  oracle_edition = local.oracle_edition
   oracle_sid     = local.oracle_sid
   oracle_pdb     = local.oracle_pdb
   oracle_sys_password = var.oracle_sys_password

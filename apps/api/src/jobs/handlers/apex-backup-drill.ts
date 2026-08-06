@@ -42,7 +42,7 @@ export async function handleApexBackupDrill(job: Job): Promise<void> {
   await logger.info(`Restore drill for backup ${backup.id} (snapshot ${snapshotId})`);
   await logger.progress(10);
 
-  const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript } = await import('../../services/apex/common.js');
+  const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } = await import('../../services/apex/common.js');
   const targets = await resolveApexTargets(apexService);
 
   // 1. Extract the snapshot locally
@@ -65,7 +65,7 @@ export async function handleApexBackupDrill(job: Job): Promise<void> {
   // 4. Run the drill (impdp into <schema>_DRILL, verify, drop)
   await uploadRuntimeScript(targets, 'db-restore-drill.sh', '/tmp/db-restore-drill.sh');
   await logger.info('Running restore drill on the DB VM...');
-  const result = await runOnDb(targets, `sudo /tmp/db-restore-drill.sh ${remoteDir}`, { timeout: 1800000 });
+  const result = await runOnDb(targets, `sudo PDB_NAME=${getApexPdbName(apexService)} /tmp/db-restore-drill.sh ${remoteDir}`, { timeout: 1800000 });
   for (const line of result.stdout.split('\n')) {
     if (line.trim()) await logger.info(line.trim());
   }

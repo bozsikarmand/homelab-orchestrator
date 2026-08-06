@@ -42,6 +42,18 @@ export function unwrapOutput<T>(raw: unknown): T | null {
 }
 
 /**
+ * Resolve the APEX PDB name for a service. 23ai/26ai install APEX into
+ * FREEPDB1; XE-based versions (19c/21c) use XEPDB1. An explicit
+ * config.pdb_name always wins.
+ */
+export function getApexPdbName(service: Service): string {
+  const config = (service.config as Record<string, unknown>) || {};
+  if (typeof config.pdb_name === 'string' && config.pdb_name) return config.pdb_name;
+  const version = String(config.oracle_version || '26ai');
+  return ['19c', '21c'].includes(version) ? 'XEPDB1' : 'FREEPDB1';
+}
+
+/**
  * Resolve the DB and Web VM IPs for an APEX service.
  * Falls back to service.ipAddress when outputs are missing.
  */

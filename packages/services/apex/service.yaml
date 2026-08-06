@@ -142,29 +142,17 @@ variables:
     type: select
     required: false
     label: "Oracle Version"
-    description: "Oracle Database version to install"
+    description: "Oracle Database version to install. The edition is determined by the version: 23ai/26ai exist only as Free, 19c/21c only as XE."
     default: "26ai"
     options:
       - value: "26ai"
-        label: "Oracle 26ai (latest)"
+        label: "Oracle 26ai Free (latest)"
       - value: "23ai"
-        label: "Oracle 23ai"
+        label: "Oracle 23ai Free"
       - value: "21c"
-        label: "Oracle 21c"
+        label: "Oracle 21c XE"
       - value: "19c"
-        label: "Oracle 19c"
-
-  - name: oracle_edition
-    type: select
-    required: false
-    label: "Oracle Edition"
-    description: "Oracle Database edition"
-    default: "free"
-    options:
-      - value: "free"
-        label: "Free"
-      - value: "xe"
-        label: "Express Edition (XE)"
+        label: "Oracle 19c XE (requires manual RPM download)"
 
   - name: oracle_sys_password
     type: password
@@ -457,7 +445,6 @@ terraform:
     web_memory_mb: web_memory_mb
     web_disk_size: web_disk_size
     oracle_version: oracle_version
-    oracle_edition: oracle_edition
     oracle_sys_password: oracle_sys_password
     apex_version: apex_version
     apex_admin_password: apex_admin_password

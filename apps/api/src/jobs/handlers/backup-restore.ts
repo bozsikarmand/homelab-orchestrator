@@ -143,7 +143,7 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       if (!apexService) throw new Error('Target APEX service not found');
       if (apexService.catalogSlug !== 'apex') throw new Error('Target service is not an APEX service');
 
-      const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript } = await import('../../services/apex/common.js');
+      const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } = await import('../../services/apex/common.js');
       const targets = await resolveApexTargets(apexService);
 
       // 1. Extract the snapshot locally
@@ -169,7 +169,7 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       // 5. Run restore script
       await uploadRuntimeScript(targets, 'db-restore.sh', '/tmp/db-restore.sh');
       await logger.info('Running database restore...');
-      await runOnDb(targets, `sudo /tmp/db-restore.sh ${remoteRestoreDir}`, { timeout: 1800000 });
+      await runOnDb(targets, `sudo PDB_NAME=${getApexPdbName(apexService)} /tmp/db-restore.sh ${remoteRestoreDir}`, { timeout: 1800000 });
       await logger.progress(90);
 
       // 6. Cleanup
