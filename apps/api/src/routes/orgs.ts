@@ -1,10 +1,19 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import * as path from 'path';
+import * as os from 'os';
+import * as fs from 'fs/promises';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { auditRequest } from '../services/audit.js';
 import { getConfigService } from '../services/config.js';
+import { jobQueue } from '../lib/queue.js';
+import YAML from 'yaml';
+
+const execFileAsync = promisify(execFile);
 
 export const orgsRouter: Router = Router();
 
@@ -289,7 +298,109 @@ const orgSettingsSchema = z.object({
   domain: z.string().max(253).optional(),
   defaultGateway: z.string().max(45).optional(),
   subnetMask: z.string().max(5).optional(),
+  gitopsRepo: z.string().url().optional(),
+  gitopsBranch: z.string().max(100).optional(),
+  gitopsToken: z.string().max(500).optional(),
 }).passthrough();
+
+// Trigger GitOps sync from configured repo
+orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async (req, res) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const configService = getConfigService();
+    const settings = await configService.getOrgSettings(orgId);
+
+    const repoUrl = req.body.repoUrl || settings.gitopsRepo;
+    const branch = req.body.branch || settings.gitopsBranch || 'main';
+    const token = req.body.token || settings.gitopsToken;
+
+    if (!repoUrl) return res.status(400).json({ error: 'GitOps repository not configured' });
+
+    const cloneUrl = token ? repoUrl.replace('https://', `https://${token}@`) : repoUrl;
+    const cloneDir = path.join(os.tmpdir(), `gitops-${orgId}-${Date.now()}`);
+
+    await execFileAsync('git', ['clone', '--depth', '1', '--branch', branch, cloneUrl, cloneDir], { timeout: 120000 });
+
+    // Look for service definitions in homelab/services/*.yaml or services/*.yaml
+    const possibleDirs = [
+      path.join(cloneDir, 'homelab', 'services'),
+      path.join(cloneDir, 'services'),
+      path.join(cloneDir, 'homelab'),
+      cloneDir,
+    ];
+
+    let definitions: any[] = [];
+    for (const dir of possibleDirs) {
+      try {
+        const entries = await fs.readdir(dir);
+        const files = entries.filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'));
+        for (const file of files) {
+          const content = await fs.readFile(path.join(dir, file), 'utf-8');
+          const parsed = YAML.parse(content);
+          if (parsed && (Array.isArray(parsed) ? parsed.length > 0 : Object.keys(parsed).length > 0)) {
+            definitions = definitions.concat(Array.isArray(parsed) ? parsed : [parsed]);
+          }
+        }
+      } catch {
+        // directory may not exist
+      }
+    }
+
+    await fs.rm(cloneDir, { recursive: true, force: true });
+
+    if (definitions.length === 0) {
+      return res.status(400).json({ error: 'No service definitions found in repository' });
+    }
+
+    const results: { name: string; action: string; serviceId?: string }[] = [];
+    for (const def of definitions) {
+      if (!def.name || !def.catalogSlug || !def.serverId) continue;
+
+      const existing = await prisma.service.findFirst({
+        where: { orgId, name: def.name },
+        select: { id: true, status: true },
+      });
+
+      if (existing) {
+        await prisma.service.update({
+          where: { id: existing.id },
+          data: {
+            catalogSlug: def.catalogSlug,
+            config: def.config || {},
+            dependsOn: def.dependsOn || [],
+          },
+        });
+        results.push({ name: def.name, action: 'updated', serviceId: existing.id });
+      } else {
+        const created = await prisma.service.create({
+          data: {
+            orgId,
+            serverId: def.serverId,
+            catalogSlug: def.catalogSlug,
+            name: def.name,
+            config: def.config || {},
+            dependsOn: def.dependsOn || [],
+            status: 'PENDING',
+          },
+        });
+        results.push({ name: def.name, action: 'created', serviceId: created.id });
+        await jobQueue.add('deploy-service', { jobId: `gitops-${created.id}-${Date.now()}`, serviceId: created.id, orgId });
+      }
+    }
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: orgId,
+      details: { gitopsSync: true, results },
+    });
+
+    res.json({ synced: results.length, results });
+  } catch (error) {
+    console.error('GitOps sync failed:', error);
+    res.status(500).json({ error: 'GitOps sync failed', message: error instanceof Error ? error.message : String(error) });
+  }
+});
 
 // Update org settings
 orgsRouter.put('/:orgId/settings', authenticate, requireOrg('ADMIN'), async (req, res) => {
