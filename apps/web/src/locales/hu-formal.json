@@ -798,7 +798,11 @@
     "noReplication": "Nincs replikáció",
     "replicateNow": "Replikálás most",
     "replicationUpdated": "Replikációs cél frissítve",
-    "replicationStarted": "Replikáció elindítva"
+    "replicationStarted": "Replikáció elindítva",
+    "lock30": "Zárolás 30 napra",
+    "locked": "Backup zárolva",
+    "unlocked": "Backup feloldva",
+    "lockedUntil": "Zárolva eddig: {{date}}"
   },
   "monitoring": {
     "title": "Monitorozás",
