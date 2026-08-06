@@ -841,7 +841,11 @@
     "lock30": "Lock for 30 days",
     "locked": "Backup locked",
     "unlocked": "Backup unlocked",
-    "lockedUntil": "Locked until {{date}}"
+    "lockedUntil": "Locked until {{date}}",
+    "integrityReports": "Integrity Reports",
+    "runIntegrityReport": "Run report",
+    "integrityReportStarted": "Integrity report started",
+    "noIntegrityReports": "No integrity reports yet"
   },
   "monitoring": {
     "title": "Monitoring",

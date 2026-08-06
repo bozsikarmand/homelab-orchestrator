@@ -122,6 +122,25 @@ export default function Backups() {
   const [newBackupPassword, setNewBackupPassword] = useState('');
   const [showTargets, setShowTargets] = useState(false);
 
+  const { data: integrityData } = useQuery({
+    queryKey: ['backup-integrity-reports', orgId],
+    queryFn: () => api.get<{ reports: any[] }>(`/backups/integrity-reports?orgId=${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const integrityReportMutation = useMutation({
+    mutationFn: () => {
+      const defaultTarget = targetsData?.targets?.find((t: any) => t.isDefault) || targetsData?.targets?.[0];
+      return api.post('/backups/integrity-reports', { orgId, targetId: defaultTarget?.id });
+    },
+    onSuccess: () => {
+      toast.success(t('backups.integrityReportStarted', { defaultValue: 'Integrity report started' }));
+      queryClient.invalidateQueries({ queryKey: ['backup-integrity-reports', orgId] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const { data, isLoading } = useQuery({
     queryKey: ['backups', orgId],
     queryFn: () => api.get<{ backups: any[]; total: number }>(`/backups?limit=50&orgId=${orgId}`),
@@ -616,6 +635,40 @@ export default function Backups() {
         variant="warning"
         requirePassword
       />
+
+      {/* Integrity reports */}
+      {orgId && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <span className="font-medium text-gray-900 dark:text-white">{t('backups.integrityReports', { defaultValue: 'Integrity Reports' })}</span>
+            <button
+              onClick={() => integrityReportMutation.mutate()}
+              disabled={integrityReportMutation.isPending || !targetsData?.targets?.length}
+              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              <RefreshCw className="w-3 h-3" />
+              {t('backups.runIntegrityReport', { defaultValue: 'Run report' })}
+            </button>
+          </div>
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {integrityData?.reports && integrityData.reports.length > 0 ? (
+              integrityData.reports.map((r: any) => (
+                <div key={r.id} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{new Date(r.createdAt).toLocaleString()}</span>
+                    <span className="ml-2 text-xs text-gray-500">{r.target?.name || 'default'}</span>
+                  </div>
+                  <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', r.status === 'COMPLETED' ? 'bg-green-50 text-green-700' : r.status === 'FAILED' ? 'bg-red-50 text-red-700' : 'bg-gray-50 text-gray-700')}>
+                    {r.status}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('backups.noIntegrityReports', { defaultValue: 'No integrity reports yet' })}</div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Key rotation modal */}
       {keyRotationModal && (

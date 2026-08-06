@@ -576,6 +576,7 @@ enum JobType {
   BACKUP_VERIFY
   BACKUP_KEY_ROTATION
   BACKUP_REPLICATION
+  BACKUP_INTEGRITY_REPORT
 
   // Monitoring
   HEALTH_CHECK
@@ -881,8 +882,25 @@ model Backup {
   @@index([status])
   @@index([scheduleId])
   @@index([expiresAt])
-  @@index([createdAt])
   @@map("backups")
+}
+
+model BackupIntegrityReport {
+  id          String   @id @default(cuid())
+  orgId       String?
+  targetId    String?
+  target      BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
+
+  status      String   // PENDING | RUNNING | COMPLETED | FAILED
+  summary     Json?    // { checkedSnapshots, errors, durationMs }
+  error       String?
+
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  @@index([orgId])
+  @@index([status])
+  @@map("backup_integrity_reports")
 }
 
 model BackupSchedule {
@@ -932,6 +950,7 @@ model BackupTarget {
 
   backups   Backup[]
   schedules BackupSchedule[]
+  integrityReports BackupIntegrityReport[]
 
   @@index([orgId])
   @@map("backup_targets")

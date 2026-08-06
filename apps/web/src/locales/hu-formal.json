@@ -834,7 +834,11 @@
     "lock30": "Zárolás 30 napra",
     "locked": "Backup zárolva",
     "unlocked": "Backup feloldva",
-    "lockedUntil": "Zárolva eddig: {{date}}"
+    "lockedUntil": "Zárolva eddig: {{date}}",
+    "integrityReports": "Integritási jelentések",
+    "runIntegrityReport": "Jelentés futtatása",
+    "integrityReportStarted": "Integritási jelentés elindítva",
+    "noIntegrityReports": "Még nincs integritási jelentés"
   },
   "monitoring": {
     "title": "Monitorozás",
