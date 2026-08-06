@@ -900,7 +900,11 @@
     "webhookCopied": "Webhook URL copied",
     "webhookRegenerate": "Regenerate",
     "webhookRegenerated": "Webhook URL regenerated — update it in your git host",
-    "previews": "PR previews"
+    "previews": "PR previews",
+    "previewLogs": "Preview deploy logs",
+    "previewLogsFor": "Preview deploy logs for PR",
+    "closeLogs": "Close",
+    "noLogs": "No log entries found."
   },
   "serviceLogs": {
     "title": "Logs",

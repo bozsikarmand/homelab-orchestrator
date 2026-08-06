@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useToast } from '../../lib/toast';
-import { Rocket, RefreshCw, Undo2, ExternalLink, Copy, Webhook } from 'lucide-react';
+import { Rocket, RefreshCw, Undo2, ExternalLink, Copy, Webhook, FileText } from 'lucide-react';
 
 interface AppInfo {
   hostname?: string;
@@ -16,7 +16,14 @@ interface AppOutputs {
   previous_sha?: string;
   app_port_host?: number;
   docker_host_id?: string;
-  previews?: Array<{ pr: string; sha: string; hostname: string; deployedAt: string }>;
+  previews?: Array<{ pr: string; sha: string; hostname: string; deployedAt: string; jobId?: string }>;
+}
+
+interface JobLog {
+  id: string;
+  level: string;
+  message: string;
+  createdAt: string;
 }
 
 export function AppPanel({ service }: { service: { id: string; name: string; status: string; config?: any; outputs?: any } }) {
@@ -50,6 +57,16 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
   });
 
   const [webhookPath, setWebhookPath] = useState<string | null>(null);
+  const [previewLogs, setPreviewLogs] = useState<{ pr: string; logs: JobLog[] } | null>(null);
+
+  const loadPreviewLogs = async (jobId: string, pr: string) => {
+    try {
+      const logs = await api.get<JobLog[]>(`/jobs/${jobId}/logs?limit=100`);
+      setPreviewLogs({ pr, logs });
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
 
   const loadWebhook = async () => {
     try {
@@ -148,17 +165,58 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
                 <span className="text-gray-600 dark:text-gray-300">
                   PR #{p.pr} <span className="font-mono text-gray-400">({p.sha.slice(0, 8)})</span>
                 </span>
-                <a
-                  href={`https://${p.hostname}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1 text-brand-600 hover:text-brand-500 font-mono"
-                >
-                  {p.hostname} <ExternalLink className="w-3 h-3" />
-                </a>
+                <div className="flex items-center gap-2">
+                  {p.jobId && (
+                    <button
+                      onClick={() => loadPreviewLogs(p.jobId!, p.pr)}
+                      className="flex items-center gap-1 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                      title={t('app.previewLogs')}
+                    >
+                      <FileText className="w-3 h-3" />
+                    </button>
+                  )}
+                  <a
+                    href={`https://${p.hostname}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 text-brand-600 hover:text-brand-500 font-mono"
+                  >
+                    {p.hostname} <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
               </li>
             ))}
           </ul>
+          {previewLogs && (
+            <div className="mt-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 p-2">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-medium text-gray-700 dark:text-gray-200">
+                  {t('app.previewLogsFor')} #{previewLogs.pr}
+                </span>
+                <button
+                  onClick={() => setPreviewLogs(null)}
+                  className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                >
+                  {t('app.closeLogs')}
+                </button>
+              </div>
+              <div className="max-h-48 overflow-y-auto font-mono text-[10px] text-gray-700 dark:text-gray-300 space-y-0.5">
+                {previewLogs.logs.length === 0 ? (
+                  <span className="text-gray-400">{t('app.noLogs')}</span>
+                ) : (
+                  previewLogs.logs.map((log) => (
+                    <div key={log.id}>
+                      <span className="text-gray-400">[{new Date(log.createdAt).toLocaleTimeString()}]</span>{' '}
+                      <span className={log.level === 'ERROR' ? 'text-red-600' : log.level === 'WARN' ? 'text-amber-600' : ''}>
+                        {log.level}:
+                      </span>{' '}
+                      {log.message}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

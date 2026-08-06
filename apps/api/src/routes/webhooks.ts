@@ -25,6 +25,17 @@ interface PrEvent {
   action: 'deploy' | 'cleanup';
 }
 
+function detectGitProvider(req: { headers: Record<string, unknown>; body: any }): 'github' | 'gitlab' | null {
+  const ghEvent = req.headers['x-github-event'] as string | undefined;
+  const glEvent = req.headers['x-gitlab-event'] as string | undefined;
+  if (ghEvent) return 'github';
+  if (glEvent) return 'gitlab';
+  // Fallback to body shape
+  if (req.body?.pull_request?.number) return 'github';
+  if (req.body?.object_attributes?.iid) return 'gitlab';
+  return null;
+}
+
 function extractPrEvent(req: { headers: Record<string, unknown>; body: any }): PrEvent | null {
   const ghEvent = req.headers['x-github-event'] as string | undefined;
   const glEvent = req.headers['x-gitlab-event'] as string | undefined;
@@ -94,6 +105,7 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
 
     // --- PR preview events (deploy or clean up a preview environment) ---
     const prEvent = extractPrEvent(req);
+    const gitProvider = detectGitProvider(req);
     if (prEvent) {
       const job = await prisma.job.create({
         data: {
@@ -101,7 +113,7 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
           orgId: service.orgId,
           serviceId: service.id,
           serverId: service.serverId,
-          payload: { preview: true, pr: prEvent.pr, action: prEvent.action } as any,
+          payload: { preview: true, pr: prEvent.pr, action: prEvent.action, provider: gitProvider } as any,
         },
       });
 
@@ -112,6 +124,7 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
         refspec: prEvent.refspec,
         sha: prEvent.sha,
         action: prEvent.action,
+        provider: gitProvider,
       }, { attempts: 1 });
 
       res.status(202).json({ queued: true, preview: prEvent.pr, action: prEvent.action });

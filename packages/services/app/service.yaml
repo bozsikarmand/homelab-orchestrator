@@ -73,6 +73,29 @@ variables:
     type: textarea
     required: false
     description: "One KEY=VALUE per line"
+  - name: webhook_secret
+    label: Git Webhook Secret
+    type: password
+    required: false
+    description: "Secret used to verify incoming git webhooks (push / PR preview)"
+  - name: git_provider
+    label: Git Provider
+    type: select
+    required: false
+    default: "auto"
+    options:
+      - value: "auto"
+        label: Auto-detect from webhook headers
+      - value: "github"
+        label: GitHub
+      - value: "gitlab"
+        label: GitLab
+    description: "Used for PR preview status checks"
+  - name: git_status_token
+    label: Git Status Token
+    type: password
+    required: false
+    description: "Personal / project access token for posting commit/merge-request status (preview URL)"
 
 healthCheck:
   type: tcp

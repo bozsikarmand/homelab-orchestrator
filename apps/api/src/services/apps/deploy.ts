@@ -24,6 +24,8 @@ import { buildGitSshCommand } from '../apex/git.js';
 import { configureServiceDns, cleanupServiceDns } from '../deploy/cloudflare.js';
 import { getServiceDefinition } from '../catalog.js';
 import type { Service } from '../../generated/prisma/client.js';
+import { request as httpsRequest } from 'https';
+import { request as httpRequest } from 'http';
 
 const execFileAsync = promisify(execFile);
 
@@ -39,6 +41,9 @@ type AppConfig = {
   app_port?: string;
   hostname?: string;
   env_vars?: string;
+  webhook_secret?: string;
+  git_provider?: 'auto' | 'github' | 'gitlab';
+  git_status_token?: string;
 };
 
 type AppOutputs = {
@@ -173,6 +178,8 @@ export interface DeployVariant {
   hostname?: string;
   /** Allocate a fresh port instead of reusing the stable one */
   freshPort?: boolean;
+  /** Job ID to link the preview record to (for logs / status checks) */
+  jobId?: string;
 }
 
 export async function deployApp(serviceId: string, logger: JobLogger, variant?: DeployVariant): Promise<void> {
@@ -285,6 +292,7 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
         container: containerName,
         image: imageTag,
         deployedAt: new Date().toISOString(),
+        jobId: variant?.jobId,
       };
       if (idx >= 0) previews[idx] = record; else previews.push(record);
       await prisma.service.update({
@@ -384,6 +392,123 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
   });
 
   await logger.info(`Rolled back to ${prevSha8}`);
+}
+
+// ---------------------------------------------------------------------------
+// Preview status checks (GitHub / GitLab)
+// ---------------------------------------------------------------------------
+
+function parseGitRepoUrl(repoUrl: string): { owner?: string; repo?: string; projectPath?: string } | null {
+  try {
+    // SSH: git@github.com:owner/repo.git
+    // HTTPS: https://github.com/owner/repo.git
+    // GitLab SSH: git@gitlab.com:group/project.git
+    // GitLab HTTPS: https://gitlab.com/group/project.git
+    const sshMatch = repoUrl.match(/git@[^:]+:(.+?)\.git?$/);
+    if (sshMatch) {
+      const path = sshMatch[1];
+      if (repoUrl.includes('github.com')) {
+        const [owner, repo] = path.split('/');
+        return { owner, repo };
+      }
+      return { projectPath: path };
+    }
+    const url = new URL(repoUrl);
+    const path = url.pathname.replace(/^\//, '').replace(/\.git$/, '');
+    if (url.hostname === 'github.com') {
+      const [owner, repo] = path.split('/');
+      return { owner, repo };
+    }
+    return { projectPath: path };
+  } catch {
+    return null;
+  }
+}
+
+async function httpJsonRequest(
+  url: string,
+  method: string,
+  headers: Record<string, string>,
+  body?: unknown,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const client = url.startsWith('https:') ? httpsRequest : httpRequest;
+    const req = client(
+      url,
+      { method, headers },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            resolve();
+          } else {
+            reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
+          }
+        });
+      },
+    );
+    req.on('error', reject);
+    if (body) req.write(JSON.stringify(body));
+    req.end();
+  });
+}
+
+export async function postPreviewStatus(
+  service: Service,
+  provider: 'github' | 'gitlab' | null | undefined,
+  sha: string,
+  state: 'pending' | 'success' | 'failure',
+  hostname: string,
+  logger: JobLogger,
+  description?: string,
+): Promise<void> {
+  if (!provider || !sha) return;
+
+  const config = (service.config ?? {}) as AppConfig;
+  const token = config.git_status_token as string | undefined;
+  if (!token) return;
+
+  const repo = parseGitRepoUrl(config.git_repo_url || '');
+  if (!repo) {
+    await logger.warn(`Could not parse git repo URL for status check`);
+    return;
+  }
+
+  const url = `https://${hostname}`;
+  const ctx = 'homelab/preview';
+  const desc = description || (state === 'pending' ? 'Preview deploying...' : state === 'success' ? 'Preview ready' : 'Preview deploy failed');
+
+  try {
+    if (provider === 'github' && repo.owner && repo.repo) {
+      await httpJsonRequest(
+        `https://api.github.com/repos/${repo.owner}/${repo.repo}/statuses/${sha}`,
+        'POST',
+        {
+          Authorization: `token ${token}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'homelab-orchestrator',
+          'Content-Type': 'application/json',
+        },
+        { state, target_url: url, description: desc, context: ctx },
+      );
+      await logger.info(`GitHub status updated: ${state} for ${sha}`);
+    } else if (provider === 'gitlab' && repo.projectPath) {
+      const encodedPath = encodeURIComponent(repo.projectPath);
+      await httpJsonRequest(
+        `https://gitlab.com/api/v4/projects/${encodedPath}/statuses/${sha}`,
+        'POST',
+        {
+          'PRIVATE-TOKEN': token,
+          'Content-Type': 'application/json',
+        },
+        { state: state === 'pending' ? 'running' : state === 'success' ? 'success' : 'failed', target_url: url, description: desc, name: ctx },
+      );
+      await logger.info(`GitLab status updated: ${state} for ${sha}`);
+    }
+  } catch (err: any) {
+    await logger.warn(`Preview status update failed: ${err.message}`);
+  }
 }
 
 // ---------------------------------------------------------------------------
