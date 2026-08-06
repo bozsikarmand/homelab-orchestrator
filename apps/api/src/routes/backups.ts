@@ -330,8 +330,61 @@ backupsRouter.post('/:id/drill', async (req, res, next) => {
 
 backupsRouter.get('/targets', async (_req, res, next) => {
   try {
-    const targets = await prisma.backupTarget.findMany({ orderBy: { name: 'asc' } });
+    const targets = await prisma.backupTarget.findMany({
+      orderBy: { name: 'asc' },
+      include: { replicationTarget: { select: { id: true, name: true } } },
+    });
     res.json({ targets });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update replication target for a backup target
+backupsRouter.patch('/targets/:id/replication', async (req, res, next) => {
+  try {
+    const target = await prisma.backupTarget.update({
+      where: { id: req.params.id as string },
+      data: { replicationTargetId: req.body.replicationTargetId || null },
+      include: { replicationTarget: { select: { id: true, name: true } } },
+    });
+    res.json({ target });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Trigger manual replication to secondary target
+backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
+  try {
+    const target = await prisma.backupTarget.findUnique({
+      where: { id: req.params.id as string },
+      include: { replicationTarget: true },
+    });
+    if (!target) return res.status(404).json({ error: 'Backup target not found' });
+    if (!target.replicationTarget) return res.status(400).json({ error: 'No replication target configured' });
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        type: 'BACKUP_REPLICATION',
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('backup-replication', {
+      jobId: job.id,
+      sourceTargetId: target.id,
+      destinationTargetId: target.replicationTarget.id,
+    }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'BACKUP_CREATED',
+      resource: 'backup',
+      details: { replication: true, source: target.id, destination: target.replicationTarget.id },
+    });
+
+    res.json({ success: true, jobId: job.id });
   } catch (err) {
     next(err);
   }

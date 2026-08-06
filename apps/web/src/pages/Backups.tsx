@@ -116,6 +116,7 @@ export default function Backups() {
   const [restoreModal, setRestoreModal] = useState<{ id: string } | null>(null);
   const [keyRotationModal, setKeyRotationModal] = useState(false);
   const [newBackupPassword, setNewBackupPassword] = useState('');
+  const [showTargets, setShowTargets] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['backups'],
@@ -214,6 +215,22 @@ export default function Backups() {
       setNewBackupPassword('');
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
     },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const updateReplicationMutation = useMutation({
+    mutationFn: ({ targetId, replicationTargetId }: { targetId: string; replicationTargetId: string | null }) =>
+      api.patch(`/backups/targets/${targetId}/replication`, { replicationTargetId }),
+    onSuccess: () => {
+      toast.success(t('backups.replicationUpdated', { defaultValue: 'Replication target updated' }));
+      queryClient.invalidateQueries({ queryKey: ['backup-targets'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const replicateMutation = useMutation({
+    mutationFn: (targetId: string) => api.post(`/backups/targets/${targetId}/replicate`),
+    onSuccess: () => toast.success(t('backups.replicationStarted', { defaultValue: 'Replication started' })),
     onError: (err) => toast.error(err.message),
   });
 
@@ -379,6 +396,49 @@ export default function Backups() {
                   <button onClick={() => deleteSchedule.mutate(s.id)}
                     className="p-1 text-gray-400 hover:text-red-500" title={t('common.delete')}>
                     <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Backup targets */}
+      <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <button onClick={() => setShowTargets(!showTargets)} className="w-full flex items-center justify-between px-6 py-4 text-left">
+          <span className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+            <Database className="w-4 h-4" />
+            {t('backups.targets', { defaultValue: 'Backup Targets' })}
+          </span>
+          <ChevronDown className={clsx('w-4 h-4 text-gray-400 transition-transform', showTargets && 'rotate-180')} />
+        </button>
+        {showTargets && (
+          <div className="px-6 pb-4 space-y-3">
+            {(targetsData?.targets || []).map((target: any) => (
+              <div key={target.id} className="flex items-center justify-between py-2 border-t border-gray-100 dark:border-gray-800">
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">{target.name}</span>
+                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{target.type}</span>
+                  {target.isDefault && <span className="ml-2 text-xs text-brand-600">{t('backups.defaultTarget')}</span>}
+                </div>
+                <div className="flex items-center gap-3">
+                  <select
+                    value={target.replicationTargetId || ''}
+                    onChange={(e) => updateReplicationMutation.mutate({ targetId: target.id, replicationTargetId: e.target.value || null })}
+                    className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  >
+                    <option value="">{t('backups.noReplication', { defaultValue: 'No replication' })}</option>
+                    {(targetsData?.targets || []).filter((t: any) => t.id !== target.id).map((t: any) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => replicateMutation.mutate(target.id)}
+                    disabled={!target.replicationTargetId || replicateMutation.isPending}
+                    className="rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    {t('backups.replicateNow', { defaultValue: 'Replicate now' })}
                   </button>
                 </div>
               </div>

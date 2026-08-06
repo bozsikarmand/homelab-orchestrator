@@ -534,6 +534,7 @@ enum JobType {
   BACKUP_CLEANUP
   BACKUP_VERIFY
   BACKUP_KEY_ROTATION
+  BACKUP_REPLICATION
 
   // Monitoring
   HEALTH_CHECK
@@ -875,6 +876,11 @@ model BackupTarget {
   config    Json
 
   isDefault Boolean @default(false)
+
+  // Optional replication to another target after each backup
+  replicationTargetId String?
+  replicationTarget   BackupTarget? @relation("BackupTargetReplication", fields: [replicationTargetId], references: [id], onDelete: SetNull)
+  replicatingTargets  BackupTarget[] @relation("BackupTargetReplication")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
