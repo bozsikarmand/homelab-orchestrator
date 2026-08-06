@@ -111,6 +111,7 @@ model Team {
   updatedAt DateTime @updatedAt
 
   members TeamMember[]
+  quota TeamQuota?
 
   @@unique([orgId, name])
   @@map("teams")
@@ -147,6 +148,23 @@ model TeamMember {
 
   @@unique([teamId, userId])
   @@map("team_members")
+}
+
+model TeamQuota {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  maxCpuCores Int?
+  maxMemoryMB Int?
+  maxDiskGB   Int?
+  maxServices Int?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([teamId])
+  @@map("team_quotas")
 }
 
 // =============================================================================
