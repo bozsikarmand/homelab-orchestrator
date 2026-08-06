@@ -396,6 +396,19 @@ export default function Monitoring() {
         </div>
       )}
 
+      {/* Prometheus metrics */}
+      <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.prometheus', { defaultValue: 'Prometheus metrics' })}</span>
+        </div>
+        <div className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300 space-y-2">
+          <p>{t('monitoring.prometheusDesc', { defaultValue: 'Scrape the /metrics endpoint to pull orchestrator metrics into Prometheus.' })}</p>
+          <code className="block rounded bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white">
+            {window.location.origin.replace(/^https?:\/\//, '').split(':')[0]}/metrics
+          </code>
+        </div>
+      </div>
+
       {/* Uptime / SLA */}
       {orgId && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
