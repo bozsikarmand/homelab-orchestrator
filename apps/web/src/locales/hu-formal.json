@@ -824,6 +824,8 @@
     "windowCreated": "Karbantartási ablak létrehozva",
     "windowDeleted": "Karbantartási ablak törölve",
     "noWindows": "Nincsenek karbantartási ablakok",
+    "uptime": "Elérhetőség / SLA",
+    "noUptime": "Még nincs elérhetőségi adat",
     "activeAlertsCount": "{{count}} aktív riasztás",
     "noAlerts": "Nincs riasztás",
     "notifications": {

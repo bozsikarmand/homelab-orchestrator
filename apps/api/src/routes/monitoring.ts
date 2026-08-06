@@ -394,3 +394,57 @@ monitoringRouter.delete('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), 
     next(err);
   }
 });
+
+// Uptime / SLA per service and server for the given period
+monitoringRouter.get('/uptime/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const days = Math.min(Number(req.query.days) || 30, 365);
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    const [services, servers] = await Promise.all([
+      prisma.service.findMany({ where: { orgId }, select: { id: true, name: true } }),
+      prisma.server.findMany({ where: { orgId }, select: { id: true, name: true } }),
+    ]);
+
+    const serviceIds = new Set(services.map((s) => s.id));
+    const serverIds = new Set(servers.map((s) => s.id));
+
+    const results = await prisma.healthCheckResult.findMany({
+      where: {
+        checkedAt: { gte: since },
+        OR: [
+          { targetType: 'SERVICE', targetId: { in: Array.from(serviceIds) } },
+          { targetType: 'SERVER', targetId: { in: Array.from(serverIds) } },
+        ],
+      },
+      select: { targetType: true, targetId: true, status: true },
+    });
+
+    const totals = new Map<string, { name: string; total: number; up: number }>();
+    for (const s of services) totals.set(`SERVICE:${s.id}`, { name: s.name, total: 0, up: 0 });
+    for (const s of servers) totals.set(`SERVER:${s.id}`, { name: s.name, total: 0, up: 0 });
+
+    for (const r of results) {
+      const key = `${r.targetType}:${r.targetId}`;
+      const entry = totals.get(key);
+      if (!entry) continue;
+      entry.total++;
+      if (r.status === 'UP') entry.up++;
+    }
+
+    const uptime = Array.from(totals.entries())
+      .filter(([, v]) => v.total > 0)
+      .map(([key, v]) => ({
+        type: key.split(':')[0],
+        id: key.split(':')[1],
+        name: v.name,
+        uptime: v.total > 0 ? Math.round((v.up / v.total) * 1000) / 10 : null,
+        checks: v.total,
+      }));
+
+    res.json({ days, uptime });
+  } catch (err) {
+    next(err);
+  }
+});
