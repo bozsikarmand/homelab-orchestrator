@@ -305,3 +305,46 @@ sessionRouter.post('/switch-org', authenticate, async (req, res) => {
     res.status(500).json({ error: 'Failed to switch organization' });
   }
 });
+
+const DEFAULT_WIDGETS = [
+  { type: 'servers', visible: true, sortOrder: 0 },
+  { type: 'services', visible: true, sortOrder: 1 },
+  { type: 'resources', visible: true, sortOrder: 2 },
+  { type: 'costs', visible: true, sortOrder: 3 },
+  { type: 'activity', visible: true, sortOrder: 4 },
+  { type: 'jobs', visible: true, sortOrder: 5 },
+];
+
+// Get current user's dashboard widget preferences
+sessionRouter.get('/me/dashboard-widgets', authenticate, async (req, res, next) => {
+  try {
+    const userId = req.user!.userId;
+    let widgets = await prisma.userDashboardWidget.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+    if (widgets.length === 0) {
+      await prisma.userDashboardWidget.createMany({ data: DEFAULT_WIDGETS.map((w) => ({ ...w, userId })) });
+      widgets = await prisma.userDashboardWidget.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+    }
+    res.json({ widgets });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update dashboard widget preferences
+sessionRouter.put('/me/dashboard-widgets', authenticate, async (req, res, next) => {
+  try {
+    const userId = req.user!.userId;
+    const body = req.body as { widgets: Array<{ type: string; visible: boolean; sortOrder: number }> };
+    for (const w of body.widgets) {
+      await prisma.userDashboardWidget.upsert({
+        where: { userId_type: { userId, type: w.type } },
+        create: { userId, type: w.type, visible: w.visible, sortOrder: w.sortOrder },
+        update: { visible: w.visible, sortOrder: w.sortOrder },
+      });
+    }
+    const widgets = await prisma.userDashboardWidget.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+    res.json({ widgets });
+  } catch (err) {
+    next(err);
+  }
+});

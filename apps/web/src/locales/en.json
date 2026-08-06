@@ -111,7 +111,11 @@
     "avgCpu": "Avg CPU",
     "monthlyCost": "Monthly cost",
     "budgetUsed": "Budget used",
-    "overBudget": "Over budget"
+    "overBudget": "Over budget",
+    "widgets": "Widgets",
+    "visibleWidgets": "Visible widgets",
+    "resources": "Resources",
+    "jobs": "Jobs"
   },
   "servers": {
     "title": "Servers",
