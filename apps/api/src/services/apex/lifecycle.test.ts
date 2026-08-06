@@ -4,7 +4,7 @@ import { extractVersion } from './lifecycle.js';
 // Patterns mirror the call sites in getInstalledVersions()
 const APEX_PATTERN = /(\d+\.\d+\.\d+\.\d+\.\d+)/;
 const SEMVER_PATTERN = /(\d+\.\d+\.\d+)/;
-const ORACLE_PATTERN = /oracle-database-\w+-(\d+\.\d+\.\d+)-\d+/;
+const ORACLE_PATTERN = /oracle-(?:ai-)?database-(?:free|xe)-([0-9]+[a-z]+)/i;
 
 describe('extractVersion', () => {
   it('parses the APEX version_no (5-part) from sqlplus output', () => {
@@ -20,8 +20,11 @@ describe('extractVersion', () => {
     expect(extractVersion('Using CATALINA_BASE: /opt/tomcat\nServer version: 10.1.34\n', SEMVER_PATTERN)).toBe('10.1.34');
   });
 
-  it('parses the Oracle DB version from the rpm package name', () => {
-    expect(extractVersion('oracle-database-free-23.4.0-1.x86_64', ORACLE_PATTERN)).toBe('23.4.0');
+  it('parses the Oracle DB marketing version from the rpm package name', () => {
+    expect(extractVersion('oracle-database-free-23ai-1.0-1.el9.x86_64', ORACLE_PATTERN)).toBe('23ai');
+    expect(extractVersion('oracle-ai-database-free-26ai-23.26.0-1.el9.x86_64', ORACLE_PATTERN)).toBe('26ai');
+    expect(extractVersion('oracle-database-xe-21c-1.0-1.ol8.x86_64', ORACLE_PATTERN)).toBe('21c');
+    expect(extractVersion('oracle-database-xe-19c-1.0-1.el7.x86_64', ORACLE_PATTERN)).toBe('19c');
   });
 
   it('returns null when the pattern does not match', () => {

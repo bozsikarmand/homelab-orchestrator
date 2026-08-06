@@ -6,7 +6,7 @@
  */
 
 import { prisma } from '../../lib/prisma.js';
-import { resolveApexTargets, runOnDb, runOnWeb, uploadRuntimeScript } from './common.js';
+import { resolveApexTargets, runOnDb, runOnWeb, uploadRuntimeScript, getApexPdbName } from './common.js';
 
 export interface ApexVersions {
   apex: string | null;
@@ -39,12 +39,13 @@ export async function getInstalledVersions(serviceId: string): Promise<ApexVersi
   if (!service) throw new Error('Service not found');
 
   const targets = await resolveApexTargets(service);
+  const pdb = getApexPdbName(service);
 
   const [apexRes, ordsRes, tomcatRes, oracleRes] = await Promise.allSettled([
-    runOnDb(targets, 'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select version_no from apex_release;\\" | sqlplus -s / as sysdba"', { timeout: 30000 }),
+    runOnDb(targets, `sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"alter session set container = ${pdb}; select version_no from apex_release;\\" | sqlplus -s / as sysdba"`, { timeout: 30000 }),
     runOnWeb(targets, '/opt/ords/bin/ords --version 2>/dev/null || echo unknown', { timeout: 30000 }),
     runOnWeb(targets, '/opt/tomcat/bin/version.sh 2>/dev/null | grep "Server version" | awk \'{print $3}\' || echo unknown', { timeout: 30000 }),
-    runOnDb(targets, 'rpm -q oracle-database-free* 2>/dev/null || echo unknown', { timeout: 30000 }),
+    runOnDb(targets, `rpm -q 'oracle-database-*' 'oracle-ai-database-*' 2>/dev/null || echo unknown`, { timeout: 30000 }),
   ]);
 
   const extract = (res: PromiseSettledResult<{ stdout: string; stderr: string }>, pattern?: RegExp): string | null => {
@@ -56,7 +57,9 @@ export async function getInstalledVersions(serviceId: string): Promise<ApexVersi
     apex: extract(apexRes, /(\d+\.\d+\.\d+\.\d+\.\d+)/),
     ords: extract(ordsRes, /(\d+\.\d+\.\d+\.\d+\.\d+)/) || extract(ordsRes, /(\d+\.\d+\.\d+)/),
     tomcat: extract(tomcatRes, /(\d+\.\d+\.\d+)/),
-    oracle: extract(oracleRes, /oracle-database-\w+-(\d+\.\d+\.\d+)-\d+/),
+    // Marketing version from the RPM name, e.g. oracle-database-free-23ai-1.0-1,
+    // oracle-ai-database-free-26ai-23.26.0-1, oracle-database-xe-21c-1.0-1
+    oracle: extract(oracleRes, /oracle-(?:ai-)?database-(?:free|xe)-([0-9]+[a-z]+)/i),
   };
 }
 
@@ -103,9 +106,19 @@ export async function updateComponent(
       break;
     }
     case 'oracle': {
-      // Only minor version updates are supported via dnf
-      await runOnDb(targets, 'sudo dnf update -y oracle-database-free*', { timeout: 1800000 });
-      await runOnDb(targets, 'sudo systemctl restart oracle-database-free* || true', { timeout: 300000 });
+      // Only minor version updates are supported via dnf. Package and
+      // service names differ per edition: 23ai/26ai only exist as Free,
+      // 19c/21c only as XE.
+      const oracleVersion = String(((service.config as Record<string, unknown>) ?? {}).oracle_version || '26ai');
+      const pkgMap: Record<string, { pkg: string; service: string }> = {
+        '26ai': { pkg: 'oracle-ai-database-free-26ai*', service: 'oracle-free-26ai' },
+        '23ai': { pkg: 'oracle-database-free-23ai*', service: 'oracle-database-free-23ai' },
+        '21c': { pkg: 'oracle-database-xe-21c*', service: 'oracle-xe-21c' },
+        '19c': { pkg: 'oracle-database-xe-19c*', service: 'oracle-xe-19c' },
+      };
+      const target = pkgMap[oracleVersion] ?? pkgMap['26ai'];
+      await runOnDb(targets, `sudo dnf update -y '${target.pkg}'`, { timeout: 1800000 });
+      await runOnDb(targets, `sudo systemctl restart ${target.service} || true`, { timeout: 300000 });
       break;
     }
     default:
@@ -121,9 +134,10 @@ export async function listWorkspaces(serviceId: string): Promise<Array<{ name: s
   if (!service) throw new Error('Service not found');
 
   const targets = await resolveApexTargets(service);
+  const pdb = getApexPdbName(service);
   const { stdout } = await runOnDb(
     targets,
-    'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select workspace, workspace_id from apex_workspaces order by workspace;\\" | sqlplus -s / as sysdba"',
+    `sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"alter session set container = ${pdb}; select workspace, workspace_id from apex_workspaces order by workspace;\\" | sqlplus -s / as sysdba"`,
     { timeout: 30000 },
   );
 
@@ -156,7 +170,7 @@ export async function createWorkspace(
     options?.devEmail || '',
   ];
 
-  await runOnDb(targets, `sudo /tmp/manage-workspace.sh ${args.join(' ')}`, { timeout: 300000 });
+  await runOnDb(targets, `sudo ORACLE_PDB=${getApexPdbName(service)} /tmp/manage-workspace.sh ${args.join(' ')}`, { timeout: 300000 });
 }
 
 /**
@@ -169,5 +183,5 @@ export async function deleteWorkspace(serviceId: string, workspaceName: string):
   const targets = await resolveApexTargets(service);
   await uploadRuntimeScript(targets, 'manage-workspace.sh', '/tmp/manage-workspace.sh');
 
-  await runOnDb(targets, `sudo /tmp/manage-workspace.sh delete ${workspaceName}`, { timeout: 300000 });
+  await runOnDb(targets, `sudo ORACLE_PDB=${getApexPdbName(service)} /tmp/manage-workspace.sh delete ${workspaceName}`, { timeout: 300000 });
 }

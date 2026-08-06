@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-PDB_NAME="${PDB_NAME:-FREEPDB1}"
+PDB_NAME="${PDB_NAME:-${ORACLE_PDB:-FREEPDB1}}"
 SQLCL="${SQLCL:-/opt/oracle/sqlcl/bin/sql}"
 
 if [ $# -lt 2 ]; then
@@ -35,6 +35,7 @@ if [ "$ACTION" = "create" ]; then
         source /etc/profile.d/oracle.sh 2>/dev/null || true
         \"$SQLCL\" -s / as sysdba <<ENDSQL
 whenever sqlerror exit failure;
+alter session set container = ${PDB_NAME};
 begin
   apex_instance_admin.add_workspace(
     p_workspace_id   => null,
@@ -53,6 +54,7 @@ ENDSQL
             source /etc/profile.d/oracle.sh 2>/dev/null || true
             \"$SQLCL\" -s / as sysdba <<ENDSQL
 whenever sqlerror exit failure;
+alter session set container = ${PDB_NAME};
 begin
   apex_instance_admin.add_user(
     p_workspace_id   => (select workspace_id from apex_workspaces where workspace = '${WORKSPACE}'),
@@ -83,6 +85,7 @@ elif [ "$ACTION" = "delete" ]; then
         source /etc/profile.d/oracle.sh 2>/dev/null || true
         \"$SQLCL\" -s / as sysdba <<ENDSQL
 whenever sqlerror exit failure;
+alter session set container = ${PDB_NAME};
 begin
   apex_instance_admin.remove_workspace(
     p_workspace      => '${WORKSPACE}',
