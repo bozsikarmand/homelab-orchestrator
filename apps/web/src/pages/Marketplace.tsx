@@ -499,6 +499,12 @@ export default function Marketplace() {
     queryFn: () => api.get<{ catalog: any }>('/catalog'),
   });
 
+  const { data: customTemplatesData } = useQuery({
+    queryKey: ['catalog-templates', orgId],
+    queryFn: () => api.get<{ templates: any[] }>(`/catalog/templates/${orgId}`),
+    enabled: !!orgId,
+  });
+
   const { data: serversData } = useQuery({
     queryKey: ['servers', orgId],
     queryFn: () => api.get<{ servers: any[] }>(`/servers/org/${orgId}`),
@@ -517,7 +523,19 @@ export default function Marketplace() {
   });
 
   const catalog = catalogData?.catalog;
-  const services = catalog?.services || [];
+  const customTemplates = customTemplatesData?.templates || [];
+  const customServices = customTemplates.map((t: any) => ({
+    ...t.definition,
+    slug: t.slug,
+    name: t.name,
+    displayName: t.name,
+    description: t.description || '',
+    icon: t.icon || 'Box',
+    category: t.category || 'Custom',
+    version: t.version,
+    _isCustom: true,
+  }));
+  const services = [...(catalog?.services || []), ...customServices];
   const servers = (serversData?.servers || []).filter((s: any) => s.status === 'READY' || s.status === 'CONNECTED');
 
   const filtered = services.filter((s: any) =>

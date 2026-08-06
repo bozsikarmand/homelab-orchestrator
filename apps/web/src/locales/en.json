@@ -3,6 +3,7 @@
     "dashboard": "Dashboard",
     "servers": "Servers",
     "marketplace": "Marketplace",
+    "templates": "Templates",
     "jobs": "Jobs",
     "monitoring": "Monitoring",
     "backups": "Backups",
@@ -511,6 +512,21 @@
     "playitNewSecretPlaceholder": "Paste the new secret key from playit.gg",
     "affectedServices": "Affected services:",
     "rotationStarted": "Rotation started"
+  },
+  "templates": {
+    "title": "Templates",
+    "subtitle": "Custom service templates for your organization",
+    "add": "Add template",
+    "new": "New template",
+    "slug": "Slug",
+    "name": "Name",
+    "category": "Category",
+    "version": "Version",
+    "description": "Description",
+    "definition": "Definition (JSON)",
+    "saved": "Template saved",
+    "deleted": "Template deleted",
+    "empty": "No custom templates yet"
   },
   "dr": {
     "title": "Disaster Recovery",

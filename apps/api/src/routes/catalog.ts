@@ -1,7 +1,11 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { getFullCatalog, getFullApplicationsCatalog, getServiceDefinition, clearCatalogCache } from '../services/catalog.js';
 import { authenticate } from '../middleware/auth.js';
+import { requireOrg } from '../middleware/rbac.js';
+import { prisma } from '../lib/prisma.js';
 import { AppError } from '../middleware/error.js';
+import { auditRequest } from '../services/audit.js';
 
 export const catalogRouter: Router = Router();
 
@@ -37,6 +41,80 @@ catalogRouter.get('/:slug', async (req, res, next) => {
     }
 
     res.json({ service });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List custom templates for org
+catalogRouter.get('/templates/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const templates = await prisma.serviceTemplate.findMany({
+      where: { orgId },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ templates });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const templateSchema = z.object({
+  slug: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/),
+  name: z.string().min(1).max(100),
+  description: z.string().optional(),
+  category: z.string().max(50).default('custom'),
+  icon: z.string().optional(),
+  definition: z.any(),
+  version: z.string().max(20).default('1.0.0'),
+});
+
+// Create custom template
+catalogRouter.post('/templates/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const data = templateSchema.parse(req.body);
+
+    const template = await prisma.serviceTemplate.create({
+      data: { orgId, ...data, definition: data.definition as any },
+    });
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: orgId,
+      details: { templateCreated: template.slug },
+    });
+
+    res.status(201).json(template);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update custom template
+catalogRouter.put('/templates/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const { id } = req.params as Record<string, string>;
+    const data = templateSchema.partial().parse(req.body);
+
+    const template = await prisma.serviceTemplate.update({
+      where: { id },
+      data: { ...data, definition: data.definition as any },
+    });
+    res.json(template);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Delete custom template
+catalogRouter.delete('/templates/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const { id } = req.params as Record<string, string>;
+    await prisma.serviceTemplate.delete({ where: { id } });
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

@@ -3,6 +3,7 @@
     "dashboard": "Vezérlőpult",
     "servers": "Szerverek",
     "marketplace": "Piactér",
+    "templates": "Sablonok",
     "jobs": "Feladatok",
     "monitoring": "Monitorozás",
     "backups": "Mentések",
@@ -504,6 +505,21 @@
     "playitNewSecretPlaceholder": "Illesszd be az új playit secret key-t",
     "affectedServices": "Érintett szolgáltatások:",
     "rotationStarted": "Csere elindult"
+  },
+  "templates": {
+    "title": "Sablonok",
+    "subtitle": "Egyéni szolgáltatás sablonok a szervezet számára",
+    "add": "Sablon hozzáadása",
+    "new": "Új sablon",
+    "slug": "Slug",
+    "name": "Név",
+    "category": "Kategória",
+    "version": "Verzió",
+    "description": "Leírás",
+    "definition": "Definíció (JSON)",
+    "saved": "Sablon mentve",
+    "deleted": "Sablon törölve",
+    "empty": "Még nincsenek egyéni sablonok"
   },
   "dr": {
     "title": "Katasztrófa helyreállítás",
