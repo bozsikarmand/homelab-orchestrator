@@ -777,7 +777,12 @@
     "rotateKeyTitle": "Rotate backup encryption key",
     "rotateKeyDesc": "Enter a new password for the restic repository. This will update the key used to access backups.",
     "newPassword": "New password",
-    "keyRotationStarted": "Backup key rotation started"
+    "keyRotationStarted": "Backup key rotation started",
+    "targets": "Backup Targets",
+    "noReplication": "No replication",
+    "replicateNow": "Replicate now",
+    "replicationUpdated": "Replication target updated",
+    "replicationStarted": "Replication started"
   },
   "monitoring": {
     "title": "Monitoring",

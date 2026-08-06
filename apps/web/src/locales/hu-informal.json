@@ -770,7 +770,12 @@
     "rotateKeyTitle": "Backup titkosító kulcs rotáció",
     "rotateKeyDesc": "Adj meg egy új jelszót a restic tárolóhoz. Ez frissíti a mentések eléréséhez használt kulcsot.",
     "newPassword": "Új jelszó",
-    "keyRotationStarted": "Backup kulcs rotáció elindítva"
+    "keyRotationStarted": "Backup kulcs rotáció elindítva",
+    "targets": "Backup célok",
+    "noReplication": "Nincs replikáció",
+    "replicateNow": "Replikálás most",
+    "replicationUpdated": "Replikációs cél frissítve",
+    "replicationStarted": "Replikáció elindítva"
   },
   "monitoring": {
     "title": "Monitorozás",
