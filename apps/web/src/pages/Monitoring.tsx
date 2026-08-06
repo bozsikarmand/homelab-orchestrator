@@ -157,6 +157,34 @@ export default function Monitoring() {
     onError: (err) => toast.error(err.message),
   });
 
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
+  const [incidentForm, setIncidentForm] = useState({ title: '', severity: 'MEDIUM', status: 'OPEN', postMortem: '' });
+  const { data: incidentsData } = useQuery({
+    queryKey: ['incidents', orgId],
+    queryFn: () => api.get<{ incidents: any[] }>(`/monitoring/incidents/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const incidentMutation = useMutation({
+    mutationFn: () => api.post(`/monitoring/incidents/${orgId}`, incidentForm),
+    onSuccess: () => {
+      toast.success(t('monitoring.incidentCreated'));
+      setShowIncidentForm(false);
+      setIncidentForm({ title: '', severity: 'MEDIUM', status: 'OPEN', postMortem: '' });
+      queryClient.invalidateQueries({ queryKey: ['incidents', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteIncidentMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/monitoring/incidents/${orgId}/${id}`),
+    onSuccess: () => {
+      toast.success(t('monitoring.incidentDeleted'));
+      queryClient.invalidateQueries({ queryKey: ['incidents', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const { data: firewallData } = useQuery({
     queryKey: ['firewall-rules', orgId],
     queryFn: () => api.get<{ rules: any[] }>(`/monitoring/firewall-rules/${orgId}`),
@@ -445,6 +473,62 @@ export default function Monitoring() {
               ))
             ) : (
               <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noScans', { defaultValue: 'No security scans yet' })}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Incidents */}
+      {orgId && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.incidents', { defaultValue: 'Incidents' })}</span>
+            <button
+              onClick={() => setShowIncidentForm(true)}
+              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+            >
+              <Plus className="w-3 h-3" /> {t('monitoring.newIncident', { defaultValue: 'New incident' })}
+            </button>
+          </div>
+          {showIncidentForm && (
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 space-y-2">
+              <input type="text" value={incidentForm.title} onChange={(e) => setIncidentForm((f) => ({ ...f, title: e.target.value }))} placeholder={t('monitoring.incidentTitle', { defaultValue: 'Incident title' })} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <div className="flex gap-2">
+                <select value={incidentForm.severity} onChange={(e) => setIncidentForm((f) => ({ ...f, severity: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                  <option value="CRITICAL">CRITICAL</option>
+                  <option value="HIGH">HIGH</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="LOW">LOW</option>
+                </select>
+                <select value={incidentForm.status} onChange={(e) => setIncidentForm((f) => ({ ...f, status: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                  <option value="OPEN">OPEN</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
+              </div>
+              <textarea value={incidentForm.postMortem} onChange={(e) => setIncidentForm((f) => ({ ...f, postMortem: e.target.value }))} placeholder={t('monitoring.postMortem', { defaultValue: 'Post-mortem (optional)' })} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" rows={2} />
+              <div className="flex gap-2 justify-end">
+                <button onClick={() => setShowIncidentForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+                <button onClick={() => incidentMutation.mutate()} disabled={!incidentForm.title || incidentMutation.isPending} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">{incidentMutation.isPending ? t('common.loading') : t('common.create')}</button>
+              </div>
+            </div>
+          )}
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {incidentsData?.incidents && incidentsData.incidents.length > 0 ? (
+              incidentsData.incidents.map((inc: any) => (
+                <div key={inc.id} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{inc.title}</span>
+                    <span className={clsx('ml-2 text-xs font-medium px-1.5 py-0.5 rounded', inc.severity === 'CRITICAL' ? 'bg-red-100 text-red-700' : inc.severity === 'HIGH' ? 'bg-orange-100 text-orange-700' : inc.severity === 'MEDIUM' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700')}>{inc.severity}</span>
+                    <span className="ml-2 text-xs text-gray-500">{inc.status}</span>
+                  </div>
+                  <button onClick={() => deleteIncidentMutation.mutate(inc.id)} disabled={deleteIncidentMutation.isPending} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title={t('common.delete')}>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noIncidents', { defaultValue: 'No incidents' })}</div>
             )}
           </div>
         </div>

@@ -61,6 +61,7 @@ model Organization {
   ldapDirectoryConfig LdapDirectoryConfig?
   dnsRecords DnsRecord[]
   ctLogMonitors CtLogMonitor[]
+  incidents Incident[]
 
   @@index([slug])
   @@map("organizations")
@@ -1368,4 +1369,25 @@ model CtLogMonitor {
   @@index([orgId])
   @@index([domain])
   @@map("ct_log_monitors")
+}
+
+model Incident {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  title       String
+  severity    String   // CRITICAL | HIGH | MEDIUM | LOW
+  status      String   @default("OPEN") // OPEN | RESOLVED | CLOSED
+  startedAt   DateTime @default(now())
+  resolvedAt  DateTime?
+  timeline    Json?    // [{ timestamp, event }]
+  postMortem  String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orgId])
+  @@index([status])
+  @@map("incidents")
 }
