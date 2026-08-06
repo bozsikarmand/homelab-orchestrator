@@ -402,6 +402,31 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
   }
 });
 
+// Toggle org-level MFA requirement
+orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const { requireMfa } = z.object({ requireMfa: z.boolean() }).parse(req.body);
+
+    const org = await prisma.organization.update({
+      where: { id: orgId },
+      data: { requireMfa },
+      select: { id: true, name: true, requireMfa: true },
+    });
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: org.id,
+      details: { requireMfa },
+    });
+
+    res.json(org);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update org settings
 orgsRouter.put('/:orgId/settings', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {

@@ -159,6 +159,21 @@ export default function Layout() {
 
       {/* Main content */}
       <main className="flex-1 overflow-y-auto">
+        {currentOrg?.requireMfa && !user?.mfaEnrolled && (
+          <div className="bg-red-50 dark:bg-red-900/20 border-b border-red-200 dark:border-red-900/30 px-6 py-3">
+            <div className="max-w-7xl mx-auto flex items-center justify-between">
+              <p className="text-sm text-red-800 dark:text-red-200">
+                {t('security.orgMfaRequiredBanner')}
+              </p>
+              <Link
+                to="/settings/security"
+                className="text-sm font-medium text-red-800 dark:text-red-200 underline hover:text-red-900 dark:hover:text-red-100"
+              >
+                {t('security.setupMfa')}
+              </Link>
+            </div>
+          </div>
+        )}
         <div className="max-w-7xl mx-auto p-6">
           <Outlet />
         </div>

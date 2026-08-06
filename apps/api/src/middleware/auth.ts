@@ -3,6 +3,7 @@ import { verifyBootstrapToken, verifyKeycloakToken, extractKeycloakProfile, JwtP
 import { validateApiKey, hasScope } from '../services/api-keys.js';
 import { AppError } from './error.js';
 import { enforceEnterprise } from './enterprise.js';
+import { prisma } from '../lib/prisma.js';
 export { enforceEnterprise as requireEnterprise };
 
 export interface AuthUser extends JwtPayload {
@@ -109,6 +110,9 @@ async function authenticateBootstrap(token: string, req: Request, next: NextFunc
     throw new AppError(401, 'User not found or inactive', 'UNAUTHORIZED');
   }
   req.user = { ...payload, isPlatformAdmin: user.isPlatformAdmin, authMode: 'bootstrap' };
+  if (payload.orgId) {
+    await assertMfaRequired(payload.orgId, payload.userId, req.path);
+  }
   next();
 }
 
@@ -183,6 +187,9 @@ async function authenticateKeycloak(
     isPlatformAdmin: user.isPlatformAdmin,
     authMode: 'keycloak',
   };
+  if (membership?.orgId) {
+    await assertMfaRequired(membership.orgId, user.id, req.path);
+  }
   next();
 }
 
@@ -257,4 +264,45 @@ export function requireScope(scope: string) {
     }
     next();
   };
+}
+
+const MFA_EXEMPT_PATHS = [
+  /^\/auth\//,
+  /^\/mfa(\/.*)?$/,
+  /^\/audit\/activity\//,
+];
+
+export async function requireMfa(req: Request, _res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+    }
+
+    if (req.user.isApiKey) return next();
+
+    const path = req.path;
+    if (MFA_EXEMPT_PATHS.some((re) => re.test(path))) return next();
+
+    const orgId = req.user.orgId;
+    if (!orgId) return next();
+
+    await assertMfaRequired(orgId, req.user.userId, req.path);
+
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function assertMfaRequired(orgId: string, userId: string, path: string) {
+  if (MFA_EXEMPT_PATHS.some((re) => re.test(path))) return;
+
+  const [org, mfaCount] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: orgId }, select: { requireMfa: true } }),
+    prisma.mfaMethod.count({ where: { userId, verified: true } }),
+  ]);
+
+  if (org?.requireMfa && mfaCount === 0) {
+    throw new AppError(403, 'Multi-factor authentication is required for this organization', 'MFA_REQUIRED');
+  }
 }

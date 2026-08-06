@@ -182,8 +182,9 @@ sessionRouter.get('/me', authenticate, async (req, res) => {
         isPlatformAdmin: true,
         createdAt: true,
         orgMemberships: {
-          include: { org: { select: { id: true, name: true, slug: true } } },
+          include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
         },
+        mfaMethods: { where: { verified: true }, select: { id: true } },
       },
     });
 
@@ -193,11 +194,13 @@ sessionRouter.get('/me', authenticate, async (req, res) => {
 
     res.json({
       ...user,
+      mfaEnrolled: user.mfaMethods.length > 0,
       orgs: user.orgMemberships.map((m) => ({
         id: m.org.id,
         name: m.org.name,
         slug: m.org.slug,
         role: m.role,
+        requireMfa: m.org.requireMfa,
       })),
     });
   } catch (error) {
