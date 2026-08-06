@@ -17,6 +17,20 @@ export async function handleDeployService(job: Job): Promise<void> {
 
   if (!service) throw new Error('Service not found');
 
+  // Check dependencies
+  if (service.dependsOn.length > 0) {
+    const deps = await prisma.service.findMany({
+      where: { id: { in: service.dependsOn } },
+      select: { id: true, name: true, status: true },
+    });
+    const missing = deps.filter((d) => d.status !== 'RUNNING');
+    if (missing.length > 0) {
+      throw new Error(
+        `Cannot deploy: dependencies not running: ${missing.map((d) => `${d.name} (${d.status})`).join(', ')}`,
+      );
+    }
+  }
+
   const definition = await getServiceDefinition(catalogSlug);
   if (!definition) {
     throw new Error(`Service definition not found: ${catalogSlug}`);

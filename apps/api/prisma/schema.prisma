@@ -357,6 +357,7 @@ model Service {
 
   status          ServiceStatus @default(PENDING)
   maintenanceMode Boolean       @default(false)
+  dependsOn       String[]      // Service IDs that must start before this one
   config          Json          // Service-specific configuration
   outputs         Json?         // Terraform outputs
   credentials     String?       // Encrypted JSON with service credentials (postDeploy)

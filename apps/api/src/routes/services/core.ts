@@ -24,6 +24,46 @@ const deployServiceSchema = z.object({
   config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
 });
 
+// Dependency graph for org
+coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const services = await prisma.service.findMany({
+      where: { orgId },
+      select: { id: true, name: true, catalogSlug: true, status: true, dependsOn: true },
+    });
+
+    const nodes = services.map((s) => ({ id: s.id, name: s.name, catalogSlug: s.catalogSlug, status: s.status }));
+    const edges: { from: string; to: string }[] = [];
+    const serviceIds = new Set(services.map((s) => s.id));
+    for (const s of services) {
+      for (const depId of s.dependsOn) {
+        if (serviceIds.has(depId)) edges.push({ from: depId, to: s.id });
+      }
+    }
+
+    // Topological order (Kahn's algorithm)
+    const inDegree = new Map<string, number>();
+    for (const s of services) inDegree.set(s.id, 0);
+    for (const e of edges) inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1);
+    const queue = services.filter((s) => (inDegree.get(s.id) || 0) === 0).map((s) => s.id);
+    const order: string[] = [];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      order.push(id);
+      for (const e of edges.filter((e) => e.from === id)) {
+        const next = (inDegree.get(e.to) || 0) - 1;
+        inDegree.set(e.to, next);
+        if (next === 0) queue.push(e.to);
+      }
+    }
+
+    res.json({ nodes, edges, order: order.length === services.length ? order : null, cycle: order.length !== services.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // List services for org
 coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
@@ -446,6 +486,41 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
     });
 
     res.json({ queued: results.length, jobs: results });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update service dependencies
+coreRouter.patch('/:id/dependencies', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const schema = z.object({ dependsOn: z.array(z.string()) });
+    const { dependsOn } = schema.parse(req.body);
+
+    // Prevent self-dependency and ensure all IDs exist in the same org
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const ids = [...new Set(dependsOn)].filter((id) => id !== serviceId);
+    if (ids.length > 0) {
+      const existing = await prisma.service.count({ where: { id: { in: ids }, orgId: service.orgId } });
+      if (existing !== ids.length) throw new AppError(400, 'One or more dependency IDs are invalid', 'INVALID_DEPENDENCIES');
+    }
+
+    const updated = await prisma.service.update({
+      where: { id: serviceId },
+      data: { dependsOn: ids },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { dependsOn: ids },
+    });
+
+    res.json({ id: updated.id, dependsOn: updated.dependsOn });
   } catch (err) {
     next(err);
   }
