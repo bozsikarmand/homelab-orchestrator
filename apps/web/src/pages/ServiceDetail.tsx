@@ -1220,6 +1220,18 @@ export default function ServiceDetail() {
   const { currentOrg, user } = useAuth();
   const canRotate = currentOrg?.role === 'ADMIN' || currentOrg?.role === 'OWNER' || user?.isPlatformAdmin;
 
+  const { data: meshPolicyData } = useQuery({
+    queryKey: ['service-mesh-policy', id],
+    queryFn: () => api.get<{ policy: any }>(`/services/${id}/mesh-policy`),
+    enabled: !!id,
+  });
+
+  const { data: orgServicesData } = useQuery({
+    queryKey: ['org-services', currentOrg?.id],
+    queryFn: () => api.get<{ services: any[] }>(`/services/org/${currentOrg?.id}`),
+    enabled: !!currentOrg?.id,
+  });
+
   const [rotateModalOpen, setRotateModalOpen] = useState(false);
   const [rotateType, setRotateType] = useState<'database-root' | 'kv-secret' | 'openbao-service-token'>('database-root');
   const [rotateNewValue, setRotateNewValue] = useState('');
@@ -1254,6 +1266,7 @@ export default function ServiceDetail() {
   const [healthCheckForm, setHealthCheckForm] = useState({ healthCheckPath: '', healthCheckPort: '' });
   const [portForward, setPortForward] = useState<{ localPort: string; remotePort: string }>({ localPort: '', remotePort: '' });
   const [deploymentForm, setDeploymentForm] = useState({ deploymentMode: 'standard', activeColor: '', canaryWeight: 0 });
+  const [meshForm, setMeshForm] = useState({ mtlsEnabled: false, ingressEnabled: true, allowedServices: [] as string[] });
   const costMutation = useMutation({
     mutationFn: () => api.patch(`/services/${id}/cost`, {
       monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
@@ -1305,6 +1318,15 @@ export default function ServiceDetail() {
     onSuccess: () => {
       toast.success(t('services.colorSwitched'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const meshPolicyMutation = useMutation({
+    mutationFn: () => api.put(`/services/${id}/mesh-policy`, meshForm),
+    onSuccess: () => {
+      toast.success(t('services.meshPolicySaved'));
+      queryClient.invalidateQueries({ queryKey: ['service-mesh-policy', id] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -1408,7 +1430,12 @@ export default function ServiceDetail() {
       activeColor: service.activeColor || '',
       canaryWeight: service.canaryWeight ?? 0,
     });
-  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold, service.healthCheckPath, service.healthCheckPort, service.deploymentMode, service.activeColor, service.canaryWeight]);
+    setMeshForm({
+      mtlsEnabled: meshPolicyData?.policy?.mtlsEnabled ?? false,
+      ingressEnabled: meshPolicyData?.policy?.ingressEnabled ?? true,
+      allowedServices: meshPolicyData?.policy?.allowedServices ?? [],
+    });
+  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold, service.healthCheckPath, service.healthCheckPort, service.deploymentMode, service.activeColor, service.canaryWeight, meshPolicyData?.policy]);
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -1917,6 +1944,56 @@ export default function ServiceDetail() {
               {t('services.switchColor', { defaultValue: 'Switch color' })} ({service.activeColor || 'none'} active)
             </button>
           )}
+        </div>
+      )}
+
+      {/* Service mesh / mTLS policy */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.meshPolicy', { defaultValue: 'Service mesh policy' })}</h2>
+          <div className="space-y-3 mb-4">
+            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={meshForm.mtlsEnabled}
+                onChange={(e) => setMeshForm((f) => ({ ...f, mtlsEnabled: e.target.checked }))}
+                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              />
+              {t('services.mtlsEnabled', { defaultValue: 'Require mTLS' })}
+            </label>
+            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={meshForm.ingressEnabled}
+                onChange={(e) => setMeshForm((f) => ({ ...f, ingressEnabled: e.target.checked }))}
+                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              />
+              {t('services.ingressEnabled', { defaultValue: 'Allow ingress' })}
+            </label>
+            <div>
+              <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">{t('services.allowedServices', { defaultValue: 'Allowed caller services' })}</label>
+              <div className="grid grid-cols-2 gap-2">
+                {(orgServicesData?.services || []).filter((s: any) => s.id !== id).map((s: any) => (
+                  <label key={s.id} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                    <input
+                      type="checkbox"
+                      checked={meshForm.allowedServices.includes(s.id)}
+                      onChange={(e) => setMeshForm((f) => ({ ...f, allowedServices: e.target.checked ? [...f.allowedServices, s.id] : f.allowedServices.filter((x) => x !== s.id) }))}
+                      className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    {s.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => meshPolicyMutation.mutate()}
+            disabled={meshPolicyMutation.isPending}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {t('common.save')}
+          </button>
         </div>
       )}
 

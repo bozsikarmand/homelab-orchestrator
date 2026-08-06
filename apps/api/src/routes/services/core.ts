@@ -201,6 +201,48 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
   }
 });
 
+// Service mesh / mTLS policy for a service
+coreRouter.get('/:id/mesh-policy', requireServiceAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const policy = await prisma.serviceMeshPolicy.findUnique({ where: { serviceId } });
+    res.json({ policy });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.put('/:id/mesh-policy', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const body = z.object({
+      mtlsEnabled: z.boolean().optional(),
+      ingressEnabled: z.boolean().optional(),
+      allowedServices: z.array(z.string()).optional(),
+    }).parse(req.body);
+
+    const policy = await prisma.serviceMeshPolicy.upsert({
+      where: { serviceId },
+      create: { orgId: service.orgId, serviceId, ...body },
+      update: body,
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { meshPolicy: body },
+    });
+
+    res.json({ policy });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update deployment mode and active color for blue/green deployments
 coreRouter.patch('/:id/deployment', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
