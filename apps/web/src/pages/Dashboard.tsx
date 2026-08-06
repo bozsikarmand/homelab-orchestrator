@@ -1,16 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
-import { Server, Box, Activity, Plus, ArrowRight, Wallet, History } from 'lucide-react';
+import { Server, Box, Activity, Plus, ArrowRight, Wallet, History, Settings2 } from 'lucide-react';
 import clsx from 'clsx';
 import { formatDistanceToNow } from '../lib/utils';
 
 export default function Dashboard() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
 
@@ -55,6 +57,23 @@ export default function Dashboard() {
     refetchInterval: 15000,
   });
 
+  const { data: widgetsData } = useQuery({
+    queryKey: ['dashboard-widgets'],
+    queryFn: () => api.get<{ widgets: any[] }>('/auth/me/dashboard-widgets'),
+  });
+
+  const widgetMutation = useMutation({
+    mutationFn: (widgets: any[]) => api.put('/auth/me/dashboard-widgets', { widgets }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['dashboard-widgets'] }),
+  });
+
+  const visible = (type: string) => {
+    const w = widgetsData?.widgets?.find((x) => x.type === type);
+    return !w || w.visible;
+  };
+
+  const [showWidgetSettings, setShowWidgetSettings] = useState(false);
+
   const servers = serversData?.servers || [];
   const services = servicesData?.services || [];
   const jobs = jobsData?.jobs || [];
@@ -80,6 +99,13 @@ export default function Dashboard() {
       <div className="mb-8 flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('dashboard.title')}</h1>
         <div className="flex gap-3">
+          <button
+            onClick={() => setShowWidgetSettings((s) => !s)}
+            className="flex items-center gap-2 rounded-lg bg-white dark:bg-gray-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+          >
+            <Settings2 className="h-4 w-4" />
+            {t('dashboard.widgets', { defaultValue: 'Widgets' })}
+          </button>
           <Link
             to="/servers/add"
             className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
@@ -90,8 +116,31 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {showWidgetSettings && widgetsData?.widgets && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-sm font-medium text-gray-900 dark:text-white mb-3">{t('dashboard.visibleWidgets', { defaultValue: 'Visible widgets' })}</h2>
+          <div className="flex flex-wrap gap-3">
+            {widgetsData.widgets.map((w: any) => (
+              <label key={w.type} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={w.visible}
+                  onChange={(e) => {
+                    const next = widgetsData.widgets.map((x: any) => x.type === w.type ? { ...x, visible: e.target.checked } : x);
+                    widgetMutation.mutate(next);
+                  }}
+                  className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                />
+                {t('dashboard.' + w.type, { defaultValue: w.type })}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Stats */}
       <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {visible('servers') && (
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
             <div className="rounded-lg bg-blue-100 dark:bg-blue-900/40 p-3">
@@ -107,7 +156,9 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
+        {visible('services') && (
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
             <div className="rounded-lg bg-green-100 dark:bg-green-900/40 p-3">
@@ -123,7 +174,9 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
+        {visible('resources') && (
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
             <div className="rounded-lg bg-purple-100 dark:bg-purple-900/40 p-3">
@@ -141,7 +194,9 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
+        {visible('costs') && (
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
             <div className="rounded-lg bg-amber-100 dark:bg-amber-900/40 p-3">
@@ -173,6 +228,7 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+        )}
       </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
@@ -211,6 +267,7 @@ export default function Dashboard() {
         </div>
 
         {/* Recent Jobs */}
+        {visible('jobs') && (
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.recentJobs')}</h2>
@@ -248,9 +305,11 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Activity feed */}
+      {visible('activity') && (
       <div className="mt-8">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
@@ -282,6 +341,7 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

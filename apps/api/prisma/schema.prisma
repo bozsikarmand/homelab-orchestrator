@@ -160,10 +160,25 @@ model User {
   serviceMembers ServiceMember[]
   notificationPrefs UserNotificationPreference?
   passwordResetTokens PasswordResetToken[]
+  dashboardWidgets UserDashboardWidget[]
 
   @@index([email])
   @@index([oidcSubject])
   @@map("users")
+}
+
+model UserDashboardWidget {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type      String   // servers, services, jobs, costs, activity, budget
+  visible   Boolean  @default(true)
+  sortOrder Int      @default(0)
+
+  @@unique([userId, type])
+  @@index([userId])
+  @@map("user_dashboard_widgets")
 }
 
 model UserNotificationPreference {

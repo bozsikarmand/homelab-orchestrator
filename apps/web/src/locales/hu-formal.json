@@ -111,7 +111,11 @@
     "avgCpu": "Átl. CPU",
     "monthlyCost": "Havi költség",
     "budgetUsed": "Felhasznált keret",
-    "overBudget": "Keret túllépve"
+    "overBudget": "Keret túllépve",
+    "widgets": "Widget-ek",
+    "visibleWidgets": "Látható widget-ek",
+    "resources": "Erőforrások",
+    "jobs": "Feladatok"
   },
   "servers": {
     "title": "Szerverek",
