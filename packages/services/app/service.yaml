@@ -1,7 +1,7 @@
 slug: app
 name: Application (Git)
 displayName: "Application (Git Deploy)"
-description: "Deploy an application from a git repository onto a shared Docker Host. The repo must contain a Dockerfile at its root. Each deploy builds a fresh image and replaces the running container; rollback returns to the previous build."
+description: "Deploy an application from a git repository onto a shared Docker Host. The repo must contain a Dockerfile at its root — or set a pre-built image instead (no repo needed). Each deploy replaces the running container; rollback returns to the previous build."
 version: "1.0"
 icon: "rocket"
 category: apps
@@ -37,8 +37,13 @@ variables:
   - name: git_repo_url
     label: Git Repository URL
     type: string
-    required: true
-    description: "SSH or HTTPS URL of the repository (e.g. git@gitlab.com:org/app.git)"
+    required: false
+    description: "SSH or HTTPS URL of the repository (e.g. git@gitlab.com:org/app.git). Leave empty when using a pre-built image."
+  - name: image
+    label: Pre-built Image
+    type: string
+    required: false
+    description: "e.g. docker.io/library/adminer:latest — when set, no git repo is needed and the image is pulled directly"
   - name: git_branch
     label: Branch
     type: string
