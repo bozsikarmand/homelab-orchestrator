@@ -44,6 +44,7 @@ jobCommand
   .command('logs <id>')
   .description('Show logs for a job')
   .option('-l, --limit <n>', 'Number of log lines', '50')
+  .option('-f, --follow', 'Follow log output until the job finishes')
   .action(async (id: string, options) => {
     const job = await prisma.job.findFirst({
       where: { id: { startsWith: id } },
@@ -54,19 +55,37 @@ jobCommand
       process.exit(1);
     }
 
-    const logs = await prisma.jobLog.findMany({
-      where: { jobId: job.id },
-      take: parseInt(options.limit, 10),
-      orderBy: { createdAt: 'desc' },
-    });
+    let lastSeenId: string | undefined;
+    const limit = parseInt(options.limit, 10);
 
-    if (logs.length === 0) {
-      console.log('No logs for this job.');
-      return;
-    }
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const logs = await prisma.jobLog.findMany({
+        where: {
+          jobId: job.id,
+          ...(lastSeenId ? { id: { gt: lastSeenId } } : {}),
+        },
+        take: 1000,
+        orderBy: { createdAt: 'asc' },
+      });
 
-    for (const log of logs.reverse()) {
-      const ts = log.createdAt.toISOString();
-      console.log(`[${ts}] ${log.level}: ${log.message}`);
+      for (const log of logs) {
+        const ts = log.createdAt.toISOString();
+        console.log(`[${ts}] ${log.level}: ${log.message}`);
+        lastSeenId = log.id;
+      }
+
+      if (!options.follow) break;
+
+      const current = await prisma.job.findUnique({
+        where: { id: job.id },
+        select: { status: true },
+      });
+      if (current?.status !== 'RUNNING') {
+        console.log(`Job finished with status: ${current?.status}`);
+        break;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   });

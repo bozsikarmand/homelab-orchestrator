@@ -70,3 +70,31 @@ backupCommand
     console.log(`Type: ${type}`);
     process.exit(0);
   });
+
+backupCommand
+  .command('restore <id>')
+  .description('Trigger a restore job for a completed backup')
+  .action(async (id: string) => {
+    const backup = await prisma.backup.findFirst({
+      where: { id: { startsWith: id } },
+    });
+
+    if (!backup) {
+      console.error(`Backup not found: ${id}`);
+      process.exit(1);
+    }
+
+    if (backup.status !== 'COMPLETED') {
+      console.error(`Backup is ${backup.status}; only COMPLETED backups can be restored.`);
+      process.exit(1);
+    }
+
+    const bullJob = await jobQueue.add('backup-restore', {
+      jobId: `cli-restore-${Date.now()}`,
+      backupId: backup.id,
+    });
+
+    console.log(`Restore job queued: ${bullJob.id}`);
+    console.log(`Backup: ${backup.type} (${backup.id})`);
+    process.exit(0);
+  });
