@@ -16,6 +16,7 @@ interface AppOutputs {
   previous_sha?: string;
   app_port_host?: number;
   docker_host_id?: string;
+  previews?: Array<{ pr: string; sha: string; hostname: string; deployedAt: string }>;
 }
 
 export function AppPanel({ service }: { service: { id: string; name: string; status: string; config?: any; outputs?: any } }) {
@@ -136,6 +137,30 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
           </button>
         )}
       </div>
+
+      {/* Active PR previews */}
+      {outputs.previews && outputs.previews.length > 0 && (
+        <div className="border-t border-gray-200 dark:border-gray-700 mt-4 pt-4">
+          <div className="text-sm font-medium text-gray-900 dark:text-white mb-2">{t('app.previews')}</div>
+          <ul className="space-y-1">
+            {outputs.previews.map((p) => (
+              <li key={p.pr} className="flex items-center justify-between text-xs">
+                <span className="text-gray-600 dark:text-gray-300">
+                  PR #{p.pr} <span className="font-mono text-gray-400">({p.sha.slice(0, 8)})</span>
+                </span>
+                <a
+                  href={`https://${p.hostname}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1 text-brand-600 hover:text-brand-500 font-mono"
+                >
+                  {p.hostname} <ExternalLink className="w-3 h-3" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Auto-deploy webhook */}
       <div className="border-t border-gray-200 dark:border-gray-700 mt-4 pt-4">

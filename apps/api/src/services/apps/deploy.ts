@@ -161,7 +161,21 @@ async function pushEnvFile(host: Service, appDir: string, envVars: string): Prom
 // Deploy
 // ---------------------------------------------------------------------------
 
-export async function deployApp(serviceId: string, logger: JobLogger): Promise<void> {
+/** Optional variant for preview deployments (PR previews). */
+export interface DeployVariant {
+  /** Fetchable refspec on origin, e.g. "pull/42/head" (GitHub) or "merge-requests/42/head" (GitLab) */
+  refspec?: string;
+  /** Local branch name to check the refspec out as, e.g. "pr-42" */
+  refBranch?: string;
+  /** Container/app-dir suffix, e.g. "-pr42" */
+  suffix?: string;
+  /** Explicit public hostname (previews) */
+  hostname?: string;
+  /** Allocate a fresh port instead of reusing the stable one */
+  freshPort?: boolean;
+}
+
+export async function deployApp(serviceId: string, logger: JobLogger, variant?: DeployVariant): Promise<void> {
   const service = await prisma.service.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const config = (service.config ?? {}) as AppConfig;
@@ -169,14 +183,17 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
 
   const imageRef = config.image?.trim() || null;
   if (!imageRef && !config.git_repo_url) throw new Error('Either git_repo_url or image must be configured');
+  if (imageRef && variant?.refspec) throw new Error('Previews are only supported for git-built apps');
   const appPort = parseInt(config.app_port || '', 10);
   if (!appPort || appPort <= 0 || appPort > 65535) throw new Error('app_port must be a valid container port');
 
   const branch = config.git_branch || 'main';
   const host = await resolveDockerHost(service, config);
   const id8 = serviceId.slice(-8);
-  const containerName = `app-${id8}`;
-  const appDir = `/opt/apps/${id8}`;
+  const suffix = variant?.suffix ?? '';
+  const containerName = `app-${id8}${suffix}`;
+  const appDir = `/opt/apps/${id8}${suffix}`;
+  const isPreview = !!variant?.refspec;
 
   await logger.info(`Docker Host: ${host.name} (${host.ipAddress})`);
 
@@ -196,6 +213,14 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
       if (keyContent) deployKeyPath = await writeDeployKeyTemp(keyContent);
       await logger.info(`Fetching ${config.git_repo_url} (${branch})...`);
       const repoDir = await ensureRepo(serviceId, config.git_repo_url!, branch, deployKeyPath);
+      const env = deployKeyPath ? { GIT_SSH_COMMAND: buildGitSshCommand(deployKeyPath) } : undefined;
+
+      if (isPreview && variant?.refspec && variant.refBranch) {
+        await logger.info(`Fetching preview ref ${variant.refspec}...`);
+        await git(['-C', repoDir, 'fetch', 'origin', `${variant.refspec}:${variant.refBranch}`], env);
+        await git(['-C', repoDir, 'checkout', variant.refBranch], env);
+      }
+
       commitSha = await git(['-C', repoDir, 'rev-parse', 'HEAD']);
       const sha8 = commitSha.slice(0, 8);
       await logger.info(`Commit: ${sha8}`);
@@ -206,6 +231,7 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
       await logger.info('Uploading app sources...');
       await execFileAsync('rsync', [
         '-az', '--delete', '--exclude', '.git',
+        '-L', // follow symlinks — a checked-out preview branch shares the repo dir
         '-e', `ssh ${sshArgs.join(' ')}`,
         `${repoDir}/`, `${target}:${appDir}/`,
       ], { timeout: 600000 });
@@ -214,6 +240,11 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
       imageTag = `${containerName}:${sha8}`;
       await logger.info(`Building image ${imageTag}...`);
       await runOnHost(host, `cd ${appDir} && podman build -t ${imageTag} .`, 1200000);
+
+      // Return the shared repo cache to the main branch after preview builds
+      if (isPreview) {
+        await git(['-C', repoDir, 'checkout', branch], env).catch(() => {});
+      }
     }
 
     // Env file (both paths)
@@ -225,10 +256,12 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
     }
 
     // 5. Port + hostname
-    const hostPort = outputs.app_port_host ?? (await allocatePort(service, host));
+    const hostPort = variant?.freshPort
+      ? await allocatePort(service, host)
+      : (outputs.app_port_host ?? (await allocatePort(service, host)));
     const configService = getConfigService();
     const orgDomain = await configService.getOrgDomain(service.orgId);
-    const hostname = config.hostname || `app-${id8}.${orgDomain}`;
+    const hostname = variant?.hostname ?? config.hostname ?? `app-${id8}.${orgDomain}`;
 
     // 6. Replace the running container
     await logger.info(`Starting container on port ${hostPort}...`);
@@ -240,22 +273,43 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
     );
 
     // 7. Persist state
-    const newOutputs: AppOutputs = {
-      docker_host_id: host.id,
-      app_port_host: hostPort,
-      commit_sha: commitSha,
-      previous_sha: outputs.commit_sha && outputs.commit_sha !== commitSha ? outputs.commit_sha : outputs.previous_sha,
-      container_name: containerName,
-      image_tag: imageTag,
-    };
-    await prisma.service.update({
-      where: { id: serviceId },
-      data: {
-        ipAddress: host.ipAddress,
-        outputs: newOutputs as any,
-        config: { ...config, hostname } as any,
-      },
-    });
+    if (isPreview) {
+      const previews = Array.isArray((outputs as any).previews) ? [...(outputs as any).previews] : [];
+      const pr = variant!.refBranch!.replace(/^pr-/, '');
+      const idx = previews.findIndex((p: any) => String(p.pr) === pr);
+      const record = {
+        pr,
+        sha: commitSha,
+        port: hostPort,
+        hostname,
+        container: containerName,
+        image: imageTag,
+        deployedAt: new Date().toISOString(),
+      };
+      if (idx >= 0) previews[idx] = record; else previews.push(record);
+      await prisma.service.update({
+        where: { id: serviceId },
+        data: { outputs: { ...outputs, previews } as any },
+      });
+    } else {
+      const newOutputs: AppOutputs = {
+        docker_host_id: host.id,
+        app_port_host: hostPort,
+        commit_sha: commitSha,
+        previous_sha: outputs.commit_sha && outputs.commit_sha !== commitSha ? outputs.commit_sha : outputs.previous_sha,
+        container_name: containerName,
+        image_tag: imageTag,
+        previews: (outputs as any).previews,
+      } as AppOutputs;
+      await prisma.service.update({
+        where: { id: serviceId },
+        data: {
+          ipAddress: host.ipAddress,
+          outputs: newOutputs as any,
+          config: { ...config, hostname } as any,
+        },
+      });
+    }
 
     // 8. Public ingress via Cloudflare tunnel
     try {
@@ -333,13 +387,83 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
 }
 
 // ---------------------------------------------------------------------------
+// Preview cleanup (PR closed/merged)
+// ---------------------------------------------------------------------------
+
+export async function destroyPreview(serviceId: string, pr: string, logger: JobLogger): Promise<void> {
+  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  if (!service) throw new Error('Service not found');
+  const outputs = (service.outputs ?? {}) as AppOutputs & { previews?: any[] };
+
+  const previews = Array.isArray(outputs.previews) ? outputs.previews : [];
+  const preview = previews.find((p: any) => String(p.pr) === String(pr));
+  if (!preview) {
+    await logger.info(`No preview found for PR #${pr} — nothing to clean up`);
+    return;
+  }
+
+  // Remove container + app dir on the host
+  if (outputs.docker_host_id) {
+    const host = await prisma.service.findUnique({ where: { id: outputs.docker_host_id } });
+    if (host) {
+      await runOnHost(host, `podman rm -f ${preview.container} 2>/dev/null || true`).catch((e) =>
+        logger.warn(`Container removal failed: ${e.message}`),
+      );
+      const id8 = serviceId.slice(-8);
+      await runOnHost(host, `rm -rf /opt/apps/${id8}-pr${pr}`).catch(() => {});
+      await logger.info(`Removed preview container ${preview.container}`);
+    }
+  }
+
+  // Remove DNS record + tunnel ingress for the preview hostname
+  try {
+    const configService = getConfigService();
+    const cfConfig = await configService.getConfig<{ zoneId?: string; accountId?: string; tunnelId?: string }>('cloudflare.config');
+    const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+    if (cfConfig?.zoneId && cfConfig.accountId && cfToken) {
+      const { CloudflareClient } = await import('../cloudflare.js');
+      const cf = new CloudflareClient(cfToken);
+      const records = await cf.listDnsRecords(cfConfig.zoneId, 'CNAME').catch(() => [] as any[]);
+      const record = records.find((r: any) => r.name === preview.hostname);
+      if (record) {
+        await cf.deleteDnsRecord(cfConfig.zoneId, record.id);
+        await logger.info(`CF DNS removed: ${preview.hostname}`);
+      }
+      if (cfConfig.tunnelId) {
+        await cf.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, preview.hostname).catch(() => {});
+      }
+    }
+  } catch (err: any) {
+    await logger.warn(`CF cleanup failed (non-critical): ${err.message}`);
+  }
+
+  // Drop from the previews array
+  const next = previews.filter((p: any) => String(p.pr) !== String(pr));
+  await prisma.service.update({
+    where: { id: serviceId },
+    data: { outputs: { ...outputs, previews: next } as any },
+  });
+
+  await logger.info(`Preview for PR #${pr} destroyed`);
+}
+
+// ---------------------------------------------------------------------------
 // Destroy (container + app dir + DNS + secrets)
 // ---------------------------------------------------------------------------
 
 export async function destroyApp(serviceId: string, logger: JobLogger): Promise<void> {
   const service = await prisma.service.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
-  const outputs = (service.outputs ?? {}) as AppOutputs;
+  const outputs = (service.outputs ?? {}) as AppOutputs & { previews?: any[] };
+
+  // Clean up any PR previews first (containers + preview DNS)
+  if (Array.isArray(outputs.previews)) {
+    for (const preview of outputs.previews) {
+      await destroyPreview(serviceId, String(preview.pr), logger).catch((e) =>
+        logger.warn(`Preview cleanup failed for PR #${preview.pr}: ${e.message}`),
+      );
+    }
+  }
 
   if (outputs.docker_host_id && outputs.container_name) {
     const host = await prisma.service.findUnique({ where: { id: outputs.docker_host_id } });

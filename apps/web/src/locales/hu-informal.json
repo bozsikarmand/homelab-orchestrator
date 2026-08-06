@@ -892,7 +892,8 @@
     "webhookCopy": "Webhook URL másolása",
     "webhookCopied": "Webhook URL másolva",
     "webhookRegenerate": "Újragenerálás",
-    "webhookRegenerated": "Webhook URL újragenerálva — frissítsd a git-szolgáltatónál"
+    "webhookRegenerated": "Webhook URL újragenerálva — frissítsd a git-szolgáltatónál",
+    "previews": "PR előnézetek"
   },
   "serviceLogs": {
     "title": "Naplók",
