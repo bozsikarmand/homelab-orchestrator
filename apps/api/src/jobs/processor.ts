@@ -24,6 +24,7 @@ import { handleBackupCleanup } from './handlers/backup-cleanup.js';
 import { handleBackupVerify } from './handlers/backup-verify.js';
 import { handleBackupKeyRotation } from './handlers/backup-key-rotation.js';
 import { handleBackupReplication } from './handlers/backup-replication.js';
+import { handleBackupIntegrityReport } from './handlers/backup-integrity-report.js';
 import { handleHealthCheck } from './handlers/health-check.js';
 import { handleAcmeRenewal } from './handlers/acme-renewal.js';
 import { handleDbMigration } from './handlers/db-migration.js';
@@ -59,6 +60,7 @@ const handlers: Record<string, JobHandler> = {
   'backup-verify': handleBackupVerify,
   'backup-key-rotation': handleBackupKeyRotation,
   'backup-replication': handleBackupReplication,
+  'backup-integrity-report': handleBackupIntegrityReport,
   'health-check': handleHealthCheck,
   'refresh-geoip': handleRefreshGeoIP,
   'apex-git-sync': handleApexGitSync,

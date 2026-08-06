@@ -220,6 +220,52 @@ backupsRouter.patch('/:id/lock', async (req, res, next) => {
   }
 });
 
+// Backup integrity reports
+backupsRouter.get('/integrity-reports', async (req, res, next) => {
+  try {
+    const orgId = req.query.orgId as string | undefined;
+    const reports = await prisma.backupIntegrityReport.findMany({
+      where: orgId ? { orgId } : {},
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: { target: { select: { name: true } } },
+    });
+    res.json({ reports });
+  } catch (err) {
+    next(err);
+  }
+});
+
+backupsRouter.post('/integrity-reports', async (req, res, next) => {
+  try {
+    const { orgId, targetId } = z.object({ orgId: z.string(), targetId: z.string() }).parse(req.body);
+    const target = await prisma.backupTarget.findUnique({ where: { id: targetId } });
+    if (!target) return res.status(404).json({ error: 'Backup target not found' });
+
+    const report = await prisma.backupIntegrityReport.create({
+      data: { orgId, targetId, status: 'PENDING' },
+    });
+
+    const job = await prisma.job.create({
+      data: {
+        orgId,
+        type: 'BACKUP_INTEGRITY_REPORT',
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('backup-integrity-report', {
+      jobId: job.id,
+      reportId: report.id,
+      targetId,
+    }, { attempts: 1 });
+
+    res.status(201).json({ report, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 backupsRouter.patch('/:id/unlock', async (req, res, next) => {
   try {
     const backup = await prisma.backup.update({
