@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import clsx from 'clsx';
 import {
   Activity,
-  AlertTriangle, CheckCircle, XCircle, Bell, Loader2, Lock, Shield,
+  AlertTriangle, CheckCircle, XCircle, Bell, Loader2, Lock, Shield, Plus, Trash2,
 } from 'lucide-react';
 import { NotificationChannels } from '../components/monitoring/NotificationChannels';
 
@@ -115,6 +115,38 @@ export default function Monitoring() {
   const { data: rulesData } = useQuery({
     queryKey: ['monitoring-rules'],
     queryFn: () => api.get<{ rules: any[] }>('/monitoring/rules'),
+  });
+
+  const [showRuleForm, setShowRuleForm] = useState(false);
+  const [newRule, setNewRule] = useState({
+    name: '',
+    targetType: 'SERVER',
+    metric: 'cpu',
+    operator: 'GT',
+    threshold: 80,
+    severity: 'WARNING',
+    cooldownMinutes: 60,
+    channels: ['in_app'],
+  });
+
+  const createRuleMutation = useMutation({
+    mutationFn: (data: any) => api.post('/monitoring/rules', data),
+    onSuccess: () => {
+      toast.success(t('monitoring.ruleCreated', { defaultValue: 'Alert rule created' }));
+      setShowRuleForm(false);
+      setNewRule({ name: '', targetType: 'SERVER', metric: 'cpu', operator: 'GT', threshold: 80, severity: 'WARNING', cooldownMinutes: 60, channels: ['in_app'] });
+      queryClient.invalidateQueries({ queryKey: ['monitoring-rules'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteRuleMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/monitoring/rules/${id}`),
+    onSuccess: () => {
+      toast.success(t('monitoring.ruleDeleted', { defaultValue: 'Alert rule deleted' }));
+      queryClient.invalidateQueries({ queryKey: ['monitoring-rules'] });
+    },
+    onError: (err) => toast.error(err.message),
   });
 
   const { data: sslData, isLoading: sslLoading } = useQuery({
@@ -426,9 +458,84 @@ export default function Monitoring() {
 
       {/* Alert Rules */}
       <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
-        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
+        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
           <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.alertRules')}</span>
+          <button
+            onClick={() => setShowRuleForm(true)}
+            className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+          >
+            <Plus className="w-3 h-3" />
+            {t('monitoring.newRule', { defaultValue: 'New rule' })}
+          </button>
         </div>
+        {showRuleForm && (
+          <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={newRule.name}
+                onChange={(e) => setNewRule((r) => ({ ...r, name: e.target.value }))}
+                placeholder={t('monitoring.ruleName', { defaultValue: 'Rule name' })}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <select
+                value={newRule.targetType}
+                onChange={(e) => setNewRule((r) => ({ ...r, targetType: e.target.value }))}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
+                <option value="SERVER">SERVER</option>
+                <option value="SERVICE">SERVICE</option>
+                <option value="QUEUE">QUEUE</option>
+                <option value="BACKUP">BACKUP</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              <input
+                type="text"
+                value={newRule.metric}
+                onChange={(e) => setNewRule((r) => ({ ...r, metric: e.target.value }))}
+                placeholder={t('monitoring.metric', { defaultValue: 'metric' })}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <select
+                value={newRule.operator}
+                onChange={(e) => setNewRule((r) => ({ ...r, operator: e.target.value }))}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
+                <option value="GT">&gt;</option>
+                <option value="LT">&lt;</option>
+                <option value="EQ">=</option>
+                <option value="NEQ">!=</option>
+              </select>
+              <input
+                type="number"
+                value={newRule.threshold}
+                onChange={(e) => setNewRule((r) => ({ ...r, threshold: Number(e.target.value) }))}
+                placeholder={t('monitoring.threshold', { defaultValue: 'threshold' })}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <select
+                value={newRule.severity}
+                onChange={(e) => setNewRule((r) => ({ ...r, severity: e.target.value }))}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="WARNING">WARNING</option>
+                <option value="INFO">INFO</option>
+              </select>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setShowRuleForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+              <button
+                onClick={() => createRuleMutation.mutate(newRule)}
+                disabled={!newRule.name || createRuleMutation.isPending}
+                className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                {createRuleMutation.isPending ? t('common.loading') : t('common.create')}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="divide-y divide-gray-100 dark:divide-gray-800">
           {rules.map((r: any) => (
             <div key={r.id} className="px-4 py-3 flex items-center justify-between">
@@ -465,6 +572,14 @@ export default function Monitoring() {
                   'inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform',
                   r.enabled ? 'translate-x-4.5' : 'translate-x-0.5',
                 )} />
+              </button>
+              <button
+                onClick={() => deleteRuleMutation.mutate(r.id)}
+                disabled={deleteRuleMutation.isPending}
+                className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                title={t('common.delete')}
+              >
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
           ))}

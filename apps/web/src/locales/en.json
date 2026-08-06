@@ -796,7 +796,13 @@
     "lastCheck": "Last Check",
     "noHealthData": "No health data yet — checks run every 60 seconds",
     "alertRules": "Alert Rules",
+    "newRule": "New rule",
+    "ruleName": "Rule name",
+    "metric": "Metric",
+    "threshold": "Threshold",
     "cooldown": "cooldown",
+    "ruleCreated": "Alert rule created",
+    "ruleDeleted": "Alert rule deleted",
     "activeAlertsCount": "{{count}} active alert(s)",
     "noAlerts": "No alerts",
     "notifications": {

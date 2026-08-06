@@ -789,7 +789,13 @@
     "lastCheck": "Utolsó ellenőrzés",
     "noHealthData": "Még nincsenek állapotadatok — az ellenőrzések 60 másodpercenként futnak",
     "alertRules": "Riasztási szabályok",
+    "newRule": "Új szabály",
+    "ruleName": "Szabály neve",
+    "metric": "Metrika",
+    "threshold": "Küszöb",
     "cooldown": "lehűlés",
+    "ruleCreated": "Riasztási szabály létrehozva",
+    "ruleDeleted": "Riasztási szabály törölve",
     "activeAlertsCount": "{{count}} aktív riasztás",
     "noAlerts": "Nincs riasztás",
     "notifications": {
