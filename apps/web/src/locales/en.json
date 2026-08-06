@@ -638,7 +638,12 @@
     "noTargets": "No services available",
     "jobLog": "Job log",
     "restoreStarted": "Restore started",
-    "drillStarted": "Restore drill started"
+    "drillStarted": "Restore drill started",
+    "runbookExecutions": "Runbook Executions",
+    "runbookName": "Runbook name",
+    "startExecution": "Start",
+    "executionStarted": "Runbook execution started",
+    "noExecutions": "No runbook executions yet"
   },
   "setup": {
     "steps": {

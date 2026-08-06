@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { JobLogs } from '../components/JobLogs';
 import { Archive, Server, Boxes, Play, RotateCcw, CheckCircle } from 'lucide-react';
+import clsx from 'clsx';
 
 const TYPE_ICONS: Record<string, typeof Archive> = {
   POSTGRES_DUMP: Archive,
@@ -28,6 +29,23 @@ export default function DisasterRecovery() {
   const [selectedBackupId, setSelectedBackupId] = useState<string | null>(null);
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [newRunbookName, setNewRunbookName] = useState('');
+
+  const { data: executionsData } = useQuery({
+    queryKey: ['dr-executions', orgId],
+    queryFn: () => api.get<{ executions: any[] }>(`/dr/executions/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const createExecutionMutation = useMutation({
+    mutationFn: (name: string) => api.post(`/dr/executions/${orgId}`, { name, steps: [] }),
+    onSuccess: () => {
+      toast.success(t('dr.executionStarted'));
+      setNewRunbookName('');
+      queryClient.invalidateQueries({ queryKey: ['dr-executions', orgId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
 
   const { data: backupsData, isLoading: backupsLoading } = useQuery({
     queryKey: ['backups'],
@@ -184,6 +202,46 @@ export default function DisasterRecovery() {
           )}
         </div>
       </div>
+
+      {/* Runbook execution history */}
+      {orgId && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="font-semibold text-gray-900 dark:text-white mb-4">{t('dr.runbookExecutions', { defaultValue: 'Runbook Executions' })}</h2>
+          <div className="flex gap-2 mb-4">
+            <input
+              type="text"
+              value={newRunbookName}
+              onChange={(e) => setNewRunbookName(e.target.value)}
+              placeholder={t('dr.runbookName', { defaultValue: 'Runbook name' })}
+              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            />
+            <button
+              onClick={() => createExecutionMutation.mutate(newRunbookName)}
+              disabled={!newRunbookName.trim() || createExecutionMutation.isPending}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('dr.startExecution', { defaultValue: 'Start' })}
+            </button>
+          </div>
+          <div className="space-y-2">
+            {executionsData?.executions && executionsData.executions.length > 0 ? (
+              executionsData.executions.map((e: any) => (
+                <div key={e.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{e.name}</span>
+                    <span className="ml-2 text-xs text-gray-500">{new Date(e.startedAt).toLocaleString()}</span>
+                  </div>
+                  <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', e.status === 'COMPLETED' ? 'bg-green-50 text-green-700' : e.status === 'FAILED' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700')}>
+                    {e.status}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('dr.noExecutions', { defaultValue: 'No runbook executions yet' })}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {activeJobId && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">

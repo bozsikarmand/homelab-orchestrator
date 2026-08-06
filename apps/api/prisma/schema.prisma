@@ -55,6 +55,7 @@ model Organization {
   maintenanceWindows MaintenanceWindow[]
   backupTargets BackupTarget[]
   firewallRules FirewallRule[]
+  drRunbookExecutions DrRunbookExecution[]
 
   @@index([slug])
   @@map("organizations")
@@ -1168,4 +1169,23 @@ model FirewallRule {
 
   @@index([orgId])
   @@map("firewall_rules")
+}
+
+model DrRunbookExecution {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  name        String
+  status      String   // PENDING | RUNNING | COMPLETED | FAILED
+  steps       Json     // [{ name, status, startedAt, completedAt }]
+  summary     String?
+  error       String?
+
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  triggeredById String?
+
+  @@index([orgId, startedAt])
+  @@map("dr_runbook_executions")
 }
