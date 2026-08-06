@@ -115,7 +115,9 @@
     "widgets": "Widget-ek",
     "visibleWidgets": "Látható widget-ek",
     "resources": "Erőforrások",
-    "jobs": "Feladatok"
+    "jobs": "Feladatok",
+    "costAnomaly": "Költség anomália észlelve",
+    "costAnomalyDesc": "A kiadások {{pct}}%-kal nőttek az előző időszakhoz képest"
   },
   "servers": {
     "title": "Szerverek",
