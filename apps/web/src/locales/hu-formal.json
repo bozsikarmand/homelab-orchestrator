@@ -893,7 +893,11 @@
     "webhookCopied": "Webhook URL másolva",
     "webhookRegenerate": "Újragenerálás",
     "webhookRegenerated": "Webhook URL újragenerálva — frissítse a git-szolgáltatónál",
-    "previews": "PR előnézetek"
+    "previews": "PR előnézetek",
+    "previewLogs": "Előnézet telepítési napló",
+    "previewLogsFor": "Előnézet telepítési naplója a következő PR-hez",
+    "closeLogs": "Bezárás",
+    "noLogs": "Nincsenek naplóbejegyzések."
   },
   "serviceLogs": {
     "title": "Naplók",

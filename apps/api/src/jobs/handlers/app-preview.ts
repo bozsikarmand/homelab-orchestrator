@@ -2,7 +2,7 @@ import { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { getConfigService } from '../../services/config.js';
-import { deployApp, destroyPreview } from '../../services/apps/deploy.js';
+import { deployApp, destroyPreview, postPreviewStatus } from '../../services/apps/deploy.js';
 
 /**
  * Deploy or clean up a PR preview environment for an "app" service.
@@ -10,7 +10,7 @@ import { deployApp, destroyPreview } from '../../services/apps/deploy.js';
  * Payload: { serviceId, pr, refspec, sha, action: 'deploy' | 'cleanup', provider: 'github' | 'gitlab' }
  */
 export async function handleAppPreview(job: Job): Promise<void> {
-  const { jobId, serviceId, pr, refspec, action } = job.data;
+  const { jobId, serviceId, pr, refspec, action, provider, sha } = job.data;
   const logger = new JobLogger(jobId);
 
   if (action === 'cleanup') {
@@ -24,13 +24,25 @@ export async function handleAppPreview(job: Job): Promise<void> {
   const orgDomain = await configService.getOrgDomain(service.orgId);
 
   const id8 = serviceId.slice(-8);
+  const hostname = `pr-${pr}-app-${id8}.${orgDomain}`;
   await logger.info(`Deploying preview for PR #${pr}...`);
 
-  await deployApp(serviceId, logger, {
-    refspec,
-    refBranch: `pr-${pr}`,
-    suffix: `-pr${pr}`,
-    hostname: `pr-${pr}-app-${id8}.${orgDomain}`,
-    freshPort: true,
-  });
+  // Report pending status to GitHub/GitLab if configured.
+  await postPreviewStatus(service, provider, sha, 'pending', hostname, logger);
+
+  try {
+    await deployApp(serviceId, logger, {
+      refspec,
+      refBranch: `pr-${pr}`,
+      suffix: `-pr${pr}`,
+      hostname,
+      freshPort: true,
+      jobId,
+    });
+
+    await postPreviewStatus(service, provider, sha, 'success', hostname, logger);
+  } catch (err: any) {
+    await postPreviewStatus(service, provider, sha, 'failure', hostname, logger, err.message);
+    throw err;
+  }
 }
