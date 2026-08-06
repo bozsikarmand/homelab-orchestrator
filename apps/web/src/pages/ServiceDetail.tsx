@@ -1252,6 +1252,7 @@ export default function ServiceDetail() {
     autoScaleMemoryThreshold: 80,
   });
   const [healthCheckForm, setHealthCheckForm] = useState({ healthCheckPath: '', healthCheckPort: '' });
+  const [portForward, setPortForward] = useState<{ localPort: string; remotePort: string }>({ localPort: '', remotePort: '' });
   const costMutation = useMutation({
     mutationFn: () => api.patch(`/services/${id}/cost`, {
       monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
@@ -1804,6 +1805,34 @@ export default function ServiceDetail() {
               {t('common.save')}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Port forward helper */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.portForward', { defaultValue: 'Port forward' })}</h2>
+          <div className="flex gap-2 mb-3">
+            <input
+              type="number"
+              value={portForward?.localPort || ''}
+              onChange={(e) => setPortForward((p) => ({ ...p, localPort: e.target.value }))}
+              placeholder={t('services.localPort', { defaultValue: 'Local port' })}
+              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            />
+            <input
+              type="number"
+              value={portForward?.remotePort || ''}
+              onChange={(e) => setPortForward((p) => ({ ...p, remotePort: e.target.value }))}
+              placeholder={t('services.remotePort', { defaultValue: 'Remote port' })}
+              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            />
+          </div>
+          {portForward.localPort && portForward.remotePort && (
+            <code className="block rounded bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white">
+              ssh -L {portForward.localPort}:localhost:{portForward.remotePort} {service.server?.sshUser || 'root'}@{service.ipAddress}
+            </code>
+          )}
         </div>
       )}
 
