@@ -287,6 +287,9 @@
   },
   "audit": {
     "title": "Audit Log",
+    "filterAction": "Action",
+    "filterUser": "User ID",
+    "filterResource": "Resource",
     "action": "Action",
     "user": "User",
     "resource": "Resource",

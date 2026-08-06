@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { TableSkeleton } from '../components/Skeleton';
@@ -10,9 +11,24 @@ export default function Audit() {
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
 
+  const [filters, setFilters] = useState({
+    action: '',
+    userId: '',
+    resource: '',
+    startDate: '',
+    endDate: '',
+  });
+
+  const queryParams = new URLSearchParams();
+  if (filters.action) queryParams.set('action', filters.action);
+  if (filters.userId) queryParams.set('userId', filters.userId);
+  if (filters.resource) queryParams.set('resource', filters.resource);
+  if (filters.startDate) queryParams.set('startDate', filters.startDate);
+  if (filters.endDate) queryParams.set('endDate', filters.endDate);
+
   const { data, isLoading } = useQuery({
-    queryKey: ['audit', orgId],
-    queryFn: () => api.get<{ logs: any[]; total: number }>(`/audit/${orgId}`),
+    queryKey: ['audit', orgId, filters],
+    queryFn: () => api.get<{ logs: any[]; total: number }>(`/audit/${orgId}?${queryParams.toString()}`),
     enabled: !!orgId,
   });
 
@@ -21,6 +37,42 @@ export default function Audit() {
   return (
     <div>
       <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('audit.title')}</h1>
+
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <input
+          type="text"
+          value={filters.action}
+          onChange={(e) => setFilters((f) => ({ ...f, action: e.target.value }))}
+          placeholder={t('audit.filterAction', { defaultValue: 'Action' })}
+          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        <input
+          type="text"
+          value={filters.userId}
+          onChange={(e) => setFilters((f) => ({ ...f, userId: e.target.value }))}
+          placeholder={t('audit.filterUser', { defaultValue: 'User ID' })}
+          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        <input
+          type="text"
+          value={filters.resource}
+          onChange={(e) => setFilters((f) => ({ ...f, resource: e.target.value }))}
+          placeholder={t('audit.filterResource', { defaultValue: 'Resource' })}
+          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        <input
+          type="date"
+          value={filters.startDate}
+          onChange={(e) => setFilters((f) => ({ ...f, startDate: e.target.value }))}
+          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        <input
+          type="date"
+          value={filters.endDate}
+          onChange={(e) => setFilters((f) => ({ ...f, endDate: e.target.value }))}
+          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+      </div>
 
       {isLoading ? (
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
