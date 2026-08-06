@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import clsx from 'clsx';
@@ -47,6 +48,44 @@ function ProgressBar({ value, max = 1, color }: { value: number; max?: number; c
   );
 }
 
+function MetricChart({
+  data,
+  metric,
+  color,
+  label,
+}: {
+  data: { time: string; cpu: number; memory: number; disk: number }[];
+  metric: 'cpu' | 'memory' | 'disk';
+  color: string;
+  label: string;
+}) {
+  if (data.length < 2) return null;
+  const width = 800;
+  const height = 80;
+  const padding = 4;
+  const values = data.map((d) => d[metric]);
+  const max = Math.max(100, ...values);
+  const min = 0;
+  const xFor = (i: number) => padding + (i / (data.length - 1)) * (width - padding * 2);
+  const yFor = (v: number) => height - padding - ((v - min) / (max - min)) * (height - padding * 2);
+  const points = data.map((d, i) => `${xFor(i)},${yFor(d[metric])}`).join(' ');
+  const last = values[values.length - 1];
+  return (
+    <div className="mb-4">
+      <div className="flex items-center justify-between text-xs mb-1">
+        <span className="text-gray-500 dark:text-gray-400">{label}</span>
+        <span className="font-medium text-gray-900 dark:text-white">{last.toFixed(1)}%</span>
+      </div>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-16 overflow-visible">
+        <polyline fill="none" stroke={color} strokeWidth="2" points={points} />
+        {data.map((d, i) => (
+          <circle key={i} cx={xFor(i)} cy={yFor(d[metric])} r="2" fill={color} />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 export default function Monitoring() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -73,6 +112,13 @@ export default function Monitoring() {
   const { data: rulesData } = useQuery({
     queryKey: ['monitoring-rules'],
     queryFn: () => api.get<{ rules: any[] }>('/monitoring/rules'),
+  });
+
+  const [resourceHours, setResourceHours] = useState(24);
+  const { data: resourcesData } = useQuery({
+    queryKey: ['monitoring-resources', resourceHours],
+    queryFn: () => api.get<{ servers: Record<string, { name: string; data: { time: string; cpu: number; memory: number; disk: number }[] }> }>(`/monitoring/resources?hours=${resourceHours}`),
+    refetchInterval: 60000,
   });
 
   const ackMutation = useMutation({
@@ -171,6 +217,39 @@ export default function Monitoring() {
           <div className="text-xs text-gray-400">{t('monitoring.firing')}</div>
         </div>
       </div>
+
+      {/* Resource usage */}
+      {resourcesData && Object.keys(resourcesData.servers).length > 0 && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.resources')}</span>
+            <div className="flex items-center gap-2">
+              {[24, 48, 168, 720].map((h) => (
+                <button
+                  key={h}
+                  onClick={() => setResourceHours(h)}
+                  className={clsx(
+                    'px-2 py-1 text-xs rounded transition-colors',
+                    resourceHours === h ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700',
+                  )}
+                >
+                  {h >= 24 ? `${h / 24}d` : `${h}h`}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="p-4 space-y-6">
+            {Object.entries(resourcesData.servers).map(([id, server]) => (
+              <div key={id}>
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">{server.name}</h3>
+                <MetricChart data={server.data} metric="cpu" color="#ef4444" label={t('monitoring.cpu')} />
+                <MetricChart data={server.data} metric="memory" color="#f59e0b" label={t('monitoring.memory')} />
+                <MetricChart data={server.data} metric="disk" color="#3b82f6" label={t('monitoring.disk')} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Active alerts */}
       {alerts.length > 0 && (

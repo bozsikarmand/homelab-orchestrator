@@ -49,6 +49,40 @@ monitoringRouter.get('/health/:targetType/:targetId', async (req, res, next) => 
   }
 });
 
+// Server resource usage history (CPU / memory / disk)
+monitoringRouter.get('/resources', async (req, res, next) => {
+  try {
+    const hours = Math.min(Number(req.query.hours) || 24, 720);
+    const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+
+    const results = await prisma.healthCheckResult.findMany({
+      where: {
+        targetType: 'SERVER',
+        checkedAt: { gte: since },
+      },
+      orderBy: { checkedAt: 'asc' },
+      select: { targetId: true, targetName: true, metadata: true, checkedAt: true },
+    });
+
+    const series: Record<string, { name: string; data: { time: string; cpu: number; memory: number; disk: number }[] }> = {};
+    for (const r of results) {
+      const meta = r.metadata as Record<string, number> | null;
+      if (!meta || !r.targetId) continue;
+      if (!series[r.targetId]) series[r.targetId] = { name: r.targetName, data: [] };
+      series[r.targetId].data.push({
+        time: r.checkedAt.toISOString(),
+        cpu: Math.round((meta.cpuUsage ?? 0) * 1000) / 10,
+        memory: Math.round((meta.memoryUsage ?? 0) * 1000) / 10,
+        disk: Math.round((meta.diskUsage ?? 0) * 1000) / 10,
+      });
+    }
+
+    res.json({ hours, servers: series });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Summary for dashboard widget
 monitoringRouter.get('/summary', async (_req, res, next) => {
   try {

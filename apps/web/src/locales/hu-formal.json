@@ -667,6 +667,7 @@
   "monitoring": {
     "title": "Monitorozás",
     "staleWarning": "Az állapotjelentések elavultak — a monitorozó rendszer nem működhet",
+    "resources": "Erőforrás-felhasználás",
     "services": "Szolgáltatások",
     "cpu": "CPU",
     "memory": "Memória",

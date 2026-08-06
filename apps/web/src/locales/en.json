@@ -674,6 +674,7 @@
   "monitoring": {
     "title": "Monitoring",
     "staleWarning": "Health checks are stale — the monitoring system may be down",
+    "resources": "Resource usage",
     "services": "Services",
     "cpu": "CPU",
     "memory": "Memory",
