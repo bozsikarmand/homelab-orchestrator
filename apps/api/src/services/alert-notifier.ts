@@ -1,6 +1,7 @@
 import type { Alert, AlertRule } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
+import { dispatchWebhook } from './webhook-dispatcher.js';
 
 export async function isInMaintenanceWindow(orgId: string): Promise<boolean> {
   const now = new Date();

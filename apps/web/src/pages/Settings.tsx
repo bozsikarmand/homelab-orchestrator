@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
 import { LANGUAGES } from '../lib/i18n';
-import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock, Wallet, Moon as MoonIcon } from 'lucide-react';
+import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock, Wallet, Moon as MoonIcon, Webhook, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
 import { PasswordSection } from '../components/settings/PasswordSection';
@@ -34,6 +34,130 @@ export default function Settings() {
     { value: 'system' as const, icon: Monitor, label: t('settings.themeSystem') },
   ];
 
+
+const WEBHOOK_EVENTS = [
+  'service.deployed',
+  'service.destroyed',
+  'backup.completed',
+  'backup.failed',
+  'alert.created',
+  'alert.acknowledged',
+  'server.connected',
+  'server.disconnected',
+  'job.completed',
+  'job.failed',
+];
+
+function WebhookSubscriptionsSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ url: '', label: '', events: [] as string[] });
+
+  const { data } = useQuery({
+    queryKey: ['webhook-subscriptions', orgId],
+    queryFn: () => api.get<{ subscriptions: any[] }>(`/webhook-subscriptions/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: () => api.post(`/webhook-subscriptions/${orgId}`, form),
+    onSuccess: () => {
+      toast.success(t('settings.webhookSubscriptionSaved'));
+      setShowForm(false);
+      setForm({ url: '', label: '', events: [] });
+      queryClient.invalidateQueries({ queryKey: ['webhook-subscriptions', orgId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/webhook-subscriptions/${orgId}/${id}`),
+    onSuccess: () => {
+      toast.success(t('settings.webhookSubscriptionDeleted'));
+      queryClient.invalidateQueries({ queryKey: ['webhook-subscriptions', orgId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const toggleEvent = (event: string) => {
+    setForm((f) => ({ ...f, events: f.events.includes(event) ? f.events.filter((e) => e !== event) : [...f.events, event] }));
+  };
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <Webhook className="w-4 h-4" />
+        {t('settings.webhookSubscriptions', { defaultValue: 'Event webhooks' })}
+      </h2>
+      <button
+        onClick={() => setShowForm(true)}
+        className="mb-4 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+      >
+        {t('settings.newWebhookSubscription', { defaultValue: 'New subscription' })}
+      </button>
+      {showForm && (
+        <div className="mb-4 space-y-3">
+          <input
+            type="url"
+            value={form.url}
+            onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
+            placeholder="https://example.com/webhook"
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          />
+          <input
+            type="text"
+            value={form.label}
+            onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
+            placeholder={t('settings.webhookLabel', { defaultValue: 'Label' })}
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            {WEBHOOK_EVENTS.map((event) => (
+              <label key={event} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={form.events.includes(event)}
+                  onChange={() => toggleEvent(event)}
+                  className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                />
+                {event}
+              </label>
+            ))}
+          </div>
+          <div className="flex gap-2 justify-end">
+            <button onClick={() => setShowForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+            <button
+              onClick={() => createMutation.mutate()}
+              disabled={!form.url || form.events.length === 0 || createMutation.isPending}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('common.create')}
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="space-y-2">
+        {data?.subscriptions && data.subscriptions.length > 0 ? (
+          data.subscriptions.map((sub: any) => (
+            <div key={sub.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+              <div>
+                <span className="text-sm font-medium text-gray-900 dark:text-white">{sub.label || sub.url}</span>
+                <span className="ml-2 text-xs text-gray-500">{sub.events.join(', ')}</span>
+              </div>
+              <button onClick={() => deleteMutation.mutate(sub.id)} disabled={deleteMutation.isPending} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title={t('common.delete')}>
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t('settings.noWebhookSubscriptions', { defaultValue: 'No webhook subscriptions' })}</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function SamlSection({ orgId }: { orgId: string }) {
   const { t } = useTranslation();
@@ -342,6 +466,9 @@ function AcmeSection({ orgId }: { orgId: string }) {
 
         {/* Network */}
         {currentOrg && <NetworkSection orgId={currentOrg.id} />}
+
+        {/* Event webhooks */}
+        {currentOrg && <WebhookSubscriptionsSection orgId={currentOrg.id} />}
 
         {/* SAML / SSO */}
         {currentOrg && <SamlSection orgId={currentOrg.id} />}

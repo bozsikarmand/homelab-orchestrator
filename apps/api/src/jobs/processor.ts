@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { emitJobStatus } from '../routes/events.js';
 import { sendJobStatusEmail, initializeEmail } from '../services/email.js';
 import { audit } from '../services/audit.js';
+import { dispatchWebhook } from '../services/webhook-dispatcher.js';
 
 // Import job handlers
 import { handleAdoptServer } from './handlers/adopt-server.js';
@@ -25,6 +26,7 @@ import { handleBackupVerify } from './handlers/backup-verify.js';
 import { handleBackupKeyRotation } from './handlers/backup-key-rotation.js';
 import { handleBackupReplication } from './handlers/backup-replication.js';
 import { handleBackupIntegrityReport } from './handlers/backup-integrity-report.js';
+import { handleWebhookDispatch } from './handlers/webhook-dispatch.js';
 import { handleHealthCheck } from './handlers/health-check.js';
 import { handleAcmeRenewal } from './handlers/acme-renewal.js';
 import { handleDbMigration } from './handlers/db-migration.js';
@@ -61,6 +63,7 @@ const handlers: Record<string, JobHandler> = {
   'backup-key-rotation': handleBackupKeyRotation,
   'backup-replication': handleBackupReplication,
   'backup-integrity-report': handleBackupIntegrityReport,
+  'webhook-dispatch': handleWebhookDispatch,
   'health-check': handleHealthCheck,
   'refresh-geoip': handleRefreshGeoIP,
   'apex-git-sync': handleApexGitSync,
@@ -194,6 +197,21 @@ export function setupJobProcessor(): Worker {
         });
 
         await sendJobStatusEmail(jobId, 'COMPLETED');
+
+        // Dispatch event-driven webhooks
+        if (orgId) {
+          const eventPayload: Record<string, unknown> = { jobId, type: job.name, serviceId: job.data.serviceId, serverId: job.data.serverId };
+          await dispatchWebhook('job.completed', orgId, eventPayload);
+          if (job.name === 'deploy-service' && job.data.serviceId) {
+            await dispatchWebhook('service.deployed', orgId, { serviceId: job.data.serviceId });
+          }
+          if (job.name === 'destroy-service' && job.data.serviceId) {
+            await dispatchWebhook('service.destroyed', orgId, { serviceId: job.data.serviceId });
+          }
+          if (job.name === 'backup-create' && job.data.backupId) {
+            await dispatchWebhook('backup.completed', orgId, { backupId: job.data.backupId });
+          }
+        }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
 
@@ -228,6 +246,16 @@ export function setupJobProcessor(): Worker {
         });
 
         await sendJobStatusEmail(jobId, 'FAILED', errorMessage);
+
+        // Dispatch event-driven webhooks
+        if (orgId) {
+          const eventPayload: Record<string, unknown> = { jobId, type: job.name, serviceId: job.data.serviceId, serverId: job.data.serverId, error: errorMessage };
+          await dispatchWebhook('job.failed', orgId, eventPayload);
+          if (job.name === 'backup-create' && job.data.backupId) {
+            await dispatchWebhook('backup.failed', orgId, { backupId: job.data.backupId, error: errorMessage });
+          }
+        }
+
         throw err;
       } finally {
         runningJobs.delete(jobId);
