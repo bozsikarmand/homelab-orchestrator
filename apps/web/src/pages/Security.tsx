@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
-import { ShieldCheck, Key, Trash2, Plus, Copy, Eye, EyeOff, Bell } from 'lucide-react';
+import { ShieldCheck, Key, Trash2, Plus, Copy, Eye, EyeOff, Bell, Monitor } from 'lucide-react';
 import clsx from 'clsx';
 
 export default function Security() {
@@ -18,11 +18,74 @@ export default function Security() {
       <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('security.title')}</h1>
 
       <div className="space-y-8">
+        <SessionsSection />
         <NotificationSection />
         <MfaSection userId={user?.id} />
         {isAdmin && orgId && <ApiKeysSection orgId={orgId} />}
         {isAdmin && orgId && <SsoSection orgId={orgId} />}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sessions Section
+// ---------------------------------------------------------------------------
+
+function SessionsSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['sessions'],
+    queryFn: () => api.get<{ sessions: any[] }>('/auth/sessions'),
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/auth/sessions/${id}`),
+    onSuccess: () => {
+      toast.success(t('security.sessionRevoked'));
+      queryClient.invalidateQueries({ queryKey: ['sessions'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const sessions = data?.sessions || [];
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <div className="flex items-center gap-2 mb-4">
+        <Monitor className="w-5 h-5 text-brand-600" />
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.sessions')}</h2>
+      </div>
+
+      {isLoading ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p>
+      ) : sessions.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t('security.noSessions')}</p>
+      ) : (
+        <div className="space-y-3">
+          {sessions.map((session: any) => (
+            <div key={session.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{session.userAgent || t('security.unknownDevice')}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {session.ipAddress || '-'} · {new Date(session.createdAt).toLocaleString()}
+                </p>
+              </div>
+              <button
+                onClick={() => revokeMutation.mutate(session.id)}
+                disabled={revokeMutation.isPending}
+                className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                title={t('security.revokeSession')}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

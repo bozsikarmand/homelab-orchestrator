@@ -978,7 +978,12 @@
       "wafEnabled": "Engedélyezve",
       "average": "Átl. kérés/s",
       "burst": "Burst",
-      "wafSaved": "WAF beállítások mentve (a következő Traefik config-lekérésnél érvényesül)"
+      "wafSaved": "WAF beállítások mentve (a következő Traefik config-lekérésnél érvényesül)",
+      "sessions": "Aktív munkamenetek",
+      "sessionRevoked": "Munkamenet visszavonva",
+      "noSessions": "Nincsenek aktív munkamenetek",
+      "unknownDevice": "Ismeretlen eszköz",
+      "revokeSession": "Munkamenet visszavonása"
     }
   },
   "app": {

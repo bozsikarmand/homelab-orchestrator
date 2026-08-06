@@ -985,7 +985,12 @@
       "wafEnabled": "Enabled",
       "average": "Avg req/s",
       "burst": "Burst",
-      "wafSaved": "WAF settings saved (applied on next Traefik config poll)"
+      "wafSaved": "WAF settings saved (applied on next Traefik config poll)",
+      "sessions": "Active Sessions",
+      "sessionRevoked": "Session revoked",
+      "noSessions": "No active sessions",
+      "unknownDevice": "Unknown device",
+      "revokeSession": "Revoke session"
     }
   },
   "app": {
