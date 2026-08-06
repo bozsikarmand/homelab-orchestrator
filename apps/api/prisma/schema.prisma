@@ -32,6 +32,7 @@ model Organization {
   providers Provider[]
   servers   Server[]
   services  Service[]
+  templates ServiceTemplate[]
   invites   Invite[]
   jobs      Job[]
   apiKeys   ApiKey[]
@@ -388,6 +389,28 @@ model Service {
   @@index([status])
   @@index([catalogSlug])
   @@map("services")
+}
+
+model ServiceTemplate {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  slug        String
+  name        String
+  description String?
+  category    String   @default("custom")
+  icon        String?
+  definition  Json     // Service catalog YAML definition
+  version     String   @default("1.0.0")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([orgId, slug])
+  @@index([orgId])
+  @@index([category])
+  @@map("service_templates")
 }
 
 enum ServiceStatus {
