@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
+import { useAuth } from '../lib/auth';
 import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 import {
@@ -96,6 +97,8 @@ function ScheduleEditor({ cron, onChange }: { cron: string; onChange: (next: str
 
 export default function Backups() {
   const { t } = useTranslation();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
   const toast = useToast();
   const queryClient = useQueryClient();
   const [showSchedules, setShowSchedules] = useState(false);
@@ -120,25 +123,27 @@ export default function Backups() {
   const [showTargets, setShowTargets] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['backups'],
-    queryFn: () => api.get<{ backups: any[]; total: number }>('/backups?limit=50'),
+    queryKey: ['backups', orgId],
+    queryFn: () => api.get<{ backups: any[]; total: number }>(`/backups?limit=50&orgId=${orgId}`),
     refetchInterval: 10000,
+    enabled: !!orgId,
   });
 
   const { data: schedulesData } = useQuery({
-    queryKey: ['backup-schedules'],
-    queryFn: () => api.get<{ schedules: any[] }>('/backups/schedules/list'),
+    queryKey: ['backup-schedules', orgId],
+    queryFn: () => api.get<{ schedules: any[] }>(`/backups/schedules/list?orgId=${orgId}`),
+    enabled: !!orgId,
   });
 
   const { data: targetsData } = useQuery({
-    queryKey: ['backup-targets'],
-    queryFn: () => api.get<{ targets: any[] }>('/backups/targets'),
-    enabled: creatingSchedule,
+    queryKey: ['backup-targets', orgId],
+    queryFn: () => api.get<{ targets: any[] }>(`/backups/targets?orgId=${orgId}`),
+    enabled: creatingSchedule && !!orgId,
   });
 
   const triggerMutation = useMutation({
     mutationFn: (type: string) => api.post('/backups', { type }),
-    onSuccess: () => { toast.success(t('backups.started')); queryClient.invalidateQueries({ queryKey: ['backups'] }); },
+    onSuccess: () => { toast.success(t('backups.started')); queryClient.invalidateQueries({ queryKey: ['backups', orgId] }); },
     onError: (err) => toast.error(err.message),
   });
 
@@ -151,7 +156,7 @@ export default function Backups() {
       if (vars.action === 'drill') toast.success(t('backups.drillCount', { defaultValue: '{{count}} drills started', count: res.jobs?.length }));
       setSelectedIds(new Set());
       setDeleteModal(null);
-      queryClient.invalidateQueries({ queryKey: ['backups'] });
+      queryClient.invalidateQueries({ queryKey: ['backups', orgId] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -161,7 +166,7 @@ export default function Backups() {
     onSuccess: (res) => {
       if (res.valid) toast.success(t('backups.checksumVerified'));
       else toast.error(t('backups.checksumMismatch'));
-      queryClient.invalidateQueries({ queryKey: ['backups'] });
+      queryClient.invalidateQueries({ queryKey: ['backups', orgId] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -170,7 +175,7 @@ export default function Backups() {
     mutationFn: (id: string) => api.post<{ jobId: string }>(`/backups/${id}/drill`),
     onSuccess: (res) => {
       toast.success(t('backups.drillStarted', { defaultValue: 'Restore drill started' }));
-      queryClient.invalidateQueries({ queryKey: ['backups'] });
+      queryClient.invalidateQueries({ queryKey: ['backups', orgId] });
       if (res.jobId) window.open(`/jobs?highlight=${res.jobId}`, '_blank');
     },
     onError: (err) => toast.error(err.message),
@@ -242,7 +247,7 @@ export default function Backups() {
     },
     onSuccess: () => {
       toast.success(t('backups.locked', { defaultValue: 'Backup locked' }));
-      queryClient.invalidateQueries({ queryKey: ['backups'] });
+      queryClient.invalidateQueries({ queryKey: ['backups', orgId] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -251,7 +256,7 @@ export default function Backups() {
     mutationFn: (id: string) => api.patch(`/backups/${id}/unlock`, {}),
     onSuccess: () => {
       toast.success(t('backups.unlocked', { defaultValue: 'Backup unlocked' }));
-      queryClient.invalidateQueries({ queryKey: ['backups'] });
+      queryClient.invalidateQueries({ queryKey: ['backups', orgId] });
     },
     onError: (err) => toast.error(err.message),
   });

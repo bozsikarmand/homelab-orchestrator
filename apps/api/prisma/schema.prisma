@@ -45,6 +45,7 @@ model Organization {
   auditLogs AuditLog[]
   securityScans SecurityScan[]
   maintenanceWindows MaintenanceWindow[]
+  backupTargets BackupTarget[]
 
   @@index([slug])
   @@map("organizations")
@@ -879,6 +880,8 @@ model BackupSchedule {
 
 model BackupTarget {
   id        String           @id @default(cuid())
+  orgId     String?
+  org       Organization?    @relation(fields: [orgId], references: [id], onDelete: SetNull)
   name      String           @unique
   type      BackupTargetType @default(LOCAL)
 
@@ -898,6 +901,7 @@ model BackupTarget {
   backups   Backup[]
   schedules BackupSchedule[]
 
+  @@index([orgId])
   @@map("backup_targets")
 }
 
