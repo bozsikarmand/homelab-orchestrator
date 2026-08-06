@@ -805,7 +805,11 @@
     "noReplication": "No replication",
     "replicateNow": "Replicate now",
     "replicationUpdated": "Replication target updated",
-    "replicationStarted": "Replication started"
+    "replicationStarted": "Replication started",
+    "lock30": "Lock for 30 days",
+    "locked": "Backup locked",
+    "unlocked": "Backup unlocked",
+    "lockedUntil": "Locked until {{date}}"
   },
   "monitoring": {
     "title": "Monitoring",

@@ -8,6 +8,7 @@ import clsx from 'clsx';
 import {
   Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
   Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive, FlaskConical, Plus, Key,
+  Lock, Unlock,
 } from 'lucide-react';
 
 const TYPE_ICONS: Record<string, typeof Database> = {
@@ -231,6 +232,27 @@ export default function Backups() {
   const replicateMutation = useMutation({
     mutationFn: (targetId: string) => api.post(`/backups/targets/${targetId}/replicate`),
     onSuccess: () => toast.success(t('backups.replicationStarted', { defaultValue: 'Replication started' })),
+    onError: (err) => toast.error(err.message),
+  });
+
+  const lockMutation = useMutation({
+    mutationFn: ({ id, days }: { id: string; days: number }) => {
+      const lockedUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+      return api.patch(`/backups/${id}/lock`, { lockedUntil });
+    },
+    onSuccess: () => {
+      toast.success(t('backups.locked', { defaultValue: 'Backup locked' }));
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const unlockMutation = useMutation({
+    mutationFn: (id: string) => api.patch(`/backups/${id}/unlock`, {}),
+    onSuccess: () => {
+      toast.success(t('backups.unlocked', { defaultValue: 'Backup unlocked' }));
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
+    },
     onError: (err) => toast.error(err.message),
   });
 
@@ -530,6 +552,14 @@ export default function Backups() {
                           <FlaskConical className="w-4 h-4" />
                         </button>
                       )}
+                      <button
+                        onClick={() => b.lockedUntil ? unlockMutation.mutate(b.id) : lockMutation.mutate({ id: b.id, days: 30 })}
+                        disabled={lockMutation.isPending || unlockMutation.isPending}
+                        className="p-1 text-gray-400 hover:text-amber-600 disabled:opacity-50"
+                        title={b.lockedUntil ? t('backups.lockedUntil', { defaultValue: 'Locked until {{date}}', date: new Date(b.lockedUntil).toLocaleDateString() }) : t('backups.lock30', { defaultValue: 'Lock for 30 days' })}
+                      >
+                        {b.lockedUntil ? <Lock className="w-4 h-4 text-amber-500" /> : <Unlock className="w-4 h-4" />}
+                      </button>
                       <button onClick={() => setDeleteModal({ ids: [b.id] })}
                         className="p-1 text-gray-400 hover:text-red-600" title={t('common.delete')}>
                         <Trash2 className="w-4 h-4" />

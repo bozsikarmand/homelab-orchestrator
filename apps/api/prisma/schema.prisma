@@ -839,6 +839,7 @@ model Backup {
   completedAt   DateTime?
   expiresAt     DateTime?
   verifiedAt    DateTime?
+  lockedUntil   DateTime?    // Immutability lock — cannot be deleted/pruned until this date
   createdAt     DateTime     @default(now())
 
   verificationStatus String?  // e.g. OK, FAILED

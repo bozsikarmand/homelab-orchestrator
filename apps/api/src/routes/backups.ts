@@ -136,8 +136,11 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
     if (backups.length === 0) return res.status(404).json({ error: 'No matching backups' });
 
     if (body.action === 'delete') {
-      await prisma.backup.deleteMany({ where: { id: { in: backups.map((b) => b.id) } } });
-      for (const backup of backups) {
+      const deletable = backups.filter((b) => !b.lockedUntil || b.lockedUntil <= new Date());
+      const locked = backups.filter((b) => b.lockedUntil && b.lockedUntil > new Date());
+      if (deletable.length === 0) return res.status(423).json({ error: 'All selected backups are locked', locked: locked.map((b) => b.id) });
+      await prisma.backup.deleteMany({ where: { id: { in: deletable.map((b) => b.id) } } });
+      for (const backup of deletable) {
         await auditRequest(req, {
           action: 'BACKUP_DELETED',
           resource: 'backup',
@@ -145,7 +148,7 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
           details: { type: backup.type, bulk: true },
         });
       }
-      return res.json({ success: true, deleted: backups.length });
+      return res.json({ success: true, deleted: deletable.length, skipped: locked.map((b) => b.id) });
     }
 
     if (body.action === 'verify') {
@@ -201,6 +204,32 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
   }
 });
 
+// Lock / unlock backup (immutability)
+backupsRouter.patch('/:id/lock', async (req, res, next) => {
+  try {
+    const { lockedUntil } = z.object({ lockedUntil: z.string().datetime() }).parse(req.body);
+    const backup = await prisma.backup.update({
+      where: { id: req.params.id as string },
+      data: { lockedUntil: new Date(lockedUntil) },
+    });
+    res.json({ backup });
+  } catch (err) {
+    next(err);
+  }
+});
+
+backupsRouter.patch('/:id/unlock', async (req, res, next) => {
+  try {
+    const backup = await prisma.backup.update({
+      where: { id: req.params.id as string },
+      data: { lockedUntil: null },
+    });
+    res.json({ backup });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Delete a backup
 backupsRouter.delete('/:id', async (req, res, next) => {
   try {
@@ -209,6 +238,9 @@ backupsRouter.delete('/:id', async (req, res, next) => {
       include: { target: true },
     });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
+    if (backup.lockedUntil && backup.lockedUntil > new Date()) {
+      return res.status(423).json({ error: 'Backup is locked until ' + backup.lockedUntil.toISOString() });
+    }
 
     // Restic handles storage — backup record deletion is sufficient
     // The restic forget/prune in cleanup will handle orphaned data
