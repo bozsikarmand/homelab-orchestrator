@@ -33,6 +33,11 @@ model Organization {
   quietHoursStart   Int?
   quietHoursEnd     Int?
 
+  samlEnabled     Boolean @default(false)
+  samlEntityId    String?
+  samlMetadataUrl String?
+  enforceSso      Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

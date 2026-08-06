@@ -428,6 +428,41 @@ orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async
   }
 });
 
+// Update SAML / SSO settings
+orgsRouter.patch('/:orgId/saml', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const body = z.object({
+      samlEnabled: z.boolean().optional(),
+      samlEntityId: z.string().optional().nullable(),
+      samlMetadataUrl: z.string().url().optional().nullable(),
+      enforceSso: z.boolean().optional(),
+    }).parse(req.body);
+
+    const org = await prisma.organization.update({
+      where: { id: orgId },
+      data: {
+        samlEnabled: body.samlEnabled,
+        samlEntityId: body.samlEntityId === null ? null : body.samlEntityId,
+        samlMetadataUrl: body.samlMetadataUrl === null ? null : body.samlMetadataUrl,
+        enforceSso: body.enforceSso,
+      },
+      select: { id: true, samlEnabled: true, samlEntityId: true, samlMetadataUrl: true, enforceSso: true },
+    });
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: org.id,
+      details: { saml: body },
+    });
+
+    res.json(org);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update notification quiet hours
 orgsRouter.patch('/:orgId/quiet-hours', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {

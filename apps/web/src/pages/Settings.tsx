@@ -35,6 +35,80 @@ export default function Settings() {
   ];
 
 
+function SamlSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+  const [form, setForm] = useState({
+    samlEnabled: currentOrg?.samlEnabled ?? false,
+    samlEntityId: currentOrg?.samlEntityId || '',
+    samlMetadataUrl: currentOrg?.samlMetadataUrl || '',
+    enforceSso: currentOrg?.enforceSso ?? false,
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => api.patch(`/orgs/${orgId}/saml`, data),
+    onSuccess: () => {
+      toast.success(t('settings.samlSaved'));
+      queryClient.invalidateQueries({ queryKey: ['current-org'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('settings.saml', { defaultValue: 'SAML / SSO' })}</h2>
+      <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+        <input
+          type="checkbox"
+          checked={form.samlEnabled}
+          onChange={(e) => setForm((f) => ({ ...f, samlEnabled: e.target.checked }))}
+          className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+        />
+        {t('settings.samlEnabled', { defaultValue: 'Enable SAML' })}
+      </label>
+      <div className="space-y-3 mb-4 max-w-md">
+        <input
+          type="text"
+          value={form.samlEntityId}
+          onChange={(e) => setForm((f) => ({ ...f, samlEntityId: e.target.value }))}
+          placeholder={t('settings.samlEntityId', { defaultValue: 'Entity ID' })}
+          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        <input
+          type="url"
+          value={form.samlMetadataUrl}
+          onChange={(e) => setForm((f) => ({ ...f, samlMetadataUrl: e.target.value }))}
+          placeholder={t('settings.samlMetadataUrl', { defaultValue: 'Metadata URL' })}
+          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+      </div>
+      <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+        <input
+          type="checkbox"
+          checked={form.enforceSso}
+          onChange={(e) => setForm((f) => ({ ...f, enforceSso: e.target.checked }))}
+          className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+        />
+        {t('settings.enforceSso', { defaultValue: 'Enforce SSO (disable password login)' })}
+      </label>
+      <button
+        onClick={() => mutation.mutate({
+          samlEnabled: form.samlEnabled,
+          samlEntityId: form.samlEntityId || null,
+          samlMetadataUrl: form.samlMetadataUrl || null,
+          enforceSso: form.enforceSso,
+        })}
+        disabled={mutation.isPending}
+        className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+      >
+        {mutation.isPending ? t('common.loading') : t('common.save')}
+      </button>
+    </div>
+  );
+}
+
 function QuietHoursSection({ orgId }: { orgId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -268,6 +342,9 @@ function AcmeSection({ orgId }: { orgId: string }) {
 
         {/* Network */}
         {currentOrg && <NetworkSection orgId={currentOrg.id} />}
+
+        {/* SAML / SSO */}
+        {currentOrg && <SamlSection orgId={currentOrg.id} />}
 
         {/* Quiet hours */}
         {currentOrg && <QuietHoursSection orgId={currentOrg.id} />}
