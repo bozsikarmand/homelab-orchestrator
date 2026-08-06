@@ -369,6 +369,7 @@ model Server {
 
   services        Service[]
   jobs            Job[]
+  vmSnapshotSchedules VmSnapshotSchedule[]
 
   @@unique([orgId, name])
   @@index([orgId])
@@ -551,6 +552,7 @@ enum JobType {
   SYNC_SERVER_STATS
   SERVER_DISK_CLEANUP
   SERVER_SSH_KEY_ROTATION
+  VM_SNAPSHOT
 
   // Service jobs
   DEPLOY_SERVICE
@@ -1096,6 +1098,24 @@ model MaintenanceWindow {
 
   @@index([orgId, startsAt])
   @@map("maintenance_windows")
+}
+
+model VmSnapshotSchedule {
+  id             String   @id @default(cuid())
+  serverId       String
+  server         Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  vmId           Int
+  name           String
+  cronExpression String
+  retentionCount Int      @default(3)
+  enabled        Boolean  @default(true)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([serverId])
+  @@map("vm_snapshot_schedules")
 }
 
 model FirewallRule {

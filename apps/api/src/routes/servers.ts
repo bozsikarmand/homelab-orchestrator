@@ -122,6 +122,43 @@ serversRouter.post('/:id/cleanup', requireServerAccess('ADMIN'), async (req, res
   }
 });
 
+// VM snapshot schedules for a server
+serversRouter.get('/:id/snapshot-schedules', requireServerAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const serverId = (req.params as Record<string, string>).id;
+    const schedules = await prisma.vmSnapshotSchedule.findMany({ where: { serverId }, orderBy: { createdAt: 'desc' } });
+    res.json({ schedules });
+  } catch (err) {
+    next(err);
+  }
+});
+
+serversRouter.post('/:id/snapshot-schedules', requireServerAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serverId = (req.params as Record<string, string>).id;
+    const body = z.object({
+      vmId: z.number().int(),
+      name: z.string().min(1),
+      cronExpression: z.string().min(1),
+      retentionCount: z.number().int().min(1).default(3),
+    }).parse(req.body);
+
+    const schedule = await prisma.vmSnapshotSchedule.create({ data: { serverId, ...body } });
+    res.status(201).json({ schedule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+serversRouter.delete('/:id/snapshot-schedules/:scheduleId', requireServerAccess('ADMIN'), async (req, res, next) => {
+  try {
+    await prisma.vmSnapshotSchedule.delete({ where: { id: (req.params as Record<string, string>).scheduleId } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Rotate SSH key for a server
 serversRouter.post('/:id/rotate-ssh-key', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
