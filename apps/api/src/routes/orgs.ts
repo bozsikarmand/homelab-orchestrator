@@ -8,6 +8,7 @@ import { promisify } from 'util';
 import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
+import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { getConfigService } from '../services/config.js';
 import { jobQueue } from '../lib/queue.js';
@@ -422,6 +423,75 @@ orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async
     });
 
     res.json(org);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update ACME / Let's Encrypt settings
+orgsRouter.patch('/:orgId/acme', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const { acmeEmail, acmeEnabled } = z.object({
+      acmeEmail: z.string().email().optional(),
+      acmeEnabled: z.boolean().optional(),
+    }).parse(req.body);
+
+    const org = await prisma.organization.update({
+      where: { id: orgId },
+      data: { acmeEmail, acmeEnabled },
+      select: { id: true, name: true, acmeEmail: true, acmeEnabled: true },
+    });
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: org.id,
+      details: { acmeEmail, acmeEnabled },
+    });
+
+    res.json(org);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Trigger ACME certificate renewal for all org domains
+orgsRouter.post('/:orgId/acme/renew', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const org = await prisma.organization.findUnique({ where: { id: orgId } });
+    if (!org) throw new AppError(404, 'Organization not found', 'NOT_FOUND');
+    if (!org.acmeEnabled || !org.acmeEmail) throw new AppError(400, 'ACME not configured', 'NOT_CONFIGURED');
+
+    const domains = await prisma.service.findMany({
+      where: { orgId, domain: { not: null } },
+      select: { id: true, domain: true },
+    });
+
+    const job = await prisma.job.create({
+      data: {
+        orgId,
+        type: 'ACME_RENEWAL',
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('acme-renewal', {
+      jobId: job.id,
+      orgId,
+      email: org.acmeEmail,
+      domains: domains.map((d) => d.domain).filter(Boolean),
+    }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: org.id,
+      details: { acmeRenewal: true },
+    });
+
+    res.json({ success: true, jobId: job.id });
   } catch (err) {
     next(err);
   }
