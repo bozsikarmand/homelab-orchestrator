@@ -19,7 +19,7 @@ import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
 import { Modal } from '../components/ui/Modal';
-import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench, Eraser } from 'lucide-react';
+import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench, Eraser, KeyRound } from 'lucide-react';
 import clsx from 'clsx';
 
 export default function ServerDetail() {
@@ -72,6 +72,15 @@ export default function ServerDetail() {
     mutationFn: () => api.post<{ jobId: string }>(`/servers/${id}/cleanup`),
     onSuccess: () => {
       toast.success(t('servers.cleanupStarted'));
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const rotateSshKeyMutation = useMutation({
+    mutationFn: () => api.post<{ jobId: string }>(`/servers/${id}/rotate-ssh-key`),
+    onSuccess: () => {
+      toast.success(t('servers.sshKeyRotationStarted'));
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -195,6 +204,15 @@ export default function ServerDetail() {
           >
             <Eraser className="w-4 h-4" />
             {t('servers.cleanup')}
+          </button>
+          <button
+            onClick={() => rotateSshKeyMutation.mutate()}
+            disabled={rotateSshKeyMutation.isPending}
+            className="flex items-center gap-2 rounded-lg bg-gray-600 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+            title={t('servers.rotateSshKeyDesc')}
+          >
+            <KeyRound className="w-4 h-4" />
+            {t('servers.rotateSshKey')}
           </button>
         </div>
       </div>
