@@ -34,6 +34,7 @@ const APP_PORT_RANGE_END = 10100;
 type AppConfig = {
   git_repo_url?: string;
   git_branch?: string;
+  image?: string;
   docker_host_service_id?: string;
   app_port?: string;
   hostname?: string;
@@ -166,7 +167,8 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
   const config = (service.config ?? {}) as AppConfig;
   const outputs = (service.outputs ?? {}) as AppOutputs;
 
-  if (!config.git_repo_url) throw new Error('git_repo_url is not configured');
+  const imageRef = config.image?.trim() || null;
+  if (!imageRef && !config.git_repo_url) throw new Error('Either git_repo_url or image must be configured');
   const appPort = parseInt(config.app_port || '', 10);
   if (!appPort || appPort <= 0 || appPort > 65535) throw new Error('app_port must be a valid container port');
 
@@ -178,38 +180,49 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
 
   await logger.info(`Docker Host: ${host.name} (${host.ipAddress})`);
 
-  // 1. Repo cache in the API container
-  const keyContent = await getDeployKey(serviceId);
+  let imageTag: string;
+  let commitSha: string;
+
+  const keyContent = imageRef ? null : await getDeployKey(serviceId);
   let deployKeyPath: string | null = null;
   try {
-    if (keyContent) deployKeyPath = await writeDeployKeyTemp(keyContent);
-    await logger.info(`Fetching ${config.git_repo_url} (${branch})...`);
-    const repoDir = await ensureRepo(serviceId, config.git_repo_url, branch, deployKeyPath);
-    const commitSha = await git(['-C', repoDir, 'rev-parse', 'HEAD']);
-    const sha8 = commitSha.slice(0, 8);
-    await logger.info(`Commit: ${sha8}`);
+    if (imageRef) {
+      // Pre-built image path — no git involved
+      await logger.info(`Pulling image ${imageRef}...`);
+      await runOnHost(host, `podman pull ${imageRef}`, 600000);
+      imageTag = imageRef;
+      commitSha = imageRef; // the image ref acts as the version marker
+    } else {
+      if (keyContent) deployKeyPath = await writeDeployKeyTemp(keyContent);
+      await logger.info(`Fetching ${config.git_repo_url} (${branch})...`);
+      const repoDir = await ensureRepo(serviceId, config.git_repo_url!, branch, deployKeyPath);
+      commitSha = await git(['-C', repoDir, 'rev-parse', 'HEAD']);
+      const sha8 = commitSha.slice(0, 8);
+      await logger.info(`Commit: ${sha8}`);
 
-    // 2. Rsync to the docker host
+      // Upload sources to the docker host
+      await runOnHost(host, `mkdir -p ${appDir}`);
+      const { sshArgs, target } = await hostSsh(host);
+      await logger.info('Uploading app sources...');
+      await execFileAsync('rsync', [
+        '-az', '--delete', '--exclude', '.git',
+        '-e', `ssh ${sshArgs.join(' ')}`,
+        `${repoDir}/`, `${target}:${appDir}/`,
+      ], { timeout: 600000 });
+
+      // Build on the host
+      imageTag = `${containerName}:${sha8}`;
+      await logger.info(`Building image ${imageTag}...`);
+      await runOnHost(host, `cd ${appDir} && podman build -t ${imageTag} .`, 1200000);
+    }
+
+    // Env file (both paths)
     await runOnHost(host, `mkdir -p ${appDir}`);
-    const { sshArgs, target } = await hostSsh(host);
-    await logger.info('Uploading app sources...');
-    await execFileAsync('rsync', [
-      '-az', '--delete', '--exclude', '.git',
-      '-e', `ssh ${sshArgs.join(' ')}`,
-      `${repoDir}/`, `${target}:${appDir}/`,
-    ], { timeout: 600000 });
-
-    // 3. Env file
     if (config.env_vars?.trim()) {
       await pushEnvFile(host, appDir, config.env_vars.trim() + '\n');
     } else {
       await runOnHost(host, `rm -f ${appDir}/app.env`);
     }
-
-    // 4. Build
-    const imageTag = `${containerName}:${sha8}`;
-    await logger.info(`Building image ${imageTag}...`);
-    await runOnHost(host, `cd ${appDir} && podman build -t ${imageTag} .`, 1200000);
 
     // 5. Port + hostname
     const hostPort = outputs.app_port_host ?? (await allocatePort(service, host));
@@ -260,7 +273,7 @@ export async function deployApp(serviceId: string, logger: JobLogger): Promise<v
       await logger.warn(`CF DNS setup failed (non-critical): ${err.message}`);
     }
 
-    await logger.info(`App deployed: https://${hostname} → :${hostPort} (${sha8})`);
+    await logger.info(`App deployed: https://${hostname} → :${hostPort} (${imageRef ?? commitSha.slice(0, 8)})`);
   } finally {
     if (deployKeyPath) await fs.rm(path.dirname(deployKeyPath), { recursive: true, force: true }).catch(() => {});
   }
