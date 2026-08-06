@@ -396,6 +396,67 @@ monitoringRouter.delete('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), 
 });
 
 // Uptime / SLA per service and server for the given period
+// --- Firewall rules ---
+monitoringRouter.get('/firewall-rules/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const rules = await prisma.firewallRule.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
+    res.json({ rules });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.post('/firewall-rules/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const body = z.object({
+      name: z.string().min(1),
+      direction: z.enum(['INGRESS', 'EGRESS']),
+      source: z.string().min(1),
+      destination: z.string().min(1),
+      port: z.string().min(1),
+      protocol: z.string().default('tcp'),
+      action: z.enum(['ALLOW', 'DENY']),
+    }).parse(req.body);
+
+    const rule = await prisma.firewallRule.create({ data: { orgId, ...body } });
+    res.status(201).json({ rule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.put('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const id = (req.params as Record<string, string>).id;
+    const body = z.object({
+      name: z.string().min(1).optional(),
+      direction: z.enum(['INGRESS', 'EGRESS']).optional(),
+      source: z.string().min(1).optional(),
+      destination: z.string().min(1).optional(),
+      port: z.string().min(1).optional(),
+      protocol: z.string().optional(),
+      action: z.enum(['ALLOW', 'DENY']).optional(),
+      enabled: z.boolean().optional(),
+    }).parse(req.body);
+
+    const rule = await prisma.firewallRule.update({ where: { id }, data: body });
+    res.json({ rule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.delete('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    await prisma.firewallRule.delete({ where: { id: (req.params as Record<string, string>).id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 monitoringRouter.get('/uptime/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;

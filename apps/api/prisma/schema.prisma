@@ -46,6 +46,7 @@ model Organization {
   securityScans SecurityScan[]
   maintenanceWindows MaintenanceWindow[]
   backupTargets BackupTarget[]
+  firewallRules FirewallRule[]
 
   @@index([slug])
   @@map("organizations")
@@ -1080,4 +1081,25 @@ model MaintenanceWindow {
 
   @@index([orgId, startsAt])
   @@map("maintenance_windows")
+}
+
+model FirewallRule {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  name        String
+  direction   String   // INGRESS | EGRESS
+  source      String   // CIDR or "any"
+  destination String   // CIDR, serviceId or "any"
+  port        String   // port number or range e.g. "80", "443", "1000-2000"
+  protocol    String   @default("tcp") // tcp | udp | icmp | any
+  action      String   // ALLOW | DENY
+  enabled     Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orgId])
+  @@map("firewall_rules")
 }
