@@ -280,6 +280,9 @@
   },
   "audit": {
     "title": "Napló",
+    "filterAction": "Művelet",
+    "filterUser": "Felhasználó ID",
+    "filterResource": "Erőforrás",
     "action": "Művelet",
     "user": "Felhasználó",
     "resource": "Erőforrás",
