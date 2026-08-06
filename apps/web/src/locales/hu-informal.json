@@ -10,6 +10,7 @@
     "backups": "Mentések",
     "audit": "Napló",
     "disasterRecovery": "Katasztrófa helyreállítás",
+    "dns": "DNS",
     "settings": "Beállítások",
     "security": "Biztonság",
     "billing": "Számlázás",
@@ -644,6 +645,13 @@
     "saved": "Sablon mentve",
     "deleted": "Sablon törölve",
     "empty": "Még nincsenek egyéni sablonok"
+  },
+  "dns": {
+    "title": "DNS rekordok",
+    "newRecord": "Új rekord",
+    "recordCreated": "DNS rekord létrehozva",
+    "recordDeleted": "DNS rekord törölve",
+    "noRecords": "Nincsenek DNS rekordok"
   },
   "dr": {
     "title": "Katasztrófa helyreállítás",
