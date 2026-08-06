@@ -899,7 +899,8 @@
     "webhookCopy": "Copy webhook URL",
     "webhookCopied": "Webhook URL copied",
     "webhookRegenerate": "Regenerate",
-    "webhookRegenerated": "Webhook URL regenerated — update it in your git host"
+    "webhookRegenerated": "Webhook URL regenerated — update it in your git host",
+    "previews": "PR previews"
   },
   "serviceLogs": {
     "title": "Logs",

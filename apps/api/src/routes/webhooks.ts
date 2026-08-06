@@ -5,14 +5,62 @@ import { jobQueue } from '../lib/queue.js';
 export const webhooksRouter: Router = Router();
 
 /**
- * Git push webhook for auto-deploy of "app" services.
+ * Git webhook for auto-deploy + PR previews of "app" services.
  *
  * Public endpoint secured by a per-app shared secret (generated from the app
- * panel, stored in service.config.webhook_secret). Works with GitHub push
- * events, GitLab push hooks, and any other git host that can POST to a URL.
+ * panel, stored in service.config.webhook_secret).
+ *
+ * - Push to the configured branch → redeploy (GitHub push / GitLab Push Hook)
+ * - PR opened/updated → preview deploy at pr-<N>-app-<id8>.<domain>
+ *   (GitHub pull_request / GitLab Merge Request Hook)
+ * - PR closed/merged → preview cleanup
  *
  * POST /api/webhooks/git/:serviceId?token=<secret>
  */
+
+interface PrEvent {
+  pr: string;
+  refspec: string;
+  sha: string;
+  action: 'deploy' | 'cleanup';
+}
+
+function extractPrEvent(req: { headers: Record<string, unknown>; body: any }): PrEvent | null {
+  const ghEvent = req.headers['x-github-event'] as string | undefined;
+  const glEvent = req.headers['x-gitlab-event'] as string | undefined;
+  const body = req.body;
+
+  if (ghEvent === 'pull_request') {
+    const action = body?.action as string | undefined;
+    const pr = body?.pull_request?.number;
+    const sha = body?.pull_request?.head?.sha;
+    if (!pr || !sha) return null;
+    if (action === 'opened' || action === 'reopened' || action === 'synchronize') {
+      return { pr: String(pr), refspec: `pull/${pr}/head`, sha, action: 'deploy' };
+    }
+    if (action === 'closed') {
+      return { pr: String(pr), refspec: `pull/${pr}/head`, sha, action: 'cleanup' };
+    }
+    return null;
+  }
+
+  if (glEvent === 'Merge Request Hook') {
+    const attrs = body?.object_attributes;
+    const pr = attrs?.iid;
+    const sha = attrs?.last_commit?.id;
+    const glAction = (attrs?.action as string | undefined) || (attrs?.state as string | undefined);
+    if (!pr || !sha) return null;
+    if (glAction === 'open' || glAction === 'reopen' || glAction === 'update' || glAction === 'opened') {
+      return { pr: String(pr), refspec: `merge-requests/${pr}/head`, sha, action: 'deploy' };
+    }
+    if (glAction === 'close' || glAction === 'closed' || glAction === 'merge' || glAction === 'merged') {
+      return { pr: String(pr), refspec: `merge-requests/${pr}/head`, sha, action: 'cleanup' };
+    }
+    return null;
+  }
+
+  return null;
+}
 webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
   try {
     const serviceId = req.params.serviceId as string;
@@ -41,11 +89,36 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
       return;
     }
 
-    // Only redeploy on push events targeting the configured branch.
-    // (GitHub: X-GitHub-Event: push + payload.ref; GitLab: X-Gitlab-Event:
-    // Push Hook + payload.ref. Unknown/missing headers → accept.)
     const ghEvent = req.headers['x-github-event'] as string | undefined;
     const glEvent = req.headers['x-gitlab-event'] as string | undefined;
+
+    // --- PR preview events (deploy or clean up a preview environment) ---
+    const prEvent = extractPrEvent(req);
+    if (prEvent) {
+      const job = await prisma.job.create({
+        data: {
+          type: 'DEPLOY_SERVICE',
+          orgId: service.orgId,
+          serviceId: service.id,
+          serverId: service.serverId,
+          payload: { preview: true, pr: prEvent.pr, action: prEvent.action } as any,
+        },
+      });
+
+      await jobQueue.add('app-preview', {
+        jobId: job.id,
+        serviceId: service.id,
+        pr: prEvent.pr,
+        refspec: prEvent.refspec,
+        sha: prEvent.sha,
+        action: prEvent.action,
+      }, { attempts: 1 });
+
+      res.status(202).json({ queued: true, preview: prEvent.pr, action: prEvent.action });
+      return;
+    }
+
+    // --- Push events (redeploy the configured branch) ---
     if (ghEvent && ghEvent !== 'push') {
       res.json({ queued: false, reason: `ignored event: ${ghEvent}` });
       return;
