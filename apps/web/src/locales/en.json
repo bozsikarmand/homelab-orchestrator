@@ -120,6 +120,7 @@
     "noServersDesc": "Add a server to get started with deployments.",
     "name": "Server Name",
     "ip": "IP Address",
+    "region": "Region",
     "sshUser": "SSH User",
     "provider": "Provider",
     "cores": "Cores",

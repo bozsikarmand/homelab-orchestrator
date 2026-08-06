@@ -64,7 +64,9 @@ export default function Servers() {
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{server.name}</h3>
                 <StatusBadge status={server.status} />
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{server.ipAddress}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">{server.ipAddress}</p>
+              {server.region && <p className="text-xs text-brand-600 dark:text-brand-400 mb-4">{server.region}</p>}
+              {!server.region && <div className="mb-4" />}
 
               {server.cpuCores && (
                 <div className="grid grid-cols-3 gap-3 text-center text-sm">

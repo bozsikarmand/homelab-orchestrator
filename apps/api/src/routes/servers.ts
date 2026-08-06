@@ -18,6 +18,7 @@ const createServerSchema = z.object({
   name: z.string().min(1).max(100),
   ipAddress: z.string(),
   sshUser: z.string().default('root'),
+  region: z.string().max(50).optional(),
 });
 
 // List servers for org
@@ -258,6 +259,7 @@ serversRouter.post('/', async (req, res, next) => {
         name: data.name,
         ipAddress: data.ipAddress,
         sshUser: data.sshUser,
+        region: data.region,
         status: 'PENDING',
       },
     });
