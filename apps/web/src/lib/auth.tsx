@@ -37,6 +37,8 @@ export interface Org {
   requireMfa?: boolean;
   acmeEmail?: string | null;
   acmeEnabled?: boolean;
+  monthlyBudget?: string | number | null;
+  budgetCurrency?: string | null;
 }
 
 interface AuthState {

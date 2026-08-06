@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
 import { LANGUAGES } from '../lib/i18n';
-import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock } from 'lucide-react';
+import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock, Wallet } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
 import { PasswordSection } from '../components/settings/PasswordSection';
@@ -34,6 +34,63 @@ export default function Settings() {
     { value: 'system' as const, icon: Monitor, label: t('settings.themeSystem') },
   ];
 
+
+function BudgetSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+  const [form, setForm] = useState({
+    monthlyBudget: currentOrg?.monthlyBudget ? String(currentOrg.monthlyBudget) : '',
+    budgetCurrency: currentOrg?.budgetCurrency || 'EUR',
+  });
+
+  const budgetMutation = useMutation({
+    mutationFn: (data: any) => api.patch(`/orgs/${orgId}/budget`, data),
+    onSuccess: () => {
+      toast.success(t('settings.budgetSaved'));
+      queryClient.invalidateQueries({ queryKey: ['current-org'] });
+      queryClient.invalidateQueries({ queryKey: ['org-budget'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <Wallet className="w-4 h-4" />
+        {t('settings.budget', { defaultValue: 'Monthly budget' })}
+      </h2>
+      <div className="flex items-end gap-3 max-w-md">
+        <div className="flex-1">
+          <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">{t('settings.monthlyBudget', { defaultValue: 'Budget amount' })}</label>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={form.monthlyBudget}
+            onChange={(e) => setForm((f) => ({ ...f, monthlyBudget: e.target.value }))}
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          />
+        </div>
+        <input
+          type="text"
+          maxLength={3}
+          value={form.budgetCurrency}
+          onChange={(e) => setForm((f) => ({ ...f, budgetCurrency: e.target.value.toUpperCase() }))}
+          className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+        />
+        <button
+          onClick={() => budgetMutation.mutate({ monthlyBudget: form.monthlyBudget ? Number(form.monthlyBudget) : null, budgetCurrency: form.budgetCurrency })}
+          disabled={budgetMutation.isPending}
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+        >
+          {budgetMutation.isPending ? t('common.loading') : t('common.save')}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function AcmeSection({ orgId }: { orgId: string }) {
   const { t } = useTranslation();
@@ -135,6 +192,9 @@ function AcmeSection({ orgId }: { orgId: string }) {
 
         {/* Network */}
         {currentOrg && <NetworkSection orgId={currentOrg.id} />}
+
+        {/* Budget */}
+        {currentOrg && <BudgetSection orgId={currentOrg.id} />}
 
         {/* ACME / Let's Encrypt */}
         {currentOrg && <AcmeSection orgId={currentOrg.id} />}

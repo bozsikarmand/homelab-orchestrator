@@ -109,7 +109,9 @@
     "addServer": "Add Server",
     "deployService": "Deploy Service",
     "avgCpu": "Avg CPU",
-    "monthlyCost": "Monthly cost"
+    "monthlyCost": "Monthly cost",
+    "budgetUsed": "Budget used",
+    "overBudget": "Over budget"
   },
   "servers": {
     "title": "Servers",
@@ -307,6 +309,9 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "System",
+    "budget": "Monthly budget",
+    "monthlyBudget": "Budget amount",
+    "budgetSaved": "Budget saved",
     "acme": "ACME / Let's Encrypt",
     "acmeEmail": "ACME email",
     "acmeEnabled": "Enable automatic certificate renewal",

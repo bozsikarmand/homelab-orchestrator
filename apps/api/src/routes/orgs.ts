@@ -497,6 +497,78 @@ orgsRouter.post('/:orgId/acme/renew', authenticate, requireOrg('ADMIN'), async (
   }
 });
 
+// Update org budget
+orgsRouter.patch('/:orgId/budget', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const { monthlyBudget, budgetCurrency } = z.object({
+      monthlyBudget: z.number().min(0).optional(),
+      budgetCurrency: z.string().min(1).max(3).optional(),
+    }).parse(req.body);
+
+    const org = await prisma.organization.update({
+      where: { id: orgId },
+      data: {
+        monthlyBudget: monthlyBudget !== undefined ? monthlyBudget : undefined,
+        budgetCurrency,
+      },
+      select: { id: true, monthlyBudget: true, budgetCurrency: true },
+    });
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: org.id,
+      details: { monthlyBudget, budgetCurrency },
+    });
+
+    res.json(org);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get current spend vs budget
+orgsRouter.get('/:orgId/budget', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const org = await prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { monthlyBudget: true, budgetCurrency: true },
+    });
+    if (!org) throw new AppError(404, 'Organization not found', 'NOT_FOUND');
+
+    const hoursInMonth = 730;
+    const servers = await prisma.server.findMany({
+      where: { orgId },
+      select: { costPerHour: true, costCurrency: true, status: true },
+    });
+    const services = await prisma.service.findMany({
+      where: { orgId },
+      select: { monthlyCost: true, costCurrency: true },
+    });
+
+    const currency = org.budgetCurrency || 'EUR';
+    const serverSpend = servers
+      .filter((s) => s.status === 'CONNECTED' && s.costCurrency === currency)
+      .reduce((sum, s) => sum + Number(s.costPerHour || 0) * hoursInMonth, 0);
+    const serviceSpend = services
+      .filter((s) => s.costCurrency === currency)
+      .reduce((sum, s) => sum + Number(s.monthlyCost || 0), 0);
+    const currentSpend = serverSpend + serviceSpend;
+
+    res.json({
+      budget: org.monthlyBudget,
+      currency,
+      currentSpend,
+      projectedSpend: currentSpend,
+      overBudget: org.monthlyBudget ? currentSpend > Number(org.monthlyBudget) : false,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update org settings
 orgsRouter.put('/:orgId/settings', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {
