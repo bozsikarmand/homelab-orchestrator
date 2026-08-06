@@ -58,6 +58,7 @@ model Organization {
   webhookSubscriptions WebhookSubscription[]
   drRunbookExecutions DrRunbookExecution[]
   serviceMeshPolicies ServiceMeshPolicy[]
+  ldapDirectoryConfig LdapDirectoryConfig?
 
   @@index([slug])
   @@map("organizations")
@@ -574,6 +575,7 @@ enum JobType {
   SERVER_DISK_CLEANUP
   SERVER_SSH_KEY_ROTATION
   VM_SNAPSHOT
+  LDAP_SYNC
 
   // Service jobs
   DEPLOY_SERVICE
@@ -1235,4 +1237,24 @@ model ServiceMeshPolicy {
   @@unique([serviceId])
   @@index([orgId])
   @@map("service_mesh_policies")
+}
+
+model LdapDirectoryConfig {
+  id            String   @id @default(cuid())
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  url           String
+  bindDn        String
+  bindPassword  String   // encrypted
+  baseDn        String
+  groupFilter   String?
+  enabled       Boolean  @default(false)
+  lastSyncAt    DateTime?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([orgId])
+  @@map("ldap_directory_configs")
 }

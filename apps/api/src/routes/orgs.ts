@@ -428,6 +428,58 @@ orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async
   }
 });
 
+// LDAP directory sync configuration
+orgsRouter.get('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const config = await prisma.ldapDirectoryConfig.findUnique({ where: { orgId } });
+    res.json({ config: config ? { ...config, bindPassword: undefined } : null });
+  } catch (err) {
+    next(err);
+  }
+});
+
+orgsRouter.put('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const body = z.object({
+      url: z.string().url(),
+      bindDn: z.string().min(1),
+      bindPassword: z.string().min(1),
+      baseDn: z.string().min(1),
+      groupFilter: z.string().optional(),
+      enabled: z.boolean().default(true),
+    }).parse(req.body);
+
+    const config = await prisma.ldapDirectoryConfig.upsert({
+      where: { orgId },
+      create: { orgId, ...body },
+      update: body,
+    });
+
+    res.json({ config: { ...config, bindPassword: undefined } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+orgsRouter.post('/:orgId/ldap/sync', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const config = await prisma.ldapDirectoryConfig.findUnique({ where: { orgId } });
+    if (!config) return res.status(404).json({ error: 'LDAP not configured' });
+
+    const job = await prisma.job.create({
+      data: { orgId, type: 'LDAP_SYNC', triggeredById: req.user!.userId },
+    });
+    await jobQueue.add('ldap-sync', { jobId: job.id, orgId }, { attempts: 1 });
+
+    res.json({ jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update SAML / SSO settings
 orgsRouter.patch('/:orgId/saml', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {

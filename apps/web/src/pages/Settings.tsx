@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../lib/theme';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
 import { LANGUAGES } from '../lib/i18n';
-import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock, Wallet, Moon as MoonIcon, Webhook, Trash2 } from 'lucide-react';
+import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock, Wallet, Moon as MoonIcon, Webhook, Trash2, Server } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
 import { PasswordSection } from '../components/settings/PasswordSection';
@@ -154,6 +154,78 @@ function WebhookSubscriptionsSection({ orgId }: { orgId: string }) {
         ) : (
           <p className="text-sm text-gray-500 dark:text-gray-400">{t('settings.noWebhookSubscriptions', { defaultValue: 'No webhook subscriptions' })}</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+function LdapSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState({ url: '', bindDn: '', bindPassword: '', baseDn: '', groupFilter: '', enabled: true });
+
+  const { data } = useQuery({
+    queryKey: ['ldap-config', orgId],
+    queryFn: () => api.get<{ config: any }>(`/orgs/${orgId}/ldap`),
+    enabled: !!orgId,
+  });
+
+  useEffect(() => {
+    if (data?.config) {
+      setForm({
+        url: data.config.url || '',
+        bindDn: data.config.bindDn || '',
+        bindPassword: '',
+        baseDn: data.config.baseDn || '',
+        groupFilter: data.config.groupFilter || '',
+        enabled: data.config.enabled ?? true,
+      });
+    }
+  }, [data?.config]);
+
+  const saveMutation = useMutation({
+    mutationFn: () => api.put(`/orgs/${orgId}/ldap`, form),
+    onSuccess: () => {
+      toast.success(t('settings.ldapSaved'));
+      queryClient.invalidateQueries({ queryKey: ['ldap-config', orgId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: () => api.post(`/orgs/${orgId}/ldap/sync`),
+    onSuccess: () => {
+      toast.success(t('settings.ldapSyncStarted'));
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <Server className="w-4 h-4" />
+        {t('settings.ldap', { defaultValue: 'LDAP directory sync' })}
+      </h2>
+      <div className="space-y-3 mb-4 max-w-md">
+        <input type="url" value={form.url} onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))} placeholder="ldaps://ldap.example.com" className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+        <input type="text" value={form.bindDn} onChange={(e) => setForm((f) => ({ ...f, bindDn: e.target.value }))} placeholder="cn=admin,dc=example,dc=com" className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+        <input type="password" value={form.bindPassword} onChange={(e) => setForm((f) => ({ ...f, bindPassword: e.target.value }))} placeholder={t('settings.ldapBindPassword', { defaultValue: 'Bind password' })} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+        <input type="text" value={form.baseDn} onChange={(e) => setForm((f) => ({ ...f, baseDn: e.target.value }))} placeholder="ou=users,dc=example,dc=com" className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+        <input type="text" value={form.groupFilter} onChange={(e) => setForm((f) => ({ ...f, groupFilter: e.target.value }))} placeholder={t('settings.ldapGroupFilter', { defaultValue: 'Group filter (optional)' })} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <input type="checkbox" checked={form.enabled} onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.checked }))} className="rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
+          {t('settings.ldapEnabled', { defaultValue: 'Enable sync' })}
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+          {saveMutation.isPending ? t('common.loading') : t('common.save')}
+        </button>
+        <button onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending} className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50">
+          {syncMutation.isPending ? t('common.loading') : t('settings.ldapSyncNow', { defaultValue: 'Sync now' })}
+        </button>
       </div>
     </div>
   );
@@ -469,6 +541,9 @@ function AcmeSection({ orgId }: { orgId: string }) {
 
         {/* Event webhooks */}
         {currentOrg && <WebhookSubscriptionsSection orgId={currentOrg.id} />}
+
+        {/* LDAP sync */}
+        {currentOrg && <LdapSection orgId={currentOrg.id} />}
 
         {/* SAML / SSO */}
         {currentOrg && <SamlSection orgId={currentOrg.id} />}
