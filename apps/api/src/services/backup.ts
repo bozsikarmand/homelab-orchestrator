@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
+import { readdir, stat, unlink } from 'fs/promises';
 import { prisma } from '../lib/prisma.js';
 import { createProvider } from '../providers/registry.js';
 import { JobLogger } from '../jobs/log.js';
@@ -684,6 +685,52 @@ export class BackupService {
   }
 
   /**
+   * Remove WAL archive segments older than the configured retention.
+   * The default retention is 14 days; PITR is only possible within this
+   * window unless a base backup snapshot is restored. Set WAL_ARCHIVE_RETENTION_DAYS
+   * to adjust.
+   */
+  async cleanupWalArchive(logger: JobLogger): Promise<{ scanned: number; removed: number; bytesFreed: bigint }> {
+    const retentionDays = parseInt(process.env.WAL_ARCHIVE_RETENTION_DAYS || '14', 10);
+    const archiveDir = process.env.WAL_ARCHIVE_DIR || '/wal-archive';
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+
+    let scanned = 0;
+    let removed = 0;
+    let bytesFreed = BigInt(0);
+
+    async function walk(dir: string): Promise<void> {
+      const entries = await readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          await walk(fullPath);
+        } else {
+          scanned++;
+          const s = await stat(fullPath);
+          if (s.mtime < cutoff) {
+            await unlink(fullPath);
+            removed++;
+            bytesFreed += BigInt(s.size);
+          }
+        }
+      }
+    }
+
+    try {
+      await walk(archiveDir);
+    } catch (err: any) {
+      await logger.warn(`WAL archive cleanup skipped: ${err.message}`);
+      return { scanned, removed, bytesFreed };
+    }
+
+    if (removed > 0) {
+      await logger.info(`WAL archive cleanup: removed ${removed}/${scanned} files, freed ${(Number(bytesFreed) / 1024 / 1024).toFixed(1)} MB`);
+    }
+    return { scanned, removed, bytesFreed };
+  }
+
+  /**
    * Cleanup expired backups + prune restic repository.
    */
   async cleanupExpired(logger: JobLogger): Promise<number> {
@@ -703,6 +750,9 @@ export class BackupService {
       });
       cleaned++;
     }
+
+    // WAL archive cleanup (PITR retention)
+    await this.cleanupWalArchive(logger);
 
     // Prune restic (remove unreferenced data)
     try {
