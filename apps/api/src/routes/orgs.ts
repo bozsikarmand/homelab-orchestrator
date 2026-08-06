@@ -696,6 +696,35 @@ orgsRouter.patch('/:orgId/budget', authenticate, requireOrg('ADMIN'), async (req
   }
 });
 
+// Cost allocation by service tags
+orgsRouter.get('/:orgId/costs-by-tag', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const services = await prisma.service.findMany({
+      where: { orgId, status: 'RUNNING' },
+      select: { tags: true, monthlyCost: true, costCurrency: true },
+    });
+
+    const totals: Record<string, { amount: number; currency: string; services: number }> = {};
+    for (const service of services) {
+      const tags = service.tags.length > 0 ? service.tags : ['untagged'];
+      for (const tag of tags) {
+        if (!totals[tag]) totals[tag] = { amount: 0, currency: service.costCurrency || 'EUR', services: 0 };
+        totals[tag].amount += Number(service.monthlyCost || 0);
+        totals[tag].services++;
+      }
+    }
+
+    const result = Object.entries(totals)
+      .map(([tag, data]) => ({ tag, ...data, amount: Math.round(data.amount * 100) / 100 }))
+      .sort((a, b) => b.amount - a.amount);
+
+    res.json({ tags: result, total: result.reduce((sum, t) => sum + t.amount, 0) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Cost anomaly detection (current vs previous period)
 orgsRouter.get('/:orgId/cost-anomalies', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
   try {

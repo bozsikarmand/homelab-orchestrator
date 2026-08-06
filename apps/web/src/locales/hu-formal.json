@@ -118,7 +118,8 @@
     "resources": "Erőforrások",
     "jobs": "Feladatok",
     "costAnomaly": "Költség anomália észlelve",
-    "costAnomalyDesc": "A kiadások {{pct}}%-kal nőttek az előző időszakhoz képest"
+    "costAnomalyDesc": "A kiadások {{pct}}%-kal nőttek az előző időszakhoz képest",
+    "costByTag": "Költség címke szerint"
   },
   "servers": {
     "title": "Szerverek",
