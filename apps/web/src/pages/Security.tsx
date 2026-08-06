@@ -235,6 +235,66 @@ function MfaSection({ userId }: { userId?: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// Scope Selector
+// ---------------------------------------------------------------------------
+
+function ScopeSelector({ scopes, selected, onChange }: { scopes: string[]; selected: string[]; onChange: (scopes: string[]) => void }) {
+  const { t } = useTranslation();
+  const byResource = scopes.reduce<Record<string, string[]>>((acc, scope) => {
+    const [resource] = scope.split(':');
+    acc[resource] = acc[resource] ? [...acc[resource], scope] : [scope];
+    return acc;
+  }, {});
+
+  const toggle = (scope: string) => {
+    onChange(selected.includes(scope) ? selected.filter((s) => s !== scope) : [...selected, scope]);
+  };
+
+  const setPreset = (preset: 'read' | 'admin') => {
+    if (preset === 'read') onChange(scopes.filter((s) => s.endsWith(':read')));
+    if (preset === 'admin') onChange(scopes);
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('security.scopes')}</label>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setPreset('read')} className="text-xs text-brand-600 hover:underline">{t('security.scopesReadOnly', { defaultValue: 'Read-only' })}</button>
+          <button type="button" onClick={() => setPreset('admin')} className="text-xs text-brand-600 hover:underline">{t('security.scopesAll', { defaultValue: 'All' })}</button>
+          <button type="button" onClick={() => onChange([])} className="text-xs text-gray-500 hover:underline">{t('common.clear', { defaultValue: 'Clear' })}</button>
+        </div>
+      </div>
+      <div className="space-y-3 max-h-60 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+        {Object.entries(byResource).map(([resource, resourceScopes]) => (
+          <div key={resource}>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">{resource}</p>
+            <div className="flex flex-wrap gap-2">
+              {resourceScopes.map((scope) => (
+                <label key={scope} className={clsx(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                  selected.includes(scope)
+                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
+                    : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800',
+                )}>
+                  <input
+                    type="checkbox"
+                    className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                    checked={selected.includes(scope)}
+                    onChange={() => toggle(scope)}
+                  />
+                  {scope.split(':')[1]}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // API Keys Section
 // ---------------------------------------------------------------------------
 
@@ -343,32 +403,11 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              {t('security.scopes')}
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {availableScopes.map((scope: string) => (
-                <button
-                  key={scope}
-                  type="button"
-                  onClick={() => {
-                    setNewKeyScopes((s) =>
-                      s.includes(scope) ? s.filter((x) => x !== scope) : [...s, scope],
-                    );
-                  }}
-                  className={clsx(
-                    'px-2 py-1 rounded text-xs font-medium border transition-colors',
-                    newKeyScopes.includes(scope)
-                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
-                      : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400',
-                  )}
-                >
-                  {scope}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ScopeSelector
+            scopes={availableScopes}
+            selected={newKeyScopes}
+            onChange={setNewKeyScopes}
+          />
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -420,12 +459,15 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
             <div key={key.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-gray-900 dark:text-white">{key.name}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-1">
                   <code>{key.keyPrefix}...</code>
-                  {' — '}
-                  {key.scopes.join(', ')}
-                  {key.lastUsedAt && ` — ${t('security.lastUsed', { date: new Date(key.lastUsedAt).toLocaleDateString() })}`}
+                  {key.lastUsedAt && <span>— {t('security.lastUsed', { date: new Date(key.lastUsedAt).toLocaleDateString() })}</span>}
                 </p>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {(key.scopes || []).map((scope: string) => (
+                    <span key={scope} className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300">{scope}</span>
+                  ))}
+                </div>
               </div>
               <button
                 onClick={() => deleteMutation.mutate(key.id)}

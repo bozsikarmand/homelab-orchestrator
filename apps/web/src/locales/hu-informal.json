@@ -451,6 +451,8 @@
     "apiKeyCopyWarning": "Másold ki most ezt a kulcsot — többé nem jelenik meg.",
     "noApiKeys": "Még nincsenek API kulcsok.",
     "scopes": "Jogosultságok",
+    "scopesReadOnly": "Csak olvasás",
+    "scopesAll": "Összes",
     "expiresIn": "Lejárat",
     "sso": "Egyszeri bejelentkezés (OIDC)",
     "ssoDescription": "OpenID Connect szolgáltató konfigurálása a szervezetedhez. A tagok SSO-val jelentkezhetnek be.",
