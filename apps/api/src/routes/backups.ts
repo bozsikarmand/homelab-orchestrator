@@ -296,6 +296,17 @@ backupsRouter.post('/:id/drill', async (req, res, next) => {
   }
 });
 
+// --- Backup targets ---
+
+backupsRouter.get('/targets', async (_req, res, next) => {
+  try {
+    const targets = await prisma.backupTarget.findMany({ orderBy: { name: 'asc' } });
+    res.json({ targets });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Schedules ---
 
 // List schedules
@@ -357,6 +368,83 @@ backupsRouter.put('/schedules/:id', async (req, res, next) => {
     });
 
     res.json({ success: true, schedule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Create schedule
+backupsRouter.post('/schedules', async (req, res, next) => {
+  try {
+    const body = z.object({
+      name: z.string().min(1).max(100),
+      type: z.enum(['POSTGRES_DUMP', 'TF_STATE', 'OPENBAO_SNAPSHOT', 'VM_SNAPSHOT', 'SERVICE_DATA']),
+      cronExpression: z.string().min(1),
+      retentionDays: z.number().int().min(1).max(365),
+      targetId: z.string().optional(),
+      enabled: z.boolean().default(true),
+    }).parse(req.body);
+
+    const schedule = await prisma.backupSchedule.create({
+      data: {
+        name: body.name,
+        type: body.type,
+        cronExpression: body.cronExpression,
+        retentionDays: body.retentionDays,
+        targetId: body.targetId,
+        enabled: body.enabled,
+      },
+    });
+
+    if (schedule.enabled) {
+      await jobQueue.add(
+        'backup-create',
+        { jobId: `sched-${schedule.id}`, backupType: schedule.type, scheduleId: schedule.id },
+        {
+          repeat: { pattern: schedule.cronExpression },
+          jobId: `backup-schedule-${schedule.id}`,
+          attempts: 1,
+        },
+      );
+    }
+
+    await auditRequest(req, {
+      action: 'BACKUP_SCHEDULE_UPDATED',
+      resource: 'backup_schedule',
+      resourceId: schedule.id,
+      details: { created: true },
+    });
+
+    res.json({ success: true, schedule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Delete schedule
+backupsRouter.delete('/schedules/:id', async (req, res, next) => {
+  try {
+    const id = req.params.id as string;
+    const schedule = await prisma.backupSchedule.findUnique({ where: { id } });
+    if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
+
+    const repeatableJobs = await jobQueue.getRepeatableJobs();
+    for (const rj of repeatableJobs) {
+      if (rj.id === `backup-schedule-${schedule.id}`) {
+        await jobQueue.removeRepeatableByKey(rj.key);
+      }
+    }
+
+    await prisma.backupSchedule.delete({ where: { id } });
+
+    await auditRequest(req, {
+      action: 'BACKUP_SCHEDULE_UPDATED',
+      resource: 'backup_schedule',
+      resourceId: schedule.id,
+      details: { deleted: true },
+    });
+
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }
