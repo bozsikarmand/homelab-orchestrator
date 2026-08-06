@@ -40,6 +40,7 @@ import { handleApexBackupDrill } from './handlers/apex-backup-drill.js';
 import { handleServiceTask } from './handlers/service-task.js';
 import { handleSecurityScan } from './handlers/security-scan.js';
 import { handleCtLogCheck } from './handlers/ct-log-check.js';
+import { handleVulnerabilityScan } from './handlers/vulnerability-scan.js';
 import { handleAppRollback } from './handlers/app-rollback.js';
 import { handleAppPreview } from './handlers/app-preview.js';
 
@@ -77,6 +78,7 @@ const handlers: Record<string, JobHandler> = {
   'service-task': handleServiceTask,
   'security-scan': handleSecurityScan,
   'ct-log-check': handleCtLogCheck,
+  'vulnerability-scan': handleVulnerabilityScan,
   'acme-renewal': handleAcmeRenewal,
   'db-migration': handleDbMigration,
   'app-rollback': handleAppRollback,
