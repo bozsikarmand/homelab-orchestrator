@@ -60,6 +60,7 @@ model Organization {
   serviceMeshPolicies ServiceMeshPolicy[]
   ldapDirectoryConfig LdapDirectoryConfig?
   dnsRecords DnsRecord[]
+  ctLogMonitors CtLogMonitor[]
 
   @@index([slug])
   @@map("organizations")
@@ -1295,4 +1296,22 @@ model DnsRecord {
   @@index([orgId])
   @@index([zone])
   @@map("dns_records")
+}
+
+model CtLogMonitor {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  domain      String
+  issuer      String?
+  entries     Json?    // [{ sha256, subjectName, issuerName, notBefore, notAfter }]
+  lastCheckedAt DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orgId])
+  @@index([domain])
+  @@map("ct_log_monitors")
 }
