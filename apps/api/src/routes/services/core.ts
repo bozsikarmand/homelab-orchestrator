@@ -201,6 +201,64 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
   }
 });
 
+// Terraform state snapshots for a service
+coreRouter.get('/:id/tf-state', requireServiceAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const snapshots = await prisma.tfStateSnapshot.findMany({
+      where: { serviceId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: { id: true, createdAt: true, locked: true, lockedAt: true, lockedById: true },
+    });
+    res.json({ snapshots });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/tf-state', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { tfStatePath: true } });
+    const stateJson = service?.tfStatePath ? JSON.stringify({ path: service.tfStatePath, note: 'snapshot' }) : '{}';
+
+    const snapshot = await prisma.tfStateSnapshot.create({
+      data: { serviceId, stateJson, locked: false },
+    });
+
+    res.status(201).json({ snapshot });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/tf-state/:snapshotId/lock', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const snapshotId = (req.params as Record<string, string>).snapshotId;
+    const snapshot = await prisma.tfStateSnapshot.update({
+      where: { id: snapshotId },
+      data: { locked: true, lockedAt: new Date(), lockedById: req.user!.userId },
+    });
+    res.json({ snapshot });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/tf-state/:snapshotId/unlock', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const snapshotId = (req.params as Record<string, string>).snapshotId;
+    const snapshot = await prisma.tfStateSnapshot.update({
+      where: { id: snapshotId },
+      data: { locked: false, lockedAt: null, lockedById: null },
+    });
+    res.json({ snapshot });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Service mesh / mTLS policy for a service
 coreRouter.get('/:id/mesh-policy', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {

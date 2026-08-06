@@ -461,6 +461,7 @@ model Service {
   gitBuildStatuses GitBuildStatus[]
   credentialVersions ServiceCredentialVersion[]
   meshPolicy ServiceMeshPolicy?
+  tfStateSnapshots TfStateSnapshot[]
 
   @@index([orgId])
   @@index([serverId])
@@ -1101,6 +1102,22 @@ model ServiceCredentialVersion {
 
   @@index([serviceId, createdAt])
   @@map("service_credential_versions")
+}
+
+model TfStateSnapshot {
+  id          String   @id @default(cuid())
+  serviceId   String
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  stateJson   String   // Terraform state JSON
+  locked      Boolean  @default(false)
+  lockedAt    DateTime?
+  lockedById  String?
+
+  createdAt   DateTime @default(now())
+
+  @@index([serviceId])
+  @@map("tf_state_snapshots")
 }
 
 model SecurityScan {
