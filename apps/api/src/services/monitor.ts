@@ -133,7 +133,7 @@ export class MonitorService {
 
     // 1. Service health checks
     const services = await prisma.service.findMany({
-      where: { status: 'RUNNING' },
+      where: { status: 'RUNNING', maintenanceMode: false },
       select: {
         id: true, catalogSlug: true, name: true, ipAddress: true, vmId: true,
         server: { select: { provider: { select: { type: true, credentials: true } } } },
@@ -290,7 +290,7 @@ export class MonitorService {
 
     // 2. Server stats (Proxmox)
     const servers = await prisma.server.findMany({
-      where: { status: { in: ['READY', 'CONNECTED'] } },
+      where: { status: { in: ['READY', 'CONNECTED'] }, maintenanceMode: false },
       include: { provider: true },
     });
 

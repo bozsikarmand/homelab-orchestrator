@@ -302,6 +302,7 @@ model Server {
   sshUser         String       @default("root")
 
   status          ServerStatus @default(PENDING)
+  maintenanceMode Boolean      @default(false)
   hardened        Boolean      @default(false)
   hardenedAt      DateTime?
 
@@ -355,6 +356,7 @@ model Service {
   ipAddress       String?
 
   status          ServiceStatus @default(PENDING)
+  maintenanceMode Boolean       @default(false)
   config          Json          // Service-specific configuration
   outputs         Json?         // Terraform outputs
   credentials     String?       // Encrypted JSON with service credentials (postDeploy)

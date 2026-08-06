@@ -451,6 +451,31 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
   }
 });
 
+// Toggle maintenance mode for a service
+coreRouter.patch('/:id/maintenance', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const schema = z.object({ enabled: z.boolean() });
+    const { enabled } = schema.parse(req.body);
+
+    const service = await prisma.service.update({
+      where: { id: serviceId },
+      data: { maintenanceMode: enabled },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { maintenanceMode: enabled },
+    });
+
+    res.json({ id: service.id, maintenanceMode: service.maintenanceMode });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update VM resources (CPU, RAM, disk)
 coreRouter.put('/:id/resources', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {

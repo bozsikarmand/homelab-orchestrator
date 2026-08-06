@@ -7,9 +7,10 @@ import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, MapPin, UserCheck, Plus, Gift } from 'lucide-react';
+import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, MapPin, UserCheck, Plus, Gift, Wrench } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useState, useRef, Suspense, useEffect } from 'react';
+import clsx from 'clsx';
 import { Terminal } from '../components/Terminal';
 import { ApexGitPanel } from '../components/service-detail/ApexGitPanel';
 import { ApexLifecyclePanel } from '../components/service-detail/ApexLifecyclePanel';
@@ -1233,6 +1234,15 @@ export default function ServiceDetail() {
     onError: (err) => toast.error(err.message),
   });
 
+  const maintenanceMutation = useMutation({
+    mutationFn: (enabled: boolean) => api.patch(`/services/${id}/maintenance`, { enabled }),
+    onSuccess: () => {
+      toast.success(t('services.maintenanceToggled'));
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const rotateMutation = useMutation({
     mutationFn: async () => {
       const body: Record<string, unknown> = { rotationType: rotateType };
@@ -1386,6 +1396,20 @@ export default function ServiceDetail() {
                 </button>
               )}
             </>
+          )}
+          {canRotate && (
+            <button
+              onClick={() => maintenanceMutation.mutate(!service.maintenanceMode)}
+              disabled={maintenanceMutation.isPending}
+              className={clsx(
+                'flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-white disabled:opacity-50',
+                service.maintenanceMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-gray-600 hover:bg-gray-700',
+              )}
+              title={service.maintenanceMode ? t('services.maintenanceOnDesc') : t('services.maintenanceOffDesc')}
+            >
+              <Wrench className="w-4 h-4" />
+              {service.maintenanceMode ? t('services.maintenanceOn') : t('services.maintenanceOff')}
+            </button>
           )}
           {['STOPPED', 'DEPLOYING', 'ERROR'].includes(service.status) && (
             <button
