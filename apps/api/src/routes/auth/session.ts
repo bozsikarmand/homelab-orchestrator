@@ -127,6 +127,49 @@ sessionRouter.post('/logout', authenticate, async (req, res) => {
   }
 });
 
+// List current user's sessions
+sessionRouter.get('/sessions', authenticate, async (req, res) => {
+  try {
+    const sessions = await prisma.session.findMany({
+      where: { userId: req.user!.userId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, userAgent: true, ipAddress: true, createdAt: true, expiresAt: true },
+    });
+
+    res.json({ sessions });
+  } catch (error) {
+    console.error('Failed to list sessions:', error);
+    res.status(500).json({ error: 'Failed to list sessions' });
+  }
+});
+
+// Revoke a session (must belong to current user)
+sessionRouter.delete('/sessions/:id', authenticate, async (req, res) => {
+  try {
+    const session = await prisma.session.findFirst({
+      where: { id: req.params.id as string, userId: req.user!.userId },
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+
+    await prisma.session.delete({ where: { id: session.id } });
+
+    await audit(getAuditContext(req), {
+      action: 'LOGOUT',
+      resource: 'auth',
+      resourceId: req.user!.userId,
+      details: { sessionId: session.id },
+    });
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Failed to revoke session:', error);
+    res.status(500).json({ error: 'Failed to revoke session' });
+  }
+});
+
 // Get current user
 sessionRouter.get('/me', authenticate, async (req, res) => {
   try {
