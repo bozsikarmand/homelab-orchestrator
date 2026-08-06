@@ -139,6 +139,23 @@ export default function Monitoring() {
     protocol: 'tcp',
     action: 'ALLOW',
   });
+  const [ctDomain, setCtDomain] = useState('');
+  const { data: ctData } = useQuery({
+    queryKey: ['ct-logs', orgId],
+    queryFn: () => api.get<{ monitors: any[] }>(`/monitoring/ct-logs/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const ctMutation = useMutation({
+    mutationFn: () => api.post(`/monitoring/ct-logs/${orgId}`, { domain: ctDomain }),
+    onSuccess: () => {
+      toast.success(t('monitoring.ctLogStarted'));
+      setCtDomain('');
+      queryClient.invalidateQueries({ queryKey: ['ct-logs', orgId] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
 
   const { data: firewallData } = useQuery({
     queryKey: ['firewall-rules', orgId],
@@ -428,6 +445,46 @@ export default function Monitoring() {
               ))
             ) : (
               <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noScans', { defaultValue: 'No security scans yet' })}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Certificate transparency */}
+      {orgId && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.ctLogs', { defaultValue: 'Certificate Transparency' })}</span>
+          </div>
+          <div className="px-4 py-3 flex gap-2">
+            <input
+              type="text"
+              value={ctDomain}
+              onChange={(e) => setCtDomain(e.target.value)}
+              placeholder={t('monitoring.monitorDomain', { defaultValue: 'example.com' })}
+              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            />
+            <button
+              onClick={() => ctMutation.mutate()}
+              disabled={!ctDomain || ctMutation.isPending}
+              className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('common.add')}
+            </button>
+          </div>
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {ctData?.monitors && ctData.monitors.length > 0 ? (
+              ctData.monitors.map((m: any) => (
+                <div key={m.id} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{m.domain}</span>
+                    <span className="ml-2 text-xs text-gray-500">{m.lastCheckedAt ? new Date(m.lastCheckedAt).toLocaleString() : t('common.never')}</span>
+                  </div>
+                  <span className="text-xs text-gray-500">{Array.isArray(m.entries) ? `${m.entries.length} certs` : ''}</span>
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noCtLogs', { defaultValue: 'No CT log monitors' })}</div>
             )}
           </div>
         </div>

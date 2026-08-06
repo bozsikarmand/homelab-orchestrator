@@ -457,6 +457,38 @@ monitoringRouter.delete('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async
   }
 });
 
+// Certificate transparency monitoring
+monitoringRouter.get('/ct-logs/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const monitors = await prisma.ctLogMonitor.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
+    res.json({ monitors });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.post('/ct-logs/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const body = z.object({ domain: z.string().min(1) }).parse(req.body);
+
+    let monitor = await prisma.ctLogMonitor.findFirst({ where: { orgId, domain: body.domain } });
+    if (!monitor) {
+      monitor = await prisma.ctLogMonitor.create({ data: { orgId, domain: body.domain } });
+    }
+
+    const job = await prisma.job.create({
+      data: { orgId, type: 'SECURITY_SCAN', triggeredById: req.user!.userId },
+    });
+    await jobQueue.add('ct-log-check', { jobId: job.id, monitorId: monitor.id }, { attempts: 1 });
+
+    res.status(201).json({ monitor, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 monitoringRouter.get('/uptime/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
