@@ -7,6 +7,7 @@
     "monitoring": "Monitoring",
     "backups": "Backups",
     "audit": "Audit Log",
+    "disasterRecovery": "Disaster Recovery",
     "settings": "Settings",
     "security": "Security",
     "billing": "Billing",
@@ -509,6 +510,24 @@
     "playitNewSecretPlaceholder": "Paste the new secret key from playit.gg",
     "affectedServices": "Affected services:",
     "rotationStarted": "Rotation started"
+  },
+  "dr": {
+    "title": "Disaster Recovery",
+    "subtitle": "Restore services from verified backups",
+    "selectBackup": "Select backup",
+    "selectTarget": "Select target",
+    "actions": "Actions",
+    "selectedBackup": "Selected backup",
+    "verified": "Verified",
+    "runDrill": "Run restore drill",
+    "restore": "Restore to target",
+    "targetRequired": "Select a target service before restoring",
+    "selectBackupFirst": "Select a backup first",
+    "noBackups": "No completed backups available",
+    "noTargets": "No services available",
+    "jobLog": "Job log",
+    "restoreStarted": "Restore started",
+    "drillStarted": "Restore drill started"
   },
   "setup": {
     "steps": {

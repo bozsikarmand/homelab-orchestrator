@@ -7,6 +7,7 @@
     "monitoring": "Monitorozás",
     "backups": "Mentések",
     "audit": "Napló",
+    "disasterRecovery": "Katasztrófa helyreállítás",
     "settings": "Beállítások",
     "security": "Biztonság",
     "billing": "Számlázás",
@@ -502,6 +503,24 @@
     "playitNewSecretPlaceholder": "Illessze be az új playit secret key-t",
     "affectedServices": "Érintett szolgáltatások:",
     "rotationStarted": "Csere elindult"
+  },
+  "dr": {
+    "title": "Katasztrófa helyreállítás",
+    "subtitle": "Szolgáltatások visszaállítása ellenőrzött mentésekből",
+    "selectBackup": "Mentés kiválasztása",
+    "selectTarget": "Cél kiválasztása",
+    "actions": "Műveletek",
+    "selectedBackup": "Kiválasztott mentés",
+    "verified": "Ellenőrizve",
+    "runDrill": "Visszaállítási próba",
+    "restore": "Visszaállítás a célra",
+    "targetRequired": "Válasszon cél szolgáltatást a visszaállításhoz",
+    "selectBackupFirst": "Először válasszon mentést",
+    "noBackups": "Nincs elérhető befejezett mentés",
+    "noTargets": "Nincs elérhető szolgáltatás",
+    "jobLog": "Feladat napló",
+    "restoreStarted": "Visszaállítás elindítva",
+    "drillStarted": "Visszaállítási próba elindítva"
   },
   "setup": {
     "steps": {
