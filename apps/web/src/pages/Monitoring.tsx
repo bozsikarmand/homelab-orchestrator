@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
+import { useAuth } from '../lib/auth';
 import clsx from 'clsx';
 import {
   Activity,
-  AlertTriangle, CheckCircle, XCircle, Bell, Loader2, Lock,
+  AlertTriangle, CheckCircle, XCircle, Bell, Loader2, Lock, Shield,
 } from 'lucide-react';
 import { NotificationChannels } from '../components/monitoring/NotificationChannels';
 
@@ -90,6 +91,8 @@ export default function Monitoring() {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
 
   const { data: summary, isLoading } = useQuery({
     queryKey: ['monitoring-summary'],
@@ -125,6 +128,22 @@ export default function Monitoring() {
     queryKey: ['monitoring-resources', resourceHours],
     queryFn: () => api.get<{ servers: Record<string, { name: string; data: { time: string; cpu: number; memory: number; disk: number }[] }> }>(`/monitoring/resources?hours=${resourceHours}`),
     refetchInterval: 60000,
+  });
+
+  const { data: scansData } = useQuery({
+    queryKey: ['security-scans', orgId],
+    queryFn: () => api.get<{ scans: any[] }>(`/monitoring/security-scans/${orgId}`),
+    enabled: !!orgId,
+    refetchInterval: 10000,
+  });
+
+  const scanMutation = useMutation({
+    mutationFn: () => api.post('/monitoring/security-scan', { orgId }),
+    onSuccess: () => {
+      toast.success(t('monitoring.scanStarted', { defaultValue: 'Security scan started' }));
+      queryClient.invalidateQueries({ queryKey: ['security-scans', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
   });
 
   const ackMutation = useMutation({
@@ -260,6 +279,48 @@ export default function Monitoring() {
           )}
         </div>
       </div>
+
+      {/* Security scans */}
+      {orgId && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Shield className="w-4 h-4 text-brand-600" />
+              <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.securityScans', { defaultValue: 'Security Scans' })}</span>
+            </div>
+            <button
+              onClick={() => scanMutation.mutate()}
+              disabled={scanMutation.isPending}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {scanMutation.isPending ? t('common.loading') : t('monitoring.runScan', { defaultValue: 'Run scan' })}
+            </button>
+          </div>
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {scansData?.scans && scansData.scans.length > 0 ? (
+              scansData.scans.map((scan: any) => (
+                <div key={scan.id} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">{scan.target}{scan.service ? ` — ${scan.service.name}` : ''}</div>
+                    <div className="text-xs text-gray-500">{scan.status} · {new Date(scan.createdAt).toLocaleString()}</div>
+                  </div>
+                  {scan.summary && (
+                    <div className="flex gap-2 text-xs">
+                      {scan.summary.critical > 0 && <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700">{scan.summary.critical} C</span>}
+                      {scan.summary.high > 0 && <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">{scan.summary.high} H</span>}
+                      {scan.summary.medium > 0 && <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-700">{scan.summary.medium} M</span>}
+                      {scan.summary.low > 0 && <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">{scan.summary.low} L</span>}
+                      {scan.summary.critical === 0 && scan.summary.high === 0 && scan.summary.medium === 0 && scan.summary.low === 0 && <span className="text-green-600">{t('monitoring.clean', { defaultValue: 'Clean' })}</span>}
+                    </div>
+                  )}
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noScans', { defaultValue: 'No security scans yet' })}</div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Resource usage */}
       {resourcesData && Object.keys(resourcesData.servers).length > 0 && (

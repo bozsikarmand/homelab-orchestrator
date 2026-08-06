@@ -4,6 +4,8 @@ import tls from 'tls';
 import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { prisma } from '../lib/prisma.js';
+import { jobQueue } from '../lib/queue.js';
+import { auditRequest } from '../services/audit.js';
 import { MonitorService } from '../services/monitor.js';
 
 export const monitoringRouter: Router = Router();
@@ -125,6 +127,60 @@ monitoringRouter.get('/ssl', async (_req, res, next) => {
 
     const results = await Promise.all(checks);
     res.json({ checks: results });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List recent security scans for org
+monitoringRouter.get('/security-scans/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const scans = await prisma.securityScan.findMany({
+      where: { orgId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: { service: { select: { id: true, name: true } } },
+    });
+    res.json({ scans });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Trigger a security scan for a service or repo
+monitoringRouter.post('/security-scan', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const body = z.object({
+      orgId: z.string(),
+      serviceId: z.string().optional(),
+      target: z.string().optional(),
+    }).parse(req.body);
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: body.orgId,
+        type: 'SECURITY_SCAN',
+        serviceId: body.serviceId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('security-scan', {
+      jobId: job.id,
+      orgId: body.orgId,
+      serviceId: body.serviceId,
+      target: body.target,
+    });
+
+    await auditRequest(req, {
+      action: 'JOB_CREATED',
+      resource: 'job',
+      resourceId: job.id,
+      details: { type: 'SECURITY_SCAN', serviceId: body.serviceId },
+    });
+
+    res.json({ success: true, jobId: job.id });
   } catch (err) {
     next(err);
   }
