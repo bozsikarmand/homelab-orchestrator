@@ -42,6 +42,10 @@ export interface Org {
   quietHoursEnabled?: boolean;
   quietHoursStart?: number | null;
   quietHoursEnd?: number | null;
+  samlEnabled?: boolean;
+  samlEntityId?: string | null;
+  samlMetadataUrl?: string | null;
+  enforceSso?: boolean;
 }
 
 interface AuthState {
