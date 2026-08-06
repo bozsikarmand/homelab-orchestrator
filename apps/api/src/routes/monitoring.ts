@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import tls from 'tls';
 import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { prisma } from '../lib/prisma.js';
@@ -78,6 +79,52 @@ monitoringRouter.get('/resources', async (req, res, next) => {
     }
 
     res.json({ hours, servers: series });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// SSL certificate expiry for public service endpoints
+monitoringRouter.get('/ssl', async (_req, res, next) => {
+  try {
+    const orgs = await prisma.organization.findMany({ select: { id: true, domain: true } });
+    const services = await prisma.service.findMany({
+      where: { status: 'RUNNING' },
+      select: { id: true, name: true, catalogSlug: true, config: true, orgId: true },
+    });
+
+    const domainByOrg = new Map(orgs.map((o) => [o.id, o.domain]));
+
+    const checkCert = (host: string): Promise<{ host: string; expiresAt: string | null; days: number | null; issuer: string | null; error: string | null }> => {
+      return new Promise((resolve) => {
+        const socket = tls.connect({ host, port: 443, servername: host, timeout: 5000 }, () => {
+          const cert = socket.getPeerCertificate(true);
+          socket.end();
+          if (!cert || !cert.valid_to) {
+            return resolve({ host, expiresAt: null, days: null, issuer: null, error: 'No certificate' });
+          }
+          const expiresAt = new Date(cert.valid_to);
+          const days = Math.floor((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+          const issuer = (cert.issuer?.O || cert.issuer?.CN || null) as string | null;
+          resolve({ host, expiresAt: expiresAt.toISOString(), days, issuer, error: null });
+        });
+        socket.on('error', (err) => resolve({ host, expiresAt: null, days: null, issuer: null, error: err.message }));
+        socket.on('timeout', () => { socket.destroy(); resolve({ host, expiresAt: null, days: null, issuer: null, error: 'Timeout' }); });
+      });
+    };
+
+    const checks = [];
+    for (const service of services) {
+      const config = service.config as Record<string, unknown> | null;
+      const customHostname = config?.hostname as string | undefined;
+      const domain = domainByOrg.get(service.orgId);
+      const host = customHostname?.includes('.') ? customHostname : customHostname ? `${customHostname}.${domain}` : `${service.catalogSlug}.${domain}`;
+      if (!host || !host.includes('.')) continue;
+      checks.push(checkCert(host).then((cert) => ({ serviceId: service.id, serviceName: service.name, ...cert })));
+    }
+
+    const results = await Promise.all(checks);
+    res.json({ checks: results });
   } catch (err) {
     next(err);
   }
