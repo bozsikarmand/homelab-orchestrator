@@ -1253,6 +1253,7 @@ export default function ServiceDetail() {
   });
   const [healthCheckForm, setHealthCheckForm] = useState({ healthCheckPath: '', healthCheckPort: '' });
   const [portForward, setPortForward] = useState<{ localPort: string; remotePort: string }>({ localPort: '', remotePort: '' });
+  const [deploymentForm, setDeploymentForm] = useState({ deploymentMode: 'standard', activeColor: '', canaryWeight: 0 });
   const costMutation = useMutation({
     mutationFn: () => api.patch(`/services/${id}/cost`, {
       monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
@@ -1281,6 +1282,28 @@ export default function ServiceDetail() {
     }),
     onSuccess: () => {
       toast.success(t('services.healthCheckSaved'));
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const deploymentMutation = useMutation({
+    mutationFn: () => api.patch(`/services/${id}/deployment`, {
+      deploymentMode: deploymentForm.deploymentMode,
+      activeColor: deploymentForm.activeColor || null,
+      canaryWeight: deploymentForm.deploymentMode === 'canary' ? deploymentForm.canaryWeight : null,
+    }),
+    onSuccess: () => {
+      toast.success(t('services.deploymentSaved'));
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const switchColorMutation = useMutation({
+    mutationFn: () => api.post(`/services/${id}/switch-color`),
+    onSuccess: () => {
+      toast.success(t('services.colorSwitched'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -1380,7 +1403,12 @@ export default function ServiceDetail() {
       healthCheckPath: service.healthCheckPath || '',
       healthCheckPort: service.healthCheckPort ? String(service.healthCheckPort) : '',
     });
-  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold, service.healthCheckPath, service.healthCheckPort]);
+    setDeploymentForm({
+      deploymentMode: service.deploymentMode || 'standard',
+      activeColor: service.activeColor || '',
+      canaryWeight: service.canaryWeight ?? 0,
+    });
+  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold, service.healthCheckPath, service.healthCheckPort, service.deploymentMode, service.activeColor, service.canaryWeight]);
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -1815,14 +1843,14 @@ export default function ServiceDetail() {
           <div className="flex gap-2 mb-3">
             <input
               type="number"
-              value={portForward?.localPort || ''}
+              value={portForward.localPort}
               onChange={(e) => setPortForward((p) => ({ ...p, localPort: e.target.value }))}
               placeholder={t('services.localPort', { defaultValue: 'Local port' })}
               className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
             />
             <input
               type="number"
-              value={portForward?.remotePort || ''}
+              value={portForward.remotePort}
               onChange={(e) => setPortForward((p) => ({ ...p, remotePort: e.target.value }))}
               placeholder={t('services.remotePort', { defaultValue: 'Remote port' })}
               className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
@@ -1832,6 +1860,62 @@ export default function ServiceDetail() {
             <code className="block rounded bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white">
               ssh -L {portForward.localPort}:localhost:{portForward.remotePort} {service.server?.sshUser || 'root'}@{service.ipAddress}
             </code>
+          )}
+        </div>
+      )}
+
+      {/* Deployment mode */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.deployment', { defaultValue: 'Deployment strategy' })}</h2>
+          <div className="flex gap-2 mb-3">
+            <select
+              value={deploymentForm.deploymentMode}
+              onChange={(e) => setDeploymentForm((f) => ({ ...f, deploymentMode: e.target.value }))}
+              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            >
+              <option value="standard">Standard</option>
+              <option value="blue-green">Blue/Green</option>
+              <option value="canary">Canary</option>
+            </select>
+            {deploymentForm.deploymentMode === 'blue-green' && (
+              <select
+                value={deploymentForm.activeColor}
+                onChange={(e) => setDeploymentForm((f) => ({ ...f, activeColor: e.target.value }))}
+                className="w-28 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
+                <option value="">Color</option>
+                <option value="blue">Blue</option>
+                <option value="green">Green</option>
+              </select>
+            )}
+            {deploymentForm.deploymentMode === 'canary' && (
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={deploymentForm.canaryWeight}
+                onChange={(e) => setDeploymentForm((f) => ({ ...f, canaryWeight: Number(e.target.value) }))}
+                placeholder="Weight %"
+                className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+            )}
+            <button
+              onClick={() => deploymentMutation.mutate()}
+              disabled={deploymentMutation.isPending}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('common.save')}
+            </button>
+          </div>
+          {service.deploymentMode === 'blue-green' && (
+            <button
+              onClick={() => switchColorMutation.mutate()}
+              disabled={switchColorMutation.isPending}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {t('services.switchColor', { defaultValue: 'Switch color' })} ({service.activeColor || 'none'} active)
+            </button>
           )}
         </div>
       )}

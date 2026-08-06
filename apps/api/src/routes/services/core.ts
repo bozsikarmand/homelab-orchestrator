@@ -201,6 +201,62 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
   }
 });
 
+// Update deployment mode and active color for blue/green deployments
+coreRouter.patch('/:id/deployment', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const body = z.object({
+      deploymentMode: z.enum(['standard', 'blue-green', 'canary']).optional(),
+      activeColor: z.enum(['blue', 'green']).optional().nullable(),
+      canaryWeight: z.number().int().min(0).max(100).optional().nullable(),
+    }).parse(req.body);
+
+    const service = await prisma.service.update({
+      where: { id: serviceId },
+      data: body,
+      select: { id: true, deploymentMode: true, activeColor: true, canaryWeight: true },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { deployment: body },
+    });
+
+    res.json({ service });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/switch-color', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { activeColor: true, deploymentMode: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.deploymentMode !== 'blue-green') throw new AppError(400, 'Service is not in blue-green mode', 'INVALID_STATUS');
+
+    const newColor = service.activeColor === 'blue' ? 'green' : 'blue';
+    const updated = await prisma.service.update({
+      where: { id: serviceId },
+      data: { activeColor: newColor },
+      select: { id: true, activeColor: true },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { switchedColor: newColor },
+    });
+
+    res.json({ service: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update custom health check endpoint for a service
 coreRouter.patch('/:id/health-check', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
