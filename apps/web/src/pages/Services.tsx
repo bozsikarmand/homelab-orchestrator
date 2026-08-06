@@ -8,7 +8,7 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp, Play, Square, RotateCcw } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 const ACTIVE_STATUSES = ['DEPLOYING', 'DESTROYING', 'CONNECTING', 'HARDENING'];
@@ -31,7 +31,9 @@ export default function Services() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [confirmBulkAction, setConfirmBulkAction] = useState<{ action: 'start' | 'stop' | 'restart' | 'destroy'; ids: string[] } | null>(null);
   const [expandedLogs, setExpandedLogs] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const { data: orgSettings } = useQuery({
     queryKey: ['org-settings', orgId],
@@ -63,7 +65,37 @@ export default function Services() {
     },
   });
 
+  const bulkActionMutation = useMutation({
+    mutationFn: (data: { action: 'start' | 'stop' | 'restart' | 'destroy'; ids: string[] }) =>
+      api.post<{ queued: number }>('/services/bulk-action', { orgId, ids: data.ids, action: data.action }),
+    onSuccess: (res, vars) => {
+      toast.success(t('services.bulkQueued', { count: res.queued, action: vars.action }));
+      setSelected(new Set());
+      setConfirmBulkAction(null);
+      queryClient.invalidateQueries({ queryKey: ['services', orgId] });
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+      setConfirmBulkAction(null);
+    },
+  });
+
   const services = data?.services || [];
+  const allSelected = services.length > 0 && selected.size === services.length;
+
+  const toggleSelectAll = () => {
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(services.map((s: any) => s.id)));
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   return (
     <div>
@@ -76,6 +108,53 @@ export default function Services() {
           {t('common.deploy')}
         </Link>
       </div>
+
+      {services.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-white dark:bg-gray-900 p-3 border border-gray-200 dark:border-gray-800">
+          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              onChange={toggleSelectAll}
+              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+            />
+            {selected.size > 0 ? t('services.selected', { count: selected.size }) : t('services.selectAll')}
+          </label>
+
+          {selected.size > 0 && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setConfirmBulkAction({ action: 'start', ids: Array.from(selected) })}
+                className="flex items-center gap-1 rounded-lg bg-green-600 px-3 py-1.5 text-sm text-white hover:bg-green-700"
+              >
+                <Play className="w-3.5 h-3.5" />
+                {t('common.start')}
+              </button>
+              <button
+                onClick={() => setConfirmBulkAction({ action: 'stop', ids: Array.from(selected) })}
+                className="flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-sm text-white hover:bg-amber-700"
+              >
+                <Square className="w-3.5 h-3.5" />
+                {t('common.stop')}
+              </button>
+              <button
+                onClick={() => setConfirmBulkAction({ action: 'restart', ids: Array.from(selected) })}
+                className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {t('common.restart')}
+              </button>
+              <button
+                onClick={() => setConfirmBulkAction({ action: 'destroy', ids: Array.from(selected) })}
+                className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {t('common.destroy')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -117,12 +196,20 @@ export default function Services() {
                 className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800"
               >
                 <div className="flex items-center justify-between mb-3">
-                  <Link
-                    to={`/services/${service.id}`}
-                    className="text-lg font-semibold text-gray-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
-                  >
-                    {service.name}
-                  </Link>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(service.id)}
+                      onChange={() => toggleSelect(service.id)}
+                      className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    <Link
+                      to={`/services/${service.id}`}
+                      className="text-lg font-semibold text-gray-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 transition-colors truncate"
+                    >
+                      {service.name}
+                    </Link>
+                  </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={service.status} />
                     {hasLogs && (
@@ -214,6 +301,27 @@ export default function Services() {
         confirmLabel={t('common.destroy')}
         requirePassword
         loading={destroyMutation.isPending}
+      />
+
+      {/* Bulk action confirmation modal */}
+      <ConfirmModal
+        open={!!confirmBulkAction}
+        onClose={() => setConfirmBulkAction(null)}
+        onConfirm={() => {}}
+        onConfirmWithPassword={() => {
+          if (confirmBulkAction) {
+            bulkActionMutation.mutate(confirmBulkAction);
+          }
+        }}
+        title={t('services.bulkConfirmTitle', { defaultValue: 'Confirm bulk action' })}
+        message={t('services.bulkConfirmMessage', {
+          action: confirmBulkAction?.action || '',
+          count: confirmBulkAction?.ids.length || 0,
+          defaultValue: `Are you sure you want to ${confirmBulkAction?.action} ${confirmBulkAction?.ids.length} services?`,
+        })}
+        confirmLabel={t('common.confirm')}
+        requirePassword
+        loading={bulkActionMutation.isPending}
       />
     </div>
   );

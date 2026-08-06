@@ -387,6 +387,70 @@ coreRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, res,
   }
 });
 
+// Bulk service actions (start, stop, restart, destroy)
+const bulkActionSchema = z.object({
+  orgId: z.string(),
+  ids: z.array(z.string()).min(1),
+  action: z.enum(['start', 'stop', 'restart', 'destroy']),
+});
+
+coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => {
+  try {
+    const { orgId, ids, action } = bulkActionSchema.parse(req.body);
+
+    const services = await prisma.service.findMany({
+      where: { id: { in: ids }, orgId },
+    });
+
+    if (services.length === 0) throw new AppError(404, 'No matching services found', 'NOT_FOUND');
+
+    const jobTypeMap: Record<string, string> = {
+      start: 'start-service',
+      stop: 'stop-service',
+      restart: 'restart-service',
+      destroy: 'destroy-service',
+    };
+    const auditActionMap = {
+      start: 'SERVICE_STARTED',
+      stop: 'SERVICE_STOPPED',
+      restart: 'SERVICE_RESTARTED',
+      destroy: 'SERVICE_DESTROYED',
+    } as const;
+    const prismaJobTypeMap: Record<string, 'START_SERVICE' | 'STOP_SERVICE' | 'RESTART_SERVICE' | 'DESTROY_SERVICE'> = {
+      start: 'START_SERVICE',
+      stop: 'STOP_SERVICE',
+      restart: 'RESTART_SERVICE',
+      destroy: 'DESTROY_SERVICE',
+    };
+
+    const results: { serviceId: string; jobId: string }[] = [];
+    for (const service of services) {
+      const job = await prisma.job.create({
+        data: {
+          type: prismaJobTypeMap[action],
+          orgId,
+          serviceId: service.id,
+          serverId: service.serverId,
+          triggeredById: req.user!.userId,
+        },
+      });
+      await jobQueue.add(jobTypeMap[action], { jobId: job.id, serviceId: service.id });
+      results.push({ serviceId: service.id, jobId: job.id });
+    }
+
+    await auditRequest(req, {
+      action: auditActionMap[action],
+      resource: 'service',
+      resourceId: results.map((r) => r.serviceId).join(','),
+      details: { count: results.length },
+    });
+
+    res.json({ queued: results.length, jobs: results });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update VM resources (CPU, RAM, disk)
 coreRouter.put('/:id/resources', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
