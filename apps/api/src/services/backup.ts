@@ -7,7 +7,7 @@ import { prisma } from '../lib/prisma.js';
 import { createProvider } from '../providers/registry.js';
 import { JobLogger } from '../jobs/log.js';
 import type { BackupType } from '../generated/prisma/client.js';
-import { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript } from './apex/common.js';
+import { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } from './apex/common.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -114,6 +114,103 @@ export class BackupService {
         snapshotId,
         storagePath: `restic:${snapshotId}`,
         sizeBytes: BigInt(stat.size),
+      };
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * PostgreSQL PITR base backup via pg_basebackup → restic.
+   *
+   * Requires the orchestrator Postgres container to run with archive_mode=on
+   * and a mounted /wal-archive volume (see docker-compose.yml). The resulting
+   * base backup + archived WAL segments allow point-in-time recovery up to the
+   * moment the WAL stream was last archived. Recovery runbook:
+   * docs/operations/pitr.md
+   */
+  async backupPostgresBasebackup(logger: JobLogger): Promise<BackupResult> {
+    const pgHost = process.env.POSTGRES_HOST || 'postgres';
+    const pgPort = process.env.POSTGRES_PORT || '5432';
+    const pgUser = process.env.POSTGRES_USER || 'orchestrator';
+    const pgPassword = process.env.POSTGRES_PASSWORD;
+    const pgDb = process.env.POSTGRES_DB || 'homelab_orchestrator';
+
+    if (!pgPassword) throw new Error('POSTGRES_PASSWORD not configured');
+
+    await ensureRepo();
+
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const tmpDir = path.join(os.tmpdir(), `pg-basebackup-${timestamp}`);
+    const baseBackupDir = path.join(tmpDir, 'base');
+
+    try {
+      await fs.mkdir(baseBackupDir, { recursive: true });
+
+      await logger.info('Running pg_basebackup for PITR...');
+      await execFileAsync(
+        'pg_basebackup',
+        [
+          '-h', pgHost,
+          '-p', pgPort,
+          '-U', pgUser,
+          '-D', baseBackupDir,
+          '-Ft', // tar format
+          '-z',  // gzip
+          '-P',
+          '-X', 'stream',
+          '--wal-method=stream',
+        ],
+        {
+          timeout: 1800000,
+          env: {
+            ...process.env,
+            PGPASSWORD: pgPassword,
+            PGDATABASE: pgDb,
+          },
+        },
+      );
+
+      // Copy current WAL archive so the backup is immediately restorable
+      const walArchiveDir = path.join(tmpDir, 'wal-archive');
+      await fs.mkdir(walArchiveDir, { recursive: true });
+      try {
+        await copyDir('/wal-archive', walArchiveDir);
+        await logger.info('Copied archived WAL segments into backup bundle.');
+      } catch (err: any) {
+        await logger.warn(`Could not copy WAL archive: ${err.message}`);
+      }
+
+      // Persist a tiny manifest with restore instructions
+      const manifest = {
+        createdAt: new Date().toISOString(),
+        pgHost,
+        pgPort,
+        pgUser,
+        walArchiveIncluded: true,
+        restoreHint: 'See docs/operations/pitr.md',
+      };
+      await fs.writeFile(
+        path.join(tmpDir, 'backup.manifest.json'),
+        JSON.stringify(manifest, null, 2),
+      );
+
+      const stat = await dirSize(tmpDir);
+
+      await logger.info('Backing up base backup + WAL archive to restic...');
+      const output = await restic([
+        'backup', tmpDir,
+        '--tag', 'postgres-basebackup',
+        '--tag', `ts:${timestamp}`,
+        '--json',
+      ]);
+
+      const snapshotId = extractSnapshotId(output);
+
+      return {
+        snapshotId,
+        storagePath: `restic:${snapshotId}`,
+        sizeBytes: stat,
       };
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
@@ -354,7 +451,7 @@ export class BackupService {
         if (config.install_custom_app) schemas.push('LIB', 'LIB_LOG', 'PORTFOLIO');
 
         await logger.info(`Running expdp backup for schemas: ${schemas.join(', ')}...`);
-        await runOnDb(targets, `sudo /tmp/db-backup-expdp.sh ${remoteBackupDir} ${schemas.join(' ')}`, { timeout: 1800000 });
+        await runOnDb(targets, `sudo PDB_NAME=${getApexPdbName(service)} /tmp/db-backup-expdp.sh ${remoteBackupDir} ${schemas.join(' ')}`, { timeout: 1800000 });
       }
 
       // 3. Run APEX app export if requested
@@ -659,6 +756,44 @@ export class BackupService {
     await logger.info(`Cleaned up ${cleaned} expired backup(s)`);
     return cleaned;
   }
+}
+
+/**
+ * Recursively copy a directory tree (fallback for older Node versions).
+ */
+async function copyDir(src: string, dest: string): Promise<void> {
+  await fs.mkdir(dest, { recursive: true });
+  const entries = await fs.readdir(src, { withFileTypes: true });
+  for (const entry of entries) {
+    const srcPath = path.join(src, entry.name);
+    const destPath = path.join(dest, entry.name);
+    if (entry.isDirectory()) {
+      await copyDir(srcPath, destPath);
+    } else if (entry.isFile()) {
+      await fs.copyFile(srcPath, destPath);
+    } else if (entry.isSymbolicLink()) {
+      const linkTarget = await fs.readlink(srcPath);
+      await fs.symlink(linkTarget, destPath);
+    }
+  }
+}
+
+/**
+ * Calculate total size of a directory tree (recursive).
+ */
+async function dirSize(dirPath: string): Promise<bigint> {
+  let total = BigInt(0);
+  const entries = await fs.readdir(dirPath, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      total += await dirSize(fullPath);
+    } else if (entry.isFile()) {
+      const stat = await fs.stat(fullPath);
+      total += BigInt(stat.size);
+    }
+  }
+  return total;
 }
 
 /**

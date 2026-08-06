@@ -12,12 +12,20 @@ services:
     image: postgres:16-alpine
     container_name: homelab-db
     restart: unless-stopped
+    # WAL archiving for PITR — base backups come from the weekly
+    # POSTGRES_BASEBACKUP job; restore runbook: docs/operations/pitr.md
+    command: >
+      postgres
+      -c archive_mode=on
+      -c archive_command='test ! -f /wal-archive/%f && cp %p /wal-archive/%f'
+      -c archive_timeout=300
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - pg_wal_archive:/wal-archive
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orchestrator}"]
       interval: 10s
@@ -139,6 +147,7 @@ volumes:
   backups:
   apex_git:
   app_git:
+  pg_wal_archive:
 
 networks:
   internal:

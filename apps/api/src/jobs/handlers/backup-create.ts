@@ -41,6 +41,10 @@ export async function handleBackupCreate(job: Job): Promise<void> {
         result = await service.backupPostgres(logger);
         break;
 
+      case 'POSTGRES_BASEBACKUP':
+        result = await service.backupPostgresBasebackup(logger);
+        break;
+
       case 'TF_STATE':
         result = await service.backupTfState(logger);
         break;

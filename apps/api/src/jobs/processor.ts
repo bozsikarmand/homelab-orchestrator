@@ -294,11 +294,12 @@ async function initializeBackupSchedules() {
   // Default schedules (created on first run)
   const defaults: Array<{
     name: string;
-    type: 'POSTGRES_DUMP' | 'TF_STATE' | 'OPENBAO_SNAPSHOT' | 'VM_SNAPSHOT' | 'SERVICE_DATA' | 'CONFIG_FILES' | 'ORACLE_EXPDB' | 'APEX_EXPORT';
+    type: 'POSTGRES_DUMP' | 'POSTGRES_BASEBACKUP' | 'TF_STATE' | 'OPENBAO_SNAPSHOT' | 'VM_SNAPSHOT' | 'SERVICE_DATA' | 'CONFIG_FILES' | 'ORACLE_EXPDB' | 'APEX_EXPORT';
     cron: string;
     retention: number;
   }> = [
     { name: 'postgres-daily', type: 'POSTGRES_DUMP', cron: '0 2 * * *', retention: 7 },
+    { name: 'postgres-basebackup-weekly', type: 'POSTGRES_BASEBACKUP', cron: '0 1 * * 0', retention: 28 },
     { name: 'tfstate-daily', type: 'TF_STATE', cron: '0 2 * * *', retention: 7 },
     { name: 'openbao-daily', type: 'OPENBAO_SNAPSHOT', cron: '0 3 * * *', retention: 7 },
     { name: 'vm-snapshots-weekly', type: 'VM_SNAPSHOT', cron: '0 4 * * 0', retention: 28 },
