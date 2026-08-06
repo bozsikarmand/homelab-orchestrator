@@ -64,6 +64,31 @@ coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next)
   }
 });
 
+// Update service tags
+coreRouter.patch('/:id/tags', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const schema = z.object({ tags: z.array(z.string().max(50)) });
+    const { tags } = schema.parse(req.body);
+
+    const service = await prisma.service.update({
+      where: { id: serviceId },
+      data: { tags: tags.map((t) => t.trim().toLowerCase()).filter(Boolean) },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { tags: service.tags },
+    });
+
+    res.json({ id: service.id, tags: service.tags });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // List services for org
 coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
@@ -72,6 +97,9 @@ coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
 
     const where: Record<string, unknown> = { orgId };
     if (serverId) where.serverId = serverId;
+    if (req.query.tag) {
+      where.tags = { has: String(req.query.tag).toLowerCase() };
+    }
 
     const services = await prisma.service.findMany({
       where,

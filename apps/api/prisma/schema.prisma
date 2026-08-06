@@ -366,6 +366,7 @@ model Service {
   status          ServiceStatus @default(PENDING)
   maintenanceMode Boolean       @default(false)
   dependsOn       String[]      // Service IDs that must start before this one
+  tags            String[]      // User-defined labels for filtering
   config          Json          // Service-specific configuration
 
   // Cost tracking
