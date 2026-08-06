@@ -419,6 +419,13 @@ model Service {
   // Terraform state path
   tfStatePath     String?
 
+  // Auto-scaling configuration
+  autoScaleEnabled        Boolean @default(false)
+  autoScaleMinReplicas    Int?    @default(1)
+  autoScaleMaxReplicas    Int?    @default(3)
+  autoScaleCpuThreshold   Float?  @default(70)
+  autoScaleMemoryThreshold Float? @default(80)
+
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
