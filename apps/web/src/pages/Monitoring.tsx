@@ -6,7 +6,7 @@ import { useToast } from '../lib/toast';
 import clsx from 'clsx';
 import {
   Activity,
-  AlertTriangle, CheckCircle, XCircle, Bell, Loader2,
+  AlertTriangle, CheckCircle, XCircle, Bell, Loader2, Lock,
 } from 'lucide-react';
 import { NotificationChannels } from '../components/monitoring/NotificationChannels';
 
@@ -114,6 +114,12 @@ export default function Monitoring() {
     queryFn: () => api.get<{ rules: any[] }>('/monitoring/rules'),
   });
 
+  const { data: sslData, isLoading: sslLoading } = useQuery({
+    queryKey: ['monitoring-ssl'],
+    queryFn: () => api.get<{ checks: any[] }>('/monitoring/ssl'),
+    refetchInterval: 300000,
+  });
+
   const [resourceHours, setResourceHours] = useState(24);
   const { data: resourcesData } = useQuery({
     queryKey: ['monitoring-resources', resourceHours],
@@ -215,6 +221,43 @@ export default function Monitoring() {
             {alerts.length}
           </div>
           <div className="text-xs text-gray-400">{t('monitoring.firing')}</div>
+        </div>
+      </div>
+
+      {/* SSL certificate expiry */}
+      <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
+          <Lock className="w-4 h-4 text-brand-600" />
+          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.ssl', { defaultValue: 'SSL Certificates' })}</span>
+        </div>
+        <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          {sslLoading ? (
+            <div className="px-4 py-6 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto text-gray-400" /></div>
+          ) : sslData?.checks && sslData.checks.length > 0 ? (
+            sslData.checks.map((check: any) => (
+              <div key={check.serviceId} className="px-4 py-3 flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-medium text-gray-900 dark:text-white">{check.serviceName}</div>
+                  <div className="text-xs text-gray-500">{check.host}</div>
+                  {check.error && <div className="text-xs text-red-500">{check.error}</div>}
+                </div>
+                <div className="text-right">
+                  {check.days !== null ? (
+                    <>
+                      <div className={clsx('text-sm font-medium', check.days < 14 ? 'text-red-600' : check.days < 30 ? 'text-yellow-600' : 'text-green-600')}>
+                        {check.days} {t('monitoring.daysLeft', { defaultValue: 'days left' })}
+                      </div>
+                      <div className="text-xs text-gray-500">{check.issuer || ''}</div>
+                    </>
+                  ) : (
+                    <span className="text-xs text-gray-500">-</span>
+                  )}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noSsl', { defaultValue: 'No SSL checks available' })}</div>
+          )}
         </div>
       </div>
 
