@@ -329,3 +329,68 @@ monitoringRouter.delete('/rules/:id', requirePlatformAdmin, async (req, res, nex
     next(err);
   }
 });
+
+// --- Maintenance windows ---
+
+monitoringRouter.get('/maintenance-windows/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const windows = await prisma.maintenanceWindow.findMany({
+      where: { orgId },
+      orderBy: { startsAt: 'asc' },
+    });
+    res.json({ windows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.post('/maintenance-windows/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const body = z.object({
+      name: z.string().min(1),
+      startsAt: z.string().datetime(),
+      endsAt: z.string().datetime(),
+      recurring: z.boolean().default(false),
+    }).parse(req.body);
+
+    const window = await prisma.maintenanceWindow.create({
+      data: { orgId, ...body, startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt) },
+    });
+    res.status(201).json({ window });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.put('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const id = (req.params as Record<string, string>).id;
+    const body = z.object({
+      name: z.string().min(1).optional(),
+      startsAt: z.string().datetime().optional(),
+      endsAt: z.string().datetime().optional(),
+      recurring: z.boolean().optional(),
+      enabled: z.boolean().optional(),
+    }).parse(req.body);
+
+    const data: Record<string, unknown> = { ...body };
+    if (body.startsAt) data.startsAt = new Date(body.startsAt);
+    if (body.endsAt) data.endsAt = new Date(body.endsAt);
+
+    const window = await prisma.maintenanceWindow.update({ where: { id }, data });
+    res.json({ window });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.delete('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    await prisma.maintenanceWindow.delete({ where: { id: (req.params as Record<string, string>).id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});

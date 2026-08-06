@@ -824,6 +824,13 @@
     "cooldown": "cooldown",
     "ruleCreated": "Alert rule created",
     "ruleDeleted": "Alert rule deleted",
+    "maintenanceWindows": "Maintenance Windows",
+    "newWindow": "New window",
+    "windowName": "Window name",
+    "recurring": "Recurring daily",
+    "windowCreated": "Maintenance window created",
+    "windowDeleted": "Maintenance window deleted",
+    "noWindows": "No maintenance windows",
     "activeAlertsCount": "{{count}} active alert(s)",
     "noAlerts": "No alerts",
     "notifications": {

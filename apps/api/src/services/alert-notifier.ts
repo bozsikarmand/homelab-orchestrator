@@ -2,6 +2,31 @@ import type { Alert, AlertRule } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
 
+export async function isInMaintenanceWindow(orgId: string): Promise<boolean> {
+  const now = new Date();
+  const windows = await prisma.maintenanceWindow.findMany({
+    where: { orgId, enabled: true, endsAt: { gte: now } },
+  });
+
+  for (const w of windows) {
+    let start = w.startsAt;
+    let end = w.endsAt;
+    if (w.recurring) {
+      // Normalize to today's date preserving time
+      const setDate = (d: Date) => {
+        const base = new Date(now);
+        base.setHours(d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+        return base;
+      };
+      start = setDate(start);
+      end = setDate(end);
+      if (end < start) end.setDate(end.getDate() + 1);
+    }
+    if (now >= start && now <= end) return true;
+  }
+  return false;
+}
+
 /**
  * Chat/webhook notification channel configuration (system config key
  * `monitoring.notifications`, stored encrypted).
@@ -55,6 +80,14 @@ function escapeMarkdown(text: string): string {
  * Send notifications for a fired alert via the rule's configured channels.
  */
 export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> {
+  const inMaintenance = await prisma.maintenanceWindow.findFirst({
+    where: { enabled: true, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } },
+  });
+  if (inMaintenance) {
+    console.log(`Alert ${alert.id} suppressed due to active maintenance window ${inMaintenance.id}`);
+    return;
+  }
+
   for (const channel of rule.channels) {
     try {
       switch (channel) {

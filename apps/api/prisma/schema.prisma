@@ -40,6 +40,7 @@ model Organization {
   apiKeys   ApiKey[]
   auditLogs AuditLog[]
   securityScans SecurityScan[]
+  maintenanceWindows MaintenanceWindow[]
 
   @@index([slug])
   @@map("organizations")
@@ -1009,4 +1010,22 @@ model SecurityScan {
   @@index([orgId])
   @@index([serviceId])
   @@map("security_scans")
+}
+
+model MaintenanceWindow {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  name        String
+  startsAt    DateTime
+  endsAt      DateTime
+  recurring   Boolean  @default(false)
+  enabled     Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orgId, startsAt])
+  @@map("maintenance_windows")
 }
