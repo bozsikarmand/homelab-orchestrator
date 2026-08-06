@@ -775,6 +775,7 @@ model BackupTarget {
 
 enum BackupType {
   POSTGRES_DUMP
+  POSTGRES_BASEBACKUP
   TF_STATE
   OPENBAO_SNAPSHOT
   VM_SNAPSHOT
