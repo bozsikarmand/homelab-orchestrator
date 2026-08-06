@@ -136,6 +136,7 @@ export class MonitorService {
       where: { status: 'RUNNING', maintenanceMode: false },
       select: {
         id: true, catalogSlug: true, name: true, ipAddress: true, vmId: true,
+        healthCheckPath: true, healthCheckPort: true,
         server: { select: { provider: { select: { type: true, credentials: true } } } },
       },
     });
@@ -144,7 +145,11 @@ export class MonitorService {
       const def = await getServiceDefinition(service.catalogSlug);
       if (!def?.healthCheck || !service.ipAddress) continue;
 
-      const hc = def.healthCheck;
+      const hc = {
+        ...def.healthCheck,
+        path: service.healthCheckPath || def.healthCheck.path || '/',
+        port: service.healthCheckPort || def.healthCheck.port,
+      };
 
       // Try direct HTTP/TCP probe first
       let probe = hc.type === 'tcp'

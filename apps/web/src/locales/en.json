@@ -235,6 +235,8 @@
     "autoScaleCpu": "CPU threshold %",
     "autoScaleMemory": "Memory threshold %",
     "autoScaleSaved": "Auto-scaling settings saved",
+    "healthCheck": "Health check endpoint",
+    "healthCheckSaved": "Health check endpoint saved",
     "migrateDatabase": "Migrate DB",
     "migrationStarted": "Database migration started",
     "members": "Members",

@@ -1251,6 +1251,7 @@ export default function ServiceDetail() {
     autoScaleCpuThreshold: 70,
     autoScaleMemoryThreshold: 80,
   });
+  const [healthCheckForm, setHealthCheckForm] = useState({ healthCheckPath: '', healthCheckPort: '' });
   const costMutation = useMutation({
     mutationFn: () => api.patch(`/services/${id}/cost`, {
       monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
@@ -1267,6 +1268,18 @@ export default function ServiceDetail() {
     mutationFn: () => api.patch(`/services/${id}/autoscale`, autoScaleForm),
     onSuccess: () => {
       toast.success(t('services.autoScaleSaved'));
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const healthCheckMutation = useMutation({
+    mutationFn: () => api.patch(`/services/${id}/health-check`, {
+      healthCheckPath: healthCheckForm.healthCheckPath || null,
+      healthCheckPort: healthCheckForm.healthCheckPort ? Number(healthCheckForm.healthCheckPort) : null,
+    }),
+    onSuccess: () => {
+      toast.success(t('services.healthCheckSaved'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -1362,7 +1375,11 @@ export default function ServiceDetail() {
       autoScaleCpuThreshold: service.autoScaleCpuThreshold ?? 70,
       autoScaleMemoryThreshold: service.autoScaleMemoryThreshold ?? 80,
     });
-  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold]);
+    setHealthCheckForm({
+      healthCheckPath: service.healthCheckPath || '',
+      healthCheckPort: service.healthCheckPort ? String(service.healthCheckPort) : '',
+    });
+  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold, service.healthCheckPath, service.healthCheckPort]);
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -1757,6 +1774,36 @@ export default function ServiceDetail() {
           >
             {t('common.save')}
           </button>
+        </div>
+      )}
+
+      {/* Custom health check */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.healthCheck', { defaultValue: 'Health check endpoint' })}</h2>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={healthCheckForm.healthCheckPath}
+              onChange={(e) => setHealthCheckForm((f) => ({ ...f, healthCheckPath: e.target.value }))}
+              placeholder="/health"
+              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            />
+            <input
+              type="number"
+              value={healthCheckForm.healthCheckPort}
+              onChange={(e) => setHealthCheckForm((f) => ({ ...f, healthCheckPort: e.target.value }))}
+              placeholder="Port"
+              className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            />
+            <button
+              onClick={() => healthCheckMutation.mutate()}
+              disabled={healthCheckMutation.isPending}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('common.save')}
+            </button>
+          </div>
         </div>
       )}
 
