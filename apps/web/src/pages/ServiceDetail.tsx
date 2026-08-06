@@ -1618,6 +1618,9 @@ export default function ServiceDetail() {
         <ApexSecurityPanel serviceId={service.id} />
       )}
 
+      {/* Service members */}
+      {canRotate && <ServiceMembersSection serviceId={service.id} orgId={service.orgId} />}
+
       {/* Cost tracking */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -1838,6 +1841,109 @@ function DependenciesSection({ serviceId, orgId }: { serviceId: string; orgId: s
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {saveMutation.isPending ? t('common.saving') : t('common.save')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ServiceMembersSection({ serviceId, orgId }: { serviceId: string; orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [userId, setUserId] = useState('');
+  const [role, setRole] = useState<'VIEWER' | 'MEMBER' | 'ADMIN'>('VIEWER');
+
+  const { data: membersData } = useQuery({
+    queryKey: ['service-members', serviceId],
+    queryFn: () => api.get<{ members: any[] }>(`/services/${serviceId}/members`),
+  });
+
+  const { data: orgMembersData } = useQuery({
+    queryKey: ['org-members', orgId],
+    queryFn: () => api.get<{ members: any[] }>(`/orgs/${orgId}/members`),
+    enabled: !!orgId,
+  });
+
+  const addMutation = useMutation({
+    mutationFn: () => api.put(`/services/${serviceId}/members`, { userId, role }),
+    onSuccess: () => {
+      toast.success(t('services.memberAdded'));
+      setUserId('');
+      queryClient.invalidateQueries({ queryKey: ['service-members', serviceId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (uid: string) => api.delete(`/services/${serviceId}/members/${uid}`),
+    onSuccess: () => {
+      toast.success(t('services.memberRemoved'));
+      queryClient.invalidateQueries({ queryKey: ['service-members', serviceId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const members = membersData?.members || [];
+  const orgMembers = orgMembersData?.members || [];
+  const eligibleUsers = orgMembers.filter((m: any) => !members.some((sm: any) => sm.userId === m.user.id));
+
+  return (
+    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.members')}</h2>
+      {members.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t('services.noMembers')}</p>
+      ) : (
+        <ul className="space-y-2 mb-4">
+          {members.map((m: any) => (
+            <li key={m.id} className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{m.user.name || m.user.email}</p>
+                <p className="text-xs text-gray-500">{m.user.email}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">{m.role}</span>
+                <button
+                  onClick={() => removeMutation.mutate(m.userId)}
+                  disabled={removeMutation.isPending}
+                  className="text-gray-400 hover:text-red-500 disabled:opacity-50"
+                >
+                  {t('common.delete')}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {eligibleUsers.length > 0 && (
+        <div className="flex gap-2">
+          <select
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          >
+            <option value="">{t('services.selectUser')}</option>
+            {eligibleUsers.map((m: any) => (
+              <option key={m.user.id} value={m.user.id}>{m.user.name || m.user.email}</option>
+            ))}
+          </select>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value as any)}
+            className="w-28 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          >
+            <option value="VIEWER">VIEWER</option>
+            <option value="MEMBER">MEMBER</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+          <button
+            onClick={() => addMutation.mutate()}
+            disabled={!userId || addMutation.isPending}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {t('common.add')}
           </button>
         </div>
       )}
