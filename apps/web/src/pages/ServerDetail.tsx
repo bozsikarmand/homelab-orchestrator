@@ -15,16 +15,20 @@ const SERVICE_TYPES = [
 ];
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
+import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
 import { Modal } from '../components/ui/Modal';
-import { ArrowLeft, Play, Shield, PlusCircle, Server } from 'lucide-react';
+import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench } from 'lucide-react';
+import clsx from 'clsx';
 
 export default function ServerDetail() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
   const [showVmModal, setShowVmModal] = useState(false);
   const [vmServiceTypes, setVmServiceTypes] = useState<Record<number, string>>({});
   const [vmCustomHostnames, setVmCustomHostnames] = useState<Record<number, string>>({});
@@ -51,6 +55,16 @@ export default function ServerDetail() {
     onSuccess: () => {
       toast.success(t('servers.hardenStarted'));
       queryClient.invalidateQueries({ queryKey: ['server', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const maintenanceMutation = useMutation({
+    mutationFn: (enabled: boolean) => api.patch(`/servers/${id}/maintenance`, { enabled }),
+    onSuccess: () => {
+      toast.success(t('servers.maintenanceToggled'));
+      queryClient.invalidateQueries({ queryKey: ['server', id] });
+      queryClient.invalidateQueries({ queryKey: ['servers', orgId] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -135,6 +149,18 @@ export default function ServerDetail() {
               {t('servers.importVms')}
             </button>
           )}
+          <button
+            onClick={() => maintenanceMutation.mutate(!server.maintenanceMode)}
+            disabled={maintenanceMutation.isPending}
+            className={clsx(
+              'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50',
+              server.maintenanceMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-gray-600 hover:bg-gray-700',
+            )}
+            title={server.maintenanceMode ? t('servers.maintenanceOnDesc') : t('servers.maintenanceOffDesc')}
+          >
+            <Wrench className="w-4 h-4" />
+            {server.maintenanceMode ? t('servers.maintenanceOn') : t('servers.maintenanceOff')}
+          </button>
           <StatusBadge status={server.status} />
         </div>
       </div>

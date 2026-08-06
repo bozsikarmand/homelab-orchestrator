@@ -62,6 +62,31 @@ serversRouter.get('/:id', requireServerAccess('VIEWER'), async (req, res, next) 
   }
 });
 
+// Toggle maintenance mode for a server
+serversRouter.patch('/:id/maintenance', requireServerAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serverId = (req.params as Record<string, string>).id;
+    const schema = z.object({ enabled: z.boolean() });
+    const { enabled } = schema.parse(req.body);
+
+    const server = await prisma.server.update({
+      where: { id: serverId },
+      data: { maintenanceMode: enabled },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVER_UPDATED',
+      resource: 'server',
+      resourceId: server.id,
+      details: { maintenanceMode: enabled },
+    });
+
+    res.json({ id: server.id, maintenanceMode: server.maintenanceMode });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // List VMs available on this server (for adoption)
 serversRouter.get('/:id/vms', requireServerAccess('VIEWER'), async (req, res, next) => {
   try {
