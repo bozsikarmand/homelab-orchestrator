@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
-import { Server, Box, Activity, Plus, ArrowRight, Wallet } from 'lucide-react';
+import { Server, Box, Activity, Plus, ArrowRight, Wallet, History } from 'lucide-react';
 import { formatDistanceToNow } from '../lib/utils';
 
 export default function Dashboard() {
@@ -38,6 +38,13 @@ export default function Dashboard() {
     queryFn: () => api.get<{ total: number; currency: string }>(`/orgs/${orgId}/costs`),
     enabled: !!orgId,
     refetchInterval: 60000,
+  });
+
+  const { data: activityData } = useQuery({
+    queryKey: ['activity', orgId],
+    queryFn: () => api.get<{ activity: any[] }>(`/audit/activity/${orgId}?limit=10`),
+    enabled: !!orgId,
+    refetchInterval: 15000,
   });
 
   const servers = serversData?.servers || [];
@@ -215,6 +222,39 @@ export default function Dashboard() {
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      </div>
+
+      {/* Activity feed */}
+      <div className="mt-8">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+            <History className="w-5 h-5 text-brand-600" />
+            {t('dashboard.activity', { defaultValue: 'Recent activity' })}
+          </h2>
+          <Link to="/audit" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
+            {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          {activityData?.activity?.length ? (
+            <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+              {activityData.activity.map((entry: any) => (
+                <li key={entry.id} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{entry.action}</span>
+                    <span className="text-sm text-gray-500"> — {entry.resource}{entry.resourceId ? ` (${entry.resourceId.slice(0, 8)})` : ''}</span>
+                    {entry.details && Object.keys(entry.details).length > 0 && (
+                      <p className="text-xs text-gray-400">{JSON.stringify(entry.details).slice(0, 80)}</p>
+                    )}
+                  </div>
+                  <span className="text-xs text-gray-400">{formatDistanceToNow(new Date(entry.createdAt), t)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">{t('dashboard.noActivity', { defaultValue: 'No recent activity' })}</p>
           )}
         </div>
       </div>
