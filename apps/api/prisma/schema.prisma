@@ -55,6 +55,7 @@ model Organization {
   maintenanceWindows MaintenanceWindow[]
   backupTargets BackupTarget[]
   firewallRules FirewallRule[]
+  webhookSubscriptions WebhookSubscription[]
   drRunbookExecutions DrRunbookExecution[]
 
   @@index([slug])
@@ -1169,6 +1170,25 @@ model FirewallRule {
 
   @@index([orgId])
   @@map("firewall_rules")
+}
+
+model WebhookSubscription {
+  id            String   @id @default(cuid())
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  url           String
+  secret        String   // HMAC secret
+  events        String[] // e.g. service.deployed, backup.completed, alert.created
+  enabled       Boolean  @default(true)
+  label         String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([orgId])
+  @@index([events])
+  @@map("webhook_subscriptions")
 }
 
 model DrRunbookExecution {

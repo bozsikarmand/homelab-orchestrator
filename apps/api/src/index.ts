@@ -25,6 +25,7 @@ import { apiKeysRouter } from './routes/api-keys.js';
 import { billingRouter, stripeWebhookRouter } from './routes/billing.js';
 import { traefikRouter } from './routes/traefik.js';
 import { webhooksRouter } from './routes/webhooks.js';
+import { webhookSubscriptionsRouter } from './routes/webhook-subscriptions.js';
 import { setupRouter } from './routes/setup.js';
 import { backupsRouter } from './routes/backups.js';
 import { drRouter } from './routes/dr.js';
@@ -190,6 +191,7 @@ app.use('/api/traefik', traefikRouter);
 
 // Git webhooks (public — secured by per-app webhook tokens)
 app.use('/api/webhooks', webhooksRouter);
+app.use('/api/webhook-subscriptions', apiRateLimit, webhookSubscriptionsRouter);
 
 // API routes
 app.use('/api/auth', authRateLimit, authRouter);
