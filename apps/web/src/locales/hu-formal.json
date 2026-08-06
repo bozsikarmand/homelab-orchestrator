@@ -224,6 +224,8 @@
     "autoScaleCpu": "CPU küszöb %",
     "autoScaleMemory": "Memória küszöb %",
     "autoScaleSaved": "Automatikus skálázás mentve",
+    "migrateDatabase": "DB migráció",
+    "migrationStarted": "Adatbázis migráció elindítva",
     "members": "Tagok",
     "noMembers": "Még nincsenek szolgáltatás-specifikus tagok",
     "memberAdded": "Tag hozzáadva",

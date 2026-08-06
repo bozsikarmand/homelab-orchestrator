@@ -25,6 +25,7 @@ import { handleBackupKeyRotation } from './handlers/backup-key-rotation.js';
 import { handleBackupReplication } from './handlers/backup-replication.js';
 import { handleHealthCheck } from './handlers/health-check.js';
 import { handleAcmeRenewal } from './handlers/acme-renewal.js';
+import { handleDbMigration } from './handlers/db-migration.js';
 import { handleRefreshGeoIP } from './handlers/refresh-geoip.js';
 import { handleApexGitSync } from './handlers/apex-git-sync.js';
 import { handleApexUpdate } from './handlers/apex-update.js';
@@ -66,6 +67,7 @@ const handlers: Record<string, JobHandler> = {
   'service-task': handleServiceTask,
   'security-scan': handleSecurityScan,
   'acme-renewal': handleAcmeRenewal,
+  'db-migration': handleDbMigration,
   'app-rollback': handleAppRollback,
   'app-preview': handleAppPreview,
 };
