@@ -22,6 +22,7 @@ import {
   ChevronDown,
   Bell,
   Users,
+  LifeBuoy,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -43,6 +44,7 @@ export default function Layout() {
     { path: '/jobs', icon: ListTodo, label: t('nav.jobs') },
     { path: '/monitoring', icon: Activity, label: t('nav.monitoring') },
     { path: '/backups', icon: Archive, label: t('nav.backups') },
+    { path: '/disaster-recovery', icon: LifeBuoy, label: t('nav.disasterRecovery') },
     { path: '/audit', icon: Shield, label: t('nav.audit') },
     { path: '/members', icon: Users, label: t('nav.members') },
     { path: '/settings', icon: Settings, label: t('nav.settings') },
