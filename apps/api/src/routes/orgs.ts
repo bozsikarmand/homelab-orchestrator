@@ -528,6 +528,48 @@ orgsRouter.patch('/:orgId/budget', authenticate, requireOrg('ADMIN'), async (req
   }
 });
 
+// Cost anomaly detection (current vs previous period)
+orgsRouter.get('/:orgId/cost-anomalies', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const days = Math.min(Number(req.query.days) || 30, 365);
+    const threshold = Math.min(Number(req.query.threshold) || 20, 100);
+
+    const now = new Date();
+    const currentStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const previousStart = new Date(currentStart.getTime() - days * 24 * 60 * 60 * 1000);
+
+    const servers = await prisma.server.findMany({
+      where: { orgId },
+      select: { id: true, costPerHour: true, status: true, createdAt: true },
+    });
+
+    const hoursInPeriod = days * 24;
+    const currentSpend = servers
+      .filter((s) => s.status === 'CONNECTED')
+      .reduce((sum, s) => sum + Number(s.costPerHour || 0) * hoursInPeriod, 0);
+
+    const previousSpend = servers
+      .filter((s) => s.createdAt < currentStart)
+      .reduce((sum, s) => sum + Number(s.costPerHour || 0) * hoursInPeriod, 0);
+
+    const increasePct = previousSpend > 0 ? ((currentSpend - previousSpend) / previousSpend) * 100 : 0;
+    const anomalous = increasePct > threshold;
+
+    res.json({
+      days,
+      threshold,
+      currentSpend,
+      previousSpend,
+      increasePct: Math.round(increasePct * 10) / 10,
+      anomalous,
+      serverCount: servers.filter((s) => s.status === 'CONNECTED').length,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Get current spend vs budget
 orgsRouter.get('/:orgId/budget', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
   try {

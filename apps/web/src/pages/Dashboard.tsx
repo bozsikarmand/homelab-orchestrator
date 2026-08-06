@@ -50,6 +50,13 @@ export default function Dashboard() {
     refetchInterval: 60000,
   });
 
+  const { data: costAnomalyData } = useQuery({
+    queryKey: ['org-cost-anomalies', orgId],
+    queryFn: () => api.get<{ anomalous: boolean; increasePct: number; currentSpend: number; previousSpend: number }>(`/orgs/${orgId}/cost-anomalies`),
+    enabled: !!orgId,
+    refetchInterval: 60000,
+  });
+
   const { data: activityData } = useQuery({
     queryKey: ['activity', orgId],
     queryFn: () => api.get<{ activity: any[] }>(`/audit/activity/${orgId}?limit=10`),
@@ -135,6 +142,20 @@ export default function Dashboard() {
               </label>
             ))}
           </div>
+        </div>
+      )}
+
+      {costAnomalyData?.anomalous && (
+        <div className="mb-6 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium text-red-800 dark:text-red-200">
+              {t('dashboard.costAnomaly', { defaultValue: 'Cost anomaly detected' })}
+            </p>
+            <p className="text-xs text-red-600 dark:text-red-300">
+              {t('dashboard.costAnomalyDesc', { defaultValue: 'Spending increased {{pct}}% compared to previous period', pct: costAnomalyData.increasePct })}
+            </p>
+          </div>
+          <Link to="/billing" className="text-sm font-medium text-red-700 dark:text-red-300 hover:underline">{t('common.view')}</Link>
         </div>
       )}
 

@@ -115,7 +115,9 @@
     "widgets": "Widgets",
     "visibleWidgets": "Visible widgets",
     "resources": "Resources",
-    "jobs": "Jobs"
+    "jobs": "Jobs",
+    "costAnomaly": "Cost anomaly detected",
+    "costAnomalyDesc": "Spending increased {{pct}}% compared to previous period"
   },
   "servers": {
     "title": "Servers",
