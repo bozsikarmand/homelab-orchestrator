@@ -19,7 +19,7 @@ import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
 import { Modal } from '../components/ui/Modal';
-import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench, Eraser, KeyRound } from 'lucide-react';
+import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench, Eraser, KeyRound, Trash2, Plus } from 'lucide-react';
 import clsx from 'clsx';
 
 export default function ServerDetail() {
@@ -86,6 +86,29 @@ export default function ServerDetail() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const [showSnapshotForm, setShowSnapshotForm] = useState(false);
+  const [newSnapshot, setNewSnapshot] = useState({ vmId: '', name: '', cronExpression: '', retentionCount: 3 });
+
+  const createSnapshotScheduleMutation = useMutation({
+    mutationFn: (data: any) => api.post(`/servers/${id}/snapshot-schedules`, data),
+    onSuccess: () => {
+      toast.success(t('servers.snapshotScheduleCreated'));
+      setShowSnapshotForm(false);
+      setNewSnapshot({ vmId: '', name: '', cronExpression: '', retentionCount: 3 });
+      queryClient.invalidateQueries({ queryKey: ['snapshot-schedules', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const deleteSnapshotScheduleMutation = useMutation({
+    mutationFn: (scheduleId: string) => api.delete(`/servers/${id}/snapshot-schedules/${scheduleId}`),
+    onSuccess: () => {
+      toast.success(t('servers.snapshotScheduleDeleted'));
+      queryClient.invalidateQueries({ queryKey: ['snapshot-schedules', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const [costForm, setCostForm] = useState({ costPerHour: '0', costCurrency: 'EUR' });
   const costMutation = useMutation({
     mutationFn: () => api.patch(`/servers/${id}/cost`, {
@@ -137,6 +160,12 @@ export default function ServerDetail() {
   if (!server) {
     return <p className="text-gray-500 dark:text-gray-400">{t('servers.notFound')}</p>;
   }
+
+  const { data: snapshotSchedulesData } = useQuery({
+    queryKey: ['snapshot-schedules', id],
+    queryFn: () => api.get<{ schedules: any[] }>(`/servers/${id}/snapshot-schedules`),
+    enabled: !!id && server?.provider?.type === 'PROXMOX',
+  });
 
   useEffect(() => {
     setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
@@ -293,6 +322,80 @@ export default function ServerDetail() {
           )}
         </div>
       </div>
+
+      {/* VM Snapshot Schedules */}
+      {server.provider?.type === 'PROXMOX' && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('servers.snapshotSchedules', { defaultValue: 'VM Snapshot Schedules' })}</h2>
+            <button
+              onClick={() => setShowSnapshotForm(true)}
+              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+            >
+              <Plus className="w-3 h-3" /> {t('servers.newSnapshotSchedule', { defaultValue: 'New schedule' })}
+            </button>
+          </div>
+          {showSnapshotForm && (
+            <div className="mb-4 grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                value={newSnapshot.vmId}
+                onChange={(e) => setNewSnapshot((s) => ({ ...s, vmId: e.target.value }))}
+                placeholder="VM ID"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <input
+                type="text"
+                value={newSnapshot.name}
+                onChange={(e) => setNewSnapshot((s) => ({ ...s, name: e.target.value }))}
+                placeholder={t('servers.snapshotScheduleName', { defaultValue: 'Schedule name' })}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <input
+                type="text"
+                value={newSnapshot.cronExpression}
+                onChange={(e) => setNewSnapshot((s) => ({ ...s, cronExpression: e.target.value }))}
+                placeholder="0 2 * * *"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <input
+                type="number"
+                value={newSnapshot.retentionCount}
+                onChange={(e) => setNewSnapshot((s) => ({ ...s, retentionCount: Number(e.target.value) }))}
+                placeholder="Retention"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <div className="col-span-2 flex gap-2 justify-end">
+                <button onClick={() => setShowSnapshotForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+                <button
+                  onClick={() => createSnapshotScheduleMutation.mutate({ ...newSnapshot, vmId: Number(newSnapshot.vmId) })}
+                  disabled={!newSnapshot.vmId || !newSnapshot.name || !newSnapshot.cronExpression || createSnapshotScheduleMutation.isPending}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {createSnapshotScheduleMutation.isPending ? t('common.loading') : t('common.create')}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="space-y-2">
+            {snapshotSchedulesData?.schedules && snapshotSchedulesData.schedules.length > 0 ? (
+              snapshotSchedulesData.schedules.map((s: any) => (
+                <div key={s.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</span>
+                    <span className="ml-2 text-xs text-gray-500">VM {s.vmId} · {s.cronExpression} · keep {s.retentionCount}</span>
+                  </div>
+                  <button onClick={() => deleteSnapshotScheduleMutation.mutate(s.id)} disabled={deleteSnapshotScheduleMutation.isPending} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title={t('common.delete')}>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('servers.noSnapshotSchedules', { defaultValue: 'No snapshot schedules' })}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Recent Jobs */}
       {server.jobs?.length > 0 && (
