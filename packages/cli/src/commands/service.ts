@@ -188,3 +188,63 @@ serviceCommand
     }
     process.exit(0);
   });
+
+function bulkActionCommand(action: 'start' | 'stop' | 'restart' | 'destroy') {
+  const descriptions: Record<string, string> = {
+    start: 'Start multiple services by ID (comma-separated)',
+    stop: 'Stop multiple services by ID (comma-separated)',
+    restart: 'Restart multiple services by ID (comma-separated)',
+    destroy: 'Destroy multiple services by ID (comma-separated)',
+  };
+  const jobTypes: Record<string, string> = {
+    start: 'start-service',
+    stop: 'stop-service',
+    restart: 'restart-service',
+    destroy: 'destroy-service',
+  };
+
+  return serviceCommand
+    .command(`${action}-bulk <ids>`)
+    .description(descriptions[action])
+    .action(async (ids: string) => {
+      const idList = ids.split(',').map((s) => s.trim()).filter(Boolean);
+      if (idList.length === 0) {
+        console.error('No service IDs provided');
+        process.exit(1);
+      }
+
+      const services = await prisma.service.findMany({
+        where: { id: { in: idList } },
+      });
+
+      if (services.length === 0) {
+        console.error('No matching services found');
+        process.exit(1);
+      }
+
+      if (services.length !== idList.length) {
+        const foundIds = new Set(services.map((s) => s.id));
+        const missing = idList.filter((id) => !foundIds.has(id));
+        console.warn(`Some IDs were not found: ${missing.join(', ')}`);
+      }
+
+      const results: { serviceId: string; jobId: string | number | undefined }[] = [];
+      for (const service of services) {
+        const bullJob = await jobQueue.add(jobTypes[action], {
+          jobId: `cli-${action}-bulk-${Date.now()}-${service.id.slice(0, 8)}`,
+          serviceId: service.id,
+          orgId: service.orgId,
+        });
+        results.push({ serviceId: service.id, jobId: bullJob.id });
+        console.log(`Queued ${action} for ${service.name} (${service.id.slice(0, 8)}): job ${bullJob.id}`);
+      }
+
+      console.log(`\nTotal queued: ${results.length}`);
+      process.exit(0);
+    });
+}
+
+bulkActionCommand('start');
+bulkActionCommand('stop');
+bulkActionCommand('restart');
+bulkActionCommand('destroy');
