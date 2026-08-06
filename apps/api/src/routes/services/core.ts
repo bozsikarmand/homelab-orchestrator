@@ -68,6 +68,71 @@ function topoSort(services: Array<{ id: string; dependsOn: string[] }>, edges: {
   return { order, cycle: order.length !== services.length };
 }
 
+// Service credential version history
+coreRouter.get('/:id/credentials/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const versions = await prisma.serviceCredentialVersion.findMany({
+      where: { serviceId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: { id: true, createdAt: true, createdById: true },
+    });
+    res.json({ versions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/credentials/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { credentials: true } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const version = await prisma.serviceCredentialVersion.create({
+      data: {
+        serviceId,
+        value: service.credentials || '',
+        createdById: req.user!.userId,
+      },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { credentialVersionSaved: version.id },
+    });
+
+    res.status(201).json({ version });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/credentials/versions/:versionId/restore', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const versionId = (req.params as Record<string, string>).versionId;
+    const version = await prisma.serviceCredentialVersion.findUnique({ where: { id: versionId } });
+    if (!version || version.serviceId !== serviceId) throw new AppError(404, 'Version not found', 'NOT_FOUND');
+
+    await prisma.service.update({ where: { id: serviceId }, data: { credentials: version.value } });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { credentialVersionRestored: versionId },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Git build statuses for a service
 coreRouter.get('/:id/builds', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
