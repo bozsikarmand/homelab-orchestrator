@@ -118,7 +118,8 @@
     "resources": "Resources",
     "jobs": "Jobs",
     "costAnomaly": "Cost anomaly detected",
-    "costAnomalyDesc": "Spending increased {{pct}}% compared to previous period"
+    "costAnomalyDesc": "Spending increased {{pct}}% compared to previous period",
+    "costByTag": "Cost by tag"
   },
   "servers": {
     "title": "Servers",

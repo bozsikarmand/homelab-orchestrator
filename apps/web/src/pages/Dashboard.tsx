@@ -57,6 +57,13 @@ export default function Dashboard() {
     refetchInterval: 60000,
   });
 
+  const { data: costByTagData } = useQuery({
+    queryKey: ['org-costs-by-tag', orgId],
+    queryFn: () => api.get<{ tags: any[]; total: number }>(`/orgs/${orgId}/costs-by-tag`),
+    enabled: !!orgId,
+    refetchInterval: 60000,
+  });
+
   const { data: activityData } = useQuery({
     queryKey: ['activity', orgId],
     queryFn: () => api.get<{ activity: any[] }>(`/audit/activity/${orgId}?limit=10`),
@@ -156,6 +163,26 @@ export default function Dashboard() {
             </p>
           </div>
           <Link to="/billing" className="text-sm font-medium text-red-700 dark:text-red-300 hover:underline">{t('common.view')}</Link>
+        </div>
+      )}
+
+      {/* Cost by tag */}
+      {costByTagData && costByTagData.tags.length > 0 && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('dashboard.costByTag', { defaultValue: 'Cost by tag' })}</h2>
+          <div className="space-y-3">
+            {costByTagData.tags.map((tag: any) => (
+              <div key={tag.tag}>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="text-gray-700 dark:text-gray-300">{tag.tag} ({tag.services})</span>
+                  <span className="text-gray-900 dark:text-white font-medium">{tag.amount.toFixed(2)} {tag.currency}</span>
+                </div>
+                <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                  <div className="h-full rounded-full bg-brand-600" style={{ width: `${costByTagData.total > 0 ? (tag.amount / costByTagData.total) * 100 : 0}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
