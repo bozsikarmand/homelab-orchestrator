@@ -8,8 +8,9 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp, Play, Square, RotateCcw } from 'lucide-react';
+import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp, Play, Square, RotateCcw, GitBranch } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
+import clsx from 'clsx';
 
 const ACTIVE_STATUSES = ['DEPLOYING', 'DESTROYING', 'CONNECTING', 'HARDENING'];
 
@@ -34,6 +35,7 @@ export default function Services() {
   const [confirmBulkAction, setConfirmBulkAction] = useState<{ action: 'start' | 'stop' | 'restart' | 'destroy'; ids: string[] } | null>(null);
   const [expandedLogs, setExpandedLogs] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [showGraph, setShowGraph] = useState(false);
 
   const { data: orgSettings } = useQuery({
     queryKey: ['org-settings', orgId],
@@ -50,6 +52,12 @@ export default function Services() {
       const services = query.state.data?.services || [];
       return services.some((s: any) => ACTIVE_STATUSES.includes(s.status)) ? 3000 : false;
     },
+  });
+
+  const { data: graphData } = useQuery({
+    queryKey: ['services-graph', orgId],
+    queryFn: () => api.get<{ nodes: any[]; edges: any[]; order: string[] | null; cycle: boolean }>(`/services/org/${orgId}/graph`),
+    enabled: !!orgId && showGraph,
   });
 
   const destroyMutation = useMutation({
@@ -101,13 +109,42 @@ export default function Services() {
     <div>
       <div className="mb-8 flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('services.title')}</h1>
-        <Link
-          to="/marketplace"
-          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
-        >
-          {t('common.deploy')}
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowGraph((s) => !s)}
+            className={clsx(
+              'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+              showGraph ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800',
+            )}
+          >
+            <GitBranch className="w-4 h-4" />
+            {t('services.dependencies', { defaultValue: 'Dependencies' })}
+          </button>
+          <Link
+            to="/marketplace"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+          >
+            {t('common.deploy')}
+          </Link>
+        </div>
       </div>
+
+      {showGraph && graphData && (
+        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-medium text-gray-900 dark:text-white">{t('services.dependencyGraph')}</h2>
+            {graphData.cycle && (
+              <span className="text-xs text-red-600 dark:text-red-400">{t('services.dependencyCycle')}</span>
+            )}
+          </div>
+          <DependencyGraph nodes={graphData.nodes} edges={graphData.edges} />
+          {graphData.order && (
+            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              {t('services.startupOrder')}: {graphData.order.map((id) => graphData.nodes.find((n) => n.id === id)?.name || id).join(' → ')}
+            </p>
+          )}
+        </div>
+      )}
 
       {services.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-white dark:bg-gray-900 p-3 border border-gray-200 dark:border-gray-800">
@@ -324,5 +361,56 @@ export default function Services() {
         loading={bulkActionMutation.isPending}
       />
     </div>
+  );
+}
+
+function DependencyGraph({ nodes, edges }: { nodes: any[]; edges: { from: string; to: string }[] }) {
+  const width = 600;
+  const height = Math.max(200, nodes.length * 60);
+  const nodePositions = new Map<string, { x: number; y: number }>();
+  const cols = Math.ceil(Math.sqrt(nodes.length));
+  nodes.forEach((n, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    nodePositions.set(n.id, {
+      x: 60 + col * ((width - 120) / Math.max(1, cols - 1 || 1)),
+      y: 40 + row * ((height - 80) / Math.max(1, Math.ceil(nodes.length / cols) - 1 || 1)),
+    });
+  });
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-64">
+      {edges.map((e, i) => {
+        const from = nodePositions.get(e.from);
+        const to = nodePositions.get(e.to);
+        if (!from || !to) return null;
+        return (
+          <line
+            key={i}
+            x1={from.x}
+            y1={from.y}
+            x2={to.x}
+            y2={to.y}
+            stroke="#9ca3af"
+            strokeWidth="1.5"
+            markerEnd="url(#arrow)"
+          />
+        );
+      })}
+      <defs>
+        <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#9ca3af" />
+        </marker>
+      </defs>
+      {nodes.map((n) => {
+        const pos = nodePositions.get(n.id)!;
+        return (
+          <g key={n.id} transform={`translate(${pos.x},${pos.y})`}>
+            <circle r="8" className={n.status === 'RUNNING' ? 'fill-green-500' : 'fill-gray-400'} />
+            <text x="12" y="4" className="text-xs fill-gray-700 dark:fill-gray-300">{n.name}</text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
