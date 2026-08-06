@@ -109,7 +109,9 @@
     "addServer": "Szerver hozzáadása",
     "deployService": "Szolgáltatás telepítése",
     "avgCpu": "Átl. CPU",
-    "monthlyCost": "Havi költség"
+    "monthlyCost": "Havi költség",
+    "budgetUsed": "Felhasznált keret",
+    "overBudget": "Keret túllépve"
   },
   "servers": {
     "title": "Szerverek",
@@ -300,6 +302,9 @@
     "themeLight": "Világos",
     "themeDark": "Sötét",
     "themeSystem": "Rendszer",
+    "budget": "Havi költségkeret",
+    "monthlyBudget": "Keret összege",
+    "budgetSaved": "Költségkeret mentve",
     "acme": "ACME / Let's Encrypt",
     "acmeEmail": "ACME email",
     "acmeEnabled": "Automatikus tanúsítvány megújítás engedélyezése",

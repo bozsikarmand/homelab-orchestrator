@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
 import { Server, Box, Activity, Plus, ArrowRight, Wallet, History } from 'lucide-react';
+import clsx from 'clsx';
 import { formatDistanceToNow } from '../lib/utils';
 
 export default function Dashboard() {
@@ -36,6 +37,13 @@ export default function Dashboard() {
   const { data: costsData } = useQuery({
     queryKey: ['org-costs', orgId],
     queryFn: () => api.get<{ total: number; currency: string }>(`/orgs/${orgId}/costs`),
+    enabled: !!orgId,
+    refetchInterval: 60000,
+  });
+
+  const { data: budgetData } = useQuery({
+    queryKey: ['org-budget', orgId],
+    queryFn: () => api.get<{ budget: number | null; currency: string; currentSpend: number; overBudget: boolean }>(`/orgs/${orgId}/budget`),
     enabled: !!orgId,
     refetchInterval: 60000,
   });
@@ -148,6 +156,22 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
+          {budgetData?.budget !== null && budgetData?.budget !== undefined && (
+            <div className="mt-4">
+              <div className="flex justify-between text-xs mb-1">
+                <span className={budgetData.overBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
+                  {budgetData.overBudget ? t('dashboard.overBudget', { defaultValue: 'Over budget' }) : t('dashboard.budgetUsed', { defaultValue: 'Budget used' })}
+                </span>
+                <span className="text-gray-500">{budgetData.currentSpend.toFixed(2)} / {Number(budgetData.budget).toFixed(2)} {budgetData.currency}</span>
+              </div>
+              <div className="h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                <div
+                  className={clsx('h-full rounded-full', budgetData.overBudget ? 'bg-red-500' : 'bg-brand-600')}
+                  style={{ width: `${Math.min(100, (budgetData.currentSpend / Number(budgetData.budget)) * 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
