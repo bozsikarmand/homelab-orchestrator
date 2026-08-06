@@ -817,6 +817,13 @@
     "cooldown": "lehűlés",
     "ruleCreated": "Riasztási szabály létrehozva",
     "ruleDeleted": "Riasztási szabály törölve",
+    "maintenanceWindows": "Karbantartási ablakok",
+    "newWindow": "Új ablak",
+    "windowName": "Ablak neve",
+    "recurring": "Naponta ismétlődő",
+    "windowCreated": "Karbantartási ablak létrehozva",
+    "windowDeleted": "Karbantartási ablak törölve",
+    "noWindows": "Nincsenek karbantartási ablakok",
     "activeAlertsCount": "{{count}} aktív riasztás",
     "noAlerts": "Nincs riasztás",
     "notifications": {

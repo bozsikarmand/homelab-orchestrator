@@ -129,6 +129,40 @@ export default function Monitoring() {
     channels: ['in_app'],
   });
 
+  const [showWindowForm, setShowWindowForm] = useState(false);
+  const [newWindow, setNewWindow] = useState({
+    name: '',
+    startsAt: '',
+    endsAt: '',
+    recurring: false,
+  });
+
+  const { data: windowsData } = useQuery({
+    queryKey: ['maintenance-windows', orgId],
+    queryFn: () => api.get<{ windows: any[] }>(`/monitoring/maintenance-windows/${orgId}`),
+    enabled: !!orgId,
+  });
+
+  const createWindowMutation = useMutation({
+    mutationFn: (data: any) => api.post(`/monitoring/maintenance-windows/${orgId}`, data),
+    onSuccess: () => {
+      toast.success(t('monitoring.windowCreated', { defaultValue: 'Maintenance window created' }));
+      setShowWindowForm(false);
+      setNewWindow({ name: '', startsAt: '', endsAt: '', recurring: false });
+      queryClient.invalidateQueries({ queryKey: ['maintenance-windows', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteWindowMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/monitoring/maintenance-windows/${orgId}/${id}`),
+    onSuccess: () => {
+      toast.success(t('monitoring.windowDeleted', { defaultValue: 'Maintenance window deleted' }));
+      queryClient.invalidateQueries({ queryKey: ['maintenance-windows', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const createRuleMutation = useMutation({
     mutationFn: (data: any) => api.post('/monitoring/rules', data),
     onSuccess: () => {
@@ -585,6 +619,89 @@ export default function Monitoring() {
           ))}
         </div>
       </div>
+
+      {/* Maintenance windows */}
+      {orgId && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.maintenanceWindows', { defaultValue: 'Maintenance Windows' })}</span>
+            <button
+              onClick={() => setShowWindowForm(true)}
+              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+            >
+              <Plus className="w-3 h-3" />
+              {t('monitoring.newWindow', { defaultValue: 'New window' })}
+            </button>
+          </div>
+          {showWindowForm && (
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 space-y-2">
+              <input
+                type="text"
+                value={newWindow.name}
+                onChange={(e) => setNewWindow((w) => ({ ...w, name: e.target.value }))}
+                placeholder={t('monitoring.windowName', { defaultValue: 'Window name' })}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="datetime-local"
+                  value={newWindow.startsAt}
+                  onChange={(e) => setNewWindow((w) => ({ ...w, startsAt: e.target.value }))}
+                  className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                />
+                <input
+                  type="datetime-local"
+                  value={newWindow.endsAt}
+                  onChange={(e) => setNewWindow((w) => ({ ...w, endsAt: e.target.value }))}
+                  className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={newWindow.recurring}
+                  onChange={(e) => setNewWindow((w) => ({ ...w, recurring: e.target.checked }))}
+                  className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                />
+                {t('monitoring.recurring', { defaultValue: 'Recurring daily' })}
+              </label>
+              <div className="flex gap-2 justify-end">
+                <button onClick={() => setShowWindowForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+                <button
+                  onClick={() => createWindowMutation.mutate(newWindow)}
+                  disabled={!newWindow.name || !newWindow.startsAt || !newWindow.endsAt || createWindowMutation.isPending}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {createWindowMutation.isPending ? t('common.loading') : t('common.create')}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+            {windowsData?.windows && windowsData.windows.length > 0 ? (
+              windowsData.windows.map((w: any) => (
+                <div key={w.id} className="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{w.name}</span>
+                    <span className="ml-2 text-xs text-gray-500">{new Date(w.startsAt).toLocaleString()} — {new Date(w.endsAt).toLocaleString()}</span>
+                    {w.recurring && <span className="ml-2 text-xs text-brand-600">{t('monitoring.recurring', { defaultValue: 'Recurring daily' })}</span>}
+                  </div>
+                  <button
+                    onClick={() => deleteWindowMutation.mutate(w.id)}
+                    disabled={deleteWindowMutation.isPending}
+                    className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                    title={t('common.delete')}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noWindows', { defaultValue: 'No maintenance windows' })}</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
