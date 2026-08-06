@@ -89,3 +89,68 @@ jobCommand
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   });
+
+jobCommand
+  .command('watch <id>')
+  .description('Watch a job until it finishes (status + progress + logs)')
+  .action(async (id: string) => {
+    const job = await prisma.job.findFirst({
+      where: { id: { startsWith: id } },
+      include: {
+        service: { select: { name: true } },
+        server: { select: { name: true } },
+      },
+    });
+
+    if (!job) {
+      console.error(`Job not found: ${id}`);
+      process.exit(1);
+    }
+
+    console.log(`Watching job ${job.id.slice(0, 8)} (${job.type})`);
+    if (job.service?.name) console.log(`Service: ${job.service.name}`);
+    if (job.server?.name) console.log(`Server: ${job.server.name}`);
+
+    let lastSeenId: string | undefined;
+
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const current = await prisma.job.findUnique({
+        where: { id: job.id },
+      });
+
+      if (!current) {
+        console.error('Job disappeared while watching');
+        process.exit(1);
+      }
+
+      process.stdout.write(`\rStatus: ${current.status} | Progress: ${current.progress}%`);
+
+      const logs = await prisma.jobLog.findMany({
+        where: {
+          jobId: job.id,
+          ...(lastSeenId ? { id: { gt: lastSeenId } } : {}),
+        },
+        take: 1000,
+        orderBy: { createdAt: 'asc' },
+      });
+
+      if (logs.length > 0) {
+        process.stdout.write('\n');
+        for (const log of logs) {
+          const ts = log.createdAt.toISOString();
+          console.log(`[${ts}] ${log.level}: ${log.message}`);
+          lastSeenId = log.id;
+        }
+      }
+
+      if (current.status !== 'RUNNING' && current.status !== 'PENDING') {
+        process.stdout.write('\n');
+        console.log(`Job finished: ${current.status}`);
+        if (current.error) console.error(`Error: ${current.error}`);
+        break;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  });

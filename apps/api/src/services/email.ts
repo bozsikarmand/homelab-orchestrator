@@ -1,6 +1,8 @@
 import nodemailer from 'nodemailer';
 import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
+import { request as httpsRequest } from 'https';
+import { request as httpRequest } from 'http';
 
 interface EmailConfig {
   host: string;
@@ -118,90 +120,7 @@ function createTransporter(config: EmailConfig): nodemailer.Transporter {
   });
 }
 
-/**
- * Send a job status notification email
- */
-export async function sendJobStatusEmail(
-  jobId: string,
-  status: 'COMPLETED' | 'FAILED' | 'CANCELLED',
-  error?: string,
-): Promise<void> {
-  const emailConfig = await getEmailConfig();
-  if (!emailConfig) return;
 
-  const transporter = createTransporter(emailConfig);
-
-  try {
-    const job = await prisma.job.findUnique({
-      where: { id: jobId },
-      include: { org: { select: { name: true } } },
-    });
-
-    if (!job) return;
-
-    // Look up the user who triggered the job
-    let recipientEmail: string | null = null;
-    if (job.triggeredById) {
-      const user = await prisma.user.findUnique({
-        where: { id: job.triggeredById },
-        select: { email: true },
-      });
-      recipientEmail = user?.email || null;
-    }
-
-    if (!recipientEmail) return;
-
-    const statusText =
-      status === 'COMPLETED' ? 'completed successfully'
-      : status === 'FAILED' ? 'failed'
-      : 'was cancelled';
-
-    const subject = `${STATUS_EMOJI[status]} Job ${status}: ${job.type} for ${job.org.name}`;
-
-    const html = buildEmailHtml(`
-      <p>Your job ${escapeHtml(statusText)}.</p>
-      ${detailRow('Status', `<span class="status-badge status-${status.toLowerCase()}">${status}</span>`)}
-      ${detailRow('Job Type', escapeHtml(job.type))}
-      ${detailRow('Organization', escapeHtml(job.org.name))}
-      ${detailRow('Job ID', `<span style="font-family: monospace; font-size: 12px;">${job.id}</span>`)}
-      ${detailRow('Started', job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A')}
-      ${detailRow('Completed', job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A')}
-      ${error ? `
-      <div class="error-box">
-        <div class="error-title">Error Details</div>
-        <div class="error-message">${escapeHtml(error)}</div>
-      </div>` : ''}
-    `);
-
-    const text = [
-      `Homelab Orchestrator - Job ${status}`,
-      '',
-      `Your job ${statusText}.`,
-      '',
-      `Status: ${status}`,
-      `Job Type: ${job.type}`,
-      `Organization: ${job.org.name}`,
-      `Job ID: ${job.id}`,
-      `Started: ${job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A'}`,
-      `Completed: ${job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A'}`,
-      error ? `\nError: ${error}` : '',
-      '',
-      'This is an automated message from Homelab Orchestrator.',
-    ].join('\n').trim();
-
-    await transporter.sendMail({
-      from: emailConfig.from,
-      to: recipientEmail,
-      subject,
-      text,
-      html,
-    });
-
-    console.log(`Email notification sent to ${recipientEmail} for job ${jobId}`);
-  } catch (err) {
-    console.error('Failed to send email notification:', err);
-  }
-}
 
 /**
  * Send a service lifecycle notification email
@@ -278,6 +197,208 @@ export async function sendServiceStatusEmail(
 // =============================================================================
 // HTML template helpers
 // =============================================================================
+
+/**
+ * Send a JSON POST to a webhook URL.
+ */
+async function webhookPost(url: string, payload: unknown): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const client = url.startsWith('https:') ? httpsRequest : httpRequest;
+    const req = client(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'homelab-orchestrator',
+        },
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            resolve();
+          } else {
+            reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
+          }
+        });
+      },
+    );
+    req.on('error', reject);
+    req.write(JSON.stringify(payload));
+    req.end();
+  });
+}
+
+async function sendDiscordNotification(webhookUrl: string, title: string, description: string, color: number): Promise<void> {
+  await webhookPost(webhookUrl, {
+    embeds: [{ title, description, color }],
+  });
+}
+
+async function sendSlackNotification(webhookUrl: string, text: string): Promise<void> {
+  await webhookPost(webhookUrl, { text });
+}
+
+async function sendTelegramNotification(chatOrUrl: string, text: string): Promise<void> {
+  // Accept either a full bot URL or just a chat ID (using TELEGRAM_BOT_TOKEN env)
+  let url: string;
+  if (chatOrUrl.startsWith('http')) {
+    url = chatOrUrl;
+  } else {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) throw new Error('TELEGRAM_BOT_TOKEN not set');
+    url = `https://api.telegram.org/bot${token}/sendMessage`;
+  }
+  await webhookPost(url, { chat_id: chatOrUrl, text, parse_mode: 'HTML' });
+}
+
+async function sendNtfyNotification(topicOrUrl: string, title: string, message: string, tags: string[]): Promise<void> {
+  let url: string;
+  let headers: Record<string, string> = {};
+  if (topicOrUrl.startsWith('http')) {
+    url = topicOrUrl;
+  } else {
+    url = `https://ntfy.sh/${topicOrUrl}`;
+  }
+  headers['Title'] = title;
+  headers['Tags'] = tags.join(',');
+  await new Promise<void>((resolve, reject) => {
+    const client = url.startsWith('https:') ? httpsRequest : httpRequest;
+    const req = client(
+      url,
+      { method: 'POST', headers },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) resolve();
+          else reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
+        });
+      },
+    );
+    req.on('error', reject);
+    req.write(message);
+    req.end();
+  });
+}
+
+/**
+ * Send a job status notification to all configured channels for the triggering user.
+ */
+export async function sendJobStatusEmail(
+  jobId: string,
+  status: 'COMPLETED' | 'FAILED' | 'CANCELLED',
+  error?: string,
+): Promise<void> {
+  try {
+    const job = await prisma.job.findUnique({
+      where: { id: jobId },
+      include: { org: { select: { name: true } } },
+    });
+
+    if (!job || !job.triggeredById) return;
+
+    const user = await prisma.user.findUnique({
+      where: { id: job.triggeredById },
+      include: { notificationPrefs: true },
+    });
+
+    if (!user) return;
+
+    const prefs = user.notificationPrefs;
+    const shouldNotify =
+      status === 'FAILED' ? (prefs?.onJobFailure ?? true)
+      : status === 'COMPLETED' ? (prefs?.onJobSuccess ?? false)
+      : false;
+
+    if (!shouldNotify) return;
+
+    const statusText =
+      status === 'COMPLETED' ? 'completed successfully'
+      : status === 'FAILED' ? 'failed'
+      : 'was cancelled';
+
+    const title = `Job ${status}: ${job.type} for ${job.org.name}`;
+    const textBody = [
+      title,
+      '',
+      `Your job ${statusText}.`,
+      '',
+      `Status: ${status}`,
+      `Job Type: ${job.type}`,
+      `Organization: ${job.org.name}`,
+      `Job ID: ${job.id}`,
+      `Started: ${job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A'}`,
+      `Completed: ${job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A'}`,
+      error ? `\nError: ${error}` : '',
+    ].join('\n').trim();
+
+    const htmlBody = buildEmailHtml(`
+      <p>Your job ${escapeHtml(statusText)}.</p>
+      ${detailRow('Status', `<span class="status-badge status-${status.toLowerCase()}">${status}</span>`)}
+      ${detailRow('Job Type', escapeHtml(job.type))}
+      ${detailRow('Organization', escapeHtml(job.org.name))}
+      ${detailRow('Job ID', `<span style="font-family: monospace; font-size: 12px;">${job.id}</span>`)}
+      ${detailRow('Started', job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A')}
+      ${detailRow('Completed', job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A')}
+      ${error ? `
+      <div class="error-box">
+        <div class="error-title">Error Details</div>
+        <div class="error-message">${escapeHtml(error)}</div>
+      </div>` : ''}
+    `);
+
+    // Email
+    if (prefs?.email ?? true) {
+      const emailConfig = await getEmailConfig();
+      if (emailConfig) {
+        const transporter = createTransporter(emailConfig);
+        await transporter.sendMail({
+          from: emailConfig.from,
+          to: user.email,
+          subject: `${STATUS_EMOJI[status]} ${title}`,
+          text: textBody,
+          html: htmlBody,
+        });
+        console.log(`Email notification sent to ${user.email} for job ${jobId}`);
+      }
+    }
+
+    // Discord
+    if (prefs?.discord) {
+      const color = status === 'COMPLETED' ? 0x22c55e : status === 'FAILED' ? 0xef4444 : 0x9ca3af;
+      await sendDiscordNotification(prefs.discord, title, textBody, color).catch((err) =>
+        console.error('Discord notification failed:', err.message),
+      );
+    }
+
+    // Slack
+    if (prefs?.slack) {
+      await sendSlackNotification(prefs.slack, textBody).catch((err) =>
+        console.error('Slack notification failed:', err.message),
+      );
+    }
+
+    // Telegram
+    if (prefs?.telegram) {
+      await sendTelegramNotification(prefs.telegram, textBody).catch((err) =>
+        console.error('Telegram notification failed:', err.message),
+      );
+    }
+
+    // ntfy
+    if (prefs?.ntfy) {
+      const tags = status === 'COMPLETED' ? ['white_check_mark'] : status === 'FAILED' ? ['x'] : ['grey_circle'];
+      await sendNtfyNotification(prefs.ntfy, title, textBody, tags).catch((err) =>
+        console.error('ntfy notification failed:', err.message),
+      );
+    }
+  } catch (err) {
+    console.error('Failed to send job status notification:', err);
+  }
+}
 
 const STATUS_EMOJI: Record<string, string> = {
   COMPLETED: '✅',
