@@ -253,6 +253,8 @@ model Provider {
 
   type   ProviderType
   name   String
+  region String?        // e.g. homelab, eu-central, us-east
+  providerGroup String? @map("provider_group") // e.g. primary, standby
 
   // Encrypted JSON with provider-specific credentials
   // Proxmox: { endpoint, apiToken, sshUser, sshKeyPath }

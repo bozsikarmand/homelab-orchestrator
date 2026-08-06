@@ -288,6 +288,7 @@
     "providerAccessKey": "Access Key ID",
     "providerSecretKey": "Secret Access Key",
     "providerRegion": "Region",
+    "providerGroup": "Group",
     "providerHost": "Host / IP Address",
     "providerPort": "SSH Port",
     "providerUsername": "Username",

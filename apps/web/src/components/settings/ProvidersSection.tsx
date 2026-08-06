@@ -23,6 +23,8 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [providerType, setProviderType] = useState<string>('PROXMOX');
   const [name, setName] = useState('');
+  const [region, setRegion] = useState('');
+  const [providerGroup, setProviderGroup] = useState('');
   const [credentials, setCredentials] = useState<Record<string, string>>({});
 
   const { data: providers = [] } = useQuery({
@@ -31,7 +33,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: { orgId: string; type: string; name: string; credentials: Record<string, string> }) =>
+    mutationFn: (data: { orgId: string; type: string; name: string; region: string; providerGroup: string; credentials: Record<string, string> }) =>
       api.post('/providers', data),
     onSuccess: () => {
       toast.success(t('settings.providerCreated'));
@@ -65,8 +67,8 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: { providerId: string; name: string; credentials: Record<string, string> }) =>
-      api.put(`/providers/${orgId}/${data.providerId}`, { name: data.name, credentials: data.credentials }),
+    mutationFn: (data: { providerId: string; name: string; region: string; providerGroup: string; credentials: Record<string, string> }) =>
+      api.put(`/providers/${orgId}/${data.providerId}`, { name: data.name, region: data.region, providerGroup: data.providerGroup, credentials: data.credentials }),
     onSuccess: () => {
       toast.success(t('settings.providerUpdated'));
       queryClient.invalidateQueries({ queryKey: ['providers'] });
@@ -79,6 +81,8 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
     setShowForm(false);
     setEditingId(null);
     setName('');
+    setRegion('');
+    setProviderGroup('');
     setCredentials({});
     setProviderType('PROXMOX');
   };
@@ -87,6 +91,8 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
     setEditingId(p.id);
     setShowForm(true);
     setName(p.name);
+    setRegion(p.region || '');
+    setProviderGroup(p.providerGroup || '');
     setProviderType(p.type);
     setCredentials(p.credentials || {});
   };
@@ -94,9 +100,9 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editingId) {
-      updateMutation.mutate({ providerId: editingId, name, credentials });
+      updateMutation.mutate({ providerId: editingId, name, region, providerGroup, credentials });
     } else {
-      createMutation.mutate({ orgId, type: providerType, name, credentials });
+      createMutation.mutate({ orgId, type: providerType, name, region, providerGroup, credentials });
     }
   };
 
@@ -141,6 +147,8 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                   <div className="text-sm font-medium text-gray-900 dark:text-white">{p.name}</div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">
                     {PROVIDER_LABELS[p.type] || p.type}
+                    {p.region && ` · ${p.region}`}
+                    {p.providerGroup && ` · ${p.providerGroup}`}
                     {p._count?.servers > 0 && ` — ${t('settings.serverCount', { count: p._count.servers })}`}
                   </div>
                 </div>
@@ -208,6 +216,33 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                   <option key={type} value={type}>{PROVIDER_LABELS[type]}</option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('settings.providerRegion')}
+              </label>
+              <input
+                type="text"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                className={inputClass}
+                placeholder="eu-central"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('settings.providerGroup')}
+              </label>
+              <input
+                type="text"
+                value={providerGroup}
+                onChange={(e) => setProviderGroup(e.target.value)}
+                className={inputClass}
+                placeholder="primary"
+              />
             </div>
           </div>
 
