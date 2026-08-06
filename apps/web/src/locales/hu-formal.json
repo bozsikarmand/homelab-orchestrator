@@ -6,6 +6,7 @@
     "templates": "Sablonok",
     "jobs": "Feladatok",
     "monitoring": "Monitorozás",
+    "topology": "Topológia",
     "backups": "Mentések",
     "audit": "Napló",
     "disasterRecovery": "Katasztrófa helyreállítás",
@@ -511,6 +512,11 @@
     "playitNewSecretPlaceholder": "Illessze be az új playit secret key-t",
     "affectedServices": "Érintett szolgáltatások:",
     "rotationStarted": "Csere elindult"
+  },
+  "topology": {
+    "title": "Hálózati topológia",
+    "subtitle": "Szolgáltatók, szerverek, szolgáltatások és átjárók vizuális térképe",
+    "empty": "Nincs elérhető topológiai adat"
   },
   "templates": {
     "title": "Sablonok",

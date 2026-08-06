@@ -6,6 +6,7 @@
     "templates": "Templates",
     "jobs": "Jobs",
     "monitoring": "Monitoring",
+    "topology": "Topology",
     "backups": "Backups",
     "audit": "Audit Log",
     "disasterRecovery": "Disaster Recovery",
@@ -518,6 +519,11 @@
     "playitNewSecretPlaceholder": "Paste the new secret key from playit.gg",
     "affectedServices": "Affected services:",
     "rotationStarted": "Rotation started"
+  },
+  "topology": {
+    "title": "Network Topology",
+    "subtitle": "Visual map of providers, servers, services and gateways",
+    "empty": "No topology data available"
   },
   "templates": {
     "title": "Templates",
