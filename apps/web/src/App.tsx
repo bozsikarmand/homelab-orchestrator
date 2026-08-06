@@ -23,6 +23,7 @@ import Security from './pages/Security';
 import Billing from './pages/Billing';
 import Backups from './pages/Backups';
 import Monitoring from './pages/Monitoring';
+import Topology from './pages/Topology';
 import DisasterRecovery from './pages/DisasterRecovery';
 import SsoCallback from './pages/SsoCallback';
 import KeycloakCallback from './pages/KeycloakCallback';
@@ -130,6 +131,7 @@ export default function App() {
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/backups" element={<Backups />} />
           <Route path="/monitoring" element={<Monitoring />} />
+          <Route path="/topology" element={<Topology />} />
           <Route path="/disaster-recovery" element={<DisasterRecovery />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="/members" element={<Members />} />
