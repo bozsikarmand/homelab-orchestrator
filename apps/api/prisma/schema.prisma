@@ -482,6 +482,7 @@ model Service {
   credentialVersions ServiceCredentialVersion[]
   meshPolicy ServiceMeshPolicy?
   tfStateSnapshots TfStateSnapshot[]
+  vulnerabilityReports VulnerabilityReport[]
 
   @@index([orgId])
   @@index([serverId])
@@ -1138,6 +1139,24 @@ model TfStateSnapshot {
 
   @@index([serviceId])
   @@map("tf_state_snapshots")
+}
+
+model VulnerabilityReport {
+  id          String   @id @default(cuid())
+  serviceId   String
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  scanner     String   // e.g. trivy, grype
+  findings    Json?    // [{ package, vulnerability, severity, fixedVersion }]
+  critical    Int      @default(0)
+  high        Int      @default(0)
+  medium      Int      @default(0)
+  low         Int      @default(0)
+
+  createdAt   DateTime @default(now())
+
+  @@index([serviceId])
+  @@map("vulnerability_reports")
 }
 
 model SecurityScan {

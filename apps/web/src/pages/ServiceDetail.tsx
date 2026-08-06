@@ -1238,6 +1238,12 @@ export default function ServiceDetail() {
     enabled: !!id,
   });
 
+  const { data: vulnData } = useQuery({
+    queryKey: ['service-vulnerabilities', id],
+    queryFn: () => api.get<{ reports: any[] }>(`/services/${id}/vulnerabilities`),
+    enabled: !!id,
+  });
+
   const [rotateModalOpen, setRotateModalOpen] = useState(false);
   const [rotateType, setRotateType] = useState<'database-root' | 'kv-secret' | 'openbao-service-token'>('database-root');
   const [rotateNewValue, setRotateNewValue] = useState('');
@@ -1360,6 +1366,16 @@ export default function ServiceDetail() {
     onSuccess: () => {
       toast.success(t('services.tfStateUnlocked'));
       queryClient.invalidateQueries({ queryKey: ['service-tf-state', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const vulnerabilityScanMutation = useMutation({
+    mutationFn: () => api.post(`/services/${id}/vulnerabilities`),
+    onSuccess: () => {
+      toast.success(t('services.vulnerabilityScanStarted'));
+      queryClient.invalidateQueries({ queryKey: ['service-vulnerabilities', id] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -2062,6 +2078,43 @@ export default function ServiceDetail() {
               ))
             ) : (
               <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noTfStateSnapshots', { defaultValue: 'No state snapshots' })}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Vulnerability reports */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.vulnerabilityReports', { defaultValue: 'Vulnerability reports' })}</h2>
+            <button
+              onClick={() => vulnerabilityScanMutation.mutate()}
+              disabled={vulnerabilityScanMutation.isPending}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('services.scanVulnerabilities', { defaultValue: 'Scan now' })}
+            </button>
+          </div>
+          <div className="space-y-2">
+            {vulnData?.reports && vulnData.reports.length > 0 ? (
+              vulnData.reports.map((r: any) => (
+                <div key={r.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{new Date(r.createdAt).toLocaleString()}</span>
+                    <span className="text-xs text-gray-500">{r.scanner}</span>
+                  </div>
+                  <div className="flex gap-2 text-xs">
+                    {r.critical > 0 && <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700">{r.critical} critical</span>}
+                    {r.high > 0 && <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">{r.high} high</span>}
+                    {r.medium > 0 && <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-700">{r.medium} medium</span>}
+                    {r.low > 0 && <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">{r.low} low</span>}
+                    {r.critical + r.high + r.medium + r.low === 0 && <span className="text-green-600">No findings</span>}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noVulnerabilityReports', { defaultValue: 'No vulnerability reports' })}</p>
             )}
           </div>
         </div>
