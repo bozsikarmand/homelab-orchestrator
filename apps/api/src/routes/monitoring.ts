@@ -489,6 +489,81 @@ monitoringRouter.post('/ct-logs/:orgId', requireOrg('ADMIN'), async (req, res, n
   }
 });
 
+// Incident timeline / post-mortem
+monitoringRouter.get('/incidents/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const incidents = await prisma.incident.findMany({
+      where: { orgId },
+      orderBy: { startedAt: 'desc' },
+    });
+    res.json({ incidents });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.post('/incidents/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const body = z.object({
+      title: z.string().min(1),
+      severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']),
+      status: z.enum(['OPEN', 'RESOLVED', 'CLOSED']).default('OPEN'),
+      timeline: z.array(z.object({ timestamp: z.string().datetime(), event: z.string() })).default([]),
+      postMortem: z.string().optional(),
+    }).parse(req.body);
+
+    const incident = await prisma.incident.create({
+      data: {
+        orgId,
+        title: body.title,
+        severity: body.severity,
+        status: body.status,
+        timeline: body.timeline,
+        postMortem: body.postMortem,
+        resolvedAt: body.status === 'RESOLVED' || body.status === 'CLOSED' ? new Date() : undefined,
+      },
+    });
+
+    res.status(201).json({ incident });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.put('/incidents/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const id = (req.params as Record<string, string>).id;
+    const body = z.object({
+      title: z.string().min(1).optional(),
+      severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']).optional(),
+      status: z.enum(['OPEN', 'RESOLVED', 'CLOSED']).optional(),
+      timeline: z.array(z.object({ timestamp: z.string().datetime(), event: z.string() })).optional(),
+      postMortem: z.string().optional().nullable(),
+    }).parse(req.body);
+
+    const data: Record<string, unknown> = { ...body };
+    if (body.status === 'RESOLVED' || body.status === 'CLOSED') {
+      data.resolvedAt = new Date();
+    }
+
+    const incident = await prisma.incident.update({ where: { id }, data });
+    res.json({ incident });
+  } catch (err) {
+    next(err);
+  }
+});
+
+monitoringRouter.delete('/incidents/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    await prisma.incident.delete({ where: { id: (req.params as Record<string, string>).id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 monitoringRouter.get('/uptime/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
