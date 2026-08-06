@@ -7,7 +7,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 import {
   Archive, Database, HardDrive, Shield, Server, Play, Trash2, CheckCircle,
-  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive, FlaskConical, Plus,
+  Clock, RefreshCw, Loader2, ChevronDown, Gamepad2, FileArchive, FlaskConical, Plus, Key,
 } from 'lucide-react';
 
 const TYPE_ICONS: Record<string, typeof Database> = {
@@ -114,6 +114,8 @@ export default function Backups() {
   // Modal state
   const [deleteModal, setDeleteModal] = useState<{ ids: string[] } | null>(null);
   const [restoreModal, setRestoreModal] = useState<{ id: string } | null>(null);
+  const [keyRotationModal, setKeyRotationModal] = useState(false);
+  const [newBackupPassword, setNewBackupPassword] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['backups'],
@@ -204,6 +206,17 @@ export default function Backups() {
     onError: (err) => toast.error(err.message),
   });
 
+  const keyRotationMutation = useMutation({
+    mutationFn: () => api.post('/backups/key-rotation', { newPassword: newBackupPassword }),
+    onSuccess: () => {
+      toast.success(t('backups.keyRotationStarted', { defaultValue: 'Backup key rotation started' }));
+      setKeyRotationModal(false);
+      setNewBackupPassword('');
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const backups = data?.backups ?? [];
   const schedules = schedulesData?.schedules ?? [];
 
@@ -265,6 +278,13 @@ export default function Backups() {
               {t(`backupTypes.${type}`, { defaultValue: type })}
             </button>
           ))}
+          <button
+            onClick={() => setKeyRotationModal(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+          >
+            <Key className="w-3.5 h-3.5" />
+            {t('backups.rotateKey', { defaultValue: 'Rotate key' })}
+          </button>
         </div>
       </div>
 
@@ -501,6 +521,33 @@ export default function Backups() {
         variant="warning"
         requirePassword
       />
+
+      {/* Key rotation modal */}
+      {keyRotationModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">{t('backups.rotateKeyTitle', { defaultValue: 'Rotate backup encryption key' })}</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t('backups.rotateKeyDesc', { defaultValue: 'Enter a new password for the restic repository. This will update the key used to access backups.' })}</p>
+            <input
+              type="password"
+              value={newBackupPassword}
+              onChange={(e) => setNewBackupPassword(e.target.value)}
+              placeholder={t('backups.newPassword', { defaultValue: 'New password' })}
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white mb-4"
+            />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setKeyRotationModal(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+              <button
+                onClick={() => keyRotationMutation.mutate()}
+                disabled={newBackupPassword.length < 8 || keyRotationMutation.isPending}
+                className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                {keyRotationMutation.isPending ? t('common.loading') : t('backups.rotateKey', { defaultValue: 'Rotate key' })}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

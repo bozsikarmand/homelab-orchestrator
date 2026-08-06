@@ -747,7 +747,12 @@
     "verified": "Ellenőrizve",
     "retentionDays": "nap",
     "cronExpression": "Cron kifejezés",
-    "retentionLabel": "Megőrzés (nap)"
+    "retentionLabel": "Megőrzés (nap)",
+    "rotateKey": "Kulcs rotáció",
+    "rotateKeyTitle": "Backup titkosító kulcs rotáció",
+    "rotateKeyDesc": "Adj meg egy új jelszót a restic tárolóhoz. Ez frissíti a mentések eléréséhez használt kulcsot.",
+    "newPassword": "Új jelszó",
+    "keyRotationStarted": "Backup kulcs rotáció elindítva"
   },
   "monitoring": {
     "title": "Monitorozás",

@@ -19,6 +19,7 @@ import { handleBackupCreate } from './handlers/backup-create.js';
 import { handleBackupRestore } from './handlers/backup-restore.js';
 import { handleBackupCleanup } from './handlers/backup-cleanup.js';
 import { handleBackupVerify } from './handlers/backup-verify.js';
+import { handleBackupKeyRotation } from './handlers/backup-key-rotation.js';
 import { handleHealthCheck } from './handlers/health-check.js';
 import { handleRefreshGeoIP } from './handlers/refresh-geoip.js';
 import { handleApexGitSync } from './handlers/apex-git-sync.js';
@@ -47,6 +48,7 @@ const handlers: Record<string, JobHandler> = {
   'backup-restore': handleBackupRestore,
   'backup-cleanup': handleBackupCleanup,
   'backup-verify': handleBackupVerify,
+  'backup-key-rotation': handleBackupKeyRotation,
   'health-check': handleHealthCheck,
   'refresh-geoip': handleRefreshGeoIP,
   'apex-git-sync': handleApexGitSync,
