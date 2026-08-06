@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
 import { LANGUAGES } from '../lib/i18n';
-import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock, Wallet } from 'lucide-react';
+import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock, Wallet, Moon as MoonIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
 import { PasswordSection } from '../components/settings/PasswordSection';
@@ -34,6 +34,82 @@ export default function Settings() {
     { value: 'system' as const, icon: Monitor, label: t('settings.themeSystem') },
   ];
 
+
+function QuietHoursSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+  const toTime = (minutes?: number | null) => {
+    if (minutes == null) return '';
+    const h = Math.floor(minutes / 60).toString().padStart(2, '0');
+    const m = (minutes % 60).toString().padStart(2, '0');
+    return `${h}:${m}`;
+  };
+  const fromTime = (time: string) => {
+    const [h, m] = time.split(':').map(Number);
+    return h * 60 + m;
+  };
+  const [form, setForm] = useState({
+    enabled: currentOrg?.quietHoursEnabled ?? false,
+    start: toTime(currentOrg?.quietHoursStart),
+    end: toTime(currentOrg?.quietHoursEnd),
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => api.patch(`/orgs/${orgId}/quiet-hours`, data),
+    onSuccess: () => {
+      toast.success(t('settings.quietHoursSaved'));
+      queryClient.invalidateQueries({ queryKey: ['current-org'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <MoonIcon className="w-4 h-4" />
+        {t('settings.quietHours', { defaultValue: 'Notification quiet hours' })}
+      </h2>
+      <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+        <input
+          type="checkbox"
+          checked={form.enabled}
+          onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.checked }))}
+          className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+        />
+        {t('settings.quietHoursEnabled', { defaultValue: 'Suppress non-critical notifications during quiet hours' })}
+      </label>
+      <div className="flex items-end gap-3 max-w-md mb-4">
+        <div>
+          <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">{t('settings.quietHoursStart', { defaultValue: 'Start' })}</label>
+          <input
+            type="time"
+            value={form.start}
+            onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
+            className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          />
+        </div>
+        <div>
+          <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">{t('settings.quietHoursEnd', { defaultValue: 'End' })}</label>
+          <input
+            type="time"
+            value={form.end}
+            onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
+            className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          />
+        </div>
+      </div>
+      <button
+        onClick={() => mutation.mutate({ quietHoursEnabled: form.enabled, quietHoursStart: form.start ? fromTime(form.start) : null, quietHoursEnd: form.end ? fromTime(form.end) : null })}
+        disabled={mutation.isPending}
+        className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+      >
+        {mutation.isPending ? t('common.loading') : t('common.save')}
+      </button>
+    </div>
+  );
+}
 
 function BudgetSection({ orgId }: { orgId: string }) {
   const { t } = useTranslation();
@@ -192,6 +268,9 @@ function AcmeSection({ orgId }: { orgId: string }) {
 
         {/* Network */}
         {currentOrg && <NetworkSection orgId={currentOrg.id} />}
+
+        {/* Quiet hours */}
+        {currentOrg && <QuietHoursSection orgId={currentOrg.id} />}
 
         {/* Budget */}
         {currentOrg && <BudgetSection orgId={currentOrg.id} />}

@@ -79,6 +79,23 @@ function escapeMarkdown(text: string): string {
 /**
  * Send notifications for a fired alert via the rule's configured channels.
  */
+function minutesFromMidnight(d: Date): number {
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+export async function isInQuietHours(): Promise<boolean> {
+  const org = await prisma.organization.findFirst({
+    select: { quietHoursEnabled: true, quietHoursStart: true, quietHoursEnd: true },
+  });
+  if (!org?.quietHoursEnabled || org.quietHoursStart == null || org.quietHoursEnd == null) return false;
+
+  const now = minutesFromMidnight(new Date());
+  if (org.quietHoursStart < org.quietHoursEnd) {
+    return now >= org.quietHoursStart && now <= org.quietHoursEnd;
+  }
+  return now >= org.quietHoursStart || now <= org.quietHoursEnd;
+}
+
 export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> {
   const inMaintenance = await prisma.maintenanceWindow.findFirst({
     where: { enabled: true, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } },
@@ -88,7 +105,13 @@ export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> 
     return;
   }
 
+  const inQuietHours = await isInQuietHours();
+
   for (const channel of rule.channels) {
+    if (inQuietHours && alert.severity !== 'CRITICAL' && channel !== 'in_app') {
+      console.log(`Alert ${alert.id} suppressed during quiet hours for channel ${channel}`);
+      continue;
+    }
     try {
       switch (channel) {
         case 'email':
