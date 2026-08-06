@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
-import { Server, Box, Activity, Plus, ArrowRight } from 'lucide-react';
+import { Server, Box, Activity, Plus, ArrowRight, Wallet } from 'lucide-react';
 import { formatDistanceToNow } from '../lib/utils';
 
 export default function Dashboard() {
@@ -33,6 +33,13 @@ export default function Dashboard() {
     refetchInterval: 5000,
   });
 
+  const { data: costsData } = useQuery({
+    queryKey: ['org-costs', orgId],
+    queryFn: () => api.get<{ total: number; currency: string }>(`/orgs/${orgId}/costs`),
+    enabled: !!orgId,
+    refetchInterval: 60000,
+  });
+
   const servers = serversData?.servers || [];
   const services = servicesData?.services || [];
   const jobs = jobsData?.jobs || [];
@@ -44,7 +51,7 @@ export default function Dashboard() {
     return (
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-8">{t('dashboard.title')}</h1>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 mb-8">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
           <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
@@ -69,7 +76,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stats */}
-      <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
+      <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-4">
             <div className="rounded-lg bg-blue-100 dark:bg-blue-900/40 p-3">
@@ -115,6 +122,22 @@ export default function Dashboard() {
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
                 {t('dashboard.avgCpu')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center gap-4">
+            <div className="rounded-lg bg-amber-100 dark:bg-amber-900/40 p-3">
+              <Wallet className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                {costsData ? costsData.total.toFixed(2) : '-'}
+              </div>
+              <div className="text-sm text-gray-500 dark:text-gray-400">
+                {costsData ? `${t('dashboard.monthlyCost')} (${costsData.currency})` : t('dashboard.monthlyCost')}
               </div>
             </div>
           </div>

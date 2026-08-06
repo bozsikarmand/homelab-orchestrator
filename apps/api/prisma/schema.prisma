@@ -306,6 +306,10 @@ model Server {
   hardened        Boolean      @default(false)
   hardenedAt      DateTime?
 
+  // Cost tracking
+  costCurrency    String       @default("EUR")
+  costPerHour     Decimal      @default(0) @db.Decimal(10, 6)
+
   // Resource info (cached from provider API)
   cpuCores        Int?
   memoryMB        Int?
@@ -359,6 +363,10 @@ model Service {
   maintenanceMode Boolean       @default(false)
   dependsOn       String[]      // Service IDs that must start before this one
   config          Json          // Service-specific configuration
+
+  // Cost tracking
+  costCurrency    String        @default("EUR")
+  monthlyCost     Decimal       @default(0) @db.Decimal(8, 2)
   outputs         Json?         // Terraform outputs
   credentials     String?       // Encrypted JSON with service credentials (postDeploy)
   secretsBackend  String        @default("local") // "local" or "openbao"
