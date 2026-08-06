@@ -657,6 +657,9 @@
     "noBackups": "Még nincsenek backup-ok",
     "verifyChecksum": "Ellenőrzőösszeg ellenőrzése",
     "restore": "Visszaállítás",
+    "drill": "Visszaállítási próba",
+    "drillStarted": "Visszaállítási próba elindítva",
+    "verified": "Ellenőrizve",
     "retentionDays": "nap",
     "cronExpression": "Cron kifejezés",
     "retentionLabel": "Megőrzés (nap)"

@@ -664,6 +664,9 @@
     "noBackups": "No backups yet",
     "verifyChecksum": "Verify checksum",
     "restore": "Restore",
+    "drill": "Restore drill",
+    "drillStarted": "Restore drill started",
+    "verified": "Verified",
     "retentionDays": "days",
     "cronExpression": "Cron expression",
     "retentionLabel": "Retention (days)"

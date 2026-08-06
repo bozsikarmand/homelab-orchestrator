@@ -452,6 +452,7 @@ enum JobType {
   BACKUP_CREATE
   BACKUP_RESTORE
   BACKUP_CLEANUP
+  BACKUP_VERIFY
 
   // Monitoring
   HEALTH_CHECK
@@ -746,6 +747,8 @@ model Backup {
   expiresAt     DateTime?
   verifiedAt    DateTime?
   createdAt     DateTime     @default(now())
+
+  verificationStatus String?  // e.g. OK, FAILED
 
   @@index([type])
   @@index([status])
