@@ -5,13 +5,14 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { TableSkeleton } from '../components/Skeleton';
 import { formatDistanceToNow } from '../lib/utils';
+import { Download } from 'lucide-react';
 
 export default function Audit() {
   const { t } = useTranslation();
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
 
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = useState<{ action: string; userId: string; resource: string; startDate: string; endDate: string }>({
     action: '',
     userId: '',
     resource: '',
@@ -36,40 +37,58 @@ export default function Audit() {
 
   return (
     <div>
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('audit.title')}</h1>
+      <div className="mb-8 flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('audit.title')}</h1>
+        <div className="flex items-center gap-2">
+          <a
+            href={`/api/audit/${orgId}/export?format=json`}
+            download
+            className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+          >
+            <Download className="w-4 h-4" /> JSON
+          </a>
+          <a
+            href={`/api/audit/${orgId}/export?format=csv`}
+            download
+            className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+          >
+            <Download className="w-4 h-4" /> CSV
+          </a>
+        </div>
+      </div>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <input
           type="text"
           value={filters.action}
-          onChange={(e) => setFilters((f) => ({ ...f, action: e.target.value }))}
+          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, action: e.target.value }))}
           placeholder={t('audit.filterAction', { defaultValue: 'Action' })}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="text"
           value={filters.userId}
-          onChange={(e) => setFilters((f) => ({ ...f, userId: e.target.value }))}
+          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, userId: e.target.value }))}
           placeholder={t('audit.filterUser', { defaultValue: 'User ID' })}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="text"
           value={filters.resource}
-          onChange={(e) => setFilters((f) => ({ ...f, resource: e.target.value }))}
+          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, resource: e.target.value }))}
           placeholder={t('audit.filterResource', { defaultValue: 'Resource' })}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="date"
           value={filters.startDate}
-          onChange={(e) => setFilters((f) => ({ ...f, startDate: e.target.value }))}
+          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, startDate: e.target.value }))}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="date"
           value={filters.endDate}
-          onChange={(e) => setFilters((f) => ({ ...f, endDate: e.target.value }))}
+          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, endDate: e.target.value }))}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
       </div>
