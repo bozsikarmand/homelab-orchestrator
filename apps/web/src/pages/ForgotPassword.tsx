@@ -1,0 +1,109 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../lib/api';
+import { Server, Mail, ArrowLeft } from 'lucide-react';
+
+export default function ForgotPassword() {
+  const { t } = useTranslation();
+  const [email, setEmail] = useState('');
+  const [token, setToken] = useState('');
+  const [password, setPassword] = useState('');
+  const [step, setStep] = useState<'request' | 'reset' | 'done'>('request');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await api.post('/auth/forgot-password', { email });
+      setStep('reset');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('auth.resetRequestFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await api.post('/auth/reset-password', { email, token, password });
+      setStep('done');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('auth.resetFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inputClass = 'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-gray-950">
+      <div className="w-full max-w-md">
+        <div className="rounded-xl bg-white dark:bg-gray-900 p-8 shadow-2xl border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-center gap-3 mb-8">
+            <div className="rounded-lg bg-brand-600 p-2">
+              <Server className="h-6 w-6 text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Homelab</h1>
+          </div>
+
+          {error && (
+            <div className="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 p-3 text-sm text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800">
+              {error}
+            </div>
+          )}
+
+          {step === 'done' ? (
+            <div className="text-center space-y-4">
+              <p className="text-green-600 dark:text-green-400">{t('auth.resetSuccess')}</p>
+              <Link to="/login" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500">
+                <ArrowLeft className="w-4 h-4" /> {t('auth.backToLogin')}
+              </Link>
+            </div>
+          ) : step === 'request' ? (
+            <form onSubmit={handleRequest} className="space-y-4">
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('auth.resetInstructions')}</p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.email')}</label>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
+              </div>
+              <button type="submit" disabled={loading} className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                {loading ? t('common.loading') : t('auth.sendResetToken')}
+              </button>
+              <div className="text-center">
+                <Link to="/login" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500">
+                  <ArrowLeft className="w-4 h-4" /> {t('auth.backToLogin')}
+                </Link>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleReset} className="space-y-4">
+              <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
+                <Mail className="w-4 h-4" />
+                {t('auth.resetTokenSent')}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.resetToken')}</label>
+                <input type="text" value={token} onChange={(e) => setToken(e.target.value)} className={inputClass} required />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.newPassword')}</label>
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required minLength={8} />
+              </div>
+              <button type="submit" disabled={loading} className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                {loading ? t('common.loading') : t('auth.resetPassword')}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

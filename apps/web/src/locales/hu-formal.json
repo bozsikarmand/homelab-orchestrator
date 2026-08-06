@@ -84,7 +84,17 @@
     "authFailed": "Hitelesítés sikertelen",
     "authFailedGeneric": "Hitelesítés sikertelen",
     "missingTokens": "Hiányzó hitelesítési tokenek",
-    "ssoLoginFailed": "SSO bejelentkezés sikertelen"
+    "ssoLoginFailed": "SSO bejelentkezés sikertelen",
+    "forgotPassword": "Elfelejtette a jelszavát?",
+    "resetInstructions": "Adja meg az email címét. Ha létezik fiók, egy visszaállító tokent küldünk.",
+    "sendResetToken": "Visszaállító token küldése",
+    "resetTokenSent": "Visszaállító token elküldve az email címére.",
+    "resetToken": "Visszaállító token",
+    "newPassword": "Új jelszó",
+    "resetPassword": "Jelszó visszaállítása",
+    "resetSuccess": "Jelszó sikeresen visszaállítva. Most már bejelentkezhet.",
+    "resetRequestFailed": "Jelszó-visszaállítási kérelem sikertelen",
+    "resetFailed": "Jelszó visszaállítása sikertelen"
   },
   "dashboard": {
     "title": "Vezérlőpult",

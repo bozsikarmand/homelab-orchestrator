@@ -5,6 +5,7 @@ import { useAuth } from './lib/auth';
 import { api } from './lib/api';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
 import Setup from './pages/Setup';
 import Dashboard from './pages/Dashboard';
 import Servers from './pages/Servers';
@@ -114,6 +115,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<SetupGuard><Login /></SetupGuard>} />
+      <Route path="/forgot-password" element={<SetupGuard><ForgotPassword /></SetupGuard>} />
       <Route path="/setup" element={<Setup />} />
       <Route path="/auth/sso/complete" element={<SsoCallback />} />
       <Route path="/auth/callback" element={<KeycloakCallback />} />

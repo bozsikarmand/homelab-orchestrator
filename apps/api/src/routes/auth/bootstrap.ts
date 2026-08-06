@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { randomBytes, createHash } from 'crypto';
 import { prisma } from '../../lib/prisma.js';
 import { hashPassword, verifyPassword } from '../../utils/password.js';
 import {
@@ -11,6 +12,7 @@ import {
 import { authenticate } from '../../middleware/auth.js';
 import { audit, getAuditContext } from '../../services/audit.js';
 import { hasMfaEnabled } from '../../services/mfa.js';
+import { sendEmail } from '../../services/email.js';
 import { setAuthCookies } from '../../utils/cookies.js';
 
 export const bootstrapRouter: Router = Router();
@@ -508,5 +510,90 @@ bootstrapRouter.post('/change-password', authenticate, async (req, res) => {
     }
     console.error('Password change failed:', error);
     res.status(500).json({ error: 'Password change failed' });
+  }
+});
+
+// Request password reset
+bootstrapRouter.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = z.object({ email: z.string().email() }).parse(req.body);
+    const user = await prisma.user.findUnique({ where: { email } });
+
+    if (!user || !user.password) {
+      // Don't reveal whether email exists
+      return res.json({ message: 'If the email exists, a reset link has been sent' });
+    }
+
+    const token = randomBytes(32).toString('hex');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    await prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 1000 * 60 * 60), // 1 hour
+      },
+    });
+
+    await sendEmail(
+      [user.email],
+      'Password reset request',
+      `Use this token to reset your password: ${token}\n\nThis token expires in 1 hour.`,
+    );
+
+    res.json({ message: 'If the email exists, a reset link has been sent' });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
+    }
+    console.error('Forgot password failed:', error);
+    res.status(500).json({ error: 'Failed to send password reset email' });
+  }
+});
+
+// Reset password with token
+bootstrapRouter.post('/reset-password', async (req, res) => {
+  try {
+    const data = z.object({
+      email: z.string().email(),
+      token: z.string().min(1),
+      password: z.string().min(8).max(128),
+    }).parse(req.body);
+
+    const user = await prisma.user.findUnique({ where: { email: data.email } });
+    if (!user) return res.status(400).json({ error: 'Invalid email or token' });
+
+    const tokenHash = createHash('sha256').update(data.token).digest('hex');
+    const resetToken = await prisma.passwordResetToken.findFirst({
+      where: {
+        userId: user.id,
+        tokenHash,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+
+    if (!resetToken) return res.status(400).json({ error: 'Invalid or expired token' });
+
+    const hashedPassword = await hashPassword(data.password);
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: user.id }, data: { password: hashedPassword } }),
+      prisma.passwordResetToken.update({ where: { id: resetToken.id }, data: { usedAt: new Date() } }),
+    ]);
+
+    await audit(getAuditContext(req), {
+      action: 'PASSWORD_CHANGED',
+      resource: 'user',
+      resourceId: user.id,
+      details: { reset: true },
+    });
+
+    res.json({ message: 'Password reset successfully' });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation failed', details: error.issues });
+    }
+    console.error('Reset password failed:', error);
+    res.status(500).json({ error: 'Failed to reset password' });
   }
 });
