@@ -741,7 +741,13 @@
     "versionSaved": "Version saved",
     "builds": "Builds",
     "noBuilds": "No build statuses yet",
-    "buildLogs": "Logs"
+    "buildLogs": "Logs",
+    "credentialVersions": "Credential versions",
+    "saveCredentialVersion": "Save current",
+    "noCredentialVersions": "No saved credential versions",
+    "restoreCredentialVersion": "Restore",
+    "credentialVersionSaved": "Credential snapshot saved",
+    "credentialVersionRestored": "Credential version restored"
   },
   "backups": {
     "title": "Automatic Backups",

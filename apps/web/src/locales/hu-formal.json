@@ -734,7 +734,13 @@
     "versionSaved": "Verzió mentve",
     "builds": "Build-ek",
     "noBuilds": "Még nincs build státusz",
-    "buildLogs": "Logok"
+    "buildLogs": "Logok",
+    "credentialVersions": "Credential verziók",
+    "saveCredentialVersion": "Jelenlegi mentése",
+    "noCredentialVersions": "Nincs mentett credential verzió",
+    "restoreCredentialVersion": "Visszaállítás",
+    "credentialVersionSaved": "Credential snapshot mentve",
+    "credentialVersionRestored": "Credential verzió visszaállítva"
   },
   "backups": {
     "title": "Automatikus mentések",
