@@ -29,6 +29,9 @@ model Organization {
   acmeEnabled Boolean @default(false)
   monthlyBudget Decimal? @db.Decimal(10, 2)
   budgetCurrency String?
+  quietHoursEnabled Boolean @default(false)
+  quietHoursStart   Int?
+  quietHoursEnd     Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

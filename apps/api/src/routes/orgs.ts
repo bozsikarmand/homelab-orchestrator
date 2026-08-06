@@ -428,6 +428,39 @@ orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async
   }
 });
 
+// Update notification quiet hours
+orgsRouter.patch('/:orgId/quiet-hours', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const body = z.object({
+      quietHoursEnabled: z.boolean().optional(),
+      quietHoursStart: z.number().int().min(0).max(1439).optional().nullable(),
+      quietHoursEnd: z.number().int().min(0).max(1439).optional().nullable(),
+    }).parse(req.body);
+
+    const org = await prisma.organization.update({
+      where: { id: orgId },
+      data: {
+        quietHoursEnabled: body.quietHoursEnabled,
+        quietHoursStart: body.quietHoursStart === null ? null : body.quietHoursStart,
+        quietHoursEnd: body.quietHoursEnd === null ? null : body.quietHoursEnd,
+      },
+      select: { id: true, quietHoursEnabled: true, quietHoursStart: true, quietHoursEnd: true },
+    });
+
+    await auditRequest(req, {
+      action: 'ORG_SETTINGS_UPDATED',
+      resource: 'organization',
+      resourceId: org.id,
+      details: { quietHours: body },
+    });
+
+    res.json(org);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update ACME / Let's Encrypt settings
 orgsRouter.patch('/:orgId/acme', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {

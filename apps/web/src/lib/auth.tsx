@@ -39,6 +39,9 @@ export interface Org {
   acmeEnabled?: boolean;
   monthlyBudget?: string | number | null;
   budgetCurrency?: string | null;
+  quietHoursEnabled?: boolean;
+  quietHoursStart?: number | null;
+  quietHoursEnd?: number | null;
 }
 
 interface AuthState {
