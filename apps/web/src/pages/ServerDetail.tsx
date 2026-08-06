@@ -1,7 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const SERVICE_TYPES = [
   { value: 'generic', label: 'Generic / No route' },
@@ -69,6 +69,20 @@ export default function ServerDetail() {
     onError: (err) => toast.error(err.message),
   });
 
+  const [costForm, setCostForm] = useState({ costPerHour: '0', costCurrency: 'EUR' });
+  const costMutation = useMutation({
+    mutationFn: () => api.patch(`/servers/${id}/cost`, {
+      costPerHour: parseFloat(costForm.costPerHour) || 0,
+      costCurrency: costForm.costCurrency,
+    }),
+    onSuccess: () => {
+      toast.success(t('servers.costSaved'));
+      queryClient.invalidateQueries({ queryKey: ['server', id] });
+      queryClient.invalidateQueries({ queryKey: ['org-costs', orgId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const { data: vmsData, isLoading: vmsLoading } = useQuery({
     queryKey: ['server-vms', id],
     queryFn: () => api.get<{ vms: any[] }>(`/servers/${id}/vms`),
@@ -106,6 +120,10 @@ export default function ServerDetail() {
   if (!server) {
     return <p className="text-gray-500 dark:text-gray-400">{t('servers.notFound')}</p>;
   }
+
+  useEffect(() => {
+    setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
+  }, [server.costPerHour, server.costCurrency]);
 
   return (
     <div>
@@ -173,6 +191,7 @@ export default function ServerDetail() {
             {[
               [t('servers.sshUser'), server.sshUser],
               [t('servers.hardened'), server.hardened ? t('common.yes') : t('common.no')],
+              [t('servers.monthlyCost'), `${(Number(server.costPerHour || 0) * 730).toFixed(2)} ${server.costCurrency || 'EUR'}`],
               ...(server.cpuCores ? [
                 [t('servers.cores'), server.cpuCores],
                 [t('servers.memory'), `${Math.round((server.memoryMB || 0) / 1024)} GB`],
@@ -185,6 +204,33 @@ export default function ServerDetail() {
               </div>
             ))}
           </dl>
+
+          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('servers.costPerHour')}</label>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                step="0.0001"
+                value={costForm.costPerHour}
+                onChange={(e) => setCostForm((f) => ({ ...f, costPerHour: e.target.value }))}
+                className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-900 dark:text-white"
+              />
+              <input
+                type="text"
+                value={costForm.costCurrency}
+                onChange={(e) => setCostForm((f) => ({ ...f, costCurrency: e.target.value.toUpperCase() }))}
+                className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-900 dark:text-white"
+                maxLength={3}
+              />
+              <button
+                onClick={() => costMutation.mutate()}
+                disabled={costMutation.isPending}
+                className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                {t('common.save')}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Services */}

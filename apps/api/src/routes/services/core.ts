@@ -491,6 +491,34 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
   }
 });
 
+// Update service cost
+coreRouter.patch('/:id/cost', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const schema = z.object({
+      monthlyCost: z.number().min(0),
+      costCurrency: z.string().min(1).max(3),
+    });
+    const { monthlyCost, costCurrency } = schema.parse(req.body);
+
+    const service = await prisma.service.update({
+      where: { id: serviceId },
+      data: { monthlyCost, costCurrency },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { monthlyCost, costCurrency },
+    });
+
+    res.json({ id: service.id, monthlyCost: service.monthlyCost, costCurrency: service.costCurrency });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update service dependencies
 coreRouter.patch('/:id/dependencies', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {

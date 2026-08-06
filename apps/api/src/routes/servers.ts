@@ -62,6 +62,34 @@ serversRouter.get('/:id', requireServerAccess('VIEWER'), async (req, res, next) 
   }
 });
 
+// Update server cost
+serversRouter.patch('/:id/cost', requireServerAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serverId = (req.params as Record<string, string>).id;
+    const schema = z.object({
+      costPerHour: z.number().min(0),
+      costCurrency: z.string().min(1).max(3),
+    });
+    const { costPerHour, costCurrency } = schema.parse(req.body);
+
+    const server = await prisma.server.update({
+      where: { id: serverId },
+      data: { costPerHour, costCurrency },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVER_UPDATED',
+      resource: 'server',
+      resourceId: server.id,
+      details: { costPerHour, costCurrency },
+    });
+
+    res.json({ id: server.id, costPerHour: server.costPerHour, costCurrency: server.costCurrency });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Toggle maintenance mode for a server
 serversRouter.patch('/:id/maintenance', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {

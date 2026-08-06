@@ -91,7 +91,8 @@
     "quickActions": "Gyors műveletek",
     "addServer": "Szerver hozzáadása",
     "deployService": "Szolgáltatás telepítése",
-    "avgCpu": "Átl. CPU"
+    "avgCpu": "Átl. CPU",
+    "monthlyCost": "Havi költség"
   },
   "servers": {
     "title": "Szerverek",
@@ -119,6 +120,9 @@
     "maintenanceOnDesc": "Monitorozási riasztások és automatikus műveletek tiltva",
     "maintenanceOffDesc": "Monitorozási riasztások és automatikus műveletek engedélyezve",
     "maintenanceToggled": "Karbantartási mód frissítve",
+    "costPerHour": "Óradíj",
+    "monthlyCost": "Havi költség",
+    "costSaved": "Költség mentve",
     "serverDetails": "Szerver adatok",
     "connectAndAdopt": "Csatlakozás és átvétel",
     "selectProvider": "-- Válassz szolgáltatót --",
@@ -181,6 +185,9 @@
     "maintenanceOnDesc": "Monitorozási riasztások és automatikus műveletek tiltva",
     "maintenanceOffDesc": "Monitorozási riasztások és automatikus műveletek engedélyezve",
     "maintenanceToggled": "Karbantartási mód frissítve",
+    "cost": "Költség",
+    "costSaved": "Költség mentve",
+    "monthlyCost": "Havi költség",
     "console": "Konzol",
     "uploadData": "Adat feltöltése",
     "uploading": "Feltöltés...",

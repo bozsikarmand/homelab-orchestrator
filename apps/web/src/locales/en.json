@@ -91,7 +91,8 @@
     "quickActions": "Quick Actions",
     "addServer": "Add Server",
     "deployService": "Deploy Service",
-    "avgCpu": "Avg CPU"
+    "avgCpu": "Avg CPU",
+    "monthlyCost": "Monthly cost"
   },
   "servers": {
     "title": "Servers",
@@ -117,6 +118,9 @@
     "maintenanceOnDesc": "Monitoring alerts and auto-actions are disabled",
     "maintenanceOffDesc": "Enable monitoring alerts and auto-actions",
     "maintenanceToggled": "Maintenance mode updated",
+    "costPerHour": "Cost per hour",
+    "monthlyCost": "Monthly cost",
+    "costSaved": "Cost saved",
     "importVmsTitle": "Import existing Proxmox VMs",
     "noVmsToImport": "No available VMs to import",
     "adoptVm": "Import",
@@ -186,6 +190,9 @@
     "maintenanceOnDesc": "Monitoring alerts and auto-actions are disabled",
     "maintenanceOffDesc": "Enable monitoring alerts and auto-actions",
     "maintenanceToggled": "Maintenance mode updated",
+    "cost": "Cost",
+    "costSaved": "Cost saved",
+    "monthlyCost": "Monthly cost",
     "remove": "Remove",
     "removeImportedConfirm": "This will only remove the service record from the Orchestrator. The underlying VM will NOT be deleted from Proxmox.",
     "console": "Console",

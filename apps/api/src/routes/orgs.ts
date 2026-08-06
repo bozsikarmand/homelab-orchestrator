@@ -32,6 +32,37 @@ orgsRouter.get('/', authenticate, async (req, res) => {
   }
 });
 
+// Cost report for org
+orgsRouter.get('/:orgId/costs', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+
+    const servers = await prisma.server.findMany({
+      where: { orgId },
+      select: { id: true, name: true, costCurrency: true, costPerHour: true, status: true },
+    });
+
+    const services = await prisma.service.findMany({
+      where: { orgId },
+      select: { id: true, name: true, catalogSlug: true, costCurrency: true, monthlyCost: true, status: true },
+    });
+
+    const hoursInMonth = 730;
+    const serverTotal = servers.reduce((sum, s) => sum + Number(s.costPerHour) * hoursInMonth, 0);
+    const serviceTotal = services.reduce((sum, s) => sum + Number(s.monthlyCost), 0);
+
+    res.json({
+      currency: servers[0]?.costCurrency || services[0]?.costCurrency || 'EUR',
+      servers: servers.map((s) => ({ ...s, monthlyCost: Number(s.costPerHour) * hoursInMonth })),
+      services,
+      total: serverTotal + serviceTotal,
+    });
+  } catch (error) {
+    console.error('Failed to get cost report:', error);
+    res.status(500).json({ error: 'Failed to get cost report' });
+  }
+});
+
 // Get org details
 orgsRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, res) => {
   try {

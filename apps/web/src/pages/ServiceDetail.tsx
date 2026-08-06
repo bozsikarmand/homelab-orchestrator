@@ -1243,6 +1243,19 @@ export default function ServiceDetail() {
     onError: (err) => toast.error(err.message),
   });
 
+  const [serviceCostForm, setServiceCostForm] = useState({ monthlyCost: '0', costCurrency: 'EUR' });
+  const costMutation = useMutation({
+    mutationFn: () => api.patch(`/services/${id}/cost`, {
+      monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
+      costCurrency: serviceCostForm.costCurrency,
+    }),
+    onSuccess: () => {
+      toast.success(t('services.costSaved'));
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const rotateMutation = useMutation({
     mutationFn: async () => {
       const body: Record<string, unknown> = { rotationType: rotateType };
@@ -1314,6 +1327,10 @@ export default function ServiceDetail() {
 
   const service = data?.service;
   if (!service) return <p className="text-gray-500 dark:text-gray-400">{t('services.notFound')}</p>;
+
+  useEffect(() => {
+    setServiceCostForm({ monthlyCost: String(service.monthlyCost || 0), costCurrency: service.costCurrency || 'EUR' });
+  }, [service.monthlyCost, service.costCurrency]);
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -1599,6 +1616,37 @@ export default function ServiceDetail() {
       {/* APEX Security (SSL / SSO / WAF) */}
       {isApexService(service) && service.status === 'RUNNING' && (
         <ApexSecurityPanel serviceId={service.id} />
+      )}
+
+      {/* Cost tracking */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.cost')}</h2>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              step="0.01"
+              value={serviceCostForm.monthlyCost}
+              onChange={(e) => setServiceCostForm((f) => ({ ...f, monthlyCost: e.target.value }))}
+              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              placeholder={t('services.monthlyCost')}
+            />
+            <input
+              type="text"
+              value={serviceCostForm.costCurrency}
+              onChange={(e) => setServiceCostForm((f) => ({ ...f, costCurrency: e.target.value.toUpperCase() }))}
+              className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              maxLength={3}
+            />
+            <button
+              onClick={() => costMutation.mutate()}
+              disabled={costMutation.isPending}
+              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('common.save')}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Git app panel (deploy status, redeploy, rollback) */}
