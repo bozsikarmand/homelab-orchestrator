@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import { backupCommand } from './commands/backup.js';
+import { completionCommand } from './commands/completion.js';
 import { jobCommand } from './commands/job.js';
 import { serviceCommand } from './commands/service.js';
 
@@ -21,5 +22,6 @@ program
 program.addCommand(backupCommand);
 program.addCommand(jobCommand);
 program.addCommand(serviceCommand);
+program.addCommand(completionCommand);
 
 program.parse();
