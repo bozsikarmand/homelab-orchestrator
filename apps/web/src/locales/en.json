@@ -847,6 +847,8 @@
     "noWindows": "No maintenance windows",
     "uptime": "Uptime / SLA",
     "noUptime": "No uptime data yet",
+    "prometheus": "Prometheus metrics",
+    "prometheusDesc": "Scrape the /metrics endpoint to pull orchestrator metrics into Prometheus.",
     "activeAlertsCount": "{{count}} active alert(s)",
     "noAlerts": "No alerts",
     "notifications": {

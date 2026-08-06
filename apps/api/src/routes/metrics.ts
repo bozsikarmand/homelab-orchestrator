@@ -100,6 +100,23 @@ metricsRouter.get('/', async (req: Request, res: Response) => {
     lines.push('# TYPE homelab_api_info gauge');
     lines.push(`homelab_api_info{version="1.0.0",node_version="${process.version}"} 1`);
 
+    // --- Health check status per service/server ---
+    const latestHealth = await prisma.healthCheckResult.findMany({
+      where: {},
+      orderBy: { checkedAt: 'desc' },
+      distinct: ['targetType', 'targetId'],
+      select: { targetType: true, targetId: true, status: true, checkedAt: true },
+    }).catch(() => []);
+
+    if (latestHealth.length > 0) {
+      lines.push('# HELP homelab_health_check_status Latest health check status (1=UP, 0=DOWN/DEGRADED)');
+      lines.push('# TYPE homelab_health_check_status gauge');
+      for (const h of latestHealth) {
+        const value = h.status === 'UP' ? 1 : 0;
+        lines.push(`homelab_health_check_status{target_type="${h.targetType}",target_id="${h.targetId}"} ${value}`);
+      }
+    }
+
     res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
     res.send(lines.join('\n') + '\n');
   } catch (err) {

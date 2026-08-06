@@ -840,6 +840,8 @@
     "noWindows": "Nincsenek karbantartási ablakok",
     "uptime": "Elérhetőség / SLA",
     "noUptime": "Még nincs elérhetőségi adat",
+    "prometheus": "Prometheus metrikák",
+    "prometheusDesc": "A /metrics endpoint scrapelésével húzhatod be az orchestrator metrikáit Prometheusba.",
     "activeAlertsCount": "{{count}} aktív riasztás",
     "noAlerts": "Nincs riasztás",
     "notifications": {
