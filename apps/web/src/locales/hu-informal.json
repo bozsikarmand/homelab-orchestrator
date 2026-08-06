@@ -93,6 +93,8 @@
     "services": "Szolgáltatások",
     "servicesRunning": "Fut",
     "recentJobs": "Legutóbbi feladatok",
+    "activity": "Legutóbbi tevékenység",
+    "noActivity": "Nincs legutóbbi tevékenység",
     "quickActions": "Gyors műveletek",
     "addServer": "Szerver hozzáadása",
     "deployService": "Szolgáltatás telepítése",

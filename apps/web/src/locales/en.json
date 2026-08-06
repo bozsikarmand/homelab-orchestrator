@@ -93,6 +93,8 @@
     "services": "Services",
     "servicesRunning": "Running",
     "recentJobs": "Recent Jobs",
+    "activity": "Recent activity",
+    "noActivity": "No recent activity",
     "quickActions": "Quick Actions",
     "addServer": "Add Server",
     "deployService": "Deploy Service",

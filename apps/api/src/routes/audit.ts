@@ -39,3 +39,22 @@ auditRouter.get('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) =
     res.status(500).json({ error: 'Failed to query audit logs' });
   }
 });
+
+// Recent activity feed for dashboard (VIEWER+)
+auditRouter.get('/activity/:orgId', authenticate, requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+    const limit = Math.min(Number(req.query.limit) || 20, 100);
+
+    const { logs } = await queryAuditLogs({
+      orgId,
+      limit,
+      offset: 0,
+    });
+
+    res.json({ activity: logs });
+  } catch (error) {
+    console.error('Failed to query activity feed:', error);
+    res.status(500).json({ error: 'Failed to query activity feed' });
+  }
+});
