@@ -248,3 +248,33 @@ bulkActionCommand('start');
 bulkActionCommand('stop');
 bulkActionCommand('restart');
 bulkActionCommand('destroy');
+
+serviceCommand
+  .command('tags <id>')
+  .description('Show or update tags for a service')
+  .option('--set <tags>', 'Comma-separated tags to set')
+  .action(async (id: string, options) => {
+    const service = await prisma.service.findFirst({
+      where: { id: { startsWith: id } },
+      select: { id: true, name: true, tags: true },
+    });
+
+    if (!service) {
+      console.error(`Service not found: ${id}`);
+      process.exit(1);
+    }
+
+    if (options.set) {
+      const tags = options.set.split(',').map((t: string) => t.trim().toLowerCase()).filter(Boolean);
+      await prisma.service.update({
+        where: { id: service.id },
+        data: { tags },
+      });
+      console.log(`Tags updated for ${service.name}`);
+      console.log(tags.join(', ') || '(none)');
+    } else {
+      console.log(`Tags for ${service.name}:`);
+      console.log(service.tags.length > 0 ? service.tags.join(', ') : '(none)');
+    }
+    process.exit(0);
+  });

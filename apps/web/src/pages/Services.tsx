@@ -36,6 +36,7 @@ export default function Services() {
   const [expandedLogs, setExpandedLogs] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showGraph, setShowGraph] = useState(false);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
 
   const { data: orgSettings } = useQuery({
     queryKey: ['org-settings', orgId],
@@ -89,11 +90,13 @@ export default function Services() {
   });
 
   const services = data?.services || [];
-  const allSelected = services.length > 0 && selected.size === services.length;
+  const allTags = Array.from(new Set(services.flatMap((s: any) => s.tags || []))).sort();
+  const filteredServices = tagFilter ? services.filter((s: any) => (s.tags || []).includes(tagFilter)) : services;
+  const allSelected = filteredServices.length > 0 && selected.size === filteredServices.length;
 
   const toggleSelectAll = () => {
     if (allSelected) setSelected(new Set());
-    else setSelected(new Set(services.map((s: any) => s.id)));
+    else setSelected(new Set(filteredServices.map((s: any) => s.id)));
   };
 
   const toggleSelect = (id: string) => {
@@ -146,7 +149,28 @@ export default function Services() {
         </div>
       )}
 
-      {services.length > 0 && (
+      {allTags.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-gray-500 dark:text-gray-400">{t('services.tags')}:</span>
+          <button
+            onClick={() => setTagFilter(null)}
+            className={clsx('px-2 py-1 text-xs rounded-full transition-colors', tagFilter === null ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+          >
+            {t('common.all')}
+          </button>
+          {allTags.map((tag) => (
+            <button
+              key={tag}
+              onClick={() => setTagFilter(tag === tagFilter ? null : tag)}
+              className={clsx('px-2 py-1 text-xs rounded-full transition-colors', tagFilter === tag ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {filteredServices.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-white dark:bg-gray-900 p-3 border border-gray-200 dark:border-gray-800">
           <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <input
@@ -199,10 +223,10 @@ export default function Services() {
           <CardSkeleton />
           <CardSkeleton />
         </div>
-      ) : services.length === 0 ? (
+      ) : filteredServices.length === 0 ? (
         <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
           <Boxes className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
-          <p className="mt-3 text-gray-500 dark:text-gray-400">{t('services.noServices')}</p>
+          <p className="mt-3 text-gray-500 dark:text-gray-400">{tagFilter ? t('services.noServicesForTag') : t('services.noServices')}</p>
           <Link
             to="/marketplace"
             className="mt-4 inline-flex items-center gap-2 text-brand-600 hover:text-brand-500"
@@ -212,7 +236,7 @@ export default function Services() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((service: any) => {
+          {filteredServices.map((service: any) => {
             const adminUrl = getAdminUrl(service, domain);
             const isActive = ACTIVE_STATUSES.includes(service.status);
             const hasLogs = isActive && service.activeJobId;
@@ -264,6 +288,20 @@ export default function Services() {
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">
                   {service.catalogSlug}
                 </p>
+
+                {(service.tags || []).length > 0 && (
+                  <div className="flex flex-wrap gap-1 mb-3">
+                    {(service.tags || []).map((tag: string) => (
+                      <button
+                        key={tag}
+                        onClick={() => setTagFilter(tag === tagFilter ? null : tag)}
+                        className={clsx('px-2 py-0.5 text-[10px] rounded-full transition-colors', tagFilter === tag ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {service.ipAddress && (
                   <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 mb-4">
