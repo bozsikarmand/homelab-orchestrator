@@ -35,6 +35,8 @@ export interface Org {
   plan: string;
   role: string;
   requireMfa?: boolean;
+  acmeEmail?: string | null;
+  acmeEnabled?: boolean;
 }
 
 interface AuthState {

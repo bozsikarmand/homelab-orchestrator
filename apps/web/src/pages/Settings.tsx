@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
 import { LANGUAGES } from '../lib/i18n';
-import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw } from 'lucide-react';
+import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw, Lock } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
 import { PasswordSection } from '../components/settings/PasswordSection';
@@ -34,6 +34,78 @@ export default function Settings() {
     { value: 'system' as const, icon: Monitor, label: t('settings.themeSystem') },
   ];
 
+
+function AcmeSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+  const [form, setForm] = useState({
+    acmeEmail: currentOrg?.acmeEmail || '',
+    acmeEnabled: currentOrg?.acmeEnabled || false,
+  });
+
+  const acmeMutation = useMutation({
+    mutationFn: (data: any) => api.patch(`/orgs/${orgId}/acme`, data),
+    onSuccess: () => {
+      toast.success(t('settings.acmeSaved'));
+      queryClient.invalidateQueries({ queryKey: ['current-org'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const renewMutation = useMutation({
+    mutationFn: () => api.post(`/orgs/${orgId}/acme/renew`),
+    onSuccess: () => toast.success(t('settings.acmeRenewStarted')),
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <Lock className="w-4 h-4" />
+        {t('settings.acme', { defaultValue: 'ACME / Let\'s Encrypt' })}
+      </h2>
+      <div className="space-y-4 max-w-xl">
+        <div>
+          <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">{t('settings.acmeEmail', { defaultValue: 'ACME email' })}</label>
+          <input
+            type="email"
+            value={form.acmeEmail}
+            onChange={(e) => setForm((f) => ({ ...f, acmeEmail: e.target.value }))}
+            placeholder="admin@example.com"
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <input
+            type="checkbox"
+            checked={form.acmeEnabled}
+            onChange={(e) => setForm((f) => ({ ...f, acmeEnabled: e.target.checked }))}
+            className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+          />
+          {t('settings.acmeEnabled', { defaultValue: 'Enable automatic certificate renewal' })}
+        </label>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => acmeMutation.mutate(form)}
+            disabled={acmeMutation.isPending}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {acmeMutation.isPending ? t('common.loading') : t('common.save')}
+          </button>
+          <button
+            onClick={() => renewMutation.mutate()}
+            disabled={renewMutation.isPending || !form.acmeEnabled}
+            className="rounded-lg bg-gray-600 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+          >
+            {renewMutation.isPending ? t('common.loading') : t('settings.acmeRenewNow', { defaultValue: 'Renew now' })}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
   return (
     <div>
@@ -63,6 +135,9 @@ export default function Settings() {
 
         {/* Network */}
         {currentOrg && <NetworkSection orgId={currentOrg.id} />}
+
+        {/* ACME / Let's Encrypt */}
+        {currentOrg && <AcmeSection orgId={currentOrg.id} />}
 
         {/* GitOps */}
         {currentOrg && <GitOpsSection orgId={currentOrg.id} />}

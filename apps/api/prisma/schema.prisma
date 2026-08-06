@@ -25,6 +25,8 @@ model Organization {
   settings  Json     @default("{}")
 
   requireMfa Boolean @default(false)
+  acmeEmail  String?
+  acmeEnabled Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -541,6 +543,7 @@ enum JobType {
   // Monitoring
   HEALTH_CHECK
   SECURITY_SCAN
+  ACME_RENEWAL
 
   // Scheduled per-service tasks
   SERVICE_TASK
