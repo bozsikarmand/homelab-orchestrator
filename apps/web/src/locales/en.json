@@ -883,6 +883,24 @@
       "wafSaved": "WAF settings saved (applied on next Traefik config poll)"
     }
   },
+  "app": {
+    "title": "Application",
+    "repo": "Repository",
+    "currentCommit": "Current commit",
+    "hostPort": "Host port",
+    "redeploy": "Redeploy",
+    "redeployStarted": "Redeploy started — see Recent jobs",
+    "rollback": "Rollback",
+    "rollbackStarted": "Rollback started — see Recent jobs",
+    "confirmRollback": "Roll back to the previous deployment ({{sha}})?",
+    "webhook": "Auto-deploy webhook",
+    "webhookDesc": "Paste this URL into your git host (GitHub/GitLab) webhook settings to redeploy on every push.",
+    "webhookShow": "Show webhook URL",
+    "webhookCopy": "Copy webhook URL",
+    "webhookCopied": "Webhook URL copied",
+    "webhookRegenerate": "Regenerate",
+    "webhookRegenerated": "Webhook URL regenerated — update it in your git host"
+  },
   "serviceLogs": {
     "title": "Logs",
     "selectTarget": "Select a log target…",

@@ -24,6 +24,7 @@ import { ssoRouter } from './routes/sso.js';
 import { apiKeysRouter } from './routes/api-keys.js';
 import { billingRouter, stripeWebhookRouter } from './routes/billing.js';
 import { traefikRouter } from './routes/traefik.js';
+import { webhooksRouter } from './routes/webhooks.js';
 import { setupRouter } from './routes/setup.js';
 import { backupsRouter } from './routes/backups.js';
 import { monitoringRouter } from './routes/monitoring.js';
@@ -184,6 +185,9 @@ app.use('/api/setup', setupRouter);
 
 // Traefik HTTP provider (public — secured by shared secret)
 app.use('/api/traefik', traefikRouter);
+
+// Git webhooks (public — secured by per-app webhook tokens)
+app.use('/api/webhooks', webhooksRouter);
 
 // API routes
 app.use('/api/auth', authRateLimit, authRouter);

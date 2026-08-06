@@ -26,6 +26,11 @@ categories:
     description: "Database services"
     order: 5
 
+  - slug: apps
+    name: "Applications"
+    description: "Git-deployed applications on a shared container host"
+    order: 6
+
 services:
   - slug: imported-vm
     path: ./imported-vm
@@ -66,3 +71,11 @@ services:
   - slug: mongodb
     path: ./mongodb
     featured: false
+
+  - slug: docker-host
+    path: ./docker-host
+    featured: false
+
+  - slug: app
+    path: ./app
+    featured: true

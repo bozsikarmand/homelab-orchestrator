@@ -336,6 +336,23 @@ traefikRouter.get('/config', async (req, res, next) => {
           };
           traefikServices[`svc-grafana`] = { loadBalancer: { servers: [{ url: `http://${ip}:3000` }] } };
         }
+      } else if (service.catalogSlug === 'app') {
+        // Git-deployed apps: backend is the docker host on the allocated
+        // port (outputs.app_port_host); the public hostname lives in
+        // config.hostname (computed at first deploy).
+        const appOutputs = (service.outputs ?? {}) as Record<string, unknown>;
+        const appPort = appOutputs.app_port_host as number | undefined;
+        if (appPort && service.ipAddress) {
+          const appName = `svc-app-${serviceIdSuffix}`;
+          delete traefikServices[routerName];
+          traefikServices[appName] = { loadBalancer: { servers: [{ url: `http://${service.ipAddress}:${appPort}` }] } };
+          routers[appName] = {
+            rule: `Host(\`${host}\`)`,
+            service: appName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+        }
       } else {
         routers[routerName] = {
           rule: `Host(\`${host}\`)`,
