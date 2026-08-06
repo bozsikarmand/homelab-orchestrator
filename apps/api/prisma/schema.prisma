@@ -428,6 +428,10 @@ model Service {
   autoScaleCpuThreshold   Float?  @default(70)
   autoScaleMemoryThreshold Float? @default(80)
 
+  // Custom health check endpoint
+  healthCheckPath         String?
+  healthCheckPort         Int?
+
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 

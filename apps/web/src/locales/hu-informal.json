@@ -230,6 +230,8 @@
     "autoScaleCpu": "CPU küszöb %",
     "autoScaleMemory": "Memória küszöb %",
     "autoScaleSaved": "Automatikus skálázás mentve",
+    "healthCheck": "Health check endpoint",
+    "healthCheckSaved": "Health check endpoint mentve",
     "migrateDatabase": "DB migráció",
     "migrationStarted": "Adatbázis migráció elindítva",
     "members": "Tagok",

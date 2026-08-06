@@ -201,6 +201,37 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
   }
 });
 
+// Update custom health check endpoint for a service
+coreRouter.patch('/:id/health-check', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const body = z.object({
+      healthCheckPath: z.string().min(1).optional(),
+      healthCheckPort: z.number().int().min(1).max(65535).optional().nullable(),
+    }).parse(req.body);
+
+    const service = await prisma.service.update({
+      where: { id: serviceId },
+      data: {
+        healthCheckPath: body.healthCheckPath,
+        healthCheckPort: body.healthCheckPort === null ? null : body.healthCheckPort,
+      },
+      select: { id: true, healthCheckPath: true, healthCheckPort: true },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { healthCheck: body },
+    });
+
+    res.json({ service });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Trigger database migration job for a service
 coreRouter.post('/:id/migrate', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
