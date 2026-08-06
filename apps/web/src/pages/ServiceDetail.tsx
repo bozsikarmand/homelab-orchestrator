@@ -1232,6 +1232,12 @@ export default function ServiceDetail() {
     enabled: !!currentOrg?.id,
   });
 
+  const { data: tfStateData } = useQuery({
+    queryKey: ['service-tf-state', id],
+    queryFn: () => api.get<{ snapshots: any[] }>(`/services/${id}/tf-state`),
+    enabled: !!id,
+  });
+
   const [rotateModalOpen, setRotateModalOpen] = useState(false);
   const [rotateType, setRotateType] = useState<'database-root' | 'kv-secret' | 'openbao-service-token'>('database-root');
   const [rotateNewValue, setRotateNewValue] = useState('');
@@ -1327,6 +1333,33 @@ export default function ServiceDetail() {
     onSuccess: () => {
       toast.success(t('services.meshPolicySaved'));
       queryClient.invalidateQueries({ queryKey: ['service-mesh-policy', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const createTfStateMutation = useMutation({
+    mutationFn: () => api.post(`/services/${id}/tf-state`),
+    onSuccess: () => {
+      toast.success(t('services.tfStateSaved'));
+      queryClient.invalidateQueries({ queryKey: ['service-tf-state', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const lockTfStateMutation = useMutation({
+    mutationFn: (snapshotId: string) => api.post(`/services/${id}/tf-state/${snapshotId}/lock`),
+    onSuccess: () => {
+      toast.success(t('services.tfStateLocked'));
+      queryClient.invalidateQueries({ queryKey: ['service-tf-state', id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const unlockTfStateMutation = useMutation({
+    mutationFn: (snapshotId: string) => api.post(`/services/${id}/tf-state/${snapshotId}/unlock`),
+    onSuccess: () => {
+      toast.success(t('services.tfStateUnlocked'));
+      queryClient.invalidateQueries({ queryKey: ['service-tf-state', id] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -1994,6 +2027,43 @@ export default function ServiceDetail() {
           >
             {t('common.save')}
           </button>
+        </div>
+      )}
+
+      {/* Terraform state snapshots */}
+      {canRotate && (
+        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.tfStateSnapshots', { defaultValue: 'Terraform state snapshots' })}</h2>
+            <button
+              onClick={() => createTfStateMutation.mutate()}
+              disabled={createTfStateMutation.isPending}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              {t('services.saveTfState', { defaultValue: 'Snapshot state' })}
+            </button>
+          </div>
+          <div className="space-y-2">
+            {tfStateData?.snapshots && tfStateData.snapshots.length > 0 ? (
+              tfStateData.snapshots.map((s: any) => (
+                <div key={s.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                  <div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">{new Date(s.createdAt).toLocaleString()}</span>
+                    {s.locked && <span className="ml-2 text-xs text-amber-600">locked</span>}
+                  </div>
+                  <div className="flex gap-2">
+                    {s.locked ? (
+                      <button onClick={() => unlockTfStateMutation.mutate(s.id)} disabled={unlockTfStateMutation.isPending} className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50">{t('services.unlockTfState', { defaultValue: 'Unlock' })}</button>
+                    ) : (
+                      <button onClick={() => lockTfStateMutation.mutate(s.id)} disabled={lockTfStateMutation.isPending} className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50">{t('services.lockTfState', { defaultValue: 'Lock' })}</button>
+                    )}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noTfStateSnapshots', { defaultValue: 'No state snapshots' })}</p>
+            )}
+          </div>
         </div>
       )}
 
