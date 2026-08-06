@@ -124,6 +124,83 @@ backupsRouter.post('/:id/restore', async (req, res, next) => {
   }
 });
 
+// Bulk action on backups
+backupsRouter.post('/bulk-action', async (req, res, next) => {
+  try {
+    const body = z.object({
+      ids: z.array(z.string().min(1)).min(1),
+      action: z.enum(['delete', 'verify', 'drill']),
+    }).parse(req.body);
+
+    const backups = await prisma.backup.findMany({ where: { id: { in: body.ids } } });
+    if (backups.length === 0) return res.status(404).json({ error: 'No matching backups' });
+
+    if (body.action === 'delete') {
+      await prisma.backup.deleteMany({ where: { id: { in: backups.map((b) => b.id) } } });
+      for (const backup of backups) {
+        await auditRequest(req, {
+          action: 'BACKUP_DELETED',
+          resource: 'backup',
+          resourceId: backup.id,
+          details: { type: backup.type, bulk: true },
+        });
+      }
+      return res.json({ success: true, deleted: backups.length });
+    }
+
+    if (body.action === 'verify') {
+      const service = new BackupService();
+      const snapshots = await service.listSnapshots();
+      const results = [];
+      for (const backup of backups) {
+        const meta = backup.metadata as any;
+        const snapshotId = meta?.resticSnapshotId;
+        const valid = snapshotId ? snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId)) : false;
+        await prisma.backup.update({
+          where: { id: backup.id },
+          data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
+        });
+        results.push({ id: backup.id, valid, snapshotId });
+        await auditRequest(req, {
+          action: 'BACKUP_VERIFIED',
+          resource: 'backup',
+          resourceId: backup.id,
+          details: { type: backup.type, bulk: true, valid },
+        });
+      }
+      return res.json({ success: true, results });
+    }
+
+    if (body.action === 'drill') {
+      const completed = backups.filter((b) => b.status === 'COMPLETED');
+      if (completed.length === 0) return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
+      const jobs = [];
+      for (const backup of completed) {
+        const job = await prisma.job.create({
+          data: {
+            orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+            type: 'BACKUP_VERIFY',
+            triggeredById: req.user!.userId,
+          },
+        });
+        await jobQueue.add('backup-verify', { jobId: job.id, backupId: backup.id }, { attempts: 1 });
+        jobs.push({ backupId: backup.id, jobId: job.id });
+        await auditRequest(req, {
+          action: 'BACKUP_RESTORED',
+          resource: 'backup',
+          resourceId: backup.id,
+          details: { type: backup.type, drill: true, bulk: true },
+        });
+      }
+      return res.json({ success: true, jobs });
+    }
+
+    res.status(400).json({ error: 'Unsupported action' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Delete a backup
 backupsRouter.delete('/:id', async (req, res, next) => {
   try {

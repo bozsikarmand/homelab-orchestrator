@@ -123,11 +123,15 @@ export default function Backups() {
     onError: (err) => toast.error(err.message),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.delete(`/backups/${id}`))),
-    onSuccess: () => {
-      toast.success(t('backups.deleted'));
+  const bulkActionMutation = useMutation({
+    mutationFn: (data: { ids: string[]; action: 'delete' | 'verify' | 'drill' }) =>
+      api.post<{ deleted?: number; results?: any[]; jobs?: any[] }>('/backups/bulk-action', data),
+    onSuccess: (res, vars) => {
+      if (vars.action === 'delete') toast.success(t('backups.deletedCount', { defaultValue: '{{count}} backups deleted', count: res.deleted }));
+      if (vars.action === 'verify') toast.success(t('backups.verifiedCount', { defaultValue: '{{count}} backups verified', count: res.results?.length }));
+      if (vars.action === 'drill') toast.success(t('backups.drillCount', { defaultValue: '{{count}} drills started', count: res.jobs?.length }));
       setSelectedIds(new Set());
+      setDeleteModal(null);
       queryClient.invalidateQueries({ queryKey: ['backups'] });
     },
     onError: (err) => toast.error(err.message),
@@ -193,13 +197,31 @@ export default function Backups() {
         </h1>
         <div className="flex gap-2">
           {selectedIds.size > 0 && (
-            <button
-              onClick={() => setDeleteModal({ ids: Array.from(selectedIds) })}
-              className="flex items-center gap-1.5 rounded-lg border border-red-300 dark:border-red-600 bg-red-50 dark:bg-red-900/30 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              {t('backups.deleteSelected', { defaultValue: 'Delete selected ({{count}})', count: selectedIds.size })}
-            </button>
+            <>
+              <button
+                onClick={() => bulkActionMutation.mutate({ ids: Array.from(selectedIds), action: 'verify' })}
+                disabled={bulkActionMutation.isPending}
+                className="flex items-center gap-1.5 rounded-lg border border-green-300 dark:border-green-600 bg-green-50 dark:bg-green-900/30 px-3 py-1.5 text-xs font-medium text-green-700 dark:text-green-300 hover:bg-green-100 dark:hover:bg-green-900/50"
+              >
+                <CheckCircle className="w-3.5 h-3.5" />
+                {t('backups.verifySelected', { defaultValue: 'Verify ({{count}})', count: selectedIds.size })}
+              </button>
+              <button
+                onClick={() => bulkActionMutation.mutate({ ids: Array.from(selectedIds), action: 'drill' })}
+                disabled={bulkActionMutation.isPending}
+                className="flex items-center gap-1.5 rounded-lg border border-brand-300 dark:border-brand-600 bg-brand-50 dark:bg-brand-900/30 px-3 py-1.5 text-xs font-medium text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50"
+              >
+                <FlaskConical className="w-3.5 h-3.5" />
+                {t('backups.drillSelected', { defaultValue: 'Drill ({{count}})', count: selectedIds.size })}
+              </button>
+              <button
+                onClick={() => setDeleteModal({ ids: Array.from(selectedIds) })}
+                className="flex items-center gap-1.5 rounded-lg border border-red-300 dark:border-red-600 bg-red-50 dark:bg-red-900/30 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {t('backups.deleteSelected', { defaultValue: 'Delete selected ({{count}})', count: selectedIds.size })}
+              </button>
+            </>
           )}
           {Object.entries(TYPE_ICONS).map(([type, Icon]) => (
             <button key={type} onClick={() => triggerMutation.mutate(type)} disabled={triggerMutation.isPending}
@@ -349,8 +371,7 @@ export default function Backups() {
         onConfirm={() => {}}
         onConfirmWithPassword={() => {
           if (deleteModal) {
-            deleteMutation.mutate(deleteModal.ids);
-            setDeleteModal(null);
+            bulkActionMutation.mutate({ ids: deleteModal.ids, action: 'delete' });
           }
         }}
         title={deleteModal && deleteModal.ids.length > 1
@@ -361,7 +382,7 @@ export default function Backups() {
           : t('backups.deleteMessage', { defaultValue: 'This will permanently delete this backup. This action cannot be undone.' })}
         confirmLabel={t('common.delete', { defaultValue: 'Delete' })}
         requirePassword
-        loading={deleteMutation.isPending}
+        loading={bulkActionMutation.isPending}
       />
 
       {/* Restore confirmation modal */}

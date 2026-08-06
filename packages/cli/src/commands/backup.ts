@@ -3,6 +3,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
+import { BackupService } from '../../../../apps/api/src/services/backup.js';
 import type { BackupType } from '../../../../apps/api/src/generated/prisma/client.js';
 
 const execFileAsync = promisify(execFile);
@@ -157,4 +158,70 @@ backupCommand
       if (err.stderr) console.error(err.stderr);
       process.exit(1);
     }
+  });
+
+backupCommand
+  .command('bulk <action> <ids>')
+  .description('Bulk action on backups: delete|verify|drill (comma-separated IDs)')
+  .action(async (action: string, ids: string) => {
+    const validActions = ['delete', 'verify', 'drill'] as const;
+    type BulkAction = typeof validActions[number];
+    if (!validActions.includes(action as BulkAction)) {
+      console.error(`Invalid action: ${action}. Use: delete, verify, drill`);
+      process.exit(1);
+    }
+
+    const idList = ids.split(',').map((s) => s.trim()).filter(Boolean);
+    const backups = await prisma.backup.findMany({
+      where: { id: { startsWith: { in: idList } as any } },
+    });
+
+    if (backups.length === 0) {
+      console.error('No matching backups found');
+      process.exit(1);
+    }
+
+    if (backups.length !== idList.length) {
+      const found = new Set(backups.map((b) => b.id.slice(0, 8)));
+      const missing = idList.filter((id) => !found.has(id));
+      console.warn(`Some IDs were not found: ${missing.join(', ')}`);
+    }
+
+    const foundIds = backups.map((b) => b.id);
+    if (action === 'delete') {
+      await prisma.backup.deleteMany({ where: { id: { in: foundIds } } });
+      console.log(`Deleted ${foundIds.length} backups`);
+    } else if (action === 'verify') {
+      const service = new BackupService();
+      const snapshots = await service.listSnapshots();
+      let validCount = 0;
+      for (const backup of backups) {
+        const meta = backup.metadata as Record<string, unknown> | null;
+        const snapshotId = meta?.resticSnapshotId;
+        const valid = snapshotId && typeof snapshotId === 'string'
+          ? snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId))
+          : false;
+        await prisma.backup.update({
+          where: { id: backup.id },
+          data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
+        });
+        if (valid) validCount++;
+        console.log(`${backup.id.slice(0, 8)}: ${valid ? 'valid' : 'invalid'}`);
+      }
+      console.log(`Verified ${backups.length} backups, ${validCount} valid`);
+    } else if (action === 'drill') {
+      const completed = backups.filter((b) => b.status === 'COMPLETED');
+      if (completed.length === 0) {
+        console.error('No completed backups selected for drill');
+        process.exit(1);
+      }
+      for (const backup of completed) {
+        const bullJob = await jobQueue.add('backup-verify', {
+          jobId: `cli-drill-${Date.now()}-${backup.id.slice(0, 8)}`,
+          backupId: backup.id,
+        });
+        console.log(`Drill queued for ${backup.id.slice(0, 8)}: job ${bullJob.id}`);
+      }
+    }
+    process.exit(0);
   });
