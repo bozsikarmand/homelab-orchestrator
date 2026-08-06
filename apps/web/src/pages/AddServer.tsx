@@ -22,6 +22,7 @@ export default function AddServer() {
     name: '',
     ipAddress: '',
     sshUser: 'root',
+    region: '',
     providerId: '',
   });
 
@@ -110,6 +111,10 @@ export default function AddServer() {
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.sshUser')}</label>
             <input type="text" value={form.sshUser} onChange={(e) => setForm((f) => ({ ...f, sshUser: e.target.value }))} className={inputClass} required />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.region', { defaultValue: 'Region' })}</label>
+            <input type="text" value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} className={inputClass} placeholder="eu-central" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.provider')}</label>

@@ -224,6 +224,7 @@ export default function ServerDetail() {
           <dl className="space-y-3">
             {[
               [t('servers.sshUser'), server.sshUser],
+              [t('servers.region', { defaultValue: 'Region' }), server.region || '-'],
               [t('servers.hardened'), server.hardened ? t('common.yes') : t('common.no')],
               [t('servers.monthlyCost'), `${(Number(server.costPerHour || 0) * 730).toFixed(2)} ${server.costCurrency || 'EUR'}`],
               ...(server.cpuCores ? [

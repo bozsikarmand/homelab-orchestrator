@@ -120,6 +120,7 @@
     "noServersDesc": "Adj hozzá egy szervert a kezdéshez.",
     "name": "Szerver neve",
     "ip": "IP cím",
+    "region": "Régió",
     "sshUser": "SSH felhasználó",
     "provider": "Szolgáltató",
     "cores": "Magok",

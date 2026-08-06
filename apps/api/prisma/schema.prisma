@@ -327,6 +327,7 @@ model Server {
   name            String
   ipAddress       String
   sshUser         String       @default("root")
+  region          String?
 
   status          ServerStatus @default(PENDING)
   maintenanceMode Boolean      @default(false)
