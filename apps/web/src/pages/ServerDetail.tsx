@@ -19,7 +19,7 @@ import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
 import { Modal } from '../components/ui/Modal';
-import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench } from 'lucide-react';
+import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench, Eraser } from 'lucide-react';
 import clsx from 'clsx';
 
 export default function ServerDetail() {
@@ -64,9 +64,17 @@ export default function ServerDetail() {
     onSuccess: () => {
       toast.success(t('servers.maintenanceToggled'));
       queryClient.invalidateQueries({ queryKey: ['server', id] });
-      queryClient.invalidateQueries({ queryKey: ['servers', orgId] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const cleanupMutation = useMutation({
+    mutationFn: () => api.post<{ jobId: string }>(`/servers/${id}/cleanup`),
+    onSuccess: () => {
+      toast.success(t('servers.cleanupStarted'));
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const [costForm, setCostForm] = useState({ costPerHour: '0', costCurrency: 'EUR' });
@@ -179,7 +187,15 @@ export default function ServerDetail() {
             <Wrench className="w-4 h-4" />
             {server.maintenanceMode ? t('servers.maintenanceOn') : t('servers.maintenanceOff')}
           </button>
-          <StatusBadge status={server.status} />
+          <button
+            onClick={() => cleanupMutation.mutate()}
+            disabled={cleanupMutation.isPending}
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            title={t('servers.cleanupDesc')}
+          >
+            <Eraser className="w-4 h-4" />
+            {t('servers.cleanup')}
+          </button>
         </div>
       </div>
 

@@ -90,6 +90,37 @@ serversRouter.patch('/:id/cost', requireServerAccess('ADMIN'), async (req, res, 
   }
 });
 
+// Trigger disk cleanup job on a server
+serversRouter.post('/:id/cleanup', requireServerAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serverId = (req.params as Record<string, string>).id;
+    const server = await prisma.server.findUnique({ where: { id: serverId } });
+    if (!server) throw new AppError(404, 'Server not found', 'NOT_FOUND');
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: server.orgId,
+        type: 'SERVER_DISK_CLEANUP',
+        serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('server-disk-cleanup', { jobId: job.id, serverId }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'SERVER_UPDATED',
+      resource: 'server',
+      resourceId: server.id,
+      details: { diskCleanup: true },
+    });
+
+    res.json({ success: true, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Toggle maintenance mode for a server
 serversRouter.patch('/:id/maintenance', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
