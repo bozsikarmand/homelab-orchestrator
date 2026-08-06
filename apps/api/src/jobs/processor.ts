@@ -12,6 +12,7 @@ import { handleHardenServer } from './handlers/harden-server.js';
 import { handleServerDiskCleanup } from './handlers/server-disk-cleanup.js';
 import { handleServerSshKeyRotation } from './handlers/server-ssh-key-rotation.js';
 import { handleVmSnapshot } from './handlers/vm-snapshot.js';
+import { handleLdapSync } from './handlers/ldap-sync.js';
 import { handleDeployService } from './handlers/deploy-service.js';
 import { handleDestroyService } from './handlers/destroy-service.js';
 import { handleStartService } from './handlers/start-service.js';
@@ -49,6 +50,7 @@ const handlers: Record<string, JobHandler> = {
   'server-disk-cleanup': handleServerDiskCleanup,
   'server-ssh-key-rotation': handleServerSshKeyRotation,
   'vm-snapshot': handleVmSnapshot,
+  'ldap-sync': handleLdapSync,
   'deploy-service': handleDeployService,
   'destroy-service': handleDestroyService,
   'start-service': handleStartService,
