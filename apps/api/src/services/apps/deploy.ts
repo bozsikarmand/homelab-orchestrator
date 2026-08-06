@@ -1,0 +1,362 @@
+/**
+ * Git-based application deployment onto a shared Docker Host (mini-PaaS).
+ *
+ * No terraform: apps are containers on the docker-host VM. The pipeline:
+ * clone/pull in the API container (deploy key from OpenBao) → rsync the tree
+ * to the host → podman build → replace the running container → DNS/ingress.
+ *
+ * service.outputs carries: docker_host_id, app_port_host, commit_sha,
+ * previous_sha, container_name, image_tag. service.config.hostname holds the
+ * computed public hostname after the first deploy.
+ */
+
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import * as os from 'os';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import { prisma } from '../../lib/prisma.js';
+import { getOpenBaoClient } from '../openbao.js';
+import { getConfigService } from '../config.js';
+import { JobLogger } from '../../jobs/log.js';
+import { buildSshArgs, resolveProviderKeyPath, sshExec } from '../deploy/ssh.js';
+import { buildGitSshCommand } from '../apex/git.js';
+import { configureServiceDns, cleanupServiceDns } from '../deploy/cloudflare.js';
+import { getServiceDefinition } from '../catalog.js';
+import type { Service } from '../../generated/prisma/client.js';
+
+const execFileAsync = promisify(execFile);
+
+const APP_CACHE_ROOT = process.env.APP_GIT_CACHE || '/data/app-git';
+const APP_PORT_RANGE_START = 10000;
+const APP_PORT_RANGE_END = 10100;
+
+type AppConfig = {
+  git_repo_url?: string;
+  git_branch?: string;
+  docker_host_service_id?: string;
+  app_port?: string;
+  hostname?: string;
+  env_vars?: string;
+};
+
+type AppOutputs = {
+  docker_host_id?: string;
+  app_port_host?: number;
+  commit_sha?: string;
+  previous_sha?: string;
+  container_name?: string;
+  image_tag?: string;
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+async function git(args: string[], env?: Record<string, string>): Promise<string> {
+  const { stdout } = await execFileAsync('git', args, {
+    timeout: 120000,
+    env: { ...process.env, ...env },
+  });
+  return stdout.trim();
+}
+
+async function resolveDockerHost(service: Service, config: AppConfig): Promise<Service> {
+  if (config.docker_host_service_id) {
+    const host = await prisma.service.findUnique({ where: { id: config.docker_host_service_id } });
+    if (!host || host.catalogSlug !== 'docker-host' || host.status !== 'RUNNING') {
+      throw new Error('Selected Docker Host service is not running');
+    }
+    return host;
+  }
+
+  const hosts = await prisma.service.findMany({
+    where: { orgId: service.orgId, catalogSlug: 'docker-host', status: 'RUNNING' },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (hosts.length === 0) {
+    throw new Error('No running Docker Host in this organization — deploy a "Docker Host (App Platform)" service first');
+  }
+  return hosts[0];
+}
+
+async function hostSsh(host: Service): Promise<{ sshArgs: string[]; target: string; ip: string }> {
+  const full = await prisma.service.findUnique({
+    where: { id: host.id },
+    include: { server: { include: { provider: true } } },
+  });
+  const ip = full!.ipAddress;
+  if (!ip) throw new Error('Docker Host has no IP address');
+  const keyPath = await resolveProviderKeyPath();
+  const creds = (full!.server?.provider?.credentials ?? {}) as Record<string, unknown>;
+  const jumpHost = creds.sshJumpHost as string | undefined;
+  const sshArgs = buildSshArgs(keyPath, jumpHost, keyPath);
+  return { sshArgs, target: `deploy@${ip}`, ip };
+}
+
+async function runOnHost(host: Service, command: string, timeout = 300000): Promise<{ stdout: string; stderr: string }> {
+  const { sshArgs, target } = await hostSsh(host);
+  return sshExec(sshArgs, target, command, { timeout });
+}
+
+async function allocatePort(service: Service, host: Service): Promise<number> {
+  const used = new Set<number>();
+  const apps = await prisma.service.findMany({
+    where: { orgId: service.orgId, catalogSlug: 'app' },
+    select: { outputs: true },
+  });
+  for (const app of apps) {
+    const outputs = (app.outputs ?? {}) as AppOutputs;
+    if (outputs.docker_host_id === host.id && typeof outputs.app_port_host === 'number') {
+      used.add(outputs.app_port_host);
+    }
+  }
+  for (let port = APP_PORT_RANGE_START; port <= APP_PORT_RANGE_END; port++) {
+    if (!used.has(port)) return port;
+  }
+  throw new Error(`No free app port on Docker Host (range ${APP_PORT_RANGE_START}-${APP_PORT_RANGE_END} exhausted)`);
+}
+
+async function ensureRepo(serviceId: string, repoUrl: string, branch: string, deployKeyPath: string | null): Promise<string> {
+  const repoDir = path.join(APP_CACHE_ROOT, serviceId, 'repo');
+  await fs.mkdir(repoDir, { recursive: true });
+  const env = deployKeyPath ? { GIT_SSH_COMMAND: buildGitSshCommand(deployKeyPath) } : undefined;
+
+  const exists = await fs.access(path.join(repoDir, '.git')).then(() => true).catch(() => false);
+  if (!exists) {
+    await git(['clone', '--branch', branch, '--single-branch', repoUrl, repoDir], env);
+  } else {
+    await git(['-C', repoDir, 'fetch', 'origin', branch], env);
+    await git(['-C', repoDir, 'checkout', branch], env);
+    await git(['-C', repoDir, 'reset', '--hard', `origin/${branch}`], env);
+  }
+  return repoDir;
+}
+
+async function writeDeployKeyTemp(keyContent: string): Promise<string> {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'app-git-key-'));
+  const keyPath = path.join(tmpDir, 'deploy_key');
+  await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
+  return keyPath;
+}
+
+async function getDeployKey(serviceId: string): Promise<string | null> {
+  const bao = await getOpenBaoClient();
+  if (!bao) return null;
+  const secrets = await bao.readServiceSecrets('app', serviceId);
+  return secrets?.git_deploy_key ?? null;
+}
+
+async function pushEnvFile(host: Service, appDir: string, envVars: string): Promise<void> {
+  const envPath = path.join(os.tmpdir(), `app-env-${Date.now()}`);
+  await fs.writeFile(envPath, envVars, { mode: 0o600 });
+  const { sshArgs, target } = await hostSsh(host);
+  await execFileAsync('scp', [...sshArgs, envPath, `${target}:${appDir}/app.env`], { timeout: 60000 });
+  await runOnHost(host, `chmod 600 ${appDir}/app.env`);
+  await fs.rm(envPath, { force: true }).catch(() => {});
+}
+
+// ---------------------------------------------------------------------------
+// Deploy
+// ---------------------------------------------------------------------------
+
+export async function deployApp(serviceId: string, logger: JobLogger): Promise<void> {
+  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  if (!service) throw new Error('Service not found');
+  const config = (service.config ?? {}) as AppConfig;
+  const outputs = (service.outputs ?? {}) as AppOutputs;
+
+  if (!config.git_repo_url) throw new Error('git_repo_url is not configured');
+  const appPort = parseInt(config.app_port || '', 10);
+  if (!appPort || appPort <= 0 || appPort > 65535) throw new Error('app_port must be a valid container port');
+
+  const branch = config.git_branch || 'main';
+  const host = await resolveDockerHost(service, config);
+  const id8 = serviceId.slice(-8);
+  const containerName = `app-${id8}`;
+  const appDir = `/opt/apps/${id8}`;
+
+  await logger.info(`Docker Host: ${host.name} (${host.ipAddress})`);
+
+  // 1. Repo cache in the API container
+  const keyContent = await getDeployKey(serviceId);
+  let deployKeyPath: string | null = null;
+  try {
+    if (keyContent) deployKeyPath = await writeDeployKeyTemp(keyContent);
+    await logger.info(`Fetching ${config.git_repo_url} (${branch})...`);
+    const repoDir = await ensureRepo(serviceId, config.git_repo_url, branch, deployKeyPath);
+    const commitSha = await git(['-C', repoDir, 'rev-parse', 'HEAD']);
+    const sha8 = commitSha.slice(0, 8);
+    await logger.info(`Commit: ${sha8}`);
+
+    // 2. Rsync to the docker host
+    await runOnHost(host, `mkdir -p ${appDir}`);
+    const { sshArgs, target } = await hostSsh(host);
+    await logger.info('Uploading app sources...');
+    await execFileAsync('rsync', [
+      '-az', '--delete', '--exclude', '.git',
+      '-e', `ssh ${sshArgs.join(' ')}`,
+      `${repoDir}/`, `${target}:${appDir}/`,
+    ], { timeout: 600000 });
+
+    // 3. Env file
+    if (config.env_vars?.trim()) {
+      await pushEnvFile(host, appDir, config.env_vars.trim() + '\n');
+    } else {
+      await runOnHost(host, `rm -f ${appDir}/app.env`);
+    }
+
+    // 4. Build
+    const imageTag = `${containerName}:${sha8}`;
+    await logger.info(`Building image ${imageTag}...`);
+    await runOnHost(host, `cd ${appDir} && podman build -t ${imageTag} .`, 1200000);
+
+    // 5. Port + hostname
+    const hostPort = outputs.app_port_host ?? (await allocatePort(service, host));
+    const configService = getConfigService();
+    const orgDomain = await configService.getOrgDomain(service.orgId);
+    const hostname = config.hostname || `app-${id8}.${orgDomain}`;
+
+    // 6. Replace the running container
+    await logger.info(`Starting container on port ${hostPort}...`);
+    const envFlag = config.env_vars?.trim() ? `--env-file ${appDir}/app.env` : '';
+    await runOnHost(host, `podman rm -f ${containerName} 2>/dev/null || true`);
+    await runOnHost(
+      host,
+      `podman run -d --name ${containerName} --restart unless-stopped -p ${hostPort}:${appPort} ${envFlag} ${imageTag}`,
+    );
+
+    // 7. Persist state
+    const newOutputs: AppOutputs = {
+      docker_host_id: host.id,
+      app_port_host: hostPort,
+      commit_sha: commitSha,
+      previous_sha: outputs.commit_sha && outputs.commit_sha !== commitSha ? outputs.commit_sha : outputs.previous_sha,
+      container_name: containerName,
+      image_tag: imageTag,
+    };
+    await prisma.service.update({
+      where: { id: serviceId },
+      data: {
+        ipAddress: host.ipAddress,
+        outputs: newOutputs as any,
+        config: { ...config, hostname } as any,
+      },
+    });
+
+    // 8. Public ingress via Cloudflare tunnel
+    try {
+      const definition = await getServiceDefinition('app');
+      if (definition) {
+        await configureServiceDns(
+          { ...service, config: { ...config, hostname } } as Service,
+          definition,
+          host.ipAddress!,
+          logger,
+          hostPort,
+        );
+      }
+    } catch (err: any) {
+      await logger.warn(`CF DNS setup failed (non-critical): ${err.message}`);
+    }
+
+    await logger.info(`App deployed: https://${hostname} → :${hostPort} (${sha8})`);
+  } finally {
+    if (deployKeyPath) await fs.rm(path.dirname(deployKeyPath), { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rollback (to previous_sha — fast path reuses the still-present image)
+// ---------------------------------------------------------------------------
+
+export async function rollbackApp(serviceId: string, logger: JobLogger): Promise<void> {
+  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  if (!service) throw new Error('Service not found');
+  const config = (service.config ?? {}) as AppConfig;
+  const outputs = (service.outputs ?? {}) as AppOutputs;
+
+  if (!outputs.previous_sha) throw new Error('No previous deployment to roll back to');
+  if (!outputs.docker_host_id || !outputs.app_port_host || !outputs.container_name) {
+    throw new Error('App has not been deployed yet');
+  }
+
+  const host = await prisma.service.findUnique({ where: { id: outputs.docker_host_id } });
+  if (!host) throw new Error('Docker Host service no longer exists');
+
+  const prevSha = outputs.previous_sha;
+  const prevSha8 = prevSha.slice(0, 8);
+  const prevImage = `${outputs.container_name}:${prevSha8}`;
+
+  await logger.info(`Rolling back to ${prevSha8}...`);
+
+  // Fast path: the previous image is still on the host — just restart it
+  const imageCheck = await runOnHost(host, `podman image exists ${prevImage} && echo yes || echo no`);
+  if (imageCheck.stdout.trim() !== 'yes') {
+    throw new Error(`Previous image ${prevImage} no longer exists on the host — redeploy that commit instead`);
+  }
+
+  const appPort = parseInt(config.app_port || '', 10);
+  const id8 = serviceId.slice(-8);
+  const envFlag = config.env_vars?.trim() ? `--env-file /opt/apps/${id8}/app.env` : '';
+  await runOnHost(host, `podman rm -f ${outputs.container_name} 2>/dev/null || true`);
+  await runOnHost(
+    host,
+    `podman run -d --name ${outputs.container_name} --restart unless-stopped -p ${outputs.app_port_host}:${appPort} ${envFlag} ${prevImage}`,
+  );
+
+  const newOutputs: AppOutputs = {
+    ...outputs,
+    commit_sha: prevSha,
+    previous_sha: outputs.commit_sha,
+    image_tag: prevImage,
+  };
+  await prisma.service.update({
+    where: { id: serviceId },
+    data: { outputs: newOutputs as any },
+  });
+
+  await logger.info(`Rolled back to ${prevSha8}`);
+}
+
+// ---------------------------------------------------------------------------
+// Destroy (container + app dir + DNS + secrets)
+// ---------------------------------------------------------------------------
+
+export async function destroyApp(serviceId: string, logger: JobLogger): Promise<void> {
+  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  if (!service) throw new Error('Service not found');
+  const outputs = (service.outputs ?? {}) as AppOutputs;
+
+  if (outputs.docker_host_id && outputs.container_name) {
+    const host = await prisma.service.findUnique({ where: { id: outputs.docker_host_id } });
+    if (host) {
+      const id8 = serviceId.slice(-8);
+      await logger.info(`Removing container ${outputs.container_name} on ${host.name}...`);
+      await runOnHost(host, `podman rm -f ${outputs.container_name} 2>/dev/null || true`).catch((e) =>
+        logger.warn(`Container removal failed: ${e.message}`),
+      );
+      await runOnHost(host, `rm -rf /opt/apps/${id8}`).catch(() => {});
+      await runOnHost(host, `podman image prune -f 2>/dev/null || true`).catch(() => {});
+    }
+  }
+
+  try {
+    await cleanupServiceDns(service, logger);
+  } catch (err: any) {
+    await logger.warn(`CF cleanup failed (non-critical): ${err.message}`);
+  }
+
+  const bao = await getOpenBaoClient();
+  if (bao) {
+    await bao.deleteServiceSecrets('app', serviceId).catch(() => {});
+  }
+
+  // Local repo cache
+  await fs.rm(path.join(APP_CACHE_ROOT, serviceId), { recursive: true, force: true }).catch(() => {});
+
+  // Same contract as the terraform destroy flow: the service row is deleted
+  await prisma.service.delete({ where: { id: serviceId } });
+
+  await logger.info('App destroyed');
+}

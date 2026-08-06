@@ -18,6 +18,13 @@ export async function handleDestroyService(job: Job): Promise<void> {
 
   await logger.info(`Destroying service: ${service.name}`);
 
+  if (service.catalogSlug === 'app') {
+    // Git apps run as containers on a shared Docker Host — no terraform
+    const { destroyApp } = await import('../../services/apps/deploy.js');
+    await destroyApp(serviceId, logger);
+    return;
+  }
+
   const engine = getDeployEngine();
   await engine.destroy(service, service.server.provider, logger);
 }

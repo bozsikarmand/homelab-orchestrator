@@ -876,6 +876,24 @@
       "wafSaved": "WAF beállítások mentve (a következő Traefik config-lekérésnél érvényesül)"
     }
   },
+  "app": {
+    "title": "Alkalmazás",
+    "repo": "Repozitórium",
+    "currentCommit": "Aktuális commit",
+    "hostPort": "Host port",
+    "redeploy": "Újratelepítés",
+    "redeployStarted": "Újratelepítés elindítva — lásd a Legutóbbi feladatokat",
+    "rollback": "Visszaállítás",
+    "rollbackStarted": "Visszaállítás elindítva — lásd a Legutóbbi feladatokat",
+    "confirmRollback": "Visszaállítod az előző verziót ({{sha}})?",
+    "webhook": "Automatikus deploy webhook",
+    "webhookDesc": "Illeszd be ezt az URL-t a git-szolgáltató (GitHub/GitLab) webhook-beállításaiba, hogy minden push újratelepítsen.",
+    "webhookShow": "Webhook URL megjelenítése",
+    "webhookCopy": "Webhook URL másolása",
+    "webhookCopied": "Webhook URL másolva",
+    "webhookRegenerate": "Újragenerálás",
+    "webhookRegenerated": "Webhook URL újragenerálva — frissítsd a git-szolgáltatónál"
+  },
   "serviceLogs": {
     "title": "Naplók",
     "selectTarget": "Válassz naplócélt…",

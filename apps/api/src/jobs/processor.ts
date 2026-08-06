@@ -26,6 +26,7 @@ import { handleApexWorkspace } from './handlers/apex-workspace.js';
 import { handleApexLogsCollect } from './handlers/apex-logs-collect.js';
 import { handleApexBackupDrill } from './handlers/apex-backup-drill.js';
 import { handleServiceTask } from './handlers/service-task.js';
+import { handleAppRollback } from './handlers/app-rollback.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -50,6 +51,7 @@ const handlers: Record<string, JobHandler> = {
   'apex-logs-collect': handleApexLogsCollect,
   'apex-backup-drill': handleApexBackupDrill,
   'service-task': handleServiceTask,
+  'app-rollback': handleAppRollback,
 };
 
 // Track running jobs for cancellation

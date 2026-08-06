@@ -94,6 +94,7 @@ services:
       - tf_workspaces:/data/tf-workspaces
       - backups:/data/backups
       - apex_git:/data/apex-git
+      - app_git:/data/app-git
       - ${HOMELAB_CORE_PATH:-../homelab-core}:/homelab-core:ro,z
       - ${SSH_KEY_PATH:-~/.ssh/terraform-deploy}:/run/secrets/ssh_key:ro,z
       - ./packages/services:/app/packages/services:ro,z
@@ -137,6 +138,7 @@ volumes:
   tf_workspaces:
   backups:
   apex_git:
+  app_git:
 
 networks:
   internal:

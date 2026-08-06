@@ -1,0 +1,57 @@
+slug: docker-host
+name: Docker Host
+displayName: "Docker Host (App Platform)"
+description: "Shared container host VM for git-deployed applications. Apps (catalog: 'Application (Git)') run as containers on this host. One host can serve many apps."
+version: "1.0"
+icon: "container"
+category: apps
+tags: [docker, containers, platform, apps]
+
+docs:
+  setup: |
+    After deployment:
+
+    1. Deploy an "Application (Git)" service and select this host
+    2. Each app gets a host port from the 10000-10100 range (opened in the firewall)
+    3. Apps are reachable via their public hostname through the Cloudflare tunnel
+
+resources:
+  minCores: 2
+  minMemoryMB: 4096
+  minDiskGB: 60
+  recommendedCores: 4
+  recommendedMemoryMB: 8192
+  recommendedDiskGB: 120
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 10000
+    protocol: tcp
+    description: "App port range start (10000-10100)"
+
+skipCloudflareDns: true
+skipTraefikRouter: true
+
+variables:
+  - name: operator_ssh_public_key
+    label: SSH Public Key (for debug access)
+    type: textarea
+    required: false
+
+terraform:
+  module: file:///app/packages/services/docker-host/terraform
+  variableMapping:
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+
+healthCheck:
+  type: tcp
+  port: 22
+  interval: 30
+  timeout: 5

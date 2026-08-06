@@ -21,6 +21,7 @@ export async function configureServiceDns(
   definition: ServiceDefinition,
   ipAddress: string,
   logger: JobLogger,
+  portOverride?: number,
 ): Promise<void> {
   const configService = getConfigService();
   const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
@@ -36,7 +37,7 @@ export async function configureServiceDns(
 
   const serviceConfig = service.config as Record<string, unknown> | null;
   const hostname = (serviceConfig?.hostname as string) || `${definition.slug}.${orgDomain}`;
-  const backendPort = getServicePort(definition.slug);
+  const backendPort = portOverride ?? getServicePort(definition.slug);
   const backendUrl = `http://${ipAddress}:${backendPort}`;
 
   // 1. DNS CNAME → tunnel

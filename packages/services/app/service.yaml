@@ -1,0 +1,76 @@
+slug: app
+name: Application (Git)
+displayName: "Application (Git Deploy)"
+description: "Deploy an application from a git repository onto a shared Docker Host. The repo must contain a Dockerfile at its root. Each deploy builds a fresh image and replaces the running container; rollback returns to the previous build."
+version: "1.0"
+icon: "rocket"
+category: apps
+tags: [app, git, deploy, docker]
+
+docs:
+  setup: |
+    Requirements:
+
+    1. A running "Docker Host (App Platform)" service in this organization
+    2. A git repository with a Dockerfile at its root
+    3. For private repos: a deploy key with read access
+
+    Each deploy clones/pulls the repo, builds the image on the Docker Host,
+    and replaces the container. The app is exposed via its public hostname.
+
+resources:
+  minCores: 0
+  minMemoryMB: 0
+  minDiskGB: 0
+  recommendedCores: 0
+  recommendedMemoryMB: 0
+  recommendedDiskGB: 0
+
+dependencies: []
+dependents: []
+
+ports: []
+
+skipCloudflareDns: true
+
+variables:
+  - name: git_repo_url
+    label: Git Repository URL
+    type: string
+    required: true
+    description: "SSH or HTTPS URL of the repository (e.g. git@gitlab.com:org/app.git)"
+  - name: git_branch
+    label: Branch
+    type: string
+    default: "main"
+  - name: git_deploy_key
+    label: Git Deploy Key (private repos)
+    type: password
+    required: false
+    description: "SSH private key with read access to the repository"
+  - name: docker_host_service_id
+    label: Docker Host Service ID
+    type: string
+    required: false
+    description: "Leave empty to auto-pick the organization's running Docker Host"
+  - name: app_port
+    label: Application Port
+    type: string
+    required: true
+    description: "The port the application listens on inside the container (e.g. 3000)"
+  - name: hostname
+    label: Public Hostname
+    type: string
+    required: false
+    description: "Defaults to <app-name>.<org-domain>"
+  - name: env_vars
+    label: Environment Variables
+    type: textarea
+    required: false
+    description: "One KEY=VALUE per line"
+
+healthCheck:
+  type: tcp
+  port: 22
+  interval: 30
+  timeout: 5

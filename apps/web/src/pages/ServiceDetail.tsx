@@ -21,6 +21,7 @@ import { ApexSecurityPanel } from '../components/service-detail/ApexSecurityPane
 import { ServiceLogsPanel } from '../components/service-detail/ServiceLogsPanel';
 import { ServiceTasksPanel } from '../components/service-detail/ServiceTasksPanel';
 import { ServiceMetricsPanel } from '../components/service-detail/ServiceMetricsPanel';
+import { AppPanel } from '../components/service-detail/AppPanel';
 
 function isGameServerService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
   if (service.catalogSlug === 'game-server') return true;
@@ -42,6 +43,10 @@ function isMinecraftService(service: { catalogSlug: string; config?: Record<stri
 
 function isApexService(service: { catalogSlug: string }): boolean {
   return service.catalogSlug === 'apex';
+}
+
+function isAppService(service: { catalogSlug: string }): boolean {
+  return service.catalogSlug === 'app';
 }
 
 function ResourceEditor({ serviceId }: { serviceId: string }) {
@@ -1570,6 +1575,11 @@ export default function ServiceDetail() {
       {/* APEX Security (SSL / SSO / WAF) */}
       {isApexService(service) && service.status === 'RUNNING' && (
         <ApexSecurityPanel serviceId={service.id} />
+      )}
+
+      {/* Git app panel (deploy status, redeploy, rollback) */}
+      {isAppService(service) && service.status === 'RUNNING' && (
+        <AppPanel service={service} />
       )}
 
       {/* Generic service logs (docker/journald on the service VM) — APEX has its own aggregated panel */}

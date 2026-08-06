@@ -802,3 +802,137 @@ coreRouter.post('/:id/tasks/:taskId/run', requireServiceAccess('ADMIN'), async (
     next(err);
   }
 });
+
+// --- Git app operations (catalog slug "app") ---
+
+// POST /:id/app/redeploy — pull latest commit and redeploy
+coreRouter.post('/:id/app/redeploy', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'DEPLOY_SERVICE',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+        payload: { redeploy: true } as any,
+      },
+    });
+
+    await jobQueue.add('deploy-service', {
+      jobId: job.id,
+      serviceId: service.id,
+      serverId: service.serverId,
+      catalogSlug: 'app',
+      config: service.config,
+    }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { operation: 'app_redeploy' },
+    });
+
+    res.status(202).json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /:id/app/rollback — roll back to the previous deployment
+coreRouter.post('/:id/app/rollback', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'DEPLOY_SERVICE',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+        payload: { rollback: true } as any,
+      },
+    });
+
+    await jobQueue.add('app-rollback', {
+      jobId: job.id,
+      serviceId: service.id,
+    }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { operation: 'app_rollback' },
+    });
+
+    res.status(202).json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /:id/app/webhook — show (or lazily create) the auto-deploy webhook
+coreRouter.get('/:id/app/webhook', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
+
+    const config = (service.config ?? {}) as Record<string, unknown>;
+    let secret = config.webhook_secret as string | undefined;
+
+    if (!secret) {
+      const crypto = await import('crypto');
+      secret = crypto.randomBytes(24).toString('hex');
+      await prisma.service.update({
+        where: { id: service.id },
+        data: { config: { ...config, webhook_secret: secret } as any },
+      });
+    }
+
+    res.json({ path: `/api/webhooks/git/${service.id}?token=${secret}` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /:id/app/webhook/regenerate — rotate the webhook secret
+coreRouter.post('/:id/app/webhook/regenerate', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+    if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
+
+    const config = (service.config ?? {}) as Record<string, unknown>;
+    const crypto = await import('crypto');
+    const secret = crypto.randomBytes(24).toString('hex');
+    await prisma.service.update({
+      where: { id: service.id },
+      data: { config: { ...config, webhook_secret: secret } as any },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_UPDATED',
+      resource: 'service',
+      resourceId: service.id,
+      details: { operation: 'app_webhook_regenerate' },
+    });
+
+    res.json({ path: `/api/webhooks/git/${service.id}?token=${secret}` });
+  } catch (err) {
+    next(err);
+  }
+});

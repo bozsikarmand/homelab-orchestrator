@@ -24,8 +24,14 @@ export async function handleDeployService(job: Job): Promise<void> {
 
   await logger.info(`Deploying ${definition.name} on ${service.server.name}...`);
 
-  const engine = getDeployEngine();
-  await engine.deploy(service, definition, service.server.provider, logger);
+  if (catalogSlug === 'app') {
+    // Git apps deploy as containers on a shared Docker Host — no terraform
+    const { deployApp } = await import('../../services/apps/deploy.js');
+    await deployApp(serviceId, logger);
+  } else {
+    const engine = getDeployEngine();
+    await engine.deploy(service, definition, service.server.provider, logger);
+  }
 
   // Mark service as running after successful deploy
   await prisma.service.update({
