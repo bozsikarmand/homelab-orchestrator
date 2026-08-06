@@ -68,6 +68,74 @@ function topoSort(services: Array<{ id: string; dependsOn: string[] }>, edges: {
   return { order, cycle: order.length !== services.length };
 }
 
+// Git build statuses for a service
+coreRouter.get('/:id/builds', requireServiceAccess('VIEWER'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const builds = await prisma.gitBuildStatus.findMany({
+      where: { serviceId },
+      orderBy: { startedAt: 'desc' },
+      take: 20,
+    });
+    res.json({ builds });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.post('/:id/builds', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+    const body = z.object({
+      commitSha: z.string().min(1),
+      branch: z.string().optional(),
+      status: z.enum(['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE', 'CANCELLED']),
+      logUrl: z.string().url().optional(),
+    }).parse(req.body);
+
+    const build = await prisma.gitBuildStatus.create({
+      data: { serviceId, ...body },
+    });
+
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: serviceId,
+      details: { build: build.id, commitSha: body.commitSha, status: body.status },
+    });
+
+    res.status(201).json({ build });
+  } catch (err) {
+    next(err);
+  }
+});
+
+coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const buildId = (req.params as Record<string, string>).buildId;
+    const body = z.object({
+      status: z.enum(['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE', 'CANCELLED']).optional(),
+      logUrl: z.string().url().optional(),
+      completedAt: z.string().datetime().optional(),
+    }).parse(req.body);
+
+    const data: Record<string, unknown> = { ...body };
+    if (body.completedAt) data.completedAt = new Date(body.completedAt);
+    if (body.status === 'SUCCESS' || body.status === 'FAILURE' || body.status === 'CANCELLED') {
+      data.completedAt = data.completedAt || new Date();
+    }
+
+    const build = await prisma.gitBuildStatus.update({
+      where: { id: buildId },
+      data,
+    });
+
+    res.json({ build });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Update auto-scaling configuration for a service
 coreRouter.patch('/:id/autoscale', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {

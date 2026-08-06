@@ -738,7 +738,10 @@
     "noVersions": "No saved versions",
     "rollback": "Rollback",
     "rollbackStarted": "Rollback started",
-    "versionSaved": "Version saved"
+    "versionSaved": "Version saved",
+    "builds": "Builds",
+    "noBuilds": "No build statuses yet",
+    "buildLogs": "Logs"
   },
   "backups": {
     "title": "Automatic Backups",
