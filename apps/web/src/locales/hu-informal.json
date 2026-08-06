@@ -222,6 +222,8 @@
     "tagPlaceholder": "Címke hozzáadása...",
     "tagsSaved": "Címkék mentve",
     "noServicesForTag": "Nincs ehhez a címkéhez tartozó szolgáltatás",
+    "deployChain": "Telepítési lánc",
+    "deployChainStarted": "Telepítési lánc elindítva ({{count}} szolgáltatás)",
     "monthlyCost": "Havi költség",
     "console": "Konzol",
     "uploadData": "Adat feltöltése",
