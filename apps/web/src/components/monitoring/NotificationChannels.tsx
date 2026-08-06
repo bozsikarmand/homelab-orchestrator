@@ -13,6 +13,7 @@ interface NotificationsForm {
   ntfyUrl: string;
   ntfyTopic: string;
   ntfyToken: string;
+  webhooks: { url: string; secret: string }[];
 }
 
 const EMPTY_FORM: NotificationsForm = {
@@ -23,6 +24,7 @@ const EMPTY_FORM: NotificationsForm = {
   ntfyUrl: '',
   ntfyTopic: '',
   ntfyToken: '',
+  webhooks: [],
 };
 
 export function NotificationChannels() {
@@ -36,6 +38,11 @@ export function NotificationChannels() {
     queryFn: () => api.get<NotificationsForm & { configured: boolean }>('/settings/notifications'),
   });
 
+  const { data: webhooksData } = useQuery({
+    queryKey: ['settings-webhooks'],
+    queryFn: () => api.get<{ webhooks: { url: string; secret: string }[] }>('/settings/notifications/webhooks'),
+  });
+
   useEffect(() => {
     if (data) {
       setForm({
@@ -46,15 +53,20 @@ export function NotificationChannels() {
         ntfyUrl: data.ntfyUrl || '',
         ntfyTopic: data.ntfyTopic || '',
         ntfyToken: data.ntfyToken || '',
+        webhooks: webhooksData?.webhooks?.map((w) => ({ url: w.url, secret: w.secret === '***configured***' ? '' : w.secret })) || [],
       });
     }
-  }, [data]);
+  }, [data, webhooksData]);
 
   const saveMutation = useMutation({
-    mutationFn: () => api.put('/settings/notifications', form),
+    mutationFn: () => Promise.all([
+      api.put('/settings/notifications', form),
+      api.put('/settings/notifications/webhooks', { webhooks: form.webhooks }),
+    ]),
     onSuccess: () => {
       toast.success(t('monitoring.notifications.saved'));
       queryClient.invalidateQueries({ queryKey: ['settings-notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['settings-webhooks'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -130,6 +142,45 @@ export function NotificationChannels() {
           </div>
         </div>
       </div>
+
+      <div className="px-4 pb-2 border-t border-gray-100 dark:border-gray-800">
+        <h3 className="mt-3 text-sm font-medium text-gray-900 dark:text-white">{t('monitoring.notifications.webhooks', { defaultValue: 'Custom JSON webhooks' })}</h3>
+        <div className="mt-2 space-y-2">
+          {form.webhooks.map((wh, idx) => (
+            <div key={idx} className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <input
+                type="url"
+                value={wh.url}
+                onChange={(e) => setForm((f) => ({ ...f, webhooks: f.webhooks.map((w, i) => i === idx ? { ...w, url: e.target.value } : w) }))}
+                placeholder="https://example.com/webhook"
+                className={inputClass}
+              />
+              <div className="flex gap-1">
+                <input
+                  type="text"
+                  value={wh.secret}
+                  onChange={(e) => setForm((f) => ({ ...f, webhooks: f.webhooks.map((w, i) => i === idx ? { ...w, secret: e.target.value } : w) }))}
+                  placeholder={t('monitoring.notifications.webhookSecret', { defaultValue: 'HMAC secret (optional)' })}
+                  className={inputClass}
+                />
+                <button
+                  onClick={() => setForm((f) => ({ ...f, webhooks: f.webhooks.filter((_, i) => i !== idx) }))}
+                  className="px-2 text-xs text-red-600 hover:text-red-500"
+                >
+                  {t('common.delete')}
+                </button>
+              </div>
+            </div>
+          ))}
+          <button
+            onClick={() => setForm((f) => ({ ...f, webhooks: [...f.webhooks, { url: '', secret: '' }] }))}
+            className="text-xs text-brand-600 hover:text-brand-500"
+          >
+            + {t('monitoring.notifications.addWebhook', { defaultValue: 'Add webhook' })}
+          </button>
+        </div>
+      </div>
+
       <div className="px-4 pb-4">
         <button
           onClick={() => saveMutation.mutate()}

@@ -824,7 +824,10 @@
       "saved": "Értesítési beállítások mentve",
       "test": "Tesztértesítés küldése",
       "testSent": "Tesztértesítés elküldve",
-      "optional": "opcionális"
+      "optional": "opcionális",
+      "webhooks": "Egyedi JSON webhook-ok",
+      "webhookSecret": "HMAC titok (opcionális)",
+      "addWebhook": "Webhook hozzáadása"
     }
   },
   "terminal": {

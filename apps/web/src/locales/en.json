@@ -831,7 +831,10 @@
       "saved": "Notification settings saved",
       "test": "Send test notification",
       "testSent": "Test notification sent",
-      "optional": "optional"
+      "optional": "optional",
+      "webhooks": "Custom JSON webhooks",
+      "webhookSecret": "HMAC secret (optional)",
+      "addWebhook": "Add webhook"
     }
   },
   "terminal": {
