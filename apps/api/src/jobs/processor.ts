@@ -9,6 +9,7 @@ import { audit } from '../services/audit.js';
 import { handleAdoptServer } from './handlers/adopt-server.js';
 import { handleHardenServer } from './handlers/harden-server.js';
 import { handleServerDiskCleanup } from './handlers/server-disk-cleanup.js';
+import { handleServerSshKeyRotation } from './handlers/server-ssh-key-rotation.js';
 import { handleDeployService } from './handlers/deploy-service.js';
 import { handleDestroyService } from './handlers/destroy-service.js';
 import { handleStartService } from './handlers/start-service.js';
@@ -41,6 +42,7 @@ const handlers: Record<string, JobHandler> = {
   'adopt-server': handleAdoptServer,
   'harden-server': handleHardenServer,
   'server-disk-cleanup': handleServerDiskCleanup,
+  'server-ssh-key-rotation': handleServerSshKeyRotation,
   'deploy-service': handleDeployService,
   'destroy-service': handleDestroyService,
   'start-service': handleStartService,

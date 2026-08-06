@@ -121,6 +121,37 @@ serversRouter.post('/:id/cleanup', requireServerAccess('ADMIN'), async (req, res
   }
 });
 
+// Rotate SSH key for a server
+serversRouter.post('/:id/rotate-ssh-key', requireServerAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serverId = (req.params as Record<string, string>).id;
+    const server = await prisma.server.findUnique({ where: { id: serverId } });
+    if (!server) throw new AppError(404, 'Server not found', 'NOT_FOUND');
+
+    const job = await prisma.job.create({
+      data: {
+        orgId: server.orgId,
+        type: 'SERVER_SSH_KEY_ROTATION',
+        serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('server-ssh-key-rotation', { jobId: job.id, serverId }, { attempts: 1 });
+
+    await auditRequest(req, {
+      action: 'SERVER_UPDATED',
+      resource: 'server',
+      resourceId: server.id,
+      details: { sshKeyRotated: true },
+    });
+
+    res.json({ success: true, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Toggle maintenance mode for a server
 serversRouter.patch('/:id/maintenance', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
