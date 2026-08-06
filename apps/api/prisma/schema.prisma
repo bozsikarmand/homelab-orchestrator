@@ -39,6 +39,7 @@ model Organization {
   jobs      Job[]
   apiKeys   ApiKey[]
   auditLogs AuditLog[]
+  securityScans SecurityScan[]
 
   @@index([slug])
   @@map("organizations")
@@ -388,6 +389,7 @@ model Service {
   logs            ServiceLog[]
   tasks           ServiceTask[]
   members         ServiceMember[]
+  securityScans   SecurityScan[]
 
   @@index([orgId])
   @@index([serverId])
@@ -518,6 +520,7 @@ enum JobType {
 
   // Monitoring
   HEALTH_CHECK
+  SECURITY_SCAN
 
   // Scheduled per-service tasks
   SERVICE_TASK
@@ -948,4 +951,25 @@ model ServiceTask {
 
   @@index([serviceId])
   @@map("service_tasks")
+}
+
+model SecurityScan {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  serviceId   String?
+  service     Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  target      String   // e.g. container image or filesystem path
+  status      String   // PENDING | RUNNING | COMPLETED | FAILED
+  summary     Json?    // { critical, high, medium, low, unknown }
+  findings    Json?    // array of findings
+
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  @@index([orgId])
+  @@index([serviceId])
+  @@map("security_scans")
 }

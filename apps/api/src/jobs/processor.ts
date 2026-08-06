@@ -27,6 +27,7 @@ import { handleApexWorkspace } from './handlers/apex-workspace.js';
 import { handleApexLogsCollect } from './handlers/apex-logs-collect.js';
 import { handleApexBackupDrill } from './handlers/apex-backup-drill.js';
 import { handleServiceTask } from './handlers/service-task.js';
+import { handleSecurityScan } from './handlers/security-scan.js';
 import { handleAppRollback } from './handlers/app-rollback.js';
 import { handleAppPreview } from './handlers/app-preview.js';
 
@@ -54,6 +55,7 @@ const handlers: Record<string, JobHandler> = {
   'apex-logs-collect': handleApexLogsCollect,
   'apex-backup-drill': handleApexBackupDrill,
   'service-task': handleServiceTask,
+  'security-scan': handleSecurityScan,
   'app-rollback': handleAppRollback,
   'app-preview': handleAppPreview,
 };
