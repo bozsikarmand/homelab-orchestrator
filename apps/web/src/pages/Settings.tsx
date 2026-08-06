@@ -1,8 +1,12 @@
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../lib/theme';
+import { api } from '../lib/api';
+import { useToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
 import { LANGUAGES } from '../lib/i18n';
-import { Sun, Moon, Monitor, Globe } from 'lucide-react';
+import { Sun, Moon, Monitor, Globe, GitBranch, RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
 import { AuthSection } from '../components/settings/AuthSection';
 import { PasswordSection } from '../components/settings/PasswordSection';
@@ -59,6 +63,9 @@ export default function Settings() {
 
         {/* Network */}
         {currentOrg && <NetworkSection orgId={currentOrg.id} />}
+
+        {/* GitOps */}
+        {currentOrg && <GitOpsSection orgId={currentOrg.id} />}
 
         {/* Providers */}
         {currentOrg && <ProvidersSection orgId={currentOrg.id} />}
@@ -123,6 +130,99 @@ export default function Settings() {
               ))}
             </select>
           </div>
+        </div>
+      </div>
+
+    </div>
+  );
+}
+
+function GitOpsSection({ orgId }: { orgId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState({ gitopsRepo: '', gitopsBranch: 'main', gitopsToken: '' });
+
+  const { data: settings } = useQuery({
+    queryKey: ['org-settings', orgId],
+    queryFn: () => api.get<Record<string, any>>(`/orgs/${orgId}/settings`),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: () => api.put(`/orgs/${orgId}/settings`, {
+      ...(settings || {}),
+      gitopsRepo: form.gitopsRepo,
+      gitopsBranch: form.gitopsBranch,
+      gitopsToken: form.gitopsToken,
+    }),
+    onSuccess: () => {
+      toast.success(t('settings.gitopsSaved'));
+      queryClient.invalidateQueries({ queryKey: ['org-settings', orgId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: () => api.post<{ synced: number; results: any[] }>(`/orgs/${orgId}/gitops-sync`),
+    onSuccess: (res) => {
+      toast.success(t('settings.gitopsSynced', { count: res.synced }));
+      queryClient.invalidateQueries({ queryKey: ['services', orgId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <GitBranch className="w-5 h-5" />
+        {t('settings.gitops')}
+      </h2>
+      <div className="space-y-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.gitopsRepo')}</label>
+          <input
+            type="url"
+            value={form.gitopsRepo || settings?.gitopsRepo || ''}
+            onChange={(e) => setForm((f) => ({ ...f, gitopsRepo: e.target.value }))}
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            placeholder="https://github.com/org/homelab-gitops"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.gitopsBranch')}</label>
+          <input
+            type="text"
+            value={form.gitopsBranch || settings?.gitopsBranch || 'main'}
+            onChange={(e) => setForm((f) => ({ ...f, gitopsBranch: e.target.value }))}
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.gitopsToken')}</label>
+          <input
+            type="password"
+            value={form.gitopsToken}
+            onChange={(e) => setForm((f) => ({ ...f, gitopsToken: e.target.value }))}
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            placeholder={settings?.gitopsToken ? '••••••••' : ''}
+          />
+        </div>
+        <div className="flex gap-2 pt-2">
+          <button
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {saveMutation.isPending ? t('common.saving') : t('common.save')}
+          </button>
+          <button
+            onClick={() => syncMutation.mutate()}
+            disabled={syncMutation.isPending}
+            className="flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+          >
+            <RefreshCw className={clsx('w-4 h-4', syncMutation.isPending && 'animate-spin')} />
+            {syncMutation.isPending ? t('common.loading') : t('settings.gitopsSync')}
+          </button>
         </div>
       </div>
     </div>
