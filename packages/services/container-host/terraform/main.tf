@@ -74,7 +74,7 @@ module "cloud_init" {
     "mkdir -p /opt/services /opt/apps && chown -R deploy:deploy /opt/services /opt/apps",
     # Boot-time service restarter for deploy user (rootless podman)
     "su - deploy -c 'mkdir -p ~/.config/systemd/user'",
-    "cat > /home/deploy/.config/systemd/user/container-services.service <<'EOF'\n[Unit]\nDescription=Container Services\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nWorkingDirectory=/opt/services\nExecStart=/bin/bash -c 'for d in */; do [ -f \"\\\$d/podman-compose.yml\" ] && cd \"\\\$d\" && podman compose up -d && cd ..; done'\n\n[Install]\nWantedBy=default.target\nEOF",
+    "cat > /home/deploy/.config/systemd/user/container-services.service <<'EOF'\n[Unit]\nDescription=Container Services\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nWorkingDirectory=/opt/services\nExecStart=/bin/bash -c 'for d in */; do [ -f \"$$d/podman-compose.yml\" ] && cd \"$$d\" && podman compose up -d && cd ..; done'\n\n[Install]\nWantedBy=default.target\nEOF",
     "chown -R deploy:deploy /home/deploy/.config",
     "su - deploy -c 'systemctl --user daemon-reload && systemctl --user enable container-services.service'",
   ]
