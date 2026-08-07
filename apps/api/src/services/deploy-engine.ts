@@ -300,6 +300,33 @@ export class DeployEngine {
         },
       });
 
+      // Register a shared Container Host record when this service is the platform
+      // container host. Container-mode deployments look this up by serverId.
+      if (definition.slug === 'container-host' && ipAddress) {
+        const portRangeStart = Number(tfvars['port_range_start'] ?? serviceConfig.port_range_start ?? 20000);
+        const portRangeEnd = Number(tfvars['port_range_end'] ?? serviceConfig.port_range_end ?? 29999);
+        await prisma.containerHost.upsert({
+          where: { serverId: service.serverId },
+          update: {
+            name: service.name,
+            ipAddress,
+            portRangeStart,
+            portRangeEnd,
+            status: 'READY',
+          },
+          create: {
+            orgId: service.orgId,
+            serverId: service.serverId,
+            name: service.name,
+            ipAddress,
+            portRangeStart,
+            portRangeEnd,
+            status: 'READY',
+          },
+        });
+        await logger.info(`Container host ${service.name} registered and ready`);
+      }
+
       // 9. Run postDeploy steps (collect credentials via SSH before key is destroyed)
       let collectedCredentials: Record<string, string> = {};
       if (definition.postDeploy?.length && ipAddress) {
