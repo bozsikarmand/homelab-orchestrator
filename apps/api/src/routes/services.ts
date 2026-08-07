@@ -43,6 +43,8 @@ const deployServiceSchema = z.object({
   catalogSlug: z.string().min(1),
   name: z.string().min(1).max(100),
   config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
+  provisioningMode: z.enum(['vm', 'container']).optional(),
+  containerHostId: z.string().optional(),
 });
 
 /**
@@ -174,6 +176,27 @@ servicesRouter.post('/', async (req, res, next) => {
       throw new AppError(400, 'Server not ready for deployments', 'SERVER_NOT_READY');
     }
 
+    // Resolve container host for container-mode deployments
+    let containerHostId: string | undefined = data.containerHostId;
+    if (data.provisioningMode === 'container') {
+      if (!containerHostId) {
+        const host = await prisma.containerHost.findUnique({
+          where: { serverId: data.serverId },
+        });
+        if (!host) {
+          throw new AppError(400, 'No container host found for the selected server', 'NO_CONTAINER_HOST');
+        }
+        containerHostId = host.id;
+      } else {
+        const host = await prisma.containerHost.findUnique({
+          where: { id: containerHostId },
+        });
+        if (!host || host.orgId !== data.orgId) {
+          throw new AppError(400, 'Selected container host not found', 'CONTAINER_HOST_NOT_FOUND');
+        }
+      }
+    }
+
     // Prevent duplicate deploys of the same catalog service
     const existingDeploy = await prisma.service.findFirst({
       where: {
@@ -194,6 +217,8 @@ servicesRouter.post('/', async (req, res, next) => {
         name: data.name,
         config: data.config as any,
         status: 'PENDING',
+        provisioningMode: data.provisioningMode || 'vm',
+        ...(containerHostId ? { containerHostId } : {}),
       },
     });
 

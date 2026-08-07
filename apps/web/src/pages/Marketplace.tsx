@@ -505,10 +505,18 @@ export default function Marketplace() {
 
   const [search, setSearch] = useState('');
   const [deploySlug, setDeploySlug] = useState<string | null>(null);
-  const [deployForm, setDeployForm] = useState<{ serverId: string; name: string; config: Record<string, any> }>({
+  const [deployForm, setDeployForm] = useState<{
+    serverId: string;
+    name: string;
+    config: Record<string, any>;
+    provisioningMode: 'vm' | 'container';
+    containerHostId: string;
+  }>({
     serverId: '',
     name: '',
     config: {},
+    provisioningMode: 'vm',
+    containerHostId: '',
   });
   const [providerErrors, setProviderErrors] = useState<string[]>([]);
 
@@ -561,6 +569,7 @@ export default function Marketplace() {
   }));
   const services = [...(catalog?.services || []), ...customServices];
   const servers = (serversData?.servers || []).filter((s: any) => s.status === 'READY' || s.status === 'CONNECTED');
+  const containerHosts = servers.map((s: any) => s.containerHost).filter(Boolean);
 
   const filtered = services.filter((s: any) =>
     !search || (s.displayName || s.name || '').toLowerCase().includes(search.toLowerCase()),
@@ -672,7 +681,9 @@ export default function Marketplace() {
     const errors: Record<string, string> = {};
     if (!deployForm.name.trim()) errors.name = t('common.required');
     if (!deployForm.serverId) errors.serverId = t('common.required');
-    if (!hasOwnIpVars && deployForm.serverId && !deployForm.config.ip_address?.trim()) {
+    if (deployForm.provisioningMode === 'container') {
+      if (!deployForm.containerHostId) errors.containerHostId = t('common.required');
+    } else if (!hasOwnIpVars && deployForm.serverId && !deployForm.config.ip_address?.trim()) {
       errors.ip_address = t('common.required');
     }
     if (storagePools.length > 0 && deployForm.serverId && !deployForm.config.storage_pool) {
@@ -744,7 +755,13 @@ export default function Marketplace() {
                 <button
                   onClick={() => {
                     setDeploySlug(service.slug);
-                    setDeployForm({ serverId: '', name: service.displayName || service.name, config: {} });
+                    setDeployForm({
+                      serverId: '',
+                      name: service.displayName || service.name,
+                      config: {},
+                      provisioningMode: 'vm',
+                      containerHostId: '',
+                    });
                   }}
                   className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
                 >
@@ -791,6 +808,8 @@ export default function Marketplace() {
                   catalogSlug: deploySlug,
                   name: deployForm.name,
                   config: finalConfig,
+                  provisioningMode: deployForm.provisioningMode,
+                  containerHostId: deployForm.provisioningMode === 'container' ? deployForm.containerHostId : undefined,
                 });
               }}
               className="flex flex-col flex-1 min-h-0"
@@ -823,7 +842,15 @@ export default function Marketplace() {
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.selectServer')}</label>
                   <select
                     value={deployForm.serverId}
-                    onChange={(e) => setDeployForm((f) => ({ ...f, serverId: e.target.value }))}
+                    onChange={(e) => {
+                      const serverId = e.target.value;
+                      const server = servers.find((s: any) => s.id === serverId);
+                      setDeployForm((f) => ({
+                        ...f,
+                        serverId,
+                        containerHostId: server?.containerHost?.id || '',
+                      }));
+                    }}
                     className={clsx(
                       'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
                       deployErrors.serverId ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
@@ -838,8 +865,64 @@ export default function Marketplace() {
                   {deployErrors.serverId && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.serverId}</p>}
                 </div>
 
+                {/* Provisioning mode selector */}
+                {deployForm.serverId && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.provisioningMode', { defaultValue: 'Provisioning mode' })}</label>
+                    <div className="flex gap-3">
+                      <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input
+                          type="radio"
+                          value="vm"
+                          checked={deployForm.provisioningMode === 'vm'}
+                          onChange={(e) => setDeployForm((f) => ({ ...f, provisioningMode: e.target.value as 'vm' | 'container' }))}
+                          className="text-brand-600 focus:ring-brand-500"
+                        />
+                        {t('marketplace.vmMode', { defaultValue: 'Dedicated VM' })}
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input
+                          type="radio"
+                          value="container"
+                          checked={deployForm.provisioningMode === 'container'}
+                          onChange={(e) => setDeployForm((f) => ({ ...f, provisioningMode: e.target.value as 'vm' | 'container' }))}
+                          className="text-brand-600 focus:ring-brand-500"
+                        />
+                        {t('marketplace.containerMode', { defaultValue: 'Container on shared host' })}
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {/* Container host selector */}
+                {deployForm.serverId && deployForm.provisioningMode === 'container' && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.containerHost', { defaultValue: 'Container host' })}</label>
+                    <select
+                      value={deployForm.containerHostId}
+                      onChange={(e) => setDeployForm((f) => ({ ...f, containerHostId: e.target.value }))}
+                      className={clsx(
+                        'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                        deployErrors.containerHostId ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                      )}
+                      required
+                    >
+                      <option value="">--</option>
+                      {containerHosts.map((h: any) => (
+                        <option key={h.id} value={h.id}>{h.name} ({h.ipAddress})</option>
+                      ))}
+                    </select>
+                    {deployErrors.containerHostId && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.containerHostId}</p>}
+                    {containerHosts.length === 0 && (
+                      <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                        {t('marketplace.noContainerHost', { defaultValue: 'No container host available. Deploy a Container Host service first.' })}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Storage pool selector */}
-                {deployForm.serverId && storagePools.length > 0 && (
+                {deployForm.serverId && deployForm.provisioningMode === 'vm' && storagePools.length > 0 && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.storagePool')}</label>
                     <select
@@ -860,8 +943,8 @@ export default function Marketplace() {
                   </div>
                 )}
 
-                {/* Standard infrastructure fields — only for single-VM services */}
-                {deployForm.serverId && !hasOwnIpVars && (
+                {/* Standard infrastructure fields — only for VM-mode single-VM services */}
+                {deployForm.serverId && deployForm.provisioningMode === 'vm' && !hasOwnIpVars && (
                   <>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('marketplace.ipAddress')}</label>
@@ -909,7 +992,7 @@ export default function Marketplace() {
                 )}
 
                 {/* SSH Public Key(s) for debug access */}
-                {deployForm.serverId && (
+                {deployForm.serverId && deployForm.provisioningMode === 'vm' && (
                   <details className="text-sm">
                     <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
                       {vmPrefixes.length >= 2 ? t('marketplace.sshPublicKeys') : t('marketplace.sshPublicKey')}
@@ -987,8 +1070,9 @@ export default function Marketplace() {
                   {selectedServerName ? (
                     <>
                       {deployingService?.displayName || deployingService?.name} → {selectedServerName}
-                      {deployForm.config.ip_address && ` @ ${deployForm.config.ip_address}`}
-                      {deployForm.config.storage_pool && ` (${deployForm.config.storage_pool})`}
+                      {deployForm.provisioningMode === 'container'
+                        ? ` (container${deployForm.containerHostId ? ` @ ${containerHosts.find((h: any) => h.id === deployForm.containerHostId)?.name || deployForm.containerHostId}` : ''})`
+                        : <>{deployForm.config.ip_address && ` @ ${deployForm.config.ip_address}`}{deployForm.config.storage_pool && ` (${deployForm.config.storage_pool})`}</>}
                     </>
                   ) : (
                     <span className="text-gray-400">{t('marketplace.selectServerToSeeSummary', { defaultValue: 'Select a target server' })}</span>
