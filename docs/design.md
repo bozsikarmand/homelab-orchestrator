@@ -533,7 +533,7 @@ Based on [Proxmox Hardening Guide](https://github.com/HomeSecExplorer/Proxmox-Ha
 | Layer | Technology |
 |-------|------------|
 | Frontend | React 19, Vite, TailwindCSS, React Router, TanStack Query |
-| Backend | Express.js, TypeScript, Node.js 20+ |
+| Backend | Express.js 5, TypeScript 6, Node.js 22+ |
 | Database | PostgreSQL 16 |
 | ORM | Prisma |
 | Job Queue | BullMQ + Redis |
@@ -577,7 +577,16 @@ homelab-orchestrator/
 │   │   ├── keycloak/
 │   │   └── apex-provisioner/
 │   │
-│   └── shared/                 # Shared types/utils
+│   ├── shared/                 # Shared types/utils
+│   │   ├── src/
+│   │   └── package.json
+│   │
+│   ├── applications/           # Application catalog
+│   │   ├── catalog.yaml
+│   │   └── nexus-apex-apps/
+│   │
+│   └── cli/                    # Internal CLI tooling
+│       ├── bin/
 │       ├── src/
 │       └── package.json
 │
