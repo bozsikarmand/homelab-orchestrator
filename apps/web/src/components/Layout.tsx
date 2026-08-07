@@ -1,7 +1,9 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/theme';
+import { CardSkeleton } from './Skeleton';
 import clsx from 'clsx';
 import {
   LayoutDashboard,
@@ -177,7 +179,9 @@ export default function Layout() {
           </div>
         )}
         <div className="max-w-7xl mx-auto p-6">
-          <Outlet />
+          <Suspense fallback={<CardSkeleton />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>
