@@ -118,6 +118,38 @@ export async function buildContainerArtifacts(
   const mainName = mainServiceNames[0];
   const mainService = services[mainName];
 
+  // Rewrite host-side volume paths so they live under the service workspace on
+  // the container host. Coolify compose files often use absolute paths like
+  // /service-name/config; we map those to /opt/services/<id>/service-name/config
+  // so data persists and directories can be created on demand.
+  const serviceWorkDir = `/opt/services/${service.id}`;
+  const rewriteHostPath = (hostPath: string): string => {
+    if (hostPath.startsWith('/')) return `${serviceWorkDir}${hostPath}`;
+    if (hostPath.includes('/')) return `${serviceWorkDir}/${hostPath}`;
+    // Looks like a named volume; leave it untouched.
+    return hostPath;
+  };
+  for (const svc of Object.values(services)) {
+    const volumes = (svc.volumes ?? []) as Array<string | Record<string, unknown>>;
+    svc.volumes = volumes.map((vol) => {
+      if (typeof vol === 'string') {
+        const parts = vol.split(':');
+        if (parts.length >= 2) {
+          parts[0] = rewriteHostPath(parts[0]);
+          return parts.join(':');
+        }
+        return vol;
+      }
+      if (vol && typeof vol === 'object' && 'source' in vol) {
+        const source = String(vol.source);
+        if (source) {
+          vol.source = rewriteHostPath(source);
+        }
+      }
+      return vol;
+    });
+  }
+
   // Expose the main service on the allocated host port.
   const appPort = definition.ports?.[0]?.port ?? getServicePort(definition.slug);
   if (!mainService.ports) mainService.ports = [];
