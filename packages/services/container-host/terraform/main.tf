@@ -71,7 +71,7 @@ module "cloud_init" {
     "python3 -m pip install podman-compose",
     # Allow short image names (e.g. linuxserver/...) to resolve to docker.io
     # without a TTY, which podman-compose needs in non-interactive deploys.
-    "mkdir -p /etc/containers && printf 'short-name-mode=\"permissive\"\\n[registries.search]\\nregistries=[\"docker.io\"]\\n' > /etc/containers/registries.conf",
+    "mkdir -p /etc/containers && printf 'short-name-mode=\"permissive\"\\nunqualified-search-registries=[\"docker.io\"]\\n' > /etc/containers/registries.conf",
     # Container service port range (orchestrator-managed services reach the
     # containers on these ports)
     "firewall-cmd --permanent --add-port=${var.port_range_start}-${var.port_range_end}/tcp",
