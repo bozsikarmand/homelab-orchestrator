@@ -1,6 +1,11 @@
 import { Job } from 'bullmq';
+import { spawn } from 'child_process';
+import * as fs from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
+import { buildSshArgs, resolveProviderKeyPath } from '../../services/deploy/ssh.js';
 
 export async function handleHardenServer(job: Job): Promise<void> {
   const { jobId, serverId } = job.data;
@@ -8,11 +13,12 @@ export async function handleHardenServer(job: Job): Promise<void> {
 
   const server = await prisma.server.findUnique({
     where: { id: serverId },
+    include: { provider: true },
   });
 
   if (!server) throw new Error('Server not found');
 
-  await logger.info(`Hardening server: ${server.name}`);
+  await logger.info(`Hardening server: ${server.name} (${server.ipAddress})`);
   await logger.progress(10);
 
   await prisma.server.update({
@@ -20,15 +26,61 @@ export async function handleHardenServer(job: Job): Promise<void> {
     data: { status: 'HARDENING' },
   });
 
-  // TODO: Implement actual hardening via Ansible playbook
-  // 1. Generate inventory file with server IP + SSH credentials
-  // 2. Run harden-proxmox.yaml playbook
-  // 3. Stream output to logger
-  // 4. Parse and store results
-  await logger.info('Running hardening playbook...');
-  await logger.progress(50);
+  const creds = server.provider.credentials as Record<string, unknown>;
+  const jumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;
+  const providerKey = await resolveProviderKeyPath();
+  const sshCommonArgs = buildSshArgs(providerKey, jumpHost, providerKey)
+    .map((arg) => (arg.includes(' ') ? `"${arg}"` : arg))
+    .join(' ');
 
-  await logger.warn('Hardening not yet implemented — marking as ready');
+  const inventoryDir = await fs.mkdtemp(path.join(os.tmpdir(), 'harden-'));
+  const inventoryPath = path.join(inventoryDir, 'inventory.ini');
+  const playbookPath = '/app/infrastructure/ansible/playbooks/harden-proxmox.yaml';
+
+  const inventory = [
+    '[proxmox]',
+    `${server.ipAddress} ansible_user=${server.sshUser || 'root'} ansible_ssh_common_args='${sshCommonArgs}'`,
+    '',
+  ].join('\n');
+
+  await fs.writeFile(inventoryPath, inventory, { mode: 0o600 });
+
+  await logger.info('Running hardening playbook...');
+  await logger.progress(30);
+
+  const exitCode = await new Promise<number>((resolve, reject) => {
+    const child = spawn('ansible-playbook', [
+      '-i', inventoryPath,
+      '--timeout', '30',
+      playbookPath,
+    ], {
+      env: { ...process.env, ANSIBLE_HOST_KEY_CHECKING: 'False' },
+    });
+
+    child.stdout?.on('data', (data: Buffer) => {
+      for (const line of data.toString().split('\n')) {
+        if (line.trim()) logger.info(line.trim());
+      }
+    });
+
+    child.stderr?.on('data', (data: Buffer) => {
+      for (const line of data.toString().split('\n')) {
+        if (line.trim()) logger.error(line.trim());
+      }
+    });
+
+    child.on('error', (err) => reject(err));
+    child.on('close', (code) => resolve(code ?? 1));
+  });
+
+  // Best-effort cleanup
+  await fs.rm(inventoryDir, { recursive: true, force: true }).catch(() => {});
+
+  if (exitCode !== 0) {
+    throw new Error(`Hardening playbook failed with exit code ${exitCode}`);
+  }
+
+  await logger.progress(80);
 
   await prisma.server.update({
     where: { id: serverId },
