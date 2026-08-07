@@ -92,7 +92,6 @@ COPY packages/services/package.json packages/services/
 # Copy pre-built prod dependencies (native modules already compiled)
 COPY --from=prod-deps /app/node_modules/ node_modules/
 COPY --from=prod-deps /app/apps/api/node_modules/ apps/api/node_modules/
-COPY --from=prod-deps /app/packages/services/node_modules/ packages/services/node_modules/
 COPY --from=build /app/apps/api/src/generated/prisma/ apps/api/src/generated/prisma/
 
 # Copy built artifacts
