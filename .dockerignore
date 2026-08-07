@@ -10,7 +10,6 @@ node_modules
 .env.*
 !.env.example
 apps/api/dist
-apps/web
 apps/web/dist
 packages/shared/dist
 packages/cli
