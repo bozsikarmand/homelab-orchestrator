@@ -6,9 +6,31 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { CardSkeleton } from '../components/Skeleton';
-import { Search, Database, X, Cpu, MemoryStick, HardDrive, ChevronDown } from 'lucide-react';
+import {
+  Search, Database, X, Cpu, MemoryStick, HardDrive, ChevronDown,
+  Rocket, Gamepad2, Container, Activity, Server, Shield, Globe, BookOpen, Lock,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 type RemoteOption = { value: string; label: string; sub?: string };
+
+const serviceIcons: Record<string, LucideIcon> = {
+  rocket: Rocket,
+  'gamepad-2': Gamepad2,
+  container: Container,
+  activity: Activity,
+  database: Database,
+  server: Server,
+  shield: Shield,
+  globe: Globe,
+  book: BookOpen,
+  lock: Lock,
+};
+
+function ServiceIcon({ icon }: { icon?: string }) {
+  const Icon = icon && serviceIcons[icon] ? serviceIcons[icon] : Database;
+  return <Icon className="h-6 w-6 text-brand-600 dark:text-brand-400" />;
+}
 
 // Cache human labels for IDs the user has picked, so chips show "EssentialsX"
 // instead of "9089" even after the search dropdown closes.
@@ -681,7 +703,7 @@ export default function Marketplace() {
             >
               <div className="flex items-start gap-4 mb-4">
                 <div className="rounded-lg bg-brand-100 dark:bg-brand-900/40 p-3 shrink-0">
-                  <Database className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+                  <ServiceIcon icon={service.icon} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-semibold text-gray-900 dark:text-white">
