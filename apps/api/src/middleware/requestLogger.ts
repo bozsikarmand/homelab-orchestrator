@@ -14,21 +14,6 @@ function sanitizeUrl(url: string): string {
   return sanitized ? `${path}?${sanitized}` : path;
 }
 
-interface RequestLog {
-  timestamp: string;
-  method: string;
-  url: string;
-  status: number;
-  duration: number;
-  ip: string;
-  userAgent?: string;
-  userId?: string;
-  contentLength?: number;
-}
-
-const requestLogs: RequestLog[] = [];
-const MAX_LOGS = 1000;
-
 let totalRequests = 0;
 let totalErrors = 0;
 const statusCounts: Record<number, number> = {};
@@ -36,33 +21,15 @@ const methodCounts: Record<string, number> = {};
 const endpointCounts: Record<string, number> = {};
 
 /**
- * Request logging middleware — tracks requests in-memory with metrics collection.
+ * Request logging middleware — emits structured logs and keeps rolling counters.
  */
 export function requestLogger(req: Request, res: Response, next: NextFunction) {
   const startTime = process.hrtime();
 
-  const originalEnd = res.end;
-
-  res.end = function (chunk?: unknown, encoding?: BufferEncoding | (() => void), callback?: () => void) {
+  res.on('finish', () => {
     const diff = process.hrtime(startTime);
     const duration = diff[0] * 1000 + diff[1] / 1000000;
-
-    const log: RequestLog = {
-      timestamp: new Date().toISOString(),
-      method: req.method,
-      url: sanitizeUrl(req.originalUrl || req.url),
-      status: res.statusCode,
-      duration: Math.round(duration * 100) / 100,
-      ip: req.ip || req.socket?.remoteAddress || 'unknown',
-      userAgent: req.headers['user-agent'],
-      userId: (req as any).user?.userId,
-      contentLength: typeof chunk === 'string' ? chunk.length : undefined,
-    };
-
-    requestLogs.push(log);
-    if (requestLogs.length > MAX_LOGS) {
-      requestLogs.shift();
-    }
+    const roundedDuration = Math.round(duration * 100) / 100;
 
     totalRequests++;
     if (res.statusCode >= 400) totalErrors++;
@@ -74,14 +41,21 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
 
     const statusColor = res.statusCode >= 500 ? '\x1b[31m' : res.statusCode >= 400 ? '\x1b[33m' : '\x1b[32m';
     console.log(
+      JSON.stringify({
+        level: res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+        method: req.method,
+        url: sanitizeUrl(req.originalUrl || req.url),
+        status: res.statusCode,
+        durationMs: roundedDuration,
+        ip: req.ip || req.socket?.remoteAddress || 'unknown',
+        userAgent: req.headers['user-agent'],
+        userId: (req as any).user?.userId,
+      }),
+    );
+    console.log(
       `${statusColor}${req.method}\x1b[0m ${req.originalUrl} ${statusColor}${res.statusCode}\x1b[0m ${duration.toFixed(2)}ms`,
     );
-
-    if (typeof encoding === 'function') {
-      return (originalEnd as any).call(this, chunk, encoding);
-    }
-    return (originalEnd as any).call(this, chunk, encoding, callback);
-  };
+  });
 
   next();
 }
@@ -91,10 +65,6 @@ function normalizeUrl(url: string): string {
     .split('?')[0]
     .replace(/\/[a-f0-9-]{20,}/gi, '/:id')
     .replace(/\/\d+/g, '/:id');
-}
-
-export function getRequestLogs(limit = 100): RequestLog[] {
-  return requestLogs.slice(-limit).reverse();
 }
 
 export function getRequestMetrics() {
@@ -124,5 +94,4 @@ export function resetMetrics() {
   Object.keys(statusCounts).forEach((key) => delete statusCounts[Number(key)]);
   Object.keys(methodCounts).forEach((key) => delete methodCounts[key]);
   Object.keys(endpointCounts).forEach((key) => delete endpointCounts[key]);
-  requestLogs.length = 0;
 }
