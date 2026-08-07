@@ -38,6 +38,10 @@ import {
 import {
   getVmPrefixes,
 } from './deploy/utils.js';
+import {
+  deployContainer,
+  destroyContainer,
+} from './deploy/container.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -69,6 +73,25 @@ export class DeployEngine {
     if (!definition.terraform) {
       await logger.info(`Deploying ${definition.name} without Terraform (existing VM import)...`);
       await this.deployWithoutTerraform(service, definition, provider, logger);
+      return;
+    }
+
+    // Container mode: deploy as a container on a shared Container Host.
+    if (service.provisioningMode === 'container') {
+      if (!service.containerHostId) {
+        throw new Error('Container host is required for container-mode deployment');
+      }
+      const containerHost = await prisma.containerHost.findUnique({
+        where: { id: service.containerHostId },
+      });
+      if (!containerHost) {
+        throw new Error('Selected container host not found');
+      }
+      if (containerHost.status !== 'READY') {
+        throw new Error(`Container host ${containerHost.name} is not ready (${containerHost.status})`);
+      }
+      await logger.info(`Deploying ${definition.name} as a container on ${containerHost.name}...`);
+      await deployContainer(service, definition, containerHost, provider, logger, signal);
       return;
     }
 
@@ -635,6 +658,18 @@ export class DeployEngine {
    */
   async destroy(service: Service, provider: Provider, logger: JobLogger, signal?: AbortSignal): Promise<void> {
     let tfDestroyed = false;
+
+    // Container mode: stop + remove container and free port, then continue with DNS/DB cleanup.
+    if (service.provisioningMode === 'container') {
+      if (service.containerHostId) {
+        const containerHost = await prisma.containerHost.findUnique({
+          where: { id: service.containerHostId },
+        });
+        if (containerHost) {
+          await destroyContainer(service, containerHost, provider, logger);
+        }
+      }
+    }
 
     let workspaceExists = false;
     if (service.tfStatePath) {

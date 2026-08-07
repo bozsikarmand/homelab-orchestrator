@@ -12,24 +12,24 @@ datasource db {
 // =============================================================================
 
 model Organization {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
+  id   String @id @default(cuid())
+  name String
+  slug String @unique
 
   // Subscription (SaaS mode)
-  plan      OrgPlan  @default(FREE)
-  stripeCustomerId    String?  @unique
+  plan                 OrgPlan @default(FREE)
+  stripeCustomerId     String? @unique
   stripeSubscriptionId String?
 
   // Org-level settings (JSON)
-  settings  Json     @default("{}")
+  settings Json @default("{}")
 
-  requireMfa Boolean @default(false)
-  acmeEmail  String?
-  acmeEnabled Boolean @default(false)
-  monthlyBudget Decimal? @db.Decimal(10, 2)
-  budgetCurrency String?
-  quietHoursEnabled Boolean @default(false)
+  requireMfa        Boolean  @default(false)
+  acmeEmail         String?
+  acmeEnabled       Boolean  @default(false)
+  monthlyBudget     Decimal? @db.Decimal(10, 2)
+  budgetCurrency    String?
+  quietHoursEnabled Boolean  @default(false)
   quietHoursStart   Int?
   quietHoursEnd     Int?
 
@@ -41,46 +41,47 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members   OrgMember[]
-  teams     Team[]
-  providers Provider[]
-  servers   Server[]
-  services  Service[]
-  templates ServiceTemplate[]
-  invites   Invite[]
-  jobs      Job[]
-  apiKeys   ApiKey[]
-  auditLogs AuditLog[]
-  securityScans SecurityScan[]
-  maintenanceWindows MaintenanceWindow[]
-  backupTargets BackupTarget[]
-  firewallRules FirewallRule[]
+  members              OrgMember[]
+  teams                Team[]
+  providers            Provider[]
+  servers              Server[]
+  services             Service[]
+  containerHosts       ContainerHost[]
+  templates            ServiceTemplate[]
+  invites              Invite[]
+  jobs                 Job[]
+  apiKeys              ApiKey[]
+  auditLogs            AuditLog[]
+  securityScans        SecurityScan[]
+  maintenanceWindows   MaintenanceWindow[]
+  backupTargets        BackupTarget[]
+  firewallRules        FirewallRule[]
   webhookSubscriptions WebhookSubscription[]
-  drRunbookExecutions DrRunbookExecution[]
-  serviceMeshPolicies ServiceMeshPolicy[]
-  ldapDirectoryConfig LdapDirectoryConfig?
-  dnsRecords DnsRecord[]
-  ctLogMonitors CtLogMonitor[]
-  incidents Incident[]
+  drRunbookExecutions  DrRunbookExecution[]
+  serviceMeshPolicies  ServiceMeshPolicy[]
+  ldapDirectoryConfig  LdapDirectoryConfig?
+  dnsRecords           DnsRecord[]
+  ctLogMonitors        CtLogMonitor[]
+  incidents            Incident[]
 
   @@index([slug])
   @@map("organizations")
 }
 
 enum OrgPlan {
-  FREE        // 1 server, 3 services
-  PRO         // Unlimited servers/services
-  ENTERPRISE  // SSO, SAML, priority support
+  FREE // 1 server, 3 services
+  PRO // Unlimited servers/services
+  ENTERPRISE // SSO, SAML, priority support
 }
 
 model OrgMember {
-  id     String  @id @default(cuid())
+  id     String       @id @default(cuid())
   orgId  String
   org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   userId String
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  role   OrgRole @default(MEMBER)
+  role OrgRole @default(MEMBER)
 
   createdAt DateTime @default(now())
 
@@ -90,10 +91,10 @@ model OrgMember {
 }
 
 enum OrgRole {
-  OWNER    // Full access, can delete org
-  ADMIN    // Manage members, providers, servers, services
-  MEMBER   // Deploy services, view servers
-  VIEWER   // Read-only access
+  OWNER // Full access, can delete org
+  ADMIN // Manage members, providers, servers, services
+  MEMBER // Deploy services, view servers
+  VIEWER // Read-only access
 }
 
 enum InviteStatus {
@@ -103,7 +104,7 @@ enum InviteStatus {
 }
 
 model Team {
-  id    String @id @default(cuid())
+  id    String       @id @default(cuid())
   orgId String
   org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   name  String
@@ -112,14 +113,14 @@ model Team {
   updatedAt DateTime @updatedAt
 
   members TeamMember[]
-  quota TeamQuota?
+  quota   TeamQuota?
 
   @@unique([orgId, name])
   @@map("teams")
 }
 
 model Invite {
-  id          String      @id @default(cuid())
+  id          String       @id @default(cuid())
   email       String
   orgId       String
   org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
@@ -152,17 +153,17 @@ model TeamMember {
 }
 
 model TeamQuota {
-  id          String   @id @default(cuid())
-  teamId      String
-  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
   maxCpuCores Int?
   maxMemoryMB Int?
   maxDiskGB   Int?
   maxServices Int?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([teamId])
   @@map("team_quotas")
@@ -173,28 +174,28 @@ model TeamQuota {
 // =============================================================================
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String
-  password      String?   // Nullable for OIDC-only users
-  oidcSubject   String?   @unique  // OIDC 'sub' claim
+  id          String  @id @default(cuid())
+  email       String  @unique
+  name        String
+  password    String? // Nullable for OIDC-only users
+  oidcSubject String? @unique // OIDC 'sub' claim
 
-  isActive      Boolean   @default(true)
-  isPlatformAdmin Boolean @default(false)  // SaaS operator
+  isActive        Boolean @default(true)
+  isPlatformAdmin Boolean @default(false) // SaaS operator
 
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  orgMemberships OrgMember[]
-  teamMemberships TeamMember[]
-  sessions       Session[]
-  mfaMethods     MfaMethod[]
-  apiKeys        ApiKey[]
-  invitesSent    Invite[]
-  serviceMembers ServiceMember[]
-  notificationPrefs UserNotificationPreference?
+  orgMemberships      OrgMember[]
+  teamMemberships     TeamMember[]
+  sessions            Session[]
+  mfaMethods          MfaMethod[]
+  apiKeys             ApiKey[]
+  invitesSent         Invite[]
+  serviceMembers      ServiceMember[]
+  notificationPrefs   UserNotificationPreference?
   passwordResetTokens PasswordResetToken[]
-  dashboardWidgets UserDashboardWidget[]
+  dashboardWidgets    UserDashboardWidget[]
 
   @@index([email])
   @@index([oidcSubject])
@@ -202,13 +203,13 @@ model User {
 }
 
 model UserDashboardWidget {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  type      String   // servers, services, jobs, costs, activity, budget
-  visible   Boolean  @default(true)
-  sortOrder Int      @default(0)
+  type      String // servers, services, jobs, costs, activity, budget
+  visible   Boolean @default(true)
+  sortOrder Int     @default(0)
 
   @@unique([userId, type])
   @@index([userId])
@@ -216,16 +217,16 @@ model UserDashboardWidget {
 }
 
 model UserNotificationPreference {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Channel endpoints
-  email     Boolean  @default(true)
-  discord   String?  // webhook URL
-  slack     String?  // webhook URL
-  telegram  String?  // chat id or bot URL
-  ntfy      String?  // topic or server URL
+  email    Boolean @default(true)
+  discord  String? // webhook URL
+  slack    String? // webhook URL
+  telegram String? // chat id or bot URL
+  ntfy     String? // topic or server URL
 
   // Event filters
   onJobSuccess Boolean @default(false)
@@ -239,20 +240,20 @@ model UserNotificationPreference {
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   refreshToken String   @unique
   expiresAt    DateTime
 
-  userAgent    String?
-  ipAddress    String?
+  userAgent String?
+  ipAddress String?
 
   // OIDC session ID for backchannel logout (Keycloak, etc.)
-  oidcSid      String?
+  oidcSid String?
 
-  createdAt    DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([expiresAt])
@@ -261,14 +262,14 @@ model Session {
 }
 
 model MfaMethod {
-  id       String  @id @default(cuid())
-  userId   String
-  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   type     MfaType
-  secret   String   // Encrypted TOTP secret or WebAuthn credential
-  verified Boolean  @default(false)
-  name     String?  // User-friendly label (e.g., "My YubiKey")
+  secret   String // Encrypted TOTP secret or WebAuthn credential
+  verified Boolean @default(false)
+  name     String? // User-friendly label (e.g., "My YubiKey")
 
   createdAt DateTime @default(now())
 
@@ -277,10 +278,10 @@ model MfaMethod {
 }
 
 model PasswordResetToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String   @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
 
@@ -296,21 +297,21 @@ enum MfaType {
 }
 
 model ApiKey {
-  id        String   @id @default(cuid())
-  orgId     String
-  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String       @id @default(cuid())
+  orgId  String
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId String
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name      String
-  keyHash   String   @unique  // SHA-256 hash of the key
-  keyPrefix String             // First 8 chars for identification (ho_live_xxx...)
-  scopes    String[]           // e.g., ["servers:read", "services:write"]
+  keyHash   String   @unique // SHA-256 hash of the key
+  keyPrefix String // First 8 chars for identification (ho_live_xxx...)
+  scopes    String[] // e.g., ["servers:read", "services:write"]
 
   lastUsedAt DateTime?
   expiresAt  DateTime?
 
-  createdAt  DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([orgId])
   @@index([keyHash])
@@ -322,14 +323,14 @@ model ApiKey {
 // =============================================================================
 
 model Provider {
-  id     String       @id @default(cuid())
-  orgId  String
-  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  type   ProviderType
-  name   String
-  region String?        // e.g. homelab, eu-central, us-east
-  providerGroup String? @map("provider_group") // e.g. primary, standby
+  type          ProviderType
+  name          String
+  region        String? // e.g. homelab, eu-central, us-east
+  providerGroup String?      @map("provider_group") // e.g. primary, standby
 
   // Encrypted JSON with provider-specific credentials
   // Proxmox: { endpoint, apiToken, sshUser, sshKeyPath }
@@ -354,13 +355,13 @@ enum ProviderType {
   HETZNER
   DIGITALOCEAN
   AWS
-  BARE_METAL  // SSH-only, no cloud API
+  BARE_METAL // SSH-only, no cloud API
 }
 
 enum ProviderStatus {
-  PENDING     // Not yet tested
-  CONNECTED   // Connection verified
-  ERROR       // Connection failed
+  PENDING // Not yet tested
+  CONNECTED // Connection verified
+  ERROR // Connection failed
 }
 
 // =============================================================================
@@ -368,16 +369,16 @@ enum ProviderStatus {
 // =============================================================================
 
 model Server {
-  id              String       @id @default(cuid())
-  orgId           String
-  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  providerId      String
-  provider        Provider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  id         String       @id @default(cuid())
+  orgId      String
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  providerId String
+  provider   Provider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
 
-  name            String
-  ipAddress       String
-  sshUser         String       @default("root")
-  region          String?
+  name      String
+  ipAddress String
+  sshUser   String  @default("root")
+  region    String?
 
   status          ServerStatus @default(PENDING)
   maintenanceMode Boolean      @default(false)
@@ -385,23 +386,24 @@ model Server {
   hardenedAt      DateTime?
 
   // Cost tracking
-  costCurrency    String       @default("EUR")
-  costPerHour     Decimal      @default(0) @db.Decimal(10, 6)
+  costCurrency String  @default("EUR")
+  costPerHour  Decimal @default(0) @db.Decimal(10, 6)
 
   // Resource info (cached from provider API)
-  cpuCores        Int?
-  memoryMB        Int?
-  diskGB          Int?
-  cpuUsage        Float?
-  memoryUsage     Float?
-  diskUsage       Float?
-  lastSyncAt      DateTime?
+  cpuCores    Int?
+  memoryMB    Int?
+  diskGB      Int?
+  cpuUsage    Float?
+  memoryUsage Float?
+  diskUsage   Float?
+  lastSyncAt  DateTime?
 
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  services        Service[]
-  jobs            Job[]
+  services            Service[]
+  containerHost       ContainerHost?
+  jobs                Job[]
   vmSnapshotSchedules VmSnapshotSchedule[]
 
   @@unique([orgId, name])
@@ -412,12 +414,12 @@ model Server {
 }
 
 enum ServerStatus {
-  PENDING     // Added but not connected
-  CONNECTING  // Testing connection
-  CONNECTED   // API accessible
-  HARDENING   // Running hardening
-  READY       // Hardened and ready for services
-  ERROR       // Connection or other error
+  PENDING // Added but not connected
+  CONNECTING // Testing connection
+  CONNECTED // API accessible
+  HARDENING // Running hardening
+  READY // Hardened and ready for services
+  ERROR // Connection or other error
 }
 
 // =============================================================================
@@ -425,67 +427,73 @@ enum ServerStatus {
 // =============================================================================
 
 model Service {
-  id              String        @id @default(cuid())
-  orgId           String
-  org             Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  serverId        String
-  server          Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  id       String       @id @default(cuid())
+  orgId    String
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  serverId String
+  server   Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
-  catalogSlug     String        // Reference to service catalog YAML
-  name            String        // User-friendly display name
+  catalogSlug String // Reference to service catalog YAML
+  name        String // User-friendly display name
 
   // VM info (from provider)
-  vmId            Int?
-  ipAddress       String?
+  vmId      Int?
+  ipAddress String?
 
   status          ServiceStatus @default(PENDING)
   maintenanceMode Boolean       @default(false)
-  dependsOn       String[]      // Service IDs that must start before this one
-  tags            String[]      // User-defined labels for filtering
-  config          Json          // Service-specific configuration
+  dependsOn       String[] // Service IDs that must start before this one
+  tags            String[] // User-defined labels for filtering
+  config          Json // Service-specific configuration
 
   // Cost tracking
-  costCurrency    String        @default("EUR")
-  monthlyCost     Decimal       @default(0) @db.Decimal(8, 2)
-  outputs         Json?         // Terraform outputs
-  credentials     String?       // Encrypted JSON with service credentials (postDeploy)
-  secretsBackend  String        @default("local") // "local" or "openbao"
+  costCurrency   String  @default("EUR")
+  monthlyCost    Decimal @default(0) @db.Decimal(8, 2)
+  outputs        Json? // Terraform outputs
+  credentials    String? // Encrypted JSON with service credentials (postDeploy)
+  secretsBackend String  @default("local") // "local" or "openbao"
 
   // Terraform state path
-  tfStatePath     String?
+  tfStatePath String?
 
   // Auto-scaling configuration
-  autoScaleEnabled        Boolean @default(false)
-  autoScaleMinReplicas    Int?    @default(1)
-  autoScaleMaxReplicas    Int?    @default(3)
-  autoScaleCpuThreshold   Float?  @default(70)
-  autoScaleMemoryThreshold Float? @default(80)
+  autoScaleEnabled         Boolean @default(false)
+  autoScaleMinReplicas     Int?    @default(1)
+  autoScaleMaxReplicas     Int?    @default(3)
+  autoScaleCpuThreshold    Float?  @default(70)
+  autoScaleMemoryThreshold Float?  @default(80)
 
   // Custom health check endpoint
-  healthCheckPath         String?
-  healthCheckPort         Int?
+  healthCheckPath String?
+  healthCheckPort Int?
 
   // Deployment strategy
-  deploymentMode          String    @default("standard") // standard | blue-green | canary
-  activeColor             String?   // blue | green
-  canaryWeight            Int?      @default(0)         // 0-100 traffic % to canary
+  deploymentMode String  @default("standard") // standard | blue-green | canary
+  activeColor    String? // blue | green
+  canaryWeight   Int?    @default(0) // 0-100 traffic % to canary
 
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  // Infrastructure provisioning mode: vm = dedicated Proxmox VM, container = shared container host
+  provisioningMode String         @default("vm") // vm | container
+  containerHostId  String?
+  containerHost    ContainerHost? @relation(fields: [containerHostId], references: [id], onDelete: SetNull)
+  hostPort         Int?
 
-  jobs            Job[]
-  logs            ServiceLog[]
-  tasks           ServiceTask[]
-  members         ServiceMember[]
-  securityScans   SecurityScan[]
-  versions        ServiceVersion[]
-  gitBuildStatuses GitBuildStatus[]
-  credentialVersions ServiceCredentialVersion[]
-  meshPolicy ServiceMeshPolicy?
-  tfStateSnapshots TfStateSnapshot[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobs                 Job[]
+  logs                 ServiceLog[]
+  tasks                ServiceTask[]
+  members              ServiceMember[]
+  securityScans        SecurityScan[]
+  versions             ServiceVersion[]
+  gitBuildStatuses     GitBuildStatus[]
+  credentialVersions   ServiceCredentialVersion[]
+  meshPolicy           ServiceMeshPolicy?
+  tfStateSnapshots     TfStateSnapshot[]
   vulnerabilityReports VulnerabilityReport[]
-  slo ServiceSlo?
-  driftReports ConfigDriftReport[]
+  slo                  ServiceSlo?
+  driftReports         ConfigDriftReport[]
 
   @@index([orgId])
   @@index([serverId])
@@ -494,12 +502,52 @@ model Service {
   @@map("services")
 }
 
+model ContainerHost {
+  id       String       @id @default(cuid())
+  orgId    String
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  serverId String       @unique
+  server   Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  name           String
+  ipAddress      String
+  portRangeStart Int    @default(20000)
+  portRangeEnd   Int    @default(29999)
+  nextPort       Int    @default(20000)
+  status         String @default("PENDING") // PENDING | READY | ERROR
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ports    ContainerHostPort[]
+  services Service[]
+
+  @@index([orgId])
+  @@index([status])
+  @@map("container_hosts")
+}
+
+model ContainerHostPort {
+  id              String        @id @default(cuid())
+  containerHostId String
+  containerHost   ContainerHost @relation(fields: [containerHostId], references: [id], onDelete: Cascade)
+  port            Int
+  serviceId       String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([containerHostId, port])
+  @@index([containerHostId])
+  @@index([serviceId])
+  @@map("container_host_ports")
+}
+
 model ServiceMember {
-  id        String   @id @default(cuid())
+  id        String      @id @default(cuid())
   serviceId String
-  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  service   Service     @relation(fields: [serviceId], references: [id], onDelete: Cascade)
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   role      ServiceRole @default(VIEWER)
 
   createdAt DateTime @default(now())
@@ -518,20 +566,20 @@ enum ServiceRole {
 }
 
 model ServiceTemplate {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   slug        String
   name        String
   description String?
-  category    String   @default("custom")
+  category    String  @default("custom")
   icon        String?
-  definition  Json     // Service catalog YAML definition
-  version     String   @default("1.0.0")
+  definition  Json // Service catalog YAML definition
+  version     String  @default("1.0.0")
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([orgId, slug])
   @@index([orgId])
@@ -540,12 +588,12 @@ model ServiceTemplate {
 }
 
 enum ServiceStatus {
-  PENDING     // Queued for deployment
-  DEPLOYING   // Terraform running
-  RUNNING     // VM running, service healthy
-  STOPPED     // VM stopped
-  ERROR       // Deployment failed or unhealthy
-  DESTROYING  // Being destroyed
+  PENDING // Queued for deployment
+  DEPLOYING // Terraform running
+  RUNNING // VM running, service healthy
+  STOPPED // VM stopped
+  ERROR // Deployment failed or unhealthy
+  DESTROYING // Being destroyed
 }
 
 // =============================================================================
@@ -553,35 +601,35 @@ enum ServiceStatus {
 // =============================================================================
 
 model Job {
-  id              String    @id @default(cuid())
-  orgId           String
-  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  type            JobType
-  status          JobStatus @default(PENDING)
+  type   JobType
+  status JobStatus @default(PENDING)
 
   // Relations (one of these should be set)
-  serverId        String?
-  server          Server?   @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  serverId String?
+  server   Server? @relation(fields: [serverId], references: [id], onDelete: SetNull)
 
-  serviceId       String?
-  service         Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceId String?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
 
   // Who triggered it
-  triggeredById   String?
+  triggeredById String?
 
   // Job data
-  payload         Json?     // Job-specific input parameters
-  result          Json?     // Job output/results
-  error           String?   // Error message if failed
-  progress        Int       @default(0) // 0-100
+  payload  Json? // Job-specific input parameters
+  result   Json? // Job output/results
+  error    String? // Error message if failed
+  progress Int     @default(0) // 0-100
 
   // Timing
-  startedAt       DateTime?
-  completedAt     DateTime?
-  createdAt       DateTime  @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
 
-  logs            JobLog[]
+  logs JobLog[]
 
   @@index([orgId])
   @@index([status])
@@ -646,13 +694,13 @@ enum JobStatus {
 }
 
 model JobLog {
-  id        String   @id @default(cuid())
-  jobId     String
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  id    String @id @default(cuid())
+  jobId String
+  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
-  level     LogLevel @default(INFO)
-  message   String
-  metadata  Json?
+  level    LogLevel @default(INFO)
+  message  String
+  metadata Json?
 
   createdAt DateTime @default(now())
 
@@ -673,30 +721,30 @@ enum LogLevel {
 // =============================================================================
 
 model AuditLog {
-  id         String      @id @default(cuid())
+  id String @id @default(cuid())
 
-  orgId      String?
-  org        Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  orgId String?
+  org   Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
 
   // Who performed the action
-  userId     String?
-  userEmail  String?
+  userId    String?
+  userEmail String?
 
   // What action was performed
   action     AuditAction
-  resource   String       // e.g., "server", "service", "provider"
+  resource   String // e.g., "server", "service", "provider"
   resourceId String?
 
   // Additional context
-  details    Json?
-  ipAddress  String?
-  userAgent  String?
+  details   Json?
+  ipAddress String?
+  userAgent String?
 
   // Result
-  success    Boolean @default(true)
-  error      String?
+  success Boolean @default(true)
+  error   String?
 
-  createdAt  DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([orgId])
   @@index([userId])
@@ -793,16 +841,16 @@ enum AuditAction {
 // =============================================================================
 
 model HealthCheckResult {
-  id          String            @id @default(cuid())
-  targetType  MonitorTargetType
-  targetId    String?
-  targetName  String
-  status      HealthStatus
-  latencyMs   Int?
-  statusCode  Int?
-  error       String?
-  metadata    Json?
-  checkedAt   DateTime          @default(now())
+  id         String            @id @default(cuid())
+  targetType MonitorTargetType
+  targetId   String?
+  targetName String
+  status     HealthStatus
+  latencyMs  Int?
+  statusCode Int?
+  error      String?
+  metadata   Json?
+  checkedAt  DateTime          @default(now())
 
   @@index([targetType, targetId])
   @@index([checkedAt])
@@ -816,17 +864,17 @@ model AlertRule {
   enabled         Boolean           @default(true)
   targetType      MonitorTargetType
   targetId        String?
-  metric          String            // status, cpu, memory, disk, queue_depth, backup_age, cert_expiry
+  metric          String // status, cpu, memory, disk, queue_depth, backup_age, cert_expiry
   operator        AlertOperator
   threshold       Float
   severity        AlertSeverity
   cooldownMinutes Int               @default(60)
-  channels        String[]          // email, webhook, in_app
+  channels        String[] // email, webhook, in_app
 
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  alerts          Alert[]
+  alerts Alert[]
 
   @@unique([targetType, targetId, metric])
   @@map("alert_rules")
@@ -891,36 +939,36 @@ enum AlertStatus {
 // =============================================================================
 
 model Backup {
-  id            String       @id @default(cuid())
-  orgId         String?
+  id    String  @id @default(cuid())
+  orgId String?
 
-  type          BackupType
-  status        BackupStatus @default(PENDING)
+  type   BackupType
+  status BackupStatus @default(PENDING)
 
   // Storage
-  storagePath   String?      // Relative path within backup target
-  targetId      String?
-  target        BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
-  checksum      String?      // SHA-256
-  sizeBytes     BigInt?
+  storagePath String? // Relative path within backup target
+  targetId    String?
+  target      BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
+  checksum    String? // SHA-256
+  sizeBytes   BigInt?
 
   // Metadata
-  metadata      Json?        // Extra info (pg version, VM IDs, etc.)
-  error         String?
+  metadata Json? // Extra info (pg version, VM IDs, etc.)
+  error    String?
 
   // Scheduling
-  scheduleId    String?
-  schedule      BackupSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  scheduleId String?
+  schedule   BackupSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
   // Timing
-  startedAt     DateTime?
-  completedAt   DateTime?
-  expiresAt     DateTime?
-  verifiedAt    DateTime?
-  lockedUntil   DateTime?    // Immutability lock — cannot be deleted/pruned until this date
-  createdAt     DateTime     @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  expiresAt   DateTime?
+  verifiedAt  DateTime?
+  lockedUntil DateTime? // Immutability lock — cannot be deleted/pruned until this date
+  createdAt   DateTime  @default(now())
 
-  verificationStatus String?  // e.g. OK, FAILED
+  verificationStatus String? // e.g. OK, FAILED
 
   @@index([type])
   @@index([status])
@@ -930,16 +978,16 @@ model Backup {
 }
 
 model BackupIntegrityReport {
-  id          String   @id @default(cuid())
-  orgId       String?
-  targetId    String?
-  target      BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
+  id       String        @id @default(cuid())
+  orgId    String?
+  targetId String?
+  target   BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
 
-  status      String   // PENDING | RUNNING | COMPLETED | FAILED
-  summary     Json?    // { checkedSnapshots, errors, durationMs }
-  error       String?
+  status  String // PENDING | RUNNING | COMPLETED | FAILED
+  summary Json? // { checkedSnapshots, errors, durationMs }
+  error   String?
 
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
   completedAt DateTime?
 
   @@index([orgId])
@@ -948,52 +996,52 @@ model BackupIntegrityReport {
 }
 
 model BackupSchedule {
-  id              String   @id @default(cuid())
-  name            String   @unique
-  type            BackupType
-  cronExpression  String               // e.g., "0 2 * * *"
-  retentionDays   Int      @default(7)
-  enabled         Boolean  @default(true)
+  id             String     @id @default(cuid())
+  name           String     @unique
+  type           BackupType
+  cronExpression String // e.g., "0 2 * * *"
+  retentionDays  Int        @default(7)
+  enabled        Boolean    @default(true)
 
   // Optional config (VM IDs to snapshot, paths to include, etc.)
-  config          Json     @default("{}")
+  config Json @default("{}")
 
-  targetId        String?
-  target          BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
+  targetId String?
+  target   BackupTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull)
 
-  lastRunAt       DateTime?
-  nextRunAt       DateTime?
+  lastRunAt DateTime?
+  nextRunAt DateTime?
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  backups         Backup[]
+  backups Backup[]
 
   @@map("backup_schedules")
 }
 
 model BackupTarget {
-  id        String           @id @default(cuid())
-  orgId     String?
-  org       Organization?    @relation(fields: [orgId], references: [id], onDelete: SetNull)
-  name      String           @unique
-  type      BackupTargetType @default(LOCAL)
+  id    String           @id @default(cuid())
+  orgId String?
+  org   Organization?    @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  name  String           @unique
+  type  BackupTargetType @default(LOCAL)
 
   // JSON config: local={path}, s3={bucket, endpoint, region, accessKeyId, secretAccessKey}
-  config    Json
+  config Json
 
   isDefault Boolean @default(false)
 
   // Optional replication to another target after each backup
   replicationTargetId String?
-  replicationTarget   BackupTarget? @relation("BackupTargetReplication", fields: [replicationTargetId], references: [id], onDelete: SetNull)
+  replicationTarget   BackupTarget?  @relation("BackupTargetReplication", fields: [replicationTargetId], references: [id], onDelete: SetNull)
   replicatingTargets  BackupTarget[] @relation("BackupTargetReplication")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  backups   Backup[]
-  schedules BackupSchedule[]
+  backups          Backup[]
+  schedules        BackupSchedule[]
   integrityReports BackupIntegrityReport[]
 
   @@index([orgId])
@@ -1030,10 +1078,10 @@ enum BackupTargetType {
 // =============================================================================
 
 model SystemConfig {
-  id        String   @id @default(cuid())
-  key       String   @unique
-  value     String   // JSON-encoded value
-  encrypted Boolean  @default(false)
+  id        String  @id @default(cuid())
+  key       String  @unique
+  value     String // JSON-encoded value
+  encrypted Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1046,14 +1094,14 @@ model SystemConfig {
 // =============================================================================
 
 model ServiceLog {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   serviceId String
-  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  source    String   // e.g., "tomcat", "ords", "oracle-alert", "journald"
-  level     LogLevel @default(INFO)
-  message   String
-  loggedAt  DateTime
+  source   String // e.g., "tomcat", "ords", "oracle-alert", "journald"
+  level    LogLevel @default(INFO)
+  message  String
+  loggedAt DateTime
 
   createdAt DateTime @default(now())
 
@@ -1066,17 +1114,17 @@ model ServiceLog {
 // =============================================================================
 
 model ServiceTask {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   serviceId String
-  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
   name           String
-  command        String   // executed via SSH as deploy@<service-ip>
+  command        String // executed via SSH as deploy@<service-ip>
   cronExpression String
-  enabled        Boolean  @default(true)
+  enabled        Boolean @default(true)
 
   lastRunAt  DateTime?
-  lastStatus String?   // SUCCESS | FAILED
+  lastStatus String? // SUCCESS | FAILED
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1086,11 +1134,11 @@ model ServiceTask {
 }
 
 model ServiceVersion {
-  id          String   @id @default(cuid())
-  serviceId   String
-  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  config      Json     // Full service config snapshot
+  config      Json // Full service config snapshot
   createdById String?
   createdAt   DateTime @default(now())
 
@@ -1099,16 +1147,16 @@ model ServiceVersion {
 }
 
 model GitBuildStatus {
-  id            String   @id @default(cuid())
-  serviceId     String
-  service       Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  commitSha     String
-  branch        String?
-  status        String   // PENDING | RUNNING | SUCCESS | FAILURE | CANCELLED
-  logUrl        String?
-  startedAt     DateTime @default(now())
-  completedAt   DateTime?
+  commitSha   String
+  branch      String?
+  status      String // PENDING | RUNNING | SUCCESS | FAILURE | CANCELLED
+  logUrl      String?
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
 
   @@index([serviceId])
   @@index([status])
@@ -1116,11 +1164,11 @@ model GitBuildStatus {
 }
 
 model ServiceCredentialVersion {
-  id          String   @id @default(cuid())
-  serviceId   String
-  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  value       String   // encrypted credential JSON
+  value       String // encrypted credential JSON
   createdById String?
   createdAt   DateTime @default(now())
 
@@ -1129,85 +1177,85 @@ model ServiceCredentialVersion {
 }
 
 model TfStateSnapshot {
-  id          String   @id @default(cuid())
-  serviceId   String
-  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  stateJson   String   // Terraform state JSON
-  locked      Boolean  @default(false)
-  lockedAt    DateTime?
-  lockedById  String?
+  stateJson  String // Terraform state JSON
+  locked     Boolean   @default(false)
+  lockedAt   DateTime?
+  lockedById String?
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([serviceId])
   @@map("tf_state_snapshots")
 }
 
 model VulnerabilityReport {
-  id          String   @id @default(cuid())
-  serviceId   String
-  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  scanner     String   // e.g. trivy, grype
-  findings    Json?    // [{ package, vulnerability, severity, fixedVersion }]
-  critical    Int      @default(0)
-  high        Int      @default(0)
-  medium      Int      @default(0)
-  low         Int      @default(0)
+  scanner  String // e.g. trivy, grype
+  findings Json? // [{ package, vulnerability, severity, fixedVersion }]
+  critical Int    @default(0)
+  high     Int    @default(0)
+  medium   Int    @default(0)
+  low      Int    @default(0)
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([serviceId])
   @@map("vulnerability_reports")
 }
 
 model ServiceSlo {
-  id                String   @id @default(cuid())
-  serviceId         String
-  service           Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  targetAvailability Float   @default(99.9)
-  targetLatencyMs    Int?    @default(500)
-  lookbackDays       Int     @default(30)
+  targetAvailability Float @default(99.9)
+  targetLatencyMs    Int?  @default(500)
+  lookbackDays       Int   @default(30)
 
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([serviceId])
   @@map("service_slos")
 }
 
 model ConfigDriftReport {
-  id            String   @id @default(cuid())
-  serviceId     String
-  service       Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  driftDetected Boolean  @default(false)
-  diffs         Json?    // [{ path, expected, actual }]
+  driftDetected Boolean @default(false)
+  diffs         Json? // [{ path, expected, actual }]
   expectedHash  String?
   actualHash    String?
 
-  createdAt     DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([serviceId])
   @@map("config_drift_reports")
 }
 
 model SecurityScan {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  serviceId   String?
-  service     Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceId String?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
 
-  target      String   // e.g. container image or filesystem path
-  status      String   // PENDING | RUNNING | COMPLETED | FAILED
-  summary     Json?    // { critical, high, medium, low, unknown }
-  findings    Json?    // array of findings
+  target   String // e.g. container image or filesystem path
+  status   String // PENDING | RUNNING | COMPLETED | FAILED
+  summary  Json? // { critical, high, medium, low, unknown }
+  findings Json? // array of findings
 
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
   completedAt DateTime?
 
   @@index([orgId])
@@ -1216,75 +1264,75 @@ model SecurityScan {
 }
 
 model MaintenanceWindow {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  name        String
-  startsAt    DateTime
-  endsAt      DateTime
-  recurring   Boolean  @default(false)
-  enabled     Boolean  @default(true)
+  name      String
+  startsAt  DateTime
+  endsAt    DateTime
+  recurring Boolean  @default(false)
+  enabled   Boolean  @default(true)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([orgId, startsAt])
   @@map("maintenance_windows")
 }
 
 model VmSnapshotSchedule {
-  id             String   @id @default(cuid())
-  serverId       String
-  server         Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  id       String @id @default(cuid())
+  serverId String
+  server   Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
   vmId           Int
   name           String
   cronExpression String
-  retentionCount Int      @default(3)
-  enabled        Boolean  @default(true)
+  retentionCount Int     @default(3)
+  enabled        Boolean @default(true)
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([serverId])
   @@map("vm_snapshot_schedules")
 }
 
 model FirewallRule {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   name        String
-  direction   String   // INGRESS | EGRESS
-  source      String   // CIDR or "any"
-  destination String   // CIDR, serviceId or "any"
-  port        String   // port number or range e.g. "80", "443", "1000-2000"
-  protocol    String   @default("tcp") // tcp | udp | icmp | any
-  action      String   // ALLOW | DENY
-  enabled     Boolean  @default(true)
+  direction   String // INGRESS | EGRESS
+  source      String // CIDR or "any"
+  destination String // CIDR, serviceId or "any"
+  port        String // port number or range e.g. "80", "443", "1000-2000"
+  protocol    String  @default("tcp") // tcp | udp | icmp | any
+  action      String // ALLOW | DENY
+  enabled     Boolean @default(true)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([orgId])
   @@map("firewall_rules")
 }
 
 model WebhookSubscription {
-  id            String   @id @default(cuid())
-  orgId         String
-  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  url           String
-  secret        String   // HMAC secret
-  events        String[] // e.g. service.deployed, backup.completed, alert.created
-  enabled       Boolean  @default(true)
-  label         String?
+  url     String
+  secret  String // HMAC secret
+  events  String[] // e.g. service.deployed, backup.completed, alert.created
+  enabled Boolean  @default(true)
+  label   String?
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([orgId])
   @@index([events])
@@ -1292,18 +1340,18 @@ model WebhookSubscription {
 }
 
 model DrRunbookExecution {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  name        String
-  status      String   // PENDING | RUNNING | COMPLETED | FAILED
-  steps       Json     // [{ name, status, startedAt, completedAt }]
-  summary     String?
-  error       String?
+  name    String
+  status  String // PENDING | RUNNING | COMPLETED | FAILED
+  steps   Json // [{ name, status, startedAt, completedAt }]
+  summary String?
+  error   String?
 
-  startedAt   DateTime @default(now())
-  completedAt DateTime?
+  startedAt     DateTime  @default(now())
+  completedAt   DateTime?
   triggeredById String?
 
   @@index([orgId, startedAt])
@@ -1311,19 +1359,19 @@ model DrRunbookExecution {
 }
 
 model ServiceMeshPolicy {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  serviceId   String
-  service     Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
-  mtlsEnabled Boolean   @default(false)
-  ingressEnabled Boolean @default(true)
+  mtlsEnabled     Boolean  @default(false)
+  ingressEnabled  Boolean  @default(true)
   allowedServices String[] // service IDs allowed to connect
 
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([serviceId])
   @@index([orgId])
@@ -1331,39 +1379,39 @@ model ServiceMeshPolicy {
 }
 
 model LdapDirectoryConfig {
-  id            String   @id @default(cuid())
-  orgId         String
-  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  url           String
-  bindDn        String
-  bindPassword  String   // encrypted
-  baseDn        String
-  groupFilter   String?
-  enabled       Boolean  @default(false)
-  lastSyncAt    DateTime?
+  url          String
+  bindDn       String
+  bindPassword String // encrypted
+  baseDn       String
+  groupFilter  String?
+  enabled      Boolean   @default(false)
+  lastSyncAt   DateTime?
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([orgId])
   @@map("ldap_directory_configs")
 }
 
 model DnsRecord {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  zone        String
-  name        String
-  type        String   // A, AAAA, CNAME, TXT, MX, NS
-  content     String
-  ttl         Int      @default(300)
-  proxied     Boolean  @default(false)
+  zone    String
+  name    String
+  type    String // A, AAAA, CNAME, TXT, MX, NS
+  content String
+  ttl     Int     @default(300)
+  proxied Boolean @default(false)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([orgId])
   @@index([zone])
@@ -1371,17 +1419,17 @@ model DnsRecord {
 }
 
 model CtLogMonitor {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  domain      String
-  issuer      String?
-  entries     Json?    // [{ sha256, subjectName, issuerName, notBefore, notAfter }]
+  domain        String
+  issuer        String?
+  entries       Json? // [{ sha256, subjectName, issuerName, notBefore, notAfter }]
   lastCheckedAt DateTime?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([orgId])
   @@index([domain])
@@ -1389,20 +1437,20 @@ model CtLogMonitor {
 }
 
 model Incident {
-  id          String   @id @default(cuid())
-  orgId       String
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id    String       @id @default(cuid())
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
-  title       String
-  severity    String   // CRITICAL | HIGH | MEDIUM | LOW
-  status      String   @default("OPEN") // OPEN | RESOLVED | CLOSED
-  startedAt   DateTime @default(now())
-  resolvedAt  DateTime?
-  timeline    Json?    // [{ timestamp, event }]
-  postMortem  String?
+  title      String
+  severity   String // CRITICAL | HIGH | MEDIUM | LOW
+  status     String    @default("OPEN") // OPEN | RESOLVED | CLOSED
+  startedAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  timeline   Json? // [{ timestamp, event }]
+  postMortem String?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([orgId])
   @@index([status])

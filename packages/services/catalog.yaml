@@ -82,6 +82,9 @@ services:
   - slug: docker-host
     path: ./docker-host
     featured: false
+  - slug: container-host
+    path: ./container-host
+    featured: false
   - slug: app
     path: ./app
     featured: true

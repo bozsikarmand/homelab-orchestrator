@@ -14,6 +14,11 @@ function getServiceBackend(service: { ipAddress: string | null; outputs: unknown
 
   // Prefer IP-based URL for Traefik routing (avoid circular proxy through public domain)
   if (service.ipAddress) {
+    // Container-mode services expose a specific host port on the shared container host
+    if ('provisioningMode' in service && service.provisioningMode === 'container' && 'hostPort' in service && service.hostPort) {
+      return `http://${service.ipAddress}:${service.hostPort}`;
+    }
+
     // Check outputs for port info
     if (outputs) {
       for (const key of ['api_addr', 'web_url', 'url']) {
@@ -77,6 +82,8 @@ traefikRouter.get('/config', async (req, res, next) => {
         ipAddress: true,
         outputs: true,
         config: true,
+        provisioningMode: true,
+        hostPort: true,
       },
     });
 

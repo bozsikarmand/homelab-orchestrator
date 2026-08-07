@@ -1,0 +1,72 @@
+slug: container-host
+name: Container Host
+displayName: "Container Host"
+description: "Shared container host for running marketplace services as Podman containers instead of dedicated Proxmox VMs. Deploy lightweight services here to save resources."
+version: "1.0"
+icon: "container"
+category: core
+tags: [container, podman, host, platform, shared]
+
+docs:
+  setup: |
+    After deployment:
+
+    1. The container host appears in the Marketplace deploy modal as a target for container-mode services.
+    2. Services deployed in container mode run as Podman containers on this host.
+    3. Each service gets a unique port in the configured range (default 20000-29999).
+    4. The central Traefik routes traffic to `container-host-ip:service-port`.
+
+resources:
+  minCores: 2
+  minMemoryMB: 4096
+  minDiskGB: 80
+  recommendedCores: 4
+  recommendedMemoryMB: 8192
+  recommendedDiskGB: 120
+
+dependencies: []
+dependents: []
+
+ports:
+  - port: 20000
+    protocol: tcp
+    description: "Container service port range start (20000-29999)"
+
+skipCloudflareDns: true
+skipTraefikRouter: true
+
+variables:
+  - name: port_range_start
+    label: Container Port Range Start
+    type: number
+    default: 20000
+    description: "First port allocated to container services on this host"
+
+  - name: port_range_end
+    label: Container Port Range End
+    type: number
+    default: 29999
+    description: "Last port allocated to container services on this host"
+
+  - name: operator_ssh_public_key
+    label: SSH Public Key (for debug access)
+    type: textarea
+    required: false
+
+terraform:
+  module: file:///app/packages/services/container-host/terraform
+  variableMapping:
+    port_range_start: port_range_start
+    port_range_end: port_range_end
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+
+healthCheck:
+  type: tcp
+  port: 22
+  interval: 30
+  timeout: 5

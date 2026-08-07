@@ -30,6 +30,7 @@ serversRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) =>
       where: { orgId },
       include: {
         provider: { select: { id: true, name: true, type: true } },
+        containerHost: { select: { id: true, name: true, status: true, ipAddress: true, portRangeStart: true, portRangeEnd: true } },
         _count: { select: { services: true } },
       },
       orderBy: { createdAt: 'desc' },
