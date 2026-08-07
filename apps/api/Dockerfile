@@ -47,7 +47,6 @@ FROM deps AS prod-deps
 RUN apk add --no-cache build-base python3 make g++ && \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules && \
     pnpm install --prod --frozen-lockfile && \
-    pnpm --filter @homelab/api exec prisma generate && \
     apk del build-base python3 make g++ && \
     rm -rf /root/.cache/pnpm /root/.local/share/pnpm/store && \
     rm -rf /app/node_modules/.pnpm/ssh2@*/node_modules/ssh2/test 2>/dev/null; \
@@ -93,9 +92,8 @@ COPY packages/services/package.json packages/services/
 # Copy pre-built prod dependencies (native modules already compiled)
 COPY --from=prod-deps /app/node_modules/ node_modules/
 COPY --from=prod-deps /app/apps/api/node_modules/ apps/api/node_modules/
-COPY --from=prod-deps /app/packages/shared/node_modules/ packages/shared/node_modules/
 COPY --from=prod-deps /app/packages/services/node_modules/ packages/services/node_modules/
-COPY --from=prod-deps /app/apps/api/src/generated/prisma/ apps/api/src/generated/prisma/
+COPY --from=build /app/apps/api/src/generated/prisma/ apps/api/src/generated/prisma/
 
 # Copy built artifacts
 COPY --from=build /app/apps/api/dist/ apps/api/dist/
