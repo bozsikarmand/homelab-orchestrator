@@ -129,6 +129,18 @@ export default function ServerDetail() {
     enabled: !!id && showVmModal,
   });
 
+  const { data: snapshotSchedulesData } = useQuery({
+    queryKey: ['snapshot-schedules', id],
+    queryFn: () => api.get<{ schedules: any[] }>(`/servers/${id}/snapshot-schedules`),
+    enabled: !!id && server?.provider?.type === 'PROXMOX',
+  });
+
+  useEffect(() => {
+    if (server) {
+      setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
+    }
+  }, [server?.costPerHour, server?.costCurrency]);
+
   const adoptVmMutation = useMutation({
     mutationFn: ({ vm, orgId, serviceType, customHostname, customPort }: { vm: any; orgId: string; serviceType: string; customHostname?: string; customPort?: number }) => api.post('/services/adopt', {
       orgId,
@@ -160,16 +172,6 @@ export default function ServerDetail() {
   if (!server) {
     return <p className="text-gray-500 dark:text-gray-400">{t('servers.notFound')}</p>;
   }
-
-  const { data: snapshotSchedulesData } = useQuery({
-    queryKey: ['snapshot-schedules', id],
-    queryFn: () => api.get<{ schedules: any[] }>(`/servers/${id}/snapshot-schedules`),
-    enabled: !!id && server?.provider?.type === 'PROXMOX',
-  });
-
-  useEffect(() => {
-    setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
-  }, [server.costPerHour, server.costCurrency]);
 
   return (
     <div>
