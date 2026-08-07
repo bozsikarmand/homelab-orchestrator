@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { StatusBadge } from '../components/StatusBadge';
@@ -95,6 +95,18 @@ export default function Dashboard() {
   const readyServers = servers.filter((s: any) => s.status === 'READY' || s.status === 'CONNECTED').length;
   const runningServices = services.filter((s: any) => s.status === 'RUNNING').length;
 
+  const avgCpu = useMemo(() => {
+    if (servers.length === 0) return 0;
+    return servers.reduce((acc: number, s: any) => acc + ((s.cpuUsage || 0) * 100), 0) / servers.length;
+  }, [servers]);
+
+  const costByTagPercentages = useMemo(() => {
+    if (!costByTagData || costByTagData.total === 0) return {} as Record<string, number>;
+    return Object.fromEntries(
+      costByTagData.tags.map((tag: any) => [tag.tag, (tag.amount / costByTagData.total) * 100]),
+    ) as Record<string, number>;
+  }, [costByTagData]);
+
   if (serversLoading || servicesLoading) {
     return (
       <div>
@@ -178,7 +190,7 @@ export default function Dashboard() {
                   <span className="text-gray-900 dark:text-white font-medium">{tag.amount.toFixed(2)} {tag.currency}</span>
                 </div>
                 <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-brand-600" style={{ width: `${costByTagData.total > 0 ? (tag.amount / costByTagData.total) * 100 : 0}%` }} />
+                  <div className="h-full rounded-full bg-brand-600" style={{ width: `${costByTagPercentages[tag.tag] ?? 0}%` }} />
                 </div>
               </div>
             ))}
@@ -232,9 +244,7 @@ export default function Dashboard() {
             </div>
             <div>
               <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {servers.length > 0
-                  ? (servers.reduce((acc: number, s: any) => acc + ((s.cpuUsage || 0) * 100), 0) / servers.length).toFixed(0)
-                  : 0}%
+                {avgCpu.toFixed(0)}%
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
                 {t('dashboard.avgCpu')}
