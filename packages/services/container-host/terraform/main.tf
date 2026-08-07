@@ -62,10 +62,13 @@ module "cloud_init" {
   source              = "file:///homelab-core/infrastructure/terraform/modules/cloud-init-base"
   hostname            = "homelab-container-host"
   ssh_authorized_keys = local.all_ssh_keys
-  packages            = ["podman", "podman-compose", "firewalld"]
+  packages            = ["podman", "firewalld", "python3-pip"]
   runcmd = [
     "loginctl enable-linger deploy",
     "systemctl enable --now firewalld",
+    # podman-compose is not packaged in Oracle Linux 9; install via pip
+    "python3 -m pip install --upgrade pip",
+    "python3 -m pip install podman-compose",
     # Container service port range (orchestrator-managed services reach the
     # containers on these ports)
     "firewall-cmd --permanent --add-port=${var.port_range_start}-${var.port_range_end}/tcp",
