@@ -4,6 +4,7 @@ import { validateApiKey, hasScope } from '../services/api-keys.js';
 import { AppError } from './error.js';
 import { enforceEnterprise } from './enterprise.js';
 import { prisma } from '../lib/prisma.js';
+import { ConfigService } from '../services/config.js';
 export { enforceEnterprise as requireEnterprise };
 
 export interface AuthUser extends JwtPayload {
@@ -30,7 +31,6 @@ export async function getAuthMode(): Promise<{ mode: 'bootstrap' | 'keycloak'; i
     return authModeCache;
   }
 
-  const { ConfigService } = await import('../services/config.js');
   const configService = new ConfigService();
   const keycloakConfig = await configService.getConfig('auth.keycloak');
 
@@ -101,7 +101,6 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
 async function authenticateBootstrap(token: string, req: Request, next: NextFunction) {
   const payload = verifyBootstrapToken(token);
-  const { prisma } = await import('../lib/prisma.js');
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
     select: { isPlatformAdmin: true, isActive: true },
@@ -130,8 +129,6 @@ async function authenticateKeycloak(
   if (!profile.emailVerified) {
     throw new AppError(401, 'Email not verified in identity provider', 'EMAIL_NOT_VERIFIED');
   }
-
-  const { prisma } = await import('../lib/prisma.js');
 
   // Auto-provision or find user by OIDC subject
   let user = await prisma.user.findFirst({
@@ -200,7 +197,6 @@ async function authenticateApiKey(key: string, req: Request, next: NextFunction)
     throw new AppError(401, 'Invalid or expired API key', 'INVALID_API_KEY');
   }
 
-  const { prisma } = await import('../lib/prisma.js');
   const user = await prisma.user.findUnique({
     where: { id: result.userId },
     select: { email: true, isActive: true, isPlatformAdmin: true },
