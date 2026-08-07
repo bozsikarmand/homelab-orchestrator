@@ -1,0 +1,60 @@
+slug: coolify-langflow
+name: Langflow
+displayName: Langflow
+description: Langflow is an open-source, Python-based, customizable framework
+  for building AI applications.
+version: 1.7.2
+icon: brain
+category: ai
+tags:
+  - langflow
+  - ai
+  - openai
+  - gpt
+  - llm
+docs:
+  url: https://docs.langflow.org?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 7860
+    protocol: tcp
+    description: Application port 7860
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: LANGFLOW_AUTO_LOGIN
+    label: LANGFLOW AUTO LOGIN
+    type: string
+    required: false
+    default: "false"
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: langflow-db
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

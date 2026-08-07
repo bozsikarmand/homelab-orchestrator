@@ -1,81 +1,1089 @@
 version: "1.0"
-
 categories:
   - slug: core
-    name: "Core Services"
-    description: "Essential infrastructure services"
+    name: Core Services
+    description: Essential infrastructure services
     order: 1
-
   - slug: monitoring
-    name: "Monitoring"
-    description: "Observability and monitoring tools"
+    name: Monitoring
+    description: Observability and monitoring tools
     order: 2
-
   - slug: gaming
-    name: "Gaming"
-    description: "Game server management"
+    name: Gaming
+    description: Game server management
     order: 3
-
   - slug: development
-    name: "Development"
-    description: "Development and deployment tools"
+    name: Development
+    description: Development and deployment tools
     order: 4
-
   - slug: databases
-    name: "Databases"
-    description: "Database services"
+    name: Databases
+    description: Database services
     order: 5
-
   - slug: apps
-    name: "Applications"
-    description: "Git-deployed applications on a shared container host"
+    name: Applications
+    description: Git-deployed applications on a shared container host
     order: 6
-
+  - slug: automation
+    name: Automation
+    description: Automation services from Coolify
+    order: 7
+  - slug: ai
+    name: Ai
+    description: Ai services from Coolify
+    order: 8
+  - slug: security
+    name: Security
+    description: Security services from Coolify
+    order: 9
+  - slug: storage
+    name: Storage
+    description: Storage services from Coolify
+    order: 10
+  - slug: networking
+    name: Vpn
+    description: Vpn services from Coolify
+    order: 11
+  - slug: analytics
+    name: Analytics
+    description: Analytics services from Coolify
+    order: 12
 services:
   - slug: imported-vm
     path: ./imported-vm
     featured: false
-
   - slug: openbao
     path: ./openbao
     featured: true
-
   - slug: traefik
     path: ./traefik
     featured: true
-
   - slug: keycloak
     path: ./keycloak
     featured: false
-
   - slug: prometheus
     path: ./prometheus
     featured: true
-
   - slug: game-server
     path: ./game-server
     featured: true
-
   - slug: apex
     path: ./apex
     featured: true
-
   - slug: mysql
     path: ./mysql
     featured: false
-
   - slug: redis
     path: ./redis
     featured: false
-
   - slug: mongodb
     path: ./mongodb
     featured: false
-
   - slug: docker-host
     path: ./docker-host
     featured: false
-
   - slug: app
     path: ./app
     featured: true
+  - slug: coolify-activepieces
+    path: ./coolify-activepieces
+    featured: false
+  - slug: coolify-actualbudget
+    path: ./coolify-actualbudget
+    featured: false
+  - slug: coolify-affine
+    path: ./coolify-affine
+    featured: false
+  - slug: coolify-alexandrie
+    path: ./coolify-alexandrie
+    featured: false
+  - slug: coolify-anythingllm
+    path: ./coolify-anythingllm
+    featured: false
+  - slug: coolify-appflowy
+    path: ./coolify-appflowy
+    featured: false
+  - slug: coolify-apprise-api
+    path: ./coolify-apprise-api
+    featured: false
+  - slug: coolify-appsmith
+    path: ./coolify-appsmith
+    featured: false
+  - slug: coolify-appwrite
+    path: ./coolify-appwrite
+    featured: false
+  - slug: coolify-argilla
+    path: ./coolify-argilla
+    featured: false
+  - slug: coolify-audiobookshelf
+    path: ./coolify-audiobookshelf
+    featured: false
+  - slug: coolify-authentik
+    path: ./coolify-authentik
+    featured: false
+  - slug: coolify-autobase
+    path: ./coolify-autobase
+    featured: false
+  - slug: coolify-babybuddy
+    path: ./coolify-babybuddy
+    featured: false
+  - slug: coolify-bento-pdf
+    path: ./coolify-bento-pdf
+    featured: false
+  - slug: coolify-beszel-agent
+    path: ./coolify-beszel-agent
+    featured: false
+  - slug: coolify-beszel
+    path: ./coolify-beszel
+    featured: false
+  - slug: coolify-bitcoin-core
+    path: ./coolify-bitcoin-core
+    featured: false
+  - slug: coolify-bluesky-pds
+    path: ./coolify-bluesky-pds
+    featured: false
+  - slug: coolify-bookstack
+    path: ./coolify-bookstack
+    featured: false
+  - slug: coolify-browserless
+    path: ./coolify-browserless
+    featured: false
+  - slug: coolify-budge
+    path: ./coolify-budge
+    featured: false
+  - slug: coolify-budibase
+    path: ./coolify-budibase
+    featured: false
+  - slug: coolify-bugsink
+    path: ./coolify-bugsink
+    featured: false
+  - slug: coolify-calibre-web-automated-book-downloader
+    path: ./coolify-calibre-web-automated-book-downloader
+    featured: false
+  - slug: coolify-calibre-web
+    path: ./coolify-calibre-web
+    featured: false
+  - slug: coolify-cap-captcha
+    path: ./coolify-cap-captcha
+    featured: false
+  - slug: coolify-cap
+    path: ./coolify-cap
+    featured: false
+  - slug: coolify-castopod
+    path: ./coolify-castopod
+    featured: false
+  - slug: coolify-changedetection
+    path: ./coolify-changedetection
+    featured: false
+  - slug: coolify-chaskiq
+    path: ./coolify-chaskiq
+    featured: false
+  - slug: coolify-chatwoot
+    path: ./coolify-chatwoot
+    featured: false
+  - slug: coolify-checkmate
+    path: ./coolify-checkmate
+    featured: false
+  - slug: coolify-chibisafe
+    path: ./coolify-chibisafe
+    featured: false
+  - slug: coolify-chroma
+    path: ./coolify-chroma
+    featured: false
+  - slug: coolify-classicpress-with-mariadb
+    path: ./coolify-classicpress-with-mariadb
+    featured: false
+  - slug: coolify-classicpress-with-mysql
+    path: ./coolify-classicpress-with-mysql
+    featured: false
+  - slug: coolify-classicpress-without-database
+    path: ./coolify-classicpress-without-database
+    featured: false
+  - slug: coolify-cloudbeaver
+    path: ./coolify-cloudbeaver
+    featured: false
+  - slug: coolify-cloudflare-ddns
+    path: ./coolify-cloudflare-ddns
+    featured: false
+  - slug: coolify-cloudflared
+    path: ./coolify-cloudflared
+    featured: false
+  - slug: coolify-cloudreve
+    path: ./coolify-cloudreve
+    featured: false
+  - slug: coolify-cockpit
+    path: ./coolify-cockpit
+    featured: false
+  - slug: coolify-code-server
+    path: ./coolify-code-server
+    featured: false
+  - slug: coolify-codimd
+    path: ./coolify-codimd
+    featured: false
+  - slug: coolify-convex
+    path: ./coolify-convex
+    featured: false
+  - slug: coolify-cryptgeon
+    path: ./coolify-cryptgeon
+    featured: false
+  - slug: coolify-cyberchef
+    path: ./coolify-cyberchef
+    featured: false
+  - slug: coolify-dashy
+    path: ./coolify-dashy
+    featured: false
+  - slug: coolify-databasus
+    path: ./coolify-databasus
+    featured: false
+  - slug: coolify-denokv
+    path: ./coolify-denokv
+    featured: false
+  - slug: coolify-directus-with-postgresql
+    path: ./coolify-directus-with-postgresql
+    featured: false
+  - slug: coolify-directus
+    path: ./coolify-directus
+    featured: false
+  - slug: coolify-diun
+    path: ./coolify-diun
+    featured: false
+  - slug: coolify-docker-registry
+    path: ./coolify-docker-registry
+    featured: false
+  - slug: coolify-docmost
+    path: ./coolify-docmost
+    featured: false
+  - slug: coolify-documenso
+    path: ./coolify-documenso
+    featured: false
+  - slug: coolify-docuseal-with-postgres
+    path: ./coolify-docuseal-with-postgres
+    featured: false
+  - slug: coolify-docuseal
+    path: ./coolify-docuseal
+    featured: false
+  - slug: coolify-dokuwiki
+    path: ./coolify-dokuwiki
+    featured: false
+  - slug: coolify-dolibarr
+    path: ./coolify-dolibarr
+    featured: false
+  - slug: coolify-dozzle-with-auth
+    path: ./coolify-dozzle-with-auth
+    featured: false
+  - slug: coolify-dozzle
+    path: ./coolify-dozzle
+    featured: false
+  - slug: coolify-drizzle-gateway
+    path: ./coolify-drizzle-gateway
+    featured: false
+  - slug: coolify-drupal-with-postgresql
+    path: ./coolify-drupal-with-postgresql
+    featured: false
+  - slug: coolify-duplicati
+    path: ./coolify-duplicati
+    featured: false
+  - slug: coolify-easyappointments
+    path: ./coolify-easyappointments
+    featured: false
+  - slug: coolify-elasticsearch-with-kibana
+    path: ./coolify-elasticsearch-with-kibana
+    featured: false
+  - slug: coolify-elasticsearch
+    path: ./coolify-elasticsearch
+    featured: false
+  - slug: coolify-electricsql
+    path: ./coolify-electricsql
+    featured: false
+  - slug: coolify-emby
+    path: ./coolify-emby
+    featured: false
+  - slug: coolify-embystat
+    path: ./coolify-embystat
+    featured: false
+  - slug: coolify-emqx-enterprise
+    path: ./coolify-emqx-enterprise
+    featured: false
+  - slug: coolify-ente-photos-with-s3
+    path: ./coolify-ente-photos-with-s3
+    featured: false
+  - slug: coolify-ente-photos
+    path: ./coolify-ente-photos
+    featured: false
+  - slug: coolify-esphome
+    path: ./coolify-esphome
+    featured: false
+  - slug: coolify-espocrm
+    path: ./coolify-espocrm
+    featured: false
+  - slug: coolify-evolution-api
+    path: ./coolify-evolution-api
+    featured: false
+  - slug: coolify-excalidraw
+    path: ./coolify-excalidraw
+    featured: false
+  - slug: coolify-faraday
+    path: ./coolify-faraday
+    featured: false
+  - slug: coolify-fider
+    path: ./coolify-fider
+    featured: false
+  - slug: coolify-filebrowser
+    path: ./coolify-filebrowser
+    featured: false
+  - slug: coolify-fileflows
+    path: ./coolify-fileflows
+    featured: false
+  - slug: coolify-firefly
+    path: ./coolify-firefly
+    featured: false
+  - slug: coolify-firefox
+    path: ./coolify-firefox
+    featured: false
+  - slug: coolify-fizzy
+    path: ./coolify-fizzy
+    featured: false
+  - slug: coolify-flipt
+    path: ./coolify-flipt
+    featured: false
+  - slug: coolify-flowise-with-databases
+    path: ./coolify-flowise-with-databases
+    featured: false
+  - slug: coolify-flowise
+    path: ./coolify-flowise
+    featured: false
+  - slug: coolify-forgejo-with-mariadb
+    path: ./coolify-forgejo-with-mariadb
+    featured: false
+  - slug: coolify-forgejo-with-mysql
+    path: ./coolify-forgejo-with-mysql
+    featured: false
+  - slug: coolify-forgejo-with-postgresql
+    path: ./coolify-forgejo-with-postgresql
+    featured: false
+  - slug: coolify-forgejo
+    path: ./coolify-forgejo
+    featured: false
+  - slug: coolify-formbricks
+    path: ./coolify-formbricks
+    featured: false
+  - slug: coolify-foundryvtt
+    path: ./coolify-foundryvtt
+    featured: false
+  - slug: coolify-freescout
+    path: ./coolify-freescout
+    featured: false
+  - slug: coolify-freshrss-with-mariadb
+    path: ./coolify-freshrss-with-mariadb
+    featured: false
+  - slug: coolify-freshrss-with-mysql
+    path: ./coolify-freshrss-with-mysql
+    featured: false
+  - slug: coolify-freshrss-with-postgresql
+    path: ./coolify-freshrss-with-postgresql
+    featured: false
+  - slug: coolify-freshrss
+    path: ./coolify-freshrss
+    featured: false
+  - slug: coolify-garage
+    path: ./coolify-garage
+    featured: false
+  - slug: coolify-getoutline
+    path: ./coolify-getoutline
+    featured: false
+  - slug: coolify-ghost
+    path: ./coolify-ghost
+    featured: false
+  - slug: coolify-gitea-runner
+    path: ./coolify-gitea-runner
+    featured: false
+  - slug: coolify-gitea-with-mariadb
+    path: ./coolify-gitea-with-mariadb
+    featured: false
+  - slug: coolify-gitea-with-mysql
+    path: ./coolify-gitea-with-mysql
+    featured: false
+  - slug: coolify-gitea-with-postgresql
+    path: ./coolify-gitea-with-postgresql
+    featured: false
+  - slug: coolify-gitea
+    path: ./coolify-gitea
+    featured: false
+  - slug: coolify-github-runner
+    path: ./coolify-github-runner
+    featured: false
+  - slug: coolify-gitlab
+    path: ./coolify-gitlab
+    featured: false
+  - slug: coolify-glance
+    path: ./coolify-glance
+    featured: false
+  - slug: coolify-glances
+    path: ./coolify-glances
+    featured: false
+  - slug: coolify-glitchtip
+    path: ./coolify-glitchtip
+    featured: false
+  - slug: coolify-glpi
+    path: ./coolify-glpi
+    featured: false
+  - slug: coolify-goatcounter
+    path: ./coolify-goatcounter
+    featured: false
+  - slug: coolify-gotenberg
+    path: ./coolify-gotenberg
+    featured: false
+  - slug: coolify-gotify
+    path: ./coolify-gotify
+    featured: false
+  - slug: coolify-gowa
+    path: ./coolify-gowa
+    featured: false
+  - slug: coolify-grafana-with-postgresql
+    path: ./coolify-grafana-with-postgresql
+    featured: false
+  - slug: coolify-grafana
+    path: ./coolify-grafana
+    featured: false
+  - slug: coolify-gramps-web
+    path: ./coolify-gramps-web
+    featured: false
+  - slug: coolify-grimmory
+    path: ./coolify-grimmory
+    featured: false
+  - slug: coolify-grist
+    path: ./coolify-grist
+    featured: false
+  - slug: coolify-grocy
+    path: ./coolify-grocy
+    featured: false
+  - slug: coolify-hatchet
+    path: ./coolify-hatchet
+    featured: false
+  - slug: coolify-healthchecks
+    path: ./coolify-healthchecks
+    featured: false
+  - slug: coolify-heimdall
+    path: ./coolify-heimdall
+    featured: false
+  - slug: coolify-hermes-agent-with-webui
+    path: ./coolify-hermes-agent-with-webui
+    featured: false
+  - slug: coolify-heyform
+    path: ./coolify-heyform
+    featured: false
+  - slug: coolify-homarr
+    path: ./coolify-homarr
+    featured: false
+  - slug: coolify-home-assistant
+    path: ./coolify-home-assistant
+    featured: false
+  - slug: coolify-homebox
+    path: ./coolify-homebox
+    featured: false
+  - slug: coolify-homepage
+    path: ./coolify-homepage
+    featured: false
+  - slug: coolify-hoppscotch
+    path: ./coolify-hoppscotch
+    featured: false
+  - slug: coolify-imgcompress
+    path: ./coolify-imgcompress
+    featured: false
+  - slug: coolify-immich
+    path: ./coolify-immich
+    featured: false
+  - slug: coolify-infisical
+    path: ./coolify-infisical
+    featured: false
+  - slug: coolify-inngest
+    path: ./coolify-inngest
+    featured: false
+  - slug: coolify-invoice-ninja
+    path: ./coolify-invoice-ninja
+    featured: false
+  - slug: coolify-it-tools
+    path: ./coolify-it-tools
+    featured: false
+  - slug: coolify-jellyfin
+    path: ./coolify-jellyfin
+    featured: false
+  - slug: coolify-jenkins
+    path: ./coolify-jenkins
+    featured: false
+  - slug: coolify-jitsi
+    path: ./coolify-jitsi
+    featured: false
+  - slug: coolify-joomla-with-mariadb
+    path: ./coolify-joomla-with-mariadb
+    featured: false
+  - slug: coolify-joplin
+    path: ./coolify-joplin
+    featured: false
+  - slug: coolify-jupyter-notebook-python
+    path: ./coolify-jupyter-notebook-python
+    featured: false
+  - slug: coolify-karakeep
+    path: ./coolify-karakeep
+    featured: false
+  - slug: coolify-keycloak-with-postgres
+    path: ./coolify-keycloak-with-postgres
+    featured: false
+  - slug: coolify-keycloak
+    path: ./coolify-keycloak
+    featured: false
+  - slug: coolify-kimai
+    path: ./coolify-kimai
+    featured: false
+  - slug: coolify-kuzzle
+    path: ./coolify-kuzzle
+    featured: false
+  - slug: coolify-labelstudio
+    path: ./coolify-labelstudio
+    featured: false
+  - slug: coolify-langflow
+    path: ./coolify-langflow
+    featured: false
+  - slug: coolify-langfuse
+    path: ./coolify-langfuse
+    featured: false
+  - slug: coolify-leantime
+    path: ./coolify-leantime
+    featured: false
+  - slug: coolify-librechat
+    path: ./coolify-librechat
+    featured: false
+  - slug: coolify-libreoffice
+    path: ./coolify-libreoffice
+    featured: false
+  - slug: coolify-librespeed
+    path: ./coolify-librespeed
+    featured: false
+  - slug: coolify-libretranslate
+    path: ./coolify-libretranslate
+    featured: false
+  - slug: coolify-limesurvey
+    path: ./coolify-limesurvey
+    featured: false
+  - slug: coolify-linkding-plus
+    path: ./coolify-linkding-plus
+    featured: false
+  - slug: coolify-linkding
+    path: ./coolify-linkding
+    featured: false
+  - slug: coolify-listmonk
+    path: ./coolify-listmonk
+    featured: false
+  - slug: coolify-litellm
+    path: ./coolify-litellm
+    featured: false
+  - slug: coolify-lobe-chat
+    path: ./coolify-lobe-chat
+    featured: false
+  - slug: coolify-logto
+    path: ./coolify-logto
+    featured: false
+  - slug: coolify-lowcoder
+    path: ./coolify-lowcoder
+    featured: false
+  - slug: coolify-mage-ai
+    path: ./coolify-mage-ai
+    featured: false
+  - slug: coolify-mailpit
+    path: ./coolify-mailpit
+    featured: false
+  - slug: coolify-martin
+    path: ./coolify-martin
+    featured: false
+  - slug: coolify-matrix-synapse-with-postgresql
+    path: ./coolify-matrix-synapse-with-postgresql
+    featured: false
+  - slug: coolify-matrix-synapse-with-sqlite
+    path: ./coolify-matrix-synapse-with-sqlite
+    featured: false
+  - slug: coolify-mattermost
+    path: ./coolify-mattermost
+    featured: false
+  - slug: coolify-mealie
+    path: ./coolify-mealie
+    featured: false
+  - slug: coolify-mediawiki
+    path: ./coolify-mediawiki
+    featured: false
+  - slug: coolify-meilisearch
+    path: ./coolify-meilisearch
+    featured: false
+  - slug: coolify-memos
+    path: ./coolify-memos
+    featured: false
+  - slug: coolify-metabase
+    path: ./coolify-metabase
+    featured: false
+  - slug: coolify-metamcp
+    path: ./coolify-metamcp
+    featured: false
+  - slug: coolify-metube
+    path: ./coolify-metube
+    featured: false
+  - slug: coolify-mindsdb
+    path: ./coolify-mindsdb
+    featured: false
+  - slug: coolify-minecraft
+    path: ./coolify-minecraft
+    featured: false
+  - slug: coolify-miniflux
+    path: ./coolify-miniflux
+    featured: false
+  - slug: coolify-mixpost
+    path: ./coolify-mixpost
+    featured: false
+  - slug: coolify-moodle
+    path: ./coolify-moodle
+    featured: false
+  - slug: coolify-mosquitto
+    path: ./coolify-mosquitto
+    featured: false
+  - slug: coolify-n8n-with-postgres-and-worker
+    path: ./coolify-n8n-with-postgres-and-worker
+    featured: false
+  - slug: coolify-n8n-with-postgresql
+    path: ./coolify-n8n-with-postgresql
+    featured: false
+  - slug: coolify-n8n
+    path: ./coolify-n8n
+    featured: false
+  - slug: coolify-navidrome
+    path: ./coolify-navidrome
+    featured: false
+  - slug: coolify-neon-ws-proxy
+    path: ./coolify-neon-ws-proxy
+    featured: false
+  - slug: coolify-netbird-client
+    path: ./coolify-netbird-client
+    featured: false
+  - slug: coolify-newapi
+    path: ./coolify-newapi
+    featured: false
+  - slug: coolify-newt-pangolin
+    path: ./coolify-newt-pangolin
+    featured: false
+  - slug: coolify-next-image-transformation
+    path: ./coolify-next-image-transformation
+    featured: false
+  - slug: coolify-nextcloud-with-mariadb
+    path: ./coolify-nextcloud-with-mariadb
+    featured: false
+  - slug: coolify-nextcloud-with-mysql
+    path: ./coolify-nextcloud-with-mysql
+    featured: false
+  - slug: coolify-nextcloud-with-postgres
+    path: ./coolify-nextcloud-with-postgres
+    featured: false
+  - slug: coolify-nextcloud
+    path: ./coolify-nextcloud
+    featured: false
+  - slug: coolify-nexus-arm
+    path: ./coolify-nexus-arm
+    featured: false
+  - slug: coolify-nexus
+    path: ./coolify-nexus
+    featured: false
+  - slug: coolify-nitropage-with-postgresql
+    path: ./coolify-nitropage-with-postgresql
+    featured: false
+  - slug: coolify-nitropage
+    path: ./coolify-nitropage
+    featured: false
+  - slug: coolify-nocobase
+    path: ./coolify-nocobase
+    featured: false
+  - slug: coolify-nocodb
+    path: ./coolify-nocodb
+    featured: false
+  - slug: coolify-nodebb
+    path: ./coolify-nodebb
+    featured: false
+  - slug: coolify-ntfy
+    path: ./coolify-ntfy
+    featured: false
+  - slug: coolify-observium
+    path: ./coolify-observium
+    featured: false
+  - slug: coolify-odoo
+    path: ./coolify-odoo
+    featured: false
+  - slug: coolify-ollama-with-open-webui
+    path: ./coolify-ollama-with-open-webui
+    featured: false
+  - slug: coolify-once-campfire
+    path: ./coolify-once-campfire
+    featured: false
+  - slug: coolify-onedev
+    path: ./coolify-onedev
+    featured: false
+  - slug: coolify-onetimesecret
+    path: ./coolify-onetimesecret
+    featured: false
+  - slug: coolify-open-archiver
+    path: ./coolify-open-archiver
+    featured: false
+  - slug: coolify-open-webui
+    path: ./coolify-open-webui
+    featured: false
+  - slug: coolify-openclaw
+    path: ./coolify-openclaw
+    featured: false
+  - slug: coolify-openobserve
+    path: ./coolify-openobserve
+    featured: false
+  - slug: coolify-openpanel
+    path: ./coolify-openpanel
+    featured: false
+  - slug: coolify-opnform
+    path: ./coolify-opnform
+    featured: false
+  - slug: coolify-orangehrm
+    path: ./coolify-orangehrm
+    featured: false
+  - slug: coolify-organizr
+    path: ./coolify-organizr
+    featured: false
+  - slug: coolify-osticket
+    path: ./coolify-osticket
+    featured: false
+  - slug: coolify-overseerr
+    path: ./coolify-overseerr
+    featured: false
+  - slug: coolify-owncloud
+    path: ./coolify-owncloud
+    featured: false
+  - slug: coolify-pairdrop
+    path: ./coolify-pairdrop
+    featured: false
+  - slug: coolify-palworld
+    path: ./coolify-palworld
+    featured: false
+  - slug: coolify-paperless
+    path: ./coolify-paperless
+    featured: false
+  - slug: coolify-passbolt
+    path: ./coolify-passbolt
+    featured: false
+  - slug: coolify-paymenter
+    path: ./coolify-paymenter
+    featured: false
+  - slug: coolify-penpot-with-s3
+    path: ./coolify-penpot-with-s3
+    featured: false
+  - slug: coolify-penpot
+    path: ./coolify-penpot
+    featured: false
+  - slug: coolify-pgadmin
+    path: ./coolify-pgadmin
+    featured: false
+  - slug: coolify-pgbackweb
+    path: ./coolify-pgbackweb
+    featured: false
+  - slug: coolify-phpmyadmin
+    path: ./coolify-phpmyadmin
+    featured: false
+  - slug: coolify-pi-hole
+    path: ./coolify-pi-hole
+    featured: false
+  - slug: coolify-plane
+    path: ./coolify-plane
+    featured: false
+  - slug: coolify-plex
+    path: ./coolify-plex
+    featured: false
+  - slug: coolify-plunk
+    path: ./coolify-plunk
+    featured: false
+  - slug: coolify-pocket-id-with-postgresql
+    path: ./coolify-pocket-id-with-postgresql
+    featured: false
+  - slug: coolify-pocket-id
+    path: ./coolify-pocket-id
+    featured: false
+  - slug: coolify-pocketbase
+    path: ./coolify-pocketbase
+    featured: false
+  - slug: coolify-portainer
+    path: ./coolify-portainer
+    featured: false
+  - slug: coolify-postiz
+    path: ./coolify-postiz
+    featured: false
+  - slug: coolify-prefect
+    path: ./coolify-prefect
+    featured: false
+  - slug: coolify-privatebin
+    path: ./coolify-privatebin
+    featured: false
+  - slug: coolify-prowlarr
+    path: ./coolify-prowlarr
+    featured: false
+  - slug: coolify-proxyscotch
+    path: ./coolify-proxyscotch
+    featured: false
+  - slug: coolify-qbittorrent
+    path: ./coolify-qbittorrent
+    featured: false
+  - slug: coolify-qdrant
+    path: ./coolify-qdrant
+    featured: false
+  - slug: coolify-rabbitmq
+    path: ./coolify-rabbitmq
+    featured: false
+  - slug: coolify-radarr
+    path: ./coolify-radarr
+    featured: false
+  - slug: coolify-rallly
+    path: ./coolify-rallly
+    featured: false
+  - slug: coolify-reactive-resume
+    path: ./coolify-reactive-resume
+    featured: false
+  - slug: coolify-readeck
+    path: ./coolify-readeck
+    featured: false
+  - slug: coolify-redis-insight
+    path: ./coolify-redis-insight
+    featured: false
+  - slug: coolify-redlib
+    path: ./coolify-redlib
+    featured: false
+  - slug: coolify-redmine
+    path: ./coolify-redmine
+    featured: false
+  - slug: coolify-rivet-engine
+    path: ./coolify-rivet-engine
+    featured: false
+  - slug: coolify-rocketchat
+    path: ./coolify-rocketchat
+    featured: false
+  - slug: coolify-rybbit
+    path: ./coolify-rybbit
+    featured: false
+  - slug: coolify-ryot
+    path: ./coolify-ryot
+    featured: false
+  - slug: coolify-satisfactory
+    path: ./coolify-satisfactory
+    featured: false
+  - slug: coolify-seafile
+    path: ./coolify-seafile
+    featured: false
+  - slug: coolify-searxng
+    path: ./coolify-searxng
+    featured: false
+  - slug: coolify-seaweedfs
+    path: ./coolify-seaweedfs
+    featured: false
+  - slug: coolify-sequin
+    path: ./coolify-sequin
+    featured: false
+  - slug: coolify-sessy
+    path: ./coolify-sessy
+    featured: false
+  - slug: coolify-sftpgo
+    path: ./coolify-sftpgo
+    featured: false
+  - slug: coolify-shlink
+    path: ./coolify-shlink
+    featured: false
+  - slug: coolify-signoz
+    path: ./coolify-signoz
+    featured: false
+  - slug: coolify-silverbullet
+    path: ./coolify-silverbullet
+    featured: false
+  - slug: coolify-siyuan
+    path: ./coolify-siyuan
+    featured: false
+  - slug: coolify-slash
+    path: ./coolify-slash
+    featured: false
+  - slug: coolify-snapdrop
+    path: ./coolify-snapdrop
+    featured: false
+  - slug: coolify-soju
+    path: ./coolify-soju
+    featured: false
+  - slug: coolify-soketi-app-manager
+    path: ./coolify-soketi-app-manager
+    featured: false
+  - slug: coolify-soketi
+    path: ./coolify-soketi
+    featured: false
+  - slug: coolify-sonarr
+    path: ./coolify-sonarr
+    featured: false
+  - slug: coolify-spacebot
+    path: ./coolify-spacebot
+    featured: false
+  - slug: coolify-sparkyfitness
+    path: ./coolify-sparkyfitness
+    featured: false
+  - slug: coolify-statusnook
+    path: ./coolify-statusnook
+    featured: false
+  - slug: coolify-stirling-pdf
+    path: ./coolify-stirling-pdf
+    featured: false
+  - slug: coolify-strapi
+    path: ./coolify-strapi
+    featured: false
+  - slug: coolify-supabase
+    path: ./coolify-supabase
+    featured: false
+  - slug: coolify-superset-with-postgresql
+    path: ./coolify-superset-with-postgresql
+    featured: false
+  - slug: coolify-supertokens-with-mysql
+    path: ./coolify-supertokens-with-mysql
+    featured: false
+  - slug: coolify-supertokens-with-postgresql
+    path: ./coolify-supertokens-with-postgresql
+    featured: false
+  - slug: coolify-sure
+    path: ./coolify-sure
+    featured: false
+  - slug: coolify-swetrix
+    path: ./coolify-swetrix
+    featured: false
+  - slug: coolify-syncthing
+    path: ./coolify-syncthing
+    featured: false
+  - slug: coolify-tailscale-client
+    path: ./coolify-tailscale-client
+    featured: false
+  - slug: coolify-teable
+    path: ./coolify-teable
+    featured: false
+  - slug: coolify-terraria-server
+    path: ./coolify-terraria-server
+    featured: false
+  - slug: coolify-tolgee
+    path: ./coolify-tolgee
+    featured: false
+  - slug: coolify-traccar
+    path: ./coolify-traccar
+    featured: false
+  - slug: coolify-trailbase
+    path: ./coolify-trailbase
+    featured: false
+  - slug: coolify-transmission
+    path: ./coolify-transmission
+    featured: false
+  - slug: coolify-trigger
+    path: ./coolify-trigger
+    featured: false
+  - slug: coolify-triliumnext
+    path: ./coolify-triliumnext
+    featured: false
+  - slug: coolify-twenty
+    path: ./coolify-twenty
+    featured: false
+  - slug: coolify-typesense
+    path: ./coolify-typesense
+    featured: false
+  - slug: coolify-umami
+    path: ./coolify-umami
+    featured: false
+  - slug: coolify-unleash-with-postgresql
+    path: ./coolify-unleash-with-postgresql
+    featured: false
+  - slug: coolify-unleash-without-database
+    path: ./coolify-unleash-without-database
+    featured: false
+  - slug: coolify-unstructured
+    path: ./coolify-unstructured
+    featured: false
+  - slug: coolify-uptime-kuma-with-mariadb
+    path: ./coolify-uptime-kuma-with-mariadb
+    featured: false
+  - slug: coolify-uptime-kuma-with-mysql
+    path: ./coolify-uptime-kuma-with-mysql
+    featured: false
+  - slug: coolify-uptime-kuma
+    path: ./coolify-uptime-kuma
+    featured: false
+  - slug: coolify-usesend
+    path: ./coolify-usesend
+    featured: false
+  - slug: coolify-vaultwarden
+    path: ./coolify-vaultwarden
+    featured: false
+  - slug: coolify-vert
+    path: ./coolify-vert
+    featured: false
+  - slug: coolify-vikunja-with-postgresql
+    path: ./coolify-vikunja-with-postgresql
+    featured: false
+  - slug: coolify-vikunja
+    path: ./coolify-vikunja
+    featured: false
+  - slug: coolify-vvveb-with-mariadb
+    path: ./coolify-vvveb-with-mariadb
+    featured: false
+  - slug: coolify-vvveb-with-mysql
+    path: ./coolify-vvveb-with-mysql
+    featured: false
+  - slug: coolify-vvveb
+    path: ./coolify-vvveb
+    featured: false
+  - slug: coolify-wakapi
+    path: ./coolify-wakapi
+    featured: false
+  - slug: coolify-weaviate
+    path: ./coolify-weaviate
+    featured: false
+  - slug: coolify-web-check
+    path: ./coolify-web-check
+    featured: false
+  - slug: coolify-weblate
+    path: ./coolify-weblate
+    featured: false
+  - slug: coolify-whoogle
+    path: ./coolify-whoogle
+    featured: false
+  - slug: coolify-wikijs
+    path: ./coolify-wikijs
+    featured: false
+  - slug: coolify-windmill
+    path: ./coolify-windmill
+    featured: false
+  - slug: coolify-wings
+    path: ./coolify-wings
+    featured: false
+  - slug: coolify-wireguard-easy
+    path: ./coolify-wireguard-easy
+    featured: false
+  - slug: coolify-wordpress-with-mariadb
+    path: ./coolify-wordpress-with-mariadb
+    featured: false
+  - slug: coolify-wordpress-with-mysql
+    path: ./coolify-wordpress-with-mysql
+    featured: false
+  - slug: coolify-wordpress-without-database
+    path: ./coolify-wordpress-without-database
+    featured: false
+  - slug: coolify-yamtrack-with-postgresql
+    path: ./coolify-yamtrack-with-postgresql
+    featured: false
+  - slug: coolify-yamtrack
+    path: ./coolify-yamtrack
+    featured: false
+  - slug: coolify-zipline
+    path: ./coolify-zipline
+    featured: false
+  - slug: coolify-convertx
+    path: ./coolify-convertx
+    featured: false
+  - slug: coolify-marimo
+    path: ./coolify-marimo
+    featured: false
+  - slug: coolify-pydio-cells
+    path: ./coolify-pydio-cells
+    featured: false

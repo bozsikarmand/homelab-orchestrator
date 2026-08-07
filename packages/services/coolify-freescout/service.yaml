@@ -1,0 +1,90 @@
+slug: coolify-freescout
+name: Freescout
+displayName: Freescout
+description: FreeScout is the super lightweight and powerful free open source
+  help desk and shared inbox written in PHP (Laravel framework).
+version: latest
+icon: app-window
+category: apps
+tags:
+  - helpdesk
+  - support
+  - ticketing
+  - customer-support
+docs:
+  url: https://github.com/freescout-help-desk/freescout/wiki/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: MARIADB_DATABASE
+    label: MARIADB DATABASE
+    type: string
+    required: false
+    default: freescout
+  - name: SERVICE_USER_MARIADB
+    label: USER MARIADB
+    type: string
+    required: false
+    default: freescout
+  - name: SERVICE_PASSWORD_MARIADB
+    label: PASSWORD MARIADB
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FQDN_FREESCOUT
+    label: FQDN FREESCOUT
+    type: string
+    required: false
+  - name: ADMIN_EMAIL
+    label: ADMIN EMAIL
+    type: string
+    required: false
+    default: admin@example.com
+  - name: SERVICE_PASSWORD_ADMIN
+    label: PASSWORD ADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DISPLAY_ERRORS
+    label: DISPLAY ERRORS
+    type: string
+    required: false
+    default: "FALSE"
+  - name: TIMEZONE
+    label: TIMEZONE
+    type: string
+    required: false
+    default: UTC
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

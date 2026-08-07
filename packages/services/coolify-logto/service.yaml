@@ -1,0 +1,63 @@
+slug: coolify-logto
+name: Logto
+displayName: Logto
+description: A comprehensive identity solution covering both the front and
+  backend, complete with pre-built infrastructure and enterprise-grade
+  solutions.
+version: ${TAG-latest}
+icon: app-window
+category: apps
+tags:
+  - logto
+  - identity
+  - login
+  - authentication
+  - oauth
+docs:
+  url: https://docs.logto.io/docs/tutorials/get-started/#logto-oss-self-hosted?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: logto
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

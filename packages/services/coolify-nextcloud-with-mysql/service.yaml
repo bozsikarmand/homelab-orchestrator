@@ -1,0 +1,70 @@
+slug: coolify-nextcloud-with-mysql
+name: Nextcloud With Mysql
+displayName: Nextcloud With Mysql
+description: NextCloud is a self-hosted, open-source platform that provides file
+  storage, collaboration, and communication tools for seamless data management.
+version: latest
+icon: hard-drive
+category: storage
+tags:
+  - cloud
+  - collaboration
+  - communication
+  - filestorage
+  - data
+docs:
+  url: https://docs.nextcloud.com?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: Europe/Paris
+  - name: MYSQL_DATABASE
+    label: MYSQL DATABASE
+    type: string
+    required: false
+    default: nextcloud
+  - name: SERVICE_USER_MYSQL
+    label: USER MYSQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQL
+    label: PASSWORD MYSQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

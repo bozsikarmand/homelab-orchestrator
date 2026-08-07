@@ -1,0 +1,66 @@
+slug: coolify-bitcoin-core
+name: Bitcoin Core
+displayName: Bitcoin Core
+description: A self-hosted Bitcoin Core full node.
+version: latest
+icon: code-2
+category: development
+tags:
+  - cryptocurrency
+  - node
+  - blockchain
+  - bitcoin
+docs:
+  url: https://hub.docker.com/r/ruimarinho/bitcoin-core/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: BITCOIN_RPCUSER
+    label: BITCOIN RPCUSER
+    type: string
+    required: false
+    default: bitcoinuser
+  - name: SERVICE_PASSWORD_PASSWORD64
+    label: PASSWORD PASSWORD64
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: BITCOIN_PRINTTOCONSOLE
+    label: BITCOIN PRINTTOCONSOLE
+    type: string
+    required: false
+    default: "1"
+  - name: BITCOIN_TXINDEX
+    label: BITCOIN TXINDEX
+    type: string
+    required: false
+    default: "1"
+  - name: BITCOIN_SERVER
+    label: BITCOIN SERVER
+    type: string
+    required: false
+    default: "1"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

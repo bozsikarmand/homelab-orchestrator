@@ -1,0 +1,147 @@
+slug: coolify-wakapi
+name: Wakapi
+displayName: Wakapi
+description: A minimalist, self-hosted WakaTime-compatible backend for coding statistics
+version: latest
+icon: bar-chart-3
+category: analytics
+tags:
+  - productivity
+  - self-hosted
+  - developer-tools
+  - time-tracker
+  - wakatime
+docs:
+  url: https://wakapi.dev/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TIMEZONE
+    label: TIMEZONE
+    type: string
+    required: false
+    default: Europe/Berlin
+  - name: WAKAPI_ENVIRONMENT
+    label: WAKAPI ENVIRONMENT
+    type: string
+    required: false
+    default: production
+  - name: SERVICE_BASE64_64_PASSWORDSALT
+    label: BASE64 64 PASSWORDSALT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: WAKAPI_SECURITY_EXPOSE_METRICS
+    label: WAKAPI SECURITY EXPOSE METRICS
+    type: string
+    required: false
+    default: "false"
+  - name: WAKAPI_DB_NAME
+    label: WAKAPI DB NAME
+    type: string
+    required: false
+    default: wakapi
+  - name: SERVICE_USER_DATABASE
+    label: USER DATABASE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_DATABASE
+    label: PASSWORD DATABASE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: WAKAPI_DB_HOST
+    label: WAKAPI DB HOST
+    type: string
+    required: false
+    default: postgres
+  - name: WAKAPI_DB_PORT
+    label: WAKAPI DB PORT
+    type: string
+    required: false
+    default: "5432"
+  - name: WAKAPI_MAIL_ENABLED
+    label: WAKAPI MAIL ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: WAKAPI_MAIL_SENDER
+    label: WAKAPI MAIL SENDER
+    type: string
+    required: false
+  - name: WAKAPI_MAIL_SMTP_HOST
+    label: WAKAPI MAIL SMTP HOST
+    type: string
+    required: false
+  - name: WAKAPI_MAIL_SMTP_PORT
+    label: WAKAPI MAIL SMTP PORT
+    type: string
+    required: false
+    default: "587"
+  - name: WAKAPI_MAIL_SMTP_USERNAME
+    label: WAKAPI MAIL SMTP USERNAME
+    type: string
+    required: false
+  - name: WAKAPI_MAIL_SMTP_PASSWORD
+    label: WAKAPI MAIL SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: WAKAPI_MAIL_SMTP_TLS
+    label: WAKAPI MAIL SMTP TLS
+    type: string
+    required: false
+    default: "true"
+  - name: WAKAPI_ALLOW_SIGNUP
+    label: WAKAPI ALLOW SIGNUP
+    type: string
+    required: false
+    default: "true"
+  - name: WAKAPI_LEADERBOARD_ENABLED
+    label: WAKAPI LEADERBOARD ENABLED
+    type: string
+    required: false
+    default: "true"
+  - name: WAKAPI_DISABLE_FRONTPAGE
+    label: WAKAPI DISABLE FRONTPAGE
+    type: string
+    required: false
+    default: "true"
+  - name: WAKAPI_PUBLIC_URL
+    label: WAKAPI PUBLIC URL
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

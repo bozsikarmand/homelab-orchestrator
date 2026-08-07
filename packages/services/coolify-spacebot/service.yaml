@@ -1,0 +1,106 @@
+slug: coolify-spacebot
+name: Spacebot
+displayName: Spacebot
+description: An agentic AI system with specialized processes for thinking,
+  working, and remembering.
+version: full
+icon: brain
+category: ai
+tags:
+  - ai
+  - agent
+  - anthropic
+  - openai
+  - discord
+docs:
+  url: https://docs.spacebot.sh/docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 19898
+    protocol: tcp
+    description: Application port 19898
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: ANTHROPIC_API_KEY
+    label: ANTHROPIC API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENROUTER_API_KEY
+    label: OPENROUTER API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DISCORD_BOT_TOKEN
+    label: DISCORD BOT TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SLACK_BOT_TOKEN
+    label: SLACK BOT TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SLACK_APP_TOKEN
+    label: SLACK APP TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: BRAVE_SEARCH_API_KEY
+    label: BRAVE SEARCH API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SPACEBOT_CHANNEL_MODEL
+    label: SPACEBOT CHANNEL MODEL
+    type: string
+    required: false
+  - name: SPACEBOT_WORKER_MODEL
+    label: SPACEBOT WORKER MODEL
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 19898
+  path: /api/health
+  interval: 30
+  timeout: 5

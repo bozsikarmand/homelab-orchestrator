@@ -1,0 +1,65 @@
+slug: coolify-meilisearch
+name: Meilisearch
+displayName: Meilisearch
+description: MeiliSearch is a powerful, fast, easy to use and deploy search engine.
+version: latest
+icon: code-2
+category: development
+tags:
+  - search
+  - engine
+  - fulltext
+  - full
+  - text
+docs:
+  url: https://www.meilisearch.com?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 7700
+    protocol: tcp
+    description: Application port 7700
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: MEILI_NO_ANALYTICS
+    label: MEILI NO ANALYTICS
+    type: string
+    required: false
+    default: "true"
+  - name: MEILI_ENV
+    label: MEILI ENV
+    type: string
+    required: false
+    default: production
+  - name: SERVICE_PASSWORD_MEILISEARCH
+    label: PASSWORD MEILISEARCH
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

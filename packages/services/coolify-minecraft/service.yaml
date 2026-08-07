@@ -1,0 +1,191 @@
+slug: coolify-minecraft
+name: Minecraft
+displayName: Minecraft
+description: Minecraft Server that will automatically download selected version at startup.
+version: latest
+icon: gamepad-2
+category: gaming
+tags:
+  - minecraft
+docs:
+  url: https://github.com/itzg/docker-minecraft-server?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 25565
+    protocol: tcp
+    description: Container port 25565
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: MINECRAFT_VERSION
+    label: MINECRAFT VERSION
+    type: string
+    required: false
+    default: latest
+  - name: MINECRAFT_TYPE
+    label: MINECRAFT TYPE
+    type: string
+    required: false
+    default: VANILLA
+  - name: MINECRAFT_SERVER_NAME
+    label: MINECRAFT SERVER NAME
+    type: string
+    required: false
+    default: Minecraft Server
+  - name: MINECRAFT_MOTD
+    label: MINECRAFT MOTD
+    type: string
+    required: false
+    default: Minecraft Server powered by §aCoolify§r
+  - name: MINECRAFT_DIFFICULTY
+    label: MINECRAFT DIFFICULTY
+    type: string
+    required: false
+    default: normal
+  - name: MINECRAFT_MAX_PLAYERS
+    label: MINECRAFT MAX PLAYERS
+    type: string
+    required: false
+    default: "10"
+  - name: MINECRAFT_MAX_WORLD_SIZE
+    label: MINECRAFT MAX WORLD SIZE
+    type: string
+    required: false
+    default: "10000"
+  - name: MINECRAFT_VIEW_DISTANCE
+    label: MINECRAFT VIEW DISTANCE
+    type: string
+    required: false
+    default: "10"
+  - name: MINECRAFT_MAX_BUILD_HEIGHT
+    label: MINECRAFT MAX BUILD HEIGHT
+    type: string
+    required: false
+    default: "256"
+  - name: MINECRAFT_MAX_TICK_TIME
+    label: MINECRAFT MAX TICK TIME
+    type: string
+    required: false
+    default: "60000"
+  - name: MINECRAFT_ALLOW_NETHER
+    label: MINECRAFT ALLOW NETHER
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_ANNOUNCE_PLAYER_ACHIEVEMENTS
+    label: MINECRAFT ANNOUNCE PLAYER ACHIEVEMENTS
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_GENERATE_STRUCTURES
+    label: MINECRAFT GENERATE STRUCTURES
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_PVP
+    label: MINECRAFT PVP
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_GAME_MODE
+    label: MINECRAFT GAME MODE
+    type: string
+    required: false
+    default: survival
+  - name: MINECRAFT_FORCE_GAMEMODE
+    label: MINECRAFT FORCE GAMEMODE
+    type: string
+    required: false
+    default: "false"
+  - name: MINECRAFT_HARDCORE
+    label: MINECRAFT HARDCORE
+    type: string
+    required: false
+    default: "false"
+  - name: MINECRAFT_ENABLE_COMMAND_BLOCK
+    label: MINECRAFT ENABLE COMMAND BLOCK
+    type: string
+    required: false
+    default: "false"
+  - name: MINECRAFT_SPAWN_ANIMALS
+    label: MINECRAFT SPAWN ANIMALS
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_SPAWN_MONSTERS
+    label: MINECRAFT SPAWN MONSTERS
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_SPAWN_NPCS
+    label: MINECRAFT SPAWN NPCS
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_SNOOPER_ENABLED
+    label: MINECRAFT SNOOPER ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: MINECRAFT_ONLINE_MODE
+    label: MINECRAFT ONLINE MODE
+    type: string
+    required: false
+    default: "true"
+  - name: MINECRAFT_PLAYER_IDLE_TIMEOUT
+    label: MINECRAFT PLAYER IDLE TIMEOUT
+    type: string
+    required: false
+    default: "0"
+  - name: MINECRAFT_INIT_MEMORY
+    label: MINECRAFT INIT MEMORY
+    type: string
+    required: false
+    default: 256M
+  - name: MINECRAFT_MAX_MEMORY
+    label: MINECRAFT MAX MEMORY
+    type: string
+    required: false
+    default: 1G
+  - name: MINECRAFT_GUI
+    label: MINECRAFT GUI
+    type: string
+    required: false
+    default: "false"
+  - name: MINECRAFT_ENABLE_AUTOPAUSE
+    label: MINECRAFT ENABLE AUTOPAUSE
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_PASSWORD_RCON
+    label: PASSWORD RCON
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PORT
+    label: PORT
+    type: string
+    required: false
+    default: "25565"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

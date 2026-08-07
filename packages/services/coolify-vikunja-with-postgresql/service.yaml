@@ -1,0 +1,61 @@
+slug: coolify-vikunja-with-postgresql
+name: Vikunja With Postgresql
+displayName: Vikunja With Postgresql
+description: The open-source, self-hostable to-do app. Organize everything, on
+  all platforms.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - productivity
+  - todo
+docs:
+  url: https://vikunja.io?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3456
+    protocol: tcp
+    description: Application port 3456
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_PASSWORD_POSTGRESQL
+    label: PASSWORD POSTGRESQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRESQL
+    label: USER POSTGRESQL
+    type: string
+    required: false
+  - name: POSTGRESQL_DATABASE
+    label: POSTGRESQL DATABASE
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

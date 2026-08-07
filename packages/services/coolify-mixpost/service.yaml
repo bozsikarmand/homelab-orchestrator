@@ -1,0 +1,79 @@
+slug: coolify-mixpost
+name: Mixpost
+displayName: Mixpost
+description: Mixpost is a robust and versatile social media management software,
+  designed to streamline social media operations and enhance content marketing
+  strategies.
+version: latest
+icon: bar-chart-3
+category: analytics
+tags:
+  - social media
+  - marketing
+  - content
+  - management
+  - automation
+docs:
+  url: https://docs.mixpost.app/lite?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_BASE64_MIXPOST
+    label: BASE64 MIXPOST
+    type: string
+    required: false
+  - name: SERVICE_FQDN_MIXPOST
+    label: FQDN MIXPOST
+    type: string
+    required: false
+  - name: MYSQL_DATABASE
+    label: MYSQL DATABASE
+    type: string
+    required: false
+    default: mixpost_db
+  - name: SERVICE_USER_MYSQL
+    label: USER MYSQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQL
+    label: PASSWORD MYSQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SSL_EMAIL
+    label: SSL EMAIL
+    type: string
+    required: false
+    default: user@example.com
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

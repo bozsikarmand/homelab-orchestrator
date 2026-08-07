@@ -1,0 +1,44 @@
+slug: coolify-phpmyadmin
+name: Phpmyadmin
+displayName: Phpmyadmin
+description: phpMyAdmin is a web-based database management tool for
+  administering your MySQL and MariaDB databases through a user-friendly
+  interface.
+version: latest
+icon: database
+category: databases
+tags:
+  - database management
+docs:
+  url: https://phpmyadmin.net?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,68 @@
+slug: coolify-unleash-without-database
+name: Unleash Without Database
+displayName: Unleash Without Database
+description: Open source feature flag management for enterprises.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - unleash
+  - feature flags
+  - feature toggles
+  - ab testing
+  - open source
+docs:
+  url: https://docs.getunleash.io?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 4242
+    protocol: tcp
+    description: Application port 4242
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_UNLEASH
+    label: FQDN UNLEASH
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_UNLEASH
+    label: PASSWORD UNLEASH
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DATABASE_URL
+    label: DATABASE URL
+    type: string
+    required: false
+  - name: DATABASE_SSL
+    label: DATABASE SSL
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

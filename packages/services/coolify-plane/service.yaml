@@ -1,0 +1,63 @@
+slug: coolify-plane
+name: Plane
+displayName: Plane
+description: The open source project management tool
+version: -v1.3.0}
+icon: app-window
+category: apps
+tags:
+  - plane
+  - project-management
+  - tool
+  - open
+  - source
+docs:
+  url: https://docs.plane.so/self-hosting/methods/docker-compose?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_PLANE
+    label: FQDN PLANE
+    type: string
+    required: false
+  - name: FILE_SIZE_LIMIT
+    label: FILE SIZE LIMIT
+    type: string
+    required: false
+    default: "5242880"
+  - name: AWS_S3_BUCKET_NAME
+    label: AWS S3 BUCKET NAME
+    type: string
+    required: false
+    default: uploads
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

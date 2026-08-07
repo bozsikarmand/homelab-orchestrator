@@ -1,0 +1,42 @@
+slug: coolify-ollama-with-open-webui
+name: Ollama With Open Webui
+displayName: Ollama With Open Webui
+description: Ollama with Open Web UI integrates AI model deployment with a
+  user-friendly interface.
+version: latest
+icon: brain
+category: ai
+tags:
+  - ollama
+  - ai
+  - models
+  - deployment
+  - open-web-ui
+docs:
+  url: https://docs.openwebui.com?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables: []
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

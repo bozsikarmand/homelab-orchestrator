@@ -1,0 +1,58 @@
+slug: coolify-radarr
+name: Radarr
+displayName: Radarr
+description: Radarr⁠ - A fork of Sonarr to work with movies à la Couchpotato.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - media
+  - server
+  - movies
+docs:
+  url: https://hub.docker.com/r/linuxserver/radarr?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 7878
+    protocol: tcp
+    description: Application port 7878
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: America/Toronto
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 7878
+  path: /ping
+  interval: 2
+  timeout: 10

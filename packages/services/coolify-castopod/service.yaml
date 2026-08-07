@@ -1,0 +1,61 @@
+slug: coolify-castopod
+name: Castopod
+displayName: Castopod
+description: Castopod is a free & open-source hosting platform made for
+  podcasters who want engage and interact with their audience.
+version: 1.15.4
+icon: app-window
+category: apps
+tags:
+  - podcast
+  - media
+  - audio
+  - video
+  - streaming
+docs:
+  url: https://docs.castopod.org/main/en/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: CP_DISABLE_HTTPS
+    label: CP DISABLE HTTPS
+    type: string
+    required: false
+    default: "1"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 8080
+  path: /health
+  interval: 5
+  timeout: 20

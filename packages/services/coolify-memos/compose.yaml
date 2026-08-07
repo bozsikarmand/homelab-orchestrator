@@ -1,0 +1,7 @@
+services:
+  memos:
+    image: neosmemo/memos:stable
+    volumes:
+      - memos/:/var/opt/memos
+    environment:
+      - SERVICE_FQDN_MEMOS_5230

@@ -1,0 +1,47 @@
+slug: coolify-snapdrop
+name: Snapdrop
+displayName: Snapdrop
+description: A self-hosted file-sharing service for secure and convenient file
+  transfers, whether on a local network or the internet.
+version: version-b8b78cc2
+icon: app-window
+category: apps
+tags:
+  - file
+  - sharing
+  - transfer
+  - local
+  - network
+docs:
+  url: https://github.com/RobinLinus/snapdrop?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

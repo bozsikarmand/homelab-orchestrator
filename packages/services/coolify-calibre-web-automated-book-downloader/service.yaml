@@ -1,0 +1,76 @@
+slug: coolify-calibre-web-automated-book-downloader
+name: Calibre Web Automated Book Downloader
+displayName: Calibre Web Automated Book Downloader
+description: An intuitive web interface for searching and requesting book
+  downloads, designed to work seamlessly with Calibre-Web-Automated.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - calibre
+  - calibre-web
+  - ebook
+  - library
+  - epub
+docs:
+  url: https://github.com/calibrain/calibre-web-automated-book-downloader?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8083
+    protocol: tcp
+    description: Application port 8083
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: PUID
+    label: PUID
+    type: string
+    required: false
+    default: "1000"
+  - name: PGID
+    label: PGID
+    type: string
+    required: false
+    default: "1000"
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: UTC
+  - name: NETWORK_SHARE_MODE
+    label: NETWORK SHARE MODE
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 8083
+  path: /
+  interval: 30
+  timeout: 10

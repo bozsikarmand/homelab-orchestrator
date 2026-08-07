@@ -1,0 +1,354 @@
+slug: coolify-postiz
+name: Postiz
+displayName: Postiz
+description: Open source social media scheduling tool.
+version: v2.10.1
+icon: bar-chart-3
+category: analytics
+tags:
+  - post everywhere
+  - social media
+  - planning
+docs:
+  url: https://docs.postiz.com?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5000
+    protocol: tcp
+    description: Application port 5000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_POSTIZ
+    label: FQDN POSTIZ
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_JWTSECRET
+    label: PASSWORD JWTSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_POSTGRESQL
+    label: PASSWORD POSTGRESQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRESQL_DATABASE
+    label: POSTGRESQL DATABASE
+    type: string
+    required: false
+    default: postiz-db
+  - name: SERVICE_PASSWORD_REDIS
+    label: PASSWORD REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: CLOUDFLARE_ACCOUNT_ID
+    label: CLOUDFLARE ACCOUNT ID
+    type: string
+    required: false
+  - name: CLOUDFLARE_ACCESS_KEY
+    label: CLOUDFLARE ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: CLOUDFLARE_SECRET_ACCESS_KEY
+    label: CLOUDFLARE SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: CLOUDFLARE_BUCKETNAME
+    label: CLOUDFLARE BUCKETNAME
+    type: string
+    required: false
+  - name: CLOUDFLARE_BUCKET_URL
+    label: CLOUDFLARE BUCKET URL
+    type: string
+    required: false
+  - name: CLOUDFLARE_REGION
+    label: CLOUDFLARE REGION
+    type: string
+    required: false
+  - name: STORAGE_PROVIDER
+    label: STORAGE PROVIDER
+    type: string
+    required: false
+    default: local
+  - name: UPLOAD_DIRECTORY
+    label: UPLOAD DIRECTORY
+    type: string
+    required: false
+    default: /uploads
+  - name: NEXT_PUBLIC_UPLOAD_DIRECTORY
+    label: NEXT PUBLIC UPLOAD DIRECTORY
+    type: string
+    required: false
+    default: /uploads
+  - name: NEXT_PUBLIC_UPLOAD_STATIC_DIRECTORY
+    label: NEXT PUBLIC UPLOAD STATIC DIRECTORY
+    type: string
+    required: false
+  - name: RESEND_API_KEY
+    label: RESEND API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: EMAIL_FROM_ADDRESS
+    label: EMAIL FROM ADDRESS
+    type: string
+    required: false
+  - name: EMAIL_FROM_NAME
+    label: EMAIL FROM NAME
+    type: string
+    required: false
+  - name: EMAIL_PROVIDER
+    label: EMAIL PROVIDER
+    type: string
+    required: false
+  - name: SERVICE_X_API
+    label: X API
+    type: string
+    required: false
+  - name: SERVICE_X_SECRET
+    label: X SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_LINKEDIN_ID
+    label: LINKEDIN ID
+    type: string
+    required: false
+  - name: SERVICE_LINKEDIN_SECRET
+    label: LINKEDIN SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_REDDIT_API
+    label: REDDIT API
+    type: string
+    required: false
+  - name: SERVICE_REDDIT_SECRET
+    label: REDDIT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_GITHUB_ID
+    label: GITHUB ID
+    type: string
+    required: false
+  - name: SERVICE_GITHUB_SECRET
+    label: GITHUB SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_THREADS_ID
+    label: THREADS ID
+    type: string
+    required: false
+  - name: SERVICE_THREADS_SECRET
+    label: THREADS SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FACEBOOK_ID
+    label: FACEBOOK ID
+    type: string
+    required: false
+  - name: SERVICE_FACEBOOK_SECRET
+    label: FACEBOOK SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_YOUTUBE_ID
+    label: YOUTUBE ID
+    type: string
+    required: false
+  - name: SERVICE_YOUTUBE_SECRET
+    label: YOUTUBE SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_TIKTOK_ID
+    label: TIKTOK ID
+    type: string
+    required: false
+  - name: SERVICE_TIKTOK_SECRET
+    label: TIKTOK SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PINTEREST_ID
+    label: PINTEREST ID
+    type: string
+    required: false
+  - name: SERVICE_PINTEREST_SECRET
+    label: PINTEREST SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_DRIBBLE_ID
+    label: DRIBBLE ID
+    type: string
+    required: false
+  - name: SERVICE_DRIBBLE_SECRET
+    label: DRIBBLE SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_DISCORD_ID
+    label: DISCORD ID
+    type: string
+    required: false
+  - name: SERVICE_DISCORD_SECRET
+    label: DISCORD SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_DISCORD_TOKEN
+    label: DISCORD TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_SLACK_ID
+    label: SLACK ID
+    type: string
+    required: false
+  - name: SERVICE_SLACK_SECRET
+    label: SLACK SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SLACK_SIGNING_SECRET
+    label: SLACK SIGNING SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_MASTODON_ID
+    label: MASTODON ID
+    type: string
+    required: false
+  - name: SERVICE_MASTODON_SECRET
+    label: MASTODON SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: INSTAGRAM_APP_ID
+    label: INSTAGRAM APP ID
+    type: string
+    required: false
+  - name: INSTAGRAM_APP_SECRET
+    label: INSTAGRAM APP SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_BEEHIIVE_KEY
+    label: BEEHIIVE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_BEEHIIVE_PUBID
+    label: BEEHIIVE PUBID
+    type: string
+    required: false
+  - name: SERVICE_OPENAI_KEY
+    label: OPENAI KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NEXT_PUBLIC_DISCORD_SUPPORT
+    label: NEXT PUBLIC DISCORD SUPPORT
+    type: string
+    required: false
+  - name: NEXT_PUBLIC_POLOTNO
+    label: NEXT PUBLIC POLOTNO
+    type: string
+    required: false
+  - name: NX_ADD_PLUGINS
+    label: NX ADD PLUGINS
+    type: string
+    required: false
+    default: "false"
+  - name: NOT_SECURED
+    label: NOT SECURED
+    type: string
+    required: false
+    default: "false"
+  - name: FEE_AMOUNT
+    label: FEE AMOUNT
+    type: string
+    required: false
+    default: "0.05"
+  - name: STRIPE_PUBLISHABLE_KEY
+    label: STRIPE PUBLISHABLE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: STRIPE_SECRET_KEY
+    label: STRIPE SECRET KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: STRIPE_SIGNING_KEY
+    label: STRIPE SIGNING KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: STRIPE_SIGNING_KEY_CONNECT
+    label: STRIPE SIGNING KEY CONNECT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,111 @@
+slug: coolify-labelstudio
+name: Labelstudio
+displayName: Labelstudio
+description: Label Studio is a multi-type data labeling and annotation tool with
+  standardized output format
+version: latest
+icon: brain
+category: ai
+tags:
+  - workflow
+  - orchestration
+  - data-pipeline
+  - python
+  - labelstudio
+docs:
+  url: https://labelstud.io/guide/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_LABELSTUDIO
+    label: FQDN LABELSTUDIO
+    type: string
+    required: false
+  - name: EXPERIMENTAL_FEATURES
+    label: EXPERIMENTAL FEATURES
+    type: string
+    required: false
+    default: "false"
+  - name: DJANGO_DB
+    label: DJANGO DB
+    type: string
+    required: false
+    default: default
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: labelstudio
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SSRF_PROTECTION_ENABLED
+    label: SSRF PROTECTION ENABLED
+    type: string
+    required: false
+    default: "true"
+  - name: LABEL_STUDIO_DISABLE_SIGNUP_WITHOUT_LINK
+    label: LABEL STUDIO DISABLE SIGNUP WITHOUT LINK
+    type: string
+    required: false
+    default: "true"
+  - name: DATA_UPLOAD_MAX_NUMBER_FILES
+    label: DATA UPLOAD MAX NUMBER FILES
+    type: string
+    required: false
+    default: "10000"
+  - name: LABEL_STUDIO_USERNAME
+    label: LABEL STUDIO USERNAME
+    type: string
+    required: false
+    default: admin@example.com
+  - name: SERVICE_PASSWORD_LABELSTUDIO
+    label: PASSWORD LABELSTUDIO
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 8080
+  path: /health
+  interval: 5
+  timeout: 20

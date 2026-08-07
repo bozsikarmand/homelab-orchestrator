@@ -1,0 +1,54 @@
+slug: coolify-tailscale-client
+name: Tailscale Client
+displayName: Tailscale Client
+description: Tailscale securely connects your devices over the internet using WireGuard.
+version: latest
+icon: network
+category: networking
+tags:
+  - vpn
+  - wireguard
+  - remote-access
+docs:
+  url: https://tailscale.com/kb?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: TS_HOSTNAME
+    label: TS HOSTNAME
+    type: string
+    required: false
+    default: coolify-ts
+  - name: TS_STATE_DIR
+    label: TS STATE DIR
+    type: string
+    required: false
+    default: /var/lib/tailscale
+  - name: TS_USERSPACE
+    label: TS USERSPACE
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

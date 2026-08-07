@@ -1,0 +1,56 @@
+slug: coolify-garage
+name: Garage
+displayName: Garage
+description: Garage is an S3-compatible distributed object storage service
+  designed for self-hosting.
+version: v2.1.0
+icon: hard-drive
+category: storage
+tags:
+  - object
+  - storage
+  - server
+  - s3
+  - api
+docs:
+  url: https://garagehq.deuxfleurs.fr/documentation/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3900
+    protocol: tcp
+    description: Application port 3900
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_HEX_64_RPCSECRET
+    label: HEX 64 RPCSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: RUST_LOG
+    label: RUST LOG
+    type: string
+    required: false
+    default: garage=info
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

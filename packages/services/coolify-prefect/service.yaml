@@ -1,0 +1,95 @@
+slug: coolify-prefect
+name: Prefect
+displayName: Prefect
+description: Prefect is an orchestration and observability platform that
+  empowers developers to build and scale workflows quickly.
+version: 3-latest
+icon: workflow
+category: automation
+tags:
+  - workflow
+  - orchestration
+  - data-pipeline
+  - python
+  - automation
+docs:
+  url: https://www.prefect.io/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 4200
+    protocol: tcp
+    description: Application port 4200
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_PREFECT
+    label: FQDN PREFECT
+    type: string
+    required: false
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: prefect
+  - name: SERVICE_PASSWORD_APIKEY
+    label: PASSWORD APIKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PREFECT_EXPERIMENTAL_WARN
+    label: PREFECT EXPERIMENTAL WARN
+    type: string
+    required: false
+    default: "false"
+  - name: PREFECT_EXPERIMENTAL_ENABLE_SCHEDULE_CONCURRENCY
+    label: PREFECT EXPERIMENTAL ENABLE SCHEDULE CONCURRENCY
+    type: string
+    required: false
+    default: "false"
+  - name: PREFECT_RUNNER_SERVER_ENABLE
+    label: PREFECT RUNNER SERVER ENABLE
+    type: string
+    required: false
+    default: "false"
+  - name: DEFAULT_POOL_NAME
+    label: DEFAULT POOL NAME
+    type: string
+    required: false
+    default: default
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

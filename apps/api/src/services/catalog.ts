@@ -8,7 +8,7 @@ import {
 } from './catalog-schema.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../packages/services');
+export const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../packages/services');
 const APPLICATIONS_DIR = process.env.APPLICATIONS_DIR || join(__dirname, '../../../../packages/applications');
 
 export interface ServiceVariable {

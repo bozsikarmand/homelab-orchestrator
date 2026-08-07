@@ -1,0 +1,86 @@
+slug: coolify-terraria-server
+name: Terraria Server
+displayName: Terraria Server
+description: Docker multi-arch Image for Terraria Server.
+version: 1.4.4.9
+icon: gamepad-2
+category: gaming
+tags:
+  - terraria
+docs:
+  url: https://github.com/hexlo/terraria-server-docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 7777
+    protocol: tcp
+    description: Container port 7777
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: WORLD
+    label: WORLD
+    type: string
+    required: false
+    default: /root/.local/share/Terraria/Worlds/world1.wld
+  - name: AUTOCREATE
+    label: AUTOCREATE
+    type: string
+    required: false
+    default: "2"
+  - name: WORLDNAME
+    label: WORLDNAME
+    type: string
+    required: false
+    default: world1
+  - name: DIFFICULTY
+    label: DIFFICULTY
+    type: string
+    required: false
+    default: "1"
+  - name: MAXPLAYERS
+    label: MAXPLAYERS
+    type: string
+    required: false
+    default: "8"
+  - name: PASSWORD
+    label: PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MOTD
+    label: MOTD
+    type: string
+    required: false
+    default: Welcome to the server!
+  - name: LANGUAGE
+    label: LANGUAGE
+    type: string
+    required: false
+    default: en/US
+  - name: SECURE
+    label: SECURE
+    type: string
+    required: false
+    default: "1"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

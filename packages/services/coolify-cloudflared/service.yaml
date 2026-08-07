@@ -1,0 +1,43 @@
+slug: coolify-cloudflared
+name: Cloudflared
+displayName: Cloudflared
+description: Client for Cloudflare Tunnel, a daemon that exposes private
+  services through the Cloudflare edge.
+version: latest
+icon: network
+category: networking
+tags: []
+docs:
+  url: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: CLOUDFLARE_TUNNEL_TOKEN
+    label: CLOUDFLARE TUNNEL TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

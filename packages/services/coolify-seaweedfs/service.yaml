@@ -1,0 +1,60 @@
+slug: coolify-seaweedfs
+name: Seaweedfs
+displayName: Seaweedfs
+description: SeaweedFS is a simple and highly scalable distributed file system.
+  Compatible with S3, with an admin web interface.
+version: "4.13"
+icon: hard-drive
+category: storage
+tags:
+  - object
+  - storage
+  - server
+  - s3
+  - api
+docs:
+  url: https://github.com/seaweedfs/seaweedfs?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8333
+    protocol: tcp
+    description: Application port 8333
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_USER_S3
+    label: USER S3
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_S3
+    label: PASSWORD S3
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

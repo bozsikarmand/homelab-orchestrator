@@ -1,0 +1,95 @@
+slug: coolify-elasticsearch-with-kibana
+name: Elasticsearch With Kibana
+displayName: Elasticsearch With Kibana
+description: Elastic + Kibana is a Free and Open Source Search, Monitoring, and
+  Visualization Stack
+version: 9.1.2
+icon: activity
+category: monitoring
+tags:
+  - elastic
+  - kibana
+  - elasticsearch
+  - search
+  - visualization
+docs:
+  url: https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-kibana-with-docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5601
+    protocol: tcp
+    description: Application port 5601
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_PASSWORD_KIBANA
+    label: PASSWORD KIBANA
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ELASTICSEARCH_SERVICEACCOUNTTOKEN
+    label: ELASTICSEARCH SERVICEACCOUNTTOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FQDN_KIBANA
+    label: FQDN KIBANA
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_XPACKSECURITY
+    label: PASSWORD XPACKSECURITY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_XPACKREPORTING
+    label: PASSWORD XPACKREPORTING
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_XPACKENCRYPTEDSAVEDOBJECTS
+    label: PASSWORD XPACKENCRYPTEDSAVEDOBJECTS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: TELEMETRY_OPTIN
+    label: TELEMETRY OPTIN
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 5601
+  path: /
+  interval: 10
+  timeout: 10

@@ -1,0 +1,61 @@
+slug: coolify-nitropage
+name: Nitropage
+displayName: Nitropage
+description: Nitropage is an extensible, visual website builder, offering a
+  growing library of versatile building blocks, focal-point image cropping and
+  sovereign font management.
+version: sqlite
+icon: app-window
+category: apps
+tags:
+  - nitropage
+  - builder
+  - editor
+  - wysiwyg
+  - cms
+docs:
+  url: https://nitropage.org?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_BASE64_SALT
+    label: BASE64 SALT
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_SESSION
+    label: PASSWORD 64 SESSION
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

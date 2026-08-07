@@ -1,0 +1,172 @@
+slug: coolify-ntfy
+name: Ntfy
+displayName: Ntfy
+description: ntfy is a simple HTTP-based pub-sub notification service. It allows
+  you to send notifications to your phone or desktop via scripts from any
+  computer, and/or using a REST API.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - ntfy
+  - notification
+  - push notification
+  - pub-sub
+  - notify
+docs:
+  url: https://docs.ntfy.sh/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_NTFY
+    label: FQDN NTFY
+    type: string
+    required: false
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: UTC
+  - name: NTFY_BEHIND_PROXY
+    label: NTFY BEHIND PROXY
+    type: string
+    required: false
+    default: "true"
+  - name: UPSTREAM_BASE_URL
+    label: UPSTREAM BASE URL
+    type: string
+    required: false
+    default: https://ntfy.sh
+  - name: NTFY_ENABLE_SIGNUP
+    label: NTFY ENABLE SIGNUP
+    type: string
+    required: false
+    default: "true"
+  - name: NTFY_ENABLE_LOGIN
+    label: NTFY ENABLE LOGIN
+    type: string
+    required: false
+    default: "true"
+  - name: NTFY_CACHE_DURATION
+    label: NTFY CACHE DURATION
+    type: string
+    required: false
+    default: 24h
+  - name: NTFY_ATTACHMENT_TOTAL_SIZE_LIMIT
+    label: NTFY ATTACHMENT TOTAL SIZE LIMIT
+    type: string
+    required: false
+    default: 1G
+  - name: NTFY_ATTACHMENT_FILE_SIZE_LIMIT
+    label: NTFY ATTACHMENT FILE SIZE LIMIT
+    type: string
+    required: false
+    default: 10M
+  - name: NTFY_ATTACHMENT_EXPIRY_DURATION
+    label: NTFY ATTACHMENT EXPIRY DURATION
+    type: string
+    required: false
+    default: 24h
+  - name: NTFY_SMTP_SENDER_ADDR
+    label: NTFY SMTP SENDER ADDR
+    type: string
+    required: false
+    default: smtp.your-domain.de
+  - name: NTFY_SMTP_SENDER_USER
+    label: NTFY SMTP SENDER USER
+    type: string
+    required: false
+    default: no-reply@de
+  - name: NTFY_SMTP_SENDER_PASS
+    label: NTFY SMTP SENDER PASS
+    type: string
+    required: false
+    default: password
+  - name: NTFY_SMTP_SENDER_FROM
+    label: NTFY SMTP SENDER FROM
+    type: string
+    required: false
+    default: no-reply@de
+  - name: NTFY_KEEPALIVE_INTERVAL
+    label: NTFY KEEPALIVE INTERVAL
+    type: string
+    required: false
+    default: 5m
+  - name: NTFY_MANAGER_INTERVAL
+    label: NTFY MANAGER INTERVAL
+    type: string
+    required: false
+    default: 5m
+  - name: NTFY_VISITOR_MESSAGE_DAILY_LIMIT
+    label: NTFY VISITOR MESSAGE DAILY LIMIT
+    type: string
+    required: false
+    default: "100"
+  - name: NTFY_VISITOR_ATTACHMENT_DAILY_BANDWIDTH_LIMIT
+    label: NTFY VISITOR ATTACHMENT DAILY BANDWIDTH LIMIT
+    type: string
+    required: false
+    default: 1G
+  - name: UPSTREAM_ACCESS_TOKEN
+    label: UPSTREAM ACCESS TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NTFY_AUTH_DEFAULT_ACCESS
+    label: NTFY AUTH DEFAULT ACCESS
+    type: string
+    required: false
+    default: read-write
+  - name: NTFY_WEB_PUSH_PUBLIC_KEY
+    label: NTFY WEB PUSH PUBLIC KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NTFY_WEB_PUSH_PRIVATE_KEY
+    label: NTFY WEB PUSH PRIVATE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NTFY_WEB_PUSH_EMAIL_ADDRESS
+    label: NTFY WEB PUSH EMAIL ADDRESS
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 80
+  interval: 60
+  timeout: 10

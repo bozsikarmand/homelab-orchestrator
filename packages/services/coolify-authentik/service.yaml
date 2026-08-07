@@ -1,0 +1,114 @@
+slug: coolify-authentik
+name: Authentik
+displayName: Authentik
+description: An open-source Identity Provider, focused on flexibility and versatility.
+version: -2025.10.3}
+icon: app-window
+category: apps
+tags:
+  - identity
+  - login
+  - user
+  - oauth
+  - openid
+docs:
+  url: https://docs.goauthentik.io/docs/installation/docker-compose?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 9000
+    protocol: tcp
+    description: Application port 9000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: POSTGRES_HOST
+    label: POSTGRES HOST
+    type: string
+    required: false
+    default: postgresql
+  - name: SERVICE_USER_POSTGRESQL
+    label: USER POSTGRESQL
+    type: string
+    required: false
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: authentik
+  - name: SERVICE_PASSWORD_POSTGRESQL
+    label: PASSWORD POSTGRESQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_64_AUTHENTIKSERVER
+    label: PASSWORD 64 AUTHENTIKSERVER
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AUTHENTIK_ERROR_REPORTING__ENABLED
+    label: AUTHENTIK ERROR REPORTING  ENABLED
+    type: string
+    required: false
+    default: "true"
+  - name: AUTHENTIK_EMAIL__HOST
+    label: AUTHENTIK EMAIL  HOST
+    type: string
+    required: false
+  - name: AUTHENTIK_EMAIL__PORT
+    label: AUTHENTIK EMAIL  PORT
+    type: string
+    required: false
+  - name: AUTHENTIK_EMAIL__USERNAME
+    label: AUTHENTIK EMAIL  USERNAME
+    type: string
+    required: false
+  - name: AUTHENTIK_EMAIL__PASSWORD
+    label: AUTHENTIK EMAIL  PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AUTHENTIK_EMAIL__USE_TLS
+    label: AUTHENTIK EMAIL  USE TLS
+    type: string
+    required: false
+  - name: AUTHENTIK_EMAIL__USE_SSL
+    label: AUTHENTIK EMAIL  USE SSL
+    type: string
+    required: false
+  - name: AUTHENTIK_EMAIL__TIMEOUT
+    label: AUTHENTIK EMAIL  TIMEOUT
+    type: string
+    required: false
+  - name: AUTHENTIK_EMAIL__FROM
+    label: AUTHENTIK EMAIL  FROM
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,266 @@
+slug: coolify-formbricks
+name: Formbricks
+displayName: Formbricks
+description: Open Source Survey Platform
+version: 4.5.0
+icon: app-window
+category: apps
+tags:
+  - form
+  - builder
+  - forms
+  - survey
+docs:
+  url: https://formbricks.com/docs/self-hosting/setup/docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: POSTGRESQL_DATABASE
+    label: POSTGRESQL DATABASE
+    type: string
+    required: false
+    default: formbricks
+  - name: SERVICE_PASSWORD_POSTGRESQL
+    label: PASSWORD POSTGRESQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ENTERPRISE_LICENSE_KEY
+    label: ENTERPRISE LICENSE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAIL_FROM
+    label: MAIL FROM
+    type: string
+    required: false
+    default: test@example.com
+  - name: SMTP_HOST
+    label: SMTP HOST
+    type: string
+    required: false
+    default: test.example.com
+  - name: SMTP_PORT
+    label: SMTP PORT
+    type: string
+    required: false
+    default: "587"
+  - name: SMTP_USER
+    label: SMTP USER
+    type: string
+    required: false
+    default: test
+  - name: SMTP_PASSWORD
+    label: SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_SECURE_ENABLED
+    label: SMTP SECURE ENABLED
+    type: string
+    required: false
+    default: "0"
+  - name: SMTP_REJECT_UNAUTHORIZED_TLS
+    label: SMTP REJECT UNAUTHORIZED TLS
+    type: string
+    required: false
+    default: "1"
+  - name: SHORT_URL_BASE
+    label: SHORT URL BASE
+    type: string
+    required: false
+  - name: EMAIL_VERIFICATION_DISABLED
+    label: EMAIL VERIFICATION DISABLED
+    type: string
+    required: false
+    default: "1"
+  - name: PASSWORD_RESET_DISABLED
+    label: PASSWORD RESET DISABLED
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: EMAIL_AUTH_DISABLED
+    label: EMAIL AUTH DISABLED
+    type: string
+    required: false
+    default: "0"
+  - name: INVITE_DISABLED
+    label: INVITE DISABLED
+    type: string
+    required: false
+    default: "0"
+  - name: ASSET_PREFIX_URL
+    label: ASSET PREFIX URL
+    type: string
+    required: false
+  - name: UNSPLASH_ACCESS_KEY
+    label: UNSPLASH ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GITHUB_ID
+    label: GITHUB ID
+    type: string
+    required: false
+  - name: GITHUB_SECRET
+    label: GITHUB SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GOOGLE_CLIENT_ID
+    label: GOOGLE CLIENT ID
+    type: string
+    required: false
+  - name: GOOGLE_CLIENT_SECRET
+    label: GOOGLE CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AZUREAD_CLIENT_ID
+    label: AZUREAD CLIENT ID
+    type: string
+    required: false
+  - name: AZUREAD_CLIENT_SECRET
+    label: AZUREAD CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AZUREAD_TENANT_ID
+    label: AZUREAD TENANT ID
+    type: string
+    required: false
+  - name: OIDC_CLIENT_ID
+    label: OIDC CLIENT ID
+    type: string
+    required: false
+  - name: OIDC_CLIENT_SECRET
+    label: OIDC CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OIDC_ISSUER
+    label: OIDC ISSUER
+    type: string
+    required: false
+  - name: OIDC_DISPLAY_NAME
+    label: OIDC DISPLAY NAME
+    type: string
+    required: false
+  - name: OIDC_SIGNING_ALGORITHM
+    label: OIDC SIGNING ALGORITHM
+    type: string
+    required: false
+  - name: NOTION_OAUTH_CLIENT_ID
+    label: NOTION OAUTH CLIENT ID
+    type: string
+    required: false
+  - name: NOTION_OAUTH_CLIENT_SECRET
+    label: NOTION OAUTH CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GOOGLE_SHEETS_CLIENT_ID
+    label: GOOGLE SHEETS CLIENT ID
+    type: string
+    required: false
+  - name: GOOGLE_SHEETS_CLIENT_SECRET
+    label: GOOGLE SHEETS CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GOOGLE_SHEETS_REDIRECT_URL
+    label: GOOGLE SHEETS REDIRECT URL
+    type: string
+    required: false
+  - name: AIRTABLE_CLIENT_ID
+    label: AIRTABLE CLIENT ID
+    type: string
+    required: false
+  - name: SLACK_CLIENT_ID
+    label: SLACK CLIENT ID
+    type: string
+    required: false
+  - name: SLACK_CLIENT_SECRET
+    label: SLACK CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PRIVACY_URL
+    label: PRIVACY URL
+    type: string
+    required: false
+  - name: TERMS_URL
+    label: TERMS URL
+    type: string
+    required: false
+  - name: IMPRINT_URL
+    label: IMPRINT URL
+    type: string
+    required: false
+  - name: RATE_LIMITING_DISABLED
+    label: RATE LIMITING DISABLED
+    type: string
+    required: false
+    default: "0"
+  - name: OPENTELEMETRY_LISTENER_URL
+    label: OPENTELEMETRY LISTENER URL
+    type: string
+    required: false
+  - name: DEFAULT_ORGANIZATION_ID
+    label: DEFAULT ORGANIZATION ID
+    type: string
+    required: false
+  - name: DEFAULT_ORGANIZATION_ROLE
+    label: DEFAULT ORGANIZATION ROLE
+    type: string
+    required: false
+    default: owner
+  - name: SERVICE_PASSWORD_MINIO
+    label: PASSWORD MINIO
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

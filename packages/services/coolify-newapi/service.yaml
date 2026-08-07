@@ -1,0 +1,70 @@
+slug: coolify-newapi
+name: Newapi
+displayName: Newapi
+description: The next-generation LLM gateway and AI asset management system
+  supports multiple languages.
+version: v0.9.2.0
+icon: code-2
+category: development
+tags:
+  - api
+  - openai
+  - llm
+  - api-gateway
+  - api-management
+docs:
+  url: https://docs.newapi.pro/en/getting-started/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: POSTGRES_DATABASE
+    label: POSTGRES DATABASE
+    type: string
+    required: false
+    default: newapi
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: Asia/Shanghai
+  - name: ERROR_LOG_ENABLED
+    label: ERROR LOG ENABLED
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 3000
+  interval: 30
+  timeout: 10

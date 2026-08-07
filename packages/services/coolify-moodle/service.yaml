@@ -1,0 +1,60 @@
+slug: coolify-moodle
+name: Moodle
+displayName: Moodle
+description: Moodle is the world’s most customisable and trusted eLearning
+  solution that empowers educators to improve our world.
+version: "4.3"
+icon: app-window
+category: apps
+tags:
+  - moodle
+  - elearning
+  - education
+  - lms
+  - cms
+docs:
+  url: https://moodle.org?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: MOODLE_USERNAME
+    label: MOODLE USERNAME
+    type: string
+    required: false
+    default: user
+  - name: MOODLE_SITE_NAME
+    label: MOODLE SITE NAME
+    type: string
+    required: false
+    default: New Site
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

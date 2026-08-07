@@ -1,0 +1,117 @@
+slug: coolify-mindsdb
+name: Mindsdb
+displayName: Mindsdb
+description: MindsDB is the platform for building AI from enterprise data,
+  enabling smarter organizations.
+version: latest
+icon: brain
+category: ai
+tags:
+  - mysql
+  - postgresdb
+  - machine-learning
+  - ai
+docs:
+  url: https://docs.mindsdb.com/what-is-mindsdb?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 47334
+    protocol: tcp
+    description: Application port 47334
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: FLASK_DEBUG
+    label: FLASK DEBUG
+    type: string
+    required: false
+    default: "1"
+  - name: OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_HOST
+    label: LANGFUSE HOST
+    type: string
+    required: false
+  - name: LANGFUSE_PUBLIC_KEY
+    label: LANGFUSE PUBLIC KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_SECRET_KEY
+    label: LANGFUSE SECRET KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_RELEASE
+    label: LANGFUSE RELEASE
+    type: string
+    required: false
+    default: local
+  - name: LANGFUSE_DEBUG
+    label: LANGFUSE DEBUG
+    type: string
+    required: false
+    default: "False"
+  - name: LANGFUSE_TIMEOUT
+    label: LANGFUSE TIMEOUT
+    type: string
+    required: false
+    default: "10"
+  - name: LANGFUSE_SAMPLE_RATE
+    label: LANGFUSE SAMPLE RATE
+    type: string
+    required: false
+    default: "1.0"
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: mindsdb-db
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 47334
+  path: /api/util/ping
+  interval: 30
+  timeout: 5

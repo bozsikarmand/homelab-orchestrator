@@ -1,0 +1,66 @@
+slug: coolify-proxyscotch
+name: Proxyscotch
+displayName: Proxyscotch
+description: A simple proxy server created for https://hoppscotch.io - CORS proxy
+version: v0.1.4
+icon: network
+category: networking
+tags:
+  - proxy
+  - hoppscotch
+  - cors
+docs:
+  url: https://github.com/hoppscotch/proxyscotch?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 9159
+    protocol: tcp
+    description: Application port 9159
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_PASSWORD_TOKEN
+    label: PASSWORD TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ALLOWED_ORIGINS
+    label: ALLOWED ORIGINS
+    type: string
+    required: false
+    default: "*"
+  - name: BANNED_OUTPUTS
+    label: BANNED OUTPUTS
+    type: string
+    required: false
+  - name: BANNED_DESTS
+    label: BANNED DESTS
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

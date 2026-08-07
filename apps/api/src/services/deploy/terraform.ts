@@ -10,6 +10,9 @@ import { promisify } from 'util';
 import { randomBytes } from 'crypto';
 import type { Provider } from '../../generated/prisma/client.js';
 import type { ServiceDefinition } from '../catalog.js';
+import { SERVICES_DIR } from '../catalog.js';
+import { readFile } from 'fs/promises';
+import { join } from 'path';
 import type { EphemeralKeyPair } from '../ssh-keygen.js';
 import { inferGateway } from './utils.js';
 import { getConfigService } from '../config.js';
@@ -136,6 +139,7 @@ export async function buildTfVars(
   provider: Provider,
   ephemeralKeys: Map<string, EphemeralKeyPair>,
   orgSettings: Record<string, unknown> = {},
+  serviceSlug?: string,
 ): Promise<Record<string, unknown>> {
   const vars: Record<string, unknown> = {};
   const creds = provider.credentials as Record<string, unknown>;
@@ -158,6 +162,30 @@ export async function buildTfVars(
       effectiveConfig[variable.name] = randomBytes(Math.ceil(len * 3 / 4))
         .toString('base64url')
         .substring(0, len);
+    }
+  }
+
+  // Generic container-service support: pass service slug and compose/env payloads
+  if (serviceSlug) {
+    vars['service_name'] = serviceSlug;
+
+    const composePath = join(SERVICES_DIR, serviceSlug, 'compose.yaml');
+    try {
+      const composeYaml = await readFile(composePath, 'utf-8');
+      vars['compose_yaml_base64'] = Buffer.from(composeYaml).toString('base64');
+    } catch {
+      // No compose.yaml — not a generic container service
+    }
+
+    const envLines: string[] = [];
+    for (const variable of definition.variables ?? []) {
+      const value = effectiveConfig[variable.name];
+      if (value !== undefined && value !== '') {
+        envLines.push(`${variable.name}=${String(value)}`);
+      }
+    }
+    if (envLines.length > 0) {
+      vars['environment_base64'] = Buffer.from(envLines.join('\n') + '\n').toString('base64');
     }
   }
 

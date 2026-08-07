@@ -1,0 +1,50 @@
+slug: coolify-appflowy
+name: Appflowy
+displayName: Appflowy
+description: AppFlowy is the AI collaborative workspace where you achieve more
+  without losing control of your data.
+version: 1.29.2
+icon: app-window
+category: apps
+tags:
+  - appflowy
+  - notion
+  - open-source
+  - productivity
+  - notes
+docs:
+  url: https://docs.appflowy.io/docs/documentation/appflowy-cloud?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

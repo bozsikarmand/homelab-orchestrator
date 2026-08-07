@@ -1,0 +1,116 @@
+slug: coolify-teable
+name: Teable
+displayName: Teable
+description: Teable is a powerful visual interface built on relational databases
+  (PostgreSQL).
+version: latest
+icon: app-window
+category: apps
+tags:
+  - airtable
+  - teable
+  - database
+  - visual
+  - interface
+docs:
+  url: https://help.teable.io/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_TEABLE
+    label: FQDN TEABLE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_64_SECRET
+    label: PASSWORD 64 SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: TIMEZONE
+    label: TIMEZONE
+    type: string
+    required: false
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: POSTGRES_PORT
+    label: POSTGRES PORT
+    type: string
+    required: false
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_REDIS
+    label: PASSWORD REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: BACKEND_MAIL_HOST
+    label: BACKEND MAIL HOST
+    type: string
+    required: false
+  - name: BACKEND_MAIL_PORT
+    label: BACKEND MAIL PORT
+    type: string
+    required: false
+  - name: BACKEND_MAIL_SECURE
+    label: BACKEND MAIL SECURE
+    type: string
+    required: false
+  - name: BACKEND_MAIL_SENDER
+    label: BACKEND MAIL SENDER
+    type: string
+    required: false
+  - name: BACKEND_MAIL_SENDER_NAME
+    label: BACKEND MAIL SENDER NAME
+    type: string
+    required: false
+  - name: BACKEND_MAIL_AUTH_USER
+    label: BACKEND MAIL AUTH USER
+    type: string
+    required: false
+  - name: BACKEND_MAIL_AUTH_PASS
+    label: BACKEND MAIL AUTH PASS
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

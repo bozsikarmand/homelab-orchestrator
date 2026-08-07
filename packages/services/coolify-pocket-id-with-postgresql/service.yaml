@@ -1,0 +1,150 @@
+slug: coolify-pocket-id-with-postgresql
+name: Pocket Id With Postgresql
+displayName: Pocket Id With Postgresql
+description: A simple and secure OIDC provider with passkey authentication
+version: v1.13
+icon: app-window
+category: apps
+tags:
+  - identity
+  - oidc
+  - oauth
+  - passkey
+  - webauthn
+docs:
+  url: https://pocket-id.org/docs/setup/installation?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 1411
+    protocol: tcp
+    description: Application port 1411
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_POCKETID
+    label: FQDN POCKETID
+    type: string
+    required: false
+  - name: TRUST_PROXY
+    label: TRUST PROXY
+    type: string
+    required: false
+    default: "true"
+  - name: SERVICE_USER_POSTGRESQL
+    label: USER POSTGRESQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRESQL
+    label: PASSWORD POSTGRESQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: pocketid
+  - name: SERVICE_PASSWORD_64_POCKETID
+    label: PASSWORD 64 POCKETID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: KEYS_STORAGE
+    label: KEYS STORAGE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAXMIND_LICENSE_KEY
+    label: MAXMIND LICENSE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_HOST
+    label: SMTP HOST
+    type: string
+    required: false
+  - name: SMTP_PORT
+    label: SMTP PORT
+    type: string
+    required: false
+    default: "587"
+  - name: SMTP_FROM
+    label: SMTP FROM
+    type: string
+    required: false
+  - name: SMTP_USER
+    label: SMTP USER
+    type: string
+    required: false
+  - name: SMTP_PASSWORD
+    label: SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_TLS
+    label: SMTP TLS
+    type: string
+    required: false
+    default: starttls
+  - name: SMTP_SKIP_CERT_VERIFY
+    label: SMTP SKIP CERT VERIFY
+    type: string
+    required: false
+    default: "false"
+  - name: EMAIL_LOGIN_NOTIFICATION_ENABLED
+    label: EMAIL LOGIN NOTIFICATION ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED
+    label: EMAIL ONE TIME ACCESS AS ADMIN ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: EMAIL_API_KEY_EXPIRATION_ENABLED
+    label: EMAIL API KEY EXPIRATION ENABLED
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PUID
+    label: PUID
+    type: string
+    required: false
+    default: "1000"
+  - name: PGID
+    label: PGID
+    type: string
+    required: false
+    default: "1000"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

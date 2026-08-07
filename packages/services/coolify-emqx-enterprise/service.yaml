@@ -1,0 +1,67 @@
+slug: coolify-emqx-enterprise
+name: Emqx Enterprise
+displayName: Emqx Enterprise
+description: Open-source MQTT broker for IoT, IIoT, and connected vehicles.
+version: 6.2.0
+icon: network
+category: networking
+tags:
+  - mqtt
+  - broker
+  - iot
+  - messaging
+  - emqx
+docs:
+  url: https://www.emqx.io/docs/en/latest/deploy/install-docker.html?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 1883
+    protocol: tcp
+    description: Container port 1883
+  - port: 8083
+    protocol: tcp
+    description: Container port 8083
+  - port: 8084
+    protocol: tcp
+    description: Container port 8084
+  - port: 8883
+    protocol: tcp
+    description: Container port 8883
+  - port: 18083
+    protocol: tcp
+    description: Application port 18083
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_PASSWORD_EMQX
+    label: PASSWORD EMQX
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

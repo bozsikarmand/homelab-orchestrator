@@ -1,0 +1,217 @@
+slug: coolify-opnform
+name: Opnform
+displayName: Opnform
+description: OpnForm is an open-source form builder that lets you create
+  beautiful forms and share them anywhere. It's super fast, you don't need to
+  know how to code
+version: 1.12.1
+icon: app-window
+category: apps
+tags:
+  - opnform
+  - form
+  - survey
+  - cloud
+  - open-source
+docs:
+  url: https://docs.opnform.com/introduction?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_BASE64_APIKEY
+    label: BASE64 APIKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: APP_DEBUG
+    label: APP DEBUG
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_FQDN_NGINX
+    label: FQDN NGINX
+    type: string
+    required: false
+  - name: LOG_LEVEL
+    label: LOG LEVEL
+    type: string
+    required: false
+    default: debug
+  - name: FILESYSTEM_DRIVER
+    label: FILESYSTEM DRIVER
+    type: string
+    required: false
+    default: local
+  - name: MAIL_MAILER
+    label: MAIL MAILER
+    type: string
+    required: false
+    default: log
+  - name: MAIL_HOST
+    label: MAIL HOST
+    type: string
+    required: false
+  - name: MAIL_PORT
+    label: MAIL PORT
+    type: string
+    required: false
+  - name: MAIL_USERNAME
+    label: MAIL USERNAME
+    type: string
+    required: false
+    default: your@email.com
+  - name: MAIL_PASSWORD
+    label: MAIL PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAIL_ENCRYPTION
+    label: MAIL ENCRYPTION
+    type: string
+    required: false
+  - name: MAIL_FROM_ADDRESS
+    label: MAIL FROM ADDRESS
+    type: string
+    required: false
+    default: your@email.com
+  - name: MAIL_FROM_NAME
+    label: MAIL FROM NAME
+    type: string
+    required: false
+    default: OpnForm
+  - name: AWS_ACCESS_KEY_ID
+    label: AWS ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_SECRET_ACCESS_KEY
+    label: AWS SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_DEFAULT_REGION
+    label: AWS DEFAULT REGION
+    type: string
+    required: false
+    default: us-east-1
+  - name: AWS_BUCKET
+    label: AWS BUCKET
+    type: string
+    required: false
+  - name: OPEN_AI_API_KEY
+    label: OPEN AI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: TELEGRAM_BOT_ID
+    label: TELEGRAM BOT ID
+    type: string
+    required: false
+  - name: TELEGRAM_BOT_TOKEN
+    label: TELEGRAM BOT TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_64_REDIS
+    label: PASSWORD 64 REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRESQL_DATABASE
+    label: POSTGRESQL DATABASE
+    type: string
+    required: false
+    default: opnform
+  - name: SERVICE_USER_POSTGRESQL
+    label: USER POSTGRESQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRESQL
+    label: PASSWORD POSTGRESQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: JWT_TTL
+    label: JWT TTL
+    type: string
+    required: false
+    default: "1440"
+  - name: SERVICE_PASSWORD_JWTSECRET
+    label: PASSWORD JWTSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: JWT_SKIP_IP_UA_VALIDATION
+    label: JWT SKIP IP UA VALIDATION
+    type: string
+    required: false
+    default: "true"
+  - name: H_CAPTCHA_SITE_KEY
+    label: H CAPTCHA SITE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: H_CAPTCHA_SECRET_KEY
+    label: H CAPTCHA SECRET KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: RE_CAPTCHA_SITE_KEY
+    label: RE CAPTCHA SITE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: RE_CAPTCHA_SECRET_KEY
+    label: RE CAPTCHA SECRET KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SHOW_OFFICIAL_TEMPLATES
+    label: SHOW OFFICIAL TEMPLATES
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,185 @@
+slug: coolify-grist
+name: Grist
+displayName: Grist
+description: Grist is a modern relational spreadsheet. It combines the
+  flexibility of a spreadsheet with the robustness of a database.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - lowcode
+  - nocode
+  - spreadsheet
+  - database
+  - relational
+docs:
+  url: https://support.getgrist.com/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8484
+    protocol: tcp
+    description: Application port 8484
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_GRIST
+    label: FQDN GRIST
+    type: string
+    required: false
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: UTC
+  - name: SUPPORT_ANON
+    label: SUPPORT ANON
+    type: string
+    required: false
+    default: "false"
+  - name: FORCE_LOGIN
+    label: FORCE LOGIN
+    type: string
+    required: false
+    default: "true"
+  - name: COOKIE_MAX_AGE
+    label: COOKIE MAX AGE
+    type: string
+    required: false
+    default: "86400000"
+  - name: PAGE_TITLE_SUFFIX
+    label: PAGE TITLE SUFFIX
+    type: string
+    required: false
+    default: " - Suffix"
+  - name: HIDE_UI_ELEMENTS
+    label: HIDE UI ELEMENTS
+    type: string
+    required: false
+    default: billing,sendToDrive,supportGrist,multiAccounts,tutorials
+  - name: UI_FEATURES
+    label: UI FEATURES
+    type: string
+    required: false
+    default: helpCenter,billing,templates,createSite,multiSite,sendToDrive,tutorials,supportGrist
+  - name: DEFAULT_EMAIL
+    label: DEFAULT EMAIL
+    type: string
+    required: false
+    default: "?"
+  - name: ORG_IN_PATH
+    label: ORG IN PATH
+    type: string
+    required: false
+    default: "true"
+  - name: OIDC_IDP_SCOPES
+    label: OIDC IDP SCOPES
+    type: string
+    required: false
+    default: openid profile email
+  - name: OIDC_IDP_SKIP_END_SESSION_ENDPOINT
+    label: OIDC IDP SKIP END SESSION ENDPOINT
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_REALBASE64_128
+    label: REALBASE64 128
+    type: string
+    required: false
+  - name: HOME_INCLUDE_STATIC
+    label: HOME INCLUDE STATIC
+    type: string
+    required: false
+    default: "true"
+  - name: SANDBOX_FLAVOR
+    label: SANDBOX FLAVOR
+    type: string
+    required: false
+    default: gvisor
+  - name: ALLOWED_WEBHOOK_DOMAINS
+    label: ALLOWED WEBHOOK DOMAINS
+    type: string
+    required: false
+  - name: COMMENTS
+    label: COMMENTS
+    type: string
+    required: false
+    default: "true"
+  - name: TYPEORM_TYPE
+    label: TYPEORM TYPE
+    type: string
+    required: false
+    default: postgres
+  - name: POSTGRES_DATABASE
+    label: POSTGRES DATABASE
+    type: string
+    required: false
+    default: grist-db
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: TYPEORM_HOST
+    label: TYPEORM HOST
+    type: string
+    required: false
+    default: postgres
+  - name: TYPEORM_PORT
+    label: TYPEORM PORT
+    type: string
+    required: false
+    default: "5432"
+  - name: TYPEORM_LOGGING
+    label: TYPEORM LOGGING
+    type: string
+    required: false
+    default: "false"
+  - name: REDIS_URL
+    label: REDIS URL
+    type: string
+    required: false
+    default: redis://redis:6379
+  - name: FREE_COACHING_CALL_URL
+    label: FREE COACHING CALL URL
+    type: string
+    required: false
+  - name: CONTACT_SUPPORT_URL
+    label: CONTACT SUPPORT URL
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 8484
+  interval: 5
+  timeout: 20

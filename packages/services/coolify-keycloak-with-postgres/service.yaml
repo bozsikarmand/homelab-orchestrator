@@ -1,0 +1,105 @@
+slug: coolify-keycloak-with-postgres
+name: Keycloak With Postgres
+displayName: Keycloak With Postgres
+description: Keycloak is an open-source Identity and Access Management tool.
+version: "26.1"
+icon: app-window
+category: apps
+tags:
+  - keycloak
+  - identity
+  - access
+  - management
+  - iam
+docs:
+  url: https://www.keycloak.org?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TIMEZONE
+    label: TIMEZONE
+    type: string
+    required: false
+    default: UTC
+  - name: SERVICE_USER_ADMIN
+    label: USER ADMIN
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_ADMIN
+    label: PASSWORD ADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_DATABASE
+    label: USER DATABASE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_DATABASE
+    label: PASSWORD 64 DATABASE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRESQL_DATABASE
+    label: POSTGRESQL DATABASE
+    type: string
+    required: false
+    default: keycloak
+  - name: SERVICE_FQDN_KEYCLOAK
+    label: FQDN KEYCLOAK
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: KC_HTTP_ENABLED
+    label: KC HTTP ENABLED
+    type: string
+    required: false
+    default: "true"
+  - name: KC_HEALTH_ENABLED
+    label: KC HEALTH ENABLED
+    type: string
+    required: false
+    default: "true"
+  - name: KC_PROXY_HEADERS
+    label: KC PROXY HEADERS
+    type: string
+    required: false
+    default: xforwarded
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 9000
+  interval: 5
+  timeout: 20

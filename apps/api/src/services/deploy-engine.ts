@@ -179,6 +179,7 @@ export class DeployEngine {
         provider,
         ephemeralKeys,
         orgSettings,
+        service.catalogSlug,
       );
 
       // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)

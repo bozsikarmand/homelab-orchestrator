@@ -1,0 +1,71 @@
+slug: coolify-lobe-chat
+name: Lobe Chat
+displayName: Lobe Chat
+description: An open-source, modern-design AI chat framework.
+version: 1.135.5
+icon: brain
+category: ai
+tags:
+  - ai
+  - chat
+  - openai
+  - llm
+  - chatbot
+docs:
+  url: https://github.com/lobehub/lobe-chat?tab=readme-ov-file#b-deploying-with-docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3210
+    protocol: tcp
+    description: Application port 3210
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENAI_BASE_URL
+    label: OPENAI BASE URL
+    type: string
+    required: false
+    default: https://api.openai.com/v1
+  - name: SERVICE_PASSWORD_ACCESSCODE
+    label: PASSWORD ACCESSCODE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 3210
+  interval: 5
+  timeout: 20

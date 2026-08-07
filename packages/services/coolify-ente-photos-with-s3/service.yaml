@@ -1,0 +1,139 @@
+slug: coolify-ente-photos-with-s3
+name: Ente Photos With S3
+displayName: Ente Photos With S3
+description: Ente Photos is a fully open source, End to End Encrypted
+  alternative to Google Photos and Apple Photos.
+version: 613c6a96390d7a624cf30b946955705d632423cc
+icon: app-window
+category: apps
+tags:
+  - photos
+  - gallery
+  - backup
+  - encryption
+  - privacy
+docs:
+  url: https://help.ente.io/self-hosting/installation/compose?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: ente_db
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ENTE_HTTP_USE_TLS
+    label: ENTE HTTP USE TLS
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_USER_MINIO
+    label: USER MINIO
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MINIO
+    label: PASSWORD MINIO
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FQDN_MINIO_9000
+    label: FQDN MINIO 9000
+    type: string
+    required: false
+  - name: SERVICE_REALBASE64_ENCRYPTION
+    label: REALBASE64 ENCRYPTION
+    type: string
+    required: false
+  - name: SERVICE_REALBASE64_64_HASH
+    label: REALBASE64 64 HASH
+    type: string
+    required: false
+  - name: SERVICE_REALBASE64_JWT
+    label: REALBASE64 JWT
+    type: string
+    required: false
+  - name: ENTE_INTERNAL_ADMIN
+    label: ENTE INTERNAL ADMIN
+    type: string
+    required: false
+    default: "1580559962386438"
+  - name: ENTE_INTERNAL_DISABLE_REGISTRATION
+    label: ENTE INTERNAL DISABLE REGISTRATION
+    type: string
+    required: false
+    default: "false"
+  - name: ENTE_SMTP_HOST
+    label: ENTE SMTP HOST
+    type: string
+    required: false
+    default: smtp.gmail.com
+  - name: ENTE_SMTP_PORT
+    label: ENTE SMTP PORT
+    type: string
+    required: false
+    default: "587"
+  - name: ENTE_SMTP_USERNAME
+    label: ENTE SMTP USERNAME
+    type: string
+    required: false
+  - name: ENTE_SMTP_PASSWORD
+    label: ENTE SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ENTE_SMTP_EMAIL
+    label: ENTE SMTP EMAIL
+    type: string
+    required: false
+  - name: ENTE_SMTP_SENDER_NAME
+    label: ENTE SMTP SENDER NAME
+    type: string
+    required: false
+  - name: ENTE_SMTP_ENCRYPTION
+    label: ENTE SMTP ENCRYPTION
+    type: string
+    required: false
+    default: tls
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

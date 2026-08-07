@@ -1,0 +1,77 @@
+slug: coolify-sftpgo
+name: Sftpgo
+displayName: Sftpgo
+description: SFTPGo is an event-driven SFTP, FTP/S, HTTP/S and WebDAV server.
+version: v2.7-alpine
+icon: hard-drive
+category: storage
+tags:
+  - sftpgo
+  - sftp
+  - ftp
+  - file
+  - webdav
+docs:
+  url: https://docs.sftpgo.com/2.7/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 2222
+    protocol: tcp
+    description: Container port 2222
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_POSTGRES
+    label: PASSWORD 64 POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DATABASE
+    label: POSTGRES DATABASE
+    type: string
+    required: false
+    default: sftpgo-db
+  - name: PORT_SFTPGO
+    label: PORT SFTPGO
+    type: string
+    required: false
+    default: "2222"
+  - name: LOG_LEVEL
+    label: LOG LEVEL
+    type: string
+    required: false
+    default: info
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

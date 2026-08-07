@@ -1,0 +1,136 @@
+slug: coolify-litellm
+name: Litellm
+displayName: Litellm
+description: Call all LLM APIs using the OpenAI format. Use Bedrock, Azure,
+  OpenAI, Cohere, Anthropic, Ollama, Sagemaker, HuggingFace, Replicate, Groq
+  (100+ LLMs)
+version: main-stable
+icon: brain
+category: ai
+tags:
+  - ai
+  - qdrant
+  - weaviate
+  - langchain
+  - openai
+docs:
+  url: https://docs.litellm.ai?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 4000
+    protocol: tcp
+    description: Application port 4000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: LITELLM_LOG
+    label: LITELLM LOG
+    type: string
+    required: false
+    default: ERROR
+  - name: LITELLM_MODE
+    label: LITELLM MODE
+    type: string
+    required: false
+    default: PRODUCTION
+  - name: SERVICE_PASSWORD_MASTERKEY
+    label: PASSWORD MASTERKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_UI
+    label: USER UI
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_UI
+    label: PASSWORD UI
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: litellm
+  - name: REDIS_HOST
+    label: REDIS HOST
+    type: string
+    required: false
+    default: redis
+  - name: REDIS_PORT
+    label: REDIS PORT
+    type: string
+    required: false
+    default: "6379"
+  - name: OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENAI_API_BASE
+    label: OPENAI API BASE
+    type: string
+    required: false
+  - name: ANTHROPIC_API_KEY
+    label: ANTHROPIC API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ANTHROPIC_API_BASE
+    label: ANTHROPIC API BASE
+    type: string
+    required: false
+  - name: VOYAGE_API_KEY
+    label: VOYAGE API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: VOYAGE_API_BASE
+    label: VOYAGE API BASE
+    type: string
+    required: false
+  - name: STORE_MODEL_IN_DB
+    label: STORE MODEL IN DB
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

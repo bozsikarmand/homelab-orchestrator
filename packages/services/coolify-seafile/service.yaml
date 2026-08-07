@@ -1,0 +1,120 @@
+slug: coolify-seafile
+name: Seafile
+displayName: Seafile
+description: Open source cloud storage system for file sync, share and document
+  collaboration
+version: 12.0-latest
+icon: hard-drive
+category: storage
+tags:
+  - file-manager
+  - file-sharing
+  - storage
+docs:
+  url: https://manual.seafile.com?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_SEAFILE
+    label: FQDN SEAFILE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQLROOT
+    label: PASSWORD MYSQLROOT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_MYSQL
+    label: USER MYSQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQL
+    label: PASSWORD MYSQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SEAFILE_MYSQL_DB_CCNET_DB_NAME
+    label: SEAFILE MYSQL DB CCNET DB NAME
+    type: string
+    required: false
+    default: ccnet_db
+  - name: SEAFILE_MYSQL_DB_SEAFILE_DB_NAME
+    label: SEAFILE MYSQL DB SEAFILE DB NAME
+    type: string
+    required: false
+    default: seafile_db
+  - name: SEAFILE_MYSQL_DB_SEAHUB_DB_NAME
+    label: SEAFILE MYSQL DB SEAHUB DB NAME
+    type: string
+    required: false
+    default: seahub_db
+  - name: TIME_ZONE
+    label: TIME ZONE
+    type: string
+    required: false
+    default: UTC
+  - name: INIT_SEAFILE_ADMIN_EMAIL
+    label: INIT SEAFILE ADMIN EMAIL
+    type: string
+    required: false
+    default: test@example.com
+  - name: SERVICE_PASSWORD_ADMIN
+    label: PASSWORD ADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SITE_ROOT
+    label: SITE ROOT
+    type: string
+    required: false
+    default: /
+  - name: NON_ROOT
+    label: NON ROOT
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_PASSWORD_64_JWT
+    label: PASSWORD 64 JWT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SEAFILE_LOG_TO_STDOUT
+    label: SEAFILE LOG TO STDOUT
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

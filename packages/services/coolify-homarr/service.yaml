@@ -1,0 +1,51 @@
+slug: coolify-homarr
+name: Homarr
+displayName: Homarr
+description: Homarr is a self-hosted homepage for your services.
+version: v1.40.0
+icon: app-window
+category: apps
+tags:
+  - homarr
+  - self-hosted
+  - homepage
+docs:
+  url: https://homarr.dev?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 7575
+    protocol: tcp
+    description: Application port 7575
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_HEX_64_HOMARR
+    label: HEX 64 HOMARR
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,74 @@
+slug: coolify-github-runner
+name: Github Runner
+displayName: Github Runner
+description: A GitHub Actions runner for Docker
+version: latest
+icon: app-window
+category: apps
+tags:
+  - github
+  - actions
+  - runner
+  - docker
+docs:
+  url: https://github.com/myoung34/docker-github-actions-runner/wiki/Usage?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: REPO_URL
+    label: REPO URL
+    type: string
+    required: false
+  - name: RUNNER_NAME_PREFIX
+    label: RUNNER NAME PREFIX
+    type: string
+    required: false
+    default: coolify-runner
+  - name: RUNNER_NAME_SUFFIX
+    label: RUNNER NAME SUFFIX
+    type: string
+    required: false
+    default: "false"
+  - name: ACCESS_TOKEN
+    label: ACCESS TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: RUNNER_SCOPE
+    label: RUNNER SCOPE
+    type: string
+    required: false
+    default: repo
+  - name: LABELS
+    label: LABELS
+    type: string
+    required: false
+    default: default
+  - name: ORG_NAME
+    label: ORG NAME
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

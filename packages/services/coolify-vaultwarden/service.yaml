@@ -1,0 +1,82 @@
+slug: coolify-vaultwarden
+name: Vaultwarden
+displayName: Vaultwarden
+description: Vaultwarden is a password manager that allows you to securely store
+  and manage your passwords.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - password manager
+  - security
+docs:
+  url: https://github.com/dani-garcia/vaultwarden?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_VAULTWARDEN
+    label: FQDN VAULTWARDEN
+    type: string
+    required: false
+  - name: VAULTWARDEN_DB_URL
+    label: VAULTWARDEN DB URL
+    type: string
+    required: false
+    default: data/db.sqlite3
+  - name: SIGNUP_ALLOWED
+    label: SIGNUP ALLOWED
+    type: string
+    required: false
+    default: "true"
+  - name: SERVICE_PASSWORD_64_ADMIN
+    label: PASSWORD 64 ADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PUSH_ENABLED
+    label: PUSH ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: PUSH_SERVICE_ID
+    label: PUSH SERVICE ID
+    type: string
+    required: false
+  - name: PUSH_SERVICE_KEY
+    label: PUSH SERVICE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

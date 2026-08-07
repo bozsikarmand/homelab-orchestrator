@@ -1,0 +1,84 @@
+slug: coolify-openpanel
+name: Openpanel
+displayName: Openpanel
+description: Open source alternative to Mixpanel and Plausible for product analytics
+version: "2"
+icon: bar-chart-3
+category: analytics
+tags:
+  - analytics
+  - insights
+  - privacy
+  - mixpanel
+  - plausible
+docs:
+  url: https://openpanel.dev/docs?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_OPAPI
+    label: FQDN OPAPI
+    type: string
+    required: false
+  - name: SERVICE_FQDN_OPDASHBOARD
+    label: FQDN OPDASHBOARD
+    type: string
+    required: false
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENPANEL_POSTGRES_DB
+    label: OPENPANEL POSTGRES DB
+    type: string
+    required: false
+    default: openpanel-db
+  - name: SERVICE_PASSWORD_REDIS
+    label: PASSWORD REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 3000
+  path: /api/healthcheck
+  interval: 10
+  timeout: 5

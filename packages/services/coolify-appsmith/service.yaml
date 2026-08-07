@@ -1,0 +1,69 @@
+slug: coolify-appsmith
+name: Appsmith
+displayName: Appsmith
+description: A low-code application platform for building internal tools.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - lowcode
+  - nocode
+  - no
+  - low
+  - platform
+docs:
+  url: https://appsmith.com?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: APPSMITH_MAIL_ENABLED
+    label: APPSMITH MAIL ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: APPSMITH_DISABLE_TELEMETRY
+    label: APPSMITH DISABLE TELEMETRY
+    type: string
+    required: false
+    default: "false"
+  - name: APPSMITH_DISABLE_INTERCOM
+    label: APPSMITH DISABLE INTERCOM
+    type: string
+    required: false
+    default: "true"
+  - name: APPSMITH_SENTRY_DSN
+    label: APPSMITH SENTRY DSN
+    type: string
+    required: false
+  - name: APPSMITH_SMART_LOOK_ID
+    label: APPSMITH SMART LOOK ID
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

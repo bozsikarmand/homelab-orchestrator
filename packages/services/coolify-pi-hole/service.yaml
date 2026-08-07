@@ -1,0 +1,69 @@
+slug: coolify-pi-hole
+name: Pi Hole
+displayName: Pi Hole
+description: Network-wide Ad Blocking
+version: latest
+icon: network
+category: networking
+tags:
+  - ad-block
+  - dns
+  - sinkhole
+  - ntp
+  - dhcp
+docs:
+  url: https://pi-hole.net/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 53
+    protocol: tcp
+    description: Container port 53
+  - port: 67
+    protocol: tcp
+    description: Container port 67
+  - port: 123
+    protocol: tcp
+    description: Container port 123
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: Europe/London
+  - name: SERVICE_PASSWORD_PIHOLE
+    label: PASSWORD PIHOLE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

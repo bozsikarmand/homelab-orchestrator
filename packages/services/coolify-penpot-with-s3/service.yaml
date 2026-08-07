@@ -1,0 +1,55 @@
+slug: coolify-penpot-with-s3
+name: Penpot With S3
+displayName: Penpot With S3
+description: Penpot is the first Open Source design and prototyping platform for
+  product teams.
+version: 2.11.1
+icon: app-window
+category: apps
+tags:
+  - penpot
+  - design
+  - prototyping
+  - figma
+  - open
+docs:
+  url: https://help.penpot.app/technical-guide/getting-started/#install-with-docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: PENPOT_BACKEND_FLAGS
+    label: PENPOT BACKEND FLAGS
+    type: string
+    required: false
+    default: enable-login-with-password
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

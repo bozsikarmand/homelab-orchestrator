@@ -1,0 +1,133 @@
+slug: coolify-twenty
+name: Twenty
+displayName: Twenty
+description: Twenty is a CRM designed to fit your unique business needs.
+version: v1.15
+icon: app-window
+category: apps
+tags:
+  - crm
+  - self-hosted
+  - dashboard
+docs:
+  url: https://docs.twenty.com?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_TWENTY
+    label: FQDN TWENTY
+    type: string
+    required: false
+  - name: SERVICE_BASE64_32_SECRET
+    label: BASE64 32 SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: CACHE_STORAGE_TYPE
+    label: CACHE STORAGE TYPE
+    type: string
+    required: false
+    default: redis
+  - name: API_RATE_LIMITING_TTL
+    label: API RATE LIMITING TTL
+    type: string
+    required: false
+    default: "100"
+  - name: API_RATE_LIMITING_LIMIT
+    label: API RATE LIMITING LIMIT
+    type: string
+    required: false
+    default: "100"
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: twenty-db
+  - name: IS_SIGN_UP_DISABLED
+    label: IS SIGN UP DISABLED
+    type: string
+    required: false
+    default: "false"
+  - name: PASSWORD_RESET_TOKEN_EXPIRES_IN
+    label: PASSWORD RESET TOKEN EXPIRES IN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: WORKSPACE_INACTIVE_DAYS_BEFORE_NOTIFICATION
+    label: WORKSPACE INACTIVE DAYS BEFORE NOTIFICATION
+    type: string
+    required: false
+    default: "7"
+  - name: WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION
+    label: WORKSPACE INACTIVE DAYS BEFORE DELETION
+    type: string
+    required: false
+    default: "21"
+  - name: STORAGE_TYPE
+    label: STORAGE TYPE
+    type: string
+    required: false
+    default: local
+  - name: MESSAGE_QUEUE_TYPE
+    label: MESSAGE QUEUE TYPE
+    type: string
+    required: false
+    default: pg-boss
+  - name: EMAIL_DRIVER
+    label: EMAIL DRIVER
+    type: string
+    required: false
+    default: logger
+  - name: DEBUG_MODE
+    label: DEBUG MODE
+    type: string
+    required: false
+    default: "false"
+  - name: TELEMETRY_ENABLED
+    label: TELEMETRY ENABLED
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

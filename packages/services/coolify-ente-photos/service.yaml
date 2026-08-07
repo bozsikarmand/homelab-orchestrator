@@ -1,0 +1,164 @@
+slug: coolify-ente-photos
+name: Ente Photos
+displayName: Ente Photos
+description: Ente Photos is a fully open source, End to End Encrypted
+  alternative to Google Photos and Apple Photos.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - photos
+  - gallery
+  - backup
+  - encryption
+  - privacy
+docs:
+  url: https://help.ente.io/self-hosting/installation/compose?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: ENTE_HTTP_USE_TLS
+    label: ENTE HTTP USE TLS
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_FQDN_WEB_3002
+    label: FQDN WEB 3002
+    type: string
+    required: false
+  - name: SERVICE_FQDN_WEB_3004
+    label: FQDN WEB 3004
+    type: string
+    required: false
+  - name: SERVICE_FQDN_WEB_3001
+    label: FQDN WEB 3001
+    type: string
+    required: false
+  - name: SERVICE_FQDN_WEB
+    label: FQDN WEB
+    type: string
+    required: false
+  - name: ENTE_DB_HOST
+    label: ENTE DB HOST
+    type: string
+    required: false
+    default: postgres
+  - name: ENTE_DB_PORT
+    label: ENTE DB PORT
+    type: string
+    required: false
+    default: "5432"
+  - name: ENTE_DB_NAME
+    label: ENTE DB NAME
+    type: string
+    required: false
+    default: ente_db
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+    default: pguser
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_REALBASE64_ENCRYPTION
+    label: REALBASE64 ENCRYPTION
+    type: string
+    required: false
+  - name: SERVICE_REALBASE64_64_HASH
+    label: REALBASE64 64 HASH
+    type: string
+    required: false
+  - name: SERVICE_REALBASE64_JWT
+    label: REALBASE64 JWT
+    type: string
+    required: false
+  - name: ENTE_INTERNAL_ADMIN
+    label: ENTE INTERNAL ADMIN
+    type: string
+    required: false
+    default: "1580559962386438"
+  - name: ENTE_INTERNAL_DISABLE_REGISTRATION
+    label: ENTE INTERNAL DISABLE REGISTRATION
+    type: string
+    required: false
+    default: "false"
+  - name: PRIMARY_STORAGE_ARE_LOCAL_BUCKETS
+    label: PRIMARY STORAGE ARE LOCAL BUCKETS
+    type: string
+    required: false
+    default: "false"
+  - name: PRIMARY_STORAGE_USE_PATH_STYLE_URLS
+    label: PRIMARY STORAGE USE PATH STYLE URLS
+    type: string
+    required: false
+    default: "true"
+  - name: S3_STORAGE_REGION
+    label: S3 STORAGE REGION
+    type: string
+    required: false
+    default: us-east-1
+  - name: ENTE_SMTP_HOST
+    label: ENTE SMTP HOST
+    type: string
+    required: false
+  - name: ENTE_SMTP_PORT
+    label: ENTE SMTP PORT
+    type: string
+    required: false
+  - name: ENTE_SMTP_USERNAME
+    label: ENTE SMTP USERNAME
+    type: string
+    required: false
+  - name: ENTE_SMTP_PASSWORD
+    label: ENTE SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ENTE_SMTP_EMAIL
+    label: ENTE SMTP EMAIL
+    type: string
+    required: false
+  - name: ENTE_SMTP_SENDER_NAME
+    label: ENTE SMTP SENDER NAME
+    type: string
+    required: false
+  - name: ENTE_SMTP_ENCRYPTION
+    label: ENTE SMTP ENCRYPTION
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
