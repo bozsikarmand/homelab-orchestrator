@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { CardSkeleton } from '../components/Skeleton';
+import clsx from 'clsx';
 import {
   Search, Database, X, Cpu, MemoryStick, HardDrive, ChevronDown,
   Rocket, Gamepad2, Container, Activity, Server, Shield, Globe, BookOpen, Lock,
@@ -604,21 +605,6 @@ export default function Marketplace() {
   // If service defines its own VISIBLE IP variables, hide the standard infra IP/VM ID fields
   const hasOwnIpVars = visibleVars.some((v: any) => v.name.includes('ip_address'));
 
-  const deployErrors = useMemo(() => {
-    const errors: Record<string, string> = {};
-    if (!deployForm.name.trim()) errors.name = t('common.required');
-    if (!deployForm.serverId) errors.serverId = t('common.required');
-    if (!hasOwnIpVars && deployForm.serverId && !deployForm.config.ip_address?.trim()) {
-      errors.ip_address = t('common.required');
-    }
-    if (storagePools.length > 0 && deployForm.serverId && !deployForm.config.storage_pool) {
-      errors.storage_pool = t('common.required');
-    }
-    return errors;
-  }, [deployForm, hasOwnIpVars, storagePools, t]);
-
-  const selectedServerName = servers.find((s: any) => s.id === deployForm.serverId)?.name;
-
   // Detect VM prefixes for per-VM SSH key fields based on VISIBLE variables
   const vmPrefixes: string[] = visibleVars
     .map((v: any) => v.name.match(/^(.+)_ip_address$/)?.[1])
@@ -681,6 +667,21 @@ export default function Marketplace() {
         setProviderErrors((prev) => [...prev, t('marketplace.errorStoragePools', { message: err.message })]);
       });
   }, [selectedServer?.providerId, orgId, t]);
+
+  const deployErrors = useMemo(() => {
+    const errors: Record<string, string> = {};
+    if (!deployForm.name.trim()) errors.name = t('common.required');
+    if (!deployForm.serverId) errors.serverId = t('common.required');
+    if (!hasOwnIpVars && deployForm.serverId && !deployForm.config.ip_address?.trim()) {
+      errors.ip_address = t('common.required');
+    }
+    if (storagePools.length > 0 && deployForm.serverId && !deployForm.config.storage_pool) {
+      errors.storage_pool = t('common.required');
+    }
+    return errors;
+  }, [deployForm, hasOwnIpVars, storagePools, t]);
+
+  const selectedServerName = servers.find((s: any) => s.id === deployForm.serverId)?.name;
 
   return (
     <div>

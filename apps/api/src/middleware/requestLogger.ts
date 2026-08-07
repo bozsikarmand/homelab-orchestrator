@@ -19,6 +19,8 @@ let totalErrors = 0;
 const statusCounts: Record<number, number> = {};
 const methodCounts: Record<string, number> = {};
 const endpointCounts: Record<string, number> = {};
+const recentDurations: number[] = [];
+const MAX_RECENT_DURATIONS = 100;
 
 /**
  * Request logging middleware — emits structured logs and keeps rolling counters.
@@ -38,6 +40,11 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
 
     const normalizedUrl = normalizeUrl(req.originalUrl || req.url);
     endpointCounts[normalizedUrl] = (endpointCounts[normalizedUrl] || 0) + 1;
+
+    recentDurations.push(roundedDuration);
+    if (recentDurations.length > MAX_RECENT_DURATIONS) {
+      recentDurations.shift();
+    }
 
     const statusColor = res.statusCode >= 500 ? '\x1b[31m' : res.statusCode >= 400 ? '\x1b[33m' : '\x1b[32m';
     console.log(
@@ -68,10 +75,9 @@ function normalizeUrl(url: string): string {
 }
 
 export function getRequestMetrics() {
-  const recentLogs = requestLogs.slice(-100);
   const avgDuration =
-    recentLogs.length > 0
-      ? recentLogs.reduce((acc, log) => acc + log.duration, 0) / recentLogs.length
+    recentDurations.length > 0
+      ? recentDurations.reduce((acc, duration) => acc + duration, 0) / recentDurations.length
       : 0;
 
   return {
@@ -91,6 +97,7 @@ export function getRequestMetrics() {
 export function resetMetrics() {
   totalRequests = 0;
   totalErrors = 0;
+  recentDurations.length = 0;
   Object.keys(statusCounts).forEach((key) => delete statusCounts[Number(key)]);
   Object.keys(methodCounts).forEach((key) => delete methodCounts[key]);
   Object.keys(endpointCounts).forEach((key) => delete endpointCounts[key]);
