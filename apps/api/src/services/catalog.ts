@@ -1,4 +1,4 @@
-import { readFile } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { parse as parseYaml } from 'yaml';
@@ -137,20 +137,53 @@ export interface Catalog {
 }
 
 let catalogCache: Catalog | null = null;
+let catalogCacheMtime = 0;
 let serviceCache: Map<string, ServiceDefinition> = new Map();
+let serviceCacheMtimes: Map<string, number> = new Map();
 let applicationsCatalogCache: Catalog | null = null;
+let applicationsCatalogCacheMtime = 0;
 let applicationCache: Map<string, ServiceDefinition> = new Map();
+let applicationCacheMtimes: Map<string, number> = new Map();
+
+async function getMtime(filePath: string): Promise<number> {
+  try {
+    const s = await stat(filePath);
+    return s.mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+function clearAllCatalogCaches() {
+  catalogCache = null;
+  catalogCacheMtime = 0;
+  serviceCache.clear();
+  serviceCacheMtimes.clear();
+  applicationsCatalogCache = null;
+  applicationsCatalogCacheMtime = 0;
+  applicationCache.clear();
+  applicationCacheMtimes.clear();
+}
 
 export async function loadCatalog(): Promise<Catalog> {
-  if (catalogCache) {
+  const catalogPath = join(SERVICES_DIR, 'catalog.yaml');
+  const mtime = await getMtime(catalogPath);
+
+  if (catalogCache && mtime <= catalogCacheMtime) {
     return catalogCache;
   }
 
+  // Catalog changed — drop derived service cache too because services may have been added/removed.
+  if (mtime > catalogCacheMtime) {
+    serviceCache.clear();
+    serviceCacheMtimes.clear();
+  }
+
   try {
-    const catalogPath = join(SERVICES_DIR, 'catalog.yaml');
     const content = await readFile(catalogPath, 'utf-8');
     const raw = parseYaml(content);
     catalogCache = validateCatalog(raw);
+    catalogCacheMtime = mtime;
     return catalogCache;
   } catch (err) {
     // Log validation errors but don't crash — return empty catalog
@@ -166,15 +199,23 @@ export async function loadCatalog(): Promise<Catalog> {
 }
 
 export async function loadApplicationsCatalog(): Promise<Catalog> {
-  if (applicationsCatalogCache) {
+  const catalogPath = join(APPLICATIONS_DIR, 'catalog.yaml');
+  const mtime = await getMtime(catalogPath);
+
+  if (applicationsCatalogCache && mtime <= applicationsCatalogCacheMtime) {
     return applicationsCatalogCache;
   }
 
+  if (mtime > applicationsCatalogCacheMtime) {
+    applicationCache.clear();
+    applicationCacheMtimes.clear();
+  }
+
   try {
-    const catalogPath = join(APPLICATIONS_DIR, 'catalog.yaml');
     const content = await readFile(catalogPath, 'utf-8');
     const raw = parseYaml(content);
     applicationsCatalogCache = validateCatalog(raw);
+    applicationsCatalogCacheMtime = mtime;
     return applicationsCatalogCache;
   } catch (err) {
     // Log validation errors but don't crash — return empty catalog
@@ -192,20 +233,27 @@ export async function loadApplicationsCatalog(): Promise<Catalog> {
 export async function getServiceDefinition(
   slug: string
 ): Promise<ServiceDefinition | null> {
-  if (serviceCache.has(slug)) {
+  const servicePath = join(SERVICES_DIR, slug, 'service.yaml');
+  const serviceMtime = await getMtime(servicePath);
+  const cachedServiceMtime = serviceCacheMtimes.get(slug);
+  if (serviceCache.has(slug) && cachedServiceMtime !== undefined && serviceMtime <= cachedServiceMtime) {
     return serviceCache.get(slug)!;
   }
-  if (applicationCache.has(slug)) {
+
+  const appPath = join(APPLICATIONS_DIR, slug, 'service.yaml');
+  const appMtime = await getMtime(appPath);
+  const cachedAppMtime = applicationCacheMtimes.get(slug);
+  if (applicationCache.has(slug) && cachedAppMtime !== undefined && appMtime <= cachedAppMtime) {
     return applicationCache.get(slug)!;
   }
 
   // Try services directory first
   try {
-    const servicePath = join(SERVICES_DIR, slug, 'service.yaml');
     const content = await readFile(servicePath, 'utf-8');
     const raw = parseYaml(content);
     const service = validateServiceDefinition(raw);
     serviceCache.set(slug, service);
+    serviceCacheMtimes.set(slug, serviceMtime);
     return service;
   } catch (err) {
     if (err instanceof Error && err.name === 'ZodError') {
@@ -216,11 +264,11 @@ export async function getServiceDefinition(
 
   // Fallback to applications directory
   try {
-    const servicePath = join(APPLICATIONS_DIR, slug, 'service.yaml');
-    const content = await readFile(servicePath, 'utf-8');
+    const content = await readFile(appPath, 'utf-8');
     const raw = parseYaml(content);
     const service = validateServiceDefinition(raw);
     applicationCache.set(slug, service);
+    applicationCacheMtimes.set(slug, appMtime);
     return service;
   } catch (err) {
     if (err instanceof Error && err.name === 'ZodError') {
@@ -272,10 +320,7 @@ export async function getFullApplicationsCatalog(): Promise<{
   };
 }
 
-// Clear cache (useful for development)
+// Clear cache (useful for development and admin reload endpoint)
 export function clearCatalogCache() {
-  catalogCache = null;
-  serviceCache.clear();
-  applicationsCatalogCache = null;
-  applicationCache.clear();
+  clearAllCatalogCaches();
 }
