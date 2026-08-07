@@ -1,0 +1,58 @@
+slug: coolify-netbird-client
+name: Netbird Client
+displayName: Netbird Client
+description: Connect your devices into a secure WireGuard®-based overlay network
+  with SSO, MFA and granular access controls.
+version: latest
+icon: network
+category: networking
+tags:
+  - wireguard
+  - mesh-networks
+  - vpn
+  - zero-trust-network-access
+  - open source
+docs:
+  url: https://docs.netbird.io/how-to/examples#net-bird-client-in-docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: NB_SETUP_KEY
+    label: NB SETUP KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NB_ENABLE_ROSENPASS
+    label: NB ENABLE ROSENPASS
+    type: string
+    required: false
+    default: "false"
+  - name: NB_ENABLE_EXPERIMENTAL_LAZY_CONN
+    label: NB ENABLE EXPERIMENTAL LAZY CONN
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

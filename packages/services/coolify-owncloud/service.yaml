@@ -1,0 +1,89 @@
+slug: coolify-owncloud
+name: Owncloud
+displayName: Owncloud
+description: OwnCloud with Open Web UI integrates file management with a
+  powerful, user-friendly interface.
+version: latest
+icon: hard-drive
+category: storage
+tags:
+  - owncloud
+  - file-management
+  - open-web-ui
+  - integration
+  - cloud
+docs:
+  url: https://owncloud.com/docs-guides/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_OWNCLOUD
+    label: FQDN OWNCLOUD
+    type: string
+    required: false
+  - name: DB_NAME
+    label: DB NAME
+    type: string
+    required: false
+    default: owncloud
+  - name: SERVICE_USER_MARIADB
+    label: USER MARIADB
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MARIADB
+    label: PASSWORD MARIADB
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_OWNCLOUD
+    label: USER OWNCLOUD
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_OWNCLOUD
+    label: PASSWORD OWNCLOUD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MYSQL_UTF8MB4
+    label: MYSQL UTF8MB4
+    type: string
+    required: false
+    default: "true"
+  - name: REDIS_ENABLED
+    label: REDIS ENABLED
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

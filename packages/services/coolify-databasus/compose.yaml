@@ -1,0 +1,16 @@
+services:
+  databasus:
+    image: databasus/databasus:v3.16.2
+    environment:
+      - SERVICE_FQDN_DATABASUS_4005
+    volumes:
+      - databasus-data:/databasus-data
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -qO-
+        - http://localhost:4005/api/v1/system/health
+      interval: 5s
+      timeout: 10s
+      retries: 5

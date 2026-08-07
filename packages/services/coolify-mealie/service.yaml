@@ -1,0 +1,78 @@
+slug: coolify-mealie
+name: Mealie
+displayName: Mealie
+description: A recipe manager and meal planner.
+version: 3.17.0
+icon: app-window
+category: apps
+tags:
+  - recipe manager
+  - meal planner
+  - cooking
+  - food
+docs:
+  url: https://docs.mealie.io/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 9000
+    protocol: tcp
+    description: Application port 9000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: ALLOW_SIGNUP
+    label: ALLOW SIGNUP
+    type: string
+    required: false
+    default: "true"
+  - name: PUID
+    label: PUID
+    type: string
+    required: false
+    default: "1000"
+  - name: PGID
+    label: PGID
+    type: string
+    required: false
+    default: "1000"
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: Europe/Berlin
+  - name: MAX_WORKERS
+    label: MAX WORKERS
+    type: string
+    required: false
+    default: "1"
+  - name: WEB_CONCURRENCY
+    label: WEB CONCURRENCY
+    type: string
+    required: false
+    default: "1"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

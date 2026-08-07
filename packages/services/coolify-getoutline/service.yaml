@@ -1,0 +1,312 @@
+slug: coolify-getoutline
+name: Getoutline
+displayName: Getoutline
+description: Your team’s knowledge base
+version: latest
+icon: app-window
+category: apps
+tags:
+  - knowledge base
+  - documentation
+docs:
+  url: https://docs.getoutline.com/s/hosting/doc/hosting-outline-nipGaCRBDu?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_HEX_64_OUTLINE
+    label: HEX 64 OUTLINE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_OUTLINE
+    label: PASSWORD 64 OUTLINE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_POSTGRES
+    label: PASSWORD 64 POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DATABASE
+    label: POSTGRES DATABASE
+    type: string
+    required: false
+    default: outline
+  - name: SERVICE_PASSWORD_64_REDIS
+    label: PASSWORD 64 REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FQDN_OUTLINE
+    label: FQDN OUTLINE
+    type: string
+    required: false
+  - name: OUTLINE_PORT
+    label: OUTLINE PORT
+    type: string
+    required: false
+    default: "3000"
+  - name: FILE_STORAGE
+    label: FILE STORAGE
+    type: string
+    required: false
+    default: local
+  - name: FILE_STORAGE_LOCAL_ROOT_DIR
+    label: FILE STORAGE LOCAL ROOT DIR
+    type: string
+    required: false
+    default: /var/lib/outline/data
+  - name: FILE_STORAGE_UPLOAD_MAX_SIZE
+    label: FILE STORAGE UPLOAD MAX SIZE
+    type: string
+    required: false
+    default: "2000"
+  - name: FILE_STORAGE_IMPORT_MAX_SIZE
+    label: FILE STORAGE IMPORT MAX SIZE
+    type: string
+    required: false
+    default: "100"
+  - name: FILE_STORAGE_WORKSPACE_IMPORT_MAX_SIZE
+    label: FILE STORAGE WORKSPACE IMPORT MAX SIZE
+    type: string
+    required: false
+  - name: AWS_ACCESS_KEY_ID
+    label: AWS ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_SECRET_ACCESS_KEY
+    label: AWS SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_REGION
+    label: AWS REGION
+    type: string
+    required: false
+  - name: AWS_S3_ACCELERATE_URL
+    label: AWS S3 ACCELERATE URL
+    type: string
+    required: false
+  - name: AWS_S3_UPLOAD_BUCKET_URL
+    label: AWS S3 UPLOAD BUCKET URL
+    type: string
+    required: false
+  - name: AWS_S3_UPLOAD_BUCKET_NAME
+    label: AWS S3 UPLOAD BUCKET NAME
+    type: string
+    required: false
+  - name: AWS_S3_FORCE_PATH_STYLE
+    label: AWS S3 FORCE PATH STYLE
+    type: string
+    required: false
+    default: "true"
+  - name: AWS_S3_ACL
+    label: AWS S3 ACL
+    type: string
+    required: false
+    default: private
+  - name: SLACK_CLIENT_ID
+    label: SLACK CLIENT ID
+    type: string
+    required: false
+  - name: SLACK_CLIENT_SECRET
+    label: SLACK CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GOOGLE_CLIENT_ID
+    label: GOOGLE CLIENT ID
+    type: string
+    required: false
+  - name: GOOGLE_CLIENT_SECRET
+    label: GOOGLE CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AZURE_CLIENT_ID
+    label: AZURE CLIENT ID
+    type: string
+    required: false
+  - name: AZURE_CLIENT_SECRET
+    label: AZURE CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AZURE_RESOURCE_APP_ID
+    label: AZURE RESOURCE APP ID
+    type: string
+    required: false
+  - name: OIDC_CLIENT_ID
+    label: OIDC CLIENT ID
+    type: string
+    required: false
+  - name: OIDC_CLIENT_SECRET
+    label: OIDC CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OIDC_AUTH_URI
+    label: OIDC AUTH URI
+    type: string
+    required: false
+  - name: OIDC_TOKEN_URI
+    label: OIDC TOKEN URI
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OIDC_USERINFO_URI
+    label: OIDC USERINFO URI
+    type: string
+    required: false
+  - name: OIDC_LOGOUT_URI
+    label: OIDC LOGOUT URI
+    type: string
+    required: false
+  - name: OIDC_USERNAME_CLAIM
+    label: OIDC USERNAME CLAIM
+    type: string
+    required: false
+  - name: OIDC_DISPLAY_NAME
+    label: OIDC DISPLAY NAME
+    type: string
+    required: false
+  - name: OIDC_SCOPES
+    label: OIDC SCOPES
+    type: string
+    required: false
+  - name: GITHUB_CLIENT_ID
+    label: GITHUB CLIENT ID
+    type: string
+    required: false
+  - name: GITHUB_CLIENT_SECRET
+    label: GITHUB CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GITHUB_APP_NAME
+    label: GITHUB APP NAME
+    type: string
+    required: false
+  - name: GITHUB_APP_ID
+    label: GITHUB APP ID
+    type: string
+    required: false
+  - name: GITHUB_APP_PRIVATE_KEY
+    label: GITHUB APP PRIVATE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DISCORD_CLIENT_ID
+    label: DISCORD CLIENT ID
+    type: string
+    required: false
+  - name: DISCORD_CLIENT_SECRET
+    label: DISCORD CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DISCORD_SERVER_ID
+    label: DISCORD SERVER ID
+    type: string
+    required: false
+  - name: DISCORD_SERVER_ROLES
+    label: DISCORD SERVER ROLES
+    type: string
+    required: false
+  - name: PGSSLMODE
+    label: PGSSLMODE
+    type: string
+    required: false
+    default: disable
+  - name: FORCE_HTTPS
+    label: FORCE HTTPS
+    type: string
+    required: false
+    default: "true"
+  - name: SMTP_HOST
+    label: SMTP HOST
+    type: string
+    required: false
+  - name: SMTP_PORT
+    label: SMTP PORT
+    type: string
+    required: false
+  - name: SMTP_USERNAME
+    label: SMTP USERNAME
+    type: string
+    required: false
+  - name: SMTP_PASSWORD
+    label: SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_FROM_EMAIL
+    label: SMTP FROM EMAIL
+    type: string
+    required: false
+  - name: SMTP_REPLY_EMAIL
+    label: SMTP REPLY EMAIL
+    type: string
+    required: false
+  - name: SMTP_TLS_CIPHERS
+    label: SMTP TLS CIPHERS
+    type: string
+    required: false
+  - name: SMTP_SECURE
+    label: SMTP SECURE
+    type: string
+    required: false
+  - name: SMTP_NAME
+    label: SMTP NAME
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,61 @@
+slug: coolify-autobase
+name: Autobase
+displayName: Autobase
+description: Autobase for PostgreSQL® is an open-source alternative to
+  cloud-managed databases (self-hosted DBaaS).
+version: 2.5.2
+icon: database
+category: databases
+tags:
+  - database
+  - postgres
+  - automation
+  - self-hosted
+  - dbaas
+docs:
+  url: https://autobase.tech/docs/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_PASSWORD_UI
+    label: PASSWORD UI
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 80
+  interval: 10
+  timeout: 5

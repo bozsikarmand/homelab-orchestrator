@@ -1,0 +1,55 @@
+slug: coolify-uptime-kuma-with-mariadb
+name: Uptime Kuma With Mariadb
+displayName: Uptime Kuma With Mariadb
+description: Uptime Kuma is a monitoring tool for tracking the status and
+  performance of your applications in real-time.
+version: "2"
+icon: activity
+category: monitoring
+tags:
+  - monitoring
+  - status
+  - performance
+  - web
+  - services
+docs:
+  url: https://github.com/louislam/uptime-kuma?tab=readme-ov-file?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3001
+    protocol: tcp
+    description: Application port 3001
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: Etc/UTC
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

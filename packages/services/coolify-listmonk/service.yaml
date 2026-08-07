@@ -1,0 +1,48 @@
+slug: coolify-listmonk
+name: Listmonk
+displayName: Listmonk
+description: Self-hosted newsletter and mailing list manager
+version: v6.0.0
+icon: app-window
+category: apps
+tags:
+  - newsletter
+  - mailing list
+  - self-hosted
+  - open source
+docs:
+  url: https://listmonk.app/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 9000
+    protocol: tcp
+    description: Application port 9000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

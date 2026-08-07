@@ -1,0 +1,55 @@
+slug: coolify-rivet-engine
+name: Rivet Engine
+displayName: Rivet Engine
+description: Build and scale stateful workloads with long-lived processes
+version: 2.2.0
+icon: code-2
+category: development
+tags:
+  - stateful
+  - actors
+  - realtime
+  - backend
+  - serverless
+docs:
+  url: https://www.rivet.dev/docs?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 6420
+    protocol: tcp
+    description: Application port 6420
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_BASE64_TOKEN
+    label: BASE64 TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,73 @@
+slug: coolify-navidrome
+name: Navidrome
+displayName: Navidrome
+description: Standalone server, that allows you to browse and listen to your
+  music collection using a web browser or any Subsonic-compatible client.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - media
+  - server
+  - music
+  - subsonic
+docs:
+  url: https://www.navidrome.org/docs/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 4533
+    protocol: tcp
+    description: Application port 4533
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_NAVIDROME
+    label: FQDN NAVIDROME
+    type: string
+    required: false
+  - name: ND_SCANSCHEDULE
+    label: ND SCANSCHEDULE
+    type: string
+    required: false
+    default: 1h
+  - name: ND_LOGLEVEL
+    label: ND LOGLEVEL
+    type: string
+    required: false
+    default: info
+  - name: ND_SESSIONTIMEOUT
+    label: ND SESSIONTIMEOUT
+    type: string
+    required: false
+    default: 24h
+  - name: ND_ENABLEINSIGHTSCOLLECTOR
+    label: ND ENABLEINSIGHTSCOLLECTOR
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,84 @@
+slug: coolify-paymenter
+name: Paymenter
+displayName: Paymenter
+description: Open-Source Billing, Built for Hosting
+version: v1.4.5
+icon: app-window
+category: apps
+tags:
+  - automation
+  - billing
+  - open source
+docs:
+  url: https://paymenter.org/docs/guides/docker?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_PAYMENTER_80
+    label: FQDN PAYMENTER 80
+    type: string
+    required: false
+  - name: MYSQL_DATABASE
+    label: MYSQL DATABASE
+    type: string
+    required: false
+    default: paymenter-db
+  - name: SERVICE_PASSWORD_MYSQL
+    label: PASSWORD MYSQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_MYSQL
+    label: USER MYSQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_REDIS
+    label: PASSWORD 64 REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_BASE64_KEY
+    label: BASE64 KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 80
+  path: /
+  interval: 10
+  timeout: 1

@@ -1,0 +1,126 @@
+slug: coolify-bluesky-pds
+name: Bluesky Pds
+displayName: Bluesky Pds
+description: Bluesky PDS (Personal Data Server)
+version: 0.4.182
+icon: code-2
+category: development
+tags:
+  - bluesky
+  - pds
+  - platform
+docs:
+  url: https://github.com/bluesky-social/pds?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_PDS
+    label: FQDN PDS
+    type: string
+    required: false
+  - name: SERVICE_HEX_64_JWTSECRET
+    label: HEX 64 JWTSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_ADMIN
+    label: PASSWORD ADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PDS_ADMIN_EMAIL
+    label: PDS ADMIN EMAIL
+    type: string
+    required: false
+  - name: SERVICE_HEX_64_ROTATIONKEY
+    label: HEX 64 ROTATIONKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PDS_DATA_DIRECTORY
+    label: PDS DATA DIRECTORY
+    type: string
+    required: false
+    default: /pds
+  - name: PDS_BLOB_UPLOAD_LIMIT
+    label: PDS BLOB UPLOAD LIMIT
+    type: string
+    required: false
+    default: "104857600"
+  - name: PDS_DID_PLC_URL
+    label: PDS DID PLC URL
+    type: string
+    required: false
+    default: https://plc.directory
+  - name: PDS_EMAIL_FROM_ADDRESS
+    label: PDS EMAIL FROM ADDRESS
+    type: string
+    required: false
+  - name: PDS_EMAIL_SMTP_URL
+    label: PDS EMAIL SMTP URL
+    type: string
+    required: false
+  - name: PDS_BSKY_APP_VIEW_URL
+    label: PDS BSKY APP VIEW URL
+    type: string
+    required: false
+    default: https://api.bsky.app
+  - name: PDS_BSKY_APP_VIEW_DID
+    label: PDS BSKY APP VIEW DID
+    type: string
+    required: false
+    default: did:web:api.bsky.app
+  - name: PDS_REPORT_SERVICE_FQDN
+    label: PDS REPORT SERVICE FQDN
+    type: string
+    required: false
+    default: https://mod.bsky.app/xrpc/com.atproto.moderation.createReport
+  - name: PDS_REPORT_SERVICE_DID
+    label: PDS REPORT SERVICE DID
+    type: string
+    required: false
+    default: did:plc:ar7c4by46qjdydhdevvrndac
+  - name: PDS_CRAWLERS
+    label: PDS CRAWLERS
+    type: string
+    required: false
+    default: https://bsky.network
+  - name: LOG_ENABLED
+    label: LOG ENABLED
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

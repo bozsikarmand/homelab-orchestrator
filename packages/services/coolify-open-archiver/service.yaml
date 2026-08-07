@@ -1,0 +1,171 @@
+slug: coolify-open-archiver
+name: Open Archiver
+displayName: Open Archiver
+description: A self-hosted, open-source email archiving solution with full-text
+  search capability.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - email archiving
+  - email
+  - compliance
+  - search
+docs:
+  url: https://docs.openarchiver.com/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_HEX_64_ENCRYPTIONKEY
+    label: HEX 64 ENCRYPTIONKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_HEX_64_STORAGEENCRYPTIONKEY
+    label: HEX 64 STORAGEENCRYPTIONKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PORT_BACKEND
+    label: PORT BACKEND
+    type: string
+    required: false
+    default: "4000"
+  - name: PORT_FRONTEND
+    label: PORT FRONTEND
+    type: string
+    required: false
+    default: "3000"
+  - name: NODE_ENV
+    label: NODE ENV
+    type: string
+    required: false
+    default: production
+  - name: SYNC_FREQUENCY
+    label: SYNC FREQUENCY
+    type: string
+    required: false
+    default: "* * * * *"
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: open_archive
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_MEILISEARCH
+    label: PASSWORD MEILISEARCH
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_VALKEY
+    label: PASSWORD VALKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: STORAGE_TYPE
+    label: STORAGE TYPE
+    type: string
+    required: false
+    default: local
+  - name: STORAGE_LOCAL_ROOT_PATH
+    label: STORAGE LOCAL ROOT PATH
+    type: string
+    required: false
+    default: /var/data/open-archiver
+  - name: BODY_SIZE_LIMIT
+    label: BODY SIZE LIMIT
+    type: string
+    required: false
+    default: 100M
+  - name: STORAGE_S3_ENDPOINT
+    label: STORAGE S3 ENDPOINT
+    type: string
+    required: false
+  - name: STORAGE_S3_BUCKET
+    label: STORAGE S3 BUCKET
+    type: string
+    required: false
+  - name: STORAGE_S3_ACCESS_KEY_ID
+    label: STORAGE S3 ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: STORAGE_S3_SECRET_ACCESS_KEY
+    label: STORAGE S3 SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: STORAGE_S3_REGION
+    label: STORAGE S3 REGION
+    type: string
+    required: false
+  - name: STORAGE_S3_FORCE_PATH_STYLE
+    label: STORAGE S3 FORCE PATH STYLE
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_BASE64_128_JWT
+    label: BASE64 128 JWT
+    type: string
+    required: false
+  - name: JWT_EXPIRES_IN
+    label: JWT EXPIRES IN
+    type: string
+    required: false
+    default: 7d
+  - name: RATE_LIMIT_WINDOW_MS
+    label: RATE LIMIT WINDOW MS
+    type: string
+    required: false
+    default: "60000"
+  - name: RATE_LIMIT_MAX_REQUESTS
+    label: RATE LIMIT MAX REQUESTS
+    type: string
+    required: false
+    default: "100"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,76 @@
+slug: coolify-alexandrie
+name: Alexandrie
+displayName: Alexandrie
+description: A powerful Markdown workspace designed for speed, clarity, and creativity.
+version: v8.10.0
+icon: app-window
+category: apps
+tags:
+  - note-taking
+  - markdown
+  - knowledge-management
+  - personal-wiki
+  - productivity
+docs:
+  url: https://github.com/Smaug6739/Alexandrie/tree/main/docs?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8200
+    protocol: tcp
+    description: Application port 8200
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: CONFIG_DISABLE_SIGNUP
+    label: CONFIG DISABLE SIGNUP
+    type: string
+    required: false
+    default: "false"
+  - name: CONFIG_DISABLE_LANDING
+    label: CONFIG DISABLE LANDING
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_FQDN_BACKEND
+    label: FQDN BACKEND
+    type: string
+    required: false
+  - name: SERVICE_FQDN_RUSTFS
+    label: FQDN RUSTFS
+    type: string
+    required: false
+  - name: CDN_ENDPOINT
+    label: CDN ENDPOINT
+    type: string
+    required: false
+    default: /alexandrie/
+  - name: SERVICE_FQDN_FRONTEND
+    label: FQDN FRONTEND
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

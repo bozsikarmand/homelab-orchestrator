@@ -1,0 +1,151 @@
+slug: coolify-redlib
+name: Redlib
+displayName: Redlib
+description: An alternative private front-end to Reddit, with its origins in Libreddit.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - frontend
+  - feed
+docs:
+  url: https://github.com/redlib-org/redlib?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: REDLIB_SFW_ONLY
+    label: REDLIB SFW ONLY
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_BANNER
+    label: REDLIB BANNER
+    type: string
+    required: false
+    default: '""'
+  - name: REDLIB_ROBOTS_DISABLE_INDEXING
+    label: REDLIB ROBOTS DISABLE INDEXING
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_FRONT_PAGE
+    label: REDLIB DEFAULT FRONT PAGE
+    type: string
+    required: false
+    default: worldnews
+  - name: REDLIB_PUSHSHIFT_FRONTEND
+    label: REDLIB PUSHSHIFT FRONTEND
+    type: string
+    required: false
+    default: undelete.pullpush.io
+  - name: REDLIB_DEFAULT_LAYOUT
+    label: REDLIB DEFAULT LAYOUT
+    type: string
+    required: false
+    default: card
+  - name: REDLIB_DEFAULT_WIDE
+    label: REDLIB DEFAULT WIDE
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_POST_SORT
+    label: REDLIB DEFAULT POST SORT
+    type: string
+    required: false
+    default: hot
+  - name: REDLIB_DEFAULT_COMMENT_SORT
+    label: REDLIB DEFAULT COMMENT SORT
+    type: string
+    required: false
+    default: confidence
+  - name: REDLIB_DEFAULT_BLUR_SPOILER
+    label: REDLIB DEFAULT BLUR SPOILER
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_SHOW_NSFW
+    label: REDLIB DEFAULT SHOW NSFW
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_BLUR_NSFW
+    label: REDLIB DEFAULT BLUR NSFW
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_USE_HLS
+    label: REDLIB DEFAULT USE HLS
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_HIDE_HLS_NOTIFICATION
+    label: REDLIB DEFAULT HIDE HLS NOTIFICATION
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_AUTOPLAY_VIDEOS
+    label: REDLIB DEFAULT AUTOPLAY VIDEOS
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_SUBSCRIPTIONS
+    label: REDLIB DEFAULT SUBSCRIPTIONS
+    type: string
+    required: false
+    default: '""'
+  - name: REDLIB_DEFAULT_HIDE_AWARDS
+    label: REDLIB DEFAULT HIDE AWARDS
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_HIDE_SIDEBAR_AND_SUMMARY
+    label: REDLIB DEFAULT HIDE SIDEBAR AND SUMMARY
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_DISABLE_VISIT_REDDIT_CONFIRMATION
+    label: REDLIB DEFAULT DISABLE VISIT REDDIT CONFIRMATION
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_HIDE_SCORE
+    label: REDLIB DEFAULT HIDE SCORE
+    type: string
+    required: false
+    default: off
+  - name: REDLIB_DEFAULT_FIXED_NAVBAR
+    label: REDLIB DEFAULT FIXED NAVBAR
+    type: string
+    required: false
+    default: on
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

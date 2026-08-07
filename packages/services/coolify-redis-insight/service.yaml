@@ -1,0 +1,71 @@
+slug: coolify-redis-insight
+name: Redis Insight
+displayName: Redis Insight
+description: Redis Insight lets you do both GUI- and CLI-based interactions in a
+  fully-featured desktop GUI client.
+version: "2.70"
+icon: app-window
+category: apps
+tags:
+  - redis
+  - gui
+  - database
+  - monitoring
+  - analytics
+docs:
+  url: https://redis.io/docs/latest/operate/redisinsight/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5540
+    protocol: tcp
+    description: Application port 5540
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_PASSWORD_RI_ENCRYPTION_KEY
+    label: PASSWORD RI ENCRYPTION KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: RI_LOG_LEVEL
+    label: RI LOG LEVEL
+    type: string
+    required: false
+    default: info
+  - name: RI_FILES_LOGGER
+    label: RI FILES LOGGER
+    type: string
+    required: false
+    default: "true"
+  - name: RI_STDOUT_LOGGER
+    label: RI STDOUT LOGGER
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

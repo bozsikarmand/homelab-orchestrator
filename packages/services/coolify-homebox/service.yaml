@@ -1,0 +1,95 @@
+slug: coolify-homebox
+name: Homebox
+displayName: Homebox
+description: Homebox is the inventory and organization system built for the Home User.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - inventory
+  - home
+  - organize
+docs:
+  url: https://github.com/sysadminsmedia/homebox?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 7745
+    protocol: tcp
+    description: Application port 7745
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: HBOX_OPTIONS_ALLOW_REGISTRATION
+    label: HBOX OPTIONS ALLOW REGISTRATION
+    type: string
+    required: false
+    default: "false"
+  - name: HBOX_LOG_LEVEL
+    label: HBOX LOG LEVEL
+    type: string
+    required: false
+    default: info
+  - name: HBOX_LOG_FORMAT
+    label: HBOX LOG FORMAT
+    type: string
+    required: false
+    default: text
+  - name: HBOX_WEB_MAX_UPLOAD_SIZE
+    label: HBOX WEB MAX UPLOAD SIZE
+    type: string
+    required: false
+    default: "10"
+  - name: HBOX_MAILER_HOST
+    label: HBOX MAILER HOST
+    type: string
+    required: false
+  - name: HBOX_MAILER_PORT
+    label: HBOX MAILER PORT
+    type: string
+    required: false
+    default: "587"
+  - name: HBOX_MAILER_USERNAME
+    label: HBOX MAILER USERNAME
+    type: string
+    required: false
+  - name: HBOX_MAILER_PASSWORD
+    label: HBOX MAILER PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: HBOX_MAILER_FROM
+    label: HBOX MAILER FROM
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 7745
+  interval: 30
+  timeout: 5

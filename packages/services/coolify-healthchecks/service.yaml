@@ -1,0 +1,108 @@
+slug: coolify-healthchecks
+name: Healthchecks
+displayName: Healthchecks
+description: Healthchecks is a cron job monitoring service. It listens for HTTP
+  requests and email messages from your cron jobs and scheduled tasks.
+version: v4.2
+icon: activity
+category: monitoring
+tags:
+  - monitoring
+  - status
+  - performance
+  - web
+  - services
+docs:
+  url: https://healthchecks.io/docs?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: ALLOWED_HOSTS
+    label: ALLOWED HOSTS
+    type: string
+    required: false
+    default: "*"
+  - name: REGISTRATION_OPEN
+    label: REGISTRATION OPEN
+    type: string
+    required: false
+    default: "True"
+  - name: DEBUG
+    label: DEBUG
+    type: string
+    required: false
+    default: "False"
+  - name: SERVICE_PASSWORD_64_HEALTHCHECKS
+    label: PASSWORD 64 HEALTHCHECKS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FQDN_HEALTHCHECKS
+    label: FQDN HEALTHCHECKS
+    type: string
+    required: false
+  - name: DEFAULT_FROM_EMAIL
+    label: DEFAULT FROM EMAIL
+    type: string
+    required: false
+    default: fixme-email-address-here
+  - name: EMAIL_HOST
+    label: EMAIL HOST
+    type: string
+    required: false
+    default: my-smtp-server-here.com
+  - name: EMAIL_PORT
+    label: EMAIL PORT
+    type: string
+    required: false
+    default: "465"
+  - name: EMAIL_HOST_USER
+    label: EMAIL HOST USER
+    type: string
+    required: false
+    default: my_username
+  - name: EMAIL_HOST_PASSWORD
+    label: EMAIL HOST PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: EMAIL_USE_SSL
+    label: EMAIL USE SSL
+    type: string
+    required: false
+    default: "True"
+  - name: EMAIL_USE_TLS
+    label: EMAIL USE TLS
+    type: string
+    required: false
+    default: "False"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

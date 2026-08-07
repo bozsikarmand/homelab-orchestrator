@@ -1,0 +1,93 @@
+slug: coolify-miniflux
+name: Miniflux
+displayName: Miniflux
+description: Miniflux is a minimalist and opinionated feed reader.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - miniflux
+  - rss
+  - feed
+  - self
+  - hosted
+docs:
+  url: https://miniflux.app/docs/index.html?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_MINIFLUX
+    label: FQDN MINIFLUX
+    type: string
+    required: false
+  - name: PORT
+    label: PORT
+    type: string
+    required: false
+    default: "8080"
+  - name: RUN_MIGRATIONS
+    label: RUN MIGRATIONS
+    type: string
+    required: false
+    default: "1"
+  - name: CREATE_ADMIN
+    label: CREATE ADMIN
+    type: string
+    required: false
+    default: "1"
+  - name: SERVICE_USER_ADMIN
+    label: USER ADMIN
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_ADMIN
+    label: PASSWORD 64 ADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: miniflux-db
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

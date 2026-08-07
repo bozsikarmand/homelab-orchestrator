@@ -1,0 +1,58 @@
+slug: coolify-rabbitmq
+name: Rabbitmq
+displayName: Rabbitmq
+description: With tens of thousands of users, RabbitMQ is one of the most
+  popular open source message brokers.
+version: 3-management
+icon: app-window
+category: apps
+tags:
+  - message broker
+  - message queue
+  - message-oriented middleware
+  - mom
+  - amqp
+docs:
+  url: https://www.rabbitmq.com/documentation.html?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5672
+    protocol: tcp
+    description: Container port 5672
+  - port: 15672
+    protocol: tcp
+    description: Application port 15672
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: PORT
+    label: PORT
+    type: string
+    required: false
+    default: "5672"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

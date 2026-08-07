@@ -1,0 +1,77 @@
+slug: coolify-beszel-agent
+name: Beszel Agent
+displayName: Beszel Agent
+description: Monitoring agent for Beszel
+version: 0.18.7
+icon: activity
+category: monitoring
+tags:
+  - beszel
+  - monitoring
+  - server
+  - stats
+  - alerts
+docs:
+  url: https://www.beszel.dev/guide/agent-installation?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TOKEN
+    label: TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: KEY
+    label: KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DISABLE_SSH
+    label: DISABLE SSH
+    type: string
+    required: false
+    default: "false"
+  - name: LOG_LEVEL
+    label: LOG LEVEL
+    type: string
+    required: false
+    default: warn
+  - name: SKIP_GPU
+    label: SKIP GPU
+    type: string
+    required: false
+    default: "false"
+  - name: SYSTEM_NAME
+    label: SYSTEM NAME
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,168 @@
+slug: coolify-documenso
+name: Documenso
+displayName: Documenso
+description: Document signing, finally open source
+version: v1.12.10
+icon: app-window
+category: apps
+tags:
+  - signing
+  - opensource
+  - document
+  - pdf
+  - e-signature
+docs:
+  url: https://docs.documenso.com/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_DOCUMENSO
+    label: FQDN DOCUMENSO
+    type: string
+    required: false
+  - name: SERVICE_BASE64_AUTHSECRET
+    label: BASE64 AUTHSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_BASE64_ENCRYPTIONKEY
+    label: BASE64 ENCRYPTIONKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_BASE64_SECONDARYENCRYPTIONKEY
+    label: BASE64 SECONDARYENCRYPTIONKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NEXT_PRIVATE_RESEND_API_KEY
+    label: NEXT PRIVATE RESEND API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NEXT_PRIVATE_SMTP_TRANSPORT
+    label: NEXT PRIVATE SMTP TRANSPORT
+    type: string
+    required: false
+  - name: NEXT_PRIVATE_SMTP_HOST
+    label: NEXT PRIVATE SMTP HOST
+    type: string
+    required: false
+  - name: NEXT_PRIVATE_SMTP_PORT
+    label: NEXT PRIVATE SMTP PORT
+    type: string
+    required: false
+  - name: NEXT_PRIVATE_SMTP_USERNAME
+    label: NEXT PRIVATE SMTP USERNAME
+    type: string
+    required: false
+  - name: NEXT_PRIVATE_SMTP_PASSWORD
+    label: NEXT PRIVATE SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NEXT_PRIVATE_SMTP_FROM_NAME
+    label: NEXT PRIVATE SMTP FROM NAME
+    type: string
+    required: false
+  - name: NEXT_PRIVATE_SMTP_FROM_ADDRESS
+    label: NEXT PRIVATE SMTP FROM ADDRESS
+    type: string
+    required: false
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: documenso-db
+  - name: SERVICE_PASSWORD_DOCUMENSO
+    label: PASSWORD DOCUMENSO
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: CERT_VALID_DAYS
+    label: CERT VALID DAYS
+    type: string
+    required: false
+    default: "365"
+  - name: CERT_INFO_COUNTRY_NAME
+    label: CERT INFO COUNTRY NAME
+    type: string
+    required: false
+    default: DO
+  - name: CERT_INFO_STATE_OR_PROVIDENCE
+    label: CERT INFO STATE OR PROVIDENCE
+    type: string
+    required: false
+    default: Santiago
+  - name: CERT_INFO_LOCALITY_NAME
+    label: CERT INFO LOCALITY NAME
+    type: string
+    required: false
+    default: Santiago
+  - name: CERT_INFO_ORGANIZATION_NAME
+    label: CERT INFO ORGANIZATION NAME
+    type: string
+    required: false
+    default: Example INC
+  - name: CERT_INFO_ORGANIZATIONAL_UNIT
+    label: CERT INFO ORGANIZATIONAL UNIT
+    type: string
+    required: false
+    default: IT Department
+  - name: CERT_INFO_EMAIL
+    label: CERT INFO EMAIL
+    type: string
+    required: false
+    default: example@gmail.com
+  - name: DISABLE_LOGIN
+    label: DISABLE LOGIN
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

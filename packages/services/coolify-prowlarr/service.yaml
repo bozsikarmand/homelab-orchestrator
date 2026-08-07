@@ -1,0 +1,61 @@
+slug: coolify-prowlarr
+name: Prowlarr
+displayName: Prowlarr
+description: Prowlarr⁠ is a indexer manager/proxy built on the popular arr
+  .net/reactjs base stack to integrate with your various PVR apps.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - media
+  - server
+  - movies
+  - tv
+  - indexer
+docs:
+  url: https://hub.docker.com/r/linuxserver/prowlarr?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 9696
+    protocol: tcp
+    description: Application port 9696
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: America/Toronto
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 9696
+  path: /ping
+  interval: 2
+  timeout: 10

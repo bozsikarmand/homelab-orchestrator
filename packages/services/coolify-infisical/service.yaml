@@ -1,0 +1,136 @@
+slug: coolify-infisical
+name: Infisical
+displayName: Infisical
+description: Infisical is the open source secret management platform that
+  developers use to centralize their application configuration and secrets like
+  API keys and database credentials.
+version: v0.154.6
+icon: shield
+category: security
+tags:
+  - security
+  - environment
+  - secrets
+  - infisical
+  - database
+docs:
+  url: https://infisical.com/docs/documentation/getting-started/introduction?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_BACKEND_8080
+    label: FQDN BACKEND 8080
+    type: string
+    required: false
+  - name: NODE_ENV
+    label: NODE ENV
+    type: string
+    required: false
+    default: production
+  - name: SERVICE_PASSWORD_ENCRYPTIONKEY
+    label: PASSWORD ENCRYPTIONKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_REALBASE64_64_AUTHSECRET
+    label: REALBASE64 64 AUTHSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_HOST
+    label: SMTP HOST
+    type: string
+    required: false
+  - name: SMTP_USERNAME
+    label: SMTP USERNAME
+    type: string
+    required: false
+  - name: SMTP_PASSWORD
+    label: SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_PORT
+    label: SMTP PORT
+    type: string
+    required: false
+  - name: SMTP_FROM_ADDRESS
+    label: SMTP FROM ADDRESS
+    type: string
+    required: false
+  - name: SMTP_FROM_NAME
+    label: SMTP FROM NAME
+    type: string
+    required: false
+  - name: INF_APP_CONNECTION_GITHUB_APP_CLIENT_ID
+    label: INF APP CONNECTION GITHUB APP CLIENT ID
+    type: string
+    required: false
+  - name: INF_APP_CONNECTION_GITHUB_APP_CLIENT_SECRET
+    label: INF APP CONNECTION GITHUB APP CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: INF_APP_CONNECTION_GITHUB_APP_SLUG
+    label: INF APP CONNECTION GITHUB APP SLUG
+    type: string
+    required: false
+  - name: INF_APP_CONNECTION_GITHUB_APP_ID
+    label: INF APP CONNECTION GITHUB APP ID
+    type: string
+    required: false
+  - name: INF_APP_CONNECTION_GITHUB_APP_PRIVATE_KEY
+    label: INF APP CONNECTION GITHUB APP PRIVATE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

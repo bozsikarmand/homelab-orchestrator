@@ -1,0 +1,123 @@
+slug: coolify-weaviate
+name: Weaviate
+displayName: Weaviate
+description: Weaviate is an open-source vector database that stores both objects
+  and vectors, allowing for combining vector search with structured filtering.
+version: 1.26.4
+icon: brain
+category: ai
+tags:
+  - ai
+  - vector-database
+  - semantic-search
+  - machine-learning
+  - bm25
+docs:
+  url: https://weaviate.io/developers/weaviate?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: DISABLE_TELEMETRY
+    label: DISABLE TELEMETRY
+    type: string
+    required: false
+    default: "true"
+  - name: QUERY_DEFAULTS_LIMIT
+    label: QUERY DEFAULTS LIMIT
+    type: string
+    required: false
+    default: "1000"
+  - name: LOG_LEVEL
+    label: LOG LEVEL
+    type: string
+    required: false
+    default: info
+  - name: GOMEMLIMIT
+    label: GOMEMLIMIT
+    type: string
+    required: false
+    default: 1024MiB
+  - name: GOMAXPROCS
+    label: GOMAXPROCS
+    type: string
+    required: false
+    default: "2"
+  - name: AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED
+    label: AUTHENTICATION ANONYMOUS ACCESS ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: AUTHORIZATION_ADMINLIST_USERS
+    label: AUTHORIZATION ADMINLIST USERS
+    type: string
+    required: false
+    default: admin@example.com
+  - name: AUTHENTICATION_APIKEY_USERS
+    label: AUTHENTICATION APIKEY USERS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AUTHENTICATION_APIKEY_ENABLED
+    label: AUTHENTICATION APIKEY ENABLED
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_APIKEYS
+    label: PASSWORD APIKEYS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DEFAULT_VECTORIZER_MODULE
+    label: DEFAULT VECTORIZER MODULE
+    type: string
+    required: false
+    default: none
+  - name: ENABLE_MODULES
+    label: ENABLE MODULES
+    type: string
+    required: false
+    default: text2vec-openai,generative-openai,qna-openai
+  - name: CLUSTER_HOSTNAME
+    label: CLUSTER HOSTNAME
+    type: string
+    required: false
+    default: node1
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 8080
+  interval: 5
+  timeout: 30

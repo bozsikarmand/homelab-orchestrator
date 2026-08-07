@@ -1,0 +1,69 @@
+slug: coolify-libreoffice
+name: Libreoffice
+displayName: Libreoffice
+description: LibreOffice is a free and powerful office suite.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - office
+  - document
+  - spreadsheet
+  - presentation
+  - open-source
+docs:
+  url: https://docs.linuxserver.io/images/docker-libreoffice/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: PUID
+    label: PUID
+    type: string
+    required: false
+    default: "1000"
+  - name: PGID
+    label: PGID
+    type: string
+    required: false
+    default: "1000"
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: Etc/UTC
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 3000
+  interval: 30
+  timeout: 10

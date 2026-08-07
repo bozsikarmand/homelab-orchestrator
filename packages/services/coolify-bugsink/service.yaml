@@ -1,0 +1,62 @@
+slug: coolify-bugsink
+name: Bugsink
+displayName: Bugsink
+description: Self-hosted Error Tracking.
+version: latest
+icon: activity
+category: monitoring
+tags:
+  - python
+  - error-tracking
+  - django
+  - mysql
+docs:
+  url: https://www.bugsink.com/docs/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8000
+    protocol: tcp
+    description: Application port 8000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_USER_BUGSINK
+    label: USER BUGSINK
+    type: string
+    required: false
+  - name: MYSQL_DATABASE
+    label: MYSQL DATABASE
+    type: string
+    required: false
+    default: bugsink
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 8000
+  interval: 5
+  timeout: 20

@@ -1,0 +1,77 @@
+slug: coolify-karakeep
+name: Karakeep
+displayName: Karakeep
+description: A self-hostable bookmark-everything app (links, notes and images)
+  with AI-based automatic tagging and full text search
+version: release
+icon: app-window
+category: apps
+tags:
+  - media
+  - read-it-later
+  - pocket-alternative
+  - omnivore-alternative
+  - instapaper-alternative
+docs:
+  url: https://docs.karakeep.app/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_KARAKEEP
+    label: FQDN KARAKEEP
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_KARAKEEPNEXTAUTH
+    label: PASSWORD KARAKEEPNEXTAUTH
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_MEILI
+    label: PASSWORD MEILI
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_DISABLE_SIGNUPS
+    label: DISABLE SIGNUPS
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

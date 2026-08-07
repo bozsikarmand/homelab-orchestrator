@@ -1,0 +1,76 @@
+slug: coolify-flowise-with-databases
+name: Flowise With Databases
+displayName: Flowise With Databases
+description: Flowise is an open source low-code tool for developers to build
+  customized LLM orchestration flows & AI agents. Also deploys Redis, Postgres
+  and other services.
+version: latest
+icon: brain
+category: ai
+tags:
+  - lowcode
+  - nocode
+  - ai
+  - llm
+  - openai
+docs:
+  url: https://docs.flowiseai.com/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3001
+    protocol: tcp
+    description: Application port 3001
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: DEBUG
+    label: DEBUG
+    type: string
+    required: false
+    default: "false"
+  - name: DISABLE_FLOWISE_TELEMETRY
+    label: DISABLE FLOWISE TELEMETRY
+    type: string
+    required: false
+    default: "true"
+  - name: PORT
+    label: PORT
+    type: string
+    required: false
+    default: "3001"
+  - name: SERVICE_USER_FLOWISE
+    label: USER FLOWISE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_FLOWISE
+    label: PASSWORD FLOWISE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

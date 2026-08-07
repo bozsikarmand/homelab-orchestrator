@@ -1,0 +1,77 @@
+slug: coolify-observium
+name: Observium
+displayName: Observium
+description: Observium is a comprehensive network monitoring platform designed
+  to deliver powerful monitoring capabilities, combined with an elegant and
+  intuitive user interface.
+version: latest
+icon: activity
+category: monitoring
+tags:
+  - networking
+  - monitoring
+docs:
+  url: https://docs.observium.org/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_OBSERVIUM
+    label: FQDN OBSERVIUM
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_OBSERVIUMADMIN
+    label: PASSWORD OBSERVIUMADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_OBSERVIUMADMIN
+    label: USER OBSERVIUMADMIN
+    type: string
+    required: false
+  - name: OBSERVIUM_DB_NAME
+    label: OBSERVIUM DB NAME
+    type: string
+    required: false
+    default: observium-db
+  - name: SERVICE_PASSWORD_MARIADB
+    label: PASSWORD MARIADB
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_MARIADB
+    label: USER MARIADB
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

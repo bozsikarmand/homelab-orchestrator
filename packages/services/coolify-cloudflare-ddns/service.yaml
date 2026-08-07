@@ -1,0 +1,48 @@
+slug: coolify-cloudflare-ddns
+name: Cloudflare Ddns
+displayName: Cloudflare Ddns
+description: A small, feature-rich, and robust Cloudflare DDNS updater.
+version: 1.16.2
+icon: workflow
+category: automation
+tags:
+  - cloud
+  - ddns
+docs:
+  url: https://github.com/favonia/cloudflare-ddns?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: PROXIED
+    label: PROXIED
+    type: string
+    required: false
+    default: "false"
+  - name: IP6_PROVIDER
+    label: IP6 PROVIDER
+    type: string
+    required: false
+    default: none
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

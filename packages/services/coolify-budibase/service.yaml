@@ -1,0 +1,61 @@
+slug: coolify-budibase
+name: Budibase
+displayName: Budibase
+description: Low code platform for building business apps and workflows in
+  minutes. Supports PostgreSQL, MySQL, MSSQL, MongoDB, Rest API, Docker, K8s,
+  and more.
+version: latest
+icon: workflow
+category: automation
+tags:
+  - budibase
+  - low-code
+  - business-apps
+  - workflow
+  - automation
+docs:
+  url: https://docs.budibase.com/docs/docker-compose?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 10000
+    protocol: tcp
+    description: Application port 10000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: BUDIBASE_ENVIRONMENT
+    label: BUDIBASE ENVIRONMENT
+    type: string
+    required: false
+    default: PRODUCTION
+  - name: ENABLE_ANALYTICS
+    label: ENABLE ANALYTICS
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 4002
+  interval: 15
+  timeout: 15

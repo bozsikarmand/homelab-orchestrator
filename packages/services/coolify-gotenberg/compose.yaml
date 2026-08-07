@@ -1,0 +1,20 @@
+services:
+  gotenberg:
+    image: gotenberg/gotenberg:latest
+    environment:
+      - SERVICE_FQDN_GOTENBERG_3000
+      - GOTENBERG_API_BASIC_AUTH_USERNAME=${SERVICE_USER_GOTENBERG}
+      - GOTENBERG_API_BASIC_AUTH_PASSWORD=${SERVICE_PASSWORD_GOTENBERG}
+    command:
+      - gotenberg
+      - --api-enable-basic-auth
+      - --api-disable-health-check-logging
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://127.0.0.1:3000/health
+      interval: 5s
+      timeout: 20s
+      retries: 10

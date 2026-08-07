@@ -1,0 +1,76 @@
+slug: coolify-ghost
+name: Ghost
+displayName: Ghost
+description: Ghost is a content management system (CMS) and blogging platform.
+version: "5"
+icon: app-window
+category: apps
+tags:
+  - cms
+  - blog
+  - content
+  - management
+  - system
+docs:
+  url: https://ghost.org?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 2368
+    protocol: tcp
+    description: Application port 2368
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: MAIL_OPTIONS_AUTH_PASS
+    label: MAIL OPTIONS AUTH PASS
+    type: string
+    required: false
+  - name: MAIL_OPTIONS_AUTH_USER
+    label: MAIL OPTIONS AUTH USER
+    type: string
+    required: false
+  - name: MAIL_OPTIONS_SECURE
+    label: MAIL OPTIONS SECURE
+    type: string
+    required: false
+    default: "true"
+  - name: MAIL_OPTIONS_PORT
+    label: MAIL OPTIONS PORT
+    type: string
+    required: false
+    default: "465"
+  - name: MAIL_OPTIONS_SERVICE
+    label: MAIL OPTIONS SERVICE
+    type: string
+    required: false
+    default: Mailgun
+  - name: MAIL_OPTIONS_HOST
+    label: MAIL OPTIONS HOST
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

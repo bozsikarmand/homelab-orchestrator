@@ -1,0 +1,132 @@
+slug: coolify-chaskiq
+name: Chaskiq
+displayName: Chaskiq
+description: Chaskiq is an messaging platform for marketing, support & sales
+version: latest
+icon: app-window
+category: apps
+tags:
+  - chaskiq
+  - messaging
+  - chat
+  - marketing
+  - support
+docs:
+  url: https://chaskiq.io?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: chaskiq
+  - name: SERVICE_FQDN_CHASKIQ
+    label: FQDN CHASKIQ
+    type: string
+    required: false
+  - name: SERVICE_FQDN_CHASKIQ_3000
+    label: FQDN CHASKIQ 3000
+    type: string
+    required: false
+  - name: AWS_ACCESS_KEY_ID
+    label: AWS ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_SECRET_ACCESS_KEY
+    label: AWS SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_S3_BUCKET
+    label: AWS S3 BUCKET
+    type: string
+    required: false
+    default: ""
+  - name: AWS_S3_REGION
+    label: AWS S3 REGION
+    type: string
+    required: false
+    default: ""
+  - name: ADMIN_EMAIL
+    label: ADMIN EMAIL
+    type: string
+    required: false
+    default: admin@example
+  - name: SERVICE_PASSWORD_ADMIN
+    label: PASSWORD ADMIN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DEFAULT_SENDER_EMAIL
+    label: DEFAULT SENDER EMAIL
+    type: string
+    required: false
+    default: admin@example
+  - name: ACTIVE_STORAGE_SERVICE
+    label: ACTIVE STORAGE SERVICE
+    type: string
+    required: false
+    default: local
+  - name: SMTP_DELIVERY_METHOD
+    label: SMTP DELIVERY METHOD
+    type: string
+    required: false
+    default: ""
+  - name: SMTP_ADDRESS
+    label: SMTP ADDRESS
+    type: string
+    required: false
+    default: ""
+  - name: SMTP_USERNAME
+    label: SMTP USERNAME
+    type: string
+    required: false
+    default: ""
+  - name: SMTP_PASSWORD
+    label: SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: CHASKIQ_APPSTORE_TOKEN
+    label: CHASKIQ APPSTORE TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,66 @@
+slug: coolify-gitea-runner
+name: Gitea Runner
+displayName: Gitea Runner
+description: Gitea Actions runner for docker
+version: 1.0.8
+icon: app-window
+category: apps
+tags:
+  - gitea
+  - actions
+  - runner
+  - docker
+docs:
+  url: https://github.com/go-gitea/gitea?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports: []
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: GITEA_INSTANCE_URL
+    label: GITEA INSTANCE URL
+    type: string
+    required: false
+  - name: GITEA_RUNNER_REGISTRATION_TOKEN
+    label: GITEA RUNNER REGISTRATION TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GITEA_RUNNER_NAME
+    label: GITEA RUNNER NAME
+    type: string
+    required: false
+    default: gitea-runner
+  - name: GITEA_RUNNER_LABELS
+    label: GITEA RUNNER LABELS
+    type: string
+    required: false
+    default: ubuntu-latest:docker://node:22
+  - name: GITEA_TOKEN
+    label: GITEA TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

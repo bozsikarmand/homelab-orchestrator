@@ -1,0 +1,249 @@
+slug: coolify-openclaw
+name: Openclaw
+displayName: Openclaw
+description: AI-powered coding assistant with multi-provider support and browser automation.
+version: 2026.2.6
+icon: brain
+category: ai
+tags:
+  - ai
+  - coding
+  - assistant
+  - llm
+  - anthropic
+docs:
+  url: https://coolify.io/docs/services/openclaw?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: ANTHROPIC_API_KEY
+    label: ANTHROPIC API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENROUTER_API_KEY
+    label: OPENROUTER API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GEMINI_API_KEY
+    label: GEMINI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: XAI_API_KEY
+    label: XAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GROQ_API_KEY
+    label: GROQ API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MISTRAL_API_KEY
+    label: MISTRAL API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: CEREBRAS_API_KEY
+    label: CEREBRAS API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: VENICE_API_KEY
+    label: VENICE API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MOONSHOT_API_KEY
+    label: MOONSHOT API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: KIMI_API_KEY
+    label: KIMI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MINIMAX_API_KEY
+    label: MINIMAX API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ZAI_API_KEY
+    label: ZAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AI_GATEWAY_API_KEY
+    label: AI GATEWAY API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENCODE_API_KEY
+    label: OPENCODE API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SYNTHETIC_API_KEY
+    label: SYNTHETIC API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: COPILOT_GITHUB_TOKEN
+    label: COPILOT GITHUB TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: XIAOMI_API_KEY
+    label: XIAOMI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENCLAW_PRIMARY_MODEL
+    label: OPENCLAW PRIMARY MODEL
+    type: string
+    required: false
+  - name: DEEPGRAM_API_KEY
+    label: DEEPGRAM API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_ACCESS_KEY_ID
+    label: AWS ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_SECRET_ACCESS_KEY
+    label: AWS SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_REGION
+    label: AWS REGION
+    type: string
+    required: false
+    default: us-east-1
+  - name: AWS_SESSION_TOKEN
+    label: AWS SESSION TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: BEDROCK_PROVIDER_FILTER
+    label: BEDROCK PROVIDER FILTER
+    type: string
+    required: false
+    default: anthropic
+  - name: OLLAMA_BASE_URL
+    label: OLLAMA BASE URL
+    type: string
+    required: false
+  - name: OPENCLAW_GATEWAY_BIND
+    label: OPENCLAW GATEWAY BIND
+    type: string
+    required: false
+    default: loopback
+  - name: BROWSER_DEFAULT_PROFILE
+    label: BROWSER DEFAULT PROFILE
+    type: string
+    required: false
+    default: openclaw
+  - name: BROWSER_EVALUATE_ENABLED
+    label: BROWSER EVALUATE ENABLED
+    type: string
+    required: false
+    default: "true"
+  - name: BROWSER_SNAPSHOT_MODE
+    label: BROWSER SNAPSHOT MODE
+    type: string
+    required: false
+    default: efficient
+  - name: BROWSER_REMOTE_TIMEOUT_MS
+    label: BROWSER REMOTE TIMEOUT MS
+    type: string
+    required: false
+    default: "1500"
+  - name: BROWSER_REMOTE_HANDSHAKE_TIMEOUT_MS
+    label: BROWSER REMOTE HANDSHAKE TIMEOUT MS
+    type: string
+    required: false
+    default: "3000"
+  - name: HOOKS_ENABLED
+    label: HOOKS ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: HOOKS_PATH
+    label: HOOKS PATH
+    type: string
+    required: false
+    default: /hooks
+  - name: MOONSHOT_BASE_URL
+    label: MOONSHOT BASE URL
+    type: string
+    required: false
+    default: https://api.moonshot.ai/v1
+  - name: KIMI_BASE_URL
+    label: KIMI BASE URL
+    type: string
+    required: false
+    default: https://api.moonshot.ai/anthropic
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

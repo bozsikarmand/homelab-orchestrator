@@ -1,0 +1,224 @@
+slug: coolify-trigger
+name: Trigger
+displayName: Trigger
+description: The open source background jobs platform for developers
+version: v4.3.0
+icon: workflow
+category: automation
+tags:
+  - background-jobs
+  - typescript
+  - javascript
+  - scheduling
+  - workflows
+docs:
+  url: https://trigger.dev/docs/self-hosting/overview?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_TRIGGER_3000
+    label: FQDN TRIGGER 3000
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_SESSION
+    label: PASSWORD 64 SESSION
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_64_MAGICLINK
+    label: PASSWORD 64 MAGICLINK
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_ENCRYPTIONKEY
+    label: PASSWORD ENCRYPTIONKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_64_WORKERSECRET
+    label: PASSWORD 64 WORKERSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: TRIGGER_WORKER_TOKEN
+    label: TRIGGER WORKER TOKEN
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: trigger-db
+  - name: DEV_OTEL_EXPORTER_OTLP_ENDPOINT
+    label: DEV OTEL EXPORTER OTLP ENDPOINT
+    type: string
+    required: false
+    default: ""
+  - name: DEPLOY_REGISTRY_HOST
+    label: DEPLOY REGISTRY HOST
+    type: string
+    required: false
+    default: ghcr.io
+  - name: DEPLOY_REGISTRY_PROTOCOL
+    label: DEPLOY REGISTRY PROTOCOL
+    type: string
+    required: false
+    default: https
+  - name: DEPLOY_REGISTRY_NAMESPACE
+    label: DEPLOY REGISTRY NAMESPACE
+    type: string
+    required: false
+    default: trigger
+  - name: OBJECT_STORE_BASE_URL
+    label: OBJECT STORE BASE URL
+    type: string
+    required: false
+  - name: OBJECT_STORE_ACCESS_KEY_ID
+    label: OBJECT STORE ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OBJECT_STORE_SECRET_ACCESS_KEY
+    label: OBJECT STORE SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_CLICKHOUSE
+    label: USER CLICKHOUSE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_64_CLICKHOUSE
+    label: PASSWORD 64 CLICKHOUSE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DEFAULT_ORG_EXECUTION_CONCURRENCY_LIMIT
+    label: DEFAULT ORG EXECUTION CONCURRENCY LIMIT
+    type: string
+    required: false
+    default: "300"
+  - name: DEFAULT_ENV_EXECUTION_CONCURRENCY_LIMIT
+    label: DEFAULT ENV EXECUTION CONCURRENCY LIMIT
+    type: string
+    required: false
+    default: "100"
+  - name: AUTH_GITHUB_CLIENT_ID
+    label: AUTH GITHUB CLIENT ID
+    type: string
+    required: false
+    default: ""
+  - name: AUTH_GITHUB_CLIENT_SECRET
+    label: AUTH GITHUB CLIENT SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: EMAIL_TRANSPORT
+    label: EMAIL TRANSPORT
+    type: string
+    required: false
+    default: smtp
+  - name: RESEND_API_KEY
+    label: RESEND API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_HOST
+    label: SMTP HOST
+    type: string
+    required: false
+  - name: SMTP_PORT
+    label: SMTP PORT
+    type: string
+    required: false
+  - name: SMTP_USER
+    label: SMTP USER
+    type: string
+    required: false
+  - name: SMTP_PASSWORD
+    label: SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SMTP_SECURE
+    label: SMTP SECURE
+    type: string
+    required: false
+  - name: FROM_EMAIL
+    label: FROM EMAIL
+    type: string
+    required: false
+  - name: REPLY_TO_EMAIL
+    label: REPLY TO EMAIL
+    type: string
+    required: false
+  - name: WHITELISTED_EMAILS
+    label: WHITELISTED EMAILS
+    type: string
+    required: false
+  - name: ADMIN_EMAILS
+    label: ADMIN EMAILS
+    type: string
+    required: false
+  - name: INTERNAL_OTEL_TRACE_LOGGING_ENABLED
+    label: INTERNAL OTEL TRACE LOGGING ENABLED
+    type: string
+    required: false
+    default: "0"
+  - name: TRIGGER_TELEMETRY_DISABLED
+    label: TRIGGER TELEMETRY DISABLED
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

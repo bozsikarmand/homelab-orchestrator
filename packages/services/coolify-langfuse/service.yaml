@@ -1,0 +1,304 @@
+slug: coolify-langfuse
+name: Langfuse
+displayName: Langfuse
+description: Langfuse is an open-source LLM engineering platform that helps
+  teams collaboratively debug, analyze, and iterate on their LLM applications.
+version: "3"
+icon: brain
+category: ai
+tags:
+  - ai
+  - qdrant
+  - weaviate
+  - langchain
+  - openai
+docs:
+  url: https://langfuse.com/docs?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_LANGFUSE
+    label: FQDN LANGFUSE
+    type: string
+    required: false
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: langfuse-db
+  - name: SERVICE_PASSWORD_SALT
+    label: PASSWORD SALT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_64_LANGFUSE
+    label: PASSWORD 64 LANGFUSE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: TELEMETRY_ENABLED
+    label: TELEMETRY ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES
+    label: LANGFUSE ENABLE EXPERIMENTAL FEATURES
+    type: string
+    required: false
+    default: "false"
+  - name: SERVICE_USER_CLICKHOUSE
+    label: USER CLICKHOUSE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_CLICKHOUSE
+    label: PASSWORD CLICKHOUSE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_USE_AZURE_BLOB
+    label: LANGFUSE USE AZURE BLOB
+    type: string
+    required: false
+    default: "false"
+  - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET
+    label: LANGFUSE S3 EVENT UPLOAD BUCKET
+    type: string
+    required: false
+    default: langfuse
+  - name: LANGFUSE_S3_EVENT_UPLOAD_REGION
+    label: LANGFUSE S3 EVENT UPLOAD REGION
+    type: string
+    required: false
+    default: auto
+  - name: LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID
+    label: LANGFUSE S3 EVENT UPLOAD ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY
+    label: LANGFUSE S3 EVENT UPLOAD SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT
+    label: LANGFUSE S3 EVENT UPLOAD ENDPOINT
+    type: string
+    required: false
+  - name: LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE
+    label: LANGFUSE S3 EVENT UPLOAD FORCE PATH STYLE
+    type: string
+    required: false
+    default: "true"
+  - name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX
+    label: LANGFUSE S3 EVENT UPLOAD PREFIX
+    type: string
+    required: false
+    default: events/
+  - name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET
+    label: LANGFUSE S3 MEDIA UPLOAD BUCKET
+    type: string
+    required: false
+    default: langfuse
+  - name: LANGFUSE_S3_MEDIA_UPLOAD_REGION
+    label: LANGFUSE S3 MEDIA UPLOAD REGION
+    type: string
+    required: false
+    default: auto
+  - name: LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID
+    label: LANGFUSE S3 MEDIA UPLOAD ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY
+    label: LANGFUSE S3 MEDIA UPLOAD SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT
+    label: LANGFUSE S3 MEDIA UPLOAD ENDPOINT
+    type: string
+    required: false
+  - name: LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE
+    label: LANGFUSE S3 MEDIA UPLOAD FORCE PATH STYLE
+    type: string
+    required: false
+    default: "true"
+  - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX
+    label: LANGFUSE S3 MEDIA UPLOAD PREFIX
+    type: string
+    required: false
+    default: media/
+  - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED
+    label: LANGFUSE S3 BATCH EXPORT ENABLED
+    type: string
+    required: false
+    default: "false"
+  - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET
+    label: LANGFUSE S3 BATCH EXPORT BUCKET
+    type: string
+    required: false
+    default: langfuse
+  - name: LANGFUSE_S3_BATCH_EXPORT_PREFIX
+    label: LANGFUSE S3 BATCH EXPORT PREFIX
+    type: string
+    required: false
+    default: exports/
+  - name: LANGFUSE_S3_BATCH_EXPORT_REGION
+    label: LANGFUSE S3 BATCH EXPORT REGION
+    type: string
+    required: false
+    default: auto
+  - name: LANGFUSE_S3_BATCH_EXPORT_ENDPOINT
+    label: LANGFUSE S3 BATCH EXPORT ENDPOINT
+    type: string
+    required: false
+  - name: LANGFUSE_S3_BATCH_EXPORT_EXTERNAL_ENDPOINT
+    label: LANGFUSE S3 BATCH EXPORT EXTERNAL ENDPOINT
+    type: string
+    required: false
+  - name: LANGFUSE_S3_BATCH_EXPORT_ACCESS_KEY_ID
+    label: LANGFUSE S3 BATCH EXPORT ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY
+    label: LANGFUSE S3 BATCH EXPORT SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: LANGFUSE_S3_BATCH_EXPORT_FORCE_PATH_STYLE
+    label: LANGFUSE S3 BATCH EXPORT FORCE PATH STYLE
+    type: string
+    required: false
+    default: "true"
+  - name: LANGFUSE_INGESTION_QUEUE_DELAY_MS
+    label: LANGFUSE INGESTION QUEUE DELAY MS
+    type: string
+    required: false
+    default: "1"
+  - name: LANGFUSE_INGESTION_CLICKHOUSE_WRITE_INTERVAL_MS
+    label: LANGFUSE INGESTION CLICKHOUSE WRITE INTERVAL MS
+    type: string
+    required: false
+    default: "1000"
+  - name: SERVICE_PASSWORD_REDIS
+    label: PASSWORD REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: EMAIL_FROM_ADDRESS
+    label: EMAIL FROM ADDRESS
+    type: string
+    required: false
+    default: admin@example.com
+  - name: SMTP_CONNECTION_URL
+    label: SMTP CONNECTION URL
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_BASE64_NEXTAUTHSECRET
+    label: BASE64 NEXTAUTHSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AUTH_DISABLE_SIGNUP
+    label: AUTH DISABLE SIGNUP
+    type: string
+    required: false
+    default: "true"
+  - name: HOSTNAME
+    label: HOSTNAME
+    type: string
+    required: false
+    default: 0.0.0.0
+  - name: LANGFUSE_INIT_ORG_ID
+    label: LANGFUSE INIT ORG ID
+    type: string
+    required: false
+    default: my-org
+  - name: LANGFUSE_INIT_ORG_NAME
+    label: LANGFUSE INIT ORG NAME
+    type: string
+    required: false
+    default: My Org
+  - name: LANGFUSE_INIT_PROJECT_ID
+    label: LANGFUSE INIT PROJECT ID
+    type: string
+    required: false
+    default: my-project
+  - name: LANGFUSE_INIT_PROJECT_NAME
+    label: LANGFUSE INIT PROJECT NAME
+    type: string
+    required: false
+    default: My Project
+  - name: LANGFUSE_INIT_USER_EMAIL
+    label: LANGFUSE INIT USER EMAIL
+    type: string
+    required: false
+    default: admin@example.com
+  - name: SERVICE_USER_LANGFUSE
+    label: USER LANGFUSE
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_LANGFUSE
+    label: PASSWORD LANGFUSE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FQDN_LANGFUSE_3000
+    label: FQDN LANGFUSE 3000
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

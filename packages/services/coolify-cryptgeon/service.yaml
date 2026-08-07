@@ -1,0 +1,74 @@
+slug: coolify-cryptgeon
+name: Cryptgeon
+displayName: Cryptgeon
+description: Secure note / file sharing service inspired by PrivNote.
+version: latest
+icon: shield
+category: security
+tags:
+  - cryptgeon
+  - secure
+  - note
+  - sharing
+  - privnote
+docs:
+  url: https://github.com/cupcakearmy/cryptgeon?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8000
+    protocol: tcp
+    description: Application port 8000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SIZE_LIMIT
+    label: SIZE LIMIT
+    type: string
+    required: false
+    default: 4 MiB
+  - name: MAX_VIEWS
+    label: MAX VIEWS
+    type: string
+    required: false
+    default: "100"
+  - name: MAX_EXPIRATION
+    label: MAX EXPIRATION
+    type: string
+    required: false
+    default: "360"
+  - name: ALLOW_ADVANCED
+    label: ALLOW ADVANCED
+    type: string
+    required: false
+    default: "true"
+  - name: ALLOW_FILES
+    label: ALLOW FILES
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

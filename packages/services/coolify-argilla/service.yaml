@@ -1,0 +1,117 @@
+slug: coolify-argilla
+name: Argilla
+displayName: Argilla
+description: Argilla is a collaboration tool for AI engineers and domain experts
+  who need to build high-quality datasets for their projects.
+version: v2.2.0
+icon: brain
+category: ai
+tags:
+  - workflow
+  - orchestration
+  - data-pipeline
+  - python
+  - argilla
+docs:
+  url: https://docs.argilla.io/latest/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 6900
+    protocol: tcp
+    description: Application port 6900
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_AUTHSECRET
+    label: PASSWORD AUTHSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ARGILLA_ENABLE_TELEMETRY
+    label: ARGILLA ENABLE TELEMETRY
+    type: string
+    required: false
+    default: "0"
+  - name: HF_HUB_DISABLE_TELEMETRY
+    label: HF HUB DISABLE TELEMETRY
+    type: string
+    required: false
+    default: "1"
+  - name: REINDEX_DATASETS
+    label: REINDEX DATASETS
+    type: string
+    required: false
+    default: "1"
+  - name: DEFAULT_USER_ENABLED
+    label: DEFAULT USER ENABLED
+    type: string
+    required: false
+    default: "true"
+  - name: ARGILLA_USERNAME
+    label: ARGILLA USERNAME
+    type: string
+    required: false
+    default: argilla
+  - name: SERVICE_PASSWORD_ARGILLA
+    label: PASSWORD ARGILLA
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_APIKEY
+    label: PASSWORD APIKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: WORKSPACE
+    label: WORKSPACE
+    type: string
+    required: false
+    default: default
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 6900
+  interval: 10
+  timeout: 10

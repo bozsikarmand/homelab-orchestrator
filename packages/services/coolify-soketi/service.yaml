@@ -1,0 +1,78 @@
+slug: coolify-soketi
+name: Soketi
+displayName: Soketi
+description: Soketi is your simple, fast, and resilient open-source WebSockets server.
+version: 1.6-16-debian
+icon: app-window
+category: apps
+tags:
+  - websockets
+  - open
+  - source
+  - messaging
+docs:
+  url: https://docs.soketi.app?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 6001
+    protocol: tcp
+    description: Application port 6001
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: DEBUG
+    label: DEBUG
+    type: string
+    required: false
+    default: "0"
+  - name: SERVICE_USER_SOKETI
+    label: USER SOKETI
+    type: string
+    required: false
+  - name: SERVICE_REALBASE64_64_SOKETIKEY
+    label: REALBASE64 64 SOKETIKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_REALBASE64_64_SOKETISECRET
+    label: REALBASE64 64 SOKETISECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SOKETI_PUSHER_SCHEME
+    label: SOKETI PUSHER SCHEME
+    type: string
+    required: false
+    default: https
+  - name: DEFAULT_APP_ENABLE_CLIENT_MESSAGES
+    label: DEFAULT APP ENABLE CLIENT MESSAGES
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

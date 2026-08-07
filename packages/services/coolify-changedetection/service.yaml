@@ -1,0 +1,101 @@
+slug: coolify-changedetection
+name: Changedetection
+displayName: Changedetection
+description: Website change detection monitor and notifications.
+version: latest
+icon: activity
+category: monitoring
+tags:
+  - web
+  - alert
+  - monitor
+docs:
+  url: https://github.com/dgtlmoon/changedetection.io/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5000
+    protocol: tcp
+    description: Application port 5000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_CHANGEDETECTION
+    label: FQDN CHANGEDETECTION
+    type: string
+    required: false
+  - name: PUID
+    label: PUID
+    type: string
+    required: false
+    default: "1000"
+  - name: PGID
+    label: PGID
+    type: string
+    required: false
+    default: "1000"
+  - name: PLAYWRIGHT_DRIVER_URL
+    label: PLAYWRIGHT DRIVER URL
+    type: string
+    required: false
+    default: ws://browser-sockpuppet-chrome:3000
+  - name: HIDE_REFERER
+    label: HIDE REFERER
+    type: string
+    required: false
+    default: "true"
+  - name: FETCH_WORKERS
+    label: FETCH WORKERS
+    type: string
+    required: false
+    default: "10"
+  - name: MINIMUM_SECONDS_RECHECK_TIME
+    label: MINIMUM SECONDS RECHECK TIME
+    type: string
+    required: false
+    default: "3"
+  - name: DISABLE_VERSION_CHECK
+    label: DISABLE VERSION CHECK
+    type: string
+    required: false
+    default: "true"
+  - name: SCREENSHOT_MAX_HEIGHT
+    label: SCREENSHOT MAX HEIGHT
+    type: string
+    required: false
+    default: "16000"
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: UTC
+  - name: LOGGER_LEVEL
+    label: LOGGER LEVEL
+    type: string
+    required: false
+    default: DEBUG
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

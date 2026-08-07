@@ -1,0 +1,107 @@
+slug: coolify-satisfactory
+name: Satisfactory
+displayName: Satisfactory
+description: Satisfactory Dedicated Server for hosting your own Satisfactory game sessions.
+version: v1.9.10
+icon: gamepad-2
+category: gaming
+tags:
+  - satisfactory
+  - game-server
+  - dedicated-server
+  - steam
+  - self-hosted
+docs:
+  url: https://github.com/wolveix/satisfactory-server?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 7777
+    protocol: tcp
+    description: Container port 7777
+  - port: 8888
+    protocol: tcp
+    description: Container port 8888
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: AUTOSAVE_NUM
+    label: AUTOSAVE NUM
+    type: string
+    required: false
+    default: "5"
+  - name: DEBUG
+    label: DEBUG
+    type: string
+    required: false
+    default: "false"
+  - name: DISABLE_SEASONAL_EVENTS
+    label: DISABLE SEASONAL EVENTS
+    type: string
+    required: false
+    default: "false"
+  - name: LOG
+    label: LOG
+    type: string
+    required: false
+    default: "false"
+  - name: MAX_TICK_RATE
+    label: MAX TICK RATE
+    type: string
+    required: false
+    default: "30"
+  - name: MULTI_HOME
+    label: MULTI HOME
+    type: string
+    required: false
+    default: "::"
+  - name: SERVER_GAME_PORT
+    label: SERVER GAME PORT
+    type: string
+    required: false
+    default: "7777"
+  - name: SERVER_MESSAGING_PORT
+    label: SERVER MESSAGING PORT
+    type: string
+    required: false
+    default: "8888"
+  - name: SERVER_STREAMING
+    label: SERVER STREAMING
+    type: string
+    required: false
+    default: "true"
+  - name: SKIP_UPDATE
+    label: SKIP UPDATE
+    type: string
+    required: false
+    default: "false"
+  - name: STEAM_BETA
+    label: STEAM BETA
+    type: string
+    required: false
+    default: "false"
+  - name: TIMEOUT
+    label: TIMEOUT
+    type: string
+    required: false
+    default: "30"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

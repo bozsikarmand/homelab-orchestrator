@@ -1,0 +1,93 @@
+slug: coolify-palworld
+name: Palworld
+displayName: Palworld
+description: Palworld.yaml
+version: v1.4.6
+icon: gamepad-2
+category: gaming
+tags: []
+docs:
+  url: https://coolify.io/docs
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8211
+    protocol: tcp
+    description: Container port 8211
+  - port: 27015
+    protocol: tcp
+    description: Container port 27015
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: ADMIN_PASSWORD
+    label: ADMIN PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: PUBLIC_IP
+    label: PUBLIC IP
+    type: string
+    required: false
+    default: ""
+  - name: RANDOMIZER_TYPE
+    label: RANDOMIZER TYPE
+    type: string
+    required: false
+    default: ""
+  - name: REGION
+    label: REGION
+    type: string
+    required: false
+    default: ""
+  - name: BOX64_DYNAREC_STRONGMEM
+    label: BOX64 DYNAREC STRONGMEM
+    type: string
+    required: false
+    default: ""
+  - name: BOX64_DYNAREC_BIGBLOCK
+    label: BOX64 DYNAREC BIGBLOCK
+    type: string
+    required: false
+    default: ""
+  - name: BOX64_DYNAREC_SAFEFLAGS
+    label: BOX64 DYNAREC SAFEFLAGS
+    type: string
+    required: false
+    default: ""
+  - name: BOX64_DYNAREC_FASTROUND
+    label: BOX64 DYNAREC FASTROUND
+    type: string
+    required: false
+    default: ""
+  - name: BOX64_DYNAREC_FASTNAN
+    label: BOX64 DYNAREC FASTNAN
+    type: string
+    required: false
+    default: ""
+  - name: BOX64_DYNAREC_X87DOUBLE
+    label: BOX64 DYNAREC X87DOUBLE
+    type: string
+    required: false
+    default: ""
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

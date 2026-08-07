@@ -1,0 +1,102 @@
+slug: coolify-dolibarr
+name: Dolibarr
+displayName: Dolibarr
+description: Dolibarr is a modern software package to manage your organization's
+  activity (contacts, quotes, invoices, orders, stocks, agenda, hr, expense
+  reports, accountancy, ecm, manufacturing, ...).
+version: latest
+icon: app-window
+category: apps
+tags:
+  - crm
+  - erp
+docs:
+  url: https://www.dolibarr.org/documentation-home.php?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: WWW_USER_ID
+    label: WWW USER ID
+    type: string
+    required: false
+    default: "1000"
+  - name: WWW_GROUP_ID
+    label: WWW GROUP ID
+    type: string
+    required: false
+    default: "1000"
+  - name: MYSQL_DATABASE
+    label: MYSQL DATABASE
+    type: string
+    required: false
+    default: dolibarr-db
+  - name: SERVICE_USER_MYSQL
+    label: USER MYSQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQL
+    label: PASSWORD MYSQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_FQDN_DOLIBARR
+    label: FQDN DOLIBARR
+    type: string
+    required: false
+  - name: SERVICE_USER_DOLIBARR
+    label: USER DOLIBARR
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_DOLIBARR
+    label: PASSWORD DOLIBARR
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DOLI_CRON
+    label: DOLI CRON
+    type: string
+    required: false
+    default: "0"
+  - name: DOLI_INIT_DEMO
+    label: DOLI INIT DEMO
+    type: string
+    required: false
+    default: "0"
+  - name: DOLI_COMPANY_NAME
+    label: DOLI COMPANY NAME
+    type: string
+    required: false
+    default: MyBigCompany
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

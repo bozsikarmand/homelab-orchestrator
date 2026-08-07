@@ -1,0 +1,14 @@
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    environment:
+      - SERVICE_FQDN_UPTIMEKUMA_3001
+    volumes:
+      - uptime-kuma-data:/app/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - extra/healthcheck
+      interval: 5s
+      timeout: 5s
+      retries: 10

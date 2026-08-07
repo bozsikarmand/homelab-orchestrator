@@ -1,0 +1,118 @@
+slug: coolify-n8n-with-postgresql
+name: N8n With Postgresql
+displayName: N8n With Postgresql
+description: n8n is an extendable workflow automation tool.
+version: 2.10.2
+icon: workflow
+category: automation
+tags:
+  - n8n
+  - workflow
+  - automation
+  - open
+  - source
+docs:
+  url: https://n8n.io?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5678
+    protocol: tcp
+    description: Application port 5678
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_N8N
+    label: FQDN N8N
+    type: string
+    required: false
+  - name: N8N_PROTOCOL
+    label: N8N PROTOCOL
+    type: string
+    required: false
+    default: https
+  - name: GENERIC_TIMEZONE
+    label: GENERIC TIMEZONE
+    type: string
+    required: false
+    default: UTC
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: UTC
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: n8n
+  - name: N8N_RUNNERS_BROKER_LISTEN_ADDRESS
+    label: N8N RUNNERS BROKER LISTEN ADDRESS
+    type: string
+    required: false
+    default: 0.0.0.0
+  - name: N8N_RUNNERS_BROKER_PORT
+    label: N8N RUNNERS BROKER PORT
+    type: string
+    required: false
+    default: "5679"
+  - name: N8N_NATIVE_PYTHON_RUNNER
+    label: N8N NATIVE PYTHON RUNNER
+    type: string
+    required: false
+    default: "true"
+  - name: N8N_RUNNERS_MAX_CONCURRENCY
+    label: N8N RUNNERS MAX CONCURRENCY
+    type: string
+    required: false
+    default: "5"
+  - name: N8N_BLOCK_ENV_ACCESS_IN_NODE
+    label: N8N BLOCK ENV ACCESS IN NODE
+    type: string
+    required: false
+    default: "true"
+  - name: N8N_GIT_NODE_DISABLE_BARE_REPOS
+    label: N8N GIT NODE DISABLE BARE REPOS
+    type: string
+    required: false
+    default: "true"
+  - name: N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS
+    label: N8N ENFORCE SETTINGS FILE PERMISSIONS
+    type: string
+    required: false
+    default: "true"
+  - name: N8N_PROXY_HOPS
+    label: N8N PROXY HOPS
+    type: string
+    required: false
+    default: "1"
+  - name: N8N_SKIP_AUTH_ON_OAUTH_CALLBACK
+    label: N8N SKIP AUTH ON OAUTH CALLBACK
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

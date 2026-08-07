@@ -1,0 +1,60 @@
+slug: coolify-windmill
+name: Windmill
+displayName: Windmill
+description: Windmill is a developer platform to build production-grade
+  multi-steps automations and internal apps.
+version: "16"
+icon: workflow
+category: automation
+tags:
+  - windmill
+  - workflow
+  - automation
+  - developer
+  - platform
+docs:
+  url: https://www.windmill.dev/docs/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8000
+    protocol: tcp
+    description: Application port 8000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_PASSWORD_POSTGRES
+    label: PASSWORD POSTGRES
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_POSTGRES
+    label: USER POSTGRES
+    type: string
+    required: false
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: windmill-db
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

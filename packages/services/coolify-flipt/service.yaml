@@ -1,0 +1,49 @@
+slug: coolify-flipt
+name: Flipt
+displayName: Flipt
+description: Flipt is a fully managed feature flag solution that enables you to
+  keep your feature flags and remote config next to your code in Git.
+version: latest
+icon: code-2
+category: development
+tags:
+  - feature flags
+  - devops
+  - ci
+  - cd
+docs:
+  url: https://docs.flipt.io/cloud/overview?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,65 @@
+slug: coolify-beszel
+name: Beszel
+displayName: Beszel
+description: A lightweight server resource monitoring hub with historical data,
+  docker stats, and alerts.
+version: 0.18.7
+icon: activity
+category: monitoring
+tags:
+  - beszel
+  - monitoring
+  - server
+  - stats
+  - alerts
+docs:
+  url: https://github.com/henrygd/beszel?tab=readme-ov-file#getting-started?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8090
+    protocol: tcp
+    description: Application port 8090
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: CONTAINER_DETAILS
+    label: CONTAINER DETAILS
+    type: string
+    required: false
+    default: "true"
+  - name: SHARE_ALL_SYSTEMS
+    label: SHARE ALL SYSTEMS
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: tcp
+  port: 8090
+  interval: 30
+  timeout: 20

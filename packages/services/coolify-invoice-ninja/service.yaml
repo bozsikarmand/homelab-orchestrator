@@ -1,0 +1,234 @@
+slug: coolify-invoice-ninja
+name: Invoice Ninja
+displayName: Invoice Ninja
+description: The leading open-source invoicing platform
+version: "5"
+icon: app-window
+category: apps
+tags:
+  - invoicing
+  - billing
+  - accounting
+  - finance
+  - self-hosted
+docs:
+  url: https://invoiceninja.github.io/selfhost.html?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 9000
+    protocol: tcp
+    description: Application port 9000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: APP_NAME
+    label: APP NAME
+    type: string
+    required: false
+    default: '"Invoice Ninja"'
+  - name: APP_ENV
+    label: APP ENV
+    type: string
+    required: false
+    default: production
+  - name: SERVICE_FQDN_INVOICENINJA
+    label: FQDN INVOICENINJA
+    type: string
+    required: false
+  - name: SERVICE_REALBASE64_INVOICENINJA
+    label: REALBASE64 INVOICENINJA
+    type: string
+    required: false
+  - name: APP_DEBUG
+    label: APP DEBUG
+    type: string
+    required: false
+    default: "false"
+  - name: REQUIRE_HTTPS
+    label: REQUIRE HTTPS
+    type: string
+    required: false
+    default: "false"
+  - name: PHANTOMJS_PDF_GENERATION
+    label: PHANTOMJS PDF GENERATION
+    type: string
+    required: false
+    default: "false"
+  - name: PDF_GENERATOR
+    label: PDF GENERATOR
+    type: string
+    required: false
+    default: hosted_ninja
+  - name: TRUSTED_PROXIES
+    label: TRUSTED PROXIES
+    type: string
+    required: false
+    default: "*"
+  - name: QUEUE_CONNECTION
+    label: QUEUE CONNECTION
+    type: string
+    required: false
+    default: redis
+  - name: REDIS_HOST
+    label: REDIS HOST
+    type: string
+    required: false
+    default: redis
+  - name: SERVICE_PASSWORD_REDIS
+    label: PASSWORD REDIS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: REDIS_PORT
+    label: REDIS PORT
+    type: string
+    required: false
+    default: "6379"
+  - name: DB_HOST
+    label: DB HOST
+    type: string
+    required: false
+    default: mariadb
+  - name: DB_PORT
+    label: DB PORT
+    type: string
+    required: false
+    default: "3306"
+  - name: DB_DATABASE
+    label: DB DATABASE
+    type: string
+    required: false
+    default: invoiceninja
+  - name: SERVICE_USER_MARIADB
+    label: USER MARIADB
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MARIADB
+    label: PASSWORD MARIADB
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: IN_USER_EMAIL
+    label: IN USER EMAIL
+    type: string
+    required: false
+    default: admin@example.com
+  - name: SERVICE_PASSWORD_INVOICENINJAUSER
+    label: PASSWORD INVOICENINJAUSER
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAIL_MAILER
+    label: MAIL MAILER
+    type: string
+    required: false
+    default: log
+  - name: MAIL_HOST
+    label: MAIL HOST
+    type: string
+    required: false
+  - name: MAIL_PORT
+    label: MAIL PORT
+    type: string
+    required: false
+  - name: MAIL_USERNAME
+    label: MAIL USERNAME
+    type: string
+    required: false
+  - name: MAIL_PASSWORD
+    label: MAIL PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAIL_ENCRYPTION
+    label: MAIL ENCRYPTION
+    type: string
+    required: false
+  - name: MAIL_FROM_ADDRESS
+    label: MAIL FROM ADDRESS
+    type: string
+    required: false
+  - name: MAIL_FROM_NAME
+    label: MAIL FROM NAME
+    type: string
+    required: false
+  - name: AWS_ACCESS_KEY_ID
+    label: AWS ACCESS KEY ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_SECRET_ACCESS_KEY
+    label: AWS SECRET ACCESS KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: AWS_DEFAULT_REGION
+    label: AWS DEFAULT REGION
+    type: string
+    required: false
+  - name: AWS_BUCKET
+    label: AWS BUCKET
+    type: string
+    required: false
+  - name: AWS_URL
+    label: AWS URL
+    type: string
+    required: false
+  - name: AWS_ENDPOINT
+    label: AWS ENDPOINT
+    type: string
+    required: false
+  - name: NORDIGEN_SECRET_ID
+    label: NORDIGEN SECRET ID
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: NORDIGEN_SECRET_KEY
+    label: NORDIGEN SECRET KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SCOUT_DRIVER
+    label: SCOUT DRIVER
+    type: string
+    required: false
+  - name: LICENSE_KEY
+    label: LICENSE KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

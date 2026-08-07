@@ -1,0 +1,69 @@
+slug: coolify-hermes-agent-with-webui
+name: Hermes Agent With Webui
+displayName: Hermes Agent With Webui
+description: Hermes Agent — autonomous AI agent with persistent memory,
+  scheduling, and a self-hosted web chat UI.
+version: 2f1f2f1725e5dc9a61cf6a2dea5aca52a776ec4d022cb29679e6aa3ff303e77a
+icon: brain
+category: ai
+tags:
+  - ai
+  - agent
+  - llm
+  - chatbot
+  - hermes
+docs:
+  url: https://github.com/nesquena/hermes-webui?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8787
+    protocol: tcp
+    description: Application port 8787
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: OPENROUTER_API_KEY
+    label: OPENROUTER API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ANTHROPIC_API_KEY
+    label: ANTHROPIC API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GOOGLE_API_KEY
+    label: GOOGLE API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

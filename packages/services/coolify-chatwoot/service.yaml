@@ -1,0 +1,146 @@
+slug: coolify-chatwoot
+name: Chatwoot
+displayName: Chatwoot
+description: Delightful customer relationships at scale.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - chatwoot
+  - chat
+  - api
+  - open
+  - source
+docs:
+  url: https://www.chatwoot.com/docs/self-hosted/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_CHATWOOT
+    label: FQDN CHATWOOT
+    type: string
+    required: false
+  - name: CHATWOOT_DEFAULT_LOCALE
+    label: CHATWOOT DEFAULT LOCALE
+    type: string
+    required: false
+  - name: FORCE_SSL
+    label: FORCE SSL
+    type: string
+    required: false
+    default: "false"
+  - name: ENABLE_ACCOUNT_SIGNUP
+    label: ENABLE ACCOUNT SIGNUP
+    type: string
+    required: false
+    default: "false"
+  - name: REDIS_OPENSSL_VERIFY_MODE
+    label: REDIS OPENSSL VERIFY MODE
+    type: string
+    required: false
+    default: none
+  - name: POSTGRES_DB
+    label: POSTGRES DB
+    type: string
+    required: false
+    default: chatwoot
+  - name: POSTGRES_HOST
+    label: POSTGRES HOST
+    type: string
+    required: false
+    default: postgres
+  - name: RAILS_MAX_THREADS
+    label: RAILS MAX THREADS
+    type: string
+    required: false
+    default: "5"
+  - name: NODE_ENV
+    label: NODE ENV
+    type: string
+    required: false
+    default: production
+  - name: RAILS_ENV
+    label: RAILS ENV
+    type: string
+    required: false
+    default: production
+  - name: INSTALLATION_ENV
+    label: INSTALLATION ENV
+    type: string
+    required: false
+    default: docker
+  - name: CHATWOOT_MAILER_SENDER_EMAIL
+    label: CHATWOOT MAILER SENDER EMAIL
+    type: string
+    required: false
+  - name: CHATWOOT_SMTP_ADDRESS
+    label: CHATWOOT SMTP ADDRESS
+    type: string
+    required: false
+  - name: CHATWOOT_SMTP_AUTHENTICATION
+    label: CHATWOOT SMTP AUTHENTICATION
+    type: string
+    required: false
+  - name: CHATWOOT_SMTP_DOMAIN
+    label: CHATWOOT SMTP DOMAIN
+    type: string
+    required: false
+  - name: CHATWOOT_SMTP_ENABLE_STARTTLS_AUTO
+    label: CHATWOOT SMTP ENABLE STARTTLS AUTO
+    type: string
+    required: false
+  - name: CHATWOOT_SMTP_PORT
+    label: CHATWOOT SMTP PORT
+    type: string
+    required: false
+  - name: CHATWOOT_SMTP_USERNAME
+    label: CHATWOOT SMTP USERNAME
+    type: string
+    required: false
+  - name: CHATWOOT_SMTP_PASSWORD
+    label: CHATWOOT SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ACTIVE_STORAGE_SERVICE
+    label: ACTIVE STORAGE SERVICE
+    type: string
+    required: false
+    default: local
+  - name: SAFE_FETCH_ALLOW_PRIVATE_NETWORK
+    label: SAFE FETCH ALLOW PRIVATE NETWORK
+    type: string
+    required: false
+    default: "false"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

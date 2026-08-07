@@ -1,0 +1,168 @@
+slug: coolify-librechat
+name: Librechat
+displayName: Librechat
+description: Self-hosted, powerful, and privacy-focused chat UI for multiple AI models
+version: 6ecd1b510faaa593ad954fb6276c18e5f12a8e53
+icon: brain
+category: ai
+tags:
+  - ai
+  - chat
+  - gpt
+  - claude
+  - palm
+docs:
+  url: https://docs.librechat.ai/install/configuration/dotenv.html?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3080
+    protocol: tcp
+    description: Application port 3080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_LIBRECHAT
+    label: FQDN LIBRECHAT
+    type: string
+    required: false
+  - name: SERVICE_USER_MONGO
+    label: USER MONGO
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MONGO
+    label: PASSWORD MONGO
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_MEILI
+    label: PASSWORD MEILI
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_JWT
+    label: PASSWORD JWT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_64_JWT
+    label: PASSWORD 64 JWT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: APP_TITLE
+    label: APP TITLE
+    type: string
+    required: false
+    default: LibreChat
+  - name: ALLOW_EMAIL_LOGIN
+    label: ALLOW EMAIL LOGIN
+    type: string
+    required: false
+    default: "true"
+  - name: ALLOW_REGISTRATION
+    label: ALLOW REGISTRATION
+    type: string
+    required: false
+    default: "true"
+  - name: ALLOW_SOCIAL_LOGIN
+    label: ALLOW SOCIAL LOGIN
+    type: string
+    required: false
+    default: "false"
+  - name: ALLOW_SOCIAL_REGISTRATION
+    label: ALLOW SOCIAL REGISTRATION
+    type: string
+    required: false
+    default: "false"
+  - name: ALLOW_PASSWORD_RESET
+    label: ALLOW PASSWORD RESET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ALLOW_UNVERIFIED_EMAIL_LOGIN
+    label: ALLOW UNVERIFIED EMAIL LOGIN
+    type: string
+    required: false
+    default: "true"
+  - name: SERVICE_PASSWORD_64_CREDS
+    label: PASSWORD 64 CREDS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_PASSWORD_CREDS
+    label: PASSWORD CREDS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_ANTHROPIC_API_KEY
+    label: ANTHROPIC API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_GOOGLE_API_KEY
+    label: GOOGLE API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_OPENAI_API_KEY
+    label: OPENAI API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_ASSISTANTS_API_KEY
+    label: ASSISTANTS API KEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DEBUG_LOGGING
+    label: DEBUG LOGGING
+    type: string
+    required: false
+    default: "false"
+  - name: DEBUG_OPENAI
+    label: DEBUG OPENAI
+    type: string
+    required: false
+    default: "false"
+  - name: NO_INDEX
+    label: NO INDEX
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,94 @@
+slug: coolify-leantime
+name: Leantime
+displayName: Leantime
+description: Leantime is a goals focused project management system for non-project managers.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - project management
+  - productivity
+  - php
+  - mysql
+  - laravel
+docs:
+  url: https://leantime.io?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8080
+    protocol: tcp
+    description: Application port 8080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_LEANTIME
+    label: FQDN LEANTIME
+    type: string
+    required: false
+  - name: SERVICE_USER_MYSQLDB
+    label: USER MYSQLDB
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQLDB
+    label: PASSWORD MYSQLDB
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: DB_NAME
+    label: DB NAME
+    type: string
+    required: false
+    default: leantime-db
+  - name: SERVICE_PASSWORD_64_SALT
+    label: PASSWORD 64 SALT
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SESSION_EXPIRATION
+    label: SESSION EXPIRATION
+    type: string
+    required: false
+    default: "28800"
+  - name: USE_REDIS
+    label: USE REDIS
+    type: string
+    required: false
+    default: "true"
+  - name: REDIS_PORT
+    label: REDIS PORT
+    type: string
+    required: false
+    default: "6379"
+  - name: REDIS_SCHEME
+    label: REDIS SCHEME
+    type: string
+    required: false
+    default: tcp
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

@@ -1,0 +1,61 @@
+slug: coolify-fileflows
+name: Fileflows
+displayName: Fileflows
+description: FileFlows can drastically reduce your files, up to 90%, saving you
+  space and money. No need to buy more hard drives, just shrink your files and
+  start saving.
+version: latest
+icon: app-window
+category: apps
+tags:
+  - media
+  - transcode
+  - convert
+  - h265
+docs:
+  url: https://fileflows.com/docs/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5000
+    protocol: tcp
+    description: Application port 5000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: America/Toronto
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
+healthCheck:
+  type: http
+  port: 5000
+  path: /api/system/version
+  interval: 2
+  timeout: 10

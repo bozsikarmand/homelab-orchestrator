@@ -1,0 +1,20 @@
+services:
+  babybuddy:
+    image: lscr.io/linuxserver/babybuddy:latest
+    environment:
+      - SERVICE_FQDN_BABYBUDDY
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+      - CSRF_TRUSTED_ORIGINS=$SERVICE_FQDN_BABYBUDDY
+    volumes:
+      - babybuddy-config:/config
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://127.0.0.1:8000
+      interval: 2s
+      timeout: 10s
+      retries: 15

@@ -1,0 +1,76 @@
+slug: coolify-rocketchat
+name: Rocketchat
+displayName: Rocketchat
+description: Self-hosted, secure and highly customizable open-source
+  communication platform for organizations with sophisticated security and
+  privacy concerns.
+version: 8.0.1
+icon: app-window
+category: apps
+tags:
+  - rocketchat
+  - chat
+  - communication
+  - privacy
+  - mongodb
+docs:
+  url: https://github.com/RocketChat/Rocket.Chat?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 3000
+    protocol: tcp
+    description: Application port 3000
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: MONGODB_ADVERTISED_HOSTNAME
+    label: MONGODB ADVERTISED HOSTNAME
+    type: string
+    required: false
+    default: mongodb
+  - name: MONGODB_INITIAL_PRIMARY_PORT_NUMBER
+    label: MONGODB INITIAL PRIMARY PORT NUMBER
+    type: string
+    required: false
+    default: "27017"
+  - name: MONGODB_DATABASE
+    label: MONGODB DATABASE
+    type: string
+    required: false
+    default: rocketchat
+  - name: MONGODB_REPLICA_SET_NAME
+    label: MONGODB REPLICA SET NAME
+    type: string
+    required: false
+    default: rs0
+  - name: MAIL_URL
+    label: MAIL URL
+    type: string
+    required: false
+    default: test@example.com
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

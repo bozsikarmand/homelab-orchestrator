@@ -1,0 +1,113 @@
+slug: coolify-gitlab
+name: Gitlab
+displayName: Gitlab
+description: The all-in-one DevOps platform for seamless collaboration and
+  continuous delivery.
+version: latest
+icon: code-2
+category: development
+tags:
+  - gitlab
+  - devops
+  - continuousintegration
+  - continuousdelivery
+  - versioncontrol
+docs:
+  url: https://docs.gitlab.com/ee/install/docker.html?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 22
+    protocol: tcp
+    description: Container port 22
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: UTC
+  - name: GITLAB_TIMEZONE
+    label: GITLAB TIMEZONE
+    type: string
+    required: false
+    default: UTC
+  - name: GITLAB_SMTP_ENABLE
+    label: GITLAB SMTP ENABLE
+    type: string
+    required: false
+    default: "false"
+  - name: GITLAB_SMTP_PORT
+    label: GITLAB SMTP PORT
+    type: string
+    required: false
+    default: "587"
+  - name: GITLAB_SMTP_USER_NAME
+    label: GITLAB SMTP USER NAME
+    type: string
+    required: false
+  - name: GITLAB_SMTP_PASSWORD
+    label: GITLAB SMTP PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: GITLAB_SMTP_DOMAIN
+    label: GITLAB SMTP DOMAIN
+    type: string
+    required: false
+  - name: GITLAB_STARTTLS_AUTO
+    label: GITLAB STARTTLS AUTO
+    type: string
+    required: false
+    default: "true"
+  - name: GITLAB_SMTP_TLS
+    label: GITLAB SMTP TLS
+    type: string
+    required: false
+    default: "false"
+  - name: GITLAB_EMAIL_FROM
+    label: GITLAB EMAIL FROM
+    type: string
+    required: false
+  - name: SERVICE_FQDN_GITLAB
+    label: FQDN GITLAB
+    type: string
+    required: false
+  - name: GITLAB_SMTP_ADDRESS
+    label: GITLAB SMTP ADDRESS
+    type: string
+    required: false
+  - name: GITLAB_EMAIL_REPLY_TO
+    label: GITLAB EMAIL REPLY TO
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

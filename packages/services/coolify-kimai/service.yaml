@@ -1,0 +1,91 @@
+slug: coolify-kimai
+name: Kimai
+displayName: Kimai
+description: Open source time-tracking app.
+version: apache
+icon: app-window
+category: apps
+tags:
+  - time-tracking
+  - open-source
+docs:
+  url: https://www.kimai.org/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 8001
+    protocol: tcp
+    description: Application port 8001
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_PASSWORD_APPSECRET
+    label: PASSWORD APPSECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAILER_FROM
+    label: MAILER FROM
+    type: string
+    required: false
+    default: kimai@example.com
+  - name: MAILER_URL
+    label: MAILER URL
+    type: string
+    required: false
+    default: null://null
+  - name: ADMINMAIL
+    label: ADMINMAIL
+    type: string
+    required: false
+    default: admin@kimai.local
+  - name: SERVICE_PASSWORD_ADMINPASS
+    label: PASSWORD ADMINPASS
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: SERVICE_USER_MYSQL
+    label: USER MYSQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQL
+    label: PASSWORD MYSQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MYSQL_DATABASE
+    label: MYSQL DATABASE
+    type: string
+    required: false
+  - name: TRUSTED_HOSTS
+    label: TRUSTED HOSTS
+    type: string
+    required: false
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

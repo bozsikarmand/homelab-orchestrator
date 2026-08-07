@@ -1,0 +1,132 @@
+slug: coolify-bookstack
+name: Bookstack
+displayName: Bookstack
+description: BookStack is a simple, self-hosted, easy-to-use platform for
+  organising and storing information
+version: latest
+icon: app-window
+category: apps
+tags:
+  - free-and-open-source
+  - mfa
+  - dark-light-themes
+  - searchable
+  - connected
+docs:
+  url: https://www.bookstackapp.com/docs/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 80
+    protocol: tcp
+    description: Application port 80
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: SERVICE_FQDN_BOOKSTACK
+    label: FQDN BOOKSTACK
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_APPKEY
+    label: PASSWORD APPKEY
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: TZ
+    label: TZ
+    type: string
+    required: false
+    default: Europe/Berlin
+  - name: SERVICE_USER_MYSQL
+    label: USER MYSQL
+    type: string
+    required: false
+  - name: SERVICE_PASSWORD_MYSQL
+    label: PASSWORD MYSQL
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MYSQL_DATABASE
+    label: MYSQL DATABASE
+    type: string
+    required: false
+    default: bookstackapp
+  - name: QUEUE_CONNECTION
+    label: QUEUE CONNECTION
+    type: string
+    required: false
+  - name: GITHUB_APP_ID
+    label: GITHUB APP ID
+    type: string
+    required: false
+  - name: GITHUB_APP_SECRET
+    label: GITHUB APP SECRET
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAIL_DRIVER
+    label: MAIL DRIVER
+    type: string
+    required: false
+    default: smtp
+  - name: MAIL_HOST
+    label: MAIL HOST
+    type: string
+    required: false
+  - name: MAIL_PORT
+    label: MAIL PORT
+    type: string
+    required: false
+    default: "587"
+  - name: MAIL_ENCRYPTION
+    label: MAIL ENCRYPTION
+    type: string
+    required: false
+    default: tls
+  - name: MAIL_USERNAME
+    label: MAIL USERNAME
+    type: string
+    required: false
+  - name: MAIL_PASSWORD
+    label: MAIL PASSWORD
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: MAIL_FROM
+    label: MAIL FROM
+    type: string
+    required: false
+  - name: MAIL_FROM_NAME
+    label: MAIL FROM NAME
+    type: string
+    required: false
+    default: BookStack
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID

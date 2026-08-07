@@ -1,0 +1,72 @@
+slug: coolify-openobserve
+name: Openobserve
+displayName: Openobserve
+description: Cloud-native observability platform for logs, metrics, traces, RUM,
+  errors and session replays — a 140x cheaper alternative to Elasticsearch,
+  Splunk and Datadog.
+version: v0.90.0
+icon: activity
+category: monitoring
+tags:
+  - logs
+  - metrics
+  - traces
+  - observability
+  - monitoring
+docs:
+  url: https://openobserve.ai/docs/?utm_source=coolify.io
+resources:
+  minCores: 1
+  minMemoryMB: 1024
+  minDiskGB: 20
+  recommendedCores: 2
+  recommendedMemoryMB: 2048
+  recommendedDiskGB: 40
+dependencies: []
+dependents: []
+ports:
+  - port: 5080
+    protocol: tcp
+    description: Application port 5080
+skipCloudflareDns: false
+skipTraefikRouter: false
+variables:
+  - name: SERVICE_FQDN
+    label: Service Domain
+    type: string
+    required: false
+    default: ""
+  - name: ZO_ROOT_USER_EMAIL
+    label: ZO ROOT USER EMAIL
+    type: string
+    required: false
+    default: root@example.com
+  - name: SERVICE_PASSWORD_OPENOBSERVE
+    label: PASSWORD OPENOBSERVE
+    type: password
+    required: false
+    generate: true
+    generateLength: 32
+  - name: ZO_TELEMETRY
+    label: ZO TELEMETRY
+    type: string
+    required: false
+    default: "false"
+  - name: ZO_COOKIE_SECURE_ONLY
+    label: ZO COOKIE SECURE ONLY
+    type: string
+    required: false
+    default: "true"
+terraform:
+  module: file:///app/packages/services/container-service/terraform
+  injectOrchestratorUrl: false
+  variableMapping:
+    service_name: slug
+    compose_yaml_base64: compose_yaml_base64
+    environment_base64: environment_base64
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: VM IP Address
+    - name: vm_id
+      label: VM ID
