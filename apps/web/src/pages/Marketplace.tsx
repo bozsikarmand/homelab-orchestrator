@@ -604,6 +604,21 @@ export default function Marketplace() {
   // If service defines its own VISIBLE IP variables, hide the standard infra IP/VM ID fields
   const hasOwnIpVars = visibleVars.some((v: any) => v.name.includes('ip_address'));
 
+  const deployErrors = useMemo(() => {
+    const errors: Record<string, string> = {};
+    if (!deployForm.name.trim()) errors.name = t('common.required');
+    if (!deployForm.serverId) errors.serverId = t('common.required');
+    if (!hasOwnIpVars && deployForm.serverId && !deployForm.config.ip_address?.trim()) {
+      errors.ip_address = t('common.required');
+    }
+    if (storagePools.length > 0 && deployForm.serverId && !deployForm.config.storage_pool) {
+      errors.storage_pool = t('common.required');
+    }
+    return errors;
+  }, [deployForm, hasOwnIpVars, storagePools, t]);
+
+  const selectedServerName = servers.find((s: any) => s.id === deployForm.serverId)?.name;
+
   // Detect VM prefixes for per-VM SSH key fields based on VISIBLE variables
   const vmPrefixes: string[] = visibleVars
     .map((v: any) => v.name.match(/^(.+)_ip_address$/)?.[1])
@@ -794,9 +809,13 @@ export default function Marketplace() {
                     type="text"
                     value={deployForm.name}
                     onChange={(e) => setDeployForm((f) => ({ ...f, name: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    className={clsx(
+                      'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                      deployErrors.name ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                    )}
                     required
                   />
+                  {deployErrors.name && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.name}</p>}
                 </div>
 
                 <div>
@@ -804,7 +823,10 @@ export default function Marketplace() {
                   <select
                     value={deployForm.serverId}
                     onChange={(e) => setDeployForm((f) => ({ ...f, serverId: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    className={clsx(
+                      'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                      deployErrors.serverId ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                    )}
                     required
                   >
                     <option value="">--</option>
@@ -812,6 +834,7 @@ export default function Marketplace() {
                       <option key={s.id} value={s.id}>{s.name} ({s.ipAddress})</option>
                     ))}
                   </select>
+                  {deployErrors.serverId && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.serverId}</p>}
                 </div>
 
                 {/* Storage pool selector */}
@@ -821,7 +844,10 @@ export default function Marketplace() {
                     <select
                       value={deployForm.config.storage_pool ?? ''}
                       onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, storage_pool: e.target.value } }))}
-                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                      className={clsx(
+                        'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                        deployErrors.storage_pool ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                      )}
                     >
                       {storagePools.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -829,6 +855,7 @@ export default function Marketplace() {
                         </option>
                       ))}
                     </select>
+                    {deployErrors.storage_pool && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.storage_pool}</p>}
                   </div>
                 )}
 
@@ -842,9 +869,13 @@ export default function Marketplace() {
                         value={deployForm.config.ip_address ?? ''}
                         onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
                         placeholder={t('common.eg', { example: '10.0.0.20/24' })}
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                        className={clsx(
+                          'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                          deployErrors.ip_address ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                        )}
                         required
                       />
+                      {deployErrors.ip_address && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.ip_address}</p>}
                     </div>
                     <details className="text-sm">
                       <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
@@ -949,17 +980,31 @@ export default function Marketplace() {
                 )}
               </div>
 
-              <div className="flex justify-end gap-3 p-6 pt-4 border-t border-gray-200 dark:border-gray-800">
-                <button type="button" onClick={() => setDeploySlug(null)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={deployMutation.isPending || providerErrors.length > 0}
-                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {deployMutation.isPending ? t('marketplace.deploying') : t('common.deploy')}
-                </button>
+              <div className="sticky bottom-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 p-4 space-y-3">
+                <div className="text-sm text-gray-600 dark:text-gray-400">
+                  <span className="font-medium text-gray-900 dark:text-white">{t('marketplace.summary', { defaultValue: 'Deploy summary' })}:</span>{' '}
+                  {selectedServerName ? (
+                    <>
+                      {deployingService?.displayName || deployingService?.name} → {selectedServerName}
+                      {deployForm.config.ip_address && ` @ ${deployForm.config.ip_address}`}
+                      {deployForm.config.storage_pool && ` (${deployForm.config.storage_pool})`}
+                    </>
+                  ) : (
+                    <span className="text-gray-400">{t('marketplace.selectServerToSeeSummary', { defaultValue: 'Select a target server' })}</span>
+                  )}
+                </div>
+                <div className="flex justify-end gap-3">
+                  <button type="button" onClick={() => setDeploySlug(null)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={deployMutation.isPending || providerErrors.length > 0 || Object.keys(deployErrors).length > 0}
+                    className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    {deployMutation.isPending ? t('marketplace.deploying') : t('common.deploy')}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

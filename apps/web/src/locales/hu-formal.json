@@ -197,7 +197,9 @@
     "sshPlaceholderVm": "ssh-ed25519 AAAA... (opcionális, SSH hozzáférés a {{prefix}} VM-hez)",
     "errorNextVmid": "Nem sikerült lekérni a következő VM ID-t: {{message}}",
     "errorIpSuggestion": "Nem sikerült IP-cím javaslatot készíteni: {{message}}",
-    "errorStoragePools": "Nem sikerült lekérni a tárolóhelyeket: {{message}}"
+    "errorStoragePools": "Nem sikerült lekérni a tárolóhelyeket: {{message}}",
+    "summary": "Telepítési összefoglaló",
+    "selectServerToSeeSummary": "Válasszon célszervert"
   },
   "services": {
     "title": "Szolgáltatások",
