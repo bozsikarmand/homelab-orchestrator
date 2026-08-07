@@ -136,14 +136,15 @@ export default function ServerDetail() {
   const { data: snapshotSchedulesData } = useQuery({
     queryKey: ['snapshot-schedules', id],
     queryFn: () => api.get<{ schedules: any[] }>(`/servers/${id}/snapshot-schedules`),
-    enabled: !!id && server?.provider?.type === 'PROXMOX',
+    enabled: !!id && data?.server?.provider?.type === 'PROXMOX',
   });
 
   useEffect(() => {
+    const server = data?.server;
     if (server) {
       setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
     }
-  }, [server?.costPerHour, server?.costCurrency]);
+  }, [data?.server?.costPerHour, data?.server?.costCurrency]);
 
   const { isComplete: pendingJobComplete } = useJobLogs(pendingJobId);
 
