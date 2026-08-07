@@ -7,6 +7,34 @@ export const eventsRouter: Router = Router();
 // Active SSE connections per job ID
 const clients = new Map<string, Set<Response>>();
 
+function safeWrite(client: Response, payload: string): boolean {
+  if (client.writableEnded || client.destroyed) return false;
+  try {
+    return client.write(payload);
+  } catch (err) {
+    console.warn('SSE write failed, evicting client:', err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+function evictClient(jobId: string, client: Response): void {
+  clients.get(jobId)?.delete(client);
+  if (clients.get(jobId)?.size === 0) {
+    clients.delete(jobId);
+  }
+}
+
+function closeClient(jobId: string, client: Response): void {
+  evictClient(jobId, client);
+  if (!client.writableEnded) {
+    try {
+      client.end();
+    } catch {
+      // already closed
+    }
+  }
+}
+
 /**
  * SSE endpoint for streaming job logs in real time.
  *
@@ -43,7 +71,7 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   res.setHeader('X-Accel-Buffering', 'no');
 
   // Initial connection event
-  res.write(`event: connected\ndata: ${JSON.stringify({ jobId })}\n\n`);
+  safeWrite(res, `event: connected\ndata: ${JSON.stringify({ jobId })}\n\n`);
 
   // Replay existing logs
   const existingLogs = await prisma.jobLog.findMany({
@@ -52,15 +80,21 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   });
 
   for (const log of existingLogs) {
-    res.write(`event: log\ndata: ${JSON.stringify(log)}\n\n`);
+    if (!safeWrite(res, `event: log\ndata: ${JSON.stringify(log)}\n\n`)) {
+      res.end();
+      return;
+    }
   }
 
   // Current status
-  res.write(`event: status\ndata: ${JSON.stringify({ status: job.status, progress: job.progress })}\n\n`);
+  if (!safeWrite(res, `event: status\ndata: ${JSON.stringify({ status: job.status, progress: job.progress })}\n\n`)) {
+    res.end();
+    return;
+  }
 
   // If job is already finished, close immediately
   if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status)) {
-    res.write(`event: complete\ndata: ${JSON.stringify({ status: job.status, error: job.error })}\n\n`);
+    safeWrite(res, `event: complete\ndata: ${JSON.stringify({ status: job.status, error: job.error })}\n\n`);
     res.end();
     return;
   }
@@ -71,19 +105,27 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   }
   clients.get(jobId)!.add(res);
 
+  res.on('error', (err) => {
+    console.warn(`SSE response error for job ${jobId}:`, err.message);
+    clearInterval(heartbeat);
+    evictClient(jobId, res);
+  });
+
   // Heartbeat every 30s
   const heartbeat = setInterval(() => {
-    res.write(': heartbeat\n\n');
+    if (!safeWrite(res, ': heartbeat\n\n')) {
+      clearInterval(heartbeat);
+      closeClient(jobId, res);
+    }
   }, 30_000);
 
   // Cleanup on disconnect
-  req.on('close', () => {
+  const cleanup = () => {
     clearInterval(heartbeat);
-    clients.get(jobId)?.delete(res);
-    if (clients.get(jobId)?.size === 0) {
-      clients.delete(jobId);
-    }
-  });
+    evictClient(jobId, res);
+  };
+  req.on('close', cleanup);
+  req.socket.on('close', cleanup);
 });
 
 /**
@@ -100,7 +142,9 @@ export function emitJobLog(jobId: string, log: {
 
   const data = JSON.stringify(log);
   for (const client of jobClients) {
-    client.write(`event: log\ndata: ${data}\n\n`);
+    if (!safeWrite(client, `event: log\ndata: ${data}\n\n`)) {
+      evictClient(jobId, client);
+    }
   }
 }
 
@@ -114,14 +158,16 @@ export function emitJobStatus(jobId: string, status: string, extra?: { progress?
 
   const data = JSON.stringify({ status, ...extra });
   for (const client of jobClients) {
-    client.write(`event: status\ndata: ${data}\n\n`);
+    if (!safeWrite(client, `event: status\ndata: ${data}\n\n`)) {
+      evictClient(jobId, client);
+    }
   }
 
   if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(status)) {
     const completeData = JSON.stringify({ status, error: extra?.error });
     for (const client of jobClients) {
-      client.write(`event: complete\ndata: ${completeData}\n\n`);
-      client.end();
+      safeWrite(client, `event: complete\ndata: ${completeData}\n\n`);
+      closeClient(jobId, client);
     }
     clients.delete(jobId);
   }

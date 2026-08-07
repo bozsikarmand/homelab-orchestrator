@@ -2,6 +2,7 @@ import { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
 import { getDeployEngine } from '../../services/deploy-engine.js';
 import { JobLogger } from '../log.js';
+import { getJobSignal } from '../signals.js';
 
 export async function handleDestroyService(job: Job): Promise<void> {
   const { jobId, serviceId } = job.data;
@@ -25,6 +26,7 @@ export async function handleDestroyService(job: Job): Promise<void> {
     return;
   }
 
+  const signal = getJobSignal(jobId);
   const engine = getDeployEngine();
-  await engine.destroy(service, service.server.provider, logger);
+  await engine.destroy(service, service.server.provider, logger, signal);
 }

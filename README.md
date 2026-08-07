@@ -42,7 +42,7 @@ ssh -N -L 8080:<VM_IP>:8080 root@<proxmox-host>
 cp .env.example .env
 # Edit .env with your values
 podman compose up -d
-# Open http://localhost:8080
+# Open http://localhost:8080  (WEB_PORT from .env.example; compose default is 8082)
 ```
 
 ## Documentation
@@ -56,8 +56,10 @@ apps/
   api/          Express API (TypeScript)
   web/          React frontend (Vite + Tailwind)
 packages/
-  shared/       Shared types
-  services/     Service catalog (YAML + Terraform)
+  shared/       Shared types and conditional rendering helpers
+  services/     Service catalog (YAML + Terraform/OpenTofu modules)
+  applications/ Application catalog (e.g., APEX apps) for one-click deploy
+  cli/          Internal CLI helpers and admin scripts
 ```
 
 ## Tech Stack

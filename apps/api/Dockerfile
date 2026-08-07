@@ -40,7 +40,21 @@ RUN pnpm --filter @homelab/api exec prisma generate
 RUN pnpm --filter @homelab/api build
 
 # =============================================================================
-# Stage 4: Production — minimal runtime
+# Stage 4: Production dependencies — compile native modules with prod deps only
+# =============================================================================
+FROM deps AS prod-deps
+
+RUN apk add --no-cache build-base python3 make g++ && \
+    rm -rf node_modules apps/*/node_modules packages/*/node_modules && \
+    pnpm install --prod --frozen-lockfile && \
+    pnpm --filter @homelab/api exec prisma generate && \
+    apk del build-base python3 make g++ && \
+    rm -rf /root/.cache/pnpm /root/.local/share/pnpm/store && \
+    rm -rf /app/node_modules/.pnpm/ssh2@*/node_modules/ssh2/test 2>/dev/null; \
+    rm -rf /etc/ssh/ssh_host_* 2>/dev/null; true
+
+# =============================================================================
+# Stage 5: Production — minimal runtime
 # =============================================================================
 FROM node:22-alpine AS production
 
@@ -54,7 +68,8 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   unzip \
   jq \
   git \
-  su-exec
+  su-exec \
+  ansible
 
 # Install OpenTofu (multi-arch)
 ARG TOFU_VERSION=1.11.5
@@ -75,6 +90,13 @@ COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 COPY packages/services/package.json packages/services/
 
+# Copy pre-built prod dependencies (native modules already compiled)
+COPY --from=prod-deps /app/node_modules/ node_modules/
+COPY --from=prod-deps /app/apps/api/node_modules/ apps/api/node_modules/
+COPY --from=prod-deps /app/packages/shared/node_modules/ packages/shared/node_modules/
+COPY --from=prod-deps /app/packages/services/node_modules/ packages/services/node_modules/
+COPY --from=prod-deps /app/apps/api/src/generated/prisma/ apps/api/src/generated/prisma/
+
 # Copy built artifacts
 COPY --from=build /app/apps/api/dist/ apps/api/dist/
 COPY --from=build /app/apps/api/prisma/ apps/api/prisma/
@@ -83,19 +105,6 @@ COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
 
 # Copy service catalog + terraform modules (needed at runtime)
 COPY packages/services/ packages/services/
-
-# Install deps, generate Prisma client, then reinstall prod-only in one layer.
-# Build tools are kept only for the install phase so optional native bindings
-# (ssh2 crypto, cpu-features) actually compile instead of silently falling back.
-RUN apk add --no-cache build-base python3 make g++ && \
-    pnpm install && \
-    pnpm --filter @homelab/api exec prisma generate && \
-    rm -rf node_modules apps/*/node_modules packages/*/node_modules && \
-    pnpm install --prod --frozen-lockfile && \
-    apk del build-base python3 make g++ && \
-    rm -rf /root/.cache/pnpm /root/.local/share/pnpm/store && \
-    rm -rf /app/node_modules/.pnpm/ssh2@*/node_modules/ssh2/test 2>/dev/null; \
-    rm -rf /etc/ssh/ssh_host_* 2>/dev/null; true
 
 # Create non-root user
 RUN addgroup -g 1001 app && adduser -D -u 1001 -G app app

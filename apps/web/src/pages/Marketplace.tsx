@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -6,9 +6,32 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { CardSkeleton } from '../components/Skeleton';
-import { Search, Database, X, Cpu, MemoryStick, HardDrive, ChevronDown } from 'lucide-react';
+import clsx from 'clsx';
+import {
+  Search, Database, X, Cpu, MemoryStick, HardDrive, ChevronDown,
+  Rocket, Gamepad2, Container, Activity, Server, Shield, Globe, BookOpen, Lock,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 type RemoteOption = { value: string; label: string; sub?: string };
+
+const serviceIcons: Record<string, LucideIcon> = {
+  rocket: Rocket,
+  'gamepad-2': Gamepad2,
+  container: Container,
+  activity: Activity,
+  database: Database,
+  server: Server,
+  shield: Shield,
+  globe: Globe,
+  book: BookOpen,
+  lock: Lock,
+};
+
+function ServiceIcon({ icon }: { icon?: string }) {
+  const Icon = icon && serviceIcons[icon] ? serviceIcons[icon] : Database;
+  return <Icon className="h-6 w-6 text-brand-600 dark:text-brand-400" />;
+}
 
 // Cache human labels for IDs the user has picked, so chips show "EssentialsX"
 // instead of "9089" even after the search dropdown closes.
@@ -487,6 +510,7 @@ export default function Marketplace() {
     name: '',
     config: {},
   });
+  const [providerErrors, setProviderErrors] = useState<string[]>([]);
 
   const { data: orgSettings } = useQuery({
     queryKey: ['org-settings', orgId],
@@ -592,6 +616,8 @@ export default function Marketplace() {
   const [storagePools, setStoragePools] = useState<{ id: string; type: string; availableGB: number; totalGB: number }[]>([]);
   useEffect(() => {
     if (!selectedServer?.providerId || !orgId) return;
+    setProviderErrors([]);
+
     api.get<{ vmId: number }>(`/providers/${orgId}/${selectedServer.providerId}/next-vmid`)
       .then((res) => {
         setDeployForm((f) => ({
@@ -599,7 +625,9 @@ export default function Marketplace() {
           config: { ...f.config, vm_id: f.config.vm_id || String(res.vmId) },
         }));
       })
-      .catch(() => {});
+      .catch((err) => {
+        setProviderErrors((prev) => [...prev, t('marketplace.errorNextVmid', { message: err.message })]);
+      });
 
     // Auto-suggest next available IP from deployed services
     api.get<{ services: any[] }>(`/services/org/${orgId}`)
@@ -619,7 +647,10 @@ export default function Marketplace() {
           }));
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        setProviderErrors((prev) => [...prev, t('marketplace.errorIpSuggestion', { message: err.message })]);
+      });
+
     api.get<{ pools: typeof storagePools }>(`/providers/${orgId}/${selectedServer.providerId}/storage-pools`)
       .then((res) => {
         const pools = res.pools || [];
@@ -631,8 +662,26 @@ export default function Marketplace() {
           }));
         }
       })
-      .catch(() => setStoragePools([]));
-  }, [selectedServer?.providerId, orgId]);
+      .catch((err) => {
+        setStoragePools([]);
+        setProviderErrors((prev) => [...prev, t('marketplace.errorStoragePools', { message: err.message })]);
+      });
+  }, [selectedServer?.providerId, orgId, t]);
+
+  const deployErrors = useMemo(() => {
+    const errors: Record<string, string> = {};
+    if (!deployForm.name.trim()) errors.name = t('common.required');
+    if (!deployForm.serverId) errors.serverId = t('common.required');
+    if (!hasOwnIpVars && deployForm.serverId && !deployForm.config.ip_address?.trim()) {
+      errors.ip_address = t('common.required');
+    }
+    if (storagePools.length > 0 && deployForm.serverId && !deployForm.config.storage_pool) {
+      errors.storage_pool = t('common.required');
+    }
+    return errors;
+  }, [deployForm, hasOwnIpVars, storagePools, t]);
+
+  const selectedServerName = servers.find((s: any) => s.id === deployForm.serverId)?.name;
 
   return (
     <div>
@@ -670,7 +719,7 @@ export default function Marketplace() {
             >
               <div className="flex items-start gap-4 mb-4">
                 <div className="rounded-lg bg-brand-100 dark:bg-brand-900/40 p-3 shrink-0">
-                  <Database className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+                  <ServiceIcon icon={service.icon} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-semibold text-gray-900 dark:text-white">
@@ -747,15 +796,27 @@ export default function Marketplace() {
               className="flex flex-col flex-1 min-h-0"
             >
               <div className="overflow-y-auto flex-1 p-6 space-y-4">
+                {providerErrors.length > 0 && (
+                  <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-3 py-2 text-sm text-red-700 dark:text-red-300 space-y-1">
+                    {providerErrors.map((err, idx) => (
+                      <p key={idx}>{err}</p>
+                    ))}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('common.name')}</label>
                   <input
                     type="text"
                     value={deployForm.name}
                     onChange={(e) => setDeployForm((f) => ({ ...f, name: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    className={clsx(
+                      'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                      deployErrors.name ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                    )}
                     required
                   />
+                  {deployErrors.name && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.name}</p>}
                 </div>
 
                 <div>
@@ -763,7 +824,10 @@ export default function Marketplace() {
                   <select
                     value={deployForm.serverId}
                     onChange={(e) => setDeployForm((f) => ({ ...f, serverId: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    className={clsx(
+                      'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                      deployErrors.serverId ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                    )}
                     required
                   >
                     <option value="">--</option>
@@ -771,6 +835,7 @@ export default function Marketplace() {
                       <option key={s.id} value={s.id}>{s.name} ({s.ipAddress})</option>
                     ))}
                   </select>
+                  {deployErrors.serverId && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.serverId}</p>}
                 </div>
 
                 {/* Storage pool selector */}
@@ -780,7 +845,10 @@ export default function Marketplace() {
                     <select
                       value={deployForm.config.storage_pool ?? ''}
                       onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, storage_pool: e.target.value } }))}
-                      className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                      className={clsx(
+                        'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                        deployErrors.storage_pool ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                      )}
                     >
                       {storagePools.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -788,6 +856,7 @@ export default function Marketplace() {
                         </option>
                       ))}
                     </select>
+                    {deployErrors.storage_pool && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.storage_pool}</p>}
                   </div>
                 )}
 
@@ -801,9 +870,13 @@ export default function Marketplace() {
                         value={deployForm.config.ip_address ?? ''}
                         onChange={(e) => setDeployForm((f) => ({ ...f, config: { ...f.config, ip_address: e.target.value } }))}
                         placeholder={t('common.eg', { example: '10.0.0.20/24' })}
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                        className={clsx(
+                          'w-full rounded-lg border px-3 py-2 text-gray-900 dark:text-white bg-white dark:bg-gray-800',
+                          deployErrors.ip_address ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-700 focus:border-brand-500 focus:ring-brand-500',
+                        )}
                         required
                       />
+                      {deployErrors.ip_address && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{deployErrors.ip_address}</p>}
                     </div>
                     <details className="text-sm">
                       <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
@@ -908,17 +981,31 @@ export default function Marketplace() {
                 )}
               </div>
 
-              <div className="flex justify-end gap-3 p-6 pt-4 border-t border-gray-200 dark:border-gray-800">
-                <button type="button" onClick={() => setDeploySlug(null)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={deployMutation.isPending}
-                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {deployMutation.isPending ? t('marketplace.deploying') : t('common.deploy')}
-                </button>
+              <div className="sticky bottom-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 p-4 space-y-3">
+                <div className="text-sm text-gray-600 dark:text-gray-400">
+                  <span className="font-medium text-gray-900 dark:text-white">{t('marketplace.summary', { defaultValue: 'Deploy summary' })}:</span>{' '}
+                  {selectedServerName ? (
+                    <>
+                      {deployingService?.displayName || deployingService?.name} → {selectedServerName}
+                      {deployForm.config.ip_address && ` @ ${deployForm.config.ip_address}`}
+                      {deployForm.config.storage_pool && ` (${deployForm.config.storage_pool})`}
+                    </>
+                  ) : (
+                    <span className="text-gray-400">{t('marketplace.selectServerToSeeSummary', { defaultValue: 'Select a target server' })}</span>
+                  )}
+                </div>
+                <div className="flex justify-end gap-3">
+                  <button type="button" onClick={() => setDeploySlug(null)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={deployMutation.isPending || providerErrors.length > 0 || Object.keys(deployErrors).length > 0}
+                    className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    {deployMutation.isPending ? t('marketplace.deploying') : t('common.deploy')}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

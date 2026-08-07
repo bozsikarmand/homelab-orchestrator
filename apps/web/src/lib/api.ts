@@ -1,5 +1,9 @@
 const API_BASE = '/api';
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 class ApiClient {
   private refreshPromise: Promise<void> | null = null;
   private currentOrgId: string | null = null;
@@ -33,17 +37,39 @@ class ApiClient {
   // HTTP methods
   // ---------------------------------------------------------------------------
 
-  async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  async request<T>(endpoint: string, options: RequestInit = {}, retryCount = 0): Promise<T> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...(options.headers as Record<string, string>),
     };
 
-    const response = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      headers,
-      credentials: 'include',
-    });
+    // Preserve body string so retries (401 refresh / transient failures) can re-send it.
+    const bodyString = options.body ? String(options.body) : undefined;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30_000);
+
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers,
+        body: bodyString,
+        credentials: 'include',
+        signal: controller.signal,
+      });
+    } catch (err) {
+      clearTimeout(timeoutId);
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      // Retry transient network errors / timeouts for idempotent methods only.
+      if (isTimeout && retryCount < 2 && (!options.method || options.method === 'GET' || options.method === 'DELETE' || options.method === 'HEAD')) {
+        await delay(300 * (retryCount + 1));
+        return this.request<T>(endpoint, options, retryCount + 1);
+      }
+      throw new ApiError(0, isTimeout ? 'Request timed out' : 'Network error', 'NETWORK_ERROR');
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     // Auto-refresh on 401 (skip for auth endpoints to avoid loops)
     if (response.status === 401 && !endpoint.startsWith('/auth/')) {
@@ -54,6 +80,7 @@ class ApiClient {
       const retry = await fetch(`${API_BASE}${endpoint}`, {
         ...options,
         headers,
+        body: bodyString,
         credentials: 'include',
       });
       if (!retry.ok) {

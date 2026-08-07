@@ -1,11 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { StatusBadge } from '../components/StatusBadge';
-import { CardSkeleton } from '../components/Skeleton';
+import { CardSkeleton, Skeleton } from '../components/Skeleton';
 import { Server, Box, Activity, Plus, ArrowRight, Wallet, History, Settings2 } from 'lucide-react';
 import clsx from 'clsx';
 import { formatDistanceToNow } from '../lib/utils';
@@ -95,18 +95,17 @@ export default function Dashboard() {
   const readyServers = servers.filter((s: any) => s.status === 'READY' || s.status === 'CONNECTED').length;
   const runningServices = services.filter((s: any) => s.status === 'RUNNING').length;
 
-  if (serversLoading || servicesLoading) {
-    return (
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-8">{t('dashboard.title')}</h1>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      </div>
-    );
-  }
+  const avgCpu = useMemo(() => {
+    if (servers.length === 0) return 0;
+    return servers.reduce((acc: number, s: any) => acc + ((s.cpuUsage || 0) * 100), 0) / servers.length;
+  }, [servers]);
+
+  const costByTagPercentages = useMemo(() => {
+    if (!costByTagData || costByTagData.total === 0) return {} as Record<string, number>;
+    return Object.fromEntries(
+      costByTagData.tags.map((tag: any) => [tag.tag, (tag.amount / costByTagData.total) * 100]),
+    ) as Record<string, number>;
+  }, [costByTagData]);
 
   return (
     <div>
@@ -178,7 +177,7 @@ export default function Dashboard() {
                   <span className="text-gray-900 dark:text-white font-medium">{tag.amount.toFixed(2)} {tag.currency}</span>
                 </div>
                 <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-brand-600" style={{ width: `${costByTagData.total > 0 ? (tag.amount / costByTagData.total) * 100 : 0}%` }} />
+                  <div className="h-full rounded-full bg-brand-600" style={{ width: `${costByTagPercentages[tag.tag] ?? 0}%` }} />
                 </div>
               </div>
             ))}
@@ -196,7 +195,7 @@ export default function Dashboard() {
             </div>
             <div>
               <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {readyServers}/{servers.length}
+                {serversLoading ? <Skeleton className="h-8 w-16" /> : `${readyServers}/${servers.length}`}
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
                 {t('dashboard.servers')} {t('dashboard.serversReady')}
@@ -214,7 +213,7 @@ export default function Dashboard() {
             </div>
             <div>
               <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {runningServices}/{services.length}
+                {servicesLoading ? <Skeleton className="h-8 w-16" /> : `${runningServices}/${services.length}`}
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
                 {t('dashboard.services')} {t('dashboard.servicesRunning')}
@@ -232,9 +231,7 @@ export default function Dashboard() {
             </div>
             <div>
               <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {servers.length > 0
-                  ? (servers.reduce((acc: number, s: any) => acc + ((s.cpuUsage || 0) * 100), 0) / servers.length).toFixed(0)
-                  : 0}%
+                {serversLoading ? <Skeleton className="h-8 w-16" /> : `${avgCpu.toFixed(0)}%`}
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
                 {t('dashboard.avgCpu')}
@@ -252,7 +249,7 @@ export default function Dashboard() {
             </div>
             <div>
               <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {costsData ? costsData.total.toFixed(2) : '-'}
+                {costsData ? costsData.total.toFixed(2) : <Skeleton className="h-8 w-20" />}
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-400">
                 {costsData ? `${t('dashboard.monthlyCost')} (${costsData.currency})` : t('dashboard.monthlyCost')}
@@ -288,10 +285,22 @@ export default function Dashboard() {
               {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-          {servers.length === 0 ? (
+          {serversLoading ? (
+            <div className="space-y-3">
+              <CardSkeleton />
+              <CardSkeleton />
+            </div>
+          ) : servers.length === 0 ? (
             <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
               <Server className="mx-auto h-10 w-10 text-gray-400 dark:text-gray-600" />
               <p className="mt-2 text-gray-500 dark:text-gray-400">{t('servers.noServers')}</p>
+              <Link
+                to="/servers/add"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                <Plus className="w-4 h-4" />
+                {t('dashboard.addServer')}
+              </Link>
             </div>
           ) : (
             <div className="space-y-3">
@@ -323,7 +332,12 @@ export default function Dashboard() {
               {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-          {jobs.length === 0 ? (
+          {!jobsData ? (
+            <div className="space-y-3">
+              <CardSkeleton />
+              <CardSkeleton />
+            </div>
+          ) : jobs.length === 0 ? (
             <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
               <p className="text-gray-500 dark:text-gray-400">{t('jobs.noJobs')}</p>
             </div>
@@ -369,7 +383,12 @@ export default function Dashboard() {
           </Link>
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
-          {activityData?.activity?.length ? (
+          {!activityData ? (
+            <div className="p-4 space-y-3">
+              <CardSkeleton />
+              <CardSkeleton />
+            </div>
+          ) : activityData?.activity?.length ? (
             <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {activityData.activity.map((entry: any) => (
                 <li key={entry.id} className="px-4 py-3 flex items-center justify-between">

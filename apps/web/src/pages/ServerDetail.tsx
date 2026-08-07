@@ -16,6 +16,7 @@ const SERVICE_TYPES = [
 import { api } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
+import { useJobLogs } from '../hooks/useJobLogs';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
 import { Modal } from '../components/ui/Modal';
@@ -41,9 +42,10 @@ export default function ServerDetail() {
   });
 
   const adoptMutation = useMutation({
-    mutationFn: () => api.post(`/servers/${id}/adopt`),
-    onSuccess: () => {
+    mutationFn: () => api.post<{ job: { id: string } }>(`/servers/${id}/adopt`),
+    onSuccess: (data) => {
       toast.success(t('servers.adoptStarted'));
+      setPendingJobId(data.job.id);
       queryClient.invalidateQueries({ queryKey: ['server', id] });
       queryClient.invalidateQueries({ queryKey: ['servers'] });
     },
@@ -51,9 +53,10 @@ export default function ServerDetail() {
   });
 
   const hardenMutation = useMutation({
-    mutationFn: () => api.post(`/servers/${id}/harden`),
-    onSuccess: () => {
+    mutationFn: () => api.post<{ job: { id: string } }>(`/servers/${id}/harden`),
+    onSuccess: (data) => {
       toast.success(t('servers.hardenStarted'));
+      setPendingJobId(data.job.id);
       queryClient.invalidateQueries({ queryKey: ['server', id] });
     },
     onError: (err) => toast.error(err.message),
@@ -88,6 +91,7 @@ export default function ServerDetail() {
 
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
   const [newSnapshot, setNewSnapshot] = useState({ vmId: '', name: '', cronExpression: '', retentionCount: 3 });
+  const [pendingJobId, setPendingJobId] = useState<string | null>(null);
 
   const createSnapshotScheduleMutation = useMutation({
     mutationFn: (data: any) => api.post(`/servers/${id}/snapshot-schedules`, data),
@@ -129,6 +133,29 @@ export default function ServerDetail() {
     enabled: !!id && showVmModal,
   });
 
+  const { data: snapshotSchedulesData } = useQuery({
+    queryKey: ['snapshot-schedules', id],
+    queryFn: () => api.get<{ schedules: any[] }>(`/servers/${id}/snapshot-schedules`),
+    enabled: !!id && data?.server?.provider?.type === 'PROXMOX',
+  });
+
+  useEffect(() => {
+    const server = data?.server;
+    if (server) {
+      setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
+    }
+  }, [data?.server?.costPerHour, data?.server?.costCurrency]);
+
+  const { isComplete: pendingJobComplete } = useJobLogs(pendingJobId);
+
+  useEffect(() => {
+    if (pendingJobComplete && pendingJobId) {
+      queryClient.invalidateQueries({ queryKey: ['server', id] });
+      queryClient.invalidateQueries({ queryKey: ['servers'] });
+      setPendingJobId(null);
+    }
+  }, [pendingJobComplete, pendingJobId, queryClient, id]);
+
   const adoptVmMutation = useMutation({
     mutationFn: ({ vm, orgId, serviceType, customHostname, customPort }: { vm: any; orgId: string; serviceType: string; customHostname?: string; customPort?: number }) => api.post('/services/adopt', {
       orgId,
@@ -160,16 +187,6 @@ export default function ServerDetail() {
   if (!server) {
     return <p className="text-gray-500 dark:text-gray-400">{t('servers.notFound')}</p>;
   }
-
-  const { data: snapshotSchedulesData } = useQuery({
-    queryKey: ['snapshot-schedules', id],
-    queryFn: () => api.get<{ schedules: any[] }>(`/servers/${id}/snapshot-schedules`),
-    enabled: !!id && server?.provider?.type === 'PROXMOX',
-  });
-
-  useEffect(() => {
-    setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
-  }, [server.costPerHour, server.costCurrency]);
 
   return (
     <div>
