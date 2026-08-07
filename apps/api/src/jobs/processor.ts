@@ -5,6 +5,11 @@ import { emitJobStatus } from '../routes/events.js';
 import { sendJobStatusEmail, initializeEmail } from '../services/email.js';
 import { audit } from '../services/audit.js';
 import { dispatchWebhook } from '../services/webhook-dispatcher.js';
+import {
+  registerJobSignal,
+  abortJobSignal,
+  unregisterJobSignal,
+} from './signals.js';
 
 // Import job handlers
 import { handleAdoptServer } from './handlers/adopt-server.js';
@@ -148,8 +153,12 @@ export function setupJobProcessor(): Worker {
 
       // Register for cancellation
       let cancelled = false;
+      registerJobSignal(jobId);
       runningJobs.set(jobId, {
-        cancel: () => { cancelled = true; },
+        cancel: () => {
+          cancelled = true;
+          abortJobSignal(jobId);
+        },
       });
 
       // Update job status to running (clear any error from previous attempt)
@@ -267,6 +276,7 @@ export function setupJobProcessor(): Worker {
         throw err;
       } finally {
         runningJobs.delete(jobId);
+        unregisterJobSignal(jobId);
       }
     },
     {

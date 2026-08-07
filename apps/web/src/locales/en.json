@@ -199,7 +199,12 @@
     "advancedInfra": "Advanced",
     "cores": "cores",
     "sshPlaceholder": "ssh-ed25519 AAAA... (optional, for SSH access to the VM)",
-    "sshPlaceholderVm": "ssh-ed25519 AAAA... (optional, for SSH access to {{prefix}} VM)"
+    "sshPlaceholderVm": "ssh-ed25519 AAAA... (optional, for SSH access to {{prefix}} VM)",
+    "errorNextVmid": "Could not fetch next VM ID: {{message}}",
+    "errorIpSuggestion": "Could not suggest IP address: {{message}}",
+    "errorStoragePools": "Could not fetch storage pools: {{message}}",
+    "summary": "Deploy summary",
+    "selectServerToSeeSummary": "Select a target server"
   },
   "services": {
     "title": "Services",

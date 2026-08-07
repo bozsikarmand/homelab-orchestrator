@@ -50,6 +50,7 @@ export class DeployEngine {
     definition: ServiceDefinition,
     provider: Provider,
     logger: JobLogger,
+    signal?: AbortSignal,
   ): Promise<void> {
     const tfEnv = buildTfEnv(provider);
     const runner = new TerraformRunner(tfEnv);
@@ -58,6 +59,11 @@ export class DeployEngine {
     runner.on('log', (entry) => {
       logger.log(entry.level, entry.message).catch(() => {});
     });
+
+    // Wire cancellation to the terraform runner
+    if (signal) {
+      signal.addEventListener('abort', () => runner.cancel(), { once: true });
+    }
 
     // Terraform-less path: import/adopt an existing VM without recreating it.
     if (!definition.terraform) {
@@ -626,7 +632,7 @@ export class DeployEngine {
    * Destroy a service and clean up all resources.
    * Tries terraform destroy first, falls back to Proxmox API if that fails.
    */
-  async destroy(service: Service, provider: Provider, logger: JobLogger): Promise<void> {
+  async destroy(service: Service, provider: Provider, logger: JobLogger, signal?: AbortSignal): Promise<void> {
     let tfDestroyed = false;
 
     let workspaceExists = false;
@@ -648,6 +654,10 @@ export class DeployEngine {
       runner.on('log', (entry) => {
         logger.log(entry.level, entry.message).catch(() => {});
       });
+
+      if (signal) {
+        signal.addEventListener('abort', () => runner.cancel(), { once: true });
+      }
 
       await writeProviderConfig(service.tfStatePath, provider);
 

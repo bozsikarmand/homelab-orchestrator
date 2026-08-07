@@ -34,8 +34,15 @@ fi
 # Run Prisma migrations as app user
 echo "Running database migrations..."
 echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
-su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma db push --accept-data-loss 2>&1" || \
-  echo "Migration warning (non-fatal)"
+if [ "$NODE_ENV" = "production" ]; then
+  echo "Using prisma migrate deploy (production mode)"
+  su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma migrate deploy 2>&1" || \
+    echo "Migration warning (non-fatal)"
+else
+  echo "Using prisma db push (development mode)"
+  su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma db push --accept-data-loss 2>&1" || \
+    echo "Migration warning (non-fatal)"
+fi
 
 echo "Starting API server..."
 exec su-exec app "$@"
