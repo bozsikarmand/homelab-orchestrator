@@ -487,6 +487,7 @@ export default function Marketplace() {
     name: '',
     config: {},
   });
+  const [providerErrors, setProviderErrors] = useState<string[]>([]);
 
   const { data: orgSettings } = useQuery({
     queryKey: ['org-settings', orgId],
@@ -592,6 +593,8 @@ export default function Marketplace() {
   const [storagePools, setStoragePools] = useState<{ id: string; type: string; availableGB: number; totalGB: number }[]>([]);
   useEffect(() => {
     if (!selectedServer?.providerId || !orgId) return;
+    setProviderErrors([]);
+
     api.get<{ vmId: number }>(`/providers/${orgId}/${selectedServer.providerId}/next-vmid`)
       .then((res) => {
         setDeployForm((f) => ({
@@ -599,7 +602,9 @@ export default function Marketplace() {
           config: { ...f.config, vm_id: f.config.vm_id || String(res.vmId) },
         }));
       })
-      .catch(() => {});
+      .catch((err) => {
+        setProviderErrors((prev) => [...prev, t('marketplace.errorNextVmid', { message: err.message })]);
+      });
 
     // Auto-suggest next available IP from deployed services
     api.get<{ services: any[] }>(`/services/org/${orgId}`)
@@ -619,7 +624,10 @@ export default function Marketplace() {
           }));
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        setProviderErrors((prev) => [...prev, t('marketplace.errorIpSuggestion', { message: err.message })]);
+      });
+
     api.get<{ pools: typeof storagePools }>(`/providers/${orgId}/${selectedServer.providerId}/storage-pools`)
       .then((res) => {
         const pools = res.pools || [];
@@ -631,8 +639,11 @@ export default function Marketplace() {
           }));
         }
       })
-      .catch(() => setStoragePools([]));
-  }, [selectedServer?.providerId, orgId]);
+      .catch((err) => {
+        setStoragePools([]);
+        setProviderErrors((prev) => [...prev, t('marketplace.errorStoragePools', { message: err.message })]);
+      });
+  }, [selectedServer?.providerId, orgId, t]);
 
   return (
     <div>
@@ -747,6 +758,14 @@ export default function Marketplace() {
               className="flex flex-col flex-1 min-h-0"
             >
               <div className="overflow-y-auto flex-1 p-6 space-y-4">
+                {providerErrors.length > 0 && (
+                  <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-3 py-2 text-sm text-red-700 dark:text-red-300 space-y-1">
+                    {providerErrors.map((err, idx) => (
+                      <p key={idx}>{err}</p>
+                    ))}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('common.name')}</label>
                   <input
@@ -914,7 +933,7 @@ export default function Marketplace() {
                 </button>
                 <button
                   type="submit"
-                  disabled={deployMutation.isPending}
+                  disabled={deployMutation.isPending || providerErrors.length > 0}
                   className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {deployMutation.isPending ? t('marketplace.deploying') : t('common.deploy')}
