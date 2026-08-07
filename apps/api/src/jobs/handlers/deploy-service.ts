@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma.js';
 import { getServiceDefinition } from '../../services/catalog.js';
 import { getDeployEngine } from '../../services/deploy-engine.js';
 import { JobLogger } from '../log.js';
+import { getJobSignal } from '../signals.js';
 
 export async function handleDeployService(job: Job): Promise<void> {
   const { jobId, serviceId, catalogSlug } = job.data;
@@ -38,13 +39,15 @@ export async function handleDeployService(job: Job): Promise<void> {
 
   await logger.info(`Deploying ${definition.name} on ${service.server.name}...`);
 
+  const signal = getJobSignal(jobId);
+
   if (catalogSlug === 'app') {
     // Git apps deploy as containers on a shared Docker Host — no terraform
     const { deployApp } = await import('../../services/apps/deploy.js');
     await deployApp(serviceId, logger);
   } else {
     const engine = getDeployEngine();
-    await engine.deploy(service, definition, service.server.provider, logger);
+    await engine.deploy(service, definition, service.server.provider, logger, signal);
   }
 
   // Mark service as running after successful deploy
