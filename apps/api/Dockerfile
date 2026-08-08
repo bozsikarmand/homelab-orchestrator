@@ -103,6 +103,9 @@ COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
 # Copy service catalog + terraform modules (needed at runtime)
 COPY packages/services/ packages/services/
 
+# Copy Ansible playbooks (used by harden-server job)
+COPY infrastructure/ansible/playbooks/ infrastructure/ansible/playbooks/
+
 # Create non-root user
 RUN addgroup -g 1001 app && adduser -D -u 1001 -G app app
 
