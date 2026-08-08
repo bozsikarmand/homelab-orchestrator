@@ -2,9 +2,9 @@
 
 ## Hibák
 
-- [ ] **Szerver státusz nem frissül automatikusan adopt után** — A ServerDetail oldalon az adopt job befejezése után a státusz nem frissül, kézi F5 szükséges. Megoldás: SSE/polling a job státusz figyeléséhez, és az adatok újratöltése befejezéskor.
+- [x] **Szerver státusz nem frissül automatikusan adopt után** — A ServerDetail oldalon az adopt job befejezése után a státusz nem frissül, kézi F5 szükséges. Megoldás: SSE/polling a job státusz figyeléséhez, és az adatok újratöltése befejezéskor.
 
-- [ ] **Szerver státusz CONNECTED marad READY helyett** — Az adopt job után a szerver "Connected" státusszal jelenik meg "Ready" helyett. Az adopt handler vagy a státuszátmenet logika nem állítja READY-re.
+- [x] **Szerver státusz CONNECTED marad READY helyett** — Az adopt job után a szerver "Connected" státusszal jelenik meg "Ready" helyett. Az adopt handler vagy a státuszátmenet logika nem állítja READY-re.
 
 - [ ] **MFA TOTP issuer név** — Az authenticator appban nem a beállított MFA_ISSUER ("Homelab Orchestrator") jelenik meg. Valószínűleg az app cache-eli a korábbi regisztrációt, de érdemes ellenőrizni az otpauth URI generálást.
 

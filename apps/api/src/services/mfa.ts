@@ -25,7 +25,7 @@ export async function enrollTotp(userId: string, name?: string): Promise<MfaEnro
 
   const totp = new TOTP({
     issuer: ISSUER,
-    label: user.email,
+    label: `${ISSUER}:${user.email}`,
     algorithm: 'SHA1',
     digits: 6,
     period: 30,
