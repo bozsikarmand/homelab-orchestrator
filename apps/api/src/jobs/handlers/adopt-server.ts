@@ -75,7 +75,7 @@ export async function handleAdoptServer(job: Job): Promise<void> {
 
   await prisma.server.update({
     where: { id: serverId },
-    data: { status: 'CONNECTED' },
+    data: { status: 'READY' },
   });
 
   await logger.info('Server adopted successfully');
