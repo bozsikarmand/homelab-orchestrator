@@ -12,7 +12,7 @@ import { authRouter } from './routes/auth/index.js';
 import { orgsRouter } from './routes/orgs.js';
 import { providersRouter } from './routes/providers.js';
 import { serversRouter } from './routes/servers.js';
-import { servicesRouter } from './routes/services.js';
+import { servicesRouter } from './routes/services/index.js';
 import { catalogRouter } from './routes/catalog.js';
 import { jobsRouter } from './routes/jobs.js';
 import { settingsRouter } from './routes/settings.js';
