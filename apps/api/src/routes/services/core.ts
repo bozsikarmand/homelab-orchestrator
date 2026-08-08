@@ -1568,7 +1568,7 @@ coreRouter.get('/:id/logs/targets', requireServiceAccess('MEMBER'), async (req, 
 });
 
 const logsQuerySchema = z.object({
-  source: z.enum(['docker', 'journald']),
+  source: z.enum(['docker', 'journald', 'podman']),
   target: z.string().min(1).max(200),
   lines: z.coerce.number().int().min(1).max(2000).optional().default(200),
 });

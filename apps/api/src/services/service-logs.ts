@@ -10,7 +10,7 @@ import { prisma } from '../lib/prisma.js';
 import { buildSshArgs, resolveProviderKeyPath, sshExec } from './deploy/ssh.js';
 
 export interface LogTarget {
-  source: 'docker' | 'journald';
+  source: 'docker' | 'journald' | 'podman';
   name: string;
 }
 
@@ -52,11 +52,35 @@ export async function sshExecOnService(
 }
 
 /**
- * List available log targets on the service VM.
+ * List available log targets on the service VM or container host.
  */
 export async function listLogTargets(serviceId: string): Promise<LogTarget[]> {
-  const service = await loadService(serviceId);
+  const service = await prisma.service.findUnique({
+    where: { id: serviceId },
+    include: { server: { include: { provider: true } }, containerHost: true },
+  });
+  if (!service) throw new Error('Service not found');
   const sshArgs = await buildServiceSshArgs(service);
+
+  // Container-mode services run on a shared Container Host; list their Podman
+  // containers by project (service) name.
+  if (service.provisioningMode === 'container') {
+    if (!service.containerHost) throw new Error('Container host not found');
+    const host = `deploy@${service.containerHost.ipAddress}`;
+    const containers = await sshExec(
+      sshArgs,
+      host,
+      `podman ps --filter name=${serviceId} --format '{{.Names}}' 2>/dev/null || true`,
+      { timeout: 15000 },
+    );
+    return containers.stdout
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((name) => ({ source: 'podman', name }));
+  }
+
+  if (!service.ipAddress) throw new Error('Service has no IP address');
   const host = `deploy@${service.ipAddress}`;
   const targets: LogTarget[] = [];
 
@@ -89,18 +113,31 @@ export async function listLogTargets(serviceId: string): Promise<LogTarget[]> {
 }
 
 /**
- * Tail logs from a docker container or a systemd unit on the service VM.
+ * Tail logs from a docker container, a systemd unit, or a podman container.
  */
 export async function getServiceLogs(
   serviceId: string,
-  opts: { source: 'docker' | 'journald'; target: string; lines: number },
+  opts: { source: 'docker' | 'journald' | 'podman'; target: string; lines: number },
 ): Promise<string[]> {
   if (!TARGET_PATTERN.test(opts.target)) {
     throw new Error('Invalid log target name');
   }
 
-  const service = await loadService(serviceId);
+  const service = await prisma.service.findUnique({
+    where: { id: serviceId },
+    include: { server: { include: { provider: true } }, containerHost: true },
+  });
+  if (!service) throw new Error('Service not found');
   const sshArgs = await buildServiceSshArgs(service);
+
+  if (service.provisioningMode === 'container') {
+    if (!service.containerHost) throw new Error('Container host not found');
+    const cmd = `podman logs --tail ${opts.lines} ${opts.target} 2>&1`;
+    const res = await sshExec(sshArgs, `deploy@${service.containerHost.ipAddress}`, cmd, { timeout: 30000 });
+    return res.stdout.split('\n').filter((l) => l.trim().length > 0);
+  }
+
+  if (!service.ipAddress) throw new Error('Service has no IP address');
 
   const cmd = opts.source === 'docker'
     ? `docker logs --tail ${opts.lines} ${opts.target} 2>&1`

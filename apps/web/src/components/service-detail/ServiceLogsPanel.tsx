@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { ScrollText, RefreshCw } from 'lucide-react';
 
 interface LogTarget {
-  source: 'docker' | 'journald';
+  source: 'docker' | 'journald' | 'podman';
   name: string;
 }
 
@@ -60,7 +60,7 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
           <option value="">{t('serviceLogs.selectTarget')}</option>
           {(targetsQuery.data ?? []).map((tgt) => (
             <option key={`${tgt.source}:${tgt.name}`} value={`${tgt.source}:${tgt.name}`}>
-              {tgt.source === 'docker' ? '🐳' : '📋'} {tgt.name}
+              {tgt.source === 'docker' ? '🐳' : tgt.source === 'podman' ? '🦭' : '📋'} {tgt.name}
             </option>
           ))}
         </select>
