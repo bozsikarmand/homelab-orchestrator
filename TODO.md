@@ -10,7 +10,7 @@
 
 ## Hiányzó implementáció
 
-- [ ] **Harden: Ansible playbook bekötése** — A `harden-server.ts` handler stubbolva van, csak megjelöli a szervert hardenedként. Az `infrastructure/ansible/playbooks/harden-proxmox.yaml` playbook futtatását be kell kötni (SSH-n keresztül, az Ansible runneren át).
+- [x] **Harden: Ansible playbook bekötése** — A `harden-server.ts` handler stubbolva van, csak megjelöli a szervert hardenedként. Az `infrastructure/ansible/playbooks/harden-proxmox.yaml` playbook futtatását be kell kötni (SSH-n keresztül, az Ansible runneren át).
 
 ## Container mode feature
 
