@@ -22,7 +22,7 @@
 - [x] Marketplace deploy modal bővítése VM/Container választóval
 - [x] Traefik config bővítése container service-ekhez
 - [x] Service lifecycle műveletek container módhoz (destroy, restart)
-- [ ] Container service logok / monitorozás integrálása az UI-ra
+- [x] Container service logok / monitorozás integrálása az UI-ra
 - [x] Build, tesztek, commit, push
 - [x] Éles VM-en deploy és teszt (`coolify-apprise-api` container mode-ban sikeresen felállt)
 
