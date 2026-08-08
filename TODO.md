@@ -6,7 +6,7 @@
 
 - [x] **Szerver státusz CONNECTED marad READY helyett** — Az adopt job után a szerver "Connected" státusszal jelenik meg "Ready" helyett. Az adopt handler vagy a státuszátmenet logika nem állítja READY-re.
 
-- [ ] **MFA TOTP issuer név** — Az authenticator appban nem a beállított MFA_ISSUER ("Homelab Orchestrator") jelenik meg. Valószínűleg az app cache-eli a korábbi regisztrációt, de érdemes ellenőrizni az otpauth URI generálást.
+- [x] **MFA TOTP issuer név** — Az authenticator appban nem a beállított MFA_ISSUER ("Homelab Orchestrator") jelenik meg. Valószínűleg az app cache-eli a korábbi regisztrációt, de érdemes ellenőrizni az otpauth URI generálást.
 
 ## Hiányzó implementáció
 
