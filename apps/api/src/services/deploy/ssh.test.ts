@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSshArgs, PROVIDER_KEY_PATH } from './ssh.js';
+import { buildSshArgs, PROVIDER_KEY_PATH, KNOWN_HOSTS_PATH } from './ssh.js';
 
 describe('buildSshArgs', () => {
   it('returns basic args without jump host', () => {
@@ -46,5 +46,16 @@ describe('buildSshArgs', () => {
       expect(args).toContain('StrictHostKeyChecking=accept-new');
       expect(args).toContain('BatchMode=yes');
     }
+  });
+
+  it('uses a persistent known_hosts file instead of /dev/null', () => {
+    const args = buildSshArgs('key.pem', 'root@bastion');
+
+    expect(args).toContain(`UserKnownHostsFile=${KNOWN_HOSTS_PATH}`);
+    expect(args.join(' ')).not.toContain('UserKnownHostsFile=/dev/null');
+
+    const proxyArg = args.find(a => a.startsWith('ProxyCommand='));
+    expect(proxyArg).toContain(`UserKnownHostsFile=${KNOWN_HOSTS_PATH}`);
+    expect(proxyArg).not.toContain('UserKnownHostsFile=/dev/null');
   });
 });

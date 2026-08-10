@@ -197,9 +197,17 @@ export async function installOpenBaoAgent(
       // No pid_file directive — the openbao-agent user can't write to
       // /var/run (root-owned, 755), and systemd already tracks the PID
       // for a Type=simple unit, so the directive is unnecessary anyway.
+      const tlsSkipVerify = process.env.OPENBAO_TLS_SKIP_VERIFY === 'true';
+      const openbaoCaCert = process.env.OPENBAO_CA_CERT_PATH;
+      const tlsConfig = openbaoCaCert
+        ? `  ca_cert = "${openbaoCaCert}"`
+        : tlsSkipVerify
+          ? '  tls_skip_verify = true'
+          : '  tls_skip_verify = false';
+
       const agentHcl = `vault {
   address = "${openbaoAddr}"
-  tls_skip_verify = true
+${tlsConfig}
 }
 auto_auth {
   method "approle" {

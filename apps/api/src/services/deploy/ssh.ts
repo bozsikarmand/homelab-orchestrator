@@ -16,6 +16,15 @@ const execFileAsync = promisify(execFile);
 export const PROVIDER_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
 
 /**
+ * Persistent known_hosts file inside the API container.
+ * Previously UserKnownHostsFile=/dev/null was used, which disabled host key
+ * verification entirely and allowed MITM attacks. Using accept-new with a
+ * persistent file accepts the key on first connect (needed for freshly
+ * provisioned VMs) and verifies it on every subsequent connection.
+ */
+export const KNOWN_HOSTS_PATH = process.env.SSH_KNOWN_HOSTS_PATH || '/home/app/.ssh/known_hosts';
+
+/**
  * Build SSH args for connecting to a deployed VM.
  *
  * @param vmKeyPath - SSH private key that the VM's deploy user accepts (ephemeral or provider key)
@@ -41,7 +50,7 @@ export function buildSshArgs(
 ): string[] {
   const args = [
     '-o', 'StrictHostKeyChecking=accept-new',
-    '-o', 'UserKnownHostsFile=/dev/null',
+    '-o', `UserKnownHostsFile=${KNOWN_HOSTS_PATH}`,
     '-o', 'ConnectTimeout=10',
     '-o', 'BatchMode=yes',
     '-i', vmKeyPath,
@@ -49,7 +58,7 @@ export function buildSshArgs(
 
   if (jumpHost) {
     const sanitized = validateJumpHost(jumpHost);
-    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -W %h:%p ${sanitized}`);
+    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=${KNOWN_HOSTS_PATH} -W %h:%p ${sanitized}`);
   }
 
   return args;
