@@ -13,9 +13,17 @@ fi
 
 # Copy SSH key from bind mount (root-owned) to app user's home with correct permissions
 if [ -f /run/secrets/ssh_key ]; then
+  mkdir -p /home/app/.ssh
+  chown app:app /home/app/.ssh
+  chmod 700 /home/app/.ssh
   cp /run/secrets/ssh_key /home/app/.ssh/deploy_key
   chown app:app /home/app/.ssh/deploy_key
   chmod 600 /home/app/.ssh/deploy_key
+  # Ensure a persistent known_hosts file exists so StrictHostKeyChecking=accept-new
+  # can persist accepted host keys instead of ignoring them (MITM protection).
+  touch /home/app/.ssh/known_hosts
+  chown app:app /home/app/.ssh/known_hosts
+  chmod 600 /home/app/.ssh/known_hosts
   export SSH_KEY_PATH=/home/app/.ssh/deploy_key
 fi
 
