@@ -129,12 +129,20 @@ openbaoProxyRouter.post('/smtp', async (req, res, next) => {
       }
     }
 
-    // 3. Keep .env in sync for Terraform / container bootstrap fallback
-    updateEnvValue('SMTP_HOST', host);
-    updateEnvValue('SMTP_PORT', port);
-    updateEnvValue('SMTP_USER', user);
-    updateEnvValue('SMTP_PASS', pass);
-    updateEnvValue('SMTP_FROM', from);
+    // 3. Best-effort: keep .env in sync for Terraform / container bootstrap fallback.
+    try {
+      updateEnvValue('SMTP_HOST', host);
+      updateEnvValue('SMTP_PORT', port);
+      updateEnvValue('SMTP_USER', user);
+      updateEnvValue('SMTP_PASS', pass);
+      updateEnvValue('SMTP_FROM', from);
+    } catch (envErr: any) {
+      if (envErr.code === 'EACCES' || envErr.code === 'EROFS') {
+        console.warn('SMTP settings saved to SystemConfig, but .env is read-only:', envErr.message);
+      } else {
+        throw envErr;
+      }
+    }
 
     res.json({ success: true, openbao: openbaoOk, restartRequired: false });
   } catch (err) {
