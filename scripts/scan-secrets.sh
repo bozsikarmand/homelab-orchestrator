@@ -48,7 +48,7 @@ echo ""
 
 # Check for PVE API tokens specifically
 echo "=== Checking for Proxmox API tokens ==="
-PVE_FOUND=$(echo "$FILES" | xargs -r grep -n -E "PVEAPIToken|PVE:[a-zA-Z0-9@._!]+:[0-9a-f]+::" 2>/dev/null || true)
+PVE_FOUND=$(echo "$FILES" | grep -v '^scripts/scan-secrets.sh$' | xargs -r grep -n -E "PVEAPIToken|PVE:[a-zA-Z0-9@._!]+:[0-9a-f]+::" 2>/dev/null || true)
 if [ -n "$PVE_FOUND" ]; then
   error "Proxmox API token pattern found:"
   echo "$PVE_FOUND" | head -10
