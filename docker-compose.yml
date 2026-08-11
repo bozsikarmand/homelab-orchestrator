@@ -115,6 +115,7 @@ services:
       - ${PROJECTS_ROOT:-/home/abozsik/Projects}:/projects:ro,z
       - pg_wal_archive:/wal-archive:ro,z
       - ./.env:/opt/orchestrator/.env:ro,z
+      - ./secrets:/run/secrets:ro,z
     cap_drop:
       - ALL
     cap_add:

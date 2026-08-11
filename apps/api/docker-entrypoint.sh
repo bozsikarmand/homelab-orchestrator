@@ -11,6 +11,17 @@ if [ -z "$DATABASE_URL" ] && [ -n "$POSTGRES_PASSWORD" ]; then
   export DATABASE_URL="postgresql://${DB_USER}:${ENCODED_PW}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
 fi
 
+# Install additional CA certificates into the system trust store so that
+# tools like Terraform, Ansible, curl, and Node.js can verify Proxmox / OpenBao.
+if [ -f /run/secrets/pve-ca.crt ]; then
+  cp /run/secrets/pve-ca.crt /usr/local/share/ca-certificates/pve-ca.crt
+  update-ca-certificates >/dev/null 2>&1 || true
+fi
+if [ -f /run/secrets/openbao-ca.crt ]; then
+  cp /run/secrets/openbao-ca.crt /usr/local/share/ca-certificates/openbao-ca.crt
+  update-ca-certificates >/dev/null 2>&1 || true
+fi
+
 # Copy SSH key from bind mount (root-owned) to app user's home with correct permissions
 if [ -f /run/secrets/ssh_key ]; then
   mkdir -p /home/app/.ssh
