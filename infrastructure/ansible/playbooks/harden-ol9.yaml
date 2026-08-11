@@ -1,0 +1,297 @@
+---
+# Oracle Linux 9 VM Hardening Playbook
+#
+# Applies security hardening to Oracle Linux 9 VMs managed by the homelab orchestrator.
+#
+# Tags:
+#   - ssh: SSH hardening only
+#   - firewall: Firewall configuration only
+#   - updates: Automatic updates setup
+#   - audit: Audit logging setup
+#   - kernel: Kernel sysctl hardening
+#   - all: Full hardening (default)
+
+- name: Harden Oracle Linux 9 VM
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    # SSH Configuration
+    ssh_permit_root_login: "no"
+    ssh_password_auth: false
+    ssh_allowed_users: "deploy"
+    ssh_max_auth_tries: 6
+
+    # Allowed sources for SSH (orchestrator + Tailscale VPN)
+    ssh_allowed_sources:
+      - "192.168.100.100/32"
+      - "100.64.0.0/10"
+
+    # Fail2Ban Configuration
+    fail2ban_enabled: true
+    fail2ban_bantime: "1h"
+    fail2ban_findtime: "10m"
+    fail2ban_maxretry: 3
+
+    # Automatic Updates
+    auto_updates_enabled: true
+
+    # Audit Configuration
+    audit_enabled: true
+
+  tasks:
+    # =========================================================================
+    # Pre-flight Checks
+    # =========================================================================
+    - name: Verify Oracle Linux 9
+      ansible.builtin.fail:
+        msg: "This playbook is designed for Oracle Linux 9. Detected: {{ ansible_distribution }} {{ ansible_distribution_major_version }}"
+      when: ansible_distribution != "OracleLinux" or ansible_distribution_major_version != "9"
+      tags: always
+
+    # =========================================================================
+    # Package Updates
+    # =========================================================================
+    - name: Update dnf cache
+      ansible.builtin.dnf:
+        update_cache: true
+      tags: updates
+
+    - name: Install security packages
+      ansible.builtin.dnf:
+        name:
+          - dnf-automatic
+          - fail2ban
+          - fail2ban-firewalld
+          - audit
+          - policycoreutils-python-utils
+        state: present
+      tags: updates
+
+    - name: Install CPU microcode (Intel)
+      ansible.builtin.dnf:
+        name: microcode_ctl
+        state: present
+      when: "'GenuineIntel' in ansible_processor[0]"
+      tags: updates
+
+    - name: Install CPU microcode (AMD)
+      ansible.builtin.dnf:
+        name: linux-firmware
+        state: present
+      when: "'AuthenticAMD' in ansible_processor[0]"
+      tags: updates
+
+    # =========================================================================
+    # Automatic Updates
+    # =========================================================================
+    - name: Configure dnf-automatic to apply security updates
+      ansible.builtin.lineinfile:
+        path: /etc/dnf/automatic.conf
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: "^apply_updates", line: "apply_updates = yes" }
+        - { regexp: "^download_updates", line: "download_updates = yes" }
+        - { regexp: "^upgrade_type", line: "upgrade_type = security" }
+      when: auto_updates_enabled
+      tags: updates
+
+    - name: Enable dnf-automatic timer
+      ansible.builtin.systemd:
+        name: dnf-automatic.timer
+        enabled: true
+        state: started
+      when: auto_updates_enabled
+      tags: updates
+
+    # =========================================================================
+    # SSH Hardening
+    # =========================================================================
+    - name: Backup original sshd_config
+      ansible.builtin.copy:
+        src: /etc/ssh/sshd_config
+        dest: /etc/ssh/sshd_config.backup
+        remote_src: true
+        force: false
+        mode: "0600"
+      tags: ssh
+
+    - name: Configure SSH hardening
+      ansible.builtin.template:
+        src: ../templates/sshd_config_ol9.j2
+        dest: /etc/ssh/sshd_config
+        mode: "0600"
+        validate: "sshd -t -f %s"
+      notify: Restart SSH
+      tags: ssh
+
+    - name: Create SSH banner
+      ansible.builtin.copy:
+        content: |
+          ******************************************************************
+          *  AUTHORIZED ACCESS ONLY                                        *
+          *                                                                *
+          *  This system is for authorized users only. All activities      *
+          *  may be monitored and recorded. Unauthorized access will be    *
+          *  prosecuted to the full extent of the law.                     *
+          ******************************************************************
+        dest: /etc/ssh/banner
+        mode: "0644"
+      tags: ssh
+
+    # =========================================================================
+    # Fail2Ban Configuration
+    # =========================================================================
+    - name: Configure Fail2Ban for SSH
+      ansible.builtin.copy:
+        content: |
+          [DEFAULT]
+          bantime = {{ fail2ban_bantime }}
+          findtime = {{ fail2ban_findtime }}
+          maxretry = {{ fail2ban_maxretry }}
+          banaction = firewallcmd-rich-rules[actiontype="<multiport>"]
+
+          [sshd]
+          enabled = true
+          port = 22
+          filter = sshd
+          logpath = /var/log/secure
+        dest: /etc/fail2ban/jail.local
+        mode: "0644"
+      when: fail2ban_enabled
+      notify: Restart Fail2Ban
+      tags: firewall
+
+    - name: Enable and start Fail2Ban
+      ansible.builtin.systemd:
+        name: fail2ban
+        enabled: true
+        state: started
+      when: fail2ban_enabled
+      tags: firewall
+
+    # =========================================================================
+    # Firewall Configuration
+    # =========================================================================
+    - name: Ensure firewalld is running
+      ansible.builtin.systemd:
+        name: firewalld
+        enabled: true
+        state: started
+      tags: firewall
+
+    - name: Remove SSH service rule (will be replaced with source-restricted rule)
+      ansible.posix.firewalld:
+        service: ssh
+        permanent: true
+        state: disabled
+        immediate: true
+      ignore_errors: true
+      tags: firewall
+
+    - name: Allow SSH only from orchestrator and Tailscale subnet
+      ansible.posix.firewalld:
+        rich_rule: 'rule family="ipv4" source address="{{ item }}" service name="ssh" accept'
+        permanent: true
+        state: enabled
+        immediate: true
+      loop: "{{ ssh_allowed_sources }}"
+      tags: firewall
+
+    # =========================================================================
+    # Audit Logging
+    # =========================================================================
+    - name: Configure auditd for system file monitoring
+      ansible.builtin.copy:
+        content: |
+          # Monitor critical system files
+          -w /etc/passwd -p wa -k identity
+          -w /etc/group -p wa -k identity
+          -w /etc/shadow -p wa -k identity
+          -w /etc/ssh/sshd_config -p wa -k ssh_config
+          -w /etc/firewalld/ -p wa -k firewall
+        dest: /etc/audit/rules.d/homelab.rules
+        mode: "0640"
+      when: audit_enabled
+      notify: Restart Auditd
+      tags: audit
+
+    - name: Enable and start auditd
+      ansible.builtin.systemd:
+        name: auditd
+        enabled: true
+        state: started
+      when: audit_enabled
+      tags: audit
+
+    # =========================================================================
+    # Kernel Hardening
+    # =========================================================================
+    - name: Apply kernel security parameters
+      ansible.posix.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-security.conf
+        reload: true
+      loop:
+        - { name: "net.ipv4.conf.all.accept_redirects", value: "0" }
+        - { name: "net.ipv4.conf.default.accept_redirects", value: "0" }
+        - { name: "net.ipv4.conf.all.send_redirects", value: "0" }
+        - { name: "net.ipv4.conf.default.send_redirects", value: "0" }
+        - { name: "net.ipv4.conf.all.accept_source_route", value: "0" }
+        - { name: "net.ipv4.conf.default.accept_source_route", value: "0" }
+        - { name: "net.ipv4.conf.all.log_martians", value: "1" }
+        - { name: "net.ipv4.icmp_echo_ignore_broadcasts", value: "1" }
+        - { name: "net.ipv4.icmp_ignore_bogus_error_responses", value: "1" }
+        - { name: "net.ipv4.tcp_syncookies", value: "1" }
+        - { name: "kernel.randomize_va_space", value: "2" }
+        - { name: "kernel.kptr_restrict", value: "2" }
+        - { name: "kernel.dmesg_restrict", value: "1" }
+        - { name: "fs.protected_hardlinks", value: "1" }
+        - { name: "fs.protected_symlinks", value: "1" }
+      tags: kernel
+
+    # =========================================================================
+    # SELinux
+    # =========================================================================
+    - name: Ensure SELinux is enforcing
+      ansible.builtin.command: setenforce 1
+      changed_when: true
+      tags: kernel
+
+    - name: Persist SELinux enforcing
+      ansible.builtin.lineinfile:
+        path: /etc/selinux/config
+        regexp: "^SELINUX="
+        line: "SELINUX=enforcing"
+      tags: kernel
+
+    # =========================================================================
+    # Final Steps
+    # =========================================================================
+    - name: Record hardening completion
+      ansible.builtin.copy:
+        content: |
+          Hardening completed: {{ ansible_date_time.iso8601 }}
+          Playbook version: 1.0.0
+        dest: /etc/.hardening-status
+        mode: "0644"
+      tags: always
+
+  handlers:
+    - name: Restart SSH
+      ansible.builtin.systemd:
+        name: sshd
+        state: restarted
+
+    - name: Restart Fail2Ban
+      ansible.builtin.systemd:
+        name: fail2ban
+        state: restarted
+
+    - name: Restart Auditd
+      ansible.builtin.systemd:
+        name: auditd
+        state: restarted
