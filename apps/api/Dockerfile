@@ -105,6 +105,7 @@ COPY packages/services/ packages/services/
 
 # Copy Ansible playbooks (used by harden-server job)
 COPY infrastructure/ansible/playbooks/ infrastructure/ansible/playbooks/
+COPY infrastructure/ansible/templates/ infrastructure/ansible/templates/
 
 # Create non-root user
 RUN addgroup -g 1001 app && adduser -D -u 1001 -G app app
