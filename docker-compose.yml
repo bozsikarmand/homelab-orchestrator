@@ -40,7 +40,7 @@ services:
     restart: unless-stopped
     command: >
       redis-server
-      --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
     healthcheck:
@@ -89,7 +89,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
       # MaxMind GeoLite2-City credentials for the weekly geoip refresh job.
       # Empty = job will fail (logged) until set; not blocking for the rest of the API.
       MAXMIND_ACCOUNT_ID: ${MAXMIND_ACCOUNT_ID:-}
