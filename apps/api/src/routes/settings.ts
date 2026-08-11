@@ -347,12 +347,22 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
       }
     }
 
-    // 3. Keep .env in sync for Terraform / container bootstrap fallback
-    updateEnvValue('SMTP_HOST', body.host);
-    updateEnvValue('SMTP_PORT', body.port);
-    updateEnvValue('SMTP_USER', body.user);
-    updateEnvValue('SMTP_PASS', body.pass);
-    updateEnvValue('SMTP_FROM', body.from);
+    // 3. Best-effort: keep .env in sync for Terraform / container bootstrap fallback.
+    // If the .env mount is read-only (hardened deployments), the SystemConfig values
+    // remain the source of truth and the application will use them at runtime.
+    try {
+      updateEnvValue('SMTP_HOST', body.host);
+      updateEnvValue('SMTP_PORT', body.port);
+      updateEnvValue('SMTP_USER', body.user);
+      updateEnvValue('SMTP_PASS', body.pass);
+      updateEnvValue('SMTP_FROM', body.from);
+    } catch (envErr: any) {
+      if (envErr.code === 'EACCES' || envErr.code === 'EROFS') {
+        console.warn('SMTP settings saved to SystemConfig, but .env is read-only:', envErr.message);
+      } else {
+        throw envErr;
+      }
+    }
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
