@@ -7,8 +7,13 @@ import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { buildSshArgs, resolveProviderKeyPath } from '../../services/deploy/ssh.js';
 
+const PLAYBOOKS: Record<string, string> = {
+  proxmox: '/app/infrastructure/ansible/playbooks/harden-proxmox.yaml',
+  ol9: '/app/infrastructure/ansible/playbooks/harden-ol9.yaml',
+};
+
 export async function handleHardenServer(job: Job): Promise<void> {
-  const { jobId, serverId } = job.data;
+  const { jobId, serverId, playbook = 'proxmox' } = job.data;
   const logger = new JobLogger(jobId);
 
   const server = await prisma.server.findUnique({
@@ -35,10 +40,15 @@ export async function handleHardenServer(job: Job): Promise<void> {
 
   const inventoryDir = await fs.mkdtemp(path.join(os.tmpdir(), 'harden-'));
   const inventoryPath = path.join(inventoryDir, 'inventory.ini');
-  const playbookPath = '/app/infrastructure/ansible/playbooks/harden-proxmox.yaml';
+  const playbookPath = PLAYBOOKS[playbook] ?? PLAYBOOKS.proxmox;
+
+  if (!PLAYBOOKS[playbook]) {
+    await logger.warn(`Unknown playbook '${playbook}', falling back to proxmox playbook`);
+  }
+  await logger.info(`Using playbook: ${playbookPath}`);
 
   const inventory = [
-    '[proxmox]',
+    '[harden]',
     `${server.ipAddress} ansible_user=${server.sshUser || 'root'} ansible_ssh_common_args='${sshCommonArgs}'`,
     '',
   ].join('\n');

@@ -142,6 +142,19 @@ else
 fi
 echo ""
 
+# --- 8. Pre-commit secret scan ---
+echo "=== Pre-commit Secret Scan ==="
+if [ -x "./scripts/scan-secrets.sh" ]; then
+  if ./scripts/scan-secrets.sh >/dev/null 2>&1; then
+    pass "Secret scan clean"
+  else
+    warn "Secret scan found issues (run ./scripts/scan-secrets.sh)"
+  fi
+else
+  warn "scan-secrets.sh not found or not executable"
+fi
+echo ""
+
 # --- Summary ---
 echo "============================================"
 echo "  Results: $ERRORS errors, $WARNINGS warnings"

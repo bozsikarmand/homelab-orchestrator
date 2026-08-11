@@ -417,6 +417,7 @@ serversRouter.post('/:id/harden', requireServerAccess('ADMIN'), async (req, res,
     await jobQueue.add('harden-server', {
       jobId: job.id,
       serverId: server.id,
+      playbook: req.body.playbook || 'proxmox',
     });
 
     await prisma.server.update({
