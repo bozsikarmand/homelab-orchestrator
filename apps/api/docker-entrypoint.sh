@@ -14,10 +14,12 @@ fi
 # Install additional CA certificates into the system trust store so that
 # tools like Terraform, Ansible, curl, and Node.js can verify Proxmox / OpenBao.
 if [ -f /run/secrets/pve-ca.crt ]; then
+  mkdir -p /usr/local/share/ca-certificates
   cp /run/secrets/pve-ca.crt /usr/local/share/ca-certificates/pve-ca.crt
   update-ca-certificates >/dev/null 2>&1 || true
 fi
-if [ -f /run/secrets/openbao-ca.crt ]; then
+if [ -f /run/secrets/openbao-ca.crt ] && [ -s /run/secrets/openbao-ca.crt ]; then
+  mkdir -p /usr/local/share/ca-certificates
   cp /run/secrets/openbao-ca.crt /usr/local/share/ca-certificates/openbao-ca.crt
   update-ca-certificates >/dev/null 2>&1 || true
 fi
