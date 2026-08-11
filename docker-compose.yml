@@ -97,6 +97,7 @@ services:
       SCRIPT_API_TOKEN: ${SCRIPT_API_TOKEN:-}
       OPENBAO_TLS_SKIP_VERIFY: ${OPENBAO_TLS_SKIP_VERIFY:-false}
       OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-}
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
       # Restic backup backend — local volume by default; S3/MinIO via .env
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
       RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
