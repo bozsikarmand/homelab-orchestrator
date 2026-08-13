@@ -21,6 +21,9 @@ variables:
 
 .node-setup: &node-setup
   image: node:${NODE_VERSION}-alpine
+  tags:
+    - homelab
+    - podman
   before_script:
     - corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
     - pnpm config set store-dir .pnpm-store
@@ -97,16 +100,24 @@ build-web:
 # ---------------------------------------------------------------------------
 # Stage: container
 # ---------------------------------------------------------------------------
-container-api:
+.container-build: &container-build
   stage: container
   image: docker:27
-  services:
-    - docker:27-dind
+  tags:
+    - homelab
+    - podman
   needs: [build-api]
-  only:
-    - main
-  variables:
-    DOCKER_TLS_CERTDIR: "/certs"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
+    - docker push $CI_REGISTRY_IMAGE/api:latest
+    - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+
+container-api:
+  <<: *container-build
+  needs: [build-api]
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker build -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
@@ -114,15 +125,8 @@ container-api:
     - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
 
 container-web:
-  stage: container
-  image: docker:27
-  services:
-    - docker:27-dind
+  <<: *container-build
   needs: [build-web]
-  only:
-    - main
-  variables:
-    DOCKER_TLS_CERTDIR: "/certs"
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker build -t $CI_REGISTRY_IMAGE/web:latest -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
@@ -138,7 +142,6 @@ dependency-audit:
   <<: *pnpm-cache
   script:
     - pnpm audit --audit-level=high
-  allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "web"
@@ -151,56 +154,54 @@ trivy-api:
   image:
     name: ghcr.io/aquasecurity/trivy:latest
     entrypoint: [""]
+  tags:
+    - homelab
+    - podman
   needs: [container-api]
-  only:
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   variables:
     TRIVY_USERNAME: $CI_REGISTRY_USER
     TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
   script:
     - trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-  allow_failure: true
 
 trivy-web:
   stage: security
   image:
     name: ghcr.io/aquasecurity/trivy:latest
     entrypoint: [""]
+  tags:
+    - homelab
+    - podman
   needs: [container-web]
-  only:
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   variables:
     TRIVY_USERNAME: $CI_REGISTRY_USER
     TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
   script:
     - trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
-  allow_failure: true
 
 secret-scan:
   stage: security
   image: docker:27
-  services:
-    - docker:27-dind
+  tags:
+    - homelab
+    - podman
   script:
     - docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:latest filesystem /repo --only-verified
-  allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "main"
 
-security-audit:
-  stage: security
-  <<: *node-setup
-  <<: *pnpm-cache
-  script:
-    - chmod +x scripts/security-audit.sh
-    - ./scripts/security-audit.sh
-  allow_failure: true
-
 e2e-tests:
   stage: test
   image: mcr.microsoft.com/playwright:v1.52.0-noble
+  tags:
+    - homelab
+    - podman
   services:
     - postgres:16-alpine
     - redis:7-alpine

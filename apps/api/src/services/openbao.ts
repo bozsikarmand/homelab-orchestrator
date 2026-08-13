@@ -38,14 +38,27 @@ export class OpenBaoClient {
     this.cfAccessClientSecret = config.cfAccessClientSecret;
   }
 
-  /** Fetch with self-signed cert support for internal OpenBao TLS. */
+  /** Fetch with configurable TLS verification for internal OpenBao HTTPS. */
   private async fetch(url: string, options: RequestInit = {}): Promise<Response> {
     if (url.startsWith('https://')) {
-      // Use undici's own fetch with per-request TLS bypass (does NOT affect global fetch)
       const undici = await import('undici');
+      const skipVerify = process.env.OPENBAO_SKIP_TLS_VERIFY === 'true';
+      const caCertPath = process.env.OPENBAO_CA_CERT_PATH;
+
+      let ca: string | undefined;
+      if (caCertPath) {
+        const fs = await import('fs');
+        ca = fs.readFileSync(caCertPath, 'utf-8');
+      }
+
       return undici.fetch(url, {
         ...options as any,
-        dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }),
+        dispatcher: new undici.Agent({
+          connect: {
+            rejectUnauthorized: !skipVerify,
+            ...(ca ? { ca } : {}),
+          },
+        }),
       } as any) as unknown as Response;
     }
     return fetch(url, options);

@@ -167,7 +167,14 @@ function maskValue(value: string): string {
 
 async function rotatePostgresPassword(newPassword: string): Promise<void> {
   const user = process.env.POSTGRES_USER || 'orchestrator';
-  // Escape single quotes for SQL
+  if (!/^[a-zA-Z0-9_]+$/.test(user)) {
+    throw new Error('Invalid PostgreSQL user name');
+  }
+  // PostgreSQL does not support bind parameters for ALTER USER ... PASSWORD,
+  // so we reject dangerous characters and then apply defence-in-depth escaping.
+  if (newPassword.includes("'") || newPassword.includes('\\')) {
+    throw new Error('PostgreSQL password cannot contain single quotes or backslashes');
+  }
   const escaped = newPassword.replace(/'/g, "''");
   await prisma.$executeRawUnsafe(`ALTER USER "${user}" WITH PASSWORD '${escaped}'`);
 }

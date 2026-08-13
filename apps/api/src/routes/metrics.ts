@@ -3,6 +3,24 @@ import { prisma } from '../lib/prisma.js';
 
 export const metricsRouter: Router = Router();
 
+function isPrivateIp(ip: string | undefined): boolean {
+  if (!ip) return false;
+  // Handle IPv4-mapped IPv6 addresses (::ffff:192.168.x.x)
+  const ipv4 = ip.startsWith('::ffff:') ? ip.substring(7) : ip;
+  const parts = ipv4.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
+    return false;
+  }
+  const [a, b, c] = parts;
+  return (
+    a === 127 ||
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254)
+  );
+}
+
 /**
  * Prometheus-compatible /metrics endpoint.
  *
@@ -20,7 +38,8 @@ export const metricsRouter: Router = Router();
 const startTime = Date.now();
 
 metricsRouter.get('/', async (req: Request, res: Response) => {
-  // Protect metrics with Bearer token or allow from private subnets
+  // Protect metrics with Bearer token or allow from private subnets.
+  // If no token is configured, only private-network sources may access /metrics.
   const metricsToken = process.env.METRICS_TOKEN;
   if (metricsToken) {
     const authHeader = req.headers.authorization;
@@ -29,6 +48,9 @@ metricsRouter.get('/', async (req: Request, res: Response) => {
       res.status(403).send('Forbidden');
       return;
     }
+  } else if (!isPrivateIp(req.ip)) {
+    res.status(403).send('Forbidden');
+    return;
   }
   try {
     const lines: string[] = [];
