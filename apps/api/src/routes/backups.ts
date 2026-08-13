@@ -20,10 +20,9 @@ backupsRouter.get('/', async (req, res, next) => {
     const limit = Math.min(Number(req.query.limit) || 50, 200);
     const offset = Number(req.query.offset) || 0;
 
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { orgId: req.user!.orgId };
     if (type) where.type = type;
     if (status) where.status = status;
-    if (orgId) where.orgId = orgId;
 
     const [backups, total] = await Promise.all([
       prisma.backup.findMany({
@@ -51,8 +50,8 @@ backupsRouter.get('/', async (req, res, next) => {
 // Get single backup
 backupsRouter.get('/:id', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findUnique({
-      where: { id: req.params.id as string },
+    const backup = await prisma.backup.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
       include: { target: true, schedule: true },
     });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
@@ -97,12 +96,12 @@ backupsRouter.post('/', async (req, res, next) => {
 // Trigger restore
 backupsRouter.post('/:id/restore', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findUnique({ where: { id: req.params.id as string } });
+    const backup = await prisma.backup.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
 
     const job = await prisma.job.create({
       data: {
-        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        orgId: backup.orgId || req.user!.orgId || '',
         type: 'BACKUP_RESTORE',
         triggeredById: req.user!.userId,
       },
@@ -134,14 +133,14 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
       action: z.enum(['delete', 'verify', 'drill']),
     }).parse(req.body);
 
-    const backups = await prisma.backup.findMany({ where: { id: { in: body.ids } } });
+    const backups = await prisma.backup.findMany({ where: { id: { in: body.ids }, orgId: req.user!.orgId } });
     if (backups.length === 0) return res.status(404).json({ error: 'No matching backups' });
 
     if (body.action === 'delete') {
       const deletable = backups.filter((b) => !b.lockedUntil || b.lockedUntil <= new Date());
       const locked = backups.filter((b) => b.lockedUntil && b.lockedUntil > new Date());
       if (deletable.length === 0) return res.status(423).json({ error: 'All selected backups are locked', locked: locked.map((b) => b.id) });
-      await prisma.backup.deleteMany({ where: { id: { in: deletable.map((b) => b.id) } } });
+      await prisma.backup.deleteMany({ where: { id: { in: deletable.map((b) => b.id) }, orgId: req.user!.orgId } });
       for (const backup of deletable) {
         await auditRequest(req, {
           action: 'BACKUP_DELETED',
@@ -210,8 +209,12 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
 backupsRouter.patch('/:id/lock', async (req, res, next) => {
   try {
     const { lockedUntil } = z.object({ lockedUntil: z.string().datetime() }).parse(req.body);
+    const existing = await prisma.backup.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
+    });
+    if (!existing) return res.status(404).json({ error: 'Backup not found' });
     const backup = await prisma.backup.update({
-      where: { id: req.params.id as string },
+      where: { id: existing.id },
       data: { lockedUntil: new Date(lockedUntil) },
     });
     res.json({ backup });
@@ -268,8 +271,12 @@ backupsRouter.post('/integrity-reports', async (req, res, next) => {
 
 backupsRouter.patch('/:id/unlock', async (req, res, next) => {
   try {
+    const existing = await prisma.backup.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
+    });
+    if (!existing) return res.status(404).json({ error: 'Backup not found' });
     const backup = await prisma.backup.update({
-      where: { id: req.params.id as string },
+      where: { id: existing.id },
       data: { lockedUntil: null },
     });
     res.json({ backup });
@@ -281,8 +288,8 @@ backupsRouter.patch('/:id/unlock', async (req, res, next) => {
 // Delete a backup
 backupsRouter.delete('/:id', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findUnique({
-      where: { id: req.params.id as string },
+    const backup = await prisma.backup.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
       include: { target: true },
     });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
@@ -341,8 +348,8 @@ backupsRouter.post('/key-rotation', async (req, res, next) => {
 // Verify backup checksum integrity
 backupsRouter.post('/:id/verify', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findUnique({
-      where: { id: req.params.id as string },
+    const backup = await prisma.backup.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
       include: { target: true },
     });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
@@ -376,13 +383,13 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
 // Trigger a full restore drill (backup-verify job)
 backupsRouter.post('/:id/drill', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findUnique({ where: { id: req.params.id as string } });
+    const backup = await prisma.backup.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
     if (backup.status !== 'COMPLETED') return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
 
     const job = await prisma.job.create({
       data: {
-        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        orgId: backup.orgId || req.user!.orgId || '',
         type: 'BACKUP_VERIFY',
         triggeredById: req.user!.userId,
       },

@@ -17,9 +17,17 @@ const activeSessions = new Map<WebSocket, TerminalSession>();
  * Start an interactive SSH terminal session to a service VM.
  * Bridges WebSocket ↔ SSH shell (or specific command like rcon-cli).
  */
+interface TerminalUser {
+  userId: string;
+  orgId?: string;
+  orgRole?: string;
+  isPlatformAdmin: boolean;
+}
+
 export async function createTerminalSession(
   ws: WebSocket,
   serviceId: string,
+  user: TerminalUser,
   command?: string,
 ): Promise<void> {
   const service = await prisma.service.findUnique({
@@ -29,6 +37,13 @@ export async function createTerminalSession(
 
   if (!service) {
     ws.send(JSON.stringify({ type: 'error', message: 'Service not found' }));
+    ws.close();
+    return;
+  }
+
+  const memberRoles = ['MEMBER', 'ADMIN', 'OWNER'];
+  if (!user.isPlatformAdmin && (service.orgId !== user.orgId || !memberRoles.includes(user.orgRole || ''))) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Forbidden' }));
     ws.close();
     return;
   }

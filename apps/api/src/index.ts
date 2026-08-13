@@ -4,9 +4,10 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
-import { verifyBootstrapToken, verifyKeycloakToken } from './utils/jwt.js';
+import { verifyBootstrapToken, verifyKeycloakToken, extractKeycloakProfile } from './utils/jwt.js';
 import { createTerminalSession } from './services/terminal.js';
 import { getAuthMode } from './middleware/auth.js';
+import { prisma } from './lib/prisma.js';
 
 import { authRouter } from './routes/auth/index.js';
 import { orgsRouter } from './routes/orgs.js';
@@ -58,31 +59,63 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
   );
 }
 
-async function verifyWsToken(req: any): Promise<boolean> {
+interface WsUser {
+  userId: string;
+  email?: string;
+  orgId?: string;
+  orgRole?: string;
+  isPlatformAdmin: boolean;
+  authMode: string;
+}
+
+async function resolveWsUser(req: any): Promise<WsUser | null> {
   // Auth via httpOnly cookie only (no query param — tokens in URLs leak to logs/history)
   const cookies = parseCookies(req.headers.cookie);
   const token = cookies.accessToken;
 
   if (!token) {
-    return false;
+    return null;
   }
 
   try {
     // Try bootstrap token first (HS256)
-    verifyBootstrapToken(token);
-    return true;
+    const payload = verifyBootstrapToken(token);
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { isPlatformAdmin: true, isActive: true },
+    });
+    if (!user || !user.isActive) return null;
+    return { ...payload, isPlatformAdmin: user.isPlatformAdmin, authMode: 'bootstrap' };
   } catch {
     // If bootstrap fails, try Keycloak (RS256 JWKS)
     try {
       const { mode, issuerUrl, clientId } = await getAuthMode();
       if (mode === 'keycloak' && issuerUrl && clientId) {
-        await verifyKeycloakToken(token, issuerUrl, clientId);
-        return true;
+        const keycloakPayload = await verifyKeycloakToken(token, issuerUrl, clientId);
+        const profile = extractKeycloakProfile(keycloakPayload);
+        if (!profile.emailVerified) return null;
+        const user = await prisma.user.findFirst({
+          where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
+          select: { id: true, email: true, isPlatformAdmin: true, isActive: true },
+        });
+        if (!user || !user.isActive) return null;
+        const membership = await prisma.orgMember.findFirst({
+          where: { userId: user.id },
+          select: { orgId: true, role: true },
+        });
+        return {
+          userId: user.id,
+          email: user.email,
+          orgId: membership?.orgId,
+          orgRole: membership?.role,
+          isPlatformAdmin: user.isPlatformAdmin,
+          authMode: 'keycloak',
+        };
       }
     } catch (err) {
       console.error('WebSocket auth failed:', err instanceof Error ? err.message : err);
     }
-    return false;
+    return null;
   }
 }
 
@@ -104,7 +137,7 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
-    createTerminalSession(ws, serviceId, command).catch((err) => {
+    createTerminalSession(ws, serviceId, (req as any).user, command).catch((err) => {
       ws.send(JSON.stringify({ type: 'error', message: err.message }));
       ws.close();
     });
@@ -119,12 +152,13 @@ server.on('upgrade', async (req, socket, head) => {
   const url = new URL(req.url || '', `http://${req.headers.host}`);
 
   if (url.pathname === '/ws' || url.pathname === '/ws/terminal') {
-    const authorized = await verifyWsToken(req);
-    if (!authorized) {
+    const user = await resolveWsUser(req);
+    if (!user) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;
     }
+    (req as any).user = user;
 
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit('connection', ws, req);
