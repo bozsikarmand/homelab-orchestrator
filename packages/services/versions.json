@@ -4,5 +4,7 @@
   "keycloak": "26.0.0",
   "prometheus": "3.10.0",
   "grafana": "12.4.2",
-  "alertmanager": "0.31.1"
+  "alertmanager": "0.31.1",
+  "gitlab-ce": "latest",
+  "gitlab-runner": ""
 }

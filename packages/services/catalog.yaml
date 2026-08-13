@@ -88,6 +88,12 @@ services:
   - slug: app
     path: ./app
     featured: true
+  - slug: gitlab-ce
+    path: ./gitlab-ce
+    featured: true
+  - slug: gitlab-runner
+    path: ./gitlab-runner
+    featured: false
   - slug: coolify-activepieces
     path: ./coolify-activepieces
     featured: false

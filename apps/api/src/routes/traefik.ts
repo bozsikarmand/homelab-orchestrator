@@ -323,6 +323,29 @@ traefikRouter.get('/config', async (req, res, next) => {
           };
           traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
         }
+      } else if (service.catalogSlug === 'gitlab-ce') {
+        // GitLab CE: web UI on :8080, Container Registry on :5050.
+        // Registry uses a separate host label derived from config.registry_hostname.
+        const ip = service.ipAddress;
+        if (ip) {
+          routers[routerName] = {
+            rule: `Host(\`${host}\`)`,
+            service: routerName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+          traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+
+          const registryHost = (config?.registry_hostname as string | undefined) || `registry.gitlab.${domain}`;
+          const registryRouterName = `svc-gitlab-ce-${serviceIdSuffix}-registry`;
+          routers[registryRouterName] = {
+            rule: `Host(\`${registryHost}\`)`,
+            service: registryRouterName,
+            entryPoints: ['websecure'],
+            tls: {},
+          };
+          traefikServices[registryRouterName] = { loadBalancer: { servers: [{ url: `http://${ip}:5050` }] } };
+        }
       } else if (service.catalogSlug === 'prometheus') {
         // Prometheus stack: prometheus.domain → :9090, grafana.domain → :3000
         const ip = service.ipAddress;

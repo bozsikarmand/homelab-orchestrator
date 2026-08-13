@@ -39,6 +39,9 @@ import {
   getVmPrefixes,
 } from './deploy/utils.js';
 import {
+  configureKeycloakOidcForGitlab, fetchGitlabRunnerToken,
+} from './deploy/gitlab-ce.js';
+import {
   deployContainer,
   destroyContainer,
 } from './deploy/container.js';
@@ -193,6 +196,45 @@ export class DeployEngine {
           } catch (err: any) {
             await logger.warn(`Failed to fetch password from OpenBao: ${err.message}`);
           }
+        }
+      }
+
+      // GitLab CE: auto-create Keycloak OIDC client and inject the client secret.
+      if (service.catalogSlug === 'gitlab-ce' && !serviceConfig.keycloak_client_secret) {
+        try {
+          const oidcSecret = await configureKeycloakOidcForGitlab({
+            orgId: service.orgId,
+            serviceId: service.id,
+            keycloakServiceId: serviceConfig.keycloak_service_id as string | undefined,
+            keycloakRealm: serviceConfig.keycloak_realm as string | undefined,
+            keycloakClientId: serviceConfig.keycloak_client_id as string | undefined,
+            gitlabDomain: (serviceConfig.hostname as string | undefined) ?? 'gitlab.armands.dev',
+            logger,
+          });
+          if (oidcSecret) {
+            serviceConfig.keycloak_client_secret = oidcSecret;
+            await logger.info('Injected Keycloak OIDC client secret into GitLab CE config');
+          }
+        } catch (err: any) {
+          await logger.warn(`GitLab CE Keycloak OIDC setup failed: ${err.message}`);
+        }
+      }
+
+      // GitLab Runner: auto-resolve GitLab CE service and fetch runner token.
+      if (service.catalogSlug === 'gitlab-runner' && !serviceConfig.runner_token) {
+        try {
+          const runnerConfig = await fetchGitlabRunnerToken({
+            orgId: service.orgId,
+            gitlabCeServiceId: serviceConfig.gitlab_ce_service_id as string | undefined,
+            logger,
+          });
+          if (runnerConfig) {
+            serviceConfig.runner_token = runnerConfig.token;
+            serviceConfig.gitlab_url = runnerConfig.gitlabUrl;
+            await logger.info('Injected GitLab Runner token and URL into config');
+          }
+        } catch (err: any) {
+          await logger.warn(`GitLab Runner token fetch failed: ${err.message}`);
         }
       }
 

@@ -1,0 +1,110 @@
+slug: gitlab-runner
+name: GitLab Runner
+displayName: "GitLab Runner"
+description: "Self-hosted GitLab Runner with rootless Podman executor. Connects to a GitLab CE instance deployed in the same organization."
+version: "1.0.0"
+icon: "play-circle"
+category: development
+tags: [gitlab, runner, ci-cd, podman]
+
+docs:
+  url: "https://docs.gitlab.com/runner/"
+  setup: |
+    After deployment:
+
+    1. The runner automatically registers with the GitLab CE instance in the same organization.
+    2. CI jobs run as rootless Podman containers.
+    3. The runner token is read from OpenBao (written by the GitLab CE service post-deploy hook).
+
+resources:
+  minCores: 4
+  minMemoryMB: 8192
+  minDiskGB: 200
+  recommendedCores: 4
+  recommendedMemoryMB: 8192
+  recommendedDiskGB: 200
+
+dependencies:
+  - gitlab-ce
+
+dependents: []
+
+ports: []
+
+skipCloudflareDns: true
+skipTraefikRouter: true
+
+variables:
+  - name: gitlab_ce_service_id
+    type: string
+    required: false
+    label: "GitLab CE Service ID"
+    description: "Optional ID of the GitLab CE service to connect to. Auto-discovered if empty."
+
+  - name: runner_description
+    type: string
+    default: "homelab-orchestrator-runner"
+    label: "Runner Description"
+    description: "Description shown in GitLab for this runner"
+
+  - name: runner_tags
+    type: string
+    default: "homelab,podman"
+    label: "Runner Tags"
+    description: "Comma-separated tags for the runner"
+
+  - name: docker_default_image
+    type: string
+    default: "alpine:latest"
+    label: "Default Docker Image"
+    description: "Default image for CI jobs"
+
+  - name: headscale_url
+    type: string
+    required: false
+    label: "Headscale URL"
+    description: "Headscale server URL for Tailscale client registration (optional)"
+
+  - name: headscale_auth_key
+    type: password
+    required: false
+    label: "Headscale Auth Key"
+    description: "Headscale pre-auth key for Tailscale client registration (optional)"
+
+  - name: tailscale_tags
+    type: string
+    default: "tag:homelab"
+    label: "Tailscale Tags"
+    description: "Comma-separated Tailscale tags"
+
+  - name: operator_ssh_public_key
+    type: textarea
+    required: false
+    label: "SSH Public Key"
+    description: "Operator SSH public key for debug access"
+
+terraform:
+  module: "./terraform"
+  injectOrchestratorUrl: false
+  variableMapping:
+    gitlab_ce_service_id: gitlab_ce_service_id
+    runner_token: runner_token
+    gitlab_url: gitlab_url
+    runner_description: runner_description
+    runner_tags: runner_tags
+    docker_default_image: docker_default_image
+    headscale_url: headscale_url
+    headscale_auth_key: headscale_auth_key
+    tailscale_tags: tailscale_tags
+    operator_ssh_public_key: operator_ssh_public_key
+  outputs:
+    - name: vm_ip
+      label: "VM IP Address"
+    - name: vm_id
+      label: "VM ID"
+
+healthCheck:
+  type: tcp
+  port: 22
+  interval: 30
+  timeout: 5

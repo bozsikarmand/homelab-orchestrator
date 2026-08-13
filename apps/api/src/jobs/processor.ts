@@ -49,6 +49,7 @@ import { handleVulnerabilityScan } from './handlers/vulnerability-scan.js';
 import { handleConfigDriftScan } from './handlers/config-drift-scan.js';
 import { handleAppRollback } from './handlers/app-rollback.js';
 import { handleAppPreview } from './handlers/app-preview.js';
+import { handleInstallTailscale } from './handlers/install-tailscale.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -90,6 +91,7 @@ const handlers: Record<string, JobHandler> = {
   'db-migration': handleDbMigration,
   'app-rollback': handleAppRollback,
   'app-preview': handleAppPreview,
+  'install-tailscale': handleInstallTailscale,
 };
 
 // Track running jobs for cancellation
