@@ -329,19 +329,20 @@ export class GeoipService {
   }
 
   /**
-   * Read the workspace password from any tf-workspaces tfvars file.
-   * Files live under /data/tf-workspaces/<orgId>/<svcId>/terraform.tfvars
+   * Read the workspace password from any tf-workspaces tfvars JSON file.
+   * Files live under /data/tf-workspaces/<orgId>/<svcId>/terraform.tfvars.json
    * inside the homelab-api container.
    */
   private async readWorkspacePassword(): Promise<string> {
     const root = '/data/tf-workspaces';
     const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
     for (const entry of entries) {
-      if (entry.isFile() && entry.name === 'terraform.tfvars') {
+      if (entry.isFile() && entry.name === 'terraform.tfvars.json') {
         const full = join((entry as any).parentPath ?? root, entry.name);
         const content = await readFile(full, 'utf-8');
-        const m = content.match(/workspace_password\s*=\s*"([^"]+)"/);
-        if (m) return m[1];
+        const parsed = JSON.parse(content) as Record<string, unknown>;
+        const password = parsed.workspace_password;
+        if (typeof password === 'string' && password) return password;
       }
     }
     throw new Error(`workspace_password not found under ${root}`);
