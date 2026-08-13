@@ -14,8 +14,13 @@ import { audit, getAuditContext } from '../../services/audit.js';
 import { hasMfaEnabled } from '../../services/mfa.js';
 import { sendEmail } from '../../services/email.js';
 import { setAuthCookies } from '../../utils/cookies.js';
+import { authRateLimit } from '../../middleware/rateLimit.js';
 
 export const bootstrapRouter: Router = Router();
+
+// Apply stricter rate limiting to all bootstrap auth endpoints.
+// /mode, /refresh, /me and /logout are skipped inside authRateLimit.
+bootstrapRouter.use(authRateLimit);
 
 import { checkPwnedPassword } from '../../utils/password-check.js';
 
