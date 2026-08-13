@@ -193,22 +193,18 @@ export class TerraformRunner extends EventEmitter {
   }
 
   /**
-   * Write terraform.tfvars to the workspace.
+   * Write terraform.tfvars.json to the workspace.
+   *
+   * Using JSON instead of hand-rolled HCL prevents HCL/YAML injection via
+   * user-controlled string values (e.g. ${...} interpolation or shell
+   * metacharacters). Terraform/OpenTofu loads *.tfvars.json files
+   * automatically and treats JSON string values as literals.
    */
   async writeTfvars(workspacePath: string, vars: Record<string, unknown>): Promise<void> {
-    const lines: string[] = [];
-
-    for (const [key, value] of Object.entries(vars)) {
-      if (typeof value === 'string') {
-        lines.push(`${key} = "${value.replace(/"/g, '\\"')}"`);
-      } else if (typeof value === 'number' || typeof value === 'boolean') {
-        lines.push(`${key} = ${value}`);
-      } else if (value != null) {
-        lines.push(`${key} = ${JSON.stringify(value)}`);
-      }
-    }
-
-    await fs.writeFile(path.join(workspacePath, 'terraform.tfvars'), lines.join('\n'));
+    await fs.writeFile(
+      path.join(workspacePath, 'terraform.tfvars.json'),
+      JSON.stringify(vars, null, 2),
+    );
   }
 
   // ---------------------------------------------------------------------------

@@ -19,6 +19,47 @@ import { getConfigService } from '../config.js';
 
 const execFileAsync = promisify(execFile);
 
+// ---------------------------------------------------------------------------
+// Input validation helpers for Terraform variables (F-P2c-001 defence)
+// ---------------------------------------------------------------------------
+
+const IP_CIDR_RE = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/(?:[0-9]|[1-2][0-9]|3[0-2]))?$/;
+const HOSTNAME_RE = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+const POSIX_USERNAME_RE = /^[a-z_]([a-z0-9_-]{0,31})$/;
+
+function validateIpCidr(value: unknown, field: string): string {
+  const s = String(value).trim();
+  if (s === 'dhcp') return s;
+  if (!IP_CIDR_RE.test(s)) {
+    throw new Error(`Invalid IP/CIDR value for ${field}: ${s}`);
+  }
+  return s;
+}
+
+function validateHostname(value: unknown, field: string): string {
+  const s = String(value).trim();
+  if (!HOSTNAME_RE.test(s) || s.length > 253) {
+    throw new Error(`Invalid hostname value for ${field}: ${s}`);
+  }
+  return s;
+}
+
+function validatePosixUsername(value: unknown, field: string): string {
+  const s = String(value).trim();
+  if (!POSIX_USERNAME_RE.test(s)) {
+    throw new Error(`Invalid POSIX username value for ${field}: ${s}`);
+  }
+  return s;
+}
+
+function validateVmId(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 999999999) {
+    throw new Error(`Invalid VM ID: ${value}`);
+  }
+  return n;
+}
+
 let cachedOrchestratorPubKey: string | null | undefined;
 
 /**
@@ -319,6 +360,10 @@ export async function buildTfVars(
 
       if (creds.sshJumpHost) {
         const jumpHost = String(creds.sshJumpHost);
+        // user@host or host; reject shell metacharacters.
+        if (!/^[a-zA-Z0-9._-]+(@[a-zA-Z0-9.-]+)?$/.test(jumpHost)) {
+          throw new Error(`Invalid sshJumpHost format: ${jumpHost}`);
+        }
         const atIdx = jumpHost.indexOf('@');
         if (atIdx !== -1) {
           vars['ssh_bastion_user'] = jumpHost.substring(0, atIdx);
@@ -358,6 +403,40 @@ export async function buildTfVars(
     if (smtpPass) vars['smtp_pass'] = smtpPass;
     const smtpFrom = await configService.getConfig<string>('smtp.from') || process.env.SMTP_FROM;
     if (smtpFrom) vars['smtp_from'] = smtpFrom;
+  }
+
+  // Validate Terraform variables that are security-sensitive or reach shell/HCL.
+  // This is the orchestrator-side defence for F-P2c-001.
+  for (const [key, value] of Object.entries(vars)) {
+    if (typeof value !== 'string') continue;
+    const lower = key.toLowerCase();
+    if (lower === 'ip_address' || lower.endsWith('_ip_address') || lower.endsWith('_ipaddress')) {
+      vars[key] = validateIpCidr(value, key);
+    } else if (lower === 'gateway' || lower.endsWith('_gateway')) {
+      vars[key] = validateIpCidr(value, key);
+    } else if (lower === 'hostname' || lower.endsWith('_hostname') || lower === 'domain' || lower.endsWith('_domain')) {
+      vars[key] = validateHostname(value, key);
+    } else if (
+      lower === 'ssh_user' || lower === 'cloud_init_user' || lower === 'ssh_bastion_user' ||
+      lower.endsWith('_ssh_user') || lower.endsWith('_bastion_user')
+    ) {
+      vars[key] = validatePosixUsername(value, key);
+    } else if (lower === 'ssh_jump_host' || lower === 'ssh_bastion_host' || lower.endsWith('_jump_host')) {
+      // Allow IP or hostname for jump host
+      try {
+        validateIpCidr(value, key);
+      } catch {
+        vars[key] = validateHostname(value, key);
+      }
+    }
+  }
+
+  // vm_id fields must be integers
+  for (const key of Object.keys(vars)) {
+    const lower = key.toLowerCase();
+    if ((lower === 'vm_id' || lower.endsWith('_vm_id')) && vars[key] !== undefined) {
+      vars[key] = validateVmId(vars[key]);
+    }
   }
 
   return vars;

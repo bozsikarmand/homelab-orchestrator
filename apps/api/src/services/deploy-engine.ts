@@ -287,7 +287,8 @@ export class DeployEngine {
         }
       } catch { /* no version info */ }
 
-      // Write terraform.tfvars
+      // Write terraform.tfvars.json (JSON format prevents HCL/YAML injection
+      // via user-controlled string values; F-P2c-001)
       await runner.writeTfvars(workspacePath, tfvars);
 
       // 5. Terraform init
