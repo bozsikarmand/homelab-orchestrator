@@ -95,14 +95,6 @@ const STEP_META: Record<RotationStepId, RotationStepMeta & { dependsOnEnv?: stri
     manualInputRequired: true,
     irreversible: false,
   },
-  SCRIPT_API_TOKEN: {
-    name: 'Script API Token',
-    type: 'platform',
-    description: 'Shared secret for script-authenticated OpenBao proxy endpoints.',
-    restartRequired: true,
-    manualInputRequired: false,
-    irreversible: false,
-  },
   RESEND_API_KEY: {
     name: 'Resend API Key',
     type: 'external-api',

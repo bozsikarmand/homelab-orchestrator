@@ -10,7 +10,6 @@ export const PLATFORM_SECRET_KEYS = [
   'SMTP_PASS',
   'PVE_API_TOKEN',
   'MAXMIND_LICENSE_KEY',
-  'SCRIPT_API_TOKEN',
 ] as const;
 
 export type PlatformSecretKey = (typeof PLATFORM_SECRET_KEYS)[number];
@@ -134,18 +133,6 @@ export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
       validate: (value) => {
         if (value.length < 1) {
           throw new Error('MAXMIND_LICENSE_KEY cannot be empty');
-        }
-      },
-    },
-    {
-      key: 'SCRIPT_API_TOKEN',
-      name: 'Script API Token',
-      description: 'Shared secret for script-authenticated OpenBao proxy endpoints.',
-      restartRequired: true,
-      generate: () => generateHexToken(48),
-      validate: (value) => {
-        if (value.length < 32) {
-          throw new Error('SCRIPT_API_TOKEN must be at least 32 characters');
         }
       },
     },
