@@ -6,7 +6,7 @@ import { JobLogger } from '../log.js';
 import { getJobSignal } from '../signals.js';
 
 export async function handleDeployService(job: Job): Promise<void> {
-  const { jobId, serviceId, catalogSlug } = job.data;
+  const { jobId, serviceId, catalogSlug: dataCatalogSlug } = job.data;
   const logger = new JobLogger(jobId);
 
   const service = await prisma.service.findUnique({
@@ -17,6 +17,11 @@ export async function handleDeployService(job: Job): Promise<void> {
   });
 
   if (!service) throw new Error('Service not found');
+
+  const catalogSlug = dataCatalogSlug ?? service.catalogSlug;
+  if (!catalogSlug) {
+    throw new Error(`Missing catalogSlug for service ${serviceId}`);
+  }
 
   // Check dependencies
   if (service.dependsOn.length > 0) {

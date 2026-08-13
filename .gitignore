@@ -48,3 +48,4 @@ apps/api/src/generated/
 tmp/
 secrets/*
 !secrets/.gitkeep
+.terraform/

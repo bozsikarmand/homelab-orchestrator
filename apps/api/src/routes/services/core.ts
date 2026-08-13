@@ -610,7 +610,7 @@ coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res
     const orgId = (req.params as Record<string, string>).orgId;
     const services = await prisma.service.findMany({
       where: { orgId },
-      select: { id: true, name: true, status: true, dependsOn: true },
+      select: { id: true, name: true, status: true, dependsOn: true, catalogSlug: true },
     });
 
     const serviceIds = new Set(services.map((s) => s.id));
@@ -626,6 +626,7 @@ coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res
 
     const jobs: string[] = [];
     for (const serviceId of order) {
+      const service = services.find((s) => s.id === serviceId);
       const job = await prisma.job.create({
         data: {
           orgId,
@@ -634,7 +635,7 @@ coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res
           triggeredById: req.user!.userId,
         },
       });
-      await jobQueue.add('deploy-service', { jobId: job.id, serviceId }, { attempts: 1 });
+      await jobQueue.add('deploy-service', { jobId: job.id, serviceId, catalogSlug: service?.catalogSlug }, { attempts: 1 });
       jobs.push(job.id);
     }
 
@@ -722,7 +723,7 @@ coreRouter.post('/:id/rollback/:versionId', requireServiceAccess('ADMIN'), async
       },
     });
 
-    await jobQueue.add('deploy-service', { jobId: job.id, serviceId });
+    await jobQueue.add('deploy-service', { jobId: job.id, serviceId, catalogSlug: service.catalogSlug });
 
     await auditRequest(req, {
       action: 'SERVICE_DEPLOYED',
