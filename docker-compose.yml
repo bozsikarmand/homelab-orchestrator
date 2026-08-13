@@ -94,7 +94,6 @@ services:
       # Empty = job will fail (logged) until set; not blocking for the rest of the API.
       MAXMIND_ACCOUNT_ID: ${MAXMIND_ACCOUNT_ID:-}
       MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
-      SCRIPT_API_TOKEN: ${SCRIPT_API_TOKEN:-}
       OPENBAO_TLS_SKIP_VERIFY: ${OPENBAO_TLS_SKIP_VERIFY:-false}
       OPENBAO_CA_CERT_PATH: ${OPENBAO_CA_CERT_PATH:-}
       NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
