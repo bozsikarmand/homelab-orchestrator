@@ -83,10 +83,10 @@ setupRouter.get('/prefill', async (_req, res) => {
   const pveToken = process.env.PVE_API_TOKEN;
   const pveEndpoint = process.env.PVE_ENDPOINT;
   if (pveToken && pveEndpoint) {
-    // Split combined token (user@realm!tokenid=secret) into tokenId + tokenSecret
+    // Split combined token (user@realm!tokenid=secret) into tokenId.
+    // The secret portion is never returned; only a flag indicates that a token is configured.
     const eqIndex = pveToken.indexOf('=');
     const tokenId = eqIndex > 0 ? pveToken.substring(0, eqIndex) : '';
-    const tokenSecret = eqIndex > 0 ? pveToken.substring(eqIndex + 1) : '';
 
     prefill.provider = {
       type: 'PROXMOX',
@@ -94,7 +94,7 @@ setupRouter.get('/prefill', async (_req, res) => {
       credentials: {
         endpoint: pveEndpoint,
         tokenId,
-        tokenSecret,
+        tokenConfigured: true,
         insecureTls: true,
       },
     };
