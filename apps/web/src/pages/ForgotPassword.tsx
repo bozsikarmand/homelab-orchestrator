@@ -1,17 +1,26 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { Server, Mail, ArrowLeft } from 'lucide-react';
 
 export default function ForgotPassword() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
   const [step, setStep] = useState<'request' | 'reset' | 'done'>('request');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const tokenFromUrl = searchParams.get('token');
+    if (tokenFromUrl) {
+      setToken(tokenFromUrl);
+      setStep('reset');
+    }
+  }, [searchParams]);
 
   const handleRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +41,9 @@ export default function ForgotPassword() {
     setError('');
     setLoading(true);
     try {
-      await api.post('/auth/reset-password', { email, token, password });
+      const payload: { email?: string; token: string; password: string } = { token, password };
+      if (email) payload.email = email;
+      await api.post('/auth/reset-password', payload);
       setStep('done');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.resetFailed'));
@@ -85,14 +96,18 @@ export default function ForgotPassword() {
             </form>
           ) : (
             <form onSubmit={handleReset} className="space-y-4">
-              <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
-                <Mail className="w-4 h-4" />
-                {t('auth.resetTokenSent')}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.resetToken')}</label>
-                <input type="text" value={token} onChange={(e) => setToken(e.target.value)} className={inputClass} required />
-              </div>
+              {!searchParams.get('token') && (
+                <>
+                  <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
+                    <Mail className="w-4 h-4" />
+                    {t('auth.resetTokenSent')}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.resetToken')}</label>
+                    <input type="text" value={token} onChange={(e) => setToken(e.target.value)} className={inputClass} required />
+                  </div>
+                </>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.newPassword')}</label>
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required minLength={8} />

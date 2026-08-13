@@ -31,6 +31,16 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
   const host = String(providerConfig.endpoint || server.ipAddress).replace(/^https?:\/\//, '').split(':')[0];
   const snapshotName = `homelab-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
+  const validSnapshotName = (n: string) => /^[a-zA-Z0-9_-]+$/.test(n);
+  if (!Number.isInteger(vmId) || vmId <= 0) {
+    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Invalid VM ID' } });
+    return;
+  }
+  if (!validSnapshotName(snapshotName)) {
+    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Invalid generated snapshot name' } });
+    return;
+  }
+
   try {
     await logger.info(`Creating snapshot ${snapshotName} for VM ${vmId} on ${host}`);
     const { stdout, stderr } = await execFileAsync('ssh', [
@@ -57,12 +67,16 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
     for (const line of snapshots) {
       const name = line.trim().split(/\s+/)[0];
       if (name && name.startsWith('homelab-')) {
+        if (!validSnapshotName(name)) {
+          await logger.warn(`Skipping snapshot with invalid name: ${name}`);
+          continue;
+        }
         await execFileAsync('ssh', [
           '-o', 'StrictHostKeyChecking=accept-new',
           '-o', 'UserKnownHostsFile=/dev/null',
           '-i', SSH_KEY_PATH,
           `${SSH_USER}@${host}`,
-          `qm delsnapshot ${vmId} ${name}`,
+          `qm delsnapshot ${vmId} '${name}'`,
         ], { timeout: 120000 });
         await logger.info(`Deleted old snapshot ${name}`);
       }

@@ -536,14 +536,19 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
       data: {
         userId: user.id,
         tokenHash,
-        expiresAt: new Date(Date.now() + 1000 * 60 * 60), // 1 hour
+        expiresAt: new Date(Date.now() + 1000 * 60 * 15), // 15 minutes
       },
     });
+
+    const appUrl = (process.env.ORCHESTRATOR_PUBLIC_URL || process.env.APP_URL || '').replace(/\/$/, '');
+    const resetLink = appUrl ? `${appUrl}/reset-password?token=${token}` : '';
 
     await sendEmail(
       [user.email],
       'Password reset request',
-      `Use this token to reset your password: ${token}\n\nThis token expires in 1 hour.`,
+      resetLink
+        ? `Click the following link to reset your password. This link expires in 15 minutes and can be used only once:\n\n${resetLink}\n\nIf you did not request this, you can safely ignore this email.`
+        : `Use this token to reset your password: ${token}\n\nThis token expires in 15 minutes and can be used only once.`,
     );
 
     res.json({ message: 'If the email exists, a reset link has been sent' });
@@ -560,36 +565,37 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
 bootstrapRouter.post('/reset-password', async (req, res) => {
   try {
     const data = z.object({
-      email: z.string().email(),
+      email: z.string().email().optional(),
       token: z.string().min(1),
       password: z.string().min(8).max(128),
     }).parse(req.body);
 
-    const user = await prisma.user.findUnique({ where: { email: data.email } });
-    if (!user) return res.status(400).json({ error: 'Invalid email or token' });
-
     const tokenHash = createHash('sha256').update(data.token).digest('hex');
-    const resetToken = await prisma.passwordResetToken.findFirst({
-      where: {
-        userId: user.id,
-        tokenHash,
-        usedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-    });
+    const where: Record<string, unknown> = {
+      tokenHash,
+      usedAt: null,
+      expiresAt: { gt: new Date() },
+    };
+    if (data.email) {
+      const user = await prisma.user.findUnique({ where: { email: data.email } });
+      if (!user) return res.status(400).json({ error: 'Invalid email or token' });
+      where.userId = user.id;
+    }
 
-    if (!resetToken) return res.status(400).json({ error: 'Invalid or expired token' });
+    const resetToken = await prisma.passwordResetToken.findFirst({ where, include: { user: true } });
+
+    if (!resetToken || !resetToken.user) return res.status(400).json({ error: 'Invalid or expired token' });
 
     const hashedPassword = await hashPassword(data.password);
     await prisma.$transaction([
-      prisma.user.update({ where: { id: user.id }, data: { password: hashedPassword } }),
+      prisma.user.update({ where: { id: resetToken.user.id }, data: { password: hashedPassword } }),
       prisma.passwordResetToken.update({ where: { id: resetToken.id }, data: { usedAt: new Date() } }),
     ]);
 
     await audit(getAuditContext(req), {
       action: 'PASSWORD_CHANGED',
       resource: 'user',
-      resourceId: user.id,
+      resourceId: resetToken.user.id,
       details: { reset: true },
     });
 
