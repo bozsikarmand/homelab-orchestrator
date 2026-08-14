@@ -10,6 +10,7 @@ import { getAuthMode } from './middleware/auth.js';
 import { prisma } from './lib/prisma.js';
 
 import { authRouter } from './routes/auth/index.js';
+import { usersRouter } from './routes/users.js';
 import { orgsRouter } from './routes/orgs.js';
 import { providersRouter } from './routes/providers.js';
 import { serversRouter } from './routes/servers.js';
@@ -280,6 +281,7 @@ app.use('/api/legal', legalRouter);
 
 // API routes
 app.use('/api/auth', authRateLimit, authRouter);
+app.use('/api/users', apiRateLimit, usersRouter);
 app.use('/api/orgs', apiRateLimit, orgsRouter);
 app.use('/api/providers', apiRateLimit, providersRouter);
 app.use('/api/servers', apiRateLimit, serversRouter);

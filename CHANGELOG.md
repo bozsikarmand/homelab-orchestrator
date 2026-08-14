@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Privacy policy page and API endpoint (F-P3-001).
+- `DELETE /api/users/me` and `DELETE /api/orgs/:orgId` endpoints for GDPR right to erasure, including OpenBao secret cleanup (F-P3-002).
 - ESLint configuration and lint-blocking CI stage (F-P5-003, F-P1-002).
 - Liveness/readiness health probe endpoints (F-P6-001).
 - Exit strategy documentation (F-P8-005).
