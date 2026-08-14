@@ -17,7 +17,12 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
-import { generateEphemeralKeyPair, generateEphemeralKeyPairs, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
+import {
+  generateEphemeralKeyPair,
+  generateEphemeralKeyPairs,
+  cleanupEphemeralKeyPair,
+  type EphemeralKeyPair,
+} from './ssh-keygen.js';
 import { encrypt, getConfigService } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
 import { createProvider } from '../providers/registry.js';
@@ -25,27 +30,17 @@ import { getOpenBaoClient } from './openbao.js';
 
 // Extracted modules
 import {
-  buildSshArgs, resolveProviderKeyPath, runPostDeploy, PROVIDER_KEY_PATH,
+  buildSshArgs,
+  resolveProviderKeyPath,
+  runPostDeploy,
+  PROVIDER_KEY_PATH,
 } from './deploy/ssh.js';
-import {
-  buildTfEnv, buildTfVars, writeProviderConfig,
-} from './deploy/terraform.js';
-import {
-  configureServiceDns, installCloudflared, cleanupServiceDns,
-} from './deploy/cloudflare.js';
-import {
-  registerWithDatabaseEngine, installOpenBaoAgent,
-} from './deploy/secrets.js';
-import {
-  getVmPrefixes,
-} from './deploy/utils.js';
-import {
-  configureKeycloakOidcForGitlab, fetchGitlabRunnerToken,
-} from './deploy/gitlab-ce.js';
-import {
-  deployContainer,
-  destroyContainer,
-} from './deploy/container.js';
+import { buildTfEnv, buildTfVars, writeProviderConfig } from './deploy/terraform.js';
+import { configureServiceDns, installCloudflared, cleanupServiceDns } from './deploy/cloudflare.js';
+import { registerWithDatabaseEngine, installOpenBaoAgent } from './deploy/secrets.js';
+import { getVmPrefixes } from './deploy/utils.js';
+import { configureKeycloakOidcForGitlab, fetchGitlabRunnerToken } from './deploy/gitlab-ce.js';
+import { deployContainer, destroyContainer } from './deploy/container.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -58,7 +53,7 @@ export class DeployEngine {
     definition: ServiceDefinition,
     provider: Provider,
     logger: JobLogger,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<void> {
     const tfEnv = buildTfEnv(provider);
     const runner = new TerraformRunner(tfEnv);
@@ -92,7 +87,9 @@ export class DeployEngine {
         throw new Error('Selected container host not found');
       }
       if (containerHost.status !== 'READY') {
-        throw new Error(`Container host ${containerHost.name} is not ready (${containerHost.status})`);
+        throw new Error(
+          `Container host ${containerHost.name} is not ready (${containerHost.status})`
+        );
       }
       await logger.info(`Deploying ${definition.name} as a container on ${containerHost.name}...`);
       await deployContainer(service, definition, containerHost, provider, logger, signal);
@@ -105,7 +102,7 @@ export class DeployEngine {
     const workspacePath = await runner.prepareWorkspace(
       service.orgId,
       service.id,
-      service.catalogSlug,
+      service.catalogSlug
     );
 
     // Save workspace path early so destroy can find terraform state if deploy fails midway
@@ -123,7 +120,9 @@ export class DeployEngine {
 
     let ephemeralKeys: Map<string, EphemeralKeyPair>;
     if (vmPrefixes.length > 0) {
-      await logger.info(`Generating ${vmPrefixes.length} ephemeral SSH key pairs (${vmPrefixes.join(', ')})...`);
+      await logger.info(
+        `Generating ${vmPrefixes.length} ephemeral SSH key pairs (${vmPrefixes.join(', ')})...`
+      );
       ephemeralKeys = await generateEphemeralKeyPairs(workspacePath, vmPrefixes);
     } else {
       await logger.info('Generating ephemeral SSH key pair...');
@@ -140,14 +139,18 @@ export class DeployEngine {
       try {
         const globalKey = await getConfigService().getConfig<string>('deploy.globalSshKey');
         if (globalKey) serviceConfig._globalSshKey = globalKey;
-      } catch { /* not configured */ }
+      } catch {
+        /* not configured */
+      }
 
       // Game-server: fall back to global playit secret key if no per-deploy override
       if (service.catalogSlug === 'game-server' && !serviceConfig.playit_secret) {
         try {
           const globalPlayitKey = await getConfigService().getConfig<string>('playit.secretKey');
           if (globalPlayitKey) serviceConfig.playit_secret = globalPlayitKey;
-        } catch { /* not configured */ }
+        } catch {
+          /* not configured */
+        }
       }
 
       // Load org-level settings (domain, default gateway, subnet)
@@ -167,7 +170,9 @@ export class DeployEngine {
             apexServiceId = apexService.id;
             serviceConfig.apex_service_id = apexServiceId;
             // Auto-fill apex_db_ip from the apex service
-            const apexIp = apexService.ipAddress || (apexService.outputs as Record<string, unknown>)?.db_vm_ip as string | undefined;
+            const apexIp =
+              apexService.ipAddress ||
+              ((apexService.outputs as Record<string, unknown>)?.db_vm_ip as string | undefined);
             if (apexIp && !serviceConfig.apex_db_ip) {
               serviceConfig.apex_db_ip = apexIp;
               await logger.info(`Auto-resolved apex_db_ip: ${apexIp}`);
@@ -186,12 +191,16 @@ export class DeployEngine {
               const secrets = await bao.readServiceSecrets('apex', apexServiceId);
               if (secrets && secrets.workspace_password) {
                 serviceConfig.db_password = secrets.workspace_password;
-                await logger.info('Fetched CENTRAL schema password (workspace_password) from OpenBao');
+                await logger.info(
+                  'Fetched CENTRAL schema password (workspace_password) from OpenBao'
+                );
               } else if (secrets && secrets.db_password) {
                 serviceConfig.db_password = secrets.db_password;
                 await logger.info('Fetched CENTRAL schema password (db_password) from OpenBao');
               } else {
-                await logger.warn('No workspace_password or db_password found in OpenBao for the selected APEX service');
+                await logger.warn(
+                  'No workspace_password or db_password found in OpenBao for the selected APEX service'
+                );
               }
             }
           } catch (err: any) {
@@ -245,7 +254,7 @@ export class DeployEngine {
         provider,
         ephemeralKeys,
         orgSettings,
-        service.catalogSlug,
+        service.catalogSlug
       );
 
       // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
@@ -258,7 +267,17 @@ export class DeployEngine {
           await fs.copyFile(mountedKey, bastionKeyPath);
           await fs.chmod(bastionKeyPath, 0o600);
           try {
-            await execFileAsync('ssh-keygen', ['-p', '-m', 'PEM', '-f', bastionKeyPath, '-N', '', '-P', '']);
+            await execFileAsync('ssh-keygen', [
+              '-p',
+              '-m',
+              'PEM',
+              '-f',
+              bastionKeyPath,
+              '-N',
+              '',
+              '-P',
+              '',
+            ]);
           } catch {
             // If conversion fails (already PEM), use as-is
           }
@@ -278,7 +297,11 @@ export class DeployEngine {
         try {
           versions = JSON.parse(await fs.readFile(versionsPath, 'utf-8'));
         } catch {
-          try { versions = JSON.parse(await fs.readFile(altPath, 'utf-8')); } catch { /* no file */ }
+          try {
+            versions = JSON.parse(await fs.readFile(altPath, 'utf-8'));
+          } catch {
+            /* no file */
+          }
         }
         const version = versions[service.catalogSlug];
         if (version) {
@@ -286,7 +309,9 @@ export class DeployEngine {
             tfvars[`${service.catalogSlug}_version`] = version;
           }
         }
-      } catch { /* no version info */ }
+      } catch {
+        /* no version info */
+      }
 
       // Write terraform.tfvars.json (JSON format prevents HCL/YAML injection
       // via user-controlled string values; F-P2c-001)
@@ -317,11 +342,13 @@ export class DeployEngine {
       // the public face, so fall back to web_vm_ip (fixes CF DNS + Traefik
       // routing never running for apex).
       let ipAddress: string | null = null;
-      const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'] ?? outputs['public_ip'] ?? outputs['web_vm_ip'];
+      const ipOutput =
+        outputs['vm_ip'] ?? outputs['ip_address'] ?? outputs['public_ip'] ?? outputs['web_vm_ip'];
       if (ipOutput) {
-        ipAddress = typeof ipOutput === 'object' && ipOutput !== null
-          ? (ipOutput as Record<string, unknown>).value as string
-          : String(ipOutput);
+        ipAddress =
+          typeof ipOutput === 'object' && ipOutput !== null
+            ? ((ipOutput as Record<string, unknown>).value as string)
+            : String(ipOutput);
         if (ipAddress?.includes('/')) {
           ipAddress = ipAddress.split('/')[0];
         }
@@ -347,8 +374,12 @@ export class DeployEngine {
       // Register a shared Container Host record when this service is the platform
       // container host. Container-mode deployments look this up by serverId.
       if (definition.slug === 'container-host' && ipAddress) {
-        const portRangeStart = Number(tfvars['port_range_start'] ?? serviceConfig.port_range_start ?? 20000);
-        const portRangeEnd = Number(tfvars['port_range_end'] ?? serviceConfig.port_range_end ?? 29999);
+        const portRangeStart = Number(
+          tfvars['port_range_start'] ?? serviceConfig.port_range_start ?? 20000
+        );
+        const portRangeEnd = Number(
+          tfvars['port_range_end'] ?? serviceConfig.port_range_end ?? 29999
+        );
         await containerHostRepository.upsert({
           where: { serverId: service.serverId },
           update: {
@@ -377,14 +408,16 @@ export class DeployEngine {
         await logger.info('Collecting deployment credentials...');
         await logger.progress(80);
 
-        const ephemeralKey = ephemeralKeys.has('') ? ephemeralKeys.get('')! : ephemeralKeys.values().next().value;
+        const ephemeralKey = ephemeralKeys.has('')
+          ? ephemeralKeys.get('')!
+          : ephemeralKeys.values().next().value;
         if (ephemeralKey) {
           collectedCredentials = await runPostDeploy(
             definition.postDeploy,
             ipAddress,
             ephemeralKey,
             provider,
-            logger,
+            logger
           );
         }
       }
@@ -412,7 +445,10 @@ export class DeployEngine {
         }
       }
 
-      if (Object.keys(collectedCredentials).length > 0 || Object.keys(generatedPasswords).length > 0) {
+      if (
+        Object.keys(collectedCredentials).length > 0 ||
+        Object.keys(generatedPasswords).length > 0
+      ) {
         const allCreds = {
           ...collectedCredentials,
           ...(Object.keys(generatedPasswords).length > 0 ? { _passwords: generatedPasswords } : {}),
@@ -423,7 +459,11 @@ export class DeployEngine {
         try {
           const bao = await getOpenBaoClient();
           if (bao) {
-            await bao.writeServiceSecrets(service.catalogSlug, service.id, allCreds as Record<string, string>);
+            await bao.writeServiceSecrets(
+              service.catalogSlug,
+              service.id,
+              allCreds as Record<string, string>
+            );
             secretsBackend = 'openbao';
             await logger.info('Credentials stored in OpenBao');
           }
@@ -462,10 +502,14 @@ export class DeployEngine {
           const initOutput = JSON.parse(collectedCredentials.init_output);
           if (initOutput.root_token) {
             const configService = getConfigService();
-            await configService.setConfig('secrets.openbao', {
-              url: `https://${ipAddress}:8200`,
-              token: initOutput.root_token,
-            }, true);
+            await configService.setConfig(
+              'secrets.openbao',
+              {
+                url: `https://${ipAddress}:8200`,
+                token: initOutput.root_token,
+              },
+              true
+            );
             await logger.info('OpenBao auto-configured as secrets backend');
           }
         } catch (err: any) {
@@ -478,12 +522,17 @@ export class DeployEngine {
         try {
           const keycloakOutputs = outputs as Record<string, unknown>;
           const adminUserOutput = keycloakOutputs.admin_user;
-          const adminUser = (typeof adminUserOutput === 'object' && adminUserOutput !== null
-            ? (adminUserOutput as Record<string, unknown>).value
-            : adminUserOutput) ?? 'admin';
+          const adminUser =
+            (typeof adminUserOutput === 'object' && adminUserOutput !== null
+              ? (adminUserOutput as Record<string, unknown>).value
+              : adminUserOutput) ?? 'admin';
           const adminPassword = generatedPasswords['admin_password'] || '';
           const realm = String(tfvars['keycloak_realm'] || 'homelab');
-          const clientId = String(tfvars['keycloak_orchestrator_client_id'] || tfvars['keycloak_client_id'] || 'homelab-orchestrator');
+          const clientId = String(
+            tfvars['keycloak_orchestrator_client_id'] ||
+              tfvars['keycloak_client_id'] ||
+              'homelab-orchestrator'
+          );
 
           if (adminPassword) {
             const configService = getConfigService();
@@ -492,15 +541,19 @@ export class DeployEngine {
               ? `https://auth.${orgDomain}/realms/${realm}`
               : `http://${ipAddress}:8080/realms/${realm}`;
 
-            await configService.setConfig('auth.keycloak', {
-              enabled: false,
-              issuerUrl,
-              clientId,
-              adminUrl: `http://${ipAddress}:8080`,
-              adminUser,
-              adminPassword,
-              realm,
-            }, true);
+            await configService.setConfig(
+              'auth.keycloak',
+              {
+                enabled: false,
+                issuerUrl,
+                clientId,
+                adminUrl: `http://${ipAddress}:8080`,
+                adminUser,
+                adminPassword,
+                realm,
+              },
+              true
+            );
 
             await logger.info(`Keycloak auth pre-configured: ${issuerUrl} (client: ${clientId})`);
           }
@@ -516,7 +569,8 @@ export class DeployEngine {
           if (orchestratorUrl) {
             const ephemeralKey = ephemeralKeys.values().next().value;
             const vmKeyPath = ephemeralKey?.privateKeyPath || PROVIDER_KEY_PATH;
-            const jumpHost = (provider.credentials as Record<string, unknown>)?.sshJumpHost as string | undefined;
+            const jumpHost = (provider.credentials as Record<string, unknown>)?.sshJumpHost as
+              string | undefined;
             const providerKey = await resolveProviderKeyPath(workspacePath);
             const sshArgs = buildSshArgs(vmKeyPath, jumpHost, providerKey);
 
@@ -585,32 +639,43 @@ export class DeployEngine {
       // newest release) over SSH.
       if (ipAddress && service.catalogSlug === 'game-server') {
         const spigetIds = String(serviceConfig.spiget_plugins ?? '')
-          .split(',').map((s) => s.trim()).filter(Boolean);
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         const modrinthIds = String(serviceConfig.modrinth_projects ?? '')
-          .split(',').map((s) => s.trim()).filter(Boolean);
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         const totalPicks = spigetIds.length + modrinthIds.length;
 
         if (totalPicks > 0) {
           try {
-            const { waitForServerReady, installPlugin, acceptBluemapDownloadIfPresent } = await import('./game-plugins.js');
+            const { waitForServerReady, installPlugin, acceptBluemapDownloadIfPresent } =
+              await import('./game-plugins.js');
             const target = {
               ip: ipAddress,
               jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined,
             };
-            await logger.info(`Waiting for game-server to finish first boot before installing ${totalPicks} plugin(s)…`);
+            await logger.info(
+              `Waiting for game-server to finish first boot before installing ${totalPicks} plugin(s)…`
+            );
             const ready = await waitForServerReady(target, 600);
             if (!ready) {
-              await logger.warn('game-server did not finish first boot in time — skipping plugin install. You can install them later from the service detail page.');
+              await logger.warn(
+                'game-server did not finish first boot in time — skipping plugin install. You can install them later from the service detail page.'
+              );
             } else {
-              const gameType = typeof serviceConfig.game_type === 'string'
-                ? serviceConfig.game_type
-                : undefined;
+              const gameType =
+                typeof serviceConfig.game_type === 'string' ? serviceConfig.game_type : undefined;
               let bluemapInstalled = false;
               for (const id of modrinthIds) {
                 try {
                   const r = await installPlugin(target, 'modrinth', id, { gameType });
                   await logger.info(`Installed modrinth:${id} → ${r.filename} (${r.kind})`);
-                  if (id.toLowerCase() === 'bluemap' || r.filename.toLowerCase().includes('bluemap')) {
+                  if (
+                    id.toLowerCase() === 'bluemap' ||
+                    r.filename.toLowerCase().includes('bluemap')
+                  ) {
                     bluemapInstalled = true;
                   }
                 } catch (err: any) {
@@ -634,12 +699,18 @@ export class DeployEngine {
               // wait for the file to appear, patch it, and bounce the server.
               if (bluemapInstalled) {
                 try {
-                  await logger.info('Bluemap detected — accepting Mojang client download in core.conf and restarting…');
+                  await logger.info(
+                    'Bluemap detected — accepting Mojang client download in core.conf and restarting…'
+                  );
                   const patched = await acceptBluemapDownloadIfPresent(target);
                   if (patched) {
-                    await logger.info('Bluemap accept-download set, server restarted. The map will render in the background.');
+                    await logger.info(
+                      'Bluemap accept-download set, server restarted. The map will render in the background.'
+                    );
                   } else {
-                    await logger.warn('Bluemap config did not appear in time. You may need to set accept-download: true manually.');
+                    await logger.warn(
+                      'Bluemap config did not appear in time. You may need to set accept-download: true manually.'
+                    );
                   }
                 } catch (err: any) {
                   await logger.warn(`Bluemap auto-config failed (non-critical): ${err.message}`);
@@ -671,7 +742,7 @@ export class DeployEngine {
     service: Service,
     definition: ServiceDefinition,
     provider: Provider,
-    logger: JobLogger,
+    logger: JobLogger
   ): Promise<void> {
     const config = (service.config as Record<string, unknown>) || {};
     const vmId = Number(config.vm_id);
@@ -727,7 +798,12 @@ export class DeployEngine {
    * Destroy a service and clean up all resources.
    * Tries terraform destroy first, falls back to Proxmox API if that fails.
    */
-  async destroy(service: Service, provider: Provider, logger: JobLogger, signal?: AbortSignal): Promise<void> {
+  async destroy(
+    service: Service,
+    provider: Provider,
+    logger: JobLogger,
+    signal?: AbortSignal
+  ): Promise<void> {
     let tfDestroyed = false;
 
     // Container mode: stop + remove container and free port, then continue with DNS/DB cleanup.
@@ -748,7 +824,9 @@ export class DeployEngine {
         await fs.access(service.tfStatePath);
         workspaceExists = true;
       } catch {
-        await logger.warn(`Workspace not found at ${service.tfStatePath} — skipping terraform destroy`);
+        await logger.warn(
+          `Workspace not found at ${service.tfStatePath} — skipping terraform destroy`
+        );
       }
     }
 
@@ -818,7 +896,9 @@ export class DeployEngine {
       }
 
       if (vmIds.size > 0) {
-        await logger.info(`Falling back to Proxmox API to destroy ${vmIds.size} VM(s): ${[...vmIds].join(', ')}...`);
+        await logger.info(
+          `Falling back to Proxmox API to destroy ${vmIds.size} VM(s): ${[...vmIds].join(', ')}...`
+        );
         await logger.progress(60);
         for (const vmId of vmIds) {
           await this.destroyViaProxmox(provider, vmId, logger);
@@ -830,7 +910,9 @@ export class DeployEngine {
     if (service.tfStatePath) {
       try {
         await fs.rm(service.tfStatePath, { recursive: true, force: true });
-      } catch { /* Ignore */ }
+      } catch {
+        /* Ignore */
+      }
     }
 
     // Clean up OpenBao AppRoles
@@ -908,7 +990,11 @@ export class DeployEngine {
   /**
    * Destroy a VM directly via Proxmox API (fallback when terraform state is unavailable).
    */
-  private async destroyViaProxmox(provider: Provider, vmId: number, logger: JobLogger): Promise<void> {
+  private async destroyViaProxmox(
+    provider: Provider,
+    vmId: number,
+    logger: JobLogger
+  ): Promise<void> {
     const creds = provider.credentials as Record<string, unknown>;
     const endpoint = String(creds.endpoint || '').replace(/\/$/, '');
     const node = String(creds.defaultNode || 'pve');
@@ -939,17 +1025,19 @@ export class DeployEngine {
 
     try {
       // Stop VM
-      await doFetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`,
-        { method: 'POST', headers: { Authorization: token } },
-      );
+      await doFetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}/status/stop`, {
+        method: 'POST',
+        headers: { Authorization: token },
+      });
       await logger.info(`Stopping VM ${vmId}...`);
 
       // Wait for stop
-      await new Promise(resolve => setTimeout(resolve, 5000));
+      await new Promise((resolve) => setTimeout(resolve, 5000));
 
       // Destroy VM
-      const res = await doFetch(`${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`,
-        { method: 'DELETE', headers: { Authorization: token } },
+      const res = await doFetch(
+        `${endpoint}/api2/json/nodes/${node}/qemu/${vmId}?purge=1&destroy-unreferenced-disks=1`,
+        { method: 'DELETE', headers: { Authorization: token } }
       );
 
       if (res.ok) {

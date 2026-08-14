@@ -11,7 +11,12 @@ import { createProvider, isProviderSupported } from '../providers/registry.js';
 import { authenticate } from '../middleware/auth.js';
 import { requirePlatformAdmin } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
-import { generateAccessToken, generateRefreshToken, getRefreshTokenExpiry, hashRefreshToken } from '../utils/jwt.js';
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  getRefreshTokenExpiry,
+  hashRefreshToken,
+} from '../utils/jwt.js';
 import { setAuthCookies } from '../utils/cookies.js';
 import { checkPwnedPassword } from '../utils/password-check.js';
 import { rateLimit } from '../middleware/rateLimit.js';
@@ -30,7 +35,9 @@ setupRouter.use(async (req, _res, next) => {
   if (req.method === 'GET') return next(); // Allow status checks and prefill
   const configService = getConfigService();
   if (await configService.isSetupComplete()) {
-    return _res.status(403).json({ error: 'Setup is already complete. Use settings to modify configuration.' });
+    return _res
+      .status(403)
+      .json({ error: 'Setup is already complete. Use settings to modify configuration.' });
   }
   next();
 });
@@ -72,7 +79,13 @@ setupRouter.get('/status', async (_req, res) => {
     res.json(status);
   } catch (error) {
     logger.error('Failed to get setup status:', error);
-    res.json({ isComplete: false, currentStep: 'welcome', completedSteps: [], providers: {}, hasAdmin: false });
+    res.json({
+      isComplete: false,
+      currentStep: 'welcome',
+      completedSteps: [],
+      providers: {},
+      hasAdmin: false,
+    });
   }
 });
 
@@ -135,7 +148,9 @@ setupRouter.post('/cloudflare/connect', async (req, res) => {
         cfConfig.accountId = accounts[0].id;
         cfConfig.accountName = accounts[0].name;
       }
-    } catch { /* no Account permission */ }
+    } catch {
+      /* no Account permission */
+    }
 
     try {
       const zones = await client.listZones();
@@ -145,13 +160,15 @@ setupRouter.post('/cloudflare/connect', async (req, res) => {
       } else if (zones.length > 1) {
         // Try to match with configured domain
         const domain = process.env.TRAEFIK_DOMAIN || '';
-        const match = domain ? zones.find(z => z.name === domain) : null;
+        const match = domain ? zones.find((z) => z.name === domain) : null;
         if (match) {
           cfConfig.zoneId = match.id;
           cfConfig.zoneName = match.name;
         }
       }
-    } catch { /* no Zone permission */ }
+    } catch {
+      /* no Zone permission */
+    }
 
     // Auto-select tunnel if only one exists
     if (cfConfig.accountId) {
@@ -162,18 +179,29 @@ setupRouter.post('/cloudflare/connect', async (req, res) => {
           cfConfig.tunnelId = active[0].id;
           cfConfig.tunnelName = active[0].name;
         }
-      } catch { /* no Tunnel permission */ }
+      } catch {
+        /* no Tunnel permission */
+      }
     }
 
     if (cfConfig.accountId) {
       try {
-        const accessToken = await client.createAccessServiceToken(cfConfig.accountId, 'homelab-orchestrator');
-        await configService.setConfig('secrets.cfaccess', {
-          cfAccessClientId: accessToken.client_id,
-          cfAccessClientSecret: accessToken.client_secret,
-        }, true);
+        const accessToken = await client.createAccessServiceToken(
+          cfConfig.accountId,
+          'homelab-orchestrator'
+        );
+        await configService.setConfig(
+          'secrets.cfaccess',
+          {
+            cfAccessClientId: accessToken.client_id,
+            cfAccessClientSecret: accessToken.client_secret,
+          },
+          true
+        );
         cfConfig.accessClientId = accessToken.client_id;
-      } catch { /* no Access permission */ }
+      } catch {
+        /* no Access permission */
+      }
     }
 
     await configService.setConfig('cloudflare.config', cfConfig);
@@ -219,7 +247,10 @@ setupRouter.post('/provider/test', async (req, res) => {
       return res.status(400).json({ error: `Provider type ${parsed.data.type} is not supported` });
     }
 
-    const provider = createProvider(parsed.data.type, parsed.data.credentials as Record<string, unknown>);
+    const provider = createProvider(
+      parsed.data.type,
+      parsed.data.credentials as Record<string, unknown>
+    );
     const result = await provider.testConnection();
     provider.disconnect();
 
@@ -248,7 +279,10 @@ setupRouter.post('/provider', async (req, res) => {
     }
 
     // Test connection first
-    const provider = createProvider(parsed.data.type, parsed.data.credentials as Record<string, unknown>);
+    const provider = createProvider(
+      parsed.data.type,
+      parsed.data.credentials as Record<string, unknown>
+    );
     const result = await provider.testConnection();
     provider.disconnect();
 
@@ -315,7 +349,8 @@ setupRouter.post('/email', async (req, res) => {
     await configService.setConfig('smtp.host', parsed.data.host);
     await configService.setConfig('smtp.port', parsed.data.port);
     if (parsed.data.user) await configService.setConfig('smtp.user', parsed.data.user);
-    if (parsed.data.password) await configService.setConfig('smtp.pass', parsed.data.password, true);
+    if (parsed.data.password)
+      await configService.setConfig('smtp.pass', parsed.data.password, true);
     await configService.setConfig('smtp.from', parsed.data.from);
     await configService.markStepComplete('email');
 
@@ -366,7 +401,10 @@ setupRouter.post('/admin', async (req, res) => {
     }
 
     const hashedPassword = await argon2.hash(password);
-    const orgSlug = orgName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const orgSlug = orgName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
 
     // Create user + org + membership in transaction
     const { user, org } = await prisma.$transaction(async (tx) => {
@@ -416,7 +454,7 @@ setupRouter.post('/admin', async (req, res) => {
 
         // Auto-create server from provider (Proxmox host)
         const creds = providerConfig.credentials as Record<string, any>;
-        const endpoint = creds.endpoint as string || '';
+        const endpoint = (creds.endpoint as string) || '';
         const hostname = endpoint.replace(/^https?:\/\//, '').replace(/:\d+\/?$/, '');
 
         await tx.server.create({
@@ -474,18 +512,24 @@ setupRouter.post('/security', async (req, res) => {
       return res.status(400).json({ error: 'Setup is already complete' });
     }
 
-    const body = z.object({
-      cfAccessClientId: z.string().optional(),
-      cfAccessClientSecret: z.string().optional(),
-      globalSshKey: z.string().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        cfAccessClientId: z.string().optional(),
+        cfAccessClientSecret: z.string().optional(),
+        globalSshKey: z.string().optional(),
+      })
+      .parse(req.body);
 
     // Save CF Access credentials
     if (body.cfAccessClientId && body.cfAccessClientSecret) {
-      await configService.setConfig('secrets.cfaccess', {
-        cfAccessClientId: body.cfAccessClientId,
-        cfAccessClientSecret: body.cfAccessClientSecret,
-      }, true);
+      await configService.setConfig(
+        'secrets.cfaccess',
+        {
+          cfAccessClientId: body.cfAccessClientId,
+          cfAccessClientSecret: body.cfAccessClientSecret,
+        },
+        true
+      );
     }
 
     // Save global SSH key
@@ -514,10 +558,12 @@ setupRouter.post('/backups', async (req, res) => {
       return res.status(400).json({ error: 'Setup is already complete' });
     }
 
-    const body = z.object({
-      enabled: z.boolean(),
-      retentionDays: z.number().int().min(1).max(365).optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        enabled: z.boolean(),
+        retentionDays: z.number().int().min(1).max(365).optional(),
+      })
+      .parse(req.body);
 
     if (body.enabled) {
       // Enable all backup schedules with the configured retention
@@ -567,11 +613,14 @@ setupRouter.post('/complete', async (_req, res) => {
 
     await configService.completeSetup();
 
-    await audit({ userId: undefined, orgId: undefined }, {
-      action: 'CONFIG_UPDATED',
-      resource: 'system',
-      details: { event: 'SETUP_COMPLETED', completedSteps: status.completedSteps },
-    });
+    await audit(
+      { userId: undefined, orgId: undefined },
+      {
+        action: 'CONFIG_UPDATED',
+        resource: 'system',
+        details: { event: 'SETUP_COMPLETED', completedSteps: status.completedSteps },
+      }
+    );
 
     const finalStatus = await configService.getSetupStatus();
     res.json({ success: true, status: finalStatus });

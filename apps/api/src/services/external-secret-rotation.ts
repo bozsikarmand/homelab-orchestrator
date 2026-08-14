@@ -48,13 +48,13 @@ export async function rotateResendApiKey(): Promise<ExternalRotationResult> {
     const list = await resendRequest<{ data: ResendApiKeyListItem[] }>(
       currentKey,
       'GET',
-      '/api-keys',
+      '/api-keys'
     );
     // Resend only exposes key ids and names; the secret itself is not returned.
     // We assume the most recently created key matching the configured name is the current one.
     // If the name is not known, we revoke the oldest key that is not the one we just created.
     const sorted = [...(list.data ?? [])].sort(
-      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
     if (sorted.length > 0) {
       oldKeyId = sorted[sorted.length - 1].id;
@@ -122,7 +122,7 @@ async function resendRequest<T>(
   apiKey: string,
   method: string,
   path: string,
-  body?: unknown,
+  body?: unknown
 ): Promise<T> {
   const res = await fetch(`https://api.resend.com${path}`, {
     method,
@@ -165,9 +165,7 @@ function parseProxmoxToken(token: string): ProxmoxTokenParts {
   const eqIndex = token.indexOf('=');
 
   if (bangIndex === -1 || eqIndex === -1 || eqIndex < bangIndex) {
-    throw new Error(
-      'Invalid Proxmox API token format. Expected: user@realm!tokenName=tokenSecret',
-    );
+    throw new Error('Invalid Proxmox API token format. Expected: user@realm!tokenName=tokenSecret');
   }
 
   const userAndRealm = token.substring(0, bangIndex);
@@ -219,7 +217,7 @@ export async function rotateProxmoxApiToken(): Promise<ExternalRotationResult> {
     insecureTls,
     'POST',
     `/access/users/${encodeURIComponent(`${parts.user}@${parts.realm}`)}/token/${encodeURIComponent(newTokenName)}`,
-    {},
+    {}
   );
 
   const newTokenId = `${parts.user}@${parts.realm}!${newTokenName}`;
@@ -264,7 +262,7 @@ export async function rotateProxmoxApiToken(): Promise<ExternalRotationResult> {
       newToken,
       insecureTls,
       'DELETE',
-      `/access/users/${encodeURIComponent(`${parts.user}@${parts.realm}`)}/token/${encodeURIComponent(parts.tokenName)}`,
+      `/access/users/${encodeURIComponent(`${parts.user}@${parts.realm}`)}/token/${encodeURIComponent(parts.tokenName)}`
     );
     oldRevoked = true;
   } catch (err: any) {
@@ -280,7 +278,7 @@ async function proxmoxRequest<T>(
   insecureTls: boolean,
   method: string,
   path: string,
-  body?: unknown,
+  body?: unknown
 ): Promise<T> {
   const url = `${endpoint.replace(/\/+$/, '')}/api2/json${path}`;
 
@@ -293,12 +291,12 @@ async function proxmoxRequest<T>(
 
   if (insecureTls) {
     const undici = await import('undici');
-    response = await undici.fetch(url, {
+    response = (await undici.fetch(url, {
       method,
       headers,
       ...(body ? { body: JSON.stringify(body) } : {}),
       dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }),
-    } as any) as unknown as Response;
+    } as any)) as unknown as Response;
   } else {
     response = await fetch(url, {
       method,

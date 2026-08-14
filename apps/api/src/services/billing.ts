@@ -7,7 +7,10 @@ import { prisma } from '../lib/prisma.js';
 import { OrgPlan } from '../generated/prisma/client.js';
 
 // Plan limits
-export const PLAN_LIMITS: Record<OrgPlan, { maxServers: number; maxServices: number; features: string[] }> = {
+export const PLAN_LIMITS: Record<
+  OrgPlan,
+  { maxServers: number; maxServices: number; features: string[] }
+> = {
   FREE: {
     maxServers: 1,
     maxServices: 3,
@@ -21,7 +24,17 @@ export const PLAN_LIMITS: Record<OrgPlan, { maxServers: number; maxServices: num
   ENTERPRISE: {
     maxServers: -1,
     maxServices: -1,
-    features: ['basic_deploy', 'catalog', 'api_keys', 'mfa', 'sso', 'saml', 'audit_export', 'priority_support', 'custom_providers'],
+    features: [
+      'basic_deploy',
+      'catalog',
+      'api_keys',
+      'mfa',
+      'sso',
+      'saml',
+      'audit_export',
+      'priority_support',
+      'custom_providers',
+    ],
   },
 };
 
@@ -90,7 +103,7 @@ export async function createCheckoutSession(
   orgId: string,
   plan: 'PRO' | 'ENTERPRISE',
   successUrl: string,
-  cancelUrl: string,
+  cancelUrl: string
 ): Promise<string> {
   const stripe = getStripe();
   const customerId = await getOrCreateCustomer(orgId);

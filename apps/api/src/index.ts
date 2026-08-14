@@ -58,7 +58,7 @@ const server = createServer(app);
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
   if (!cookieHeader) return {};
   return Object.fromEntries(
-    cookieHeader.split(';').map(c => {
+    cookieHeader.split(';').map((c) => {
       const [k, ...v] = c.trim().split('=');
       return [k, v.join('=')];
     })
@@ -149,7 +149,9 @@ wss.on('connection', (ws, req) => {
     });
   } else {
     // Default: broadcast channel
-    ws.on('close', () => { /* cleanup handled by WeakRef if needed */ });
+    ws.on('close', () => {
+      /* cleanup handled by WeakRef if needed */
+    });
   }
 });
 
@@ -205,7 +207,10 @@ app.use((_req, res, next) => {
 
 // CORS
 const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
-const allowedOrigins = corsOrigin.split(',').map(o => o.trim()).filter(Boolean);
+const allowedOrigins = corsOrigin
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 // Cookie parser (for httpOnly auth cookies)
@@ -300,11 +305,11 @@ app.use('/api/sso', authRateLimit, ssoRouter);
 app.use('/api/api-keys', apiRateLimit, apiKeysRouter);
 app.use('/api/billing', apiRateLimit, billingRouter);
 app.use('/api/backups', apiRateLimit, backupsRouter);
-  app.use('/api/monitoring', apiRateLimit, monitoringRouter);
-  app.use('/api/dr', apiRateLimit, drRouter);
-  app.use('/api/network', apiRateLimit, networkRouter);
-  app.use('/api/cloudflare', apiRateLimit, cloudflareRouter);
-  app.use('/api/dns', apiRateLimit, dnsRouter);
+app.use('/api/monitoring', apiRateLimit, monitoringRouter);
+app.use('/api/dr', apiRateLimit, drRouter);
+app.use('/api/network', apiRateLimit, networkRouter);
+app.use('/api/cloudflare', apiRateLimit, cloudflareRouter);
+app.use('/api/dns', apiRateLimit, dnsRouter);
 app.use('/api', apiRateLimit, secretRotationRouter);
 app.use('/api/settings/platform-secrets', apiRateLimit, platformSecretsRouter);
 app.use('/api/settings/unified-secrets', apiRateLimit, unifiedSecretsRouter);

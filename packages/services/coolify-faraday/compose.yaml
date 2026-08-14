@@ -50,7 +50,7 @@ services:
         - nc
         - -z
         - localhost
-        - "5985"
+        - '5985'
       interval: 30s
       timeout: 10s
       retries: 3

@@ -34,17 +34,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: DISABLE_TELEMETRY
     label: DISABLE TELEMETRY
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: QUERY_DEFAULTS_LIMIT
     label: QUERY DEFAULTS LIMIT
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: LOG_LEVEL
     label: LOG LEVEL
     type: string
@@ -59,12 +59,12 @@ variables:
     label: GOMAXPROCS
     type: string
     required: false
-    default: "2"
+    default: '2'
   - name: AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED
     label: AUTHENTICATION ANONYMOUS ACCESS ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: AUTHORIZATION_ADMINLIST_USERS
     label: AUTHORIZATION ADMINLIST USERS
     type: string

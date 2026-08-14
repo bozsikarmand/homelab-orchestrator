@@ -38,13 +38,13 @@ my-app/
     └── apexlang.json
 ```
 
-| Fájl/mappa | Szerep |
-|-----------|--------|
-| `application.apx` | Alkalmazás-szintű beállítások (név, verzió, auth, téma, globális JS/CSS) |
-| `pages/*.apx` | Egy-egy oldal definíciója |
-| `shared_components/` | LOV-ok, listák, breadcrumb, témák, stb. |
-| `deployments/default.json` | Deploy konfiguráció (app ID, workspace, parsing schema) |
-| `.apex/apexlang.json` | APEXlang metaadatok (verzió) |
+| Fájl/mappa                 | Szerep                                                                   |
+| -------------------------- | ------------------------------------------------------------------------ |
+| `application.apx`          | Alkalmazás-szintű beállítások (név, verzió, auth, téma, globális JS/CSS) |
+| `pages/*.apx`              | Egy-egy oldal definíciója                                                |
+| `shared_components/`       | LOV-ok, listák, breadcrumb, témák, stb.                                  |
+| `deployments/default.json` | Deploy konfiguráció (app ID, workspace, parsing schema)                  |
+| `.apex/apexlang.json`      | APEXlang metaadatok (verzió)                                             |
 
 ---
 
@@ -89,7 +89,7 @@ page 1 (
 
 ### 2.3 Régió (`region`)
 
-```apexlang
+````apexlang
 region sales-chart (
     name: Értékesítési diagram
     type: chart
@@ -106,7 +106,7 @@ region sales-chart (
             ```
     }
 )
-```
+````
 
 ### 2.4 Oldal-elem (`pageItem`)
 
@@ -142,7 +142,7 @@ button create-customer (
 
 ### 2.6 Folyamat (`process`)
 
-```apexlang
+````apexlang
 process save-customer (
     name: Mentés
     type: plSql
@@ -166,7 +166,7 @@ process save-customer (
         point: afterSubmit
     }
 )
-```
+````
 
 ### 2.7 Dinamikus művelet (`dynamicAction`)
 
@@ -203,10 +203,10 @@ branch go-to-dashboard (
 
 ## 3. Referenciák (`@` és `@/`)
 
-| Prefix | Jelentés | Példa |
-|--------|----------|-------|
-| `@` | Hivatkozás egy másik komponensre azonosító alapján | `@employee`, `@dept-dname` |
-| `@/` | Globális oldal (Global Page) vagy Universal Theme template | `@/standard`, `@/drawer` |
+| Prefix | Jelentés                                                   | Példa                      |
+| ------ | ---------------------------------------------------------- | -------------------------- |
+| `@`    | Hivatkozás egy másik komponensre azonosító alapján         | `@employee`, `@dept-dname` |
+| `@/`   | Globális oldal (Global Page) vagy Universal Theme template | `@/standard`, `@/drawer`   |
 
 ```apexlang
 -- Régió hivatkozása ugyanazon az oldalon
@@ -226,7 +226,7 @@ buttonTemplate: @/text-with-icon
 
 ### 4.1 LOV (List of Values)
 
-```apexlang
+````apexlang
 -- SQL alapú
 lov dept-dname (
     name: DEPARTMENT_NAME
@@ -261,7 +261,7 @@ lov status-lov (
         return: INACTIVE
     )
 )
-```
+````
 
 ### 4.2 Lista (`list`)
 
@@ -291,7 +291,7 @@ list navigation-menu (
 
 Többsoros kód (SQL, PL/SQL, JavaScript, HTML, CSS) fenced block-ként írható három backtickkel:
 
-```apexlang
+````apexlang
 sqlQuery:
     ```sql
     select * from customers
@@ -309,7 +309,7 @@ javaScript:
     ```javascript
     apex.message.showPageSuccess('Sikeres mentés!');
     ```
-```
+````
 
 ---
 
@@ -395,7 +395,7 @@ exit
 
 **`pages/p00002-customers.apx`**
 
-```apexlang
+````apexlang
 page 2 (
     name: Ügyfelek
     alias: CUSTOMERS
@@ -471,7 +471,7 @@ page 2 (
         )
     )
 )
-```
+````
 
 ---
 
@@ -492,6 +492,7 @@ page 2 (
 ```
 
 ### 9.1 A specifikáció tartalmazzon:
+
 - **Entitások** (táblák, oszlopok, kapcsolatok)
 - **Oldalak** (lista, űrlap, dashboard, modal)
 - **Navigáció** (menü szerkezet)
@@ -500,6 +501,7 @@ page 2 (
 - **Jogosultságok** (ki mit láthat/módosíthat)
 
 ### 9.2 Generálási szabályok
+
 - Minden komponensnek **egyedi `staticId`** kell (APEX 26.1 követelmény)
 - SQL lekérdezések használjanak bind változókat (`:P1_NAME`)
 - PL/SQL folyamatok legyenek `begin ... end;` blokkokban
@@ -522,4 +524,4 @@ page 2 (
 
 ---
 
-*Utoljára frissítve: 2026-05-17*
+_Utoljára frissítve: 2026-05-17_

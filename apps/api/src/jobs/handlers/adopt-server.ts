@@ -28,7 +28,7 @@ export async function handleAdoptServer(job: Job): Promise<void> {
 
   const infra = createProvider(
     server.provider.type,
-    server.provider.credentials as Record<string, unknown>,
+    server.provider.credentials as Record<string, unknown>
   );
 
   const connResult = await infra.testConnection();
@@ -68,7 +68,9 @@ export async function handleAdoptServer(job: Job): Promise<void> {
       await logger.progress(80);
     }
   } catch (err) {
-    await logger.warn(`Could not fetch node stats: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    await logger.warn(
+      `Could not fetch node stats: ${err instanceof Error ? err.message : 'Unknown error'}`
+    );
   }
 
   infra.disconnect();

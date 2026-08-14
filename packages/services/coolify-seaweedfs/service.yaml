@@ -3,7 +3,7 @@ name: Seaweedfs
 displayName: Seaweedfs
 description: SeaweedFS is a simple and highly scalable distributed file system.
   Compatible with S3, with an admin web interface.
-version: "4.13"
+version: '4.13'
 icon: hard-drive
 category: storage
 tags:
@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_USER_S3
     label: USER S3
     type: string

@@ -32,7 +32,8 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
 
   const updateMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedComponent || !targetVersion) throw new Error(t('apex.lifecycle.selectComponentAndVersion'));
+      if (!selectedComponent || !targetVersion)
+        throw new Error(t('apex.lifecycle.selectComponentAndVersion'));
       await api.post(`/services/${serviceId}/apex/update`, {
         component: selectedComponent,
         targetVersion,
@@ -61,7 +62,11 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
           <Package className="w-5 h-5" /> {t('apex.lifecycle.title')}
         </h2>
-        <button onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-versions', serviceId] })} disabled={isLoading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+        <button
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-versions', serviceId] })}
+          disabled={isLoading}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
           <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -74,7 +79,9 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
             {components.map((c) => (
               <div key={c.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{c.label}</span>
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {c.label}
+                  </span>
                   {c.version ? (
                     <span className="text-sm text-gray-900 dark:text-white flex items-center gap-1">
                       <CheckCircle className="w-3.5 h-3.5 text-green-500" /> {c.version}
@@ -90,10 +97,14 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
           </div>
 
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">{t('apex.lifecycle.updateComponent')}</h3>
+            <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              {t('apex.lifecycle.updateComponent')}
+            </h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.lifecycle.component')}</label>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  {t('apex.lifecycle.component')}
+                </label>
                 <select
                   value={selectedComponent || ''}
                   onChange={(e) => setSelectedComponent(e.target.value as Component)}
@@ -101,12 +112,16 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
                 >
                   <option value="">{t('apex.lifecycle.selectComponent')}</option>
                   {components.map((c) => (
-                    <option key={c.id} value={c.id}>{c.label}</option>
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.lifecycle.targetVersion')}</label>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  {t('apex.lifecycle.targetVersion')}
+                </label>
                 <input
                   type="text"
                   value={targetVersion}
@@ -132,7 +147,9 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
                 {updateMutation.isPending ? t('common.loading') : t('apex.lifecycle.update')}
               </button>
               {selectedComponent === 'oracle' && (
-                <p className="text-xs text-amber-600 dark:text-amber-400">{t('apex.lifecycle.oracleMinorOnly')}</p>
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  {t('apex.lifecycle.oracleMinorOnly')}
+                </p>
               )}
             </div>
           </div>

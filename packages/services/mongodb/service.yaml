@@ -1,14 +1,14 @@
 slug: mongodb
 name: MongoDB
-displayName: "MongoDB"
-description: "MongoDB 8 document database on a dedicated VM. The admin credentials are generated and stored in OpenBao."
-version: "8.0"
-icon: "database"
+displayName: 'MongoDB'
+description: 'MongoDB 8 document database on a dedicated VM. The admin credentials are generated and stored in OpenBao.'
+version: '8.0'
+icon: 'database'
 category: databases
 tags: [database, mongodb, nosql, document]
 
 docs:
-  url: "https://www.mongodb.com/docs/"
+  url: 'https://www.mongodb.com/docs/'
   setup: |
     After deployment:
 
@@ -30,7 +30,7 @@ dependents: []
 ports:
   - port: 27017
     protocol: tcp
-    description: "MongoDB protocol"
+    description: 'MongoDB protocol'
 
 skipCloudflareDns: true
 skipTraefikRouter: true

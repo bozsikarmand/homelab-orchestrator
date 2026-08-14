@@ -5,11 +5,16 @@ import { JobLogger } from '../log.js';
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
 const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '';
 
-export async function handleBackupKeyRotation(job: { data: { jobId: string; newPassword: string } }): Promise<void> {
+export async function handleBackupKeyRotation(job: {
+  data: { jobId: string; newPassword: string };
+}): Promise<void> {
   const { jobId, newPassword } = job.data;
   const logger = new JobLogger(jobId);
 
-  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({
+    where: { id: jobId },
+    data: { status: 'RUNNING', startedAt: new Date() },
+  });
   await logger.info('Starting backup encryption key rotation');
 
   try {
@@ -23,8 +28,12 @@ export async function handleBackupKeyRotation(job: { data: { jobId: string; newP
     let output = '';
     let errorOutput = '';
 
-    child.stdout.on('data', (data) => { output += data.toString(); });
-    child.stderr.on('data', (data) => { errorOutput += data.toString(); });
+    child.stdout.on('data', (data) => {
+      output += data.toString();
+    });
+    child.stderr.on('data', (data) => {
+      errorOutput += data.toString();
+    });
 
     await new Promise<void>((resolve, reject) => {
       child.on('error', reject);

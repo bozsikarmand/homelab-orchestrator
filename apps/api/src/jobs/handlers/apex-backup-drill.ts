@@ -35,7 +35,9 @@ export async function handleApexBackupDrill(job: Job): Promise<void> {
     orderBy: { completedAt: 'desc' },
   });
   if (!backup) {
-    throw new Error('No completed ORACLE_EXPDB backup recorded for this service (backups created before serviceId tracking are not eligible)');
+    throw new Error(
+      'No completed ORACLE_EXPDB backup recorded for this service (backups created before serviceId tracking are not eligible)'
+    );
   }
   const snapshotId = (backup.metadata as any)?.resticSnapshotId;
   if (!snapshotId) throw new Error('Selected backup has no restic snapshot ID');
@@ -43,7 +45,8 @@ export async function handleApexBackupDrill(job: Job): Promise<void> {
   await logger.info(`Restore drill for backup ${backup.id} (snapshot ${snapshotId})`);
   await logger.progress(10);
 
-  const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } = await import('../../services/apex/common.js');
+  const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } =
+    await import('../../services/apex/common.js');
   const targets = await resolveApexTargets(apexService);
 
   // 1. Extract the snapshot locally
@@ -66,14 +69,20 @@ export async function handleApexBackupDrill(job: Job): Promise<void> {
   // 4. Run the drill (impdp into <schema>_DRILL, verify, drop)
   await uploadRuntimeScript(targets, 'db-restore-drill.sh', '/tmp/db-restore-drill.sh');
   await logger.info('Running restore drill on the DB VM...');
-  const result = await runOnDb(targets, `sudo PDB_NAME=${getApexPdbName(apexService)} /tmp/db-restore-drill.sh ${remoteDir}`, { timeout: 1800000 });
+  const result = await runOnDb(
+    targets,
+    `sudo PDB_NAME=${getApexPdbName(apexService)} /tmp/db-restore-drill.sh ${remoteDir}`,
+    { timeout: 1800000 }
+  );
   for (const line of result.stdout.split('\n')) {
     if (line.trim()) await logger.info(line.trim());
   }
   await logger.progress(90);
 
   // 5. Cleanup (remote + local)
-  await runOnDb(targets, `rm -rf ${remoteDir} ${remoteTarball} /tmp/db-restore-drill.sh`).catch(() => {});
+  await runOnDb(targets, `rm -rf ${remoteDir} ${remoteTarball} /tmp/db-restore-drill.sh`).catch(
+    () => {}
+  );
   await execFileAsync('rm', ['-rf', stagingDir]).catch(() => {});
 
   if (!result.stdout.includes('DRILL RESULT: PASS')) {

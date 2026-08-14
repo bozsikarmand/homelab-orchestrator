@@ -1,14 +1,14 @@
 slug: prometheus
 name: Prometheus + Grafana
-displayName: "Prometheus + Grafana Monitoring Stack"
-description: "Full monitoring stack — Prometheus metrics collection, Grafana dashboards, and Alertmanager alerts. Auto-configured to scrape the orchestrator API."
-version: "3.10.0"
-icon: "activity"
+displayName: 'Prometheus + Grafana Monitoring Stack'
+description: 'Full monitoring stack — Prometheus metrics collection, Grafana dashboards, and Alertmanager alerts. Auto-configured to scrape the orchestrator API.'
+version: '3.10.0'
+icon: 'activity'
 category: monitoring
 tags: [monitoring, metrics, alerting, grafana, prometheus]
 
 docs:
-  url: "https://prometheus.io/docs"
+  url: 'https://prometheus.io/docs'
   setup: |
     After deployment:
 
@@ -30,24 +30,24 @@ dependents: []
 ports:
   - port: 9090
     protocol: tcp
-    description: "Prometheus Web UI & API"
+    description: 'Prometheus Web UI & API'
   - port: 3000
     protocol: tcp
-    description: "Grafana Web UI"
+    description: 'Grafana Web UI'
   - port: 9093
     protocol: tcp
-    description: "Alertmanager"
+    description: 'Alertmanager'
 
 variables:
   - name: prometheus_retention
     label: Data Retention
     type: string
-    default: "30d"
+    default: '30d'
     description: How long to keep metrics data
   - name: grafana_admin_user
     label: Grafana Admin Username
     type: string
-    default: "admin"
+    default: 'admin'
   - name: grafana_admin_password
     label: Grafana Admin Password
     type: password
@@ -78,7 +78,7 @@ terraform:
 
 postDeploy:
   - type: ssh
-    command: "sudo cat /opt/grafana/admin-credentials.json"
+    command: 'sudo cat /opt/grafana/admin-credentials.json'
     saveAs: grafana_credentials
 
 healthCheck:

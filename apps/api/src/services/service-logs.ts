@@ -15,7 +15,8 @@ export interface LogTarget {
 }
 
 // Units that are never interesting as log targets
-const UNIT_DENYLIST = /^(systemd-|dbus|sshd|cron|NetworkManager|networkd|getty|qemu-guest|cloud-|chrony|rsyslog|unattended-|packagekit|polkit|wpa_|user@|session-)/;
+const UNIT_DENYLIST =
+  /^(systemd-|dbus|sshd|cron|NetworkManager|networkd|getty|qemu-guest|cloud-|chrony|rsyslog|unattended-|packagekit|polkit|wpa_|user@|session-)/;
 
 // Shell-safe target names only (defense against command injection via SSH)
 const TARGET_PATTERN = /^[a-zA-Z0-9_.:@-]+$/;
@@ -30,7 +31,9 @@ async function loadService(serviceId: string) {
   return service;
 }
 
-async function buildServiceSshArgs(service: { server?: { provider?: { credentials: unknown } | null } | null }): Promise<string[]> {
+async function buildServiceSshArgs(service: {
+  server?: { provider?: { credentials: unknown } | null } | null;
+}): Promise<string[]> {
   const keyPath = await resolveProviderKeyPath();
   const creds = (service.server?.provider?.credentials ?? {}) as Record<string, unknown>;
   const jumpHost = creds.sshJumpHost as string | undefined;
@@ -44,7 +47,7 @@ async function buildServiceSshArgs(service: { server?: { provider?: { credential
 export async function sshExecOnService(
   serviceId: string,
   command: string,
-  options?: { timeout?: number },
+  options?: { timeout?: number }
 ): Promise<{ stdout: string; stderr: string }> {
   const service = await loadService(serviceId);
   const sshArgs = await buildServiceSshArgs(service);
@@ -71,7 +74,7 @@ export async function listLogTargets(serviceId: string): Promise<LogTarget[]> {
       sshArgs,
       host,
       `podman ps --filter name=${serviceId} --format '{{.Names}}' 2>/dev/null || true`,
-      { timeout: 15000 },
+      { timeout: 15000 }
     );
     return containers.stdout
       .split('\n')
@@ -89,9 +92,12 @@ export async function listLogTargets(serviceId: string): Promise<LogTarget[]> {
     sshArgs,
     host,
     `command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null || true`,
-    { timeout: 15000 },
+    { timeout: 15000 }
   );
-  for (const name of docker.stdout.split('\n').map((l) => l.trim()).filter(Boolean)) {
+  for (const name of docker.stdout
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)) {
     targets.push({ source: 'docker', name });
   }
 
@@ -100,9 +106,12 @@ export async function listLogTargets(serviceId: string): Promise<LogTarget[]> {
     sshArgs,
     host,
     `systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | awk '{print $1}' || true`,
-    { timeout: 15000 },
+    { timeout: 15000 }
   );
-  for (const name of units.stdout.split('\n').map((l) => l.trim()).filter(Boolean)) {
+  for (const name of units.stdout
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)) {
     const unit = name.endsWith('.service') ? name.slice(0, -'.service'.length) : name;
     if (!UNIT_DENYLIST.test(unit)) {
       targets.push({ source: 'journald', name: unit });
@@ -117,7 +126,7 @@ export async function listLogTargets(serviceId: string): Promise<LogTarget[]> {
  */
 export async function getServiceLogs(
   serviceId: string,
-  opts: { source: 'docker' | 'journald' | 'podman'; target: string; lines: number },
+  opts: { source: 'docker' | 'journald' | 'podman'; target: string; lines: number }
 ): Promise<string[]> {
   if (!TARGET_PATTERN.test(opts.target)) {
     throw new Error('Invalid log target name');
@@ -133,15 +142,18 @@ export async function getServiceLogs(
   if (service.provisioningMode === 'container') {
     if (!service.containerHost) throw new Error('Container host not found');
     const cmd = `podman logs --tail ${opts.lines} ${opts.target} 2>&1`;
-    const res = await sshExec(sshArgs, `deploy@${service.containerHost.ipAddress}`, cmd, { timeout: 30000 });
+    const res = await sshExec(sshArgs, `deploy@${service.containerHost.ipAddress}`, cmd, {
+      timeout: 30000,
+    });
     return res.stdout.split('\n').filter((l) => l.trim().length > 0);
   }
 
   if (!service.ipAddress) throw new Error('Service has no IP address');
 
-  const cmd = opts.source === 'docker'
-    ? `docker logs --tail ${opts.lines} ${opts.target} 2>&1`
-    : `journalctl -u ${opts.target} -n ${opts.lines} --no-pager 2>&1`;
+  const cmd =
+    opts.source === 'docker'
+      ? `docker logs --tail ${opts.lines} ${opts.target} 2>&1`
+      : `journalctl -u ${opts.target} -n ${opts.lines} --no-pager 2>&1`;
 
   const res = await sshExec(sshArgs, `deploy@${service.ipAddress}`, cmd, { timeout: 30000 });
   return res.stdout.split('\n').filter((l) => l.trim().length > 0);

@@ -10,7 +10,10 @@ import type { ServiceDefinition } from '../catalog.js';
  * Returns prefixes (e.g., ['db', 'web']) or empty array for single-VM.
  * When deployment_mode=single, returns empty (single-VM ephemeral key).
  */
-export function getVmPrefixes(definition: ServiceDefinition, config?: Record<string, unknown>): string[] {
+export function getVmPrefixes(
+  definition: ServiceDefinition,
+  config?: Record<string, unknown>
+): string[] {
   if (config?.deployment_mode === 'single') return [];
 
   const prefixes: string[] = [];

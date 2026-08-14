@@ -28,11 +28,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle('dark', r === 'dark');
   }, []);
 
-  const setTheme = useCallback((t: Theme) => {
-    setThemeState(t);
-    localStorage.setItem('theme', t);
-    applyTheme(t);
-  }, [applyTheme]);
+  const setTheme = useCallback(
+    (t: Theme) => {
+      setThemeState(t);
+      localStorage.setItem('theme', t);
+      applyTheme(t);
+    },
+    [applyTheme]
+  );
 
   // Apply on mount
   useEffect(() => {
@@ -49,9 +52,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme, applyTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, resolved, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={{ theme, resolved, setTheme }}>{children}</ThemeContext.Provider>
   );
 }
 

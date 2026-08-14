@@ -17,7 +17,7 @@ const envKey = process.env.CONFIG_ENCRYPTION_KEY;
 if (!envKey) {
   throw new Error(
     'CONFIG_ENCRYPTION_KEY environment variable is required. ' +
-    'Generate a secure 32+ character key for encrypting sensitive configuration.'
+      'Generate a secure 32+ character key for encrypting sensitive configuration.'
   );
 }
 
@@ -26,7 +26,10 @@ const TRANSIT_KEY_NAME = 'config-encryption';
 
 // --- Transit engine helpers ---
 
-async function getTransitClient(): Promise<{ encrypt: (plaintext: string) => Promise<string>; decrypt: (ciphertext: string) => Promise<string> } | null> {
+async function getTransitClient(): Promise<{
+  encrypt: (plaintext: string) => Promise<string>;
+  decrypt: (ciphertext: string) => Promise<string>;
+} | null> {
   try {
     const { getOpenBaoClient } = await import('./openbao.js');
     const bao = await getOpenBaoClient();
@@ -41,14 +44,14 @@ async function getTransitClient(): Promise<{ encrypt: (plaintext: string) => Pro
         const b64 = Buffer.from(plaintext, 'utf8').toString('base64');
         const result = await bao.request<{ data: { ciphertext: string } }>(
           `transit/encrypt/${TRANSIT_KEY_NAME}`,
-          { method: 'POST', body: { plaintext: b64 } },
+          { method: 'POST', body: { plaintext: b64 } }
         );
         return result.data.ciphertext;
       },
       decrypt: async (ciphertext: string): Promise<string> => {
         const result = await bao.request<{ data: { plaintext: string } }>(
           `transit/decrypt/${TRANSIT_KEY_NAME}`,
-          { method: 'POST', body: { ciphertext } },
+          { method: 'POST', body: { ciphertext } }
         );
         return Buffer.from(result.data.plaintext, 'base64').toString('utf8');
       },
@@ -172,7 +175,7 @@ export async function reEncryptAllLocalConfigs(newKey: string): Promise<number> 
   if (transitCount > 0) {
     throw new Error(
       'Cannot rotate local CONFIG_ENCRYPTION_KEY while Transit-encrypted values exist. ' +
-      'Rotate the key in OpenBao Transit instead.'
+        'Rotate the key in OpenBao Transit instead.'
     );
   }
 
@@ -327,7 +330,10 @@ export class ConfigService {
   // ---------------------------------------------------------------------------
 
   async getOrgSettings(orgId: string): Promise<Record<string, unknown>> {
-    const org = await organizationRepository.findUnique({ where: { id: orgId }, select: { settings: true } });
+    const org = await organizationRepository.findUnique({
+      where: { id: orgId },
+      select: { settings: true },
+    });
     return (org?.settings as Record<string, unknown>) ?? {};
   }
 
@@ -339,13 +345,19 @@ export class ConfigService {
   async setOrgSetting(orgId: string, key: string, value: unknown): Promise<void> {
     const settings = await this.getOrgSettings(orgId);
     settings[key] = value;
-    await organizationRepository.update({ where: { id: orgId }, data: { settings: settings as object } });
+    await organizationRepository.update({
+      where: { id: orgId },
+      data: { settings: settings as object },
+    });
   }
 
   async setOrgSettings(orgId: string, updates: Record<string, unknown>): Promise<void> {
     const settings = await this.getOrgSettings(orgId);
     Object.assign(settings, updates);
-    await organizationRepository.update({ where: { id: orgId }, data: { settings: settings as object } });
+    await organizationRepository.update({
+      where: { id: orgId },
+      data: { settings: settings as object },
+    });
   }
 
   /**
@@ -381,7 +393,8 @@ export class ConfigService {
         host: config.host,
         port: config.port,
         secure: config.secure ?? config.port === 465,
-        auth: config.user && config.password ? { user: config.user, pass: config.password } : undefined,
+        auth:
+          config.user && config.password ? { user: config.user, pass: config.password } : undefined,
       });
       await transporter.verify();
       return { success: true };

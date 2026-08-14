@@ -8,10 +8,18 @@ import { JobLogger } from '../log.js';
 const execFileAsync = promisify(execFile);
 
 export async function handleSecurityScan(job: Job): Promise<void> {
-  const { jobId, serviceId, orgId, target } = job.data as { jobId: string; serviceId?: string; orgId: string; target?: string };
+  const { jobId, serviceId, orgId, target } = job.data as {
+    jobId: string;
+    serviceId?: string;
+    orgId: string;
+    target?: string;
+  };
   const logger = new JobLogger(jobId);
 
-  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({
+    where: { id: jobId },
+    data: { status: 'RUNNING', startedAt: new Date() },
+  });
 
   const scanTarget = target || '.';
   await logger.info(`Starting security scan: ${scanTarget}`);
@@ -48,8 +56,17 @@ export async function handleSecurityScan(job: Job): Promise<void> {
 
     const { stdout } = await execFileAsync(
       'trivy',
-      ['fs', '--scanners', 'vuln,secret,misconfig', '--severity', 'CRITICAL,HIGH,MEDIUM,LOW', '--format', 'json', scanTarget],
-      { timeout: 600000, maxBuffer: 50 * 1024 * 1024 },
+      [
+        'fs',
+        '--scanners',
+        'vuln,secret,misconfig',
+        '--severity',
+        'CRITICAL,HIGH,MEDIUM,LOW',
+        '--format',
+        'json',
+        scanTarget,
+      ],
+      { timeout: 600000, maxBuffer: 50 * 1024 * 1024 }
     );
 
     const report = JSON.parse(stdout);

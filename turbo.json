@@ -3,12 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [
-        "dist/**",
-        ".next/**",
-        "!.next/cache/**",
-        "apps/api/src/generated/prisma/**"
-      ]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "apps/api/src/generated/prisma/**"]
     },
     "dev": {
       "cache": false,

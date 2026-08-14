@@ -57,7 +57,7 @@ services:
     image: redis:6
     command:
       - --databases
-      - "1"
+      - '1'
     healthcheck:
       test:
         - CMD

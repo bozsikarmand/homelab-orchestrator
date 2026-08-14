@@ -35,7 +35,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_PASSWORD_QDRANTAPIKEY
     label: PASSWORD QDRANTAPIKEY
     type: password

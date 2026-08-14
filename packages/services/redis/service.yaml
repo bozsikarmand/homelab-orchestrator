@@ -1,14 +1,14 @@
 slug: redis
 name: Redis
-displayName: "Redis"
-description: "Redis 7 in-memory data store on a dedicated VM (AOF persistence enabled). The requirepass credential is generated and stored in OpenBao."
-version: "7"
-icon: "database"
+displayName: 'Redis'
+description: 'Redis 7 in-memory data store on a dedicated VM (AOF persistence enabled). The requirepass credential is generated and stored in OpenBao.'
+version: '7'
+icon: 'database'
 category: databases
 tags: [database, redis, cache, keyvalue]
 
 docs:
-  url: "https://redis.io/docs/"
+  url: 'https://redis.io/docs/'
   setup: |
     After deployment:
 
@@ -30,7 +30,7 @@ dependents: []
 ports:
   - port: 6379
     protocol: tcp
-    description: "Redis protocol"
+    description: 'Redis protocol'
 
 skipCloudflareDns: true
 skipTraefikRouter: true

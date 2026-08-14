@@ -74,7 +74,7 @@ describe('ConfigService', () => {
           where: { key: 'my.key' },
           create: expect.objectContaining({ key: 'my.key', value: '{"hello":"world"}' }),
           update: expect.objectContaining({ value: '{"hello":"world"}' }),
-        }),
+        })
       );
     });
   });

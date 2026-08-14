@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_N8N
     label: FQDN N8N
     type: string
@@ -57,7 +57,7 @@ variables:
     label: DB SQLITE POOL SIZE
     type: string
     required: false
-    default: "2"
+    default: '2'
   - name: N8N_RUNNERS_BROKER_LISTEN_ADDRESS
     label: N8N RUNNERS BROKER LISTEN ADDRESS
     type: string
@@ -67,7 +67,7 @@ variables:
     label: N8N RUNNERS BROKER PORT
     type: string
     required: false
-    default: "5679"
+    default: '5679'
   - name: SERVICE_PASSWORD_N8N
     label: PASSWORD N8N
     type: password
@@ -78,37 +78,37 @@ variables:
     label: N8N NATIVE PYTHON RUNNER
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: N8N_RUNNERS_MAX_CONCURRENCY
     label: N8N RUNNERS MAX CONCURRENCY
     type: string
     required: false
-    default: "5"
+    default: '5'
   - name: N8N_BLOCK_ENV_ACCESS_IN_NODE
     label: N8N BLOCK ENV ACCESS IN NODE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: N8N_GIT_NODE_DISABLE_BARE_REPOS
     label: N8N GIT NODE DISABLE BARE REPOS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS
     label: N8N ENFORCE SETTINGS FILE PERMISSIONS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: N8N_PROXY_HOPS
     label: N8N PROXY HOPS
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: N8N_SKIP_AUTH_ON_OAUTH_CALLBACK
     label: N8N SKIP AUTH ON OAUTH CALLBACK
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

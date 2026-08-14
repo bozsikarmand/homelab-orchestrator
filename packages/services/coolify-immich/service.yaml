@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: DB_DATABASE_NAME
     label: DB DATABASE NAME
     type: string

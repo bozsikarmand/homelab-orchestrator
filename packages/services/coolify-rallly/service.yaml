@@ -3,7 +3,7 @@ name: Rallly
 displayName: Rallly
 description: Rallly is an open-source scheduling and collaboration tool designed
   to make organizing events and meetings easier.
-version: "14.2"
+version: '14.2'
 icon: app-window
 category: apps
 tags:

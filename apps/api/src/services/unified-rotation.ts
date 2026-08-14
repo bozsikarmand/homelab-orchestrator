@@ -1,15 +1,15 @@
 import { serviceRepository } from '../repositories/service.js';
-import { rotatePlatformSecret, listPlatformSecrets, type PlatformSecretKey } from './platform-secrets.js';
+import {
+  rotatePlatformSecret,
+  listPlatformSecrets,
+  type PlatformSecretKey,
+} from './platform-secrets.js';
 import { rotateResendApiKey, rotateProxmoxApiToken } from './external-secret-rotation.js';
 import { getSecretRotationService } from './secret-rotation.js';
 import type { JobLogger } from '../jobs/log.js';
 
 export type RotationStepId =
-  | PlatformSecretKey
-  | 'RESEND_API_KEY'
-  | 'PROXMOX_API_KEY'
-  | 'OPENBAO_ROOT'
-  | 'PLAYIT_GLOBAL';
+  PlatformSecretKey | 'RESEND_API_KEY' | 'PROXMOX_API_KEY' | 'OPENBAO_ROOT' | 'PLAYIT_GLOBAL';
 
 interface RotationStepMeta {
   name: string;
@@ -132,7 +132,12 @@ const STEP_META: Record<RotationStepId, RotationStepMeta & { dependsOnEnv?: stri
 };
 
 function isPlatformSecret(id: RotationStepId): id is PlatformSecretKey {
-  return id !== 'RESEND_API_KEY' && id !== 'PROXMOX_API_KEY' && id !== 'OPENBAO_ROOT' && id !== 'PLAYIT_GLOBAL';
+  return (
+    id !== 'RESEND_API_KEY' &&
+    id !== 'PROXMOX_API_KEY' &&
+    id !== 'OPENBAO_ROOT' &&
+    id !== 'PLAYIT_GLOBAL'
+  );
 }
 
 function isConfigured(envKeys: string[]): boolean {
@@ -156,7 +161,12 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
     if (secret.key === 'SMTP_PASS' && resendActive) continue;
     if (secret.key === 'PVE_API_TOKEN' && proxmoxActive) continue;
     const meta = STEP_META[secret.key];
-    steps.push({ id: secret.key, ...meta, configured: secret.configured, currentPrefix: secret.currentPrefix });
+    steps.push({
+      id: secret.key,
+      ...meta,
+      configured: secret.configured,
+      currentPrefix: secret.currentPrefix,
+    });
   }
 
   // External API rotators
@@ -188,7 +198,10 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
       id: 'OPENBAO_ROOT',
       ...STEP_META.OPENBAO_ROOT,
       configured: true,
-      currentPrefix: openbaoConfig.token.length > 8 ? `${openbaoConfig.token.slice(0, 4)}****${openbaoConfig.token.slice(-4)}` : '****',
+      currentPrefix:
+        openbaoConfig.token.length > 8
+          ? `${openbaoConfig.token.slice(0, 4)}****${openbaoConfig.token.slice(-4)}`
+          : '****',
     });
   }
 
@@ -212,7 +225,10 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
       id: 'PLAYIT_GLOBAL',
       ...STEP_META.PLAYIT_GLOBAL,
       configured: playitSecret != null,
-      currentPrefix: playitSecret && playitSecret.length > 8 ? `${playitSecret.slice(0, 4)}****${playitSecret.slice(-4)}` : null,
+      currentPrefix:
+        playitSecret && playitSecret.length > 8
+          ? `${playitSecret.slice(0, 4)}****${playitSecret.slice(-4)}`
+          : null,
     });
   }
 
@@ -230,7 +246,7 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
 export async function executeRotationPlan(
   stepIds: RotationStepId[],
   manualValues: Record<string, string>,
-  logger: JobLogger,
+  logger: JobLogger
 ): Promise<RotationExecutionResult> {
   const completedSteps: RotationStepResult[] = [];
   const total = stepIds.length;
@@ -271,7 +287,7 @@ export async function executeRotationPlan(
 async function executeStep(
   id: RotationStepId,
   manualValues: Record<string, string>,
-  _logger: JobLogger,
+  _logger: JobLogger
 ): Promise<{ newPrefix?: string; warnings: string[] }> {
   if (isPlatformSecret(id)) {
     const newValue = manualValues[id];

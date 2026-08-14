@@ -32,7 +32,7 @@ variables:
     label: WEBUI PORT
     type: string
     required: false
-    default: "8080"
+    default: '8080'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

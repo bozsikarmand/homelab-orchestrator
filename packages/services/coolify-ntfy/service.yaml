@@ -35,7 +35,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_NTFY
     label: FQDN NTFY
     type: string
@@ -49,7 +49,7 @@ variables:
     label: NTFY BEHIND PROXY
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: UPSTREAM_BASE_URL
     label: UPSTREAM BASE URL
     type: string
@@ -59,12 +59,12 @@ variables:
     label: NTFY ENABLE SIGNUP
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: NTFY_ENABLE_LOGIN
     label: NTFY ENABLE LOGIN
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: NTFY_CACHE_DURATION
     label: NTFY CACHE DURATION
     type: string
@@ -119,7 +119,7 @@ variables:
     label: NTFY VISITOR MESSAGE DAILY LIMIT
     type: string
     required: false
-    default: "100"
+    default: '100'
   - name: NTFY_VISITOR_ATTACHMENT_DAILY_BANDWIDTH_LIMIT
     label: NTFY VISITOR ATTACHMENT DAILY BANDWIDTH LIMIT
     type: string

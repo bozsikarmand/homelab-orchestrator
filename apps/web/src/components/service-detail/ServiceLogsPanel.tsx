@@ -30,7 +30,7 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
       const [source, ...rest] = selected.split(':');
       const name = rest.join(':');
       const res = await api.get<{ lines: string[] }>(
-        `/services/${serviceId}/logs?source=${source}&target=${encodeURIComponent(name)}&lines=${lines}`,
+        `/services/${serviceId}/logs?source=${source}&target=${encodeURIComponent(name)}&lines=${lines}`
       );
       return res.lines;
     },
@@ -38,7 +38,8 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
     refetchInterval: 30_000,
   });
 
-  const selectClass = 'px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+  const selectClass =
+    'px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -51,12 +52,18 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
           disabled={logsQuery.isFetching}
           className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
         >
-          <RefreshCw className={`w-4 h-4 text-gray-500 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />
+          <RefreshCw
+            className={`w-4 h-4 text-gray-500 ${logsQuery.isFetching ? 'animate-spin' : ''}`}
+          />
         </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <select value={selected} onChange={(e) => setSelected(e.target.value)} className={selectClass}>
+        <select
+          value={selected}
+          onChange={(e) => setSelected(e.target.value)}
+          className={selectClass}
+        >
           <option value="">{t('serviceLogs.selectTarget')}</option>
           {(targetsQuery.data ?? []).map((tgt) => (
             <option key={`${tgt.source}:${tgt.name}`} value={`${tgt.source}:${tgt.name}`}>
@@ -64,7 +71,11 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
             </option>
           ))}
         </select>
-        <select value={lines} onChange={(e) => setLines(parseInt(e.target.value, 10))} className={selectClass}>
+        <select
+          value={lines}
+          onChange={(e) => setLines(parseInt(e.target.value, 10))}
+          className={selectClass}
+        >
           <option value={100}>100</option>
           <option value={200}>200</option>
           <option value={500}>500</option>

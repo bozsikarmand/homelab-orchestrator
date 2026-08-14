@@ -41,7 +41,9 @@ settingsRouter.get('/config/:key', requirePlatformAdmin, async (req, res, next) 
 // Update settings
 settingsRouter.put('/', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const updates = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).parse(req.body);
+    const updates = z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+      .parse(req.body);
     const configService = getConfigService();
 
     const sensitiveKeys = ['password', 'secret', 'token', 'key'];
@@ -80,7 +82,12 @@ settingsRouter.get('/setup/status', async (_req, res, next) => {
 settingsRouter.get('/secrets', requirePlatformAdmin, async (_req, res, next) => {
   try {
     const configService = getConfigService();
-    const config = await configService.getConfig<{ url: string; token: string; cfAccessClientId?: string; cfAccessClientSecret?: string }>('secrets.openbao');
+    const config = await configService.getConfig<{
+      url: string;
+      token: string;
+      cfAccessClientId?: string;
+      cfAccessClientSecret?: string;
+    }>('secrets.openbao');
 
     if (!config) {
       res.json({ configured: false, healthy: false, autoDetected: false });
@@ -105,12 +112,14 @@ settingsRouter.get('/secrets', requirePlatformAdmin, async (_req, res, next) => 
 // Configure secrets backend
 settingsRouter.put('/secrets', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const body = z.object({
-      url: z.string().url(),
-      token: z.string().min(1),
-      cfAccessClientId: z.string().optional(),
-      cfAccessClientSecret: z.string().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        url: z.string().url(),
+        token: z.string().min(1),
+        cfAccessClientId: z.string().optional(),
+        cfAccessClientSecret: z.string().optional(),
+      })
+      .parse(req.body);
 
     // Test connection before saving
     const client = new OpenBaoClient(body);
@@ -129,10 +138,14 @@ settingsRouter.put('/secrets', requirePlatformAdmin, async (req, res, next) => {
 
     // Also persist CF Access credentials separately so auto-detect can use them
     if (body.cfAccessClientId && body.cfAccessClientSecret) {
-      await configService.setConfig('secrets.cfaccess', {
-        cfAccessClientId: body.cfAccessClientId,
-        cfAccessClientSecret: body.cfAccessClientSecret,
-      }, true);
+      await configService.setConfig(
+        'secrets.cfaccess',
+        {
+          cfAccessClientId: body.cfAccessClientId,
+          cfAccessClientSecret: body.cfAccessClientSecret,
+        },
+        true
+      );
     }
 
     await auditRequest(req, {
@@ -197,12 +210,14 @@ settingsRouter.get('/auth', requirePlatformAdmin, async (_req, res, next) => {
 // Configure Keycloak
 settingsRouter.put('/auth', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const body = z.object({
-      enabled: z.boolean(),
-      issuerUrl: z.string().url(),
-      clientId: z.string().min(1),
-      realm: z.string().min(1).default('homelab'),
-    }).parse(req.body);
+    const body = z
+      .object({
+        enabled: z.boolean(),
+        issuerUrl: z.string().url(),
+        clientId: z.string().min(1),
+        realm: z.string().min(1).default('homelab'),
+      })
+      .parse(req.body);
 
     // Test connection — fetch OIDC discovery
     try {
@@ -304,13 +319,15 @@ settingsRouter.get('/smtp', requirePlatformAdmin, async (_req, res, next) => {
 // Update SMTP config — stores in SystemConfig (encrypted) and OpenBao (optional)
 settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const body = z.object({
-      host: z.string().min(1),
-      port: z.coerce.string().min(1),
-      user: z.string().min(1),
-      pass: z.string().min(1),
-      from: z.string().min(1),
-    }).parse(req.body);
+    const body = z
+      .object({
+        host: z.string().min(1),
+        port: z.coerce.string().min(1),
+        user: z.string().min(1),
+        pass: z.string().min(1),
+        from: z.string().min(1),
+      })
+      .parse(req.body);
 
     const configService = getConfigService();
 
@@ -368,7 +385,10 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
       resource: 'system_config',
-      details: { keys: ['smtp.host', 'smtp.port', 'smtp.user', 'smtp.from', 'smtp.pass'], openbao: openbaoOk },
+      details: {
+        keys: ['smtp.host', 'smtp.port', 'smtp.user', 'smtp.from', 'smtp.pass'],
+        openbao: openbaoOk,
+      },
     });
 
     res.json({ success: true, openbao: openbaoOk, restartRequired: false });
@@ -429,25 +449,36 @@ settingsRouter.get('/notifications', requirePlatformAdmin, async (_req, res, nex
 
 settingsRouter.put('/notifications', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const body = z.object({
-      discordWebhookUrl: z.string().optional().default(''),
-      slackWebhookUrl: z.string().optional().default(''),
-      telegramBotToken: z.string().optional().default(''),
-      telegramChatId: z.string().optional().default(''),
-      ntfyUrl: z.string().optional().default(''),
-      ntfyTopic: z.string().optional().default(''),
-      ntfyToken: z.string().optional().default(''),
-      webhookUrl: z.string().optional().default(''),
-    }).parse(req.body);
+    const body = z
+      .object({
+        discordWebhookUrl: z.string().optional().default(''),
+        slackWebhookUrl: z.string().optional().default(''),
+        telegramBotToken: z.string().optional().default(''),
+        telegramChatId: z.string().optional().default(''),
+        ntfyUrl: z.string().optional().default(''),
+        ntfyTopic: z.string().optional().default(''),
+        ntfyToken: z.string().optional().default(''),
+        webhookUrl: z.string().optional().default(''),
+      })
+      .parse(req.body);
 
     const configService = getConfigService();
     const existing = (await configService.getConfig<NotificationsConfig>(NOTIFICATIONS_KEY)) ?? {};
 
     // Masked fields keep their stored value; empty string clears
     const next: NotificationsConfig = {
-      discordWebhookUrl: body.discordWebhookUrl === MASKED ? existing.discordWebhookUrl : body.discordWebhookUrl || undefined,
-      slackWebhookUrl: body.slackWebhookUrl === MASKED ? existing.slackWebhookUrl : body.slackWebhookUrl || undefined,
-      telegramBotToken: body.telegramBotToken === MASKED ? existing.telegramBotToken : body.telegramBotToken || undefined,
+      discordWebhookUrl:
+        body.discordWebhookUrl === MASKED
+          ? existing.discordWebhookUrl
+          : body.discordWebhookUrl || undefined,
+      slackWebhookUrl:
+        body.slackWebhookUrl === MASKED
+          ? existing.slackWebhookUrl
+          : body.slackWebhookUrl || undefined,
+      telegramBotToken:
+        body.telegramBotToken === MASKED
+          ? existing.telegramBotToken
+          : body.telegramBotToken || undefined,
       telegramChatId: body.telegramChatId || undefined,
       ntfyUrl: body.ntfyUrl || undefined,
       ntfyTopic: body.ntfyTopic || undefined,
@@ -475,7 +506,8 @@ const WEBHOOKS_KEY = 'monitoring.webhooks';
 settingsRouter.get('/notifications/webhooks', requirePlatformAdmin, async (_req, res, next) => {
   try {
     const configService = getConfigService();
-    const webhooks = await configService.getConfig<Array<{ url: string; secret?: string }>>(WEBHOOKS_KEY) ?? [];
+    const webhooks =
+      (await configService.getConfig<Array<{ url: string; secret?: string }>>(WEBHOOKS_KEY)) ?? [];
     res.json({ webhooks: webhooks.map((w) => ({ url: w.url, secret: w.secret ? MASKED : '' })) });
   } catch (err) {
     next(err);
@@ -484,15 +516,20 @@ settingsRouter.get('/notifications/webhooks', requirePlatformAdmin, async (_req,
 
 settingsRouter.put('/notifications/webhooks', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const body = z.object({
-      webhooks: z.array(z.object({
-        url: z.string().url(),
-        secret: z.string().optional(),
-      })),
-    }).parse(req.body);
+    const body = z
+      .object({
+        webhooks: z.array(
+          z.object({
+            url: z.string().url(),
+            secret: z.string().optional(),
+          })
+        ),
+      })
+      .parse(req.body);
 
     const configService = getConfigService();
-    const existing = (await configService.getConfig<Array<{ url: string; secret?: string }>>(WEBHOOKS_KEY)) ?? [];
+    const existing =
+      (await configService.getConfig<Array<{ url: string; secret?: string }>>(WEBHOOKS_KEY)) ?? [];
 
     const next = body.webhooks.map((w, i) => ({
       url: w.url,
@@ -516,9 +553,11 @@ settingsRouter.put('/notifications/webhooks', requirePlatformAdmin, async (req, 
 // Send a test notification through a single channel
 settingsRouter.post('/notifications/test', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const { channel } = z.object({
-      channel: z.enum(['discord', 'slack', 'telegram', 'ntfy', 'webhook']),
-    }).parse(req.body);
+    const { channel } = z
+      .object({
+        channel: z.enum(['discord', 'slack', 'telegram', 'ntfy', 'webhook']),
+      })
+      .parse(req.body);
 
     const testAlert = {
       id: 'test',

@@ -41,7 +41,9 @@ backchannelRouter.post('/logout', async (req, res) => {
     // Validate backchannel-logout event claim
     const events = (payload as any).events as Record<string, unknown> | undefined;
     if (!events || !events['http://schemas.openid.net/event/backchannel-logout']) {
-      return res.status(400).json({ error: 'Invalid logout_token — missing backchannel-logout event' });
+      return res
+        .status(400)
+        .json({ error: 'Invalid logout_token — missing backchannel-logout event' });
     }
 
     const sid = payload.sid;
@@ -52,12 +54,19 @@ backchannelRouter.post('/logout', async (req, res) => {
         const user = await userRepository.findUnique({ where: { oidcSubject: payload.sub } });
         if (user) {
           const deleted = await sessionRepository.deleteMany({ where: { userId: user.id } });
-          await audit({ ...getAuditContext(req) }, {
-            action: 'BACKCHANNEL_LOGOUT',
-            resource: 'auth',
-            resourceId: user.id,
-            details: { provider: 'keycloak', method: 'by-subject', sessionsRevoked: deleted.count },
-          });
+          await audit(
+            { ...getAuditContext(req) },
+            {
+              action: 'BACKCHANNEL_LOGOUT',
+              resource: 'auth',
+              resourceId: user.id,
+              details: {
+                provider: 'keycloak',
+                method: 'by-subject',
+                sessionsRevoked: deleted.count,
+              },
+            }
+          );
         }
       }
       return res.status(200).json({ status: 'ok' });
@@ -66,11 +75,14 @@ backchannelRouter.post('/logout', async (req, res) => {
     // Delete all sessions with matching oidcSid
     const deleted = await sessionRepository.deleteMany({ where: { oidcSid: sid } });
 
-    await audit({ ...getAuditContext(req) }, {
-      action: 'BACKCHANNEL_LOGOUT',
-      resource: 'auth',
-      details: { provider: 'keycloak', sid, sessionsRevoked: deleted.count },
-    });
+    await audit(
+      { ...getAuditContext(req) },
+      {
+        action: 'BACKCHANNEL_LOGOUT',
+        resource: 'auth',
+        details: { provider: 'keycloak', sid, sessionsRevoked: deleted.count },
+      }
+    );
 
     res.status(200).json({ status: 'ok' });
   } catch (error) {

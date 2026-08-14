@@ -20,7 +20,18 @@ import { useJobLogs } from '../hooks/useJobLogs';
 import { StatusBadge } from '../components/StatusBadge';
 import { CardSkeleton } from '../components/Skeleton';
 import { Modal } from '../components/ui/Modal';
-import { ArrowLeft, Play, Shield, PlusCircle, Server, Wrench, Eraser, KeyRound, Trash2, Plus } from 'lucide-react';
+import {
+  ArrowLeft,
+  Play,
+  Shield,
+  PlusCircle,
+  Server,
+  Wrench,
+  Eraser,
+  KeyRound,
+  Trash2,
+  Plus,
+} from 'lucide-react';
 import clsx from 'clsx';
 
 export default function ServerDetail() {
@@ -90,7 +101,12 @@ export default function ServerDetail() {
   });
 
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
-  const [newSnapshot, setNewSnapshot] = useState({ vmId: '', name: '', cronExpression: '', retentionCount: 3 });
+  const [newSnapshot, setNewSnapshot] = useState({
+    vmId: '',
+    name: '',
+    cronExpression: '',
+    retentionCount: 3,
+  });
   const [pendingJobId, setPendingJobId] = useState<string | null>(null);
 
   const createSnapshotScheduleMutation = useMutation({
@@ -105,7 +121,8 @@ export default function ServerDetail() {
   });
 
   const deleteSnapshotScheduleMutation = useMutation({
-    mutationFn: (scheduleId: string) => api.delete(`/servers/${id}/snapshot-schedules/${scheduleId}`),
+    mutationFn: (scheduleId: string) =>
+      api.delete(`/servers/${id}/snapshot-schedules/${scheduleId}`),
     onSuccess: () => {
       toast.success(t('servers.snapshotScheduleDeleted'));
       queryClient.invalidateQueries({ queryKey: ['snapshot-schedules', id] });
@@ -115,10 +132,11 @@ export default function ServerDetail() {
 
   const [costForm, setCostForm] = useState({ costPerHour: '0', costCurrency: 'EUR' });
   const costMutation = useMutation({
-    mutationFn: () => api.patch(`/servers/${id}/cost`, {
-      costPerHour: parseFloat(costForm.costPerHour) || 0,
-      costCurrency: costForm.costCurrency,
-    }),
+    mutationFn: () =>
+      api.patch(`/servers/${id}/cost`, {
+        costPerHour: parseFloat(costForm.costPerHour) || 0,
+        costCurrency: costForm.costCurrency,
+      }),
     onSuccess: () => {
       toast.success(t('servers.costSaved'));
       queryClient.invalidateQueries({ queryKey: ['server', id] });
@@ -142,7 +160,10 @@ export default function ServerDetail() {
   useEffect(() => {
     const server = data?.server;
     if (server) {
-      setCostForm({ costPerHour: String(server.costPerHour || 0), costCurrency: server.costCurrency || 'EUR' });
+      setCostForm({
+        costPerHour: String(server.costPerHour || 0),
+        costCurrency: server.costCurrency || 'EUR',
+      });
     }
   }, [data?.server?.costPerHour, data?.server?.costCurrency]);
 
@@ -157,14 +178,27 @@ export default function ServerDetail() {
   }, [pendingJobComplete, pendingJobId, queryClient, id]);
 
   const adoptVmMutation = useMutation({
-    mutationFn: ({ vm, orgId, serviceType, customHostname, customPort }: { vm: any; orgId: string; serviceType: string; customHostname?: string; customPort?: number }) => api.post('/services/adopt', {
+    mutationFn: ({
+      vm,
       orgId,
-      serverId: id,
-      vmId: Number(vm.id),
-      name: vm.name,
       serviceType,
-      ...(serviceType === 'custom' ? { customHostname, customPort } : {}),
-    }),
+      customHostname,
+      customPort,
+    }: {
+      vm: any;
+      orgId: string;
+      serviceType: string;
+      customHostname?: string;
+      customPort?: number;
+    }) =>
+      api.post('/services/adopt', {
+        orgId,
+        serverId: id,
+        vmId: Number(vm.id),
+        name: vm.name,
+        serviceType,
+        ...(serviceType === 'custom' ? { customHostname, customPort } : {}),
+      }),
     onSuccess: (_data, variables) => {
       toast.success(t('servers.vmAdopted'));
       queryClient.invalidateQueries({ queryKey: ['server-vms', id] });
@@ -190,7 +224,10 @@ export default function ServerDetail() {
 
   return (
     <div>
-      <Link to="/servers" className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-6">
+      <Link
+        to="/servers"
+        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-6"
+      >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
       </Link>
@@ -235,9 +272,15 @@ export default function ServerDetail() {
             disabled={maintenanceMutation.isPending}
             className={clsx(
               'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50',
-              server.maintenanceMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-gray-600 hover:bg-gray-700',
+              server.maintenanceMode
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-gray-600 hover:bg-gray-700'
             )}
-            title={server.maintenanceMode ? t('servers.maintenanceOnDesc') : t('servers.maintenanceOffDesc')}
+            title={
+              server.maintenanceMode
+                ? t('servers.maintenanceOnDesc')
+                : t('servers.maintenanceOffDesc')
+            }
           >
             <Wrench className="w-4 h-4" />
             {server.maintenanceMode ? t('servers.maintenanceOn') : t('servers.maintenanceOff')}
@@ -266,18 +309,25 @@ export default function ServerDetail() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Server Info */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('servers.info')}</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+            {t('servers.info')}
+          </h2>
           <dl className="space-y-3">
             {[
               [t('servers.sshUser'), server.sshUser],
               [t('servers.region', { defaultValue: 'Region' }), server.region || '-'],
               [t('servers.hardened'), server.hardened ? t('common.yes') : t('common.no')],
-              [t('servers.monthlyCost'), `${(Number(server.costPerHour || 0) * 730).toFixed(2)} ${server.costCurrency || 'EUR'}`],
-              ...(server.cpuCores ? [
-                [t('servers.cores'), server.cpuCores],
-                [t('servers.memory'), `${Math.round((server.memoryMB || 0) / 1024)} GB`],
-                [t('servers.disk'), `${server.diskGB} GB`],
-              ] : []),
+              [
+                t('servers.monthlyCost'),
+                `${(Number(server.costPerHour || 0) * 730).toFixed(2)} ${server.costCurrency || 'EUR'}`,
+              ],
+              ...(server.cpuCores
+                ? [
+                    [t('servers.cores'), server.cpuCores],
+                    [t('servers.memory'), `${Math.round((server.memoryMB || 0) / 1024)} GB`],
+                    [t('servers.disk'), `${server.diskGB} GB`],
+                  ]
+                : []),
             ].map(([label, value]) => (
               <div key={String(label)} className="flex justify-between">
                 <dt className="text-sm text-gray-500 dark:text-gray-400">{label}</dt>
@@ -287,7 +337,9 @@ export default function ServerDetail() {
           </dl>
 
           <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('servers.costPerHour')}</label>
+            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+              {t('servers.costPerHour')}
+            </label>
             <div className="flex gap-2">
               <input
                 type="number"
@@ -299,7 +351,9 @@ export default function ServerDetail() {
               <input
                 type="text"
                 value={costForm.costCurrency}
-                onChange={(e) => setCostForm((f) => ({ ...f, costCurrency: e.target.value.toUpperCase() }))}
+                onChange={(e) =>
+                  setCostForm((f) => ({ ...f, costCurrency: e.target.value.toUpperCase() }))
+                }
                 className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-900 dark:text-white"
                 maxLength={3}
               />
@@ -316,7 +370,9 @@ export default function ServerDetail() {
 
         {/* Services */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('servers.services')}</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+            {t('servers.services')}
+          </h2>
           {!server.services?.length ? (
             <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noServices')}</p>
           ) : (
@@ -328,8 +384,12 @@ export default function ServerDetail() {
                     className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-gray-800 p-3 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   >
                     <div>
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{svc.name}</div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400">{svc.ipAddress || svc.catalogSlug}</div>
+                      <div className="text-sm font-medium text-gray-900 dark:text-white">
+                        {svc.name}
+                      </div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        {svc.ipAddress || svc.catalogSlug}
+                      </div>
                     </div>
                     <StatusBadge status={svc.status} />
                   </Link>
@@ -344,12 +404,15 @@ export default function ServerDetail() {
       {server.provider?.type === 'PROXMOX' && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('servers.snapshotSchedules', { defaultValue: 'VM Snapshot Schedules' })}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              {t('servers.snapshotSchedules', { defaultValue: 'VM Snapshot Schedules' })}
+            </h2>
             <button
               onClick={() => setShowSnapshotForm(true)}
               className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
             >
-              <Plus className="w-3 h-3" /> {t('servers.newSnapshotSchedule', { defaultValue: 'New schedule' })}
+              <Plus className="w-3 h-3" />{' '}
+              {t('servers.newSnapshotSchedule', { defaultValue: 'New schedule' })}
             </button>
           </div>
           {showSnapshotForm && (
@@ -378,18 +441,37 @@ export default function ServerDetail() {
               <input
                 type="number"
                 value={newSnapshot.retentionCount}
-                onChange={(e) => setNewSnapshot((s) => ({ ...s, retentionCount: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setNewSnapshot((s) => ({ ...s, retentionCount: Number(e.target.value) }))
+                }
                 placeholder="Retention"
                 className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
               <div className="col-span-2 flex gap-2 justify-end">
-                <button onClick={() => setShowSnapshotForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
                 <button
-                  onClick={() => createSnapshotScheduleMutation.mutate({ ...newSnapshot, vmId: Number(newSnapshot.vmId) })}
-                  disabled={!newSnapshot.vmId || !newSnapshot.name || !newSnapshot.cronExpression || createSnapshotScheduleMutation.isPending}
+                  onClick={() => setShowSnapshotForm(false)}
+                  className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  onClick={() =>
+                    createSnapshotScheduleMutation.mutate({
+                      ...newSnapshot,
+                      vmId: Number(newSnapshot.vmId),
+                    })
+                  }
+                  disabled={
+                    !newSnapshot.vmId ||
+                    !newSnapshot.name ||
+                    !newSnapshot.cronExpression ||
+                    createSnapshotScheduleMutation.isPending
+                  }
                   className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                 >
-                  {createSnapshotScheduleMutation.isPending ? t('common.loading') : t('common.create')}
+                  {createSnapshotScheduleMutation.isPending
+                    ? t('common.loading')
+                    : t('common.create')}
                 </button>
               </div>
             </div>
@@ -397,18 +479,32 @@ export default function ServerDetail() {
           <div className="space-y-2">
             {snapshotSchedulesData?.schedules && snapshotSchedulesData.schedules.length > 0 ? (
               snapshotSchedulesData.schedules.map((s: any) => (
-                <div key={s.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                >
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</span>
-                    <span className="ml-2 text-xs text-gray-500">VM {s.vmId} · {s.cronExpression} · keep {s.retentionCount}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {s.name}
+                    </span>
+                    <span className="ml-2 text-xs text-gray-500">
+                      VM {s.vmId} · {s.cronExpression} · keep {s.retentionCount}
+                    </span>
                   </div>
-                  <button onClick={() => deleteSnapshotScheduleMutation.mutate(s.id)} disabled={deleteSnapshotScheduleMutation.isPending} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title={t('common.delete')}>
+                  <button
+                    onClick={() => deleteSnapshotScheduleMutation.mutate(s.id)}
+                    disabled={deleteSnapshotScheduleMutation.isPending}
+                    className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                    title={t('common.delete')}
+                  >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t('servers.noSnapshotSchedules', { defaultValue: 'No snapshot schedules' })}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {t('servers.noSnapshotSchedules', { defaultValue: 'No snapshot schedules' })}
+              </p>
             )}
           </div>
         </div>
@@ -417,11 +513,18 @@ export default function ServerDetail() {
       {/* Recent Jobs */}
       {server.jobs?.length > 0 && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.recentJobs')}</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+            {t('dashboard.recentJobs')}
+          </h2>
           <div className="space-y-2">
             {server.jobs.map((job: any) => (
-              <div key={job.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-                <span className="text-sm text-gray-700 dark:text-gray-300">{t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}</span>
+              <div
+                key={job.id}
+                className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+              >
+                <span className="text-sm text-gray-700 dark:text-gray-300">
+                  {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
+                </span>
                 <StatusBadge status={job.status} />
               </div>
             ))}
@@ -454,14 +557,17 @@ export default function ServerDetail() {
                   <div>
                     <div className="font-medium text-gray-900 dark:text-white">{vm.name}</div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">
-                      VMID: {vm.id} · {vm.type} · {vm.cores} cores · {Math.round((vm.memoryMB || 0) / 1024)} GB
+                      VMID: {vm.id} · {vm.type} · {vm.cores} cores ·{' '}
+                      {Math.round((vm.memoryMB || 0) / 1024)} GB
                     </div>
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-2">
                   <select
                     value={vmServiceTypes[vm.id] || 'generic'}
-                    onChange={(e) => setVmServiceTypes((prev) => ({ ...prev, [vm.id]: e.target.value }))}
+                    onChange={(e) =>
+                      setVmServiceTypes((prev) => ({ ...prev, [vm.id]: e.target.value }))
+                    }
                     className="rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm text-gray-900 dark:text-white"
                   >
                     {SERVICE_TYPES.map((type) => (
@@ -476,26 +582,32 @@ export default function ServerDetail() {
                         type="text"
                         placeholder="hostname"
                         value={vmCustomHostnames[vm.id] || ''}
-                        onChange={(e) => setVmCustomHostnames((prev) => ({ ...prev, [vm.id]: e.target.value }))}
+                        onChange={(e) =>
+                          setVmCustomHostnames((prev) => ({ ...prev, [vm.id]: e.target.value }))
+                        }
                         className="w-32 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm text-gray-900 dark:text-white"
                       />
                       <input
                         type="number"
                         placeholder="port"
                         value={vmCustomPorts[vm.id] || '80'}
-                        onChange={(e) => setVmCustomPorts((prev) => ({ ...prev, [vm.id]: e.target.value }))}
+                        onChange={(e) =>
+                          setVmCustomPorts((prev) => ({ ...prev, [vm.id]: e.target.value }))
+                        }
                         className="w-20 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm text-gray-900 dark:text-white"
                       />
                     </div>
                   )}
                   <button
-                    onClick={() => adoptVmMutation.mutate({
-                      vm,
-                      orgId: server.orgId,
-                      serviceType: vmServiceTypes[vm.id] || 'generic',
-                      customHostname: vmCustomHostnames[vm.id],
-                      customPort: vmCustomPorts[vm.id] ? Number(vmCustomPorts[vm.id]) : undefined,
-                    })}
+                    onClick={() =>
+                      adoptVmMutation.mutate({
+                        vm,
+                        orgId: server.orgId,
+                        serviceType: vmServiceTypes[vm.id] || 'generic',
+                        customHostname: vmCustomHostnames[vm.id],
+                        customPort: vmCustomPorts[vm.id] ? Number(vmCustomPorts[vm.id]) : undefined,
+                      })
+                    }
                     disabled={adoptVmMutation.isPending}
                     className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                   >

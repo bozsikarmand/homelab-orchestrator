@@ -32,7 +32,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AP_ENGINE_EXECUTABLE_PATH
     label: AP ENGINE EXECUTABLE PATH
     type: string
@@ -72,7 +72,7 @@ variables:
     label: POSTGRES PORT
     type: string
     required: false
-    default: "5432"
+    default: '5432'
   - name: REDIS_HOST
     label: REDIS HOST
     type: string
@@ -82,17 +82,17 @@ variables:
     label: REDIS PORT
     type: string
     required: false
-    default: "6379"
+    default: '6379'
   - name: AP_SANDBOX_RUN_TIME_SECONDS
     label: AP SANDBOX RUN TIME SECONDS
     type: string
     required: false
-    default: "600"
+    default: '600'
   - name: AP_TELEMETRY_ENABLED
     label: AP TELEMETRY ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: AP_TEMPLATES_SOURCE_URL
     label: AP TEMPLATES SOURCE URL
     type: string
@@ -102,17 +102,17 @@ variables:
     label: AP TRIGGER DEFAULT POLL INTERVAL
     type: string
     required: false
-    default: "5"
+    default: '5'
   - name: AP_SIGN_UP_ENABLED
     label: AP SIGN UP ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: AP_WEBHOOK_TIMEOUT_SECONDS
     label: AP WEBHOOK TIMEOUT SECONDS
     type: string
     required: false
-    default: "30"
+    default: '30'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

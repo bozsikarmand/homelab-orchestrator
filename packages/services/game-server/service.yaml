@@ -1,14 +1,14 @@
 slug: game-server
 name: Game Server
-displayName: "Game Server"
-description: "Deploy game servers with rootless Podman — secure, no root containers. Supports Minecraft (PaperMC/Vanilla), Valheim, Terraria, and more."
-version: "1.0.0"
-icon: "gamepad-2"
+displayName: 'Game Server'
+description: 'Deploy game servers with rootless Podman — secure, no root containers. Supports Minecraft (PaperMC/Vanilla), Valheim, Terraria, and more.'
+version: '1.0.0'
+icon: 'gamepad-2'
 category: gaming
 tags: [gaming, minecraft, valheim, terraria, game-server]
 
 docs:
-  url: "https://docker-minecraft-server.readthedocs.io"
+  url: 'https://docker-minecraft-server.readthedocs.io'
   setup: |
     After deployment, the game server starts automatically.
 
@@ -41,258 +41,258 @@ skipCloudflareDns: true
 ports:
   - port: 25565
     protocol: tcp
-    description: "Minecraft (Java Edition)"
+    description: 'Minecraft (Java Edition)'
   - port: 19132
     protocol: udp
-    description: "Minecraft (Bedrock Edition)"
+    description: 'Minecraft (Bedrock Edition)'
   - port: 2456
     protocol: udp
-    description: "Valheim"
+    description: 'Valheim'
   - port: 7777
     protocol: tcp
-    description: "Terraria"
+    description: 'Terraria'
 
 variables:
   - name: game_type
     label: Game Type
     type: select
     required: true
-    default: "minecraft-paper"
+    default: 'minecraft-paper'
     options:
       - value: minecraft-paper
-        label: "Minecraft — PaperMC"
+        label: 'Minecraft — PaperMC'
       - value: minecraft-vanilla
-        label: "Minecraft — Vanilla"
+        label: 'Minecraft — Vanilla'
       - value: minecraft-forge
-        label: "Minecraft — Forge"
+        label: 'Minecraft — Forge'
       - value: minecraft-fabric
-        label: "Minecraft — Fabric"
+        label: 'Minecraft — Fabric'
       - value: minecraft-neoforge
-        label: "Minecraft — NeoForge"
+        label: 'Minecraft — NeoForge'
       - value: minecraft-purpur
-        label: "Minecraft — Purpur"
+        label: 'Minecraft — Purpur'
       - value: minecraft-spigot
-        label: "Minecraft — Spigot"
+        label: 'Minecraft — Spigot'
       - value: minecraft-quilt
-        label: "Minecraft — Quilt"
+        label: 'Minecraft — Quilt'
       - value: minecraft-folia
-        label: "Minecraft — Folia"
+        label: 'Minecraft — Folia'
       - value: minecraft-curseforge
-        label: "Minecraft — CurseForge Modpack"
+        label: 'Minecraft — CurseForge Modpack'
       - value: minecraft-modrinth
-        label: "Minecraft — Modrinth Modpack"
+        label: 'Minecraft — Modrinth Modpack'
       - value: minecraft-ftb
-        label: "Minecraft — Feed The Beast"
+        label: 'Minecraft — Feed The Beast'
       - value: minecraft-sponge
-        label: "Minecraft — SpongeForge"
+        label: 'Minecraft — SpongeForge'
       - value: minecraft-bedrock
-        label: "Minecraft — Bedrock Edition"
+        label: 'Minecraft — Bedrock Edition'
       - value: minecraft-bungeecord
-        label: "Minecraft — BungeeCord Proxy"
+        label: 'Minecraft — BungeeCord Proxy'
       - value: minecraft-velocity
-        label: "Minecraft — Velocity Proxy"
+        label: 'Minecraft — Velocity Proxy'
       - value: minecraft-waterfall
-        label: "Minecraft — Waterfall Proxy"
+        label: 'Minecraft — Waterfall Proxy'
       - value: valheim
-        label: "Valheim"
+        label: 'Valheim'
       - value: terraria
-        label: "Terraria — Vanilla"
+        label: 'Terraria — Vanilla'
       - value: terraria-tmodloader
-        label: "Terraria — tModLoader (modded)"
+        label: 'Terraria — tModLoader (modded)'
       - value: rust
-        label: "Rust"
+        label: 'Rust'
       - value: ark-se
-        label: "ARK: Survival Evolved"
+        label: 'ARK: Survival Evolved'
       - value: ark-sa
-        label: "ARK: Survival Ascended"
+        label: 'ARK: Survival Ascended'
       - value: conan-exiles
-        label: "Conan Exiles"
+        label: 'Conan Exiles'
       - value: dayz
-        label: "DayZ"
+        label: 'DayZ'
       - value: project-zomboid
-        label: "Project Zomboid"
+        label: 'Project Zomboid'
       - value: v-rising
-        label: "V Rising"
+        label: 'V Rising'
       - value: enshrouded
-        label: "Enshrouded"
+        label: 'Enshrouded'
       - value: palworld
-        label: "Palworld"
+        label: 'Palworld'
       - value: sons-of-the-forest
-        label: "Sons of the Forest"
+        label: 'Sons of the Forest'
       - value: the-forest
-        label: "The Forest"
+        label: 'The Forest'
       - value: satisfactory
-        label: "Satisfactory"
+        label: 'Satisfactory'
       - value: factorio
-        label: "Factorio"
+        label: 'Factorio'
       - value: dont-starve-together
         label: "Don't Starve Together"
       - value: eco
-        label: "Eco"
+        label: 'Eco'
       - value: stationeers
-        label: "Stationeers"
+        label: 'Stationeers'
       - value: core-keeper
-        label: "Core Keeper"
+        label: 'Core Keeper'
       - value: 7dtd
-        label: "7 Days to Die"
+        label: '7 Days to Die'
       - value: barotrauma
-        label: "Barotrauma"
+        label: 'Barotrauma'
       - value: cs2
-        label: "Counter-Strike 2"
+        label: 'Counter-Strike 2'
       - value: tf2
-        label: "Team Fortress 2"
+        label: 'Team Fortress 2'
       - value: css
-        label: "Counter-Strike: Source"
+        label: 'Counter-Strike: Source'
       - value: gmod
         label: "Garry's Mod"
       - value: insurgency-sandstorm
-        label: "Insurgency: Sandstorm"
+        label: 'Insurgency: Sandstorm'
       - value: squad
-        label: "Squad"
+        label: 'Squad'
       - value: left4dead2
-        label: "Left 4 Dead 2"
+        label: 'Left 4 Dead 2'
       - value: pavlov-vr
-        label: "Pavlov VR"
+        label: 'Pavlov VR'
       - value: mordhau
-        label: "Mordhau"
+        label: 'Mordhau'
       - value: killing-floor-2
-        label: "Killing Floor 2"
+        label: 'Killing Floor 2'
       - value: risk-of-rain-2
-        label: "Risk of Rain 2"
+        label: 'Risk of Rain 2'
       - value: assetto-corsa
-        label: "Assetto Corsa"
+        label: 'Assetto Corsa'
       - value: euro-truck-sim
-        label: "Euro Truck Simulator 2"
+        label: 'Euro Truck Simulator 2'
       - value: beammp
-        label: "BeamMP (BeamNG.drive)"
+        label: 'BeamMP (BeamNG.drive)'
       - value: wreckfest
-        label: "Wreckfest"
+        label: 'Wreckfest'
       - value: space-engineers
-        label: "Space Engineers"
+        label: 'Space Engineers'
       - value: stormworks
-        label: "Stormworks: Build and Rescue"
+        label: 'Stormworks: Build and Rescue'
       - value: unturned
-        label: "Unturned"
+        label: 'Unturned'
       - value: starbound
-        label: "Starbound"
+        label: 'Starbound'
       - value: vintage-story
-        label: "Vintage Story"
+        label: 'Vintage Story'
       - value: openttd
-        label: "OpenTTD"
+        label: 'OpenTTD'
       - value: minetest
-        label: "Minetest"
+        label: 'Minetest'
       - value: space-station-14
-        label: "Space Station 14"
+        label: 'Space Station 14'
       - value: subnautica
-        label: "Subnautica (Nitrox)"
+        label: 'Subnautica (Nitrox)'
       - value: hurtworld
-        label: "Hurtworld"
+        label: 'Hurtworld'
       - value: fivem
-        label: "FiveM (GTA V)"
+        label: 'FiveM (GTA V)'
       - value: altv
-        label: "alt:V (GTA V)"
+        label: 'alt:V (GTA V)'
       - value: teamspeak
-        label: "TeamSpeak 3"
+        label: 'TeamSpeak 3'
       - value: mumble
-        label: "Mumble Server"
+        label: 'Mumble Server'
       # --- SteamCMD Games ---
       - value: steamcmd-custom
-        label: "Custom SteamCMD Game (by App ID)"
+        label: 'Custom SteamCMD Game (by App ID)'
       - value: abiotic-factor
-        label: "Abiotic Factor"
+        label: 'Abiotic Factor'
       - value: arma3
-        label: "Arma 3"
+        label: 'Arma 3'
       - value: arma-reforger
-        label: "Arma Reforger"
+        label: 'Arma Reforger'
       - value: astroneer
-        label: "Astroneer"
+        label: 'Astroneer'
       - value: avorion
-        label: "Avorion"
+        label: 'Avorion'
       - value: black-mesa
-        label: "Black Mesa"
+        label: 'Black Mesa'
       - value: brickadia
-        label: "Brickadia"
+        label: 'Brickadia'
       - value: colony-survival
-        label: "Colony Survival"
+        label: 'Colony Survival'
       - value: craftopia
-        label: "Craftopia"
+        label: 'Craftopia'
       - value: cryofall
-        label: "CryoFall"
+        label: 'CryoFall'
       - value: empyrion
-        label: "Empyrion: Galactic Survival"
+        label: 'Empyrion: Galactic Survival'
       - value: foundry
-        label: "Foundry"
+        label: 'Foundry'
       - value: frozen-flame
-        label: "Frozen Flame"
+        label: 'Frozen Flame'
       - value: ground-branch
-        label: "Ground Branch"
+        label: 'Ground Branch'
       - value: holdfast
-        label: "Holdfast: Nations at War"
+        label: 'Holdfast: Nations at War'
       - value: humanitz
-        label: "HumanitZ"
+        label: 'HumanitZ'
       - value: icarus
-        label: "Icarus"
+        label: 'Icarus'
       - value: longvinter
-        label: "Longvinter"
+        label: 'Longvinter'
       - value: myth-of-empires
-        label: "Myth of Empires"
+        label: 'Myth of Empires'
       - value: necesse
-        label: "Necesse"
+        label: 'Necesse'
       - value: nightingale
-        label: "Nightingale"
+        label: 'Nightingale'
       - value: onset
-        label: "Onset"
+        label: 'Onset'
       - value: pixark
-        label: "PixARK"
+        label: 'PixARK'
       - value: post-scriptum
-        label: "Post Scriptum"
+        label: 'Post Scriptum'
       - value: rising-world
-        label: "Rising World"
+        label: 'Rising World'
       - value: scpsl
-        label: "SCP: Secret Laboratory"
+        label: 'SCP: Secret Laboratory'
       - value: smalland
-        label: "Smalland: Survive the Wilds"
+        label: 'Smalland: Survive the Wilds'
       - value: soulmask
-        label: "Soulmask"
+        label: 'Soulmask'
       - value: the-front
-        label: "The Front"
+        label: 'The Front'
       - value: the-isle
-        label: "The Isle"
+        label: 'The Isle'
       - value: tower-unite
-        label: "Tower Unite"
+        label: 'Tower Unite'
       - value: wurm-unlimited
-        label: "Wurm Unlimited"
+        label: 'Wurm Unlimited'
       - value: no-one-survived
-        label: "No One Survived"
+        label: 'No One Survived'
       # --- Standalone Games ---
       - value: mindustry
-        label: "Mindustry"
+        label: 'Mindustry'
       - value: teeworlds
-        label: "Teeworlds"
+        label: 'Teeworlds'
       - value: ddracenetwork
-        label: "DDRaceNetwork (DDNet)"
+        label: 'DDRaceNetwork (DDNet)'
       - value: openrct2
-        label: "OpenRCT2"
+        label: 'OpenRCT2'
       - value: xonotic
-        label: "Xonotic"
+        label: 'Xonotic'
       - value: veloren
-        label: "Veloren"
+        label: 'Veloren'
       - value: foundry-vtt
-        label: "Foundry VTT (Tabletop RPG)"
+        label: 'Foundry VTT (Tabletop RPG)'
       - value: supertuxkart
-        label: "SuperTuxKart"
+        label: 'SuperTuxKart'
       # --- Niche Minecraft ---
       - value: minecraft-pocketmine
-        label: "Minecraft — PocketMine-MP (Bedrock)"
+        label: 'Minecraft — PocketMine-MP (Bedrock)'
       - value: minecraft-cuberite
-        label: "Minecraft — Cuberite (C++)"
+        label: 'Minecraft — Cuberite (C++)'
       - value: minecraft-nukkit
-        label: "Minecraft — Nukkit (Bedrock)"
+        label: 'Minecraft — Nukkit (Bedrock)'
   - name: steam_app_id
     label: Steam App ID (only for Custom SteamCMD)
     type: string
     required: false
-    placeholder: "232330"
+    placeholder: '232330'
     description: "Find App IDs at steamdb.info — only used with 'Custom SteamCMD Game'"
     showWhen:
       field: game_type
@@ -301,13 +301,13 @@ variables:
     label: Custom Subdomain (optional)
     type: string
     required: false
-    placeholder: "mc"
+    placeholder: 'mc'
     description: "Subdomain for the public DNS record (e.g. 'mc' → mc.yourdomain.dev). Leave empty to use 'game-server'. Only relevant if you also set up Cloudflare access — for playit.gg tunnels this is not needed."
   - name: server_name
     label: Server Name
     type: string
-    default: "Homelab Server"
-    description: "Displayed in the server list"
+    default: 'Homelab Server'
+    description: 'Displayed in the server list'
   - name: max_players
     label: Max Players
     type: number
@@ -316,12 +316,12 @@ variables:
     label: Server Memory (MB)
     type: number
     default: 4096
-    description: "RAM allocated to the game server"
+    description: 'RAM allocated to the game server'
   - name: mc_version
     label: Minecraft Version
     type: string
-    default: "LATEST"
-    description: "Minecraft version to run. LATEST grabs the newest stable Paper build at deploy time, but newer versions sometimes outpace plugin compatibility (e.g. EssentialsX). Pin to a specific version (e.g. 1.21.10) if your plugins refuse to install."
+    default: 'LATEST'
+    description: 'Minecraft version to run. LATEST grabs the newest stable Paper build at deploy time, but newer versions sometimes outpace plugin compatibility (e.g. EssentialsX). Pin to a specific version (e.g. 1.21.10) if your plugins refuse to install.'
     showWhen:
       field: game_type
       value:
@@ -339,7 +339,7 @@ variables:
     label: Server Password (optional)
     type: password
     required: false
-    description: "Required for Valheim, optional for others"
+    description: 'Required for Valheim, optional for others'
   - name: plugins
     label: Plugins / Mods
     type: searchable-multiselect
@@ -363,7 +363,7 @@ variables:
     label: Playit.gg Secret Key (optional)
     type: password
     required: false
-    description: "Get from playit.gg → Account → Secret Keys. If set, a tunnel agent runs on the VM so friends can connect via a *.joinmc.link address without port forwarding."
+    description: 'Get from playit.gg → Account → Secret Keys. If set, a tunnel agent runs on the VM so friends can connect via a *.joinmc.link address without port forwarding.'
   - name: operator_ssh_public_key
     label: SSH Public Key (for debug access)
     type: textarea

@@ -103,9 +103,7 @@ describe('Invites', () => {
         org: { name: 'Test Org', slug: 'test-org' },
       });
 
-      const res = await request(app)
-        .post('/invites')
-        .send({ email: 'new@example.com' });
+      const res = await request(app).post('/invites').send({ email: 'new@example.com' });
 
       expect(res.status).toBe(201);
       expect(res.body.email).toBe('new@example.com');
@@ -116,18 +114,14 @@ describe('Invites', () => {
     it('rejects duplicate pending invite', async () => {
       mockPrisma.invite.findFirst.mockResolvedValue({ id: 'existing' });
 
-      const res = await request(app)
-        .post('/invites')
-        .send({ email: 'existing@example.com' });
+      const res = await request(app).post('/invites').send({ email: 'existing@example.com' });
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('INVITE_EXISTS');
     });
 
     it('rejects invalid email', async () => {
-      const res = await request(app)
-        .post('/invites')
-        .send({ email: '' });
+      const res = await request(app).post('/invites').send({ email: '' });
 
       expect(res.status).toBe(400);
     });
@@ -136,7 +130,15 @@ describe('Invites', () => {
   describe('GET /invites', () => {
     it('lists invites for the org', async () => {
       mockPrisma.invite.findMany.mockResolvedValue([
-        { id: 'i1', email: 'a@example.com', role: 'MEMBER', status: 'PENDING', invitedById: 'admin-1', createdAt: new Date(), expiresAt: new Date() },
+        {
+          id: 'i1',
+          email: 'a@example.com',
+          role: 'MEMBER',
+          status: 'PENDING',
+          invitedById: 'admin-1',
+          createdAt: new Date(),
+          expiresAt: new Date(),
+        },
       ]);
       mockPrisma.user.findMany.mockResolvedValue([
         { id: 'admin-1', name: 'Admin', email: 'admin@example.com' },

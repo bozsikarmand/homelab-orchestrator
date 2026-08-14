@@ -32,7 +32,7 @@ export async function handleDeployService(job: Job): Promise<void> {
     const missing = deps.filter((d) => d.status !== 'RUNNING');
     if (missing.length > 0) {
       throw new Error(
-        `Cannot deploy: dependencies not running: ${missing.map((d) => `${d.name} (${d.status})`).join(', ')}`,
+        `Cannot deploy: dependencies not running: ${missing.map((d) => `${d.name} (${d.status})`).join(', ')}`
       );
     }
   }

@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_YAMTRACK
     label: FQDN YAMTRACK
     type: string
@@ -54,7 +54,7 @@ variables:
     label: REGISTRATION ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: POSTGRESQL_DATABASE
     label: POSTGRESQL DATABASE
     type: string

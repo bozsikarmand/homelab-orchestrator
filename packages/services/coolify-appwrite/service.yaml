@@ -29,543 +29,543 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: _APP_ENV
-    label: " APP ENV"
+    label: ' APP ENV'
     type: string
     required: false
     default: production
   - name: _APP_EDITION
-    label: " APP EDITION"
+    label: ' APP EDITION'
     type: string
     required: false
     default: self-hosted
   - name: _APP_WORKER_PER_CORE
-    label: " APP WORKER PER CORE"
+    label: ' APP WORKER PER CORE'
     type: string
     required: false
-    default: "6"
+    default: '6'
   - name: _APP_LOCALE
-    label: " APP LOCALE"
+    label: ' APP LOCALE'
     type: string
     required: false
     default: en
   - name: _APP_COMPRESSION_MIN_SIZE_BYTES
-    label: " APP COMPRESSION MIN SIZE BYTES"
+    label: ' APP COMPRESSION MIN SIZE BYTES'
     type: string
     required: false
   - name: _APP_CONSOLE_WHITELIST_ROOT
-    label: " APP CONSOLE WHITELIST ROOT"
+    label: ' APP CONSOLE WHITELIST ROOT'
     type: string
     required: false
     default: enabled
   - name: _APP_CONSOLE_WHITELIST_EMAILS
-    label: " APP CONSOLE WHITELIST EMAILS"
+    label: ' APP CONSOLE WHITELIST EMAILS'
     type: string
     required: false
   - name: _APP_CONSOLE_SESSION_ALERTS
-    label: " APP CONSOLE SESSION ALERTS"
+    label: ' APP CONSOLE SESSION ALERTS'
     type: string
     required: false
   - name: _APP_CONSOLE_WHITELIST_IPS
-    label: " APP CONSOLE WHITELIST IPS"
+    label: ' APP CONSOLE WHITELIST IPS'
     type: string
     required: false
   - name: _APP_CONSOLE_HOSTNAMES
-    label: " APP CONSOLE HOSTNAMES"
+    label: ' APP CONSOLE HOSTNAMES'
     type: string
     required: false
   - name: _APP_SYSTEM_EMAIL_NAME
-    label: " APP SYSTEM EMAIL NAME"
+    label: ' APP SYSTEM EMAIL NAME'
     type: string
     required: false
     default: Appwrite
   - name: _APP_SYSTEM_EMAIL_ADDRESS
-    label: " APP SYSTEM EMAIL ADDRESS"
+    label: ' APP SYSTEM EMAIL ADDRESS'
     type: string
     required: false
     default: team@appwrite.io
   - name: _APP_SYSTEM_TEAM_EMAIL
-    label: " APP SYSTEM TEAM EMAIL"
+    label: ' APP SYSTEM TEAM EMAIL'
     type: string
     required: false
     default: team@appwrite.io
   - name: _APP_EMAIL_SECURITY
-    label: " APP EMAIL SECURITY"
+    label: ' APP EMAIL SECURITY'
     type: string
     required: false
     default: certs@appwrite.io
   - name: _APP_SYSTEM_RESPONSE_FORMAT
-    label: " APP SYSTEM RESPONSE FORMAT"
+    label: ' APP SYSTEM RESPONSE FORMAT'
     type: string
     required: false
   - name: _APP_OPTIONS_ABUSE
-    label: " APP OPTIONS ABUSE"
+    label: ' APP OPTIONS ABUSE'
     type: string
     required: false
     default: enabled
   - name: _APP_OPTIONS_ROUTER_PROTECTION
-    label: " APP OPTIONS ROUTER PROTECTION"
+    label: ' APP OPTIONS ROUTER PROTECTION'
     type: string
     required: false
     default: disabled
   - name: _APP_OPTIONS_FORCE_HTTPS
-    label: " APP OPTIONS FORCE HTTPS"
+    label: ' APP OPTIONS FORCE HTTPS'
     type: string
     required: false
     default: disabled
   - name: _APP_OPTIONS_ROUTER_FORCE_HTTPS
-    label: " APP OPTIONS ROUTER FORCE HTTPS"
+    label: ' APP OPTIONS ROUTER FORCE HTTPS'
     type: string
     required: false
     default: disabled
   - name: _APP_CONSOLE_DOMAIN
-    label: " APP CONSOLE DOMAIN"
+    label: ' APP CONSOLE DOMAIN'
     type: string
     required: false
   - name: _APP_DOMAIN
-    label: " APP DOMAIN"
+    label: ' APP DOMAIN'
     type: string
     required: false
     default: $SERVICE_FQDN_APPWRITE
   - name: _APP_DOMAIN_TARGET_CNAME
-    label: " APP DOMAIN TARGET CNAME"
+    label: ' APP DOMAIN TARGET CNAME'
     type: string
     required: false
     default: localhost
   - name: _APP_DOMAIN_TARGET_AAAA
-    label: " APP DOMAIN TARGET AAAA"
+    label: ' APP DOMAIN TARGET AAAA'
     type: string
     required: false
     default: ::1
   - name: _APP_DOMAIN_TARGET_A
-    label: " APP DOMAIN TARGET A"
+    label: ' APP DOMAIN TARGET A'
     type: string
     required: false
     default: 127.0.0.1
   - name: _APP_DOMAIN_TARGET_CAA
-    label: " APP DOMAIN TARGET CAA"
+    label: ' APP DOMAIN TARGET CAA'
     type: string
     required: false
   - name: _APP_DOMAIN_FUNCTIONS
-    label: " APP DOMAIN FUNCTIONS"
+    label: ' APP DOMAIN FUNCTIONS'
     type: string
     required: false
     default: functions.$SERVICE_FQDN_APPWRITE
   - name: _APP_DNS
-    label: " APP DNS"
+    label: ' APP DNS'
     type: string
     required: false
   - name: _APP_REDIS_HOST
-    label: " APP REDIS HOST"
+    label: ' APP REDIS HOST'
     type: string
     required: false
     default: appwrite-redis
   - name: _APP_REDIS_PORT
-    label: " APP REDIS PORT"
+    label: ' APP REDIS PORT'
     type: string
     required: false
-    default: "6379"
+    default: '6379'
   - name: _APP_REDIS_USER
-    label: " APP REDIS USER"
+    label: ' APP REDIS USER'
     type: string
     required: false
   - name: _APP_REDIS_PASS
-    label: " APP REDIS PASS"
+    label: ' APP REDIS PASS'
     type: string
     required: false
   - name: _APP_DB_HOST
-    label: " APP DB HOST"
+    label: ' APP DB HOST'
     type: string
     required: false
     default: appwrite-mariadb
   - name: _APP_DB_PORT
-    label: " APP DB PORT"
+    label: ' APP DB PORT'
     type: string
     required: false
-    default: "3306"
+    default: '3306'
   - name: _APP_DB_SCHEMA
-    label: " APP DB SCHEMA"
+    label: ' APP DB SCHEMA'
     type: string
     required: false
     default: appwrite
   - name: _APP_SMTP_HOST
-    label: " APP SMTP HOST"
+    label: ' APP SMTP HOST'
     type: string
     required: false
   - name: _APP_SMTP_PORT
-    label: " APP SMTP PORT"
+    label: ' APP SMTP PORT'
     type: string
     required: false
   - name: _APP_SMTP_SECURE
-    label: " APP SMTP SECURE"
+    label: ' APP SMTP SECURE'
     type: string
     required: false
   - name: _APP_SMTP_USERNAME
-    label: " APP SMTP USERNAME"
+    label: ' APP SMTP USERNAME'
     type: string
     required: false
   - name: _APP_SMTP_PASSWORD
-    label: " APP SMTP PASSWORD"
+    label: ' APP SMTP PASSWORD'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_USAGE_STATS
-    label: " APP USAGE STATS"
+    label: ' APP USAGE STATS'
     type: string
     required: false
     default: enabled
   - name: _APP_STORAGE_LIMIT
-    label: " APP STORAGE LIMIT"
+    label: ' APP STORAGE LIMIT'
     type: string
     required: false
-    default: "30000000"
+    default: '30000000'
   - name: _APP_STORAGE_PREVIEW_LIMIT
-    label: " APP STORAGE PREVIEW LIMIT"
+    label: ' APP STORAGE PREVIEW LIMIT'
     type: string
     required: false
-    default: "20000000"
+    default: '20000000'
   - name: _APP_STORAGE_ANTIVIRUS
-    label: " APP STORAGE ANTIVIRUS"
+    label: ' APP STORAGE ANTIVIRUS'
     type: string
     required: false
     default: disabled
   - name: _APP_STORAGE_ANTIVIRUS_HOST
-    label: " APP STORAGE ANTIVIRUS HOST"
+    label: ' APP STORAGE ANTIVIRUS HOST'
     type: string
     required: false
     default: appwrite-clamav
   - name: _APP_STORAGE_ANTIVIRUS_PORT
-    label: " APP STORAGE ANTIVIRUS PORT"
+    label: ' APP STORAGE ANTIVIRUS PORT'
     type: string
     required: false
-    default: "3310"
+    default: '3310'
   - name: _APP_STORAGE_DEVICE
-    label: " APP STORAGE DEVICE"
+    label: ' APP STORAGE DEVICE'
     type: string
     required: false
     default: local
   - name: _APP_STORAGE_S3_ACCESS_KEY
-    label: " APP STORAGE S3 ACCESS KEY"
+    label: ' APP STORAGE S3 ACCESS KEY'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_S3_SECRET
-    label: " APP STORAGE S3 SECRET"
+    label: ' APP STORAGE S3 SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_S3_REGION
-    label: " APP STORAGE S3 REGION"
+    label: ' APP STORAGE S3 REGION'
     type: string
     required: false
     default: us-east-1
   - name: _APP_STORAGE_S3_BUCKET
-    label: " APP STORAGE S3 BUCKET"
+    label: ' APP STORAGE S3 BUCKET'
     type: string
     required: false
   - name: _APP_STORAGE_S3_ENDPOINT
-    label: " APP STORAGE S3 ENDPOINT"
+    label: ' APP STORAGE S3 ENDPOINT'
     type: string
     required: false
   - name: _APP_STORAGE_DO_SPACES_ACCESS_KEY
-    label: " APP STORAGE DO SPACES ACCESS KEY"
+    label: ' APP STORAGE DO SPACES ACCESS KEY'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_DO_SPACES_SECRET
-    label: " APP STORAGE DO SPACES SECRET"
+    label: ' APP STORAGE DO SPACES SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_DO_SPACES_REGION
-    label: " APP STORAGE DO SPACES REGION"
+    label: ' APP STORAGE DO SPACES REGION'
     type: string
     required: false
     default: us-east-1
   - name: _APP_STORAGE_DO_SPACES_BUCKET
-    label: " APP STORAGE DO SPACES BUCKET"
+    label: ' APP STORAGE DO SPACES BUCKET'
     type: string
     required: false
   - name: _APP_STORAGE_BACKBLAZE_ACCESS_KEY
-    label: " APP STORAGE BACKBLAZE ACCESS KEY"
+    label: ' APP STORAGE BACKBLAZE ACCESS KEY'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_BACKBLAZE_SECRET
-    label: " APP STORAGE BACKBLAZE SECRET"
+    label: ' APP STORAGE BACKBLAZE SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_BACKBLAZE_REGION
-    label: " APP STORAGE BACKBLAZE REGION"
+    label: ' APP STORAGE BACKBLAZE REGION'
     type: string
     required: false
     default: us-west-004
   - name: _APP_STORAGE_BACKBLAZE_BUCKET
-    label: " APP STORAGE BACKBLAZE BUCKET"
+    label: ' APP STORAGE BACKBLAZE BUCKET'
     type: string
     required: false
   - name: _APP_STORAGE_LINODE_ACCESS_KEY
-    label: " APP STORAGE LINODE ACCESS KEY"
+    label: ' APP STORAGE LINODE ACCESS KEY'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_LINODE_SECRET
-    label: " APP STORAGE LINODE SECRET"
+    label: ' APP STORAGE LINODE SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_LINODE_REGION
-    label: " APP STORAGE LINODE REGION"
+    label: ' APP STORAGE LINODE REGION'
     type: string
     required: false
     default: eu-central-1
   - name: _APP_STORAGE_LINODE_BUCKET
-    label: " APP STORAGE LINODE BUCKET"
+    label: ' APP STORAGE LINODE BUCKET'
     type: string
     required: false
   - name: _APP_STORAGE_WASABI_ACCESS_KEY
-    label: " APP STORAGE WASABI ACCESS KEY"
+    label: ' APP STORAGE WASABI ACCESS KEY'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_WASABI_SECRET
-    label: " APP STORAGE WASABI SECRET"
+    label: ' APP STORAGE WASABI SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_STORAGE_WASABI_REGION
-    label: " APP STORAGE WASABI REGION"
+    label: ' APP STORAGE WASABI REGION'
     type: string
     required: false
     default: eu-central-1
   - name: _APP_STORAGE_WASABI_BUCKET
-    label: " APP STORAGE WASABI BUCKET"
+    label: ' APP STORAGE WASABI BUCKET'
     type: string
     required: false
   - name: _APP_COMPUTE_SIZE_LIMIT
-    label: " APP COMPUTE SIZE LIMIT"
+    label: ' APP COMPUTE SIZE LIMIT'
     type: string
     required: false
-    default: "30000000"
+    default: '30000000'
   - name: _APP_FUNCTIONS_TIMEOUT
-    label: " APP FUNCTIONS TIMEOUT"
+    label: ' APP FUNCTIONS TIMEOUT'
     type: string
     required: false
-    default: "900"
+    default: '900'
   - name: _APP_SITES_TIMEOUT
-    label: " APP SITES TIMEOUT"
+    label: ' APP SITES TIMEOUT'
     type: string
     required: false
-    default: "900"
+    default: '900'
   - name: _APP_COMPUTE_BUILD_TIMEOUT
-    label: " APP COMPUTE BUILD TIMEOUT"
+    label: ' APP COMPUTE BUILD TIMEOUT'
     type: string
     required: false
-    default: "900"
+    default: '900'
   - name: _APP_COMPUTE_CPUS
-    label: " APP COMPUTE CPUS"
+    label: ' APP COMPUTE CPUS'
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: _APP_COMPUTE_MEMORY
-    label: " APP COMPUTE MEMORY"
+    label: ' APP COMPUTE MEMORY'
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: _APP_FUNCTIONS_RUNTIMES
-    label: " APP FUNCTIONS RUNTIMES"
+    label: ' APP FUNCTIONS RUNTIMES'
     type: string
     required: false
     default: node-20.0,php-8.2,python-3.11,ruby-3.2
   - name: _APP_SITES_RUNTIMES
-    label: " APP SITES RUNTIMES"
+    label: ' APP SITES RUNTIMES'
     type: string
     required: false
   - name: _APP_DOMAIN_SITES
-    label: " APP DOMAIN SITES"
+    label: ' APP DOMAIN SITES'
     type: string
     required: false
     default: sites.$SERVICE_FQDN_APPWRITE
   - name: _APP_EXECUTOR_HOST
-    label: " APP EXECUTOR HOST"
+    label: ' APP EXECUTOR HOST'
     type: string
     required: false
     default: http://appwrite-executor/v1
   - name: _APP_LOGGING_CONFIG
-    label: " APP LOGGING CONFIG"
+    label: ' APP LOGGING CONFIG'
     type: string
     required: false
   - name: _APP_MAINTENANCE_INTERVAL
-    label: " APP MAINTENANCE INTERVAL"
+    label: ' APP MAINTENANCE INTERVAL'
     type: string
     required: false
-    default: "86400"
+    default: '86400'
   - name: _APP_MAINTENANCE_DELAY
-    label: " APP MAINTENANCE DELAY"
+    label: ' APP MAINTENANCE DELAY'
     type: string
     required: false
   - name: _APP_MAINTENANCE_START_TIME
-    label: " APP MAINTENANCE START TIME"
+    label: ' APP MAINTENANCE START TIME'
     type: string
     required: false
   - name: _APP_MAINTENANCE_RETENTION_EXECUTION
-    label: " APP MAINTENANCE RETENTION EXECUTION"
+    label: ' APP MAINTENANCE RETENTION EXECUTION'
     type: string
     required: false
-    default: "1209600"
+    default: '1209600'
   - name: _APP_MAINTENANCE_RETENTION_CACHE
-    label: " APP MAINTENANCE RETENTION CACHE"
+    label: ' APP MAINTENANCE RETENTION CACHE'
     type: string
     required: false
-    default: "2592000"
+    default: '2592000'
   - name: _APP_MAINTENANCE_RETENTION_ABUSE
-    label: " APP MAINTENANCE RETENTION ABUSE"
+    label: ' APP MAINTENANCE RETENTION ABUSE'
     type: string
     required: false
-    default: "86400"
+    default: '86400'
   - name: _APP_MAINTENANCE_RETENTION_AUDIT
-    label: " APP MAINTENANCE RETENTION AUDIT"
+    label: ' APP MAINTENANCE RETENTION AUDIT'
     type: string
     required: false
-    default: "1209600"
+    default: '1209600'
   - name: _APP_MAINTENANCE_RETENTION_AUDIT_CONSOLE
-    label: " APP MAINTENANCE RETENTION AUDIT CONSOLE"
+    label: ' APP MAINTENANCE RETENTION AUDIT CONSOLE'
     type: string
     required: false
   - name: _APP_MAINTENANCE_RETENTION_USAGE_HOURLY
-    label: " APP MAINTENANCE RETENTION USAGE HOURLY"
+    label: ' APP MAINTENANCE RETENTION USAGE HOURLY'
     type: string
     required: false
-    default: "8640000"
+    default: '8640000'
   - name: _APP_MAINTENANCE_RETENTION_SCHEDULES
-    label: " APP MAINTENANCE RETENTION SCHEDULES"
+    label: ' APP MAINTENANCE RETENTION SCHEDULES'
     type: string
     required: false
-    default: "86400"
+    default: '86400'
   - name: _APP_SMS_PROVIDER
-    label: " APP SMS PROVIDER"
+    label: ' APP SMS PROVIDER'
     type: string
     required: false
   - name: _APP_SMS_FROM
-    label: " APP SMS FROM"
+    label: ' APP SMS FROM'
     type: string
     required: false
   - name: _APP_GRAPHQL_MAX_BATCH_SIZE
-    label: " APP GRAPHQL MAX BATCH SIZE"
+    label: ' APP GRAPHQL MAX BATCH SIZE'
     type: string
     required: false
-    default: "10"
+    default: '10'
   - name: _APP_GRAPHQL_MAX_COMPLEXITY
-    label: " APP GRAPHQL MAX COMPLEXITY"
+    label: ' APP GRAPHQL MAX COMPLEXITY'
     type: string
     required: false
-    default: "250"
+    default: '250'
   - name: _APP_GRAPHQL_MAX_DEPTH
-    label: " APP GRAPHQL MAX DEPTH"
+    label: ' APP GRAPHQL MAX DEPTH'
     type: string
     required: false
-    default: "3"
+    default: '3'
   - name: _APP_VCS_GITHUB_APP_NAME
-    label: " APP VCS GITHUB APP NAME"
+    label: ' APP VCS GITHUB APP NAME'
     type: string
     required: false
   - name: _APP_VCS_GITHUB_PRIVATE_KEY
-    label: " APP VCS GITHUB PRIVATE KEY"
+    label: ' APP VCS GITHUB PRIVATE KEY'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_VCS_GITHUB_APP_ID
-    label: " APP VCS GITHUB APP ID"
+    label: ' APP VCS GITHUB APP ID'
     type: string
     required: false
   - name: _APP_VCS_GITHUB_WEBHOOK_SECRET
-    label: " APP VCS GITHUB WEBHOOK SECRET"
+    label: ' APP VCS GITHUB WEBHOOK SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_VCS_GITHUB_CLIENT_SECRET
-    label: " APP VCS GITHUB CLIENT SECRET"
+    label: ' APP VCS GITHUB CLIENT SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_VCS_GITHUB_CLIENT_ID
-    label: " APP VCS GITHUB CLIENT ID"
+    label: ' APP VCS GITHUB CLIENT ID'
     type: string
     required: false
   - name: _APP_MIGRATIONS_FIREBASE_CLIENT_ID
-    label: " APP MIGRATIONS FIREBASE CLIENT ID"
+    label: ' APP MIGRATIONS FIREBASE CLIENT ID'
     type: string
     required: false
   - name: _APP_MIGRATIONS_FIREBASE_CLIENT_SECRET
-    label: " APP MIGRATIONS FIREBASE CLIENT SECRET"
+    label: ' APP MIGRATIONS FIREBASE CLIENT SECRET'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_ASSISTANT_OPENAI_API_KEY
-    label: " APP ASSISTANT OPENAI API KEY"
+    label: ' APP ASSISTANT OPENAI API KEY'
     type: password
     required: false
     generate: true
     generateLength: 32
   - name: _APP_MESSAGE_SMS_TEST_DSN
-    label: " APP MESSAGE SMS TEST DSN"
+    label: ' APP MESSAGE SMS TEST DSN'
     type: string
     required: false
   - name: _APP_MESSAGE_EMAIL_TEST_DSN
-    label: " APP MESSAGE EMAIL TEST DSN"
+    label: ' APP MESSAGE EMAIL TEST DSN'
     type: string
     required: false
   - name: _APP_MESSAGE_PUSH_TEST_DSN
-    label: " APP MESSAGE PUSH TEST DSN"
+    label: ' APP MESSAGE PUSH TEST DSN'
     type: string
     required: false
   - name: _APP_CONSOLE_COUNTRIES_DENYLIST
-    label: " APP CONSOLE COUNTRIES DENYLIST"
+    label: ' APP CONSOLE COUNTRIES DENYLIST'
     type: string
     required: false
   - name: _APP_EXPERIMENT_LOGGING_PROVIDER
-    label: " APP EXPERIMENT LOGGING PROVIDER"
+    label: ' APP EXPERIMENT LOGGING PROVIDER'
     type: string
     required: false
   - name: _APP_EXPERIMENT_LOGGING_CONFIG
-    label: " APP EXPERIMENT LOGGING CONFIG"
+    label: ' APP EXPERIMENT LOGGING CONFIG'
     type: string
     required: false
   - name: _APP_DATABASE_SHARED_TABLES
-    label: " APP DATABASE SHARED TABLES"
+    label: ' APP DATABASE SHARED TABLES'
     type: string
     required: false
   - name: _APP_DATABASE_SHARED_TABLES_V1
-    label: " APP DATABASE SHARED TABLES V1"
+    label: ' APP DATABASE SHARED TABLES V1'
     type: string
     required: false
   - name: _APP_DATABASE_SHARED_NAMESPACE
-    label: " APP DATABASE SHARED NAMESPACE"
+    label: ' APP DATABASE SHARED NAMESPACE'
     type: string
     required: false
   - name: _APP_FUNCTIONS_CREATION_ABUSE_LIMIT
-    label: " APP FUNCTIONS CREATION ABUSE LIMIT"
+    label: ' APP FUNCTIONS CREATION ABUSE LIMIT'
     type: string
     required: false
   - name: _APP_CUSTOM_DOMAIN_DENY_LIST
-    label: " APP CUSTOM DOMAIN DENY LIST"
+    label: ' APP CUSTOM DOMAIN DENY LIST'
     type: string
     required: false
 terraform:

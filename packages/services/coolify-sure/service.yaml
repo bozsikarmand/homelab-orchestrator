@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_USER_POSTGRESQL
     label: USER POSTGRESQL
     type: string

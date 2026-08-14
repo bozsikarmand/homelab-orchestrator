@@ -1,7 +1,12 @@
 import { serviceTemplateRepository } from '../repositories/serviceTemplate.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { getFullCatalog, getFullApplicationsCatalog, getServiceDefinition, clearCatalogCache } from '../services/catalog.js';
+import {
+  getFullCatalog,
+  getFullApplicationsCatalog,
+  getServiceDefinition,
+  clearCatalogCache,
+} from '../services/catalog.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
@@ -61,7 +66,11 @@ catalogRouter.get('/templates/:orgId', requireOrg('VIEWER'), async (req, res, ne
 });
 
 const templateSchema = z.object({
-  slug: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/),
+  slug: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/),
   name: z.string().min(1).max(100),
   description: z.string().optional(),
   category: z.string().max(50).default('custom'),
@@ -126,7 +135,11 @@ catalogRouter.post('/refresh', async (_req, res, next) => {
     clearCatalogCache();
     const catalog = await getFullCatalog();
     const apps = await getFullApplicationsCatalog();
-    res.json({ message: 'Catalog cache refreshed', services: catalog.services.length, applications: apps.services.length });
+    res.json({
+      message: 'Catalog cache refreshed',
+      services: catalog.services.length,
+      applications: apps.services.length,
+    });
   } catch (err) {
     next(err);
   }

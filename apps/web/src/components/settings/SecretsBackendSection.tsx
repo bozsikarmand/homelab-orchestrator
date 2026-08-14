@@ -17,17 +17,23 @@ export function SecretsBackendSection() {
 
   const { data: status, refetch } = useQuery({
     queryKey: ['secrets-backend'],
-    queryFn: () => api.get<{
-      configured: boolean;
-      healthy: boolean;
-      version?: string;
-      url?: string;
-      error?: string;
-    }>('/settings/secrets'),
+    queryFn: () =>
+      api.get<{
+        configured: boolean;
+        healthy: boolean;
+        version?: string;
+        url?: string;
+        error?: string;
+      }>('/settings/secrets'),
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: { url: string; token: string; cfAccessClientId?: string; cfAccessClientSecret?: string }) =>
+    mutationFn: (data: {
+      url: string;
+      token: string;
+      cfAccessClientId?: string;
+      cfAccessClientSecret?: string;
+    }) =>
       api.put<{ success: boolean; version?: string; error?: string }>('/settings/secrets', data),
     onSuccess: (res) => {
       if (res.success) {
@@ -41,7 +47,10 @@ export function SecretsBackendSection() {
   });
 
   const autoDetectMutation = useMutation({
-    mutationFn: () => api.post<{ success: boolean; version?: string; error?: string }>('/settings/secrets/auto-detect'),
+    mutationFn: () =>
+      api.post<{ success: boolean; version?: string; error?: string }>(
+        '/settings/secrets/auto-detect'
+      ),
     onSuccess: (res) => {
       if (res.success) {
         toast.success(t('settings.secrets.autoDetected', { version: res.version }));
@@ -53,7 +62,8 @@ export function SecretsBackendSection() {
     onError: (err) => toast.error(err.message),
   });
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -64,18 +74,26 @@ export function SecretsBackendSection() {
         </h2>
         <div className="flex items-center gap-2">
           {status?.configured && (
-            <span className={clsx(
-              'flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full',
-              status.healthy
-                ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                : 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300',
-            )}>
-              {status.healthy ? <CheckCircle className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+            <span
+              className={clsx(
+                'flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full',
+                status.healthy
+                  ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                  : 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+              )}
+            >
+              {status.healthy ? (
+                <CheckCircle className="w-3.5 h-3.5" />
+              ) : (
+                <XCircle className="w-3.5 h-3.5" />
+              )}
               {status.healthy ? `OpenBao v${status.version}` : t('settings.secrets.disconnected')}
             </span>
           )}
           {!status?.configured && (
-            <span className="text-xs text-gray-500 dark:text-gray-400">{t('settings.secrets.localOnly')}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {t('settings.secrets.localOnly')}
+            </span>
           )}
         </div>
       </div>
@@ -92,7 +110,10 @@ export function SecretsBackendSection() {
           </div>
           <div className="flex justify-end gap-2 mt-3">
             <button
-              onClick={() => { setUrl(status.url || ''); setEditing(true); }}
+              onClick={() => {
+                setUrl(status.url || '');
+                setEditing(true);
+              }}
               className="text-xs text-brand-600 hover:text-brand-500"
             >
               {t('settings.secrets.edit')}
@@ -108,7 +129,11 @@ export function SecretsBackendSection() {
             disabled={autoDetectMutation.isPending}
             className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {autoDetectMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            {autoDetectMutation.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <RefreshCw className="w-4 h-4" />
+            )}
             {t('settings.secrets.autoDetect')}
           </button>
           <button
@@ -123,7 +148,9 @@ export function SecretsBackendSection() {
       {editing && (
         <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.secrets.openBaoUrl')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.secrets.openBaoUrl')}
+            </label>
             <input
               type="url"
               value={url}
@@ -134,7 +161,9 @@ export function SecretsBackendSection() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.secrets.rootToken')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.secrets.rootToken')}
+            </label>
             <input
               type="password"
               value={token}
@@ -150,7 +179,9 @@ export function SecretsBackendSection() {
             </summary>
             <div className="mt-2 space-y-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.secrets.cfAccessClientId')}</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {t('settings.secrets.cfAccessClientId')}
+                </label>
                 <input
                   type="text"
                   value={cfAccessClientId}
@@ -160,7 +191,9 @@ export function SecretsBackendSection() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.secrets.cfAccessClientSecret')}</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {t('settings.secrets.cfAccessClientSecret')}
+                </label>
                 <input
                   type="password"
                   value={cfAccessClientSecret}
@@ -179,15 +212,21 @@ export function SecretsBackendSection() {
               {t('common.cancel')}
             </button>
             <button
-              onClick={() => saveMutation.mutate({
-                url,
-                token,
-                ...(cfAccessClientId && cfAccessClientSecret ? { cfAccessClientId, cfAccessClientSecret } : {}),
-              })}
+              onClick={() =>
+                saveMutation.mutate({
+                  url,
+                  token,
+                  ...(cfAccessClientId && cfAccessClientSecret
+                    ? { cfAccessClientId, cfAccessClientSecret }
+                    : {}),
+                })
+              }
               disabled={saveMutation.isPending || !url || !token}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {saveMutation.isPending ? t('settings.secrets.connecting') : t('settings.secrets.saveAndTest')}
+              {saveMutation.isPending
+                ? t('settings.secrets.connecting')
+                : t('settings.secrets.saveAndTest')}
             </button>
           </div>
         </div>

@@ -33,7 +33,7 @@ export type ContainerDeployResult = {
 };
 
 function generatePassword(length = 32): string {
-  return randomBytes(Math.ceil(length * 3 / 4))
+  return randomBytes(Math.ceil((length * 3) / 4))
     .toString('base64url')
     .substring(0, length);
 }
@@ -44,7 +44,7 @@ function generatePassword(length = 32): string {
  */
 export function prepareEffectiveConfig(
   definition: ServiceDefinition,
-  config: Record<string, unknown>,
+  config: Record<string, unknown>
 ): Record<string, unknown> {
   const effective = { ...config };
   for (const variable of definition.variables ?? []) {
@@ -69,7 +69,7 @@ export function prepareEffectiveConfig(
  */
 export async function allocateContainerPort(
   containerHostId: string,
-  serviceId: string,
+  serviceId: string
 ): Promise<number> {
   return prisma.$transaction(async (tx) => {
     const host = await tx.containerHost.findUnique({
@@ -102,7 +102,7 @@ export async function buildContainerArtifacts(
   definition: ServiceDefinition,
   config: Record<string, unknown>,
   service: Service,
-  allocatedPort: number,
+  allocatedPort: number
 ): Promise<{ composeYaml: string; envContent: string }> {
   const composePath = join(SERVICES_DIR, definition.slug, 'compose.yaml');
   let compose: Record<string, unknown>;
@@ -173,7 +173,8 @@ export async function buildContainerArtifacts(
   const fqdnVar = `SERVICE_FQDN_${mainName.toUpperCase()}`;
   if (!env[fqdnVar]) {
     const orgDomain = await getConfigService().getOrgDomain(service.orgId);
-    const hostname = (config.hostname as string) || `${definition.slug}.${orgDomain || 'localhost'}`;
+    const hostname =
+      (config.hostname as string) || `${definition.slug}.${orgDomain || 'localhost'}`;
     env[fqdnVar] = `https://${hostname}`;
   }
 
@@ -205,7 +206,10 @@ export async function buildContainerArtifacts(
 
   return {
     composeYaml: stringify(compose),
-    envContent: Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n') + '\n',
+    envContent:
+      Object.entries(env)
+        .map(([k, v]) => `${k}=${v}`)
+        .join('\n') + '\n',
   };
 }
 
@@ -216,7 +220,7 @@ async function sshToHost(
   sshArgs: string[],
   ip: string,
   command: string,
-  options?: { timeout?: number },
+  options?: { timeout?: number }
 ): Promise<{ stdout: string; stderr: string }> {
   return execFileAsync('ssh', [...sshArgs, `deploy@${ip}`, command], {
     timeout: options?.timeout ?? 30000,
@@ -231,7 +235,7 @@ async function waitForContainerHealth(
   ip: string,
   definition: ServiceDefinition,
   logger: JobLogger,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<{ healthy: boolean; reason?: string }> {
   const health = definition.healthCheck;
   if (!health) return { healthy: true };
@@ -243,10 +247,17 @@ async function waitForContainerHealth(
 
     try {
       if (health.type === 'tcp') {
-        await sshToHost(sshArgs, ip, `timeout 5 bash -c 'until nc -z localhost ${health.port}; do sleep 1; done'`, { timeout: 10000 });
+        await sshToHost(
+          sshArgs,
+          ip,
+          `timeout 5 bash -c 'until nc -z localhost ${health.port}; do sleep 1; done'`,
+          { timeout: 10000 }
+        );
       } else {
         const path = health.path || '/';
-        await sshToHost(sshArgs, ip, `curl -fsS http://localhost:${health.port}${path}`, { timeout: 10000 });
+        await sshToHost(sshArgs, ip, `curl -fsS http://localhost:${health.port}${path}`, {
+          timeout: 10000,
+        });
       }
       return { healthy: true };
     } catch {
@@ -266,9 +277,12 @@ export async function deployContainer(
   containerHost: ContainerHost,
   provider: Provider,
   logger: JobLogger,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ContainerDeployResult> {
-  const effectiveConfig = prepareEffectiveConfig(definition, (service.config as Record<string, unknown>) || {});
+  const effectiveConfig = prepareEffectiveConfig(
+    definition,
+    (service.config as Record<string, unknown>) || {}
+  );
 
   await logger.info(`Allocating container port on ${containerHost.name}...`);
   const allocatedPort = await allocateContainerPort(containerHost.id, service.id);
@@ -278,7 +292,7 @@ export async function deployContainer(
     definition,
     effectiveConfig,
     service,
-    allocatedPort,
+    allocatedPort
   );
 
   const creds = provider.credentials as Record<string, unknown>;
@@ -296,12 +310,12 @@ export async function deployContainer(
   await sshToHost(
     sshArgs,
     ip,
-    `echo '${composeB64}' | base64 -d > ${remoteDir}/podman-compose.yml && chmod 600 ${remoteDir}/podman-compose.yml`,
+    `echo '${composeB64}' | base64 -d > ${remoteDir}/podman-compose.yml && chmod 600 ${remoteDir}/podman-compose.yml`
   );
   await sshToHost(
     sshArgs,
     ip,
-    `echo '${envB64}' | base64 -d > ${remoteDir}/.env && chmod 600 ${remoteDir}/.env`,
+    `echo '${envB64}' | base64 -d > ${remoteDir}/.env && chmod 600 ${remoteDir}/.env`
   );
 
   await logger.info('Starting container with podman compose...');
@@ -343,7 +357,7 @@ export async function destroyContainer(
   service: Service,
   containerHost: ContainerHost,
   provider: Provider,
-  logger: JobLogger,
+  logger: JobLogger
 ): Promise<void> {
   const creds = provider.credentials as Record<string, unknown>;
   const jumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;

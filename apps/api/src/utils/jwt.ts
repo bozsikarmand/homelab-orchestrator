@@ -14,9 +14,14 @@ const INSECURE_DEFAULTS = ['change-me-in-production', 'secret', 'jwt-secret', 'c
 if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is required');
 }
-if (INSECURE_DEFAULTS.includes(process.env.JWT_SECRET.toLowerCase()) || process.env.JWT_SECRET.length < 32) {
+if (
+  INSECURE_DEFAULTS.includes(process.env.JWT_SECRET.toLowerCase()) ||
+  process.env.JWT_SECRET.length < 32
+) {
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('JWT_SECRET is insecure — use a random string of at least 32 characters in production');
+    throw new Error(
+      'JWT_SECRET is insecure — use a random string of at least 32 characters in production'
+    );
   }
   logger.warn('WARNING: JWT_SECRET is weak — use a random string of at least 32 characters');
 }
@@ -35,7 +40,9 @@ export interface JwtPayload {
 // --- Bootstrap: local JWT generation (used ONLY before Keycloak is deployed) ---
 
 export function generateAccessToken(payload: JwtPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] });
+  return jwt.sign(payload, JWT_SECRET, {
+    expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+  });
 }
 
 export function generateRefreshToken(): string {
@@ -92,17 +99,21 @@ async function fetchJwks(issuerUrl: string): Promise<JwksKey[]> {
   const wellKnown = `${issuerUrl.replace(/\/$/, '')}/.well-known/openid-configuration`;
   const configRes = await fetch(wellKnown);
   if (!configRes.ok) throw new Error(`OIDC discovery failed: ${configRes.status}`);
-  const config = await configRes.json() as { jwks_uri: string };
+  const config = (await configRes.json()) as { jwks_uri: string };
 
   const jwksRes = await fetch(config.jwks_uri);
   if (!jwksRes.ok) throw new Error(`JWKS fetch failed: ${jwksRes.status}`);
-  const jwks = await jwksRes.json() as { keys: JwksKey[] };
+  const jwks = (await jwksRes.json()) as { keys: JwksKey[] };
   return jwks.keys;
 }
 
 async function getJwksKey(kid: string, issuerUrl: string): Promise<JwksKey> {
   // Return from cache if fresh and kid exists
-  if (jwksCache && jwksCache.issuer === issuerUrl && Date.now() - jwksCache.fetchedAt < JWKS_CACHE_TTL) {
+  if (
+    jwksCache &&
+    jwksCache.issuer === issuerUrl &&
+    Date.now() - jwksCache.fetchedAt < JWKS_CACHE_TTL
+  ) {
     const key = jwksCache.keys.find((k) => k.kid === kid);
     if (key) return key;
   }
@@ -135,7 +146,7 @@ function jwkToPem(jwk: JwksKey): string {
 export async function verifyKeycloakToken(
   token: string,
   issuerUrl: string,
-  clientId: string,
+  clientId: string
 ): Promise<KeycloakTokenPayload> {
   // Decode header to get kid
   const decoded = jwt.decode(token, { complete: true });
@@ -163,7 +174,9 @@ export async function verifyKeycloakToken(
     throw new Error('Token missing authorized party (azp) claim');
   }
   if (payload.azp !== clientId) {
-    throw new Error(`Token authorized party (azp) mismatch: expected ${clientId}, got ${payload.azp}`);
+    throw new Error(
+      `Token authorized party (azp) mismatch: expected ${clientId}, got ${payload.azp}`
+    );
   }
 
   return payload;
@@ -182,7 +195,11 @@ export function extractKeycloakProfile(payload: KeycloakTokenPayload): {
   return {
     sub: payload.sub,
     email: payload.email || payload.preferred_username || '',
-    name: payload.name || `${payload.given_name || ''} ${payload.family_name || ''}`.trim() || payload.preferred_username || 'Unknown',
+    name:
+      payload.name ||
+      `${payload.given_name || ''} ${payload.family_name || ''}`.trim() ||
+      payload.preferred_username ||
+      'Unknown',
     emailVerified: payload.email_verified ?? false,
     roles: payload.realm_access?.roles || [],
   };

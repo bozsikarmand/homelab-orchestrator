@@ -7,7 +7,35 @@ import { useAuth } from '../lib/auth';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { ArrowLeft, Play, Square, RotateCcw, Trash2, Key, Eye, EyeOff, Copy, TerminalSquare, Cpu, HardDrive, MemoryStick, RefreshCw, Save, Upload, Puzzle, Search, X, ChevronDown, ChevronRight, MapPin, UserCheck, Plus, Gift, Wrench, Database } from 'lucide-react';
+import {
+  ArrowLeft,
+  Play,
+  Square,
+  RotateCcw,
+  Trash2,
+  Key,
+  Eye,
+  EyeOff,
+  Copy,
+  TerminalSquare,
+  Cpu,
+  HardDrive,
+  MemoryStick,
+  RefreshCw,
+  Save,
+  Upload,
+  Puzzle,
+  Search,
+  X,
+  ChevronDown,
+  ChevronRight,
+  MapPin,
+  UserCheck,
+  Plus,
+  Gift,
+  Wrench,
+  Database,
+} from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useState, useRef, Suspense, useEffect } from 'react';
 import clsx from 'clsx';
@@ -24,20 +52,35 @@ import { ServiceTasksPanel } from '../components/service-detail/ServiceTasksPane
 import { ServiceMetricsPanel } from '../components/service-detail/ServiceMetricsPanel';
 import { AppPanel } from '../components/service-detail/AppPanel';
 
-function isGameServerService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
+function isGameServerService(service: {
+  catalogSlug: string;
+  config?: Record<string, unknown> | null;
+}): boolean {
   if (service.catalogSlug === 'game-server') return true;
   if (service.catalogSlug === 'imported-vm') {
-    return service.config?.service_type === 'minecraft' || typeof service.config?.game_type === 'string';
+    return (
+      service.config?.service_type === 'minecraft' || typeof service.config?.game_type === 'string'
+    );
   }
   return false;
 }
 
-function isMinecraftService(service: { catalogSlug: string; config?: Record<string, unknown> | null }): boolean {
+function isMinecraftService(service: {
+  catalogSlug: string;
+  config?: Record<string, unknown> | null;
+}): boolean {
   if (service.catalogSlug === 'game-server') {
-    return typeof service.config?.game_type === 'string' && (service.config.game_type as string).startsWith('minecraft-');
+    return (
+      typeof service.config?.game_type === 'string' &&
+      (service.config.game_type as string).startsWith('minecraft-')
+    );
   }
   if (service.catalogSlug === 'imported-vm') {
-    return service.config?.service_type === 'minecraft' || (typeof service.config?.game_type === 'string' && (service.config.game_type as string).startsWith('minecraft-'));
+    return (
+      service.config?.service_type === 'minecraft' ||
+      (typeof service.config?.game_type === 'string' &&
+        (service.config.game_type as string).startsWith('minecraft-'))
+    );
   }
   return false;
 }
@@ -53,7 +96,12 @@ function isAppService(service: { catalogSlug: string }): boolean {
 function ResourceEditor({ serviceId }: { serviceId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [vmConfig, setVmConfig] = useState<{ cores: number; memory: number; disks: { id: string; size: number }[]; status: string } | null>(null);
+  const [vmConfig, setVmConfig] = useState<{
+    cores: number;
+    memory: number;
+    disks: { id: string; size: number }[];
+    status: string;
+  } | null>(null);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ cores: 0, memory: 0, diskSize: 0 });
   const [syncing, setSyncing] = useState(false);
@@ -76,7 +124,9 @@ function ResourceEditor({ serviceId }: { serviceId: string }) {
     }
   };
 
-  useEffect(() => { syncConfig(); }, [serviceId]);
+  useEffect(() => {
+    syncConfig();
+  }, [serviceId]);
 
   const saveResources = async () => {
     setSaving(true);
@@ -95,13 +145,25 @@ function ResourceEditor({ serviceId }: { serviceId: string }) {
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.resources')}</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {t('services.resources')}
+        </h2>
         <div className="flex gap-2">
-          <button onClick={syncConfig} disabled={syncing} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" title={t('services.syncFromProxmox')}>
+          <button
+            onClick={syncConfig}
+            disabled={syncing}
+            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            title={t('services.syncFromProxmox')}
+          >
             <RefreshCw className={`w-4 h-4 text-gray-500 ${syncing ? 'animate-spin' : ''}`} />
           </button>
           {!editing && vmConfig && (
-            <button onClick={() => setEditing(true)} className="text-xs text-brand-600 hover:text-brand-500">{t('services.edit')}</button>
+            <button
+              onClick={() => setEditing(true)}
+              className="text-xs text-brand-600 hover:text-brand-500"
+            >
+              {t('services.edit')}
+            </button>
           )}
         </div>
       </div>
@@ -113,36 +175,83 @@ function ResourceEditor({ serviceId }: { serviceId: string }) {
             <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
               <Cpu className="w-4 h-4" /> {t('services.cpuCores')}
             </label>
-            <input type="number" min={1} max={32} value={form.cores} onChange={e => setForm(f => ({ ...f, cores: parseInt(e.target.value) || 1 }))}
-              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white" />
+            <input
+              type="number"
+              min={1}
+              max={32}
+              value={form.cores}
+              onChange={(e) => setForm((f) => ({ ...f, cores: parseInt(e.target.value) || 1 }))}
+              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+            />
           </div>
           <div>
             <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
               <MemoryStick className="w-4 h-4" /> {t('services.memoryMb')}
             </label>
-            <input type="number" min={512} max={65536} step={512} value={form.memory} onChange={e => setForm(f => ({ ...f, memory: parseInt(e.target.value) || 512 }))}
-              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white" />
+            <input
+              type="number"
+              min={512}
+              max={65536}
+              step={512}
+              value={form.memory}
+              onChange={(e) => setForm((f) => ({ ...f, memory: parseInt(e.target.value) || 512 }))}
+              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+            />
           </div>
           <div>
             <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
               <HardDrive className="w-4 h-4" /> {t('services.diskGb')}
             </label>
-            <input type="number" min={form.diskSize} max={2000} value={form.diskSize} onChange={e => setForm(f => ({ ...f, diskSize: parseInt(e.target.value) || 10 }))}
-              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white" />
+            <input
+              type="number"
+              min={form.diskSize}
+              max={2000}
+              value={form.diskSize}
+              onChange={(e) => setForm((f) => ({ ...f, diskSize: parseInt(e.target.value) || 10 }))}
+              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+            />
           </div>
           <div className="flex gap-2 pt-2">
-            <button onClick={saveResources} disabled={saving} className="flex items-center gap-1 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50">
+            <button
+              onClick={saveResources}
+              disabled={saving}
+              className="flex items-center gap-1 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+            >
               <Save className="w-3.5 h-3.5" /> {saving ? t('common.saving') : t('common.save')}
             </button>
-            <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700">{t('common.cancel')}</button>
+            <button
+              onClick={() => setEditing(false)}
+              className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700"
+            >
+              {t('common.cancel')}
+            </button>
           </div>
         </div>
       ) : (
         <dl className="space-y-3 text-sm">
-          <div className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><Cpu className="w-4 h-4" /> {t('services.cpu')}</dt><dd className="text-gray-900 dark:text-white">{vmConfig.cores} {t('services.cores')}</dd></div>
-          <div className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><MemoryStick className="w-4 h-4" /> {t('services.memory')}</dt><dd className="text-gray-900 dark:text-white">{vmConfig.memory} MB</dd></div>
+          <div className="flex justify-between">
+            <dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+              <Cpu className="w-4 h-4" /> {t('services.cpu')}
+            </dt>
+            <dd className="text-gray-900 dark:text-white">
+              {vmConfig.cores} {t('services.cores')}
+            </dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+              <MemoryStick className="w-4 h-4" /> {t('services.memory')}
+            </dt>
+            <dd className="text-gray-900 dark:text-white">{vmConfig.memory} MB</dd>
+          </div>
           {vmConfig.disks?.map((d: any) => (
-            <div key={d.id} className="flex justify-between"><dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400"><HardDrive className="w-4 h-4" /> {d.id}</dt><dd className="text-gray-900 dark:text-white">{Math.round(d.size / 1073741824)} GB</dd></div>
+            <div key={d.id} className="flex justify-between">
+              <dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <HardDrive className="w-4 h-4" /> {d.id}
+              </dt>
+              <dd className="text-gray-900 dark:text-white">
+                {Math.round(d.size / 1073741824)} GB
+              </dd>
+            </div>
           ))}
         </dl>
       )}
@@ -172,8 +281,12 @@ async function spigetSearch(q: string): Promise<RemoteHit[]> {
     out.push({ value: key, label: d.name, sub: d.tag });
   };
   const reqs: Promise<Response>[] = [
-    fetch(`https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=name`),
-    fetch(`https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=tag`),
+    fetch(
+      `https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=name`
+    ),
+    fetch(
+      `https://api.spiget.org/v2/search/resources/${encodeURIComponent(query)}?size=20&fields=${fields}&field=tag`
+    ),
   ];
   if (/^\d+$/.test(query)) {
     reqs.push(fetch(`https://api.spiget.org/v2/resources/${query}?fields=${fields}`));
@@ -185,7 +298,9 @@ async function spigetSearch(q: string): Promise<RemoteHit[]> {
       const data = await r.value.json();
       if (Array.isArray(data)) data.forEach(push);
       else if (data && typeof data === 'object' && 'id' in data) push(data);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
   return out.slice(0, 30);
 }
@@ -196,9 +311,13 @@ async function modrinthSearch(q: string): Promise<RemoteHit[]> {
   // Inner array = OR — match either Fabric/Forge mods OR Bukkit/Paper plugins
   // (EssentialsX, LuckPerms, etc are listed on Modrinth as project_type=plugin).
   const facets = encodeURIComponent('[["project_type:mod","project_type:plugin"]]');
-  const r = await fetch(`https://api.modrinth.com/v2/search?query=${encodeURIComponent(query)}&facets=${facets}&limit=20`);
+  const r = await fetch(
+    `https://api.modrinth.com/v2/search?query=${encodeURIComponent(query)}&facets=${facets}&limit=20`
+  );
   if (!r.ok) return [];
-  const data = (await r.json()) as { hits: Array<{ slug: string; title: string; description?: string; project_type?: string }> };
+  const data = (await r.json()) as {
+    hits: Array<{ slug: string; title: string; description?: string; project_type?: string }>;
+  };
   return (data.hits || []).map((h) => ({
     value: h.slug,
     label: h.title,
@@ -210,7 +329,9 @@ async function modrinthSearch(q: string): Promise<RemoteHit[]> {
 // from each catalog so the user has somewhere to start without having to
 // know what to type.
 async function spigetPopular(): Promise<RemoteHit[]> {
-  const r = await fetch('https://api.spiget.org/v2/resources?size=20&sort=-downloads&fields=id,name,tag');
+  const r = await fetch(
+    'https://api.spiget.org/v2/resources?size=20&sort=-downloads&fields=id,name,tag'
+  );
   if (!r.ok) return [];
   const data = (await r.json()) as Array<{ id: number; name: string; tag?: string }>;
   return data.map((d) => ({ value: String(d.id), label: d.name, sub: d.tag }));
@@ -218,9 +339,13 @@ async function spigetPopular(): Promise<RemoteHit[]> {
 
 async function modrinthPopular(): Promise<RemoteHit[]> {
   const facets = encodeURIComponent('[["project_type:mod","project_type:plugin"]]');
-  const r = await fetch(`https://api.modrinth.com/v2/search?index=downloads&limit=20&facets=${facets}`);
+  const r = await fetch(
+    `https://api.modrinth.com/v2/search?index=downloads&limit=20&facets=${facets}`
+  );
   if (!r.ok) return [];
-  const data = (await r.json()) as { hits: Array<{ slug: string; title: string; description?: string; project_type?: string }> };
+  const data = (await r.json()) as {
+    hits: Array<{ slug: string; title: string; description?: string; project_type?: string }>;
+  };
   return (data.hits || []).map((h) => ({
     value: h.slug,
     label: h.title,
@@ -231,7 +356,9 @@ async function modrinthPopular(): Promise<RemoteHit[]> {
 function GamePluginsPanel({ serviceId }: { serviceId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [installed, setInstalled] = useState<Array<{ filename: string; sizeBytes: number }> | null>(null);
+  const [installed, setInstalled] = useState<Array<{ filename: string; sizeBytes: number }> | null>(
+    null
+  );
   const [loadingList, setLoadingList] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<RemoteHit[]>([]);
@@ -243,7 +370,9 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
   const refresh = async () => {
     setLoadingList(true);
     try {
-      const res = await api.get<{ plugins: Array<{ filename: string; sizeBytes: number }> }>(`/services/${serviceId}/plugins`);
+      const res = await api.get<{ plugins: Array<{ filename: string; sizeBytes: number }> }>(
+        `/services/${serviceId}/plugins`
+      );
       setInstalled(res.plugins);
     } catch (err: any) {
       toast.error(err.message);
@@ -252,9 +381,12 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
     }
   };
 
-  useEffect(() => { refresh(); }, [serviceId]);
+  useEffect(() => {
+    refresh();
+  }, [serviceId]);
 
-  const tag = (rs: RemoteHit[], src: PluginSource): RemoteHit[] => rs.map(r => ({ ...r, source: src }));
+  const tag = (rs: RemoteHit[], src: PluginSource): RemoteHit[] =>
+    rs.map((r) => ({ ...r, source: src }));
 
   // Lazy-load popular items from BOTH catalogs the first time the search panel opens.
   useEffect(() => {
@@ -270,12 +402,17 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
       ];
       setPopular(merged);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [searchOpen]);
 
   // Live unified search across both APIs.
   useEffect(() => {
-    if (!query.trim()) { setResults([]); return; }
+    if (!query.trim()) {
+      setResults([]);
+      return;
+    }
     let cancelled = false;
     setSearching(true);
     const timer = setTimeout(async () => {
@@ -291,10 +428,13 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
         if (!cancelled) setSearching(false);
       }
     }, 300);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [query]);
 
-  const displayed: RemoteHit[] = query.trim() ? results : (popular || []);
+  const displayed: RemoteHit[] = query.trim() ? results : popular || [];
   const popularLoading = !query.trim() && popular === null && searchOpen;
 
   const install = async (hit: RemoteHit) => {
@@ -302,7 +442,12 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
     setInstallingId(`${hit.source}:${hit.value}`);
     try {
       await api.post(`/services/${serviceId}/plugins`, { source: hit.source, id: hit.value });
-      toast.success(t('services.pluginInstalled', { name: hit.label, defaultValue: `Installed ${hit.label} — restarting…` }));
+      toast.success(
+        t('services.pluginInstalled', {
+          name: hit.label,
+          defaultValue: `Installed ${hit.label} — restarting…`,
+        })
+      );
       await refresh();
     } catch (err: any) {
       toast.error(err.message);
@@ -312,7 +457,15 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
   };
 
   const uninstall = async (filename: string) => {
-    if (!confirm(t('services.confirmPluginRemove', { name: filename, defaultValue: `Remove ${filename}? The server will restart.` }))) return;
+    if (
+      !confirm(
+        t('services.confirmPluginRemove', {
+          name: filename,
+          defaultValue: `Remove ${filename}? The server will restart.`,
+        })
+      )
+    )
+      return;
     try {
       await api.del(`/services/${serviceId}/plugins/${encodeURIComponent(filename)}`);
       toast.success(t('services.pluginRemoved', { defaultValue: 'Removed — restarting…' }));
@@ -323,10 +476,19 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
   };
 
   const uninstallAll = async () => {
-    if (!confirm(t('services.confirmPluginRemoveAll', { defaultValue: 'Remove ALL installed plugins? The server will restart.' }))) return;
+    if (
+      !confirm(
+        t('services.confirmPluginRemoveAll', {
+          defaultValue: 'Remove ALL installed plugins? The server will restart.',
+        })
+      )
+    )
+      return;
     try {
       await api.del(`/services/${serviceId}/plugins`);
-      toast.success(t('services.pluginsAllRemoved', { defaultValue: 'All plugins removed — restarting…' }));
+      toast.success(
+        t('services.pluginsAllRemoved', { defaultValue: 'All plugins removed — restarting…' })
+      );
       await refresh();
     } catch (err: any) {
       toast.error(err.message);
@@ -337,9 +499,15 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
-          <Puzzle className="w-5 h-5" /> {t('services.pluginsTitle', { defaultValue: 'Plugins / Mods' })}
+          <Puzzle className="w-5 h-5" />{' '}
+          {t('services.pluginsTitle', { defaultValue: 'Plugins / Mods' })}
         </h2>
-        <button onClick={refresh} disabled={loadingList} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" title={t('common.refresh', { defaultValue: 'Refresh' })}>
+        <button
+          onClick={refresh}
+          disabled={loadingList}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+          title={t('common.refresh', { defaultValue: 'Refresh' })}
+        >
           <RefreshCw className={`w-4 h-4 text-gray-500 ${loadingList ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -364,16 +532,25 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
         {installed === null ? (
           <p className="text-sm text-gray-400">{t('common.loading')}</p>
         ) : installed.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noPlugins', { defaultValue: 'No plugins installed yet.' })}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {t('services.noPlugins', { defaultValue: 'No plugins installed yet.' })}
+          </p>
         ) : (
           <ul className="space-y-1.5">
             {installed.map((p) => (
-              <li key={p.filename} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800">
+              <li
+                key={p.filename}
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="text-sm text-gray-900 dark:text-white truncate">{p.filename}</div>
                   <div className="text-xs text-gray-500">{(p.sizeBytes / 1024).toFixed(0)} KB</div>
                 </div>
-                <button onClick={() => uninstall(p.filename)} className="text-red-600 hover:text-red-500 p-1" title={t('common.remove', { defaultValue: 'Remove' })}>
+                <button
+                  onClick={() => uninstall(p.filename)}
+                  className="text-red-600 hover:text-red-500 p-1"
+                  title={t('common.remove', { defaultValue: 'Remove' })}
+                >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </li>
@@ -399,11 +576,16 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('services.pluginSearchPlaceholder', { defaultValue: 'Search Spiget + Modrinth (name or ID)…' })}
+                placeholder={t('services.pluginSearchPlaceholder', {
+                  defaultValue: 'Search Spiget + Modrinth (name or ID)…',
+                })}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
               />
               {query && (
-                <button onClick={() => setQuery('')} className="absolute right-2 top-2.5 text-gray-400 hover:text-gray-600">
+                <button
+                  onClick={() => setQuery('')}
+                  className="absolute right-2 top-2.5 text-gray-400 hover:text-gray-600"
+                >
                   <X className="w-4 h-4" />
                 </button>
               )}
@@ -412,33 +594,52 @@ function GamePluginsPanel({ serviceId }: { serviceId: string }) {
               <p className="text-xs text-gray-500 mb-2">
                 {popularLoading
                   ? t('common.loading')
-                  : t('services.popularPlugins', { defaultValue: 'Most popular — start typing to search the full catalog' })}
+                  : t('services.popularPlugins', {
+                      defaultValue: 'Most popular — start typing to search the full catalog',
+                    })}
               </p>
             )}
-            {searching && <p className="text-xs text-gray-500">{t('common.searching', { defaultValue: 'Searching…' })}</p>}
+            {searching && (
+              <p className="text-xs text-gray-500">
+                {t('common.searching', { defaultValue: 'Searching…' })}
+              </p>
+            )}
             {!searching && query.trim() && displayed.length === 0 && (
-              <p className="text-xs text-gray-500">{t('common.noResults', { defaultValue: 'No results' })}</p>
+              <p className="text-xs text-gray-500">
+                {t('common.noResults', { defaultValue: 'No results' })}
+              </p>
             )}
             <ul className="space-y-1.5 max-h-80 overflow-y-auto">
               {displayed.map((r) => {
                 const key = `${r.source}:${r.value}`;
                 return (
-                  <li key={key} className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800">
+                  <li
+                    key={key}
+                    className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800"
+                  >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[9px] uppercase font-semibold rounded px-1 py-0.5 ${r.source === 'spiget' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'}`}>
+                        <span
+                          className={`text-[9px] uppercase font-semibold rounded px-1 py-0.5 ${r.source === 'spiget' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'}`}
+                        >
                           {r.source}
                         </span>
-                        <span className="text-sm text-gray-900 dark:text-white font-medium">{r.label}</span>
+                        <span className="text-sm text-gray-900 dark:text-white font-medium">
+                          {r.label}
+                        </span>
                       </div>
-                      {r.sub && <div className="text-xs text-gray-500 line-clamp-2 mt-0.5">{r.sub}</div>}
+                      {r.sub && (
+                        <div className="text-xs text-gray-500 line-clamp-2 mt-0.5">{r.sub}</div>
+                      )}
                     </div>
                     <button
                       onClick={() => install(r)}
                       disabled={installingId !== null}
                       className="shrink-0 px-3 py-1 text-xs rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50"
                     >
-                      {installingId === key ? t('common.installing', { defaultValue: 'Installing…' }) : t('common.install', { defaultValue: 'Install' })}
+                      {installingId === key
+                        ? t('common.installing', { defaultValue: 'Installing…' })
+                        : t('common.install', { defaultValue: 'Install' })}
                     </button>
                   </li>
                 );
@@ -580,13 +781,15 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
         z,
         dimension,
       });
-      toast.success(t('services.coordsTeleported', {
-        defaultValue: 'Teleporting {{player}} → {{x}}, {{z}} ({{dim}})',
-        player: selectedPlayer,
-        x: Math.round(x),
-        z: Math.round(z),
-        dim: dimension,
-      }));
+      toast.success(
+        t('services.coordsTeleported', {
+          defaultValue: 'Teleporting {{player}} → {{x}}, {{z}} ({{dim}})',
+          player: selectedPlayer,
+          x: Math.round(x),
+          z: Math.round(z),
+          dim: dimension,
+        })
+      );
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -596,9 +799,11 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
 
   const teleport = async (warpName: string) => {
     if (!selectedPlayer) {
-      toast.error(t('services.warpsNoPlayer', {
-        defaultValue: 'Pick an online player first.',
-      }));
+      toast.error(
+        t('services.warpsNoPlayer', {
+          defaultValue: 'Pick an online player first.',
+        })
+      );
       return;
     }
     setTeleporting(true);
@@ -607,11 +812,13 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
         player: selectedPlayer,
         warp: warpName,
       });
-      toast.success(t('services.warpsTeleported', {
-        defaultValue: 'Teleport sent to {{player}} → {{warp}}',
-        player: selectedPlayer,
-        warp: warpName,
-      }));
+      toast.success(
+        t('services.warpsTeleported', {
+          defaultValue: 'Teleport sent to {{player}} → {{warp}}',
+          player: selectedPlayer,
+          warp: warpName,
+        })
+      );
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -699,7 +906,9 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
     };
 
     const interval = !setup()
-      ? setInterval(() => { if (setup()) clearInterval(interval!); }, 500)
+      ? setInterval(() => {
+          if (setup()) clearInterval(interval!);
+        }, 500)
       : null;
 
     return () => {
@@ -711,9 +920,8 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
   // Initial src for the iframe. We compute it once from the first warp so the
   // iframe never has to reload — subsequent warp clicks update the hash via
   // the effect above.
-  const initialBluemapSrc = warps && warps[0]
-    ? `/api/services/${serviceId}/bluemap/${warpToBluemapHash(warps[0])}`
-    : null;
+  const initialBluemapSrc =
+    warps && warps[0] ? `/api/services/${serviceId}/bluemap/${warpToBluemapHash(warps[0])}` : null;
 
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -725,10 +933,17 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
           {open ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
           <MapPin className="w-5 h-5" />
           {t('services.warpsTitle', { defaultValue: 'Saved locations (EssentialsX warps)' })}
-          {warps && <span className="ml-1 text-gray-400 text-sm font-normal">({warps.length})</span>}
+          {warps && (
+            <span className="ml-1 text-gray-400 text-sm font-normal">({warps.length})</span>
+          )}
         </button>
         {open && (
-          <button onClick={refresh} disabled={loading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" title={t('common.refresh', { defaultValue: 'Refresh' })}>
+          <button
+            onClick={refresh}
+            disabled={loading}
+            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            title={t('common.refresh', { defaultValue: 'Refresh' })}
+          >
             <RefreshCw className={`w-4 h-4 text-gray-500 ${loading ? 'animate-spin' : ''}`} />
           </button>
         )}
@@ -740,7 +955,10 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
             <p className="text-sm text-gray-400">{t('common.loading')}</p>
           ) : warps.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {t('services.noWarps', { defaultValue: 'No warps saved yet. Use /setwarp <name> in-game to save your current location.' })}
+              {t('services.noWarps', {
+                defaultValue:
+                  'No warps saved yet. Use /setwarp <name> in-game to save your current location.',
+              })}
             </p>
           ) : (
             <>
@@ -772,7 +990,9 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                     className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
                   >
                     {onlinePlayers.map((p) => (
-                      <option key={p} value={p}>{p}</option>
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
                     ))}
                   </select>
                 )}
@@ -782,11 +1002,14 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                 {warps.map((w, i) => {
                   const isSelected = i === selectedIdx;
                   return (
-                    <li key={`${w.world}/${w.name}`} className={`flex items-stretch rounded-lg overflow-hidden transition-colors ${
-                      isSelected
-                        ? 'bg-brand-600/20 border border-brand-500'
-                        : 'bg-gray-50 dark:bg-gray-800 border border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}>
+                    <li
+                      key={`${w.world}/${w.name}`}
+                      className={`flex items-stretch rounded-lg overflow-hidden transition-colors ${
+                        isSelected
+                          ? 'bg-brand-600/20 border border-brand-500'
+                          : 'bg-gray-50 dark:bg-gray-800 border border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => setSelectedIdx(i)}
@@ -803,8 +1026,13 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                         disabled={teleporting || !selectedPlayer}
                         title={
                           selectedPlayer
-                            ? t('services.warpsTeleport', { defaultValue: 'Teleport {{player}} here', player: selectedPlayer })
-                            : t('services.warpsNoPlayer', { defaultValue: 'Pick an online player first.' })
+                            ? t('services.warpsTeleport', {
+                                defaultValue: 'Teleport {{player}} here',
+                                player: selectedPlayer,
+                              })
+                            : t('services.warpsNoPlayer', {
+                                defaultValue: 'Pick an online player first.',
+                              })
                         }
                         className="px-3 flex items-center justify-center text-brand-600 hover:bg-brand-600/10 disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                       >
@@ -830,7 +1058,9 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                       </span>
                     ) : (
                       <span className="text-gray-400 italic">
-                        {t('services.coordsClickHint', { defaultValue: 'Click a spot on the map to pick it' })}
+                        {t('services.coordsClickHint', {
+                          defaultValue: 'Click a spot on the map to pick it',
+                        })}
                       </span>
                     )}
                     <button
@@ -846,18 +1076,19 @@ function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                   </div>
                   <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                     {t('services.coordsHint', {
-                      defaultValue: 'Click a spot on the map — the marker\'s position appears here. Lands on the highest solid block, never inside a wall.',
+                      defaultValue:
+                        "Click a spot on the map — the marker's position appears here. Lands on the highest solid block, never inside a wall.",
                     })}
                   </p>
                 </div>
               )}
-
             </>
           )}
           {warps && warps.length > 0 && !hasBluemap && (
             <p className="mt-3 text-xs text-gray-500">
               {t('services.bluemapHint', {
-                defaultValue: 'Install the Bluemap plugin from the panel above to see live map previews next to each warp.',
+                defaultValue:
+                  'Install the Bluemap plugin from the panel above to see live map previews next to each warp.',
               })}
             </p>
           )}
@@ -915,12 +1146,14 @@ function GameGivePanel({ serviceId }: { serviceId: string }) {
         item: item.trim(),
         count,
       });
-      toast.success(t('services.giveSuccess', {
-        defaultValue: 'Gave {{count}}x {{item}} to {{player}}',
-        count,
-        item,
-        player: selectedPlayer,
-      }));
+      toast.success(
+        t('services.giveSuccess', {
+          defaultValue: 'Gave {{count}}x {{item}} to {{player}}',
+          count,
+          item,
+          player: selectedPlayer,
+        })
+      );
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -957,7 +1190,9 @@ function GameGivePanel({ serviceId }: { serviceId: string }) {
                   className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
                 >
                   {onlinePlayers.map((p) => (
-                    <option key={p} value={p}>{p}</option>
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -984,7 +1219,9 @@ function GameGivePanel({ serviceId }: { serviceId: string }) {
                   min={1}
                   max={64}
                   value={count}
-                  onChange={(e) => setCount(Math.min(64, Math.max(1, parseInt(e.target.value, 10) || 1)))}
+                  onChange={(e) =>
+                    setCount(Math.min(64, Math.max(1, parseInt(e.target.value, 10) || 1)))
+                  }
                   className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white text-sm"
                 />
               </div>
@@ -1025,7 +1262,7 @@ function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
     setLoading(true);
     try {
       const res = await api.get<{ players: WhitelistPlayer[]; enabled: boolean }>(
-        `/services/${serviceId}/whitelist`,
+        `/services/${serviceId}/whitelist`
       );
       setPlayers(res.players);
       setEnabled(res.enabled);
@@ -1048,7 +1285,7 @@ function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
       toast.success(
         next
           ? t('services.whitelistEnabled', { defaultValue: 'Whitelist enforcement enabled' })
-          : t('services.whitelistDisabled', { defaultValue: 'Whitelist enforcement disabled' }),
+          : t('services.whitelistDisabled', { defaultValue: 'Whitelist enforcement disabled' })
       );
     } catch (err: any) {
       toast.error(err.message);
@@ -1116,7 +1353,9 @@ function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
               </div>
               <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 {enabled
-                  ? t('services.whitelistEnforcedHint', { defaultValue: 'Only listed players can join.' })
+                  ? t('services.whitelistEnforcedHint', {
+                      defaultValue: 'Only listed players can join.',
+                    })
                   : t('services.whitelistDisabledHint', { defaultValue: 'Anyone can join.' })}
               </div>
             </div>
@@ -1142,7 +1381,9 @@ function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder={t('services.whitelistAddPlaceholder', { defaultValue: 'Minecraft username' })}
+              placeholder={t('services.whitelistAddPlaceholder', {
+                defaultValue: 'Minecraft username',
+              })}
               className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               maxLength={32}
             />
@@ -1172,9 +1413,7 @@ function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
                 >
                   <div>
                     <div className="font-medium text-gray-900 dark:text-white">{p.name}</div>
-                    {p.uuid && (
-                      <div className="text-xs text-gray-400 font-mono">{p.uuid}</div>
-                    )}
+                    {p.uuid && <div className="text-xs text-gray-400 font-mono">{p.uuid}</div>}
                   </div>
                   <button
                     onClick={() => removePlayer(p.name)}
@@ -1218,7 +1457,8 @@ export default function ServiceDetail() {
   });
 
   const { currentOrg, user } = useAuth();
-  const canRotate = currentOrg?.role === 'ADMIN' || currentOrg?.role === 'OWNER' || user?.isPlatformAdmin;
+  const canRotate =
+    currentOrg?.role === 'ADMIN' || currentOrg?.role === 'OWNER' || user?.isPlatformAdmin;
 
   const { data: meshPolicyData } = useQuery({
     queryKey: ['service-mesh-policy', id],
@@ -1258,7 +1498,9 @@ export default function ServiceDetail() {
   });
 
   const [rotateModalOpen, setRotateModalOpen] = useState(false);
-  const [rotateType, setRotateType] = useState<'database-root' | 'kv-secret' | 'openbao-service-token'>('database-root');
+  const [rotateType, setRotateType] = useState<
+    'database-root' | 'kv-secret' | 'openbao-service-token'
+  >('database-root');
   const [rotateNewValue, setRotateNewValue] = useState('');
 
   const actionMutation = useMutation({
@@ -1288,15 +1530,30 @@ export default function ServiceDetail() {
     autoScaleCpuThreshold: 70,
     autoScaleMemoryThreshold: 80,
   });
-  const [healthCheckForm, setHealthCheckForm] = useState({ healthCheckPath: '', healthCheckPort: '' });
-  const [portForward, setPortForward] = useState<{ localPort: string; remotePort: string }>({ localPort: '', remotePort: '' });
-  const [deploymentForm, setDeploymentForm] = useState({ deploymentMode: 'standard', activeColor: '', canaryWeight: 0 });
-  const [meshForm, setMeshForm] = useState({ mtlsEnabled: false, ingressEnabled: true, allowedServices: [] as string[] });
+  const [healthCheckForm, setHealthCheckForm] = useState({
+    healthCheckPath: '',
+    healthCheckPort: '',
+  });
+  const [portForward, setPortForward] = useState<{ localPort: string; remotePort: string }>({
+    localPort: '',
+    remotePort: '',
+  });
+  const [deploymentForm, setDeploymentForm] = useState({
+    deploymentMode: 'standard',
+    activeColor: '',
+    canaryWeight: 0,
+  });
+  const [meshForm, setMeshForm] = useState({
+    mtlsEnabled: false,
+    ingressEnabled: true,
+    allowedServices: [] as string[],
+  });
   const costMutation = useMutation({
-    mutationFn: () => api.patch(`/services/${id}/cost`, {
-      monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
-      costCurrency: serviceCostForm.costCurrency,
-    }),
+    mutationFn: () =>
+      api.patch(`/services/${id}/cost`, {
+        monthlyCost: parseFloat(serviceCostForm.monthlyCost) || 0,
+        costCurrency: serviceCostForm.costCurrency,
+      }),
     onSuccess: () => {
       toast.success(t('services.costSaved'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
@@ -1314,10 +1571,13 @@ export default function ServiceDetail() {
   });
 
   const healthCheckMutation = useMutation({
-    mutationFn: () => api.patch(`/services/${id}/health-check`, {
-      healthCheckPath: healthCheckForm.healthCheckPath || null,
-      healthCheckPort: healthCheckForm.healthCheckPort ? Number(healthCheckForm.healthCheckPort) : null,
-    }),
+    mutationFn: () =>
+      api.patch(`/services/${id}/health-check`, {
+        healthCheckPath: healthCheckForm.healthCheckPath || null,
+        healthCheckPort: healthCheckForm.healthCheckPort
+          ? Number(healthCheckForm.healthCheckPort)
+          : null,
+      }),
     onSuccess: () => {
       toast.success(t('services.healthCheckSaved'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
@@ -1326,11 +1586,13 @@ export default function ServiceDetail() {
   });
 
   const deploymentMutation = useMutation({
-    mutationFn: () => api.patch(`/services/${id}/deployment`, {
-      deploymentMode: deploymentForm.deploymentMode,
-      activeColor: deploymentForm.activeColor || null,
-      canaryWeight: deploymentForm.deploymentMode === 'canary' ? deploymentForm.canaryWeight : null,
-    }),
+    mutationFn: () =>
+      api.patch(`/services/${id}/deployment`, {
+        deploymentMode: deploymentForm.deploymentMode,
+        activeColor: deploymentForm.activeColor || null,
+        canaryWeight:
+          deploymentForm.deploymentMode === 'canary' ? deploymentForm.canaryWeight : null,
+      }),
     onSuccess: () => {
       toast.success(t('services.deploymentSaved'));
       queryClient.invalidateQueries({ queryKey: ['service', id] });
@@ -1393,7 +1655,11 @@ export default function ServiceDetail() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const [sloForm, setSloForm] = useState({ targetAvailability: 99.9, targetLatencyMs: 500, lookbackDays: 30 });
+  const [sloForm, setSloForm] = useState({
+    targetAvailability: 99.9,
+    targetLatencyMs: 500,
+    lookbackDays: 30,
+  });
   useEffect(() => {
     if (sloData?.slo) {
       setSloForm({
@@ -1424,7 +1690,8 @@ export default function ServiceDetail() {
   });
 
   const migrateMutation = useMutation({
-    mutationFn: () => api.post<{ jobId: string }>(`/services/${id}/migrate`, { command: 'migrate' }),
+    mutationFn: () =>
+      api.post<{ jobId: string }>(`/services/${id}/migrate`, { command: 'migrate' }),
     onSuccess: () => {
       toast.success(t('services.migrationStarted'));
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
@@ -1474,7 +1741,9 @@ export default function ServiceDetail() {
     }
     setCredentialsLoading(true);
     try {
-      const res = await api.get<{ credentials: Record<string, any> | null; backend?: string }>(`/services/${id}/credentials`);
+      const res = await api.get<{ credentials: Record<string, any> | null; backend?: string }>(
+        `/services/${id}/credentials`
+      );
       setCredentials(res.credentials);
       if (res.backend) setCredentialsBackend(res.backend);
       setShowCredentials(true);
@@ -1491,7 +1760,7 @@ export default function ServiceDetail() {
   };
 
   const toggleKeyVisibility = (key: string) => {
-    setVisibleKeys(prev => {
+    setVisibleKeys((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -1505,7 +1774,10 @@ export default function ServiceDetail() {
   if (!service) return <p className="text-gray-500 dark:text-gray-400">{t('services.notFound')}</p>;
 
   useEffect(() => {
-    setServiceCostForm({ monthlyCost: String(service.monthlyCost || 0), costCurrency: service.costCurrency || 'EUR' });
+    setServiceCostForm({
+      monthlyCost: String(service.monthlyCost || 0),
+      costCurrency: service.costCurrency || 'EUR',
+    });
     setAutoScaleForm({
       autoScaleEnabled: service.autoScaleEnabled ?? false,
       autoScaleMinReplicas: service.autoScaleMinReplicas ?? 1,
@@ -1527,13 +1799,30 @@ export default function ServiceDetail() {
       ingressEnabled: meshPolicyData?.policy?.ingressEnabled ?? true,
       allowedServices: meshPolicyData?.policy?.allowedServices ?? [],
     });
-  }, [service.monthlyCost, service.costCurrency, service.autoScaleEnabled, service.autoScaleMinReplicas, service.autoScaleMaxReplicas, service.autoScaleCpuThreshold, service.autoScaleMemoryThreshold, service.healthCheckPath, service.healthCheckPort, service.deploymentMode, service.activeColor, service.canaryWeight, meshPolicyData?.policy]);
+  }, [
+    service.monthlyCost,
+    service.costCurrency,
+    service.autoScaleEnabled,
+    service.autoScaleMinReplicas,
+    service.autoScaleMaxReplicas,
+    service.autoScaleCpuThreshold,
+    service.autoScaleMemoryThreshold,
+    service.healthCheckPath,
+    service.healthCheckPort,
+    service.deploymentMode,
+    service.activeColor,
+    service.canaryWeight,
+    meshPolicyData?.policy,
+  ]);
 
   const outputs = service.outputs as Record<string, any> | null;
 
   return (
     <div>
-      <Link to="/" className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 mb-6">
+      <Link
+        to="/"
+        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 mb-6"
+      >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
       </Link>
@@ -1541,27 +1830,36 @@ export default function ServiceDetail() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{service.name}</h1>
-          <p className="text-gray-500 dark:text-gray-400">{service.catalogSlug} &middot; {service.ipAddress || t('services.noIp')}</p>
+          <p className="text-gray-500 dark:text-gray-400">
+            {service.catalogSlug} &middot; {service.ipAddress || t('services.noIp')}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           {service.status === 'STOPPED' && (
-            <button onClick={() => actionMutation.mutate({ action: 'start' })} className="flex items-center gap-1 rounded-lg bg-green-600 px-3 py-1.5 text-sm text-white hover:bg-green-700">
+            <button
+              onClick={() => actionMutation.mutate({ action: 'start' })}
+              className="flex items-center gap-1 rounded-lg bg-green-600 px-3 py-1.5 text-sm text-white hover:bg-green-700"
+            >
               <Play className="w-4 h-4" /> {t('common.start')}
             </button>
           )}
           {service.status === 'RUNNING' && (
             <>
-              <button onClick={() => setShowTerminal(!showTerminal)} className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600">
+              <button
+                onClick={() => setShowTerminal(!showTerminal)}
+                className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600"
+              >
                 <TerminalSquare className="w-4 h-4" /> {t('services.console')}
               </button>
               {isGameServerService(service) && (
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-                className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600 disabled:opacity-50"
-              >
-                <Upload className="w-4 h-4" /> {uploading ? uploadProgress : t('services.uploadData')}
-              </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600 disabled:opacity-50"
+                >
+                  <Upload className="w-4 h-4" />{' '}
+                  {uploading ? uploadProgress : t('services.uploadData')}
+                </button>
               )}
               <input
                 ref={fileInputRef}
@@ -1583,7 +1881,9 @@ export default function ServiceDetail() {
                     });
                     if (!res.ok) {
                       const body = await res.json().catch(() => ({}));
-                      throw new Error(body.error?.message || body.error || t('services.uploadFailed'));
+                      throw new Error(
+                        body.error?.message || body.error || t('services.uploadFailed')
+                      );
                     }
                     toast.success(t('services.uploadedRestarting', { name: file.name }));
                   } catch (err: any) {
@@ -1595,10 +1895,16 @@ export default function ServiceDetail() {
                   }
                 }}
               />
-              <button onClick={() => actionMutation.mutate({ action: 'stop' })} className="flex items-center gap-1 rounded-lg bg-yellow-600 px-3 py-1.5 text-sm text-white hover:bg-yellow-700">
+              <button
+                onClick={() => actionMutation.mutate({ action: 'stop' })}
+                className="flex items-center gap-1 rounded-lg bg-yellow-600 px-3 py-1.5 text-sm text-white hover:bg-yellow-700"
+              >
                 <Square className="w-4 h-4" /> {t('common.stop')}
               </button>
-              <button onClick={() => actionMutation.mutate({ action: 'restart' })} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700">
+              <button
+                onClick={() => actionMutation.mutate({ action: 'restart' })}
+                className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+              >
                 <RotateCcw className="w-4 h-4" /> {t('common.restart')}
               </button>
               {canRotate && (
@@ -1617,9 +1923,15 @@ export default function ServiceDetail() {
               disabled={maintenanceMutation.isPending}
               className={clsx(
                 'flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-white disabled:opacity-50',
-                service.maintenanceMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-gray-600 hover:bg-gray-700',
+                service.maintenanceMode
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-gray-600 hover:bg-gray-700'
               )}
-              title={service.maintenanceMode ? t('services.maintenanceOnDesc') : t('services.maintenanceOffDesc')}
+              title={
+                service.maintenanceMode
+                  ? t('services.maintenanceOnDesc')
+                  : t('services.maintenanceOffDesc')
+              }
             >
               <Wrench className="w-4 h-4" />
               {service.maintenanceMode ? t('services.maintenanceOn') : t('services.maintenanceOff')}
@@ -1631,7 +1943,8 @@ export default function ServiceDetail() {
               disabled={migrateMutation.isPending}
               className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              <Database className="w-4 h-4" /> {t('services.migrateDatabase', { defaultValue: 'Migrate DB' })}
+              <Database className="w-4 h-4" />{' '}
+              {t('services.migrateDatabase', { defaultValue: 'Migrate DB' })}
             </button>
           )}
           {['STOPPED', 'DEPLOYING', 'ERROR'].includes(service.status) && (
@@ -1650,11 +1963,22 @@ export default function ServiceDetail() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Info */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('services.info')}</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+            {t('services.info')}
+          </h2>
           <dl className="space-y-3 text-sm">
-            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">{t('services.server')}</dt><dd className="text-gray-900 dark:text-white">{service.server?.name}</dd></div>
-            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">{t('services.vmId')}</dt><dd className="text-gray-900 dark:text-white">{service.vmId ?? '-'}</dd></div>
-            <div className="flex justify-between"><dt className="text-gray-500 dark:text-gray-400">{t('services.ip')}</dt><dd className="text-gray-900 dark:text-white">{service.ipAddress ?? '-'}</dd></div>
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">{t('services.server')}</dt>
+              <dd className="text-gray-900 dark:text-white">{service.server?.name}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">{t('services.vmId')}</dt>
+              <dd className="text-gray-900 dark:text-white">{service.vmId ?? '-'}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">{t('services.ip')}</dt>
+              <dd className="text-gray-900 dark:text-white">{service.ipAddress ?? '-'}</dd>
+            </div>
           </dl>
         </div>
 
@@ -1664,7 +1988,9 @@ export default function ServiceDetail() {
         {/* Outputs */}
         {outputs && Object.keys(outputs).length > 0 && (
           <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-            <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('services.outputs')}</h2>
+            <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+              {t('services.outputs')}
+            </h2>
             <dl className="space-y-3 text-sm">
               {Object.entries(outputs).map(([k, v]) => (
                 <div key={k} className="flex justify-between">
@@ -1686,7 +2012,9 @@ export default function ServiceDetail() {
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
               <Key className="w-5 h-5" /> {t('services.credentials')}
               {credentialsBackend === 'openbao' && (
-                <span className="text-xs font-normal text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">OpenBao</span>
+                <span className="text-xs font-normal text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">
+                  OpenBao
+                </span>
               )}
             </h2>
             <button
@@ -1695,76 +2023,110 @@ export default function ServiceDetail() {
               className="flex items-center gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
             >
               {showCredentials ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              {credentialsLoading ? t('common.loading') : showCredentials ? t('services.credentialsHide') : t('services.credentialsShow')}
+              {credentialsLoading
+                ? t('common.loading')
+                : showCredentials
+                  ? t('services.credentialsHide')
+                  : t('services.credentialsShow')}
             </button>
           </div>
-          {showCredentials && credentials && (() => {
-            // Separate _passwords (generated config secrets) from postDeploy credentials
-            const passwords = credentials._passwords as Record<string, string> | undefined;
-            const postDeployCreds = Object.fromEntries(
-              Object.entries(credentials).filter(([k]) => k !== '_passwords')
-            );
+          {showCredentials &&
+            credentials &&
+            (() => {
+              // Separate _passwords (generated config secrets) from postDeploy credentials
+              const passwords = credentials._passwords as Record<string, string> | undefined;
+              const postDeployCreds = Object.fromEntries(
+                Object.entries(credentials).filter(([k]) => k !== '_passwords')
+              );
 
-            const renderCredItem = (key: string, value: any) => (
-              <div key={key} className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{key.replace(/_/g, ' ')}</span>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => toggleKeyVisibility(key)}
-                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                      title={visibleKeys.has(key) ? t('services.credentialsHide') : t('services.credentialsReveal')}
-                    >
-                      {visibleKeys.has(key) ? <EyeOff className="w-3.5 h-3.5 text-gray-500" /> : <Eye className="w-3.5 h-3.5 text-gray-500" />}
-                    </button>
-                    <button
-                      onClick={() => copyToClipboard(typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value))}
-                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                      title={t('services.copy')}
-                    >
-                      <Copy className="w-3.5 h-3.5 text-gray-500" />
-                    </button>
+              const renderCredItem = (key: string, value: any) => (
+                <div key={key} className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                      {key.replace(/_/g, ' ')}
+                    </span>
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => toggleKeyVisibility(key)}
+                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                        title={
+                          visibleKeys.has(key)
+                            ? t('services.credentialsHide')
+                            : t('services.credentialsReveal')
+                        }
+                      >
+                        {visibleKeys.has(key) ? (
+                          <EyeOff className="w-3.5 h-3.5 text-gray-500" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5 text-gray-500" />
+                        )}
+                      </button>
+                      <button
+                        onClick={() =>
+                          copyToClipboard(
+                            typeof value === 'object'
+                              ? JSON.stringify(value, null, 2)
+                              : String(value)
+                          )
+                        }
+                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                        title={t('services.copy')}
+                      >
+                        <Copy className="w-3.5 h-3.5 text-gray-500" />
+                      </button>
+                    </div>
                   </div>
+                  <pre className="text-xs font-mono text-gray-600 dark:text-gray-400 whitespace-pre-wrap break-all">
+                    {visibleKeys.has(key)
+                      ? typeof value === 'object'
+                        ? JSON.stringify(value, null, 2)
+                        : String(value)
+                      : '••••••••••••••••'}
+                  </pre>
                 </div>
-                <pre className="text-xs font-mono text-gray-600 dark:text-gray-400 whitespace-pre-wrap break-all">
-                  {visibleKeys.has(key)
-                    ? (typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value))
-                    : '••••••••••••••••'}
-                </pre>
-              </div>
-            );
+              );
 
-            return (
-              <div className="space-y-4">
-                {passwords && Object.keys(passwords).length > 0 && (
-                  <>
-                    <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('services.passwords')}</h3>
-                    {Object.entries(passwords).map(([k, v]) => renderCredItem(k, v))}
-                  </>
-                )}
-                {Object.keys(postDeployCreds).length > 0 && (
-                  <>
-                    {passwords && <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-4">{t('services.serviceData')}</h3>}
-                    {Object.entries(postDeployCreds).map(([k, v]) => renderCredItem(k, v))}
-                  </>
-                )}
-              </div>
-            );
-          })()}
+              return (
+                <div className="space-y-4">
+                  {passwords && Object.keys(passwords).length > 0 && (
+                    <>
+                      <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        {t('services.passwords')}
+                      </h3>
+                      {Object.entries(passwords).map(([k, v]) => renderCredItem(k, v))}
+                    </>
+                  )}
+                  {Object.keys(postDeployCreds).length > 0 && (
+                    <>
+                      {passwords && (
+                        <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-4">
+                          {t('services.serviceData')}
+                        </h3>
+                      )}
+                      {Object.entries(postDeployCreds).map(([k, v]) => renderCredItem(k, v))}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           {showCredentials && !credentials && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noCredentials')}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {t('services.noCredentials')}
+            </p>
           )}
         </div>
       )}
 
       {/* Terminal */}
       {showTerminal && service.status === 'RUNNING' && (
-        <div className="mt-6 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800" style={{ height: '400px' }}>
-          <Suspense fallback={<div className="p-4 text-gray-400">{t('services.loadingTerminal')}</div>}>
-            <Terminal
-              serviceId={service.id}
-              onClose={() => setShowTerminal(false)}
-            />
+        <div
+          className="mt-6 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800"
+          style={{ height: '400px' }}
+        >
+          <Suspense
+            fallback={<div className="p-4 text-gray-400">{t('services.loadingTerminal')}</div>}
+          >
+            <Terminal serviceId={service.id} onClose={() => setShowTerminal(false)} />
           </Suspense>
         </div>
       )}
@@ -1830,7 +2192,9 @@ export default function ServiceDetail() {
       {/* Cost tracking */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.cost')}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('services.cost')}
+          </h2>
           <div className="flex gap-2">
             <input
               type="number"
@@ -1843,7 +2207,9 @@ export default function ServiceDetail() {
             <input
               type="text"
               value={serviceCostForm.costCurrency}
-              onChange={(e) => setServiceCostForm((f) => ({ ...f, costCurrency: e.target.value.toUpperCase() }))}
+              onChange={(e) =>
+                setServiceCostForm((f) => ({ ...f, costCurrency: e.target.value.toUpperCase() }))
+              }
               className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               maxLength={3}
             />
@@ -1861,56 +2227,79 @@ export default function ServiceDetail() {
       {/* Auto-scaling */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.autoScale', { defaultValue: 'Auto-scaling' })}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('services.autoScale', { defaultValue: 'Auto-scaling' })}
+          </h2>
           <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
             <input
               type="checkbox"
               checked={autoScaleForm.autoScaleEnabled}
-              onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleEnabled: e.target.checked }))}
+              onChange={(e) =>
+                setAutoScaleForm((f) => ({ ...f, autoScaleEnabled: e.target.checked }))
+              }
               className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
             />
             {t('services.autoScaleEnabled', { defaultValue: 'Enable auto-scaling' })}
           </label>
           <div className="grid grid-cols-2 gap-3 mb-4">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleMin', { defaultValue: 'Min replicas' })}</label>
+              <label className="block text-xs text-gray-500 mb-1">
+                {t('services.autoScaleMin', { defaultValue: 'Min replicas' })}
+              </label>
               <input
                 type="number"
                 min={1}
                 value={autoScaleForm.autoScaleMinReplicas}
-                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleMinReplicas: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setAutoScaleForm((f) => ({ ...f, autoScaleMinReplicas: Number(e.target.value) }))
+                }
                 className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleMax', { defaultValue: 'Max replicas' })}</label>
+              <label className="block text-xs text-gray-500 mb-1">
+                {t('services.autoScaleMax', { defaultValue: 'Max replicas' })}
+              </label>
               <input
                 type="number"
                 min={1}
                 value={autoScaleForm.autoScaleMaxReplicas}
-                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleMaxReplicas: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setAutoScaleForm((f) => ({ ...f, autoScaleMaxReplicas: Number(e.target.value) }))
+                }
                 className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleCpu', { defaultValue: 'CPU %' })}</label>
+              <label className="block text-xs text-gray-500 mb-1">
+                {t('services.autoScaleCpu', { defaultValue: 'CPU %' })}
+              </label>
               <input
                 type="number"
                 min={0}
                 max={100}
                 value={autoScaleForm.autoScaleCpuThreshold}
-                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleCpuThreshold: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setAutoScaleForm((f) => ({ ...f, autoScaleCpuThreshold: Number(e.target.value) }))
+                }
                 className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">{t('services.autoScaleMemory', { defaultValue: 'Memory %' })}</label>
+              <label className="block text-xs text-gray-500 mb-1">
+                {t('services.autoScaleMemory', { defaultValue: 'Memory %' })}
+              </label>
               <input
                 type="number"
                 min={0}
                 max={100}
                 value={autoScaleForm.autoScaleMemoryThreshold}
-                onChange={(e) => setAutoScaleForm((f) => ({ ...f, autoScaleMemoryThreshold: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setAutoScaleForm((f) => ({
+                    ...f,
+                    autoScaleMemoryThreshold: Number(e.target.value),
+                  }))
+                }
                 className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
             </div>
@@ -1928,19 +2317,25 @@ export default function ServiceDetail() {
       {/* Custom health check */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.healthCheck', { defaultValue: 'Health check endpoint' })}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('services.healthCheck', { defaultValue: 'Health check endpoint' })}
+          </h2>
           <div className="flex gap-2">
             <input
               type="text"
               value={healthCheckForm.healthCheckPath}
-              onChange={(e) => setHealthCheckForm((f) => ({ ...f, healthCheckPath: e.target.value }))}
+              onChange={(e) =>
+                setHealthCheckForm((f) => ({ ...f, healthCheckPath: e.target.value }))
+              }
               placeholder="/health"
               className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
             />
             <input
               type="number"
               value={healthCheckForm.healthCheckPort}
-              onChange={(e) => setHealthCheckForm((f) => ({ ...f, healthCheckPort: e.target.value }))}
+              onChange={(e) =>
+                setHealthCheckForm((f) => ({ ...f, healthCheckPort: e.target.value }))
+              }
               placeholder="Port"
               className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
             />
@@ -1958,7 +2353,9 @@ export default function ServiceDetail() {
       {/* Port forward helper */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.portForward', { defaultValue: 'Port forward' })}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('services.portForward', { defaultValue: 'Port forward' })}
+          </h2>
           <div className="flex gap-2 mb-3">
             <input
               type="number"
@@ -1977,7 +2374,8 @@ export default function ServiceDetail() {
           </div>
           {portForward.localPort && portForward.remotePort && (
             <code className="block rounded bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white">
-              ssh -L {portForward.localPort}:localhost:{portForward.remotePort} {service.server?.sshUser || 'root'}@{service.ipAddress}
+              ssh -L {portForward.localPort}:localhost:{portForward.remotePort}{' '}
+              {service.server?.sshUser || 'root'}@{service.ipAddress}
             </code>
           )}
         </div>
@@ -1986,7 +2384,9 @@ export default function ServiceDetail() {
       {/* Deployment mode */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.deployment', { defaultValue: 'Deployment strategy' })}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('services.deployment', { defaultValue: 'Deployment strategy' })}
+          </h2>
           <div className="flex gap-2 mb-3">
             <select
               value={deploymentForm.deploymentMode}
@@ -2014,7 +2414,9 @@ export default function ServiceDetail() {
                 min={0}
                 max={100}
                 value={deploymentForm.canaryWeight}
-                onChange={(e) => setDeploymentForm((f) => ({ ...f, canaryWeight: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setDeploymentForm((f) => ({ ...f, canaryWeight: Number(e.target.value) }))
+                }
                 placeholder="Weight %"
                 className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
@@ -2033,7 +2435,8 @@ export default function ServiceDetail() {
               disabled={switchColorMutation.isPending}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              {t('services.switchColor', { defaultValue: 'Switch color' })} ({service.activeColor || 'none'} active)
+              {t('services.switchColor', { defaultValue: 'Switch color' })} (
+              {service.activeColor || 'none'} active)
             </button>
           )}
         </div>
@@ -2042,7 +2445,9 @@ export default function ServiceDetail() {
       {/* Service mesh / mTLS policy */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.meshPolicy', { defaultValue: 'Service mesh policy' })}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('services.meshPolicy', { defaultValue: 'Service mesh policy' })}
+          </h2>
           <div className="space-y-3 mb-4">
             <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <input
@@ -2063,19 +2468,33 @@ export default function ServiceDetail() {
               {t('services.ingressEnabled', { defaultValue: 'Allow ingress' })}
             </label>
             <div>
-              <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">{t('services.allowedServices', { defaultValue: 'Allowed caller services' })}</label>
+              <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">
+                {t('services.allowedServices', { defaultValue: 'Allowed caller services' })}
+              </label>
               <div className="grid grid-cols-2 gap-2">
-                {(orgServicesData?.services || []).filter((s: any) => s.id !== id).map((s: any) => (
-                  <label key={s.id} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                    <input
-                      type="checkbox"
-                      checked={meshForm.allowedServices.includes(s.id)}
-                      onChange={(e) => setMeshForm((f) => ({ ...f, allowedServices: e.target.checked ? [...f.allowedServices, s.id] : f.allowedServices.filter((x) => x !== s.id) }))}
-                      className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                    />
-                    {s.name}
-                  </label>
-                ))}
+                {(orgServicesData?.services || [])
+                  .filter((s: any) => s.id !== id)
+                  .map((s: any) => (
+                    <label
+                      key={s.id}
+                      className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={meshForm.allowedServices.includes(s.id)}
+                        onChange={(e) =>
+                          setMeshForm((f) => ({
+                            ...f,
+                            allowedServices: e.target.checked
+                              ? [...f.allowedServices, s.id]
+                              : f.allowedServices.filter((x) => x !== s.id),
+                          }))
+                        }
+                        className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                      />
+                      {s.name}
+                    </label>
+                  ))}
               </div>
             </div>
           </div>
@@ -2093,7 +2512,9 @@ export default function ServiceDetail() {
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.tfStateSnapshots', { defaultValue: 'Terraform state snapshots' })}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              {t('services.tfStateSnapshots', { defaultValue: 'Terraform state snapshots' })}
+            </h2>
             <button
               onClick={() => createTfStateMutation.mutate()}
               disabled={createTfStateMutation.isPending}
@@ -2105,22 +2526,41 @@ export default function ServiceDetail() {
           <div className="space-y-2">
             {tfStateData?.snapshots && tfStateData.snapshots.length > 0 ? (
               tfStateData.snapshots.map((s: any) => (
-                <div key={s.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                >
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{new Date(s.createdAt).toLocaleString()}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {new Date(s.createdAt).toLocaleString()}
+                    </span>
                     {s.locked && <span className="ml-2 text-xs text-amber-600">locked</span>}
                   </div>
                   <div className="flex gap-2">
                     {s.locked ? (
-                      <button onClick={() => unlockTfStateMutation.mutate(s.id)} disabled={unlockTfStateMutation.isPending} className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50">{t('services.unlockTfState', { defaultValue: 'Unlock' })}</button>
+                      <button
+                        onClick={() => unlockTfStateMutation.mutate(s.id)}
+                        disabled={unlockTfStateMutation.isPending}
+                        className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
+                      >
+                        {t('services.unlockTfState', { defaultValue: 'Unlock' })}
+                      </button>
                     ) : (
-                      <button onClick={() => lockTfStateMutation.mutate(s.id)} disabled={lockTfStateMutation.isPending} className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50">{t('services.lockTfState', { defaultValue: 'Lock' })}</button>
+                      <button
+                        onClick={() => lockTfStateMutation.mutate(s.id)}
+                        disabled={lockTfStateMutation.isPending}
+                        className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
+                      >
+                        {t('services.lockTfState', { defaultValue: 'Lock' })}
+                      </button>
                     )}
                   </div>
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noTfStateSnapshots', { defaultValue: 'No state snapshots' })}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {t('services.noTfStateSnapshots', { defaultValue: 'No state snapshots' })}
+              </p>
             )}
           </div>
         </div>
@@ -2130,7 +2570,9 @@ export default function ServiceDetail() {
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.vulnerabilityReports', { defaultValue: 'Vulnerability reports' })}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              {t('services.vulnerabilityReports', { defaultValue: 'Vulnerability reports' })}
+            </h2>
             <button
               onClick={() => vulnerabilityScanMutation.mutate()}
               disabled={vulnerabilityScanMutation.isPending}
@@ -2144,20 +2586,42 @@ export default function ServiceDetail() {
               vulnData.reports.map((r: any) => (
                 <div key={r.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{new Date(r.createdAt).toLocaleString()}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {new Date(r.createdAt).toLocaleString()}
+                    </span>
                     <span className="text-xs text-gray-500">{r.scanner}</span>
                   </div>
                   <div className="flex gap-2 text-xs">
-                    {r.critical > 0 && <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700">{r.critical} critical</span>}
-                    {r.high > 0 && <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">{r.high} high</span>}
-                    {r.medium > 0 && <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-700">{r.medium} medium</span>}
-                    {r.low > 0 && <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">{r.low} low</span>}
-                    {r.critical + r.high + r.medium + r.low === 0 && <span className="text-green-600">No findings</span>}
+                    {r.critical > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                        {r.critical} critical
+                      </span>
+                    )}
+                    {r.high > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">
+                        {r.high} high
+                      </span>
+                    )}
+                    {r.medium > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-700">
+                        {r.medium} medium
+                      </span>
+                    )}
+                    {r.low > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">
+                        {r.low} low
+                      </span>
+                    )}
+                    {r.critical + r.high + r.medium + r.low === 0 && (
+                      <span className="text-green-600">No findings</span>
+                    )}
                   </div>
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noVulnerabilityReports', { defaultValue: 'No vulnerability reports' })}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {t('services.noVulnerabilityReports', { defaultValue: 'No vulnerability reports' })}
+              </p>
             )}
           </div>
         </div>
@@ -2166,41 +2630,92 @@ export default function ServiceDetail() {
       {/* SLO / SLI */}
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.slo', { defaultValue: 'SLO / SLI' })}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('services.slo', { defaultValue: 'SLO / SLI' })}
+          </h2>
           {sloData?.sli && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">{t('services.availability', { defaultValue: 'Availability' })}</div>
-                <div className={clsx('text-lg font-semibold', sloData.sli.availability >= (sloData.slo?.targetAvailability || 99.9) ? 'text-green-600' : 'text-red-600')}>
+                <div className="text-xs text-gray-500">
+                  {t('services.availability', { defaultValue: 'Availability' })}
+                </div>
+                <div
+                  className={clsx(
+                    'text-lg font-semibold',
+                    sloData.sli.availability >= (sloData.slo?.targetAvailability || 99.9)
+                      ? 'text-green-600'
+                      : 'text-red-600'
+                  )}
+                >
                   {sloData.sli.availability}%
                 </div>
               </div>
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">{t('services.avgLatency', { defaultValue: 'Avg latency' })}</div>
-                <div className="text-lg font-semibold text-gray-900 dark:text-white">{sloData.sli.avgLatency}ms</div>
+                <div className="text-xs text-gray-500">
+                  {t('services.avgLatency', { defaultValue: 'Avg latency' })}
+                </div>
+                <div className="text-lg font-semibold text-gray-900 dark:text-white">
+                  {sloData.sli.avgLatency}ms
+                </div>
               </div>
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">{t('services.p95Latency', { defaultValue: 'P95 latency' })}</div>
-                <div className="text-lg font-semibold text-gray-900 dark:text-white">{sloData.sli.p95Latency}ms</div>
+                <div className="text-xs text-gray-500">
+                  {t('services.p95Latency', { defaultValue: 'P95 latency' })}
+                </div>
+                <div className="text-lg font-semibold text-gray-900 dark:text-white">
+                  {sloData.sli.p95Latency}ms
+                </div>
               </div>
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">{t('services.checks', { defaultValue: 'Checks' })}</div>
-                <div className="text-lg font-semibold text-gray-900 dark:text-white">{sloData.sli.up}/{sloData.sli.totalChecks}</div>
+                <div className="text-xs text-gray-500">
+                  {t('services.checks', { defaultValue: 'Checks' })}
+                </div>
+                <div className="text-lg font-semibold text-gray-900 dark:text-white">
+                  {sloData.sli.up}/{sloData.sli.totalChecks}
+                </div>
               </div>
             </div>
           )}
           <div className="grid grid-cols-3 gap-2 mb-3">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">{t('services.targetAvailability', { defaultValue: 'Target avail. %' })}</label>
-              <input type="number" step="0.1" value={sloForm.targetAvailability} onChange={(e) => setSloForm((f) => ({ ...f, targetAvailability: Number(e.target.value) }))} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <label className="block text-xs text-gray-500 mb-1">
+                {t('services.targetAvailability', { defaultValue: 'Target avail. %' })}
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                value={sloForm.targetAvailability}
+                onChange={(e) =>
+                  setSloForm((f) => ({ ...f, targetAvailability: Number(e.target.value) }))
+                }
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">{t('services.targetLatency', { defaultValue: 'Target latency ms' })}</label>
-              <input type="number" value={sloForm.targetLatencyMs} onChange={(e) => setSloForm((f) => ({ ...f, targetLatencyMs: Number(e.target.value) }))} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <label className="block text-xs text-gray-500 mb-1">
+                {t('services.targetLatency', { defaultValue: 'Target latency ms' })}
+              </label>
+              <input
+                type="number"
+                value={sloForm.targetLatencyMs}
+                onChange={(e) =>
+                  setSloForm((f) => ({ ...f, targetLatencyMs: Number(e.target.value) }))
+                }
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">{t('services.lookbackDays', { defaultValue: 'Lookback days' })}</label>
-              <input type="number" value={sloForm.lookbackDays} onChange={(e) => setSloForm((f) => ({ ...f, lookbackDays: Number(e.target.value) }))} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <label className="block text-xs text-gray-500 mb-1">
+                {t('services.lookbackDays', { defaultValue: 'Lookback days' })}
+              </label>
+              <input
+                type="number"
+                value={sloForm.lookbackDays}
+                onChange={(e) =>
+                  setSloForm((f) => ({ ...f, lookbackDays: Number(e.target.value) }))
+                }
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
             </div>
           </div>
           <button
@@ -2217,7 +2732,9 @@ export default function ServiceDetail() {
       {canRotate && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('services.drift', { defaultValue: 'Config drift' })}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              {t('services.drift', { defaultValue: 'Config drift' })}
+            </h2>
             <button
               onClick={() => driftScanMutation.mutate()}
               disabled={driftScanMutation.isPending}
@@ -2231,31 +2748,38 @@ export default function ServiceDetail() {
               driftData.reports.map((r: any) => (
                 <div key={r.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{new Date(r.createdAt).toLocaleString()}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {new Date(r.createdAt).toLocaleString()}
+                    </span>
                     {r.driftDetected ? (
-                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-700">{t('services.driftDetected', { defaultValue: 'Drift detected' })}</span>
+                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                        {t('services.driftDetected', { defaultValue: 'Drift detected' })}
+                      </span>
                     ) : (
-                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-green-100 text-green-700">{t('services.noDrift', { defaultValue: 'No drift' })}</span>
+                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-green-100 text-green-700">
+                        {t('services.noDrift', { defaultValue: 'No drift' })}
+                      </span>
                     )}
                   </div>
                   {r.driftDetected && r.diffs && (
                     <div className="text-xs text-gray-600 dark:text-gray-400">
-                      {(r.diffs as any[]).length} {t('services.diffs', { defaultValue: 'differences' })}
+                      {(r.diffs as any[]).length}{' '}
+                      {t('services.diffs', { defaultValue: 'differences' })}
                     </div>
                   )}
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noDriftReports', { defaultValue: 'No drift reports' })}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {t('services.noDriftReports', { defaultValue: 'No drift reports' })}
+              </p>
             )}
           </div>
         </div>
       )}
 
       {/* Git app panel (deploy status, redeploy, rollback) */}
-      {isAppService(service) && service.status === 'RUNNING' && (
-        <AppPanel service={service} />
-      )}
+      {isAppService(service) && service.status === 'RUNNING' && <AppPanel service={service} />}
 
       {/* Generic service logs (docker/journald on the service VM) — APEX has its own aggregated panel */}
       {!isApexService(service) && service.status === 'RUNNING' && (
@@ -2268,14 +2792,14 @@ export default function ServiceDetail() {
       )}
 
       {/* Scheduled tasks (cron-driven SSH commands on the service VM) */}
-      {service.status === 'RUNNING' && (
-        <ServiceTasksPanel serviceId={service.id} />
-      )}
+      {service.status === 'RUNNING' && <ServiceTasksPanel serviceId={service.id} />}
 
       {/* Recent jobs */}
       {service.jobs?.length > 0 && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">{t('services.recentJobs')}</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+            {t('services.recentJobs')}
+          </h2>
           <div className="space-y-2">
             {service.jobs.map((job: any) => (
               <button
@@ -2283,7 +2807,9 @@ export default function ServiceDetail() {
                 onClick={() => setActiveJobId(activeJobId === job.id ? null : job.id)}
                 className="w-full flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left"
               >
-                <span className="text-sm text-gray-700 dark:text-gray-300">{t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}</span>
+                <span className="text-sm text-gray-700 dark:text-gray-300">
+                  {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
+                </span>
                 <StatusBadge status={job.status} />
               </button>
             ))}
@@ -2317,16 +2843,29 @@ export default function ServiceDetail() {
           deleteMutation.mutate();
         }}
         title={service.catalogSlug === 'imported-vm' ? t('services.remove') : t('common.destroy')}
-        message={service.catalogSlug === 'imported-vm'
-          ? t('services.removeImportedConfirm', { defaultValue: 'This will only remove the service record from the Orchestrator. The underlying VM will NOT be deleted from Proxmox.' })
-          : t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
-        confirmLabel={service.catalogSlug === 'imported-vm' ? t('services.remove') : t('common.destroy')}
+        message={
+          service.catalogSlug === 'imported-vm'
+            ? t('services.removeImportedConfirm', {
+                defaultValue:
+                  'This will only remove the service record from the Orchestrator. The underlying VM will NOT be deleted from Proxmox.',
+              })
+            : t('services.destroyConfirm', {
+                defaultValue:
+                  'This will permanently destroy the service and its VM. This action cannot be undone.',
+              })
+        }
+        confirmLabel={
+          service.catalogSlug === 'imported-vm' ? t('services.remove') : t('common.destroy')
+        }
         requirePassword
         loading={deleteMutation.isPending}
       />
 
       {rotateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setRotateModalOpen(false)}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+          onClick={() => setRotateModalOpen(false)}
+        >
           <div
             className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl"
             onClick={(e) => e.stopPropagation()}
@@ -2344,9 +2883,15 @@ export default function ServiceDetail() {
                   onChange={(e) => setRotateType(e.target.value as typeof rotateType)}
                   className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
                 >
-                  <option value="database-root">{t('services.rotateDatabaseRoot', { defaultValue: 'Database root password' })}</option>
-                  <option value="kv-secret">{t('services.rotatePlayitSecret', { defaultValue: 'playit.gg secret' })}</option>
-                  <option value="openbao-service-token">{t('services.rotateOpenBaoToken', { defaultValue: 'OpenBao service token' })}</option>
+                  <option value="database-root">
+                    {t('services.rotateDatabaseRoot', { defaultValue: 'Database root password' })}
+                  </option>
+                  <option value="kv-secret">
+                    {t('services.rotatePlayitSecret', { defaultValue: 'playit.gg secret' })}
+                  </option>
+                  <option value="openbao-service-token">
+                    {t('services.rotateOpenBaoToken', { defaultValue: 'OpenBao service token' })}
+                  </option>
                 </select>
               </div>
               {rotateType === 'kv-secret' && (
@@ -2358,7 +2903,9 @@ export default function ServiceDetail() {
                     type="text"
                     value={rotateNewValue}
                     onChange={(e) => setRotateNewValue(e.target.value)}
-                    placeholder={t('services.rotateNewValuePlaceholder', { defaultValue: 'Paste the new playit secret key' })}
+                    placeholder={t('services.rotateNewValuePlaceholder', {
+                      defaultValue: 'Paste the new playit secret key',
+                    })}
                     className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
                   />
                 </div>
@@ -2373,7 +2920,9 @@ export default function ServiceDetail() {
               </button>
               <button
                 onClick={() => rotateMutation.mutate()}
-                disabled={rotateMutation.isPending || (rotateType === 'kv-secret' && !rotateNewValue)}
+                disabled={
+                  rotateMutation.isPending || (rotateType === 'kv-secret' && !rotateNewValue)
+                }
                 className="rounded-lg px-4 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 transition-colors"
               >
                 {rotateMutation.isPending ? t('common.loading') : t('services.rotateCredentials')}
@@ -2421,15 +2970,24 @@ function TagsSection({ serviceId }: { serviceId: string }) {
 
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.tags')}</h2>
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {t('services.tags')}
+      </h2>
       <div className="flex flex-wrap gap-2 mb-3">
         {tags.map((tag) => (
-          <span key={tag} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+          <span
+            key={tag}
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+          >
             {tag}
-            <button onClick={() => removeTag(tag)} className="text-gray-400 hover:text-red-500">×</button>
+            <button onClick={() => removeTag(tag)} className="text-gray-400 hover:text-red-500">
+              ×
+            </button>
           </span>
         ))}
-        {tags.length === 0 && <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noTags')}</p>}
+        {tags.length === 0 && (
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noTags')}</p>
+        )}
       </div>
       <div className="flex gap-2">
         <input
@@ -2472,7 +3030,8 @@ function VersionsSection({ serviceId }: { serviceId: string }) {
   });
 
   const rollbackMutation = useMutation({
-    mutationFn: (versionId: string) => api.post<{ jobId: string }>(`/services/${serviceId}/rollback/${versionId}`),
+    mutationFn: (versionId: string) =>
+      api.post<{ jobId: string }>(`/services/${serviceId}/rollback/${versionId}`),
     onSuccess: () => {
       toast.success(t('serviceDetail.rollbackStarted'));
       queryClient.invalidateQueries({ queryKey: ['service', serviceId] });
@@ -2485,7 +3044,9 @@ function VersionsSection({ serviceId }: { serviceId: string }) {
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('serviceDetail.versions')}</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {t('serviceDetail.versions')}
+        </h2>
         <button
           onClick={() => snapshotMutation.mutate()}
           disabled={snapshotMutation.isPending}
@@ -2501,9 +3062,14 @@ function VersionsSection({ serviceId }: { serviceId: string }) {
       ) : (
         <ul className="space-y-2">
           {versions.map((v: any) => (
-            <li key={v.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+            <li
+              key={v.id}
+              className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+            >
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-white">{new Date(v.createdAt).toLocaleString()}</p>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">
+                  {new Date(v.createdAt).toLocaleString()}
+                </p>
                 <p className="text-xs text-gray-500">{Object.keys(v.config || {}).length} keys</p>
               </div>
               <button
@@ -2543,7 +3109,8 @@ function DependenciesSection({ serviceId, orgId }: { serviceId: string; orgId: s
   });
 
   const saveMutation = useMutation({
-    mutationFn: (dependsOn: string[]) => api.patch(`/services/${serviceId}/dependencies`, { dependsOn }),
+    mutationFn: (dependsOn: string[]) =>
+      api.patch(`/services/${serviceId}/dependencies`, { dependsOn }),
     onSuccess: () => {
       toast.success(t('services.dependenciesSaved', { defaultValue: 'Dependencies saved' }));
       queryClient.invalidateQueries({ queryKey: ['service', serviceId] });
@@ -2556,19 +3123,28 @@ function DependenciesSection({ serviceId, orgId }: { serviceId: string; orgId: s
 
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.dependencies')}</h2>
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {t('services.dependencies')}
+      </h2>
       {available.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noDependenciesAvailable', { defaultValue: 'No other services available' })}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {t('services.noDependenciesAvailable', { defaultValue: 'No other services available' })}
+        </p>
       ) : (
         <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             {available.map((s: any) => (
-              <label key={s.id} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <label
+                key={s.id}
+                className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+              >
                 <input
                   type="checkbox"
                   checked={selected.includes(s.id)}
                   onChange={(e) => {
-                    setSelected((prev) => e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id));
+                    setSelected((prev) =>
+                      e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
+                    );
                   }}
                   className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
                 />
@@ -2628,23 +3204,34 @@ function ServiceMembersSection({ serviceId, orgId }: { serviceId: string; orgId:
 
   const members = membersData?.members || [];
   const orgMembers = orgMembersData?.members || [];
-  const eligibleUsers = orgMembers.filter((m: any) => !members.some((sm: any) => sm.userId === m.user.id));
+  const eligibleUsers = orgMembers.filter(
+    (m: any) => !members.some((sm: any) => sm.userId === m.user.id)
+  );
 
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('services.members')}</h2>
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {t('services.members')}
+      </h2>
       {members.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t('services.noMembers')}</p>
       ) : (
         <ul className="space-y-2 mb-4">
           {members.map((m: any) => (
-            <li key={m.id} className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
+            <li
+              key={m.id}
+              className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-gray-800 p-3"
+            >
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-white">{m.user.name || m.user.email}</p>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">
+                  {m.user.name || m.user.email}
+                </p>
                 <p className="text-xs text-gray-500">{m.user.email}</p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">{m.role}</span>
+                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">
+                  {m.role}
+                </span>
                 <button
                   onClick={() => removeMutation.mutate(m.userId)}
                   disabled={removeMutation.isPending}
@@ -2667,7 +3254,9 @@ function ServiceMembersSection({ serviceId, orgId }: { serviceId: string; orgId:
           >
             <option value="">{t('services.selectUser')}</option>
             {eligibleUsers.map((m: any) => (
-              <option key={m.user.id} value={m.user.id}>{m.user.name || m.user.email}</option>
+              <option key={m.user.id} value={m.user.id}>
+                {m.user.name || m.user.email}
+              </option>
             ))}
           </select>
           <select
@@ -2704,30 +3293,63 @@ function BuildsSection({ serviceId }: { serviceId: string }) {
 
   const statusClass = (status: string) => {
     switch (status) {
-      case 'SUCCESS': return 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300';
-      case 'FAILURE': return 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300';
-      case 'RUNNING': return 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300';
-      default: return 'bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400';
+      case 'SUCCESS':
+        return 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300';
+      case 'FAILURE':
+        return 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300';
+      case 'RUNNING':
+        return 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300';
+      default:
+        return 'bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400';
     }
   };
 
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('serviceDetail.builds', { defaultValue: 'Builds' })}</h2>
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {t('serviceDetail.builds', { defaultValue: 'Builds' })}
+      </h2>
       {isLoading ? (
-        <div className="space-y-2"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
+        <div className="space-y-2">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
       ) : builds.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('serviceDetail.noBuilds', { defaultValue: 'No build statuses yet' })}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {t('serviceDetail.noBuilds', { defaultValue: 'No build statuses yet' })}
+        </p>
       ) : (
         <div className="space-y-2">
           {builds.map((b: any) => (
-            <div key={b.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+            <div
+              key={b.id}
+              className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+            >
               <div>
-                <span className="text-sm font-mono text-gray-900 dark:text-white">{b.commitSha.slice(0, 7)}</span>
+                <span className="text-sm font-mono text-gray-900 dark:text-white">
+                  {b.commitSha.slice(0, 7)}
+                </span>
                 {b.branch && <span className="ml-2 text-xs text-gray-500">{b.branch}</span>}
-                {b.logUrl && <a href={b.logUrl} target="_blank" rel="noreferrer" className="ml-2 text-xs text-brand-600 hover:underline">{t('serviceDetail.buildLogs', { defaultValue: 'Logs' })}</a>}
+                {b.logUrl && (
+                  <a
+                    href={b.logUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-2 text-xs text-brand-600 hover:underline"
+                  >
+                    {t('serviceDetail.buildLogs', { defaultValue: 'Logs' })}
+                  </a>
+                )}
               </div>
-              <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', statusClass(b.status))}>{b.status}</span>
+              <span
+                className={clsx(
+                  'text-xs font-medium px-2 py-0.5 rounded-full',
+                  statusClass(b.status)
+                )}
+              >
+                {b.status}
+              </span>
             </div>
           ))}
         </div>
@@ -2749,16 +3371,23 @@ function CredentialVersionsSection({ serviceId }: { serviceId: string }) {
   const saveMutation = useMutation({
     mutationFn: () => api.post(`/services/${serviceId}/credentials/versions`),
     onSuccess: () => {
-      toast.success(t('serviceDetail.credentialVersionSaved', { defaultValue: 'Credential snapshot saved' }));
+      toast.success(
+        t('serviceDetail.credentialVersionSaved', { defaultValue: 'Credential snapshot saved' })
+      );
       queryClient.invalidateQueries({ queryKey: ['service-credential-versions', serviceId] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   const restoreMutation = useMutation({
-    mutationFn: (versionId: string) => api.post(`/services/${serviceId}/credentials/versions/${versionId}/restore`),
+    mutationFn: (versionId: string) =>
+      api.post(`/services/${serviceId}/credentials/versions/${versionId}/restore`),
     onSuccess: () => {
-      toast.success(t('serviceDetail.credentialVersionRestored', { defaultValue: 'Credential version restored' }));
+      toast.success(
+        t('serviceDetail.credentialVersionRestored', {
+          defaultValue: 'Credential version restored',
+        })
+      );
       queryClient.invalidateQueries({ queryKey: ['service', serviceId] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -2769,7 +3398,9 @@ function CredentialVersionsSection({ serviceId }: { serviceId: string }) {
   return (
     <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('serviceDetail.credentialVersions', { defaultValue: 'Credential versions' })}</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {t('serviceDetail.credentialVersions', { defaultValue: 'Credential versions' })}
+        </h2>
         <button
           onClick={() => saveMutation.mutate()}
           disabled={saveMutation.isPending}
@@ -2779,14 +3410,26 @@ function CredentialVersionsSection({ serviceId }: { serviceId: string }) {
         </button>
       </div>
       {isLoading ? (
-        <div className="space-y-2"><CardSkeleton /><CardSkeleton /></div>
+        <div className="space-y-2">
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
       ) : versions.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('serviceDetail.noCredentialVersions', { defaultValue: 'No saved credential versions' })}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {t('serviceDetail.noCredentialVersions', {
+            defaultValue: 'No saved credential versions',
+          })}
+        </p>
       ) : (
         <div className="space-y-2">
           {versions.map((v: any) => (
-            <div key={v.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-              <span className="text-sm text-gray-700 dark:text-gray-300">{new Date(v.createdAt).toLocaleString()}</span>
+            <div
+              key={v.id}
+              className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+            >
+              <span className="text-sm text-gray-700 dark:text-gray-300">
+                {new Date(v.createdAt).toLocaleString()}
+              </span>
               <button
                 onClick={() => restoreMutation.mutate(v.id)}
                 disabled={restoreMutation.isPending}

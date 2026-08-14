@@ -58,7 +58,14 @@ export default function Templates() {
     onSuccess: () => {
       toast.success(t('templates.saved'));
       setShowForm(false);
-      setForm({ slug: '', name: '', description: '', category: 'custom', version: '1.0.0', definition: SAMPLE_DEFINITION });
+      setForm({
+        slug: '',
+        name: '',
+        description: '',
+        category: 'custom',
+        version: '1.0.0',
+        definition: SAMPLE_DEFINITION,
+      });
       queryClient.invalidateQueries({ queryKey: ['catalog-templates', orgId] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -79,7 +86,9 @@ export default function Templates() {
     <div>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('templates.title')}</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            {t('templates.title')}
+          </h1>
           <p className="text-gray-500 dark:text-gray-400">{t('templates.subtitle')}</p>
         </div>
         <button
@@ -93,7 +102,9 @@ export default function Templates() {
 
       {showForm && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('templates.new')}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('templates.new')}
+          </h2>
           <div className="grid gap-4 sm:grid-cols-2 mb-4">
             <input
               type="text"
@@ -163,13 +174,20 @@ export default function Templates() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {templates.map((t: any) => (
-            <div key={t.id} className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+            <div
+              key={t.id}
+              className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800"
+            >
               <div className="flex items-center gap-2 mb-2">
                 <Box className="w-5 h-5 text-brand-600" />
                 <h3 className="font-semibold text-gray-900 dark:text-white">{t.name}</h3>
               </div>
-              <p className="text-xs text-gray-500 mb-1">{t.slug} · {t.category}</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">{t.description || '-'}</p>
+              <p className="text-xs text-gray-500 mb-1">
+                {t.slug} · {t.category}
+              </p>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                {t.description || '-'}
+              </p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-gray-400">v{t.version}</span>
                 <button

@@ -34,17 +34,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: GRIMMORY_USER_ID
     label: GRIMMORY USER ID
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: GRIMMORY_GROUP_ID
     label: GRIMMORY GROUP ID
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: TZ
     label: TZ
     type: string

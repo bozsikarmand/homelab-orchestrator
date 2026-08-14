@@ -35,9 +35,7 @@ export async function handleRotateAllSecrets(job: Job): Promise<void> {
   });
 
   if (result.failedStep) {
-    throw new Error(
-      `Rotation failed at step "${result.failedStep.name}": ${result.error}`,
-    );
+    throw new Error(`Rotation failed at step "${result.failedStep.name}": ${result.error}`);
   }
 
   await logger.info('Unified secret rotation completed successfully');

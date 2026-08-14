@@ -45,10 +45,12 @@ orgsRouter.get('/', authenticate, async (req, res) => {
       },
     });
 
-    res.json(memberships.map((m) => ({
-      ...m.org,
-      role: m.role,
-    })));
+    res.json(
+      memberships.map((m) => ({
+        ...m.org,
+        role: m.role,
+      }))
+    );
   } catch (error) {
     logger.error('Failed to list orgs:', error);
     res.status(500).json({ error: 'Failed to list organizations' });
@@ -67,7 +69,14 @@ orgsRouter.get('/:orgId/costs', authenticate, requireOrg('VIEWER'), async (req, 
 
     const services = await serviceRepository.findMany({
       where: { orgId },
-      select: { id: true, name: true, catalogSlug: true, costCurrency: true, monthlyCost: true, status: true },
+      select: {
+        id: true,
+        name: true,
+        catalogSlug: true,
+        costCurrency: true,
+        monthlyCost: true,
+        status: true,
+      },
     });
 
     const hoursInMonth = 730;
@@ -111,7 +120,11 @@ orgsRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, res) =
 
 const createOrgSchema = z.object({
   name: z.string().min(1).max(100),
-  slug: z.string().min(2).max(50).regex(/^[a-z0-9-]+$/),
+  slug: z
+    .string()
+    .min(2)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/),
 });
 
 // Create organization
@@ -258,38 +271,43 @@ orgsRouter.post('/:orgId/members', authenticate, requireOrg('ADMIN'), async (req
 });
 
 // Remove member from org
-orgsRouter.delete('/:orgId/members/:memberId', authenticate, requireOrg('ADMIN'), async (req, res) => {
-  try {
-    const { memberId } = req.params as Record<string, string>;
+orgsRouter.delete(
+  '/:orgId/members/:memberId',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res) => {
+    try {
+      const { memberId } = req.params as Record<string, string>;
 
-    const member = await orgMemberRepository.findUnique({
-      where: { id: memberId },
-      include: { user: { select: { email: true } } },
-    });
+      const member = await orgMemberRepository.findUnique({
+        where: { id: memberId },
+        include: { user: { select: { email: true } } },
+      });
 
-    if (!member) {
-      return res.status(404).json({ error: 'Member not found' });
+      if (!member) {
+        return res.status(404).json({ error: 'Member not found' });
+      }
+
+      if (member.role === 'OWNER') {
+        return res.status(400).json({ error: 'Cannot remove the owner' });
+      }
+
+      await orgMemberRepository.delete({ where: { id: memberId } });
+
+      await auditRequest(req, {
+        action: 'ORG_MEMBER_REMOVED',
+        resource: 'org_member',
+        resourceId: memberId,
+        details: { email: member.user.email },
+      });
+
+      res.json({ message: 'Member removed' });
+    } catch (error) {
+      logger.error('Failed to remove member:', error);
+      res.status(500).json({ error: 'Failed to remove member' });
     }
-
-    if (member.role === 'OWNER') {
-      return res.status(400).json({ error: 'Cannot remove the owner' });
-    }
-
-    await orgMemberRepository.delete({ where: { id: memberId } });
-
-    await auditRequest(req, {
-      action: 'ORG_MEMBER_REMOVED',
-      resource: 'org_member',
-      resourceId: memberId,
-      details: { email: member.user.email },
-    });
-
-    res.json({ message: 'Member removed' });
-  } catch (error) {
-    logger.error('Failed to remove member:', error);
-    res.status(500).json({ error: 'Failed to remove member' });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // Org settings (domain, network, etc.)
@@ -308,14 +326,16 @@ orgsRouter.get('/:orgId/settings', authenticate, requireOrg('VIEWER'), async (re
   }
 });
 
-const orgSettingsSchema = z.object({
-  domain: z.string().max(253).optional(),
-  defaultGateway: z.string().max(45).optional(),
-  subnetMask: z.string().max(5).optional(),
-  gitopsRepo: z.string().url().optional(),
-  gitopsBranch: z.string().max(100).optional(),
-  gitopsToken: z.string().max(500).optional(),
-}).passthrough();
+const orgSettingsSchema = z
+  .object({
+    domain: z.string().max(253).optional(),
+    defaultGateway: z.string().max(45).optional(),
+    subnetMask: z.string().max(5).optional(),
+    gitopsRepo: z.string().url().optional(),
+    gitopsBranch: z.string().max(100).optional(),
+    gitopsToken: z.string().max(500).optional(),
+  })
+  .passthrough();
 
 // Trigger GitOps sync from configured repo
 orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async (req, res) => {
@@ -333,7 +353,9 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
     const cloneUrl = token ? repoUrl.replace('https://', `https://${token}@`) : repoUrl;
     const cloneDir = path.join(os.tmpdir(), `gitops-${orgId}-${Date.now()}`);
 
-    await execFileAsync('git', ['clone', '--depth', '1', '--branch', branch, cloneUrl, cloneDir], { timeout: 120000 });
+    await execFileAsync('git', ['clone', '--depth', '1', '--branch', branch, cloneUrl, cloneDir], {
+      timeout: 120000,
+    });
 
     // Look for service definitions in homelab/services/*.yaml or services/*.yaml
     const possibleDirs = [
@@ -351,7 +373,10 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
         for (const file of files) {
           const content = await fs.readFile(path.join(dir, file), 'utf-8');
           const parsed = YAML.parse(content);
-          if (parsed && (Array.isArray(parsed) ? parsed.length > 0 : Object.keys(parsed).length > 0)) {
+          if (
+            parsed &&
+            (Array.isArray(parsed) ? parsed.length > 0 : Object.keys(parsed).length > 0)
+          ) {
             definitions = definitions.concat(Array.isArray(parsed) ? parsed : [parsed]);
           }
         }
@@ -398,7 +423,11 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
           },
         });
         results.push({ name: def.name, action: 'created', serviceId: created.id });
-        await jobQueue.add('deploy-service', { jobId: `gitops-${created.id}-${Date.now()}`, serviceId: created.id, orgId });
+        await jobQueue.add('deploy-service', {
+          jobId: `gitops-${created.id}-${Date.now()}`,
+          serviceId: created.id,
+          orgId,
+        });
       }
     }
 
@@ -412,34 +441,42 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
     res.json({ synced: results.length, results });
   } catch (error) {
     logger.error('GitOps sync failed:', error);
-    res.status(500).json({ error: 'GitOps sync failed', message: error instanceof Error ? error.message : String(error) });
+    res.status(500).json({
+      error: 'GitOps sync failed',
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 });
 
 // Toggle org-level MFA requirement
-orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
-    const { requireMfa } = z.object({ requireMfa: z.boolean() }).parse(req.body);
+orgsRouter.patch(
+  '/:orgId/require-mfa',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
+      const { requireMfa } = z.object({ requireMfa: z.boolean() }).parse(req.body);
 
-    const org = await organizationRepository.update({
-      where: { id: orgId },
-      data: { requireMfa },
-      select: { id: true, name: true, requireMfa: true },
-    });
+      const org = await organizationRepository.update({
+        where: { id: orgId },
+        data: { requireMfa },
+        select: { id: true, name: true, requireMfa: true },
+      });
 
-    await auditRequest(req, {
-      action: 'ORG_SETTINGS_UPDATED',
-      resource: 'organization',
-      resourceId: org.id,
-      details: { requireMfa },
-    });
+      await auditRequest(req, {
+        action: 'ORG_SETTINGS_UPDATED',
+        resource: 'organization',
+        resourceId: org.id,
+        details: { requireMfa },
+      });
 
-    res.json(org);
-  } catch (err) {
-    next(err);
+      res.json(org);
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Team management
 orgsRouter.get('/:orgId/teams', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
@@ -447,7 +484,10 @@ orgsRouter.get('/:orgId/teams', authenticate, requireOrg('VIEWER'), async (req, 
     const orgId = (req.params as Record<string, string>).orgId;
     const teams = await teamRepository.findMany({
       where: { orgId },
-      include: { members: { include: { user: { select: { id: true, email: true, name: true } } } }, quota: true },
+      include: {
+        members: { include: { user: { select: { id: true, email: true, name: true } } } },
+        quota: true,
+      },
       orderBy: { createdAt: 'asc' },
     });
     res.json({ teams });
@@ -457,37 +497,49 @@ orgsRouter.get('/:orgId/teams', authenticate, requireOrg('VIEWER'), async (req, 
 });
 
 // Team quotas
-orgsRouter.get('/:orgId/teams/:teamId/quota', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const teamId = (req.params as Record<string, string>).teamId;
-    const quota = await teamQuotaRepository.findUnique({ where: { teamId } });
-    res.json({ quota });
-  } catch (err) {
-    next(err);
+orgsRouter.get(
+  '/:orgId/teams/:teamId/quota',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const teamId = (req.params as Record<string, string>).teamId;
+      const quota = await teamQuotaRepository.findUnique({ where: { teamId } });
+      res.json({ quota });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-orgsRouter.put('/:orgId/teams/:teamId/quota', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const teamId = (req.params as Record<string, string>).teamId;
-    const body = z.object({
-      maxCpuCores: z.number().int().min(1).optional().nullable(),
-      maxMemoryMB: z.number().int().min(1).optional().nullable(),
-      maxDiskGB: z.number().int().min(1).optional().nullable(),
-      maxServices: z.number().int().min(1).optional().nullable(),
-    }).parse(req.body);
+orgsRouter.put(
+  '/:orgId/teams/:teamId/quota',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const teamId = (req.params as Record<string, string>).teamId;
+      const body = z
+        .object({
+          maxCpuCores: z.number().int().min(1).optional().nullable(),
+          maxMemoryMB: z.number().int().min(1).optional().nullable(),
+          maxDiskGB: z.number().int().min(1).optional().nullable(),
+          maxServices: z.number().int().min(1).optional().nullable(),
+        })
+        .parse(req.body);
 
-    const quota = await teamQuotaRepository.upsert({
-      where: { teamId },
-      create: { teamId, ...body },
-      update: body,
-    });
+      const quota = await teamQuotaRepository.upsert({
+        where: { teamId },
+        create: { teamId, ...body },
+        update: body,
+      });
 
-    res.json({ quota });
-  } catch (err) {
-    next(err);
+      res.json({ quota });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // LDAP directory sync configuration
 orgsRouter.get('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
@@ -503,14 +555,16 @@ orgsRouter.get('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, re
 orgsRouter.put('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const body = z.object({
-      url: z.string().url(),
-      bindDn: z.string().min(1),
-      bindPassword: z.string().min(1),
-      baseDn: z.string().min(1),
-      groupFilter: z.string().optional(),
-      enabled: z.boolean().default(true),
-    }).parse(req.body);
+    const body = z
+      .object({
+        url: z.string().url(),
+        bindDn: z.string().min(1),
+        bindPassword: z.string().min(1),
+        baseDn: z.string().min(1),
+        groupFilter: z.string().optional(),
+        enabled: z.boolean().default(true),
+      })
+      .parse(req.body);
 
     const config = await ldapDirectoryConfigRepository.upsert({
       where: { orgId },
@@ -545,12 +599,14 @@ orgsRouter.post('/:orgId/ldap/sync', authenticate, requireOrg('ADMIN'), async (r
 orgsRouter.patch('/:orgId/saml', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const body = z.object({
-      samlEnabled: z.boolean().optional(),
-      samlEntityId: z.string().optional().nullable(),
-      samlMetadataUrl: z.string().url().optional().nullable(),
-      enforceSso: z.boolean().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        samlEnabled: z.boolean().optional(),
+        samlEntityId: z.string().optional().nullable(),
+        samlMetadataUrl: z.string().url().optional().nullable(),
+        enforceSso: z.boolean().optional(),
+      })
+      .parse(req.body);
 
     const org = await organizationRepository.update({
       where: { id: orgId },
@@ -560,7 +616,13 @@ orgsRouter.patch('/:orgId/saml', authenticate, requireOrg('ADMIN'), async (req, 
         samlMetadataUrl: body.samlMetadataUrl === null ? null : body.samlMetadataUrl,
         enforceSso: body.enforceSso,
       },
-      select: { id: true, samlEnabled: true, samlEntityId: true, samlMetadataUrl: true, enforceSso: true },
+      select: {
+        id: true,
+        samlEnabled: true,
+        samlEntityId: true,
+        samlMetadataUrl: true,
+        enforceSso: true,
+      },
     });
 
     await auditRequest(req, {
@@ -577,46 +639,55 @@ orgsRouter.patch('/:orgId/saml', authenticate, requireOrg('ADMIN'), async (req, 
 });
 
 // Update notification quiet hours
-orgsRouter.patch('/:orgId/quiet-hours', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
-    const body = z.object({
-      quietHoursEnabled: z.boolean().optional(),
-      quietHoursStart: z.number().int().min(0).max(1439).optional().nullable(),
-      quietHoursEnd: z.number().int().min(0).max(1439).optional().nullable(),
-    }).parse(req.body);
+orgsRouter.patch(
+  '/:orgId/quiet-hours',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
+      const body = z
+        .object({
+          quietHoursEnabled: z.boolean().optional(),
+          quietHoursStart: z.number().int().min(0).max(1439).optional().nullable(),
+          quietHoursEnd: z.number().int().min(0).max(1439).optional().nullable(),
+        })
+        .parse(req.body);
 
-    const org = await organizationRepository.update({
-      where: { id: orgId },
-      data: {
-        quietHoursEnabled: body.quietHoursEnabled,
-        quietHoursStart: body.quietHoursStart === null ? null : body.quietHoursStart,
-        quietHoursEnd: body.quietHoursEnd === null ? null : body.quietHoursEnd,
-      },
-      select: { id: true, quietHoursEnabled: true, quietHoursStart: true, quietHoursEnd: true },
-    });
+      const org = await organizationRepository.update({
+        where: { id: orgId },
+        data: {
+          quietHoursEnabled: body.quietHoursEnabled,
+          quietHoursStart: body.quietHoursStart === null ? null : body.quietHoursStart,
+          quietHoursEnd: body.quietHoursEnd === null ? null : body.quietHoursEnd,
+        },
+        select: { id: true, quietHoursEnabled: true, quietHoursStart: true, quietHoursEnd: true },
+      });
 
-    await auditRequest(req, {
-      action: 'ORG_SETTINGS_UPDATED',
-      resource: 'organization',
-      resourceId: org.id,
-      details: { quietHours: body },
-    });
+      await auditRequest(req, {
+        action: 'ORG_SETTINGS_UPDATED',
+        resource: 'organization',
+        resourceId: org.id,
+        details: { quietHours: body },
+      });
 
-    res.json(org);
-  } catch (err) {
-    next(err);
+      res.json(org);
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Update ACME / Let's Encrypt settings
 orgsRouter.patch('/:orgId/acme', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const { acmeEmail, acmeEnabled } = z.object({
-      acmeEmail: z.string().email().optional(),
-      acmeEnabled: z.boolean().optional(),
-    }).parse(req.body);
+    const { acmeEmail, acmeEnabled } = z
+      .object({
+        acmeEmail: z.string().email().optional(),
+        acmeEnabled: z.boolean().optional(),
+      })
+      .parse(req.body);
 
     const org = await organizationRepository.update({
       where: { id: orgId },
@@ -643,7 +714,8 @@ orgsRouter.post('/:orgId/acme/renew', authenticate, requireOrg('ADMIN'), async (
     const orgId = (req.params as Record<string, string>).orgId;
     const org = await organizationRepository.findUnique({ where: { id: orgId } });
     if (!org) throw new AppError(404, 'Organization not found', 'NOT_FOUND');
-    if (!org.acmeEnabled || !org.acmeEmail) throw new AppError(400, 'ACME not configured', 'NOT_CONFIGURED');
+    if (!org.acmeEnabled || !org.acmeEmail)
+      throw new AppError(400, 'ACME not configured', 'NOT_CONFIGURED');
 
     const domains = await serviceRepository.findMany({
       where: { orgId, domain: { not: null } },
@@ -658,12 +730,16 @@ orgsRouter.post('/:orgId/acme/renew', authenticate, requireOrg('ADMIN'), async (
       },
     });
 
-    await jobQueue.add('acme-renewal', {
-      jobId: job.id,
-      orgId,
-      email: org.acmeEmail,
-      domains: domains.map((d) => d.domain).filter(Boolean),
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'acme-renewal',
+      {
+        jobId: job.id,
+        orgId,
+        email: org.acmeEmail,
+        domains: domains.map((d) => d.domain).filter(Boolean),
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'ORG_SETTINGS_UPDATED',
@@ -682,10 +758,12 @@ orgsRouter.post('/:orgId/acme/renew', authenticate, requireOrg('ADMIN'), async (
 orgsRouter.patch('/:orgId/budget', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const { monthlyBudget, budgetCurrency } = z.object({
-      monthlyBudget: z.number().min(0).optional(),
-      budgetCurrency: z.string().min(1).max(3).optional(),
-    }).parse(req.body);
+    const { monthlyBudget, budgetCurrency } = z
+      .object({
+        monthlyBudget: z.number().min(0).optional(),
+        budgetCurrency: z.string().min(1).max(3).optional(),
+      })
+      .parse(req.body);
 
     const org = await organizationRepository.update({
       where: { id: orgId },
@@ -710,75 +788,87 @@ orgsRouter.patch('/:orgId/budget', authenticate, requireOrg('ADMIN'), async (req
 });
 
 // Cost allocation by service tags
-orgsRouter.get('/:orgId/costs-by-tag', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
-    const services = await serviceRepository.findMany({
-      where: { orgId, status: 'RUNNING' },
-      select: { tags: true, monthlyCost: true, costCurrency: true },
-    });
+orgsRouter.get(
+  '/:orgId/costs-by-tag',
+  authenticate,
+  requireOrg('VIEWER'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
+      const services = await serviceRepository.findMany({
+        where: { orgId, status: 'RUNNING' },
+        select: { tags: true, monthlyCost: true, costCurrency: true },
+      });
 
-    const totals: Record<string, { amount: number; currency: string; services: number }> = {};
-    for (const service of services) {
-      const tags = service.tags.length > 0 ? service.tags : ['untagged'];
-      for (const tag of tags) {
-        if (!totals[tag]) totals[tag] = { amount: 0, currency: service.costCurrency || 'EUR', services: 0 };
-        totals[tag].amount += Number(service.monthlyCost || 0);
-        totals[tag].services++;
+      const totals: Record<string, { amount: number; currency: string; services: number }> = {};
+      for (const service of services) {
+        const tags = service.tags.length > 0 ? service.tags : ['untagged'];
+        for (const tag of tags) {
+          if (!totals[tag])
+            totals[tag] = { amount: 0, currency: service.costCurrency || 'EUR', services: 0 };
+          totals[tag].amount += Number(service.monthlyCost || 0);
+          totals[tag].services++;
+        }
       }
+
+      const result = Object.entries(totals)
+        .map(([tag, data]) => ({ tag, ...data, amount: Math.round(data.amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount);
+
+      res.json({ tags: result, total: result.reduce((sum, t) => sum + t.amount, 0) });
+    } catch (err) {
+      next(err);
     }
-
-    const result = Object.entries(totals)
-      .map(([tag, data]) => ({ tag, ...data, amount: Math.round(data.amount * 100) / 100 }))
-      .sort((a, b) => b.amount - a.amount);
-
-    res.json({ tags: result, total: result.reduce((sum, t) => sum + t.amount, 0) });
-  } catch (err) {
-    next(err);
   }
-});
+);
 
 // Cost anomaly detection (current vs previous period)
-orgsRouter.get('/:orgId/cost-anomalies', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
-    const days = Math.min(Number(req.query.days) || 30, 365);
-    const threshold = Math.min(Number(req.query.threshold) || 20, 100);
+orgsRouter.get(
+  '/:orgId/cost-anomalies',
+  authenticate,
+  requireOrg('VIEWER'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
+      const days = Math.min(Number(req.query.days) || 30, 365);
+      const threshold = Math.min(Number(req.query.threshold) || 20, 100);
 
-    const now = new Date();
-    const currentStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-    const previousStart = new Date(currentStart.getTime() - days * 24 * 60 * 60 * 1000);
+      const now = new Date();
+      const currentStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+      const previousStart = new Date(currentStart.getTime() - days * 24 * 60 * 60 * 1000);
 
-    const servers = await serverRepository.findMany({
-      where: { orgId },
-      select: { id: true, costPerHour: true, status: true, createdAt: true },
-    });
+      const servers = await serverRepository.findMany({
+        where: { orgId },
+        select: { id: true, costPerHour: true, status: true, createdAt: true },
+      });
 
-    const hoursInPeriod = days * 24;
-    const currentSpend = servers
-      .filter((s) => s.status === 'CONNECTED')
-      .reduce((sum, s) => sum + Number(s.costPerHour || 0) * hoursInPeriod, 0);
+      const hoursInPeriod = days * 24;
+      const currentSpend = servers
+        .filter((s) => s.status === 'CONNECTED')
+        .reduce((sum, s) => sum + Number(s.costPerHour || 0) * hoursInPeriod, 0);
 
-    const previousSpend = servers
-      .filter((s) => s.createdAt < currentStart)
-      .reduce((sum, s) => sum + Number(s.costPerHour || 0) * hoursInPeriod, 0);
+      const previousSpend = servers
+        .filter((s) => s.createdAt < currentStart)
+        .reduce((sum, s) => sum + Number(s.costPerHour || 0) * hoursInPeriod, 0);
 
-    const increasePct = previousSpend > 0 ? ((currentSpend - previousSpend) / previousSpend) * 100 : 0;
-    const anomalous = increasePct > threshold;
+      const increasePct =
+        previousSpend > 0 ? ((currentSpend - previousSpend) / previousSpend) * 100 : 0;
+      const anomalous = increasePct > threshold;
 
-    res.json({
-      days,
-      threshold,
-      currentSpend,
-      previousSpend,
-      increasePct: Math.round(increasePct * 10) / 10,
-      anomalous,
-      serverCount: servers.filter((s) => s.status === 'CONNECTED').length,
-    });
-  } catch (err) {
-    next(err);
+      res.json({
+        days,
+        threshold,
+        currentSpend,
+        previousSpend,
+        increasePct: Math.round(increasePct * 10) / 10,
+        anomalous,
+        serverCount: servers.filter((s) => s.status === 'CONNECTED').length,
+      });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Get current spend vs budget
 orgsRouter.get('/:orgId/budget', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
@@ -865,7 +955,7 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
         } catch (secretError) {
           logger.error(
             `Failed to delete OpenBao secrets for service ${service.id}:`,
-            secretError instanceof Error ? secretError.message : String(secretError),
+            secretError instanceof Error ? secretError.message : String(secretError)
           );
         }
       }

@@ -35,7 +35,7 @@ export async function initServiceJob(job: Job) {
 export function createInfraProvider(service: ServiceWithInfra): InfraProvider {
   return createProvider(
     service.server.provider.type as ProviderType,
-    service.server.provider.credentials as Record<string, unknown>,
+    service.server.provider.credentials as Record<string, unknown>
   );
 }
 
@@ -46,7 +46,7 @@ export async function updateServiceStatus(
   serviceId: string,
   vmId: string,
   infra: InfraProvider,
-  status: 'RUNNING' | 'STOPPED',
+  status: 'RUNNING' | 'STOPPED'
 ): Promise<void> {
   const ip = status === 'RUNNING' ? await infra.getVMIP(vmId) : null;
   infra.disconnect();

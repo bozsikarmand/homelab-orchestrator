@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: POSTGRES_DB
     label: POSTGRES DB
     type: string
@@ -63,12 +63,12 @@ variables:
     label: AWS S3 BUCKET
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AWS_S3_REGION
     label: AWS S3 REGION
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ADMIN_EMAIL
     label: ADMIN EMAIL
     type: string
@@ -94,17 +94,17 @@ variables:
     label: SMTP DELIVERY METHOD
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SMTP_ADDRESS
     label: SMTP ADDRESS
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SMTP_USERNAME
     label: SMTP USERNAME
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SMTP_PASSWORD
     label: SMTP PASSWORD
     type: password

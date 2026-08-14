@@ -31,12 +31,13 @@ import { checkPwnedPassword } from '../../utils/password-check.js';
 
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string()
+  password: z
+    .string()
     .min(8, 'Password must be at least 8 characters')
     .max(128, 'Password must be at most 128 characters')
     .regex(
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
-      'Password must contain at least one uppercase letter, one lowercase letter, and one digit',
+      'Password must contain at least one uppercase letter, one lowercase letter, and one digit'
     ),
   name: z.string().min(1),
 });
@@ -56,7 +57,8 @@ bootstrapRouter.post('/register', async (req, res) => {
     const { mode } = await getAuthMode();
     if (mode === 'keycloak') {
       return res.status(403).json({
-        error: 'Registration is disabled. Users are provisioned automatically through the identity provider.',
+        error:
+          'Registration is disabled. Users are provisioned automatically through the identity provider.',
         code: 'BOOTSTRAP_REGISTER_DISABLED',
       });
     }
@@ -75,7 +77,9 @@ bootstrapRouter.post('/register', async (req, res) => {
     const isFirstUser = userCount === 0;
 
     if (!isFirstUser) {
-      return res.status(403).json({ error: 'Registration is disabled. Ask an admin for an invite.' });
+      return res
+        .status(403)
+        .json({ error: 'Registration is disabled. Ask an admin for an invite.' });
     }
 
     const existingUser = await userRepository.findUnique({
@@ -148,12 +152,14 @@ bootstrapRouter.post('/register', async (req, res) => {
         name: result.user.name,
         isPlatformAdmin: true,
       },
-      orgs: [{
-        id: result.org.id,
-        name: result.org.name,
-        slug: result.org.slug,
-        role: 'OWNER',
-      }],
+      orgs: [
+        {
+          id: result.org.id,
+          name: result.org.name,
+          slug: result.org.slug,
+          role: 'OWNER',
+        },
+      ],
       currentOrg: {
         id: result.org.id,
         name: result.org.name,
@@ -216,32 +222,41 @@ bootstrapRouter.post('/login', async (req, res) => {
     }
 
     if (!user.isActive) {
-      await audit({ ...auditContext, userId: user.id }, {
-        action: 'LOGIN_FAILED',
-        resource: 'auth',
-        details: { reason: 'Account disabled' },
-        success: false,
-      });
+      await audit(
+        { ...auditContext, userId: user.id },
+        {
+          action: 'LOGIN_FAILED',
+          resource: 'auth',
+          details: { reason: 'Account disabled' },
+          success: false,
+        }
+      );
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     if (!user.password) {
-      await audit({ ...auditContext, userId: user.id }, {
-        action: 'LOGIN_FAILED',
-        resource: 'auth',
-        details: { reason: 'No local password' },
-        success: false,
-      });
+      await audit(
+        { ...auditContext, userId: user.id },
+        {
+          action: 'LOGIN_FAILED',
+          resource: 'auth',
+          details: { reason: 'No local password' },
+          success: false,
+        }
+      );
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     if (!isValid) {
-      await audit({ ...auditContext, userId: user.id }, {
-        action: 'LOGIN_FAILED',
-        resource: 'auth',
-        details: { reason: 'Invalid password' },
-        success: false,
-      });
+      await audit(
+        { ...auditContext, userId: user.id },
+        {
+          action: 'LOGIN_FAILED',
+          resource: 'auth',
+          details: { reason: 'Invalid password' },
+          success: false,
+        }
+      );
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
@@ -281,11 +296,14 @@ bootstrapRouter.post('/login', async (req, res) => {
       },
     });
 
-    await audit({ ...auditContext, userId: user.id, orgId: defaultOrg?.org.id }, {
-      action: 'LOGIN',
-      resource: 'auth',
-      resourceId: user.id,
-    });
+    await audit(
+      { ...auditContext, userId: user.id, orgId: defaultOrg?.org.id },
+      {
+        action: 'LOGIN',
+        resource: 'auth',
+        resourceId: user.id,
+      }
+    );
 
     setAuthCookies(res, accessToken, refreshToken);
     res.json({
@@ -303,12 +321,14 @@ bootstrapRouter.post('/login', async (req, res) => {
         slug: m.org.slug,
         role: m.role,
       })),
-      currentOrg: defaultOrg ? {
-        id: defaultOrg.org.id,
-        name: defaultOrg.org.name,
-        slug: defaultOrg.org.slug,
-        role: defaultOrg.role,
-      } : null,
+      currentOrg: defaultOrg
+        ? {
+            id: defaultOrg.org.id,
+            name: defaultOrg.org.name,
+            slug: defaultOrg.org.slug,
+            role: defaultOrg.role,
+          }
+        : null,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -388,12 +408,14 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
         slug: m.org.slug,
         role: m.role,
       })),
-      currentOrg: defaultOrg ? {
-        id: defaultOrg.org.id,
-        name: defaultOrg.org.name,
-        slug: defaultOrg.org.slug,
-        role: defaultOrg.role,
-      } : null,
+      currentOrg: defaultOrg
+        ? {
+            id: defaultOrg.org.id,
+            name: defaultOrg.org.name,
+            slug: defaultOrg.org.slug,
+            role: defaultOrg.role,
+          }
+        : null,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -458,7 +480,7 @@ bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
     // Try in order based on active auth mode
     let verified = false;
     if (mode === 'keycloak') {
-      verified = await tryKeycloak() || await tryLocal();
+      verified = (await tryKeycloak()) || (await tryLocal());
     } else {
       verified = await tryLocal();
     }
@@ -553,7 +575,10 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
       },
     });
 
-    const appUrl = (process.env.ORCHESTRATOR_PUBLIC_URL || process.env.APP_URL || '').replace(/\/$/, '');
+    const appUrl = (process.env.ORCHESTRATOR_PUBLIC_URL || process.env.APP_URL || '').replace(
+      /\/$/,
+      ''
+    );
     const resetLink = appUrl ? `${appUrl}/reset-password?token=${token}` : '';
 
     if (!resetLink || !resetLink.startsWith('https://')) {
@@ -575,11 +600,13 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
 // Reset password with token
 bootstrapRouter.post('/reset-password', async (req, res) => {
   try {
-    const data = z.object({
-      email: z.string().email().optional(),
-      token: z.string().min(1),
-      password: z.string().min(8).max(128),
-    }).parse(req.body);
+    const data = z
+      .object({
+        email: z.string().email().optional(),
+        token: z.string().min(1),
+        password: z.string().min(8).max(128),
+      })
+      .parse(req.body);
 
     const tokenHash = createHash('sha256').update(data.token).digest('hex');
     const where: Record<string, unknown> = {
@@ -593,14 +620,24 @@ bootstrapRouter.post('/reset-password', async (req, res) => {
       where.userId = user.id;
     }
 
-    const resetToken = await passwordResetTokenRepository.findFirst({ where, include: { user: true } });
+    const resetToken = await passwordResetTokenRepository.findFirst({
+      where,
+      include: { user: true },
+    });
 
-    if (!resetToken || !resetToken.user) return res.status(400).json({ error: 'Invalid or expired token' });
+    if (!resetToken || !resetToken.user)
+      return res.status(400).json({ error: 'Invalid or expired token' });
 
     const hashedPassword = await hashPassword(data.password);
     await prisma.$transaction([
-      userRepository.update({ where: { id: resetToken.user.id }, data: { password: hashedPassword } }),
-      passwordResetTokenRepository.update({ where: { id: resetToken.id }, data: { usedAt: new Date() } }),
+      userRepository.update({
+        where: { id: resetToken.user.id },
+        data: { password: hashedPassword },
+      }),
+      passwordResetTokenRepository.update({
+        where: { id: resetToken.id },
+        data: { usedAt: new Date() },
+      }),
     ]);
 
     await audit(getAuditContext(req), {
@@ -640,8 +677,9 @@ bootstrapRouter.get('/me', authenticate, async (req, res, next) => {
       throw new AppError(404, 'User not found', 'NOT_FOUND');
     }
 
-    const currentOrg = user.orgMemberships.find((m) => m.orgId === req.user!.orgId)?.org
-      || user.orgMemberships[0]?.org;
+    const currentOrg =
+      user.orgMemberships.find((m) => m.orgId === req.user!.orgId)?.org ||
+      user.orgMemberships[0]?.org;
 
     res.json({
       user: {

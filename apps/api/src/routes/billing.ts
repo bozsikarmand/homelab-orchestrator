@@ -64,7 +64,7 @@ billingRouter.post('/checkout', authenticate, requireOrg('OWNER'), async (req, r
       orgId,
       plan,
       `${appUrl}/settings?billing=success`,
-      `${appUrl}/settings?billing=cancelled`,
+      `${appUrl}/settings?billing=cancelled`
     );
 
     res.json({ url });
@@ -187,35 +187,31 @@ billingRouter.post('/license/generate', authenticate, requirePlatformAdmin, asyn
 
 export const stripeWebhookRouter: Router = Router();
 
-stripeWebhookRouter.post(
-  '/',
-  raw({ type: 'application/json' }),
-  async (req, res) => {
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-    if (!webhookSecret) {
-      return res.status(400).json({ error: 'Webhook secret not configured' });
-    }
+stripeWebhookRouter.post('/', raw({ type: 'application/json' }), async (req, res) => {
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    return res.status(400).json({ error: 'Webhook secret not configured' });
+  }
 
-    const sig = req.headers['stripe-signature'] as string;
-    if (!sig) {
-      return res.status(400).json({ error: 'Missing stripe-signature header' });
-    }
+  const sig = req.headers['stripe-signature'] as string;
+  if (!sig) {
+    return res.status(400).json({ error: 'Missing stripe-signature header' });
+  }
 
-    let event: Stripe.Event;
-    try {
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
-    } catch (err) {
-      logger.error('Webhook signature verification failed:', err);
-      return res.status(400).json({ error: 'Invalid signature' });
-    }
+  let event: Stripe.Event;
+  try {
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+    event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+  } catch (err) {
+    logger.error('Webhook signature verification failed:', err);
+    return res.status(400).json({ error: 'Invalid signature' });
+  }
 
-    try {
-      await handleStripeWebhook(event);
-      res.json({ received: true });
-    } catch (error) {
-      logger.error('Webhook handler error:', error);
-      res.status(500).json({ error: 'Webhook handler failed' });
-    }
-  },
-);
+  try {
+    await handleStripeWebhook(event);
+    res.json({ received: true });
+  } catch (error) {
+    logger.error('Webhook handler error:', error);
+    res.status(500).json({ error: 'Webhook handler failed' });
+  }
+});

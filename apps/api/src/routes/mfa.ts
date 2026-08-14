@@ -2,7 +2,13 @@ import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
-import { enrollTotp, verifyEnrollment, listMfaMethods, removeMfaMethod, validateTotp } from '../services/mfa.js';
+import {
+  enrollTotp,
+  verifyEnrollment,
+  listMfaMethods,
+  removeMfaMethod,
+  validateTotp,
+} from '../services/mfa.js';
 import { audit, getAuditContext } from '../services/audit.js';
 
 export const mfaRouter: Router = Router();

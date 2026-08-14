@@ -50,7 +50,7 @@ export async function listWhitelist(target: SshTarget): Promise<WhitelistEntry[]
     const { stdout } = await sshCommand(
       target,
       `sudo cat ${DATA_DIR}/whitelist.json 2>/dev/null || echo '[]'`,
-      15000,
+      15000
     );
     const trimmed = stdout.trim() || '[]';
     const data = JSON.parse(trimmed);
@@ -74,7 +74,7 @@ export async function getWhitelistEnabled(target: SshTarget): Promise<boolean> {
     const { stdout } = await sshCommand(
       target,
       `sudo grep -E '^white-list=' ${DATA_DIR}/server.properties 2>/dev/null || true`,
-      15000,
+      15000
     );
     return stdout.trim().endsWith('=true');
   } catch {

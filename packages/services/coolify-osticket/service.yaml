@@ -32,7 +32,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_OSTICKET
     label: FQDN OSTICKET
     type: string
@@ -41,7 +41,7 @@ variables:
     label: CRON INTERVAL
     type: string
     required: false
-    default: "10"
+    default: '10'
   - name: OSTICKET_DATABASE
     label: OSTICKET DATABASE
     type: string

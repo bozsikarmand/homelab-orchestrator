@@ -5,15 +5,23 @@ import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
 
-export async function handleAcmeRenewal(job: { data: { jobId: string; orgId: string; email: string; domains: string[] } }): Promise<void> {
+export async function handleAcmeRenewal(job: {
+  data: { jobId: string; orgId: string; email: string; domains: string[] };
+}): Promise<void> {
   const { jobId, orgId, email, domains } = job.data;
   const logger = new JobLogger(jobId);
 
-  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({
+    where: { id: jobId },
+    data: { status: 'RUNNING', startedAt: new Date() },
+  });
 
   if (domains.length === 0) {
     await logger.warn('No domains configured for ACME renewal');
-    await jobRepository.update({ where: { id: jobId }, data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 } });
+    await jobRepository.update({
+      where: { id: jobId },
+      data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
+    });
     return;
   }
 
@@ -26,13 +34,19 @@ export async function handleAcmeRenewal(job: { data: { jobId: string; orgId: str
       'certonly',
       '--non-interactive',
       '--agree-tos',
-      '-m', email,
+      '-m',
+      email,
       '--dns-route53', // default DNS challenge; override via ACME_PLUGIN env
-      '-d', domains.join(','),
-      '--config-dir', `${LE_DIR}/config`,
-      '--work-dir', `${LE_DIR}/work`,
-      '--logs-dir', `${LE_DIR}/logs`,
-      '--deploy-hook', `echo "renewed ${domains.join(',')}"`,
+      '-d',
+      domains.join(','),
+      '--config-dir',
+      `${LE_DIR}/config`,
+      '--work-dir',
+      `${LE_DIR}/work`,
+      '--logs-dir',
+      `${LE_DIR}/logs`,
+      '--deploy-hook',
+      `echo "renewed ${domains.join(',')}"`,
     ];
 
     const plugin = process.env.ACME_PLUGIN || 'dns-route53';

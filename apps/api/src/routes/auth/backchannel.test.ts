@@ -16,7 +16,11 @@ vi.mock('../../services/config.js', () => ({
   // rejects arrow implementations as constructors.
   ConfigService: vi.fn().mockImplementation(function () {
     return {
-      getConfig: vi.fn().mockResolvedValue({ enabled: true, issuerUrl: 'https://idp.example.com', clientId: 'test-client' }),
+      getConfig: vi.fn().mockResolvedValue({
+        enabled: true,
+        issuerUrl: 'https://idp.example.com',
+        clientId: 'test-client',
+      }),
     };
   }),
 }));

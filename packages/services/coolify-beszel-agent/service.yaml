@@ -30,7 +30,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: TOKEN
     label: TOKEN
     type: password
@@ -47,7 +47,7 @@ variables:
     label: DISABLE SSH
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: LOG_LEVEL
     label: LOG LEVEL
     type: string
@@ -57,7 +57,7 @@ variables:
     label: SKIP GPU
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SYSTEM_NAME
     label: SYSTEM NAME
     type: string

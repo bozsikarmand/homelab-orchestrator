@@ -29,7 +29,10 @@ export function registerProvider(type: ProviderType, factory: ProviderFactory): 
  * Create a provider instance from its type and credentials.
  * Each call returns a NEW instance — callers are responsible for caching/cleanup.
  */
-export function createProvider(type: ProviderType, credentials: ProviderCredentials): InfraProvider {
+export function createProvider(
+  type: ProviderType,
+  credentials: ProviderCredentials
+): InfraProvider {
   const factory = factories.get(type);
   if (!factory) {
     throw new Error(`No provider registered for type: ${type}`);

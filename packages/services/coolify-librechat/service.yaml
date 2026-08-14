@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_LIBRECHAT
     label: FQDN LIBRECHAT
     type: string
@@ -75,22 +75,22 @@ variables:
     label: ALLOW EMAIL LOGIN
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: ALLOW_REGISTRATION
     label: ALLOW REGISTRATION
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: ALLOW_SOCIAL_LOGIN
     label: ALLOW SOCIAL LOGIN
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: ALLOW_SOCIAL_REGISTRATION
     label: ALLOW SOCIAL REGISTRATION
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: ALLOW_PASSWORD_RESET
     label: ALLOW PASSWORD RESET
     type: password
@@ -101,7 +101,7 @@ variables:
     label: ALLOW UNVERIFIED EMAIL LOGIN
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: SERVICE_PASSWORD_64_CREDS
     label: PASSWORD 64 CREDS
     type: password
@@ -142,17 +142,17 @@ variables:
     label: DEBUG LOGGING
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: DEBUG_OPENAI
     label: DEBUG OPENAI
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: NO_INDEX
     label: NO INDEX
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

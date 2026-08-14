@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_BOOKSTACK
     label: FQDN BOOKSTACK
     type: string
@@ -92,7 +92,7 @@ variables:
     label: MAIL PORT
     type: string
     required: false
-    default: "587"
+    default: '587'
   - name: MAIL_ENCRYPTION
     label: MAIL ENCRYPTION
     type: string

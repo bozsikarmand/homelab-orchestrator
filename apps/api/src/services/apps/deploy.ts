@@ -69,7 +69,9 @@ async function git(args: string[], env?: Record<string, string>): Promise<string
 
 async function resolveDockerHost(service: Service, config: AppConfig): Promise<Service> {
   if (config.docker_host_service_id) {
-    const host = await serviceRepository.findUnique({ where: { id: config.docker_host_service_id } });
+    const host = await serviceRepository.findUnique({
+      where: { id: config.docker_host_service_id },
+    });
     if (!host || host.catalogSlug !== 'docker-host' || host.status !== 'RUNNING') {
       throw new Error('Selected Docker Host service is not running');
     }
@@ -81,7 +83,9 @@ async function resolveDockerHost(service: Service, config: AppConfig): Promise<S
     orderBy: { createdAt: 'asc' },
   });
   if (hosts.length === 0) {
-    throw new Error('No running Docker Host in this organization — deploy a "Docker Host (App Platform)" service first');
+    throw new Error(
+      'No running Docker Host in this organization — deploy a "Docker Host (App Platform)" service first'
+    );
   }
   return hosts[0];
 }
@@ -100,7 +104,11 @@ async function hostSsh(host: Service): Promise<{ sshArgs: string[]; target: stri
   return { sshArgs, target: `deploy@${ip}`, ip };
 }
 
-async function runOnHost(host: Service, command: string, timeout = 300000): Promise<{ stdout: string; stderr: string }> {
+async function runOnHost(
+  host: Service,
+  command: string,
+  timeout = 300000
+): Promise<{ stdout: string; stderr: string }> {
   const { sshArgs, target } = await hostSsh(host);
   return sshExec(sshArgs, target, command, { timeout });
 }
@@ -120,15 +128,25 @@ async function allocatePort(service: Service, host: Service): Promise<number> {
   for (let port = APP_PORT_RANGE_START; port <= APP_PORT_RANGE_END; port++) {
     if (!used.has(port)) return port;
   }
-  throw new Error(`No free app port on Docker Host (range ${APP_PORT_RANGE_START}-${APP_PORT_RANGE_END} exhausted)`);
+  throw new Error(
+    `No free app port on Docker Host (range ${APP_PORT_RANGE_START}-${APP_PORT_RANGE_END} exhausted)`
+  );
 }
 
-async function ensureRepo(serviceId: string, repoUrl: string, branch: string, deployKeyPath: string | null): Promise<string> {
+async function ensureRepo(
+  serviceId: string,
+  repoUrl: string,
+  branch: string,
+  deployKeyPath: string | null
+): Promise<string> {
   const repoDir = path.join(APP_CACHE_ROOT, serviceId, 'repo');
   await fs.mkdir(repoDir, { recursive: true });
   const env = deployKeyPath ? { GIT_SSH_COMMAND: buildGitSshCommand(deployKeyPath) } : undefined;
 
-  const exists = await fs.access(path.join(repoDir, '.git')).then(() => true).catch(() => false);
+  const exists = await fs
+    .access(path.join(repoDir, '.git'))
+    .then(() => true)
+    .catch(() => false);
   if (!exists) {
     await git(['clone', '--branch', branch, '--single-branch', repoUrl, repoDir], env);
   } else {
@@ -157,7 +175,9 @@ async function pushEnvFile(host: Service, appDir: string, envVars: string): Prom
   const envPath = path.join(os.tmpdir(), `app-env-${Date.now()}`);
   await fs.writeFile(envPath, envVars, { mode: 0o600 });
   const { sshArgs, target } = await hostSsh(host);
-  await execFileAsync('scp', [...sshArgs, envPath, `${target}:${appDir}/app.env`], { timeout: 60000 });
+  await execFileAsync('scp', [...sshArgs, envPath, `${target}:${appDir}/app.env`], {
+    timeout: 60000,
+  });
   await runOnHost(host, `chmod 600 ${appDir}/app.env`);
   await fs.rm(envPath, { force: true }).catch(() => {});
 }
@@ -182,17 +202,24 @@ export interface DeployVariant {
   jobId?: string;
 }
 
-export async function deployApp(serviceId: string, logger: JobLogger, variant?: DeployVariant): Promise<void> {
+export async function deployApp(
+  serviceId: string,
+  logger: JobLogger,
+  variant?: DeployVariant
+): Promise<void> {
   const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const config = (service.config ?? {}) as AppConfig;
   const outputs = (service.outputs ?? {}) as AppOutputs;
 
   const imageRef = config.image?.trim() || null;
-  if (!imageRef && !config.git_repo_url) throw new Error('Either git_repo_url or image must be configured');
-  if (imageRef && variant?.refspec) throw new Error('Previews are only supported for git-built apps');
+  if (!imageRef && !config.git_repo_url)
+    throw new Error('Either git_repo_url or image must be configured');
+  if (imageRef && variant?.refspec)
+    throw new Error('Previews are only supported for git-built apps');
   const appPort = parseInt(config.app_port || '', 10);
-  if (!appPort || appPort <= 0 || appPort > 65535) throw new Error('app_port must be a valid container port');
+  if (!appPort || appPort <= 0 || appPort > 65535)
+    throw new Error('app_port must be a valid container port');
 
   const branch = config.git_branch || 'main';
   const host = await resolveDockerHost(service, config);
@@ -220,11 +247,16 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
       if (keyContent) deployKeyPath = await writeDeployKeyTemp(keyContent);
       await logger.info(`Fetching ${config.git_repo_url} (${branch})...`);
       const repoDir = await ensureRepo(serviceId, config.git_repo_url!, branch, deployKeyPath);
-      const env = deployKeyPath ? { GIT_SSH_COMMAND: buildGitSshCommand(deployKeyPath) } : undefined;
+      const env = deployKeyPath
+        ? { GIT_SSH_COMMAND: buildGitSshCommand(deployKeyPath) }
+        : undefined;
 
       if (isPreview && variant?.refspec && variant.refBranch) {
         await logger.info(`Fetching preview ref ${variant.refspec}...`);
-        await git(['-C', repoDir, 'fetch', 'origin', `${variant.refspec}:${variant.refBranch}`], env);
+        await git(
+          ['-C', repoDir, 'fetch', 'origin', `${variant.refspec}:${variant.refBranch}`],
+          env
+        );
         await git(['-C', repoDir, 'checkout', variant.refBranch], env);
       }
 
@@ -236,12 +268,21 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
       await runOnHost(host, `mkdir -p ${appDir}`);
       const { sshArgs, target } = await hostSsh(host);
       await logger.info('Uploading app sources...');
-      await execFileAsync('rsync', [
-        '-az', '--delete', '--exclude', '.git',
-        '-L', // follow symlinks — a checked-out preview branch shares the repo dir
-        '-e', `ssh ${sshArgs.join(' ')}`,
-        `${repoDir}/`, `${target}:${appDir}/`,
-      ], { timeout: 600000 });
+      await execFileAsync(
+        'rsync',
+        [
+          '-az',
+          '--delete',
+          '--exclude',
+          '.git',
+          '-L', // follow symlinks — a checked-out preview branch shares the repo dir
+          '-e',
+          `ssh ${sshArgs.join(' ')}`,
+          `${repoDir}/`,
+          `${target}:${appDir}/`,
+        ],
+        { timeout: 600000 }
+      );
 
       // Build on the host
       imageTag = `${containerName}:${sha8}`;
@@ -276,12 +317,14 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
     await runOnHost(host, `podman rm -f ${containerName} 2>/dev/null || true`);
     await runOnHost(
       host,
-      `podman run -d --name ${containerName} --restart unless-stopped -p ${hostPort}:${appPort} ${envFlag} ${imageTag}`,
+      `podman run -d --name ${containerName} --restart unless-stopped -p ${hostPort}:${appPort} ${envFlag} ${imageTag}`
     );
 
     // 7. Persist state
     if (isPreview) {
-      const previews = Array.isArray((outputs as any).previews) ? [...(outputs as any).previews] : [];
+      const previews = Array.isArray((outputs as any).previews)
+        ? [...(outputs as any).previews]
+        : [];
       const pr = variant!.refBranch!.replace(/^pr-/, '');
       const idx = previews.findIndex((p: any) => String(p.pr) === pr);
       const record = {
@@ -294,7 +337,8 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
         deployedAt: new Date().toISOString(),
         jobId: variant?.jobId,
       };
-      if (idx >= 0) previews[idx] = record; else previews.push(record);
+      if (idx >= 0) previews[idx] = record;
+      else previews.push(record);
       await serviceRepository.update({
         where: { id: serviceId },
         data: { outputs: { ...outputs, previews } as any },
@@ -304,7 +348,10 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
         docker_host_id: host.id,
         app_port_host: hostPort,
         commit_sha: commitSha,
-        previous_sha: outputs.commit_sha && outputs.commit_sha !== commitSha ? outputs.commit_sha : outputs.previous_sha,
+        previous_sha:
+          outputs.commit_sha && outputs.commit_sha !== commitSha
+            ? outputs.commit_sha
+            : outputs.previous_sha,
         container_name: containerName,
         image_tag: imageTag,
         previews: (outputs as any).previews,
@@ -328,16 +375,19 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
           definition,
           host.ipAddress!,
           logger,
-          hostPort,
+          hostPort
         );
       }
     } catch (err: any) {
       await logger.warn(`CF DNS setup failed (non-critical): ${err.message}`);
     }
 
-    await logger.info(`App deployed: https://${hostname} → :${hostPort} (${imageRef ?? commitSha.slice(0, 8)})`);
+    await logger.info(
+      `App deployed: https://${hostname} → :${hostPort} (${imageRef ?? commitSha.slice(0, 8)})`
+    );
   } finally {
-    if (deployKeyPath) await fs.rm(path.dirname(deployKeyPath), { recursive: true, force: true }).catch(() => {});
+    if (deployKeyPath)
+      await fs.rm(path.dirname(deployKeyPath), { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -366,9 +416,14 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
   await logger.info(`Rolling back to ${prevSha8}...`);
 
   // Fast path: the previous image is still on the host — just restart it
-  const imageCheck = await runOnHost(host, `podman image exists ${prevImage} && echo yes || echo no`);
+  const imageCheck = await runOnHost(
+    host,
+    `podman image exists ${prevImage} && echo yes || echo no`
+  );
   if (imageCheck.stdout.trim() !== 'yes') {
-    throw new Error(`Previous image ${prevImage} no longer exists on the host — redeploy that commit instead`);
+    throw new Error(
+      `Previous image ${prevImage} no longer exists on the host — redeploy that commit instead`
+    );
   }
 
   const appPort = parseInt(config.app_port || '', 10);
@@ -377,7 +432,7 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
   await runOnHost(host, `podman rm -f ${outputs.container_name} 2>/dev/null || true`);
   await runOnHost(
     host,
-    `podman run -d --name ${outputs.container_name} --restart unless-stopped -p ${outputs.app_port_host}:${appPort} ${envFlag} ${prevImage}`,
+    `podman run -d --name ${outputs.container_name} --restart unless-stopped -p ${outputs.app_port_host}:${appPort} ${envFlag} ${prevImage}`
   );
 
   const newOutputs: AppOutputs = {
@@ -398,7 +453,9 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
 // Preview status checks (GitHub / GitLab)
 // ---------------------------------------------------------------------------
 
-function parseGitRepoUrl(repoUrl: string): { owner?: string; repo?: string; projectPath?: string } | null {
+function parseGitRepoUrl(
+  repoUrl: string
+): { owner?: string; repo?: string; projectPath?: string } | null {
   try {
     // SSH: git@github.com:owner/repo.git
     // HTTPS: https://github.com/owner/repo.git
@@ -429,25 +486,23 @@ async function httpJsonRequest(
   url: string,
   method: string,
   headers: Record<string, string>,
-  body?: unknown,
+  body?: unknown
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const client = url.startsWith('https:') ? httpsRequest : httpRequest;
-    const req = client(
-      url,
-      { method, headers },
-      (res) => {
-        let data = '';
-        res.on('data', (chunk) => { data += chunk; });
-        res.on('end', () => {
-          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-            resolve();
-          } else {
-            reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
-          }
-        });
-      },
-    );
+    const req = client(url, { method, headers }, (res) => {
+      let data = '';
+      res.on('data', (chunk) => {
+        data += chunk;
+      });
+      res.on('end', () => {
+        if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+          resolve();
+        } else {
+          reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
+        }
+      });
+    });
     req.on('error', reject);
     if (body) req.write(JSON.stringify(body));
     req.end();
@@ -461,7 +516,7 @@ export async function postPreviewStatus(
   state: 'pending' | 'success' | 'failure',
   hostname: string,
   logger: JobLogger,
-  description?: string,
+  description?: string
 ): Promise<void> {
   if (!provider || !sha) return;
 
@@ -477,7 +532,13 @@ export async function postPreviewStatus(
 
   const url = `https://${hostname}`;
   const ctx = 'homelab/preview';
-  const desc = description || (state === 'pending' ? 'Preview deploying...' : state === 'success' ? 'Preview ready' : 'Preview deploy failed');
+  const desc =
+    description ||
+    (state === 'pending'
+      ? 'Preview deploying...'
+      : state === 'success'
+        ? 'Preview ready'
+        : 'Preview deploy failed');
 
   try {
     if (provider === 'github' && repo.owner && repo.repo) {
@@ -490,7 +551,7 @@ export async function postPreviewStatus(
           'User-Agent': 'homelab-orchestrator',
           'Content-Type': 'application/json',
         },
-        { state, target_url: url, description: desc, context: ctx },
+        { state, target_url: url, description: desc, context: ctx }
       );
       await logger.info(`GitHub status updated: ${state} for ${sha}`);
     } else if (provider === 'gitlab' && repo.projectPath) {
@@ -502,7 +563,12 @@ export async function postPreviewStatus(
           'PRIVATE-TOKEN': token,
           'Content-Type': 'application/json',
         },
-        { state: state === 'pending' ? 'running' : state === 'success' ? 'success' : 'failed', target_url: url, description: desc, name: ctx },
+        {
+          state: state === 'pending' ? 'running' : state === 'success' ? 'success' : 'failed',
+          target_url: url,
+          description: desc,
+          name: ctx,
+        }
       );
       await logger.info(`GitLab status updated: ${state} for ${sha}`);
     }
@@ -515,7 +581,11 @@ export async function postPreviewStatus(
 // Preview cleanup (PR closed/merged)
 // ---------------------------------------------------------------------------
 
-export async function destroyPreview(serviceId: string, pr: string, logger: JobLogger): Promise<void> {
+export async function destroyPreview(
+  serviceId: string,
+  pr: string,
+  logger: JobLogger
+): Promise<void> {
   const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const outputs = (service.outputs ?? {}) as AppOutputs & { previews?: any[] };
@@ -532,7 +602,7 @@ export async function destroyPreview(serviceId: string, pr: string, logger: JobL
     const host = await serviceRepository.findUnique({ where: { id: outputs.docker_host_id } });
     if (host) {
       await runOnHost(host, `podman rm -f ${preview.container} 2>/dev/null || true`).catch((e) =>
-        logger.warn(`Container removal failed: ${e.message}`),
+        logger.warn(`Container removal failed: ${e.message}`)
       );
       const id8 = serviceId.slice(-8);
       await runOnHost(host, `rm -rf /opt/apps/${id8}-pr${pr}`).catch(() => {});
@@ -543,7 +613,11 @@ export async function destroyPreview(serviceId: string, pr: string, logger: JobL
   // Remove DNS record + tunnel ingress for the preview hostname
   try {
     const configService = getConfigService();
-    const cfConfig = await configService.getConfig<{ zoneId?: string; accountId?: string; tunnelId?: string }>('cloudflare.config');
+    const cfConfig = await configService.getConfig<{
+      zoneId?: string;
+      accountId?: string;
+      tunnelId?: string;
+    }>('cloudflare.config');
     const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
     if (cfConfig?.zoneId && cfConfig.accountId && cfToken) {
       const { CloudflareClient } = await import('../cloudflare.js');
@@ -555,7 +629,9 @@ export async function destroyPreview(serviceId: string, pr: string, logger: JobL
         await logger.info(`CF DNS removed: ${preview.hostname}`);
       }
       if (cfConfig.tunnelId) {
-        await cf.removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, preview.hostname).catch(() => {});
+        await cf
+          .removeIngressRule(cfConfig.accountId, cfConfig.tunnelId, preview.hostname)
+          .catch(() => {});
       }
     }
   } catch (err: any) {
@@ -585,7 +661,7 @@ export async function destroyApp(serviceId: string, logger: JobLogger): Promise<
   if (Array.isArray(outputs.previews)) {
     for (const preview of outputs.previews) {
       await destroyPreview(serviceId, String(preview.pr), logger).catch((e) =>
-        logger.warn(`Preview cleanup failed for PR #${preview.pr}: ${e.message}`),
+        logger.warn(`Preview cleanup failed for PR #${preview.pr}: ${e.message}`)
       );
     }
   }
@@ -595,8 +671,8 @@ export async function destroyApp(serviceId: string, logger: JobLogger): Promise<
     if (host) {
       const id8 = serviceId.slice(-8);
       await logger.info(`Removing container ${outputs.container_name} on ${host.name}...`);
-      await runOnHost(host, `podman rm -f ${outputs.container_name} 2>/dev/null || true`).catch((e) =>
-        logger.warn(`Container removal failed: ${e.message}`),
+      await runOnHost(host, `podman rm -f ${outputs.container_name} 2>/dev/null || true`).catch(
+        (e) => logger.warn(`Container removal failed: ${e.message}`)
       );
       await runOnHost(host, `rm -rf /opt/apps/${id8}`).catch(() => {});
       await runOnHost(host, `podman image prune -f 2>/dev/null || true`).catch(() => {});
@@ -615,7 +691,9 @@ export async function destroyApp(serviceId: string, logger: JobLogger): Promise<
   }
 
   // Local repo cache
-  await fs.rm(path.join(APP_CACHE_ROOT, serviceId), { recursive: true, force: true }).catch(() => {});
+  await fs
+    .rm(path.join(APP_CACHE_ROOT, serviceId), { recursive: true, force: true })
+    .catch(() => {});
 
   // Same contract as the terraform destroy flow: the service row is deleted
   await serviceRepository.delete({ where: { id: serviceId } });

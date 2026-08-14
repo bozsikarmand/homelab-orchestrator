@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: MARIADB_DATABASE
     label: MARIADB DATABASE
     type: string
@@ -69,7 +69,7 @@ variables:
     label: DISPLAY ERRORS
     type: string
     required: false
-    default: "FALSE"
+    default: 'FALSE'
   - name: TIMEZONE
     label: TIMEZONE
     type: string

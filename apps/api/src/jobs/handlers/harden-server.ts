@@ -8,7 +8,8 @@ import { stringify as stringifyYaml } from 'yaml';
 import { JobLogger } from '../log.js';
 import { buildSshArgs, resolveProviderKeyPath } from '../../services/deploy/ssh.js';
 
-const IPV4_CIDR_RE = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/(?:[0-9]|[1-2][0-9]|3[0-2]))?$/;
+const IPV4_CIDR_RE =
+  /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/(?:[0-9]|[1-2][0-9]|3[0-2]))?$/;
 const POSIX_USERNAME_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
 
 function validateInputs(ipAddress: string, sshUser: string): void {
@@ -51,7 +52,9 @@ export async function handleHardenServer(job: Job): Promise<void> {
 
   const sshUser = server.sshUser || 'root';
   validateInputs(server.ipAddress, sshUser);
-  const ansibleHost = server.ipAddress.includes('/') ? server.ipAddress.split('/')[0] : server.ipAddress;
+  const ansibleHost = server.ipAddress.includes('/')
+    ? server.ipAddress.split('/')[0]
+    : server.ipAddress;
 
   const inventoryDir = await fs.mkdtemp(path.join(os.tmpdir(), 'harden-'));
   const inventoryPath = path.join(inventoryDir, 'inventory.yml');
@@ -80,13 +83,13 @@ export async function handleHardenServer(job: Job): Promise<void> {
   await logger.progress(30);
 
   const exitCode = await new Promise<number>((resolve, reject) => {
-    const child = spawn('ansible-playbook', [
-      '-i', inventoryPath,
-      '--timeout', '30',
-      playbookPath,
-    ], {
-      env: { ...process.env, ANSIBLE_HOST_KEY_CHECKING: 'False' },
-    });
+    const child = spawn(
+      'ansible-playbook',
+      ['-i', inventoryPath, '--timeout', '30', playbookPath],
+      {
+        env: { ...process.env, ANSIBLE_HOST_KEY_CHECKING: 'False' },
+      }
+    );
 
     child.stdout?.on('data', (data: Buffer) => {
       for (const line of data.toString().split('\n')) {

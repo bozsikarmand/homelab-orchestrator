@@ -19,7 +19,7 @@ services:
         - nc
         - -z
         - localhost
-        - "5212"
+        - '5212'
       interval: 20s
       timeout: 10s
       retries: 3

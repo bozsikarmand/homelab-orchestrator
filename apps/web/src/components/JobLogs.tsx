@@ -16,13 +16,22 @@ const levelColors: Record<string, string> = {
 // eslint-disable-next-line no-control-regex
 const ANSI_REGEX = /\u001b\[((?:\d+;?)*)m/g;
 const ANSI_TO_TW: Record<string, string> = {
-  '0;30': 'text-gray-700', '0;31': 'text-red-500',  '0;32': 'text-green-500',
-  '0;33': 'text-yellow-500','0;34': 'text-blue-400', '0;35': 'text-fuchsia-500',
-  '0;36': 'text-cyan-400',  '0;37': 'text-gray-200',
-  '1;30': 'text-gray-500 font-bold', '1;31': 'text-red-400 font-bold',
-  '1;32': 'text-green-400 font-bold','1;33': 'text-yellow-400 font-bold',
-  '1;34': 'text-blue-300 font-bold', '1;35': 'text-fuchsia-400 font-bold',
-  '1;36': 'text-cyan-300 font-bold', '1;37': 'text-white font-bold',
+  '0;30': 'text-gray-700',
+  '0;31': 'text-red-500',
+  '0;32': 'text-green-500',
+  '0;33': 'text-yellow-500',
+  '0;34': 'text-blue-400',
+  '0;35': 'text-fuchsia-500',
+  '0;36': 'text-cyan-400',
+  '0;37': 'text-gray-200',
+  '1;30': 'text-gray-500 font-bold',
+  '1;31': 'text-red-400 font-bold',
+  '1;32': 'text-green-400 font-bold',
+  '1;33': 'text-yellow-400 font-bold',
+  '1;34': 'text-blue-300 font-bold',
+  '1;35': 'text-fuchsia-400 font-bold',
+  '1;36': 'text-cyan-300 font-bold',
+  '1;37': 'text-white font-bold',
   '1': 'font-bold',
 };
 
@@ -40,19 +49,31 @@ function renderAnsi(text: string): ReactNode {
   while ((m = ANSI_REGEX.exec(text)) !== null) {
     if (m.index > lastIdx) {
       const seg = text.slice(lastIdx, m.index);
-      parts.push(currentClass
-        ? <span key={key++} className={currentClass}>{seg}</span>
-        : <Fragment key={key++}>{seg}</Fragment>);
+      parts.push(
+        currentClass ? (
+          <span key={key++} className={currentClass}>
+            {seg}
+          </span>
+        ) : (
+          <Fragment key={key++}>{seg}</Fragment>
+        )
+      );
     }
     const code = m[1] || '';
-    currentClass = (code === '0' || code === '') ? '' : (ANSI_TO_TW[code] || '');
+    currentClass = code === '0' || code === '' ? '' : ANSI_TO_TW[code] || '';
     lastIdx = m.index + m[0].length;
   }
   if (lastIdx < text.length) {
     const seg = text.slice(lastIdx);
-    parts.push(currentClass
-      ? <span key={key++} className={currentClass}>{seg}</span>
-      : <Fragment key={key++}>{seg}</Fragment>);
+    parts.push(
+      currentClass ? (
+        <span key={key++} className={currentClass}>
+          {seg}
+        </span>
+      ) : (
+        <Fragment key={key++}>{seg}</Fragment>
+      )
+    );
   }
   return parts;
 }
@@ -68,19 +89,22 @@ type LogRow = {
   createdAt: string | Date;
 };
 
-const Row = memo(function Row({ log }: { log: LogRow }) {
-  const time = useMemo(() => new Date(log.createdAt).toLocaleTimeString(), [log.createdAt]);
-  const rendered = useMemo(() => renderAnsi(log.message), [log.message]);
-  return (
-    <div className="flex gap-2">
-      <span className="text-gray-500 shrink-0 text-xs mt-0.5">{time}</span>
-      <span className={clsx('text-xs font-bold w-12 shrink-0', levelColors[log.level])}>
-        [{log.level}]
-      </span>
-      <span className="text-gray-200 whitespace-pre-wrap break-all">{rendered}</span>
-    </div>
-  );
-}, (a, b) => a.log.id === b.log.id && a.log.message === b.log.message);
+const Row = memo(
+  function Row({ log }: { log: LogRow }) {
+    const time = useMemo(() => new Date(log.createdAt).toLocaleTimeString(), [log.createdAt]);
+    const rendered = useMemo(() => renderAnsi(log.message), [log.message]);
+    return (
+      <div className="flex gap-2">
+        <span className="text-gray-500 shrink-0 text-xs mt-0.5">{time}</span>
+        <span className={clsx('text-xs font-bold w-12 shrink-0', levelColors[log.level])}>
+          [{log.level}]
+        </span>
+        <span className="text-gray-200 whitespace-pre-wrap break-all">{rendered}</span>
+      </div>
+    );
+  },
+  (a, b) => a.log.id === b.log.id && a.log.message === b.log.message
+);
 
 export function JobLogs({ jobId }: { jobId: string | null }) {
   const { t } = useTranslation();
@@ -153,11 +177,15 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
 
       {/* Status */}
       {isComplete && (
-        <div className={clsx(
-          'text-sm font-medium',
-          status === 'COMPLETED' ? 'text-green-600' : 'text-red-600',
-        )}>
-          {status === 'COMPLETED' ? t('jobs.completedSuccessfully') : t('jobs.failedWithError', { error: error || t('jobs.unknownError') })}
+        <div
+          className={clsx(
+            'text-sm font-medium',
+            status === 'COMPLETED' ? 'text-green-600' : 'text-red-600'
+          )}
+        >
+          {status === 'COMPLETED'
+            ? t('jobs.completedSuccessfully')
+            : t('jobs.failedWithError', { error: error || t('jobs.unknownError') })}
         </div>
       )}
     </div>

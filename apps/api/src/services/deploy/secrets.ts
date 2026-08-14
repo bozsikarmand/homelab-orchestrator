@@ -27,9 +27,9 @@ export async function registerWithDatabaseEngine(
   definition: ServiceDefinition,
   tfvars: Record<string, unknown>,
   outputs: Record<string, unknown>,
-  logger: JobLogger,
+  logger: JobLogger
 ): Promise<void> {
-  const hasOracleDb = (definition.variables ?? []).some(v => v.name === 'oracle_sys_password');
+  const hasOracleDb = (definition.variables ?? []).some((v) => v.name === 'oracle_sys_password');
   if (!hasOracleDb) return;
 
   const dbService = await getOpenBaoDatabaseService();
@@ -41,7 +41,9 @@ export async function registerWithDatabaseEngine(
   try {
     const dbIpOutput = outputs['db_vm_ip'] ?? outputs['vm_ip'];
     const dbIp = dbIpOutput
-      ? typeof dbIpOutput === 'object' ? (dbIpOutput as Record<string, unknown>).value as string : String(dbIpOutput)
+      ? typeof dbIpOutput === 'object'
+        ? ((dbIpOutput as Record<string, unknown>).value as string)
+        : String(dbIpOutput)
       : null;
 
     if (!dbIp) {
@@ -59,7 +61,9 @@ export async function registerWithDatabaseEngine(
     const oracleVersion = String(tfvars['oracle_version'] || '26ai');
     const serviceName = oracleVersion === '19c' ? 'XEPDB1' : 'FREEPDB1';
 
-    await logger.info(`Registering Oracle DB (${host}:1521/${serviceName}) with OpenBao Database Engine...`);
+    await logger.info(
+      `Registering Oracle DB (${host}:1521/${serviceName}) with OpenBao Database Engine...`
+    );
 
     await dbService.registerOracleDb({
       serviceId: service.id,
@@ -97,7 +101,7 @@ export async function installOpenBaoAgent(
   ephemeralKeys: Map<string, EphemeralKeyPair>,
   provider: Provider,
   logger: JobLogger,
-  serviceDefinition?: ServiceDefinition,
+  serviceDefinition?: ServiceDefinition
 ): Promise<void> {
   const bao = await getOpenBaoClient();
   if (!bao) return;
@@ -117,10 +121,11 @@ export async function installOpenBaoAgent(
 
   const baoOutputs = openbaoService.outputs as Record<string, unknown> | null;
   const apiAddrOutput = baoOutputs?.api_addr;
-  const openbaoAddr = (typeof apiAddrOutput === 'object' && apiAddrOutput !== null
-    ? (apiAddrOutput as Record<string, unknown>).value
-    : apiAddrOutput)
-    ?? (openbaoService.ipAddress ? `https://${openbaoService.ipAddress}:8200` : null);
+  const openbaoAddr =
+    (typeof apiAddrOutput === 'object' && apiAddrOutput !== null
+      ? (apiAddrOutput as Record<string, unknown>).value
+      : apiAddrOutput) ??
+    (openbaoService.ipAddress ? `https://${openbaoService.ipAddress}:8200` : null);
   if (!openbaoAddr) return;
 
   const creds = provider.credentials as Record<string, unknown>;
@@ -133,7 +138,10 @@ export async function installOpenBaoAgent(
     const ipKey = `${prefix}_vm_ip`;
     const ipOutput = outputs[ipKey];
     if (ipOutput) {
-      const ip = typeof ipOutput === 'object' ? (ipOutput as Record<string, unknown>).value as string : String(ipOutput);
+      const ip =
+        typeof ipOutput === 'object'
+          ? ((ipOutput as Record<string, unknown>).value as string)
+          : String(ipOutput);
       const stripped = ip.includes('/') ? ip.split('/')[0] : ip;
       vmEntries.push({ role: prefix, ip: stripped, keyPath: key.privateKeyPath });
     }
@@ -143,7 +151,10 @@ export async function installOpenBaoAgent(
   if (vmEntries.length === 0 && ephemeralKeys.has('')) {
     const ipOutput = outputs['vm_ip'] ?? outputs['ip_address'];
     if (ipOutput) {
-      const ip = typeof ipOutput === 'object' ? (ipOutput as Record<string, unknown>).value as string : String(ipOutput);
+      const ip =
+        typeof ipOutput === 'object'
+          ? ((ipOutput as Record<string, unknown>).value as string)
+          : String(ipOutput);
       const stripped = ip.includes('/') ? ip.split('/')[0] : ip;
       vmEntries.push({ role: 'app', ip: stripped, keyPath: ephemeralKeys.get('')!.privateKeyPath });
     }
@@ -165,25 +176,43 @@ export async function installOpenBaoAgent(
       const target = `deploy@${vm.ip}`;
 
       // Install agent binary
-      await execFileAsync('ssh', [...sshBase, target,
-        `curl -fSL https://github.com/openbao/openbao/releases/download/v${baoVersion}/bao_${baoVersion}_Linux_x86_64.tar.gz | sudo tar xz -C /usr/local/bin bao && sudo chmod 755 /usr/local/bin/bao`,
-      ], { timeout: 120000 });
+      await execFileAsync(
+        'ssh',
+        [
+          ...sshBase,
+          target,
+          `curl -fSL https://github.com/openbao/openbao/releases/download/v${baoVersion}/bao_${baoVersion}_Linux_x86_64.tar.gz | sudo tar xz -C /usr/local/bin bao && sudo chmod 755 /usr/local/bin/bao`,
+        ],
+        { timeout: 120000 }
+      );
 
       // Create agent user and directories
-      await execFileAsync('ssh', [...sshBase, target,
-        'sudo id openbao-agent &>/dev/null || sudo useradd --system --home-dir /etc/openbao-agent --shell /usr/sbin/nologin openbao-agent && ' +
-        'sudo mkdir -p /etc/openbao-agent /var/lib/openbao-agent/rendered && ' +
-        'sudo chown openbao-agent:openbao-agent /etc/openbao-agent /var/lib/openbao-agent /var/lib/openbao-agent/rendered && ' +
-        'sudo chmod 750 /etc/openbao-agent /var/lib/openbao-agent',
-      ], { timeout: 30000 });
+      await execFileAsync(
+        'ssh',
+        [
+          ...sshBase,
+          target,
+          'sudo id openbao-agent &>/dev/null || sudo useradd --system --home-dir /etc/openbao-agent --shell /usr/sbin/nologin openbao-agent && ' +
+            'sudo mkdir -p /etc/openbao-agent /var/lib/openbao-agent/rendered && ' +
+            'sudo chown openbao-agent:openbao-agent /etc/openbao-agent /var/lib/openbao-agent /var/lib/openbao-agent/rendered && ' +
+            'sudo chmod 750 /etc/openbao-agent /var/lib/openbao-agent',
+        ],
+        { timeout: 30000 }
+      );
 
       // Write AppRole credentials
-      await execFileAsync('ssh', [...sshBase, target,
-        `sudo tee /etc/openbao-agent/role-id > /dev/null <<'ROLE'\n${appRole.roleId}\nROLE\n` +
-        `sudo tee /etc/openbao-agent/secret-id > /dev/null <<'SECRET'\n${appRole.secretId}\nSECRET\n` +
-        'sudo chmod 600 /etc/openbao-agent/role-id /etc/openbao-agent/secret-id && ' +
-        'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/role-id /etc/openbao-agent/secret-id',
-      ], { timeout: 15000 });
+      await execFileAsync(
+        'ssh',
+        [
+          ...sshBase,
+          target,
+          `sudo tee /etc/openbao-agent/role-id > /dev/null <<'ROLE'\n${appRole.roleId}\nROLE\n` +
+            `sudo tee /etc/openbao-agent/secret-id > /dev/null <<'SECRET'\n${appRole.secretId}\nSECRET\n` +
+            'sudo chmod 600 /etc/openbao-agent/role-id /etc/openbao-agent/secret-id && ' +
+            'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/role-id /etc/openbao-agent/secret-id',
+        ],
+        { timeout: 15000 }
+      );
 
       // Write agent.hcl config.
       //
@@ -225,11 +254,17 @@ auto_auth {
   }
 }`;
 
-      await execFileAsync('ssh', [...sshBase, target,
-        `sudo tee /etc/openbao-agent/agent.hcl > /dev/null <<'EOHCL'\n${agentHcl}\nEOHCL\n` +
-        'sudo chmod 640 /etc/openbao-agent/agent.hcl && ' +
-        'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/agent.hcl',
-      ], { timeout: 15000 });
+      await execFileAsync(
+        'ssh',
+        [
+          ...sshBase,
+          target,
+          `sudo tee /etc/openbao-agent/agent.hcl > /dev/null <<'EOHCL'\n${agentHcl}\nEOHCL\n` +
+            'sudo chmod 640 /etc/openbao-agent/agent.hcl && ' +
+            'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/agent.hcl',
+        ],
+        { timeout: 15000 }
+      );
 
       // Register openbao agent templates declared by the service definition.
       // Each entry maps to a `template { ... }` block in agent.hcl plus a
@@ -237,13 +272,20 @@ auto_auth {
       // renders them on first launch and re-renders whenever the underlying
       // KV secret changes — application code reads a local file, never has
       // to talk to OpenBao directly, and rotation is transparent.
-      const templates = (serviceDefinition?.openbaoAgentTemplates ?? [])
-        .filter(t => t.vmRole === vm.role);
+      const templates = (serviceDefinition?.openbaoAgentTemplates ?? []).filter(
+        (t) => t.vmRole === vm.role
+      );
       if (templates.length > 0) {
-        await execFileAsync('ssh', [...sshBase, target,
-          'sudo mkdir -p /etc/openbao-agent/templates && ' +
-          'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/templates',
-        ], { timeout: 15000 });
+        await execFileAsync(
+          'ssh',
+          [
+            ...sshBase,
+            target,
+            'sudo mkdir -p /etc/openbao-agent/templates && ' +
+              'sudo chown openbao-agent:openbao-agent /etc/openbao-agent/templates',
+          ],
+          { timeout: 15000 }
+        );
 
         // KV path for THIS service. Matches writeServiceSecrets() so the
         // catalog author doesn't have to think about path layout.
@@ -253,11 +295,17 @@ auto_auth {
           const tplContent = `{{ with secret "${secretPath}" }}{{ .Data.data.${tpl.field} }}{{ end }}`;
           const stanza = `\ntemplate {\n  source      = "/etc/openbao-agent/templates/${tpl.name}.tpl"\n  destination = "${tpl.destination}"\n  perms       = "${tpl.perms ?? '0640'}"\n}\n`;
 
-          await execFileAsync('ssh', [...sshBase, target,
-            `sudo tee /etc/openbao-agent/templates/${tpl.name}.tpl > /dev/null <<'EOTPL'\n${tplContent}\nEOTPL\n` +
-            `sudo chown openbao-agent:openbao-agent /etc/openbao-agent/templates/${tpl.name}.tpl && ` +
-            `sudo tee -a /etc/openbao-agent/agent.hcl > /dev/null <<'EOSTANZA'${stanza}EOSTANZA`,
-          ], { timeout: 15000 });
+          await execFileAsync(
+            'ssh',
+            [
+              ...sshBase,
+              target,
+              `sudo tee /etc/openbao-agent/templates/${tpl.name}.tpl > /dev/null <<'EOTPL'\n${tplContent}\nEOTPL\n` +
+                `sudo chown openbao-agent:openbao-agent /etc/openbao-agent/templates/${tpl.name}.tpl && ` +
+                `sudo tee -a /etc/openbao-agent/agent.hcl > /dev/null <<'EOSTANZA'${stanza}EOSTANZA`,
+            ],
+            { timeout: 15000 }
+          );
 
           await logger.info(`Registered OpenBao Agent template ${tpl.name} -> ${tpl.destination}`);
         }
@@ -285,10 +333,16 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target`;
 
-      await execFileAsync('ssh', [...sshBase, target,
-        `sudo tee /etc/systemd/system/openbao-agent.service > /dev/null <<'EOUNIT'\n${serviceUnit}\nEOUNIT\n` +
-        'sudo systemctl daemon-reload && sudo systemctl enable --now openbao-agent',
-      ], { timeout: 30000 });
+      await execFileAsync(
+        'ssh',
+        [
+          ...sshBase,
+          target,
+          `sudo tee /etc/systemd/system/openbao-agent.service > /dev/null <<'EOUNIT'\n${serviceUnit}\nEOUNIT\n` +
+            'sudo systemctl daemon-reload && sudo systemctl enable --now openbao-agent',
+        ],
+        { timeout: 30000 }
+      );
 
       // Set Linux ACLs on the rendered/ directory so well-known service
       // accounts (oracle, postgres, mysql) can read whatever templates the
@@ -298,19 +352,27 @@ WantedBy=multi-user.target`;
       // this is the difference between Oracle being able to UTL_FILE.FOPEN
       // a rendered secret vs. needing a manual setfacl after every deploy.
       if (vm.role === 'db' || vm.role === 'app') {
-        await execFileAsync('ssh', [...sshBase, target,
-          'for u in oracle postgres mysql; do ' +
-          '  id "$u" >/dev/null 2>&1 || continue; ' +
-          '  sudo setfacl -m "u:$u:--x" /var/lib/openbao-agent || true; ' +
-          '  sudo setfacl -m "u:$u:r-x" /var/lib/openbao-agent/rendered || true; ' +
-          '  sudo setfacl -d -m "u:$u:r--" /var/lib/openbao-agent/rendered || true; ' +
-          'done',
-        ], { timeout: 30000 });
+        await execFileAsync(
+          'ssh',
+          [
+            ...sshBase,
+            target,
+            'for u in oracle postgres mysql; do ' +
+              '  id "$u" >/dev/null 2>&1 || continue; ' +
+              '  sudo setfacl -m "u:$u:--x" /var/lib/openbao-agent || true; ' +
+              '  sudo setfacl -m "u:$u:r-x" /var/lib/openbao-agent/rendered || true; ' +
+              '  sudo setfacl -d -m "u:$u:r--" /var/lib/openbao-agent/rendered || true; ' +
+              'done',
+          ],
+          { timeout: 30000 }
+        );
       }
 
       await logger.info(`OpenBao Agent installed on ${vm.role} VM (${vm.ip})`);
     } catch (err: any) {
-      await logger.warn(`OpenBao Agent install failed on ${vm.role} VM (non-critical): ${err.message}`);
+      await logger.warn(
+        `OpenBao Agent install failed on ${vm.role} VM (non-critical): ${err.message}`
+      );
     }
   }
 }

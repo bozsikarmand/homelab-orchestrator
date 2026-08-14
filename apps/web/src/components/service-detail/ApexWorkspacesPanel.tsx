@@ -22,7 +22,9 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
   const { data: workspaces, isLoading } = useQuery({
     queryKey: ['apex-workspaces', serviceId],
     queryFn: async () => {
-      const res = await api.get<{ workspaces: Workspace[] }>(`/services/${serviceId}/apex/workspaces`);
+      const res = await api.get<{ workspaces: Workspace[] }>(
+        `/services/${serviceId}/apex/workspaces`
+      );
       return res.workspaces;
     },
   });
@@ -65,7 +67,13 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
           <Users className="w-5 h-5" /> {t('apex.workspaces.title')}
         </h2>
-        <button onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-workspaces', serviceId] })} disabled={isLoading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+        <button
+          onClick={() =>
+            queryClient.invalidateQueries({ queryKey: ['apex-workspaces', serviceId] })
+          }
+          disabled={isLoading}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
           <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -77,9 +85,14 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
           {workspaces && workspaces.length > 0 ? (
             <ul className="space-y-2">
               {workspaces.map((ws) => (
-                <li key={ws.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <li
+                  key={ws.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                >
                   <div>
-                    <div className="text-sm font-medium text-gray-900 dark:text-white">{ws.name}</div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">
+                      {ws.name}
+                    </div>
                     <div className="text-xs text-gray-500">ID: {ws.id}</div>
                   </div>
                   <button
@@ -97,14 +110,20 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t('apex.workspaces.noWorkspaces')}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {t('apex.workspaces.noWorkspaces')}
+            </p>
           )}
 
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">{t('apex.workspaces.createNew')}</h3>
+            <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              {t('apex.workspaces.createNew')}
+            </h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.workspaces.workspaceName')}</label>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  {t('apex.workspaces.workspaceName')}
+                </label>
                 <input
                   type="text"
                   value={newWorkspace}
@@ -114,7 +133,9 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.workspaces.devUsername')}</label>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  {t('apex.workspaces.devUsername')}
+                </label>
                 <input
                   type="text"
                   value={devUsername}
@@ -124,7 +145,9 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.workspaces.devPassword')}</label>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  {t('apex.workspaces.devPassword')}
+                </label>
                 <input
                   type="password"
                   value={devPassword}
@@ -134,7 +157,9 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.workspaces.devEmail')}</label>
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  {t('apex.workspaces.devEmail')}
+                </label>
                 <input
                   type="email"
                   value={devEmail}

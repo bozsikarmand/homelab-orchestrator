@@ -29,114 +29,107 @@ function asString(value: string | string[] | undefined): string | undefined {
 // ---------------------------------------------------------------------------
 // POST /invites — Create an invite (org admin/owner only)
 // ---------------------------------------------------------------------------
-inviteRouter.post(
-  '/',
-  authenticate,
-  requireOrg('ADMIN'),
-  async (req, res, next) => {
-    try {
-      const orgId = asString(req.params.orgId) || req.user?.orgId;
-      const { email, role = 'MEMBER' } = req.body;
+inviteRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = asString(req.params.orgId) || req.user?.orgId;
+    const { email, role = 'MEMBER' } = req.body;
 
-      if (!orgId) {
-        throw new AppError(400, 'Organization ID is required', 'INVALID_INPUT');
-      }
+    if (!orgId) {
+      throw new AppError(400, 'Organization ID is required', 'INVALID_INPUT');
+    }
 
-      if (!email || typeof email !== 'string') {
-        throw new AppError(400, 'Email is required', 'INVALID_INPUT');
-      }
+    if (!email || typeof email !== 'string') {
+      throw new AppError(400, 'Email is required', 'INVALID_INPUT');
+    }
 
-      const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = email.toLowerCase().trim();
 
-      // Check for existing pending invite to same email
-      const existingInvite = await inviteRepository.findFirst({
-        where: { orgId, email: normalizedEmail, status: 'PENDING' },
+    // Check for existing pending invite to same email
+    const existingInvite = await inviteRepository.findFirst({
+      where: { orgId, email: normalizedEmail, status: 'PENDING' },
+    });
+    if (existingInvite) {
+      throw new AppError(409, 'A pending invite already exists for this email', 'INVITE_EXISTS');
+    }
+
+    const token = generateInviteToken();
+    const invite = await inviteRepository.create({
+      data: {
+        email: normalizedEmail,
+        orgId,
+        invitedById: req.user!.userId,
+        role: role as any,
+        token,
+        status: 'PENDING',
+        expiresAt: getInviteExpiry(),
+      },
+      include: {
+        org: { select: { name: true, slug: true } },
+      },
+    });
+
+    // Fetch inviter separately
+    const inviter = await userRepository.findUnique({
+      where: { id: req.user!.userId },
+      select: { name: true, email: true },
+    });
+
+    // Send invite email (non-blocking — don't fail if SMTP is down)
+    const appUrl = process.env.ORCHESTRATOR_PUBLIC_URL || process.env.APP_URL || '';
+    if (appUrl) {
+      const inviteUrl = `${appUrl.replace(/\/$/, '')}/invite/${token}`;
+      sendInviteEmail(invite.email, inviteUrl, invite.org.name, inviter?.name).catch((err) => {
+        logger.error('Failed to send invite email:', err);
       });
-      if (existingInvite) {
-        throw new AppError(409, 'A pending invite already exists for this email', 'INVITE_EXISTS');
-      }
+    }
 
-      const token = generateInviteToken();
-      const invite = await inviteRepository.create({
-        data: {
-          email: normalizedEmail,
-          orgId,
-          invitedById: req.user!.userId,
-          role: role as any,
-          token,
-          status: 'PENDING',
-          expiresAt: getInviteExpiry(),
-        },
-        include: {
-          org: { select: { name: true, slug: true } },
-        },
-      });
-
-      // Fetch inviter separately
-      const inviter = await userRepository.findUnique({
-        where: { id: req.user!.userId },
-        select: { name: true, email: true },
-      });
-
-      // Send invite email (non-blocking — don't fail if SMTP is down)
-      const appUrl = process.env.ORCHESTRATOR_PUBLIC_URL || process.env.APP_URL || '';
-      if (appUrl) {
-        const inviteUrl = `${appUrl.replace(/\/$/, '')}/invite/${token}`;
-        sendInviteEmail(invite.email, inviteUrl, invite.org.name, inviter?.name).catch((err) => {
-          logger.error('Failed to send invite email:', err);
-        });
-      }
-
-      await audit({ ...getAuditContext(req), orgId }, {
+    await audit(
+      { ...getAuditContext(req), orgId },
+      {
         action: 'INVITE_CREATED',
         resource: 'invite',
         resourceId: invite.id,
         details: { email: normalizedEmail, role },
-      });
+      }
+    );
 
-      res.status(201).json({
-        id: invite.id,
-        email: invite.email,
-        role: invite.role,
-        status: invite.status,
-        expiresAt: invite.expiresAt,
-        invitedBy: inviter,
-      });
-    } catch (err) {
-      next(err);
-    }
-  },
-);
+    res.status(201).json({
+      id: invite.id,
+      email: invite.email,
+      role: invite.role,
+      status: invite.status,
+      expiresAt: invite.expiresAt,
+      invitedBy: inviter,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ---------------------------------------------------------------------------
 // GET /invites — List invites for an org (admin/owner only)
 // ---------------------------------------------------------------------------
-inviteRouter.get(
-  '/',
-  authenticate,
-  requireOrg('ADMIN'),
-  async (req, res, next) => {
-    try {
-      const orgId = asString(req.params.orgId) || req.user?.orgId;
-      const invites = await inviteRepository.findMany({
-        where: { orgId },
-        orderBy: { createdAt: 'desc' },
-      });
+inviteRouter.get('/', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = asString(req.params.orgId) || req.user?.orgId;
+    const invites = await inviteRepository.findMany({
+      where: { orgId },
+      orderBy: { createdAt: 'desc' },
+    });
 
-      // Fetch inviters separately
-      const inviterIds = [...new Set(invites.map((i) => i.invitedById))];
-      const inviters = await userRepository.findMany({
-        where: { id: { in: inviterIds } },
-        select: { id: true, name: true, email: true },
-      });
-      const inviterMap = new Map(inviters.map((u) => [u.id, u]));
+    // Fetch inviters separately
+    const inviterIds = [...new Set(invites.map((i) => i.invitedById))];
+    const inviters = await userRepository.findMany({
+      where: { id: { in: inviterIds } },
+      select: { id: true, name: true, email: true },
+    });
+    const inviterMap = new Map(inviters.map((u) => [u.id, u]));
 
-      res.json(invites.map((i) => ({ ...i, invitedBy: inviterMap.get(i.invitedById) || null })));
-    } catch (err) {
-      next(err);
-    }
-  },
-);
+    res.json(invites.map((i) => ({ ...i, invitedBy: inviterMap.get(i.invitedById) || null })));
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ---------------------------------------------------------------------------
 // POST /invites/accept/:token — Accept an invite (public, creates org membership)
@@ -188,10 +181,15 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
       const configService = new ConfigService();
       const keycloakConfig = await configService.getConfig('auth.keycloak');
       if (keycloakConfig) {
-        const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
+        const parsed =
+          typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
         const payload = await verifyKeycloakToken(accessToken, parsed.issuerUrl, parsed.clientId);
-        const profile = await import('../utils/jwt.js').then((m) => m.extractKeycloakProfile(payload));
-        const user = await userRepository.findFirst({ where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] } });
+        const profile = await import('../utils/jwt.js').then((m) =>
+          m.extractKeycloakProfile(payload)
+        );
+        const user = await userRepository.findFirst({
+          where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
+        });
         userId = user?.id;
       }
     }
@@ -218,12 +216,15 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
       data: { status: 'ACCEPTED', acceptedAt: new Date() },
     });
 
-    await audit({ ...getAuditContext(req), orgId: invite.orgId }, {
-      action: 'INVITE_ACCEPTED',
-      resource: 'invite',
-      resourceId: invite.id,
-      details: { email: invite.email, role: invite.role, userId },
-    });
+    await audit(
+      { ...getAuditContext(req), orgId: invite.orgId },
+      {
+        action: 'INVITE_ACCEPTED',
+        resource: 'invite',
+        resourceId: invite.id,
+        details: { email: invite.email, role: invite.role, userId },
+      }
+    );
 
     res.json({ status: 'accepted', orgId: invite.orgId, role: invite.role });
   } catch (err) {
@@ -234,46 +235,44 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // DELETE /invites/:id — Revoke an invite (admin/owner only)
 // ---------------------------------------------------------------------------
-inviteRouter.delete(
-  '/:id',
-  authenticate,
-  requireOrg('ADMIN'),
-  async (req, res, next) => {
-    try {
-      const id = asString(req.params.id);
-      const orgId = asString(req.params.orgId) || req.user?.orgId;
+inviteRouter.delete('/:id', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const id = asString(req.params.id);
+    const orgId = asString(req.params.orgId) || req.user?.orgId;
 
-      if (!id) {
-        throw new AppError(400, 'Invite ID is required', 'INVALID_INPUT');
-      }
+    if (!id) {
+      throw new AppError(400, 'Invite ID is required', 'INVALID_INPUT');
+    }
 
-      const invite = await inviteRepository.findFirst({
-        where: { id, orgId },
-      });
+    const invite = await inviteRepository.findFirst({
+      where: { id, orgId },
+    });
 
-      if (!invite) {
-        throw new AppError(404, 'Invite not found', 'INVITE_NOT_FOUND');
-      }
+    if (!invite) {
+      throw new AppError(404, 'Invite not found', 'INVITE_NOT_FOUND');
+    }
 
-      if (invite.status !== 'PENDING') {
-        throw new AppError(409, 'Only pending invites can be revoked', 'INVITE_NOT_PENDING');
-      }
+    if (invite.status !== 'PENDING') {
+      throw new AppError(409, 'Only pending invites can be revoked', 'INVITE_NOT_PENDING');
+    }
 
-      await inviteRepository.update({
-        where: { id },
-        data: { status: 'EXPIRED' },
-      });
+    await inviteRepository.update({
+      where: { id },
+      data: { status: 'EXPIRED' },
+    });
 
-      await audit({ ...getAuditContext(req), orgId }, {
+    await audit(
+      { ...getAuditContext(req), orgId },
+      {
         action: 'INVITE_REVOKED',
         resource: 'invite',
         resourceId: id,
         details: { email: invite.email },
-      });
+      }
+    );
 
-      res.json({ status: 'revoked' });
-    } catch (err) {
-      next(err);
-    }
-  },
-);
+    res.json({ status: 'revoked' });
+  } catch (err) {
+    next(err);
+  }
+});

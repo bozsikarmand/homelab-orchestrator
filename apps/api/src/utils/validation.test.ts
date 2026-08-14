@@ -9,11 +9,7 @@ const orgNameSchema = z.string().min(3).max(100);
 describe('Validation schemas', () => {
   describe('email validation', () => {
     it('should accept valid email addresses', () => {
-      const validEmails = [
-        'test@example.com',
-        'user.name@domain.org',
-        'admin+tag@company.co.uk',
-      ];
+      const validEmails = ['test@example.com', 'user.name@domain.org', 'admin+tag@company.co.uk'];
 
       for (const email of validEmails) {
         expect(() => emailSchema.parse(email)).not.toThrow();
@@ -21,12 +17,7 @@ describe('Validation schemas', () => {
     });
 
     it('should reject invalid email addresses', () => {
-      const invalidEmails = [
-        'notanemail',
-        '@nodomain.com',
-        'missing@.com',
-        'spaces in@email.com',
-      ];
+      const invalidEmails = ['notanemail', '@nodomain.com', 'missing@.com', 'spaces in@email.com'];
 
       for (const email of invalidEmails) {
         expect(() => emailSchema.parse(email)).toThrow();
@@ -36,11 +27,7 @@ describe('Validation schemas', () => {
 
   describe('password validation', () => {
     it('should accept passwords with 8+ characters', () => {
-      const validPasswords = [
-        '12345678',
-        'password123',
-        'aVeryLongPasswordThatIsSecure',
-      ];
+      const validPasswords = ['12345678', 'password123', 'aVeryLongPasswordThatIsSecure'];
 
       for (const password of validPasswords) {
         expect(() => passwordSchema.parse(password)).not.toThrow();
@@ -58,11 +45,7 @@ describe('Validation schemas', () => {
 
   describe('organization name validation', () => {
     it('should accept valid organization names', () => {
-      const validNames = [
-        'Company ABC',
-        'My Organization',
-        'Test Org 123',
-      ];
+      const validNames = ['Company ABC', 'My Organization', 'Test Org 123'];
 
       for (const name of validNames) {
         expect(() => orgNameSchema.parse(name)).not.toThrow();
@@ -94,11 +77,7 @@ const jobTypeSchema = z.enum([
 
 describe('Job type validation', () => {
   it('should accept valid job types', () => {
-    const validTypes = [
-      'ADOPT_SERVER',
-      'DEPLOY_SERVICE',
-      'DESTROY_SERVICE',
-    ];
+    const validTypes = ['ADOPT_SERVER', 'DEPLOY_SERVICE', 'DESTROY_SERVICE'];
 
     for (const type of validTypes) {
       expect(() => jobTypeSchema.parse(type)).not.toThrow();
@@ -106,11 +85,7 @@ describe('Job type validation', () => {
   });
 
   it('should reject invalid job types', () => {
-    const invalidTypes = [
-      'INVALID',
-      'adopt_server',
-      '',
-    ];
+    const invalidTypes = ['INVALID', 'adopt_server', ''];
 
     for (const type of invalidTypes) {
       expect(() => jobTypeSchema.parse(type)).toThrow();

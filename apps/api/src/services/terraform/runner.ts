@@ -21,14 +21,18 @@ export interface LogEntry {
 
 // Use a secure, non-world-readable directory for Terraform workspaces.
 // /tmp/ is world-readable — tfstate files may contain sensitive data.
-const rawWorkspaceDir = process.env.TF_WORKSPACE_DIR
-  || path.join(process.env.HOME || '/var/lib/homelab-orchestrator', '.homelab-orchestrator/tf-workspaces');
+const rawWorkspaceDir =
+  process.env.TF_WORKSPACE_DIR ||
+  path.join(
+    process.env.HOME || '/var/lib/homelab-orchestrator',
+    '.homelab-orchestrator/tf-workspaces'
+  );
 
 const resolvedWorkspaceDir = path.resolve(rawWorkspaceDir);
 if (resolvedWorkspaceDir === '/tmp' || resolvedWorkspaceDir.startsWith('/tmp/')) {
   throw new Error(
     'TF_WORKSPACE_DIR must not be under /tmp — tfstate files may contain secrets. ' +
-    'Use a private directory such as ~/.homelab-orchestrator/tf-workspaces'
+      'Use a private directory such as ~/.homelab-orchestrator/tf-workspaces'
   );
 }
 
@@ -42,7 +46,9 @@ try {
   const mode = stats.mode & 0o777;
   if (mode & 0o077) {
     chmodSync(WORKSPACE_BASE, 0o700);
-    logger.warn(`WARNING: Fixed permissions on ${WORKSPACE_BASE} (was ${mode.toString(8)}, now 700)`);
+    logger.warn(
+      `WARNING: Fixed permissions on ${WORKSPACE_BASE} (was ${mode.toString(8)}, now 700)`
+    );
   }
 } catch {
   // Will be created later if it doesn't exist
@@ -50,12 +56,12 @@ try {
 
 const SERVICES_DIR = path.join(
   path.dirname(new URL(import.meta.url).pathname),
-  '../../../../../packages/services',
+  '../../../../../packages/services'
 );
 
 const APPLICATIONS_DIR = path.join(
   path.dirname(new URL(import.meta.url).pathname),
-  '../../../../../packages/applications',
+  '../../../../../packages/applications'
 );
 
 /**
@@ -142,7 +148,9 @@ export class TerraformRunner extends EventEmitter {
           }
         }
       }
-    } catch { /* _shared dir missing — skip */ }
+    } catch {
+      /* _shared dir missing — skip */
+    }
 
     // Resolve relative module sources to absolute paths (they break after copy to /tmp)
     await this.resolveModuleSources(workspacePath, tfSourceDir);
@@ -171,7 +179,7 @@ export class TerraformRunner extends EventEmitter {
         if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
         await fs.mkdir(destPath, { recursive: true });
         await this.copyDirRecursive(srcPath, destPath);
-      } else if (validExts.some(ext => entry.name.endsWith(ext))) {
+      } else if (validExts.some((ext) => entry.name.endsWith(ext))) {
         await fs.copyFile(srcPath, destPath);
       }
     }
@@ -185,7 +193,7 @@ export class TerraformRunner extends EventEmitter {
       let content = await fs.readFile(filePath, 'utf-8');
       const updated = content.replace(
         /source\s*=\s*"(\.\.?\/[^"]+)"/g,
-        (_, relPath) => `source = "${path.resolve(sourceDir, relPath)}"`,
+        (_, relPath) => `source = "${path.resolve(sourceDir, relPath)}"`
       );
       if (updated !== content) {
         await fs.writeFile(filePath, updated);
@@ -204,7 +212,7 @@ export class TerraformRunner extends EventEmitter {
   async writeTfvars(workspacePath: string, vars: Record<string, unknown>): Promise<void> {
     await fs.writeFile(
       path.join(workspacePath, 'terraform.tfvars.json'),
-      JSON.stringify(vars, null, 2),
+      JSON.stringify(vars, null, 2)
     );
   }
 
@@ -247,7 +255,11 @@ export class TerraformRunner extends EventEmitter {
   cancel(): void {
     if (this.process) {
       this.process.kill('SIGTERM');
-      this.emit('log', { timestamp: new Date(), level: 'WARN', message: 'Operation cancelled' } satisfies LogEntry);
+      this.emit('log', {
+        timestamp: new Date(),
+        level: 'WARN',
+        message: 'Operation cancelled',
+      } satisfies LogEntry);
     }
   }
 
@@ -289,7 +301,11 @@ export class TerraformRunner extends EventEmitter {
       this.process.stderr?.on('data', (data: Buffer) => {
         const text = data.toString();
         this.output.push(text);
-        this.emit('log', { timestamp: new Date(), level: 'ERROR', message: text } satisfies LogEntry);
+        this.emit('log', {
+          timestamp: new Date(),
+          level: 'ERROR',
+          message: text,
+        } satisfies LogEntry);
       });
 
       this.process.on('close', (code) => {

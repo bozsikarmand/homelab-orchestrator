@@ -47,31 +47,53 @@ export interface NotificationChannelConfig {
 
 const SEVERITY_COLORS: Record<string, number> = {
   CRITICAL: 0xdc2626, // red-600
-  WARNING: 0xd97706,  // amber-600
-  INFO: 0x2563eb,     // blue-600
+  WARNING: 0xd97706, // amber-600
+  INFO: 0x2563eb, // blue-600
 };
 
 /** Discord webhook payload (embed with severity color). */
-export function buildDiscordPayload(title: string, message: string, severity: string, event: string): object {
+export function buildDiscordPayload(
+  title: string,
+  message: string,
+  severity: string,
+  event: string
+): object {
   return {
-    embeds: [{
-      title: `[${event.toUpperCase()}] ${title}`,
-      description: message,
-      color: SEVERITY_COLORS[severity] ?? 0x6b7280,
-      footer: { text: 'Homelab Orchestrator' },
-      timestamp: new Date().toISOString(),
-    }],
+    embeds: [
+      {
+        title: `[${event.toUpperCase()}] ${title}`,
+        description: message,
+        color: SEVERITY_COLORS[severity] ?? 0x6b7280,
+        footer: { text: 'Homelab Orchestrator' },
+        timestamp: new Date().toISOString(),
+      },
+    ],
   };
 }
 
 /** Slack incoming-webhook payload (plain text with emoji marker). */
-export function buildSlackPayload(title: string, message: string, severity: string, event: string): object {
-  const emoji = severity === 'CRITICAL' ? ':rotating_light:' : severity === 'WARNING' ? ':warning:' : ':information_source:';
+export function buildSlackPayload(
+  title: string,
+  message: string,
+  severity: string,
+  event: string
+): object {
+  const emoji =
+    severity === 'CRITICAL'
+      ? ':rotating_light:'
+      : severity === 'WARNING'
+        ? ':warning:'
+        : ':information_source:';
   return { text: `${emoji} *[${event.toUpperCase()}] ${title}*\n${message}` };
 }
 
 /** Telegram sendMessage text (Markdown). */
-export function buildTelegramText(title: string, message: string, severity: string, event: string): string {
+export function buildTelegramText(
+  title: string,
+  message: string,
+  severity: string,
+  event: string
+): string {
   const emoji = severity === 'CRITICAL' ? '🚨' : severity === 'WARNING' ? '⚠️' : 'ℹ️';
   return `${emoji} *[${event.toUpperCase()}] ${escapeMarkdown(title)}*\n${escapeMarkdown(message)}`;
 }
@@ -91,7 +113,8 @@ export async function isInQuietHours(): Promise<boolean> {
   const org = await organizationRepository.findFirst({
     select: { quietHoursEnabled: true, quietHoursStart: true, quietHoursEnd: true },
   });
-  if (!org?.quietHoursEnabled || org.quietHoursStart == null || org.quietHoursEnd == null) return false;
+  if (!org?.quietHoursEnabled || org.quietHoursStart == null || org.quietHoursEnd == null)
+    return false;
 
   const now = minutesFromMidnight(new Date());
   if (org.quietHoursStart < org.quietHoursEnd) {
@@ -146,7 +169,9 @@ export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> 
 export async function notifyAlertResolved(alert: Alert): Promise<void> {
   try {
     await broadcastAlert(alert, 'resolved');
-  } catch { /* best effort */ }
+  } catch {
+    /* best effort */
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -185,7 +210,8 @@ async function sendAlertEmail(alert: Alert, event: 'fired' | 'resolved'): Promis
 
 async function sendWebhook(alert: Alert, event: 'fired' | 'resolved'): Promise<void> {
   const configService = getConfigService();
-  const webhooks = await configService.getConfig<Array<{ url: string; secret?: string }>>('monitoring.webhooks');
+  const webhooks =
+    await configService.getConfig<Array<{ url: string; secret?: string }>>('monitoring.webhooks');
   if (!webhooks || webhooks.length === 0) return;
 
   const payload = JSON.stringify({
@@ -221,7 +247,11 @@ async function sendWebhook(alert: Alert, event: 'fired' | 'resolved'): Promise<v
 // Chat channels (Discord / Slack / Telegram / ntfy)
 // ---------------------------------------------------------------------------
 
-async function sendChatChannel(channel: string, alert: Alert, event: 'fired' | 'resolved'): Promise<void> {
+async function sendChatChannel(
+  channel: string,
+  alert: Alert,
+  event: 'fired' | 'resolved'
+): Promise<void> {
   const configService = getConfigService();
   const cfg = await configService.getConfig<NotificationChannelConfig>('monitoring.notifications');
   if (!cfg) return;
@@ -232,7 +262,9 @@ async function sendChatChannel(channel: string, alert: Alert, event: 'fired' | '
       const res = await fetch(cfg.discordWebhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildDiscordPayload(alert.title, alert.message, alert.severity, event)),
+        body: JSON.stringify(
+          buildDiscordPayload(alert.title, alert.message, alert.severity, event)
+        ),
       });
       if (!res.ok) throw new Error(`Discord webhook returned ${res.status}`);
       break;
@@ -265,7 +297,12 @@ async function sendChatChannel(channel: string, alert: Alert, event: 'fired' | '
       if (!cfg.ntfyUrl || !cfg.ntfyTopic) return;
       const headers: Record<string, string> = {
         Title: `[${event.toUpperCase()}] ${alert.title}`,
-        Priority: alert.severity === 'CRITICAL' ? 'urgent' : alert.severity === 'WARNING' ? 'high' : 'default',
+        Priority:
+          alert.severity === 'CRITICAL'
+            ? 'urgent'
+            : alert.severity === 'WARNING'
+              ? 'high'
+              : 'default',
         Tags: alert.severity === 'CRITICAL' ? 'rotating_light' : 'warning',
       };
       if (cfg.ntfyToken) headers.Authorization = `Bearer ${cfg.ntfyToken}`;
@@ -304,9 +341,12 @@ async function broadcastAlert(alert: Alert, event: 'fired' | 'resolved'): Promis
     });
 
     for (const client of wss.clients) {
-      if (client.readyState === 1) { // WebSocket.OPEN
+      if (client.readyState === 1) {
+        // WebSocket.OPEN
         client.send(message);
       }
     }
-  } catch { /* WSS may not be ready */ }
+  } catch {
+    /* WSS may not be ready */
+  }
 }

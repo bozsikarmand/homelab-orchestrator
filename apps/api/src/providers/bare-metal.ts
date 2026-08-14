@@ -144,18 +144,20 @@ export class BareMetalProvider implements InfraProvider {
   async listNodes(): Promise<NodeInfo[]> {
     const stats = await this.getSystemStats();
 
-    return [{
-      id: this.host,
-      name: stats.hostname,
-      status: 'online',
-      cpu: stats.cpuUsage,
-      maxCpu: stats.cpuCores,
-      mem: stats.memUsed,
-      maxMem: stats.memTotal,
-      disk: stats.diskUsed,
-      maxDisk: stats.diskTotal,
-      uptime: stats.uptime,
-    }];
+    return [
+      {
+        id: this.host,
+        name: stats.hostname,
+        status: 'online',
+        cpu: stats.cpuUsage,
+        maxCpu: stats.cpuCores,
+        mem: stats.memUsed,
+        maxMem: stats.memTotal,
+        disk: stats.diskUsed,
+        maxDisk: stats.diskTotal,
+        uptime: stats.uptime,
+      },
+    ];
   }
 
   async getNodeStats(_nodeId: string): Promise<NodeStats> {
@@ -179,20 +181,22 @@ export class BareMetalProvider implements InfraProvider {
   async listVMs(_nodeId?: string): Promise<VMInfo[]> {
     const stats = await this.getSystemStats();
 
-    return [{
-      id: this.host,
-      name: stats.hostname,
-      type: 'vm',
-      status: 'running',
-      cpu: stats.cpuUsage,
-      cpus: stats.cpuCores,
-      mem: stats.memUsed,
-      maxMem: stats.memTotal,
-      disk: stats.diskUsed,
-      maxDisk: stats.diskTotal,
-      uptime: stats.uptime,
-      ipAddress: this.host,
-    }];
+    return [
+      {
+        id: this.host,
+        name: stats.hostname,
+        type: 'vm',
+        status: 'running',
+        cpu: stats.cpuUsage,
+        cpus: stats.cpuCores,
+        mem: stats.memUsed,
+        maxMem: stats.memTotal,
+        disk: stats.diskUsed,
+        maxDisk: stats.diskTotal,
+        uptime: stats.uptime,
+        ipAddress: this.host,
+      },
+    ];
   }
 
   async getVM(_vmId: string): Promise<VMDetail> {
@@ -214,15 +218,19 @@ export class BareMetalProvider implements InfraProvider {
       config: {
         cores: stats.cpuCores,
         memory: Math.round(stats.memTotal / (1024 * 1024)), // bytes → MB
-        networks: [{
-          id: 'ssh',
-          ipAddress: this.host,
-        }],
-        disks: [{
-          id: 'root',
-          storage: 'local',
-          size: stats.diskTotal,
-        }],
+        networks: [
+          {
+            id: 'ssh',
+            ipAddress: this.host,
+          },
+        ],
+        disks: [
+          {
+            id: 'root',
+            storage: 'local',
+            size: stats.diskTotal,
+          },
+        ],
         osType: stats.os,
       },
     };
@@ -233,7 +241,9 @@ export class BareMetalProvider implements InfraProvider {
   }
 
   async stopVM(_vmId: string): Promise<void> {
-    throw new Error('Stopping a bare metal machine via SSH is not supported for safety. Use the physical/IPMI console.');
+    throw new Error(
+      'Stopping a bare metal machine via SSH is not supported for safety. Use the physical/IPMI console.'
+    );
   }
 
   async rebootVM(_vmId: string): Promise<void> {
@@ -245,8 +255,11 @@ export class BareMetalProvider implements InfraProvider {
     throw new Error('Cannot delete a bare metal machine');
   }
 
-  async updateVM(_vmId: string, _config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
-    throw new Error("VM resource update not supported for this provider");
+  async updateVM(
+    _vmId: string,
+    _config: { cores?: number; memory?: number; diskSize?: number }
+  ): Promise<void> {
+    throw new Error('VM resource update not supported for this provider');
   }
 
   async getVMIP(_vmId: string): Promise<string | null> {
@@ -279,15 +292,17 @@ export class BareMetalProvider implements InfraProvider {
 
   private async getSystemStats(): Promise<SystemStats> {
     // Run multiple commands in one SSH session for efficiency
-    const output = await this.exec([
-      'hostname',
-      'nproc',
-      'cat /proc/uptime | cut -d" " -f1',
-      'free -b | awk \'/Mem:/ {print $2, $3}\'',
-      'df -B1 --total | awk \'/total/ {print $2, $3}\'',
-      'cat /proc/loadavg | cut -d" " -f1',
-      'cat /etc/os-release 2>/dev/null | grep PRETTY_NAME | cut -d= -f2 | tr -d \'"\'',
-    ].join(' && echo "---SEPARATOR---" && '));
+    const output = await this.exec(
+      [
+        'hostname',
+        'nproc',
+        'cat /proc/uptime | cut -d" " -f1',
+        "free -b | awk '/Mem:/ {print $2, $3}'",
+        "df -B1 --total | awk '/total/ {print $2, $3}'",
+        'cat /proc/loadavg | cut -d" " -f1',
+        "cat /etc/os-release 2>/dev/null | grep PRETTY_NAME | cut -d= -f2 | tr -d '\"'",
+      ].join(' && echo "---SEPARATOR---" && ')
+    );
 
     const parts = output.split('---SEPARATOR---').map((s) => s.trim());
 

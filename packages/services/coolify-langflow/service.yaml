@@ -34,12 +34,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: LANGFLOW_AUTO_LOGIN
     label: LANGFLOW AUTO LOGIN
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: POSTGRES_DB
     label: POSTGRES DB
     type: string

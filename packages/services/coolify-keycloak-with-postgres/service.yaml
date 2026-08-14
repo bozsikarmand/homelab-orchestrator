@@ -2,7 +2,7 @@ slug: coolify-keycloak-with-postgres
 name: Keycloak With Postgres
 displayName: Keycloak With Postgres
 description: Keycloak is an open-source Identity and Access Management tool.
-version: "26.1"
+version: '26.1'
 icon: app-window
 category: apps
 tags:
@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: TIMEZONE
     label: TIMEZONE
     type: string
@@ -74,12 +74,12 @@ variables:
     label: KC HTTP ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: KC_HEALTH_ENABLED
     label: KC HEALTH ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: KC_PROXY_HEADERS
     label: KC PROXY HEADERS
     type: string

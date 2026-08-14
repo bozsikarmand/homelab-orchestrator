@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: INSTANCE_NAME
     label: INSTANCE NAME
     type: string
@@ -49,12 +49,12 @@ variables:
     label: CONVEX RELEASE VERSION DEV
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ACTIONS_USER_TIMEOUT_SECS
     label: ACTIONS USER TIMEOUT SECS
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_BACKEND
     label: FQDN BACKEND
     type: string
@@ -67,17 +67,17 @@ variables:
     label: DATABASE URL
     type: string
     required: false
-    default: ""
+    default: ''
   - name: POSTGRES_URL
     label: POSTGRES URL
     type: string
     required: false
-    default: ""
+    default: ''
   - name: MYSQL_URL
     label: MYSQL URL
     type: string
     required: false
-    default: ""
+    default: ''
   - name: RUST_LOG
     label: RUST LOG
     type: string
@@ -87,12 +87,12 @@ variables:
     label: RUST BACKTRACE
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AWS_REGION
     label: AWS REGION
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AWS_ACCESS_KEY_ID
     label: AWS ACCESS KEY ID
     type: password
@@ -115,47 +115,47 @@ variables:
     label: AWS S3 FORCE PATH STYLE
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AWS_S3_DISABLE_SSE
     label: AWS S3 DISABLE SSE
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AWS_S3_DISABLE_CHECKSUMS
     label: AWS S3 DISABLE CHECKSUMS
     type: string
     required: false
-    default: ""
+    default: ''
   - name: S3_STORAGE_EXPORTS_BUCKET
     label: S3 STORAGE EXPORTS BUCKET
     type: string
     required: false
-    default: ""
+    default: ''
   - name: S3_STORAGE_SNAPSHOT_IMPORTS_BUCKET
     label: S3 STORAGE SNAPSHOT IMPORTS BUCKET
     type: string
     required: false
-    default: ""
+    default: ''
   - name: S3_STORAGE_MODULES_BUCKET
     label: S3 STORAGE MODULES BUCKET
     type: string
     required: false
-    default: ""
+    default: ''
   - name: S3_STORAGE_FILES_BUCKET
     label: S3 STORAGE FILES BUCKET
     type: string
     required: false
-    default: ""
+    default: ''
   - name: S3_STORAGE_SEARCH_BUCKET
     label: S3 STORAGE SEARCH BUCKET
     type: string
     required: false
-    default: ""
+    default: ''
   - name: S3_ENDPOINT_URL
     label: S3 ENDPOINT URL
     type: string
     required: false
-    default: ""
+    default: ''
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

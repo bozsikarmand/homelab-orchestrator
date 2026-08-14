@@ -1,14 +1,14 @@
 slug: mysql
 name: MySQL
-displayName: "MySQL Database"
-description: "MySQL 8.x relational database server on a dedicated VM. Root credentials are generated and stored in OpenBao."
-version: "8.4"
-icon: "database"
+displayName: 'MySQL Database'
+description: 'MySQL 8.x relational database server on a dedicated VM. Root credentials are generated and stored in OpenBao.'
+version: '8.4'
+icon: 'database'
 category: databases
 tags: [database, mysql, sql]
 
 docs:
-  url: "https://dev.mysql.com/doc/"
+  url: 'https://dev.mysql.com/doc/'
   setup: |
     After deployment:
 
@@ -30,7 +30,7 @@ dependents: []
 ports:
   - port: 3306
     protocol: tcp
-    description: "MySQL protocol"
+    description: 'MySQL protocol'
 
 skipCloudflareDns: true
 skipTraefikRouter: true

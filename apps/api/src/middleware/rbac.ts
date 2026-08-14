@@ -95,7 +95,9 @@ export function requireServerAccess(minRole: OrgRole = 'VIEWER') {
         return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
       }
 
-      const serverId = (req.params as Record<string, string>).serverId || (req.params as Record<string, string>).id;
+      const serverId =
+        (req.params as Record<string, string>).serverId ||
+        (req.params as Record<string, string>).id;
       if (!serverId) {
         return next(new AppError(400, 'Server ID required', 'MISSING_PARAM'));
       }
@@ -146,7 +148,9 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
         return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
       }
 
-      const serviceId = (req.params as Record<string, string>).serviceId || (req.params as Record<string, string>).id;
+      const serviceId =
+        (req.params as Record<string, string>).serviceId ||
+        (req.params as Record<string, string>).id;
       if (!serviceId) {
         return next(new AppError(400, 'Service ID required', 'MISSING_PARAM'));
       }
@@ -190,7 +194,10 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
           return next(new AppError(403, 'No access to this service', 'FORBIDDEN'));
         }
 
-        if (SERVICE_ROLE_HIERARCHY[serviceMember.role] < SERVICE_ROLE_HIERARCHY[minRole as ServiceRole]) {
+        if (
+          SERVICE_ROLE_HIERARCHY[serviceMember.role] <
+          SERVICE_ROLE_HIERARCHY[minRole as ServiceRole]
+        ) {
           return next(new AppError(403, `Requires ${minRole} service role or higher`, 'FORBIDDEN'));
         }
       }

@@ -61,7 +61,7 @@ export class SecretRotationService {
     const newToken = await bao.createServiceToken(
       ['homelab-orchestrator'],
       'homelab-orchestrator-rotated',
-      '8760h',
+      '8760h'
     );
 
     // 2. Verify the new token works.
@@ -72,7 +72,9 @@ export class SecretRotationService {
     if (!newHealth.healthy) {
       try {
         await bao.revokeToken(newToken);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       throw new Error('Newly created OpenBao orchestrator token is not valid');
     }
 
@@ -105,7 +107,12 @@ export class SecretRotationService {
     if (params.vmTargets && params.vmTargets.length > 0) {
       for (const target of params.vmTargets) {
         if (target.refreshScript) {
-          await this.runVmCommand(target.ipAddress, target.refreshScript, target.serviceName, target.jumpHost ?? params.jumpHost);
+          await this.runVmCommand(
+            target.ipAddress,
+            target.refreshScript,
+            target.serviceName,
+            target.jumpHost ?? params.jumpHost
+          );
         }
       }
     }
@@ -114,7 +121,9 @@ export class SecretRotationService {
   /**
    * Rotate an OpenBao service token and push the new token to VMs.
    */
-  async rotateOpenBaoServiceToken(params: RotateServiceTokenParams): Promise<{ newTokenPrefix: string }> {
+  async rotateOpenBaoServiceToken(
+    params: RotateServiceTokenParams
+  ): Promise<{ newTokenPrefix: string }> {
     const bao = await getOpenBaoClient();
     if (!bao) {
       throw new Error('OpenBao client is not available');
@@ -124,7 +133,7 @@ export class SecretRotationService {
     const newToken = await bao.createServiceToken(
       [params.policyName],
       params.displayName,
-      params.ttl,
+      params.ttl
     );
 
     // 2. Push to VMs and refresh.
@@ -132,7 +141,12 @@ export class SecretRotationService {
       const jumpHost = target.jumpHost ?? params.jumpHost;
       await this.writeFileOnVm(target.ipAddress, target.tokenFilePath, newToken, 0o600, jumpHost);
       if (target.refreshScript) {
-        await this.runVmCommand(target.ipAddress, target.refreshScript, target.serviceName, jumpHost);
+        await this.runVmCommand(
+          target.ipAddress,
+          target.refreshScript,
+          target.serviceName,
+          jumpHost
+        );
       }
     }
 
@@ -159,19 +173,23 @@ export class SecretRotationService {
     try {
       await dbService.rotateRootCredentials(oracleConn);
       rotated = true;
-    } catch { /* not Oracle */ }
+    } catch {
+      /* not Oracle */
+    }
 
     if (!rotated) {
       try {
         await dbService.rotateRootCredentials(pgConn);
         rotated = true;
-      } catch { /* not PostgreSQL */ }
+      } catch {
+        /* not PostgreSQL */
+      }
     }
 
     if (!rotated) {
       throw new Error(
         'No Database Engine connection registered for this service. ' +
-        'Register the database with OpenBao Database Engine first.',
+          'Register the database with OpenBao Database Engine first.'
       );
     }
   }
@@ -191,7 +209,12 @@ export class SecretRotationService {
     return jumpHost;
   }
 
-  private async runVmCommand(ipAddress: string, command: string, serviceName?: string, jumpHost?: string): Promise<void> {
+  private async runVmCommand(
+    ipAddress: string,
+    command: string,
+    serviceName?: string,
+    jumpHost?: string
+  ): Promise<void> {
     const args = await this.buildVmSshArgs(jumpHost);
     const ip = ipAddress.includes('/') ? ipAddress.split('/')[0] : ipAddress;
     const restart = serviceName ? `sudo systemctl restart ${serviceName}` : '';
@@ -199,10 +222,16 @@ export class SecretRotationService {
     if (!fullCommand) return;
     const { stdout, stderr } = await sshExec(args, `deploy@${ip}`, fullCommand, { timeout: 60000 });
     if (stderr.trim()) {
-      logger.warn(`VM refresh stderr on ${ip}${serviceName ? ` (${serviceName})` : ''}:`, stderr.trim());
+      logger.warn(
+        `VM refresh stderr on ${ip}${serviceName ? ` (${serviceName})` : ''}:`,
+        stderr.trim()
+      );
     }
     if (stdout.trim()) {
-      logger.info(`VM refresh stdout on ${ip}${serviceName ? ` (${serviceName})` : ''}:`, stdout.trim());
+      logger.info(
+        `VM refresh stdout on ${ip}${serviceName ? ` (${serviceName})` : ''}:`,
+        stdout.trim()
+      );
     }
   }
 
@@ -211,7 +240,7 @@ export class SecretRotationService {
     filePath: string,
     content: string,
     mode: number,
-    jumpHost?: string,
+    jumpHost?: string
   ): Promise<void> {
     const args = await this.buildVmSshArgs(jumpHost);
     const ip = ipAddress.includes('/') ? ipAddress.split('/')[0] : ipAddress;

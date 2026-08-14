@@ -42,7 +42,13 @@ export function enforceEnterprise() {
 
       // 1. Enforce SSO-only (no bootstrap/local auth)
       if (req.user?.authMode === 'bootstrap') {
-        return next(new AppError(403, 'Enterprise organizations require SSO authentication. Please sign in via your identity provider.', 'ENTERPRISE_SSO_REQUIRED'));
+        return next(
+          new AppError(
+            403,
+            'Enterprise organizations require SSO authentication. Please sign in via your identity provider.',
+            'ENTERPRISE_SSO_REQUIRED'
+          )
+        );
       }
 
       // 2. Enforce MFA
@@ -51,7 +57,13 @@ export function enforceEnterprise() {
       });
 
       if (mfaCount === 0) {
-        return next(new AppError(403, 'Multi-factor authentication is required for this organization. Please set up MFA in your account settings.', 'ENTERPRISE_MFA_REQUIRED'));
+        return next(
+          new AppError(
+            403,
+            'Multi-factor authentication is required for this organization. Please set up MFA in your account settings.',
+            'ENTERPRISE_MFA_REQUIRED'
+          )
+        );
       }
 
       next();

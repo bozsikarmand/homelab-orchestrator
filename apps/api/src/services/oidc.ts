@@ -47,16 +47,16 @@ interface OidcLoginResult {
 // Cache discovered OIDC configs
 const configCache = new Map<string, client.Configuration>();
 
-async function getOidcConfig(issuerUrl: string, clientId: string, clientSecret: string): Promise<client.Configuration> {
+async function getOidcConfig(
+  issuerUrl: string,
+  clientId: string,
+  clientSecret: string
+): Promise<client.Configuration> {
   const cacheKey = `${issuerUrl}:${clientId}`;
   const cached = configCache.get(cacheKey);
   if (cached) return cached;
 
-  const config = await client.discovery(
-    new URL(issuerUrl),
-    clientId,
-    clientSecret,
-  );
+  const config = await client.discovery(new URL(issuerUrl), clientId, clientSecret);
 
   configCache.set(cacheKey, config);
   return config;
@@ -68,14 +68,18 @@ async function getOidcConfig(issuerUrl: string, clientId: string, clientSecret: 
 export async function getAuthorizationUrl(
   orgId: string,
   state: string,
-  nonce: string,
+  nonce: string
 ): Promise<string> {
   const oidcConfig = await getOrgOidcConfig(orgId);
   if (!oidcConfig) {
     throw new Error('OIDC not configured for this organization');
   }
 
-  const config = await getOidcConfig(oidcConfig.issuerUrl, oidcConfig.clientId, oidcConfig.clientSecret);
+  const config = await getOidcConfig(
+    oidcConfig.issuerUrl,
+    oidcConfig.clientId,
+    oidcConfig.clientSecret
+  );
   const scopes = oidcConfig.scopes || ['openid', 'profile', 'email'];
 
   const params = new URLSearchParams({
@@ -98,14 +102,18 @@ export async function handleCallback(
   expectedState: string,
   expectedNonce: string,
   userAgent?: string,
-  ipAddress?: string,
+  ipAddress?: string
 ): Promise<OidcLoginResult> {
   const oidcConfig = await getOrgOidcConfig(orgId);
   if (!oidcConfig) {
     throw new Error('OIDC not configured for this organization');
   }
 
-  const config = await getOidcConfig(oidcConfig.issuerUrl, oidcConfig.clientId, oidcConfig.clientSecret);
+  const config = await getOidcConfig(
+    oidcConfig.issuerUrl,
+    oidcConfig.clientId,
+    oidcConfig.clientSecret
+  );
 
   const tokens = await client.authorizationCodeGrant(config, callbackUrl, {
     expectedState,
@@ -120,7 +128,10 @@ export async function handleCallback(
 
   const sub = claims.sub;
   const email = claims.email as string | undefined;
-  const name = (claims.name as string | undefined) || (claims.preferred_username as string | undefined) || email;
+  const name =
+    (claims.name as string | undefined) ||
+    (claims.preferred_username as string | undefined) ||
+    email;
 
   if (!email) {
     throw new Error('Email claim not present in OIDC response. Ensure "email" scope is requested.');
@@ -145,10 +156,7 @@ export async function handleCallback(
   let isNewUser = false;
   let user = await userRepository.findFirst({
     where: {
-      OR: [
-        { oidcSubject: sub },
-        { email },
-      ],
+      OR: [{ oidcSubject: sub }, { email }],
     },
     include: {
       orgMemberships: {
@@ -207,7 +215,8 @@ export async function handleCallback(
     });
   }
 
-  const defaultMembership = user.orgMemberships.find((m) => m.orgId === orgId) || user.orgMemberships[0];
+  const defaultMembership =
+    user.orgMemberships.find((m) => m.orgId === orgId) || user.orgMemberships[0];
 
   const accessToken = generateAccessToken({
     userId: user.id,
@@ -274,7 +283,8 @@ async function getOrgOidcConfig(orgId: string): Promise<OidcProviderConfig | nul
     issuerUrl: oidc.issuerUrl,
     clientId: oidc.clientId,
     clientSecret: oidc.clientSecret,
-    redirectUri: oidc.redirectUri || `${process.env.APP_URL || 'http://localhost:5173'}/auth/oidc/callback`,
+    redirectUri:
+      oidc.redirectUri || `${process.env.APP_URL || 'http://localhost:5173'}/auth/oidc/callback`,
     scopes: oidc.scopes,
     roleMapping: oidc.roleMapping,
   };

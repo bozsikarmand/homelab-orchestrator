@@ -85,7 +85,7 @@ function getKeycloakBaseUrl(service: { ipAddress: string | null; outputs: unknow
 async function getKeycloakAdminToken(
   baseUrl: string,
   adminUser: string,
-  adminPassword: string,
+  adminPassword: string
 ): Promise<string> {
   const undici = await import('undici');
   const params = new URLSearchParams();
@@ -118,7 +118,7 @@ async function createKeycloakClient(
   adminToken: string,
   realm: string,
   clientId: string,
-  redirectUris: string[],
+  redirectUris: string[]
 ): Promise<string> {
   const undici = await import('undici');
   const headers = {
@@ -129,7 +129,7 @@ async function createKeycloakClient(
   // Check if client already exists
   const listRes = await undici.fetch(
     `${baseUrl}/admin/realms/${realm}/clients?clientId=${encodeURIComponent(clientId)}`,
-    { headers, dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }) },
+    { headers, dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }) }
   );
   if (!listRes.ok) {
     const body = await listRes.text();
@@ -172,7 +172,7 @@ async function createKeycloakClient(
     // Fetch the newly created client to get its internal ID
     const listAfter = await undici.fetch(
       `${baseUrl}/admin/realms/${realm}/clients?clientId=${encodeURIComponent(clientId)}`,
-      { headers, dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }) },
+      { headers, dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }) }
     );
     const created = (await listAfter.json()) as Array<{ id: string }>;
     if (!created.length || !created[0]?.id) {
@@ -184,7 +184,7 @@ async function createKeycloakClient(
   // Retrieve client secret
   const secretRes = await undici.fetch(
     `${baseUrl}/admin/realms/${realm}/clients/${clientInternalId}/client-secret`,
-    { headers, dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }) },
+    { headers, dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }) }
   );
   if (!secretRes.ok) {
     const body = await secretRes.text();
@@ -204,7 +204,7 @@ async function createKeycloakClient(
  * and returns the secret so it can be passed to Terraform.
  */
 export async function configureKeycloakOidcForGitlab(
-  options: KeycloakClientOptions,
+  options: KeycloakClientOptions
 ): Promise<string | null> {
   const {
     orgId,
@@ -256,7 +256,7 @@ export async function configureKeycloakOidcForGitlab(
       adminToken,
       keycloakRealm,
       keycloakClientId,
-      redirectUris,
+      redirectUris
     );
 
     // Store the client secret in OpenBao for the GitLab CE service
@@ -279,7 +279,7 @@ export async function configureKeycloakOidcForGitlab(
  * Fetch the GitLab Runner token and internal GitLab URL for a GitLab Runner service.
  */
 export async function fetchGitlabRunnerToken(
-  options: RunnerTokenOptions,
+  options: RunnerTokenOptions
 ): Promise<RunnerTokenResult | null> {
   const { orgId, gitlabCeServiceId, logger } = options;
 

@@ -13,14 +13,23 @@ import { BackupsStep } from './setup/BackupsStep';
 import { CompleteStep } from './setup/CompleteStep';
 import { Loader2 } from 'lucide-react';
 
-const STEP_IDS = ['welcome', 'provider', 'email', 'admin', 'security', 'services', 'backups', 'complete'] as const;
+const STEP_IDS = [
+  'welcome',
+  'provider',
+  'email',
+  'admin',
+  'security',
+  'services',
+  'backups',
+  'complete',
+] as const;
 
 export default function Setup() {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const { status, isLoading, currentStep, setCurrentStep, completeWelcome } = useSetup();
 
-  const STEPS = STEP_IDS.map(id => ({ id, label: t(`setup.steps.${id}`) }));
+  const STEPS = STEP_IDS.map((id) => ({ id, label: t(`setup.steps.${id}`) }));
 
   const handleWelcomeNext = async () => {
     await completeWelcome();
@@ -89,12 +98,16 @@ export default function Setup() {
             className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-700 dark:text-gray-300"
           >
             {LANGUAGES.map(({ code, label }) => (
-              <option key={code} value={code}>{label}</option>
+              <option key={code} value={code}>
+                {label}
+              </option>
             ))}
           </select>
         </div>
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('setup.welcomeTitle')}</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            {t('setup.welcomeTitle')}
+          </h1>
           <p className="text-gray-600 dark:text-gray-400">{t('setup.initialSetup')}</p>
         </div>
 

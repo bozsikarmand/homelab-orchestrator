@@ -40,17 +40,17 @@ variables:
     label: BITCOIN PRINTTOCONSOLE
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: BITCOIN_TXINDEX
     label: BITCOIN TXINDEX
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: BITCOIN_SERVER
     label: BITCOIN SERVER
     type: string
     required: false
-    default: "1"
+    default: '1'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

@@ -93,7 +93,9 @@ export default function DisasterRecovery() {
         {/* Step 1: Select backup */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 mb-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">1</div>
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">
+              1
+            </div>
             <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.selectBackup')}</h2>
           </div>
           {backupsLoading ? (
@@ -107,7 +109,10 @@ export default function DisasterRecovery() {
                 return (
                   <button
                     key={b.id}
-                    onClick={() => { setSelectedBackupId(b.id); setActiveJobId(null); }}
+                    onClick={() => {
+                      setSelectedBackupId(b.id);
+                      setActiveJobId(null);
+                    }}
                     className={`w-full text-left rounded-lg border p-3 transition-colors ${
                       selectedBackupId === b.id
                         ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
@@ -116,9 +121,13 @@ export default function DisasterRecovery() {
                   >
                     <div className="flex items-center gap-2">
                       <Icon className="w-4 h-4 text-gray-400" />
-                      <span className="text-sm font-medium text-gray-900 dark:text-white">{b.type}</span>
+                      <span className="text-sm font-medium text-gray-900 dark:text-white">
+                        {b.type}
+                      </span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">{new Date(b.createdAt).toLocaleString()}</p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {new Date(b.createdAt).toLocaleString()}
+                    </p>
                     {b.verificationStatus === 'OK' && (
                       <span className="inline-flex items-center gap-1 text-xs text-green-600 mt-1">
                         <CheckCircle className="w-3 h-3" /> {t('dr.verified')}
@@ -134,7 +143,9 @@ export default function DisasterRecovery() {
         {/* Step 2: Select target */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 mb-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">2</div>
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">
+              2
+            </div>
             <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.selectTarget')}</h2>
           </div>
           {services.length === 0 ? (
@@ -152,7 +163,9 @@ export default function DisasterRecovery() {
                   }`}
                 >
                   <p className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</p>
-                  <p className="text-xs text-gray-500">{s.catalogSlug} · {s.status}</p>
+                  <p className="text-xs text-gray-500">
+                    {s.catalogSlug} · {s.status}
+                  </p>
                 </button>
               ))}
             </div>
@@ -162,7 +175,9 @@ export default function DisasterRecovery() {
         {/* Step 3: Actions */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 mb-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">3</div>
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">
+              3
+            </div>
             <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.actions')}</h2>
           </div>
 
@@ -171,7 +186,9 @@ export default function DisasterRecovery() {
               <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-sm">
                 <p className="text-gray-500 dark:text-gray-400">{t('dr.selectedBackup')}</p>
                 <p className="font-medium text-gray-900 dark:text-white">{selectedBackup.type}</p>
-                <p className="text-xs text-gray-500">{new Date(selectedBackup.createdAt).toLocaleString()}</p>
+                <p className="text-xs text-gray-500">
+                  {new Date(selectedBackup.createdAt).toLocaleString()}
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -185,7 +202,9 @@ export default function DisasterRecovery() {
                 </button>
                 <button
                   onClick={() => restoreMutation.mutate()}
-                  disabled={restoreMutation.isPending || drillMutation.isPending || !selectedTargetId}
+                  disabled={
+                    restoreMutation.isPending || drillMutation.isPending || !selectedTargetId
+                  }
                   className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   <Play className="w-4 h-4" />
@@ -194,7 +213,9 @@ export default function DisasterRecovery() {
               </div>
 
               {!selectedTargetId && (
-                <p className="text-xs text-amber-600 dark:text-amber-400">{t('dr.targetRequired')}</p>
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  {t('dr.targetRequired')}
+                </p>
               )}
             </div>
           ) : (
@@ -206,7 +227,9 @@ export default function DisasterRecovery() {
       {/* Runbook execution history */}
       {orgId && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="font-semibold text-gray-900 dark:text-white mb-4">{t('dr.runbookExecutions', { defaultValue: 'Runbook Executions' })}</h2>
+          <h2 className="font-semibold text-gray-900 dark:text-white mb-4">
+            {t('dr.runbookExecutions', { defaultValue: 'Runbook Executions' })}
+          </h2>
           <div className="flex gap-2 mb-4">
             <input
               type="text"
@@ -226,18 +249,36 @@ export default function DisasterRecovery() {
           <div className="space-y-2">
             {executionsData?.executions && executionsData.executions.length > 0 ? (
               executionsData.executions.map((e: any) => (
-                <div key={e.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div
+                  key={e.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                >
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{e.name}</span>
-                    <span className="ml-2 text-xs text-gray-500">{new Date(e.startedAt).toLocaleString()}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {e.name}
+                    </span>
+                    <span className="ml-2 text-xs text-gray-500">
+                      {new Date(e.startedAt).toLocaleString()}
+                    </span>
                   </div>
-                  <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', e.status === 'COMPLETED' ? 'bg-green-50 text-green-700' : e.status === 'FAILED' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700')}>
+                  <span
+                    className={clsx(
+                      'text-xs font-medium px-2 py-0.5 rounded-full',
+                      e.status === 'COMPLETED'
+                        ? 'bg-green-50 text-green-700'
+                        : e.status === 'FAILED'
+                          ? 'bg-red-50 text-red-700'
+                          : 'bg-blue-50 text-blue-700'
+                    )}
+                  >
                     {e.status}
                   </span>
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t('dr.noExecutions', { defaultValue: 'No runbook executions yet' })}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {t('dr.noExecutions', { defaultValue: 'No runbook executions yet' })}
+              </p>
             )}
           </div>
         </div>

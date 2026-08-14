@@ -42,9 +42,7 @@ export function CookieConsent() {
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white p-4 shadow-lg dark:border-gray-800 dark:bg-gray-950"
     >
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
-        <p className="text-sm text-gray-700 dark:text-gray-300">
-          {t('cookieConsent.message')}
-        </p>
+        <p className="text-sm text-gray-700 dark:text-gray-300">{t('cookieConsent.message')}</p>
         <div className="flex shrink-0 gap-2">
           <button
             type="button"

@@ -14,7 +14,12 @@ vi.mock('../lib/prisma.js', () => ({
 
 vi.mock('../middleware/auth.js', () => ({
   authenticate: (req: any, _res: any, next: any) => {
-    req.user = { userId: 'admin-1', email: 'admin@example.com', orgId: 'org-1', isPlatformAdmin: false };
+    req.user = {
+      userId: 'admin-1',
+      email: 'admin@example.com',
+      orgId: 'org-1',
+      isPlatformAdmin: false,
+    };
     next();
   },
 }));

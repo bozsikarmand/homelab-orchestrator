@@ -30,7 +30,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_PASSWORD_APPSECRET
     label: PASSWORD APPSECRET
     type: password

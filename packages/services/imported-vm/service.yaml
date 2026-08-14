@@ -1,9 +1,9 @@
 slug: imported-vm
 name: Imported VM
-displayName: "Imported Proxmox VM"
-description: "Import an already-existing VM without recreating it. The Orchestrator will only track and manage the VM; destroying the service will NOT delete the VM. You can also assign a service type so Traefik routes the correct hostnames and ports."
-version: "1.1.0"
-icon: "server"
+displayName: 'Imported Proxmox VM'
+description: 'Import an already-existing VM without recreating it. The Orchestrator will only track and manage the VM; destroying the service will NOT delete the VM. You can also assign a service type so Traefik routes the correct hostnames and ports.'
+version: '1.1.0'
+icon: 'server'
 category: core
 providers:
   - PROXMOX
@@ -24,43 +24,43 @@ variables:
   - name: vm_id
     type: number
     required: true
-    label: "Proxmox VM ID"
-    description: "The existing Proxmox VM ID (vmid) to import."
+    label: 'Proxmox VM ID'
+    description: 'The existing Proxmox VM ID (vmid) to import.'
 
   - name: ip_address
     type: string
     required: false
-    label: "IP Address"
-    description: "Override the detected IP address if Proxmox guest agent is unavailable."
+    label: 'IP Address'
+    description: 'Override the detected IP address if Proxmox guest agent is unavailable.'
 
   - name: service_type
     type: select
     required: true
-    label: "Service Type"
-    description: "What does this VM run? Used to generate Traefik routes automatically."
-    default: "generic"
+    label: 'Service Type'
+    description: 'What does this VM run? Used to generate Traefik routes automatically.'
+    default: 'generic'
     options:
       - value: generic
-        label: "Generic / No external route"
+        label: 'Generic / No external route'
       - value: prometheus
-        label: "Prometheus + Grafana"
+        label: 'Prometheus + Grafana'
       - value: keycloak
-        label: "Keycloak"
+        label: 'Keycloak'
       - value: traefik
-        label: "Traefik"
+        label: 'Traefik'
       - value: openbao
-        label: "OpenBao"
+        label: 'OpenBao'
       - value: minecraft
-        label: "Minecraft"
+        label: 'Minecraft'
       - value: apex-web
-        label: "Oracle APEX Web / ORDS"
+        label: 'Oracle APEX Web / ORDS'
       - value: custom
-        label: "Custom hostname + port"
+        label: 'Custom hostname + port'
 
   - name: custom_hostname
     type: string
     required: false
-    label: "Custom Hostname"
+    label: 'Custom Hostname'
     description: "Hostname to route to this VM (without the domain, e.g. 'myapp')."
     showWhen:
       field: service_type
@@ -69,8 +69,8 @@ variables:
   - name: custom_port
     type: number
     required: false
-    label: "Custom Port"
-    description: "Port on the VM to route traffic to."
+    label: 'Custom Port'
+    description: 'Port on the VM to route traffic to.'
     default: 80
     showWhen:
       field: service_type

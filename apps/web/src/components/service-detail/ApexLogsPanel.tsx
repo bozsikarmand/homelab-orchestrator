@@ -34,7 +34,9 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
       if (source !== 'all') params.set('source', source);
       if (level !== 'all') params.set('level', level);
       params.set('limit', '200');
-      const res = await api.get<{ logs: ServiceLogEntry[] }>(`/services/${serviceId}/apex/logs?${params.toString()}`);
+      const res = await api.get<{ logs: ServiceLogEntry[] }>(
+        `/services/${serviceId}/apex/logs?${params.toString()}`
+      );
       return res.logs;
     },
     enabled: mode === 'aggregated',
@@ -44,7 +46,9 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
   const liveQuery = useQuery({
     queryKey: ['apex-logs-live', serviceId, liveSource],
     queryFn: async () => {
-      const res = await api.get<{ lines: string[] }>(`/services/${serviceId}/apex/logs/live?source=${liveSource}&lines=100`);
+      const res = await api.get<{ lines: string[] }>(
+        `/services/${serviceId}/apex/logs/live?source=${liveSource}&lines=100`
+      );
       return res.lines;
     },
     enabled: mode === 'live',
@@ -60,7 +64,8 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
     }
   };
 
-  const selectClass = 'px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+  const selectClass =
+    'px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -68,8 +73,14 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
           <ScrollText className="w-5 h-5" /> {t('apex.logs.title')}
         </h2>
-        <button onClick={refresh} disabled={activeQuery.isFetching} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
-          <RefreshCw className={`w-4 h-4 text-gray-500 ${activeQuery.isFetching ? 'animate-spin' : ''}`} />
+        <button
+          onClick={refresh}
+          disabled={activeQuery.isFetching}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
+          <RefreshCw
+            className={`w-4 h-4 text-gray-500 ${activeQuery.isFetching ? 'animate-spin' : ''}`}
+          />
         </button>
       </div>
 
@@ -91,13 +102,21 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
 
         {mode === 'aggregated' ? (
           <>
-            <select value={source} onChange={(e) => setSource(e.target.value)} className={selectClass}>
+            <select
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              className={selectClass}
+            >
               <option value="all">{t('apex.logs.allSources')}</option>
               <option value="tomcat">Tomcat</option>
               <option value="ords">ORDS</option>
               <option value="oracle-alert">Oracle alert</option>
             </select>
-            <select value={level} onChange={(e) => setLevel(e.target.value)} className={selectClass}>
+            <select
+              value={level}
+              onChange={(e) => setLevel(e.target.value)}
+              className={selectClass}
+            >
               <option value="all">{t('apex.logs.allLevels')}</option>
               <option value="ERROR">ERROR</option>
               <option value="WARN">WARN</option>
@@ -106,7 +125,11 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
             </select>
           </>
         ) : (
-          <select value={liveSource} onChange={(e) => setLiveSource(e.target.value as 'tomcat' | 'ords' | 'oracle-alert')} className={selectClass}>
+          <select
+            value={liveSource}
+            onChange={(e) => setLiveSource(e.target.value as 'tomcat' | 'ords' | 'oracle-alert')}
+            className={selectClass}
+          >
             <option value="tomcat">Tomcat</option>
             <option value="ords">ORDS</option>
             <option value="oracle-alert">Oracle alert</option>
@@ -121,9 +144,17 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
           <div className="max-h-96 overflow-y-auto space-y-1">
             {logsQuery.data.map((log) => (
               <div key={log.id} className="flex items-start gap-2 text-xs font-mono">
-                <span className="shrink-0 text-gray-400">{new Date(log.loggedAt).toLocaleString()}</span>
-                <span className="shrink-0 px-1.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">{log.source}</span>
-                <span className={`shrink-0 px-1.5 rounded ${LEVEL_COLORS[log.level] ?? LEVEL_COLORS.INFO}`}>{log.level}</span>
+                <span className="shrink-0 text-gray-400">
+                  {new Date(log.loggedAt).toLocaleString()}
+                </span>
+                <span className="shrink-0 px-1.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                  {log.source}
+                </span>
+                <span
+                  className={`shrink-0 px-1.5 rounded ${LEVEL_COLORS[log.level] ?? LEVEL_COLORS.INFO}`}
+                >
+                  {log.level}
+                </span>
                 <span className="text-gray-800 dark:text-gray-200 break-all">{log.message}</span>
               </div>
             ))}

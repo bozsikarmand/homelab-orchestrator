@@ -27,7 +27,10 @@ interface PrEvent {
   action: 'deploy' | 'cleanup';
 }
 
-function detectGitProvider(req: { headers: Record<string, unknown>; body: any }): 'github' | 'gitlab' | null {
+function detectGitProvider(req: {
+  headers: Record<string, unknown>;
+  body: any;
+}): 'github' | 'gitlab' | null {
   const ghEvent = req.headers['x-github-event'] as string | undefined;
   const glEvent = req.headers['x-gitlab-event'] as string | undefined;
   if (ghEvent) return 'github';
@@ -63,10 +66,20 @@ function extractPrEvent(req: { headers: Record<string, unknown>; body: any }): P
     const sha = attrs?.last_commit?.id;
     const glAction = (attrs?.action as string | undefined) || (attrs?.state as string | undefined);
     if (!pr || !sha) return null;
-    if (glAction === 'open' || glAction === 'reopen' || glAction === 'update' || glAction === 'opened') {
+    if (
+      glAction === 'open' ||
+      glAction === 'reopen' ||
+      glAction === 'update' ||
+      glAction === 'opened'
+    ) {
       return { pr: String(pr), refspec: `merge-requests/${pr}/head`, sha, action: 'deploy' };
     }
-    if (glAction === 'close' || glAction === 'closed' || glAction === 'merge' || glAction === 'merged') {
+    if (
+      glAction === 'close' ||
+      glAction === 'closed' ||
+      glAction === 'merge' ||
+      glAction === 'merged'
+    ) {
       return { pr: String(pr), refspec: `merge-requests/${pr}/head`, sha, action: 'cleanup' };
     }
     return null;
@@ -119,19 +132,28 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
           orgId: service.orgId,
           serviceId: service.id,
           serverId: service.serverId,
-          payload: { preview: true, pr: prEvent.pr, action: prEvent.action, provider: gitProvider } as any,
+          payload: {
+            preview: true,
+            pr: prEvent.pr,
+            action: prEvent.action,
+            provider: gitProvider,
+          } as any,
         },
       });
 
-      await jobQueue.add('app-preview', {
-        jobId: job.id,
-        serviceId: service.id,
-        pr: prEvent.pr,
-        refspec: prEvent.refspec,
-        sha: prEvent.sha,
-        action: prEvent.action,
-        provider: gitProvider,
-      }, { attempts: 1 });
+      await jobQueue.add(
+        'app-preview',
+        {
+          jobId: job.id,
+          serviceId: service.id,
+          pr: prEvent.pr,
+          refspec: prEvent.refspec,
+          sha: prEvent.sha,
+          action: prEvent.action,
+          provider: gitProvider,
+        },
+        { attempts: 1 }
+      );
 
       res.status(202).json({ queued: true, preview: prEvent.pr, action: prEvent.action });
       return;
@@ -164,13 +186,17 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('deploy-service', {
-      jobId: job.id,
-      serviceId: service.id,
-      serverId: service.serverId,
-      catalogSlug: 'app',
-      config: service.config,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'deploy-service',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+        serverId: service.serverId,
+        catalogSlug: 'app',
+        config: service.config,
+      },
+      { attempts: 1 }
+    );
 
     res.status(202).json({ queued: true, jobId: job.id });
   } catch (err) {

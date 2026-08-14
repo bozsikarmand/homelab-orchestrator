@@ -33,17 +33,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: PUID
     label: PUID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: PGID
     label: PGID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: TZ
     label: TZ
     type: string

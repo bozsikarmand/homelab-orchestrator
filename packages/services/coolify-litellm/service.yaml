@@ -35,7 +35,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: LITELLM_LOG
     label: LITELLM LOG
     type: string
@@ -86,7 +86,7 @@ variables:
     label: REDIS PORT
     type: string
     required: false
-    default: "6379"
+    default: '6379'
   - name: OPENAI_API_KEY
     label: OPENAI API KEY
     type: password

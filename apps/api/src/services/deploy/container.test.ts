@@ -19,9 +19,7 @@ function makeDefinition(variables: ServiceDefinition['variables'] = []): Service
 
 describe('prepareEffectiveConfig', () => {
   it('returns config unchanged when no generated variables', () => {
-    const definition = makeDefinition([
-      { name: 'foo', label: 'Foo', type: 'string' },
-    ]);
+    const definition = makeDefinition([{ name: 'foo', label: 'Foo', type: 'string' }]);
     const config = { foo: 'bar' };
     const result = prepareEffectiveConfig(definition, config);
     expect(result.foo).toBe('bar');
@@ -47,7 +45,13 @@ describe('prepareEffectiveConfig', () => {
   it('respects showWhen condition for generated variables', () => {
     const definition = makeDefinition([
       { name: 'mode', label: 'Mode', type: 'string' },
-      { name: 'db_password', label: 'DB Password', type: 'password', generate: true, showWhen: { field: 'mode', value: 'advanced' } },
+      {
+        name: 'db_password',
+        label: 'DB Password',
+        type: 'password',
+        generate: true,
+        showWhen: { field: 'mode', value: 'advanced' },
+      },
     ]);
 
     const basic = prepareEffectiveConfig(definition, { mode: 'basic' });

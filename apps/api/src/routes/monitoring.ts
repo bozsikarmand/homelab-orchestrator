@@ -79,7 +79,10 @@ monitoringRouter.get('/resources', async (req, res, next) => {
       select: { targetId: true, targetName: true, metadata: true, checkedAt: true },
     });
 
-    const series: Record<string, { name: string; data: { time: string; cpu: number; memory: number; disk: number }[] }> = {};
+    const series: Record<
+      string,
+      { name: string; data: { time: string; cpu: number; memory: number; disk: number }[] }
+    > = {};
     for (const r of results) {
       const meta = r.metadata as Record<string, number> | null;
       if (!meta || !r.targetId) continue;
@@ -109,21 +112,40 @@ monitoringRouter.get('/ssl', async (_req, res, next) => {
 
     const domainByOrg = new Map(orgs.map((o) => [o.id, o.domain]));
 
-    const checkCert = (host: string): Promise<{ host: string; expiresAt: string | null; days: number | null; issuer: string | null; error: string | null }> => {
+    const checkCert = (
+      host: string
+    ): Promise<{
+      host: string;
+      expiresAt: string | null;
+      days: number | null;
+      issuer: string | null;
+      error: string | null;
+    }> => {
       return new Promise((resolve) => {
         const socket = tls.connect({ host, port: 443, servername: host, timeout: 5000 }, () => {
           const cert = socket.getPeerCertificate(true);
           socket.end();
           if (!cert || !cert.valid_to) {
-            return resolve({ host, expiresAt: null, days: null, issuer: null, error: 'No certificate' });
+            return resolve({
+              host,
+              expiresAt: null,
+              days: null,
+              issuer: null,
+              error: 'No certificate',
+            });
           }
           const expiresAt = new Date(cert.valid_to);
           const days = Math.floor((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
           const issuer = (cert.issuer?.O || cert.issuer?.CN || null) as string | null;
           resolve({ host, expiresAt: expiresAt.toISOString(), days, issuer, error: null });
         });
-        socket.on('error', (err) => resolve({ host, expiresAt: null, days: null, issuer: null, error: err.message }));
-        socket.on('timeout', () => { socket.destroy(); resolve({ host, expiresAt: null, days: null, issuer: null, error: 'Timeout' }); });
+        socket.on('error', (err) =>
+          resolve({ host, expiresAt: null, days: null, issuer: null, error: err.message })
+        );
+        socket.on('timeout', () => {
+          socket.destroy();
+          resolve({ host, expiresAt: null, days: null, issuer: null, error: 'Timeout' });
+        });
       });
     };
 
@@ -132,9 +154,19 @@ monitoringRouter.get('/ssl', async (_req, res, next) => {
       const config = service.config as Record<string, unknown> | null;
       const customHostname = config?.hostname as string | undefined;
       const domain = domainByOrg.get(service.orgId);
-      const host = customHostname?.includes('.') ? customHostname : customHostname ? `${customHostname}.${domain}` : `${service.catalogSlug}.${domain}`;
+      const host = customHostname?.includes('.')
+        ? customHostname
+        : customHostname
+          ? `${customHostname}.${domain}`
+          : `${service.catalogSlug}.${domain}`;
       if (!host || !host.includes('.')) continue;
-      checks.push(checkCert(host).then((cert) => ({ serviceId: service.id, serviceName: service.name, ...cert })));
+      checks.push(
+        checkCert(host).then((cert) => ({
+          serviceId: service.id,
+          serviceName: service.name,
+          ...cert,
+        }))
+      );
     }
 
     const results = await Promise.all(checks);
@@ -163,11 +195,13 @@ monitoringRouter.get('/security-scans/:orgId', requireOrg('VIEWER'), async (req,
 // Trigger a security scan for a service or repo
 monitoringRouter.post('/security-scan', requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    const body = z.object({
-      orgId: z.string(),
-      serviceId: z.string().optional(),
-      target: z.string().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        orgId: z.string(),
+        serviceId: z.string().optional(),
+        target: z.string().optional(),
+      })
+      .parse(req.body);
 
     const job = await jobRepository.create({
       data: {
@@ -231,9 +265,15 @@ monitoringRouter.get('/summary', async (_req, res, next) => {
       },
       servers: {
         total: servers.length,
-        avgCpu: servers.length ? servers.reduce((a, s) => a + (s.metadata?.cpuUsage ?? 0), 0) / servers.length : 0,
-        avgMemory: servers.length ? servers.reduce((a, s) => a + (s.metadata?.memoryUsage ?? 0), 0) / servers.length : 0,
-        avgDisk: servers.length ? servers.reduce((a, s) => a + (s.metadata?.diskUsage ?? 0), 0) / servers.length : 0,
+        avgCpu: servers.length
+          ? servers.reduce((a, s) => a + (s.metadata?.cpuUsage ?? 0), 0) / servers.length
+          : 0,
+        avgMemory: servers.length
+          ? servers.reduce((a, s) => a + (s.metadata?.memoryUsage ?? 0), 0) / servers.length
+          : 0,
+        avgDisk: servers.length
+          ? servers.reduce((a, s) => a + (s.metadata?.diskUsage ?? 0), 0) / servers.length
+          : 0,
       },
       queue: queue?.metadata ?? { waiting: 0, active: 0, failed: 0, depth: 0 },
       backups: Object.fromEntries(backups.map((b) => [b.targetId, b.metadata])),
@@ -295,12 +335,14 @@ monitoringRouter.get('/rules', requirePlatformAdmin, async (_req, res, next) => 
 
 monitoringRouter.put('/rules/:id', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const body = z.object({
-      enabled: z.boolean().optional(),
-      threshold: z.number().optional(),
-      cooldownMinutes: z.number().int().min(1).optional(),
-      channels: z.array(z.string()).optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        enabled: z.boolean().optional(),
+        threshold: z.number().optional(),
+        cooldownMinutes: z.number().int().min(1).optional(),
+        channels: z.array(z.string()).optional(),
+      })
+      .parse(req.body);
 
     const rule = await alertRuleRepository.update({
       where: { id: req.params.id as string },
@@ -314,17 +356,19 @@ monitoringRouter.put('/rules/:id', requirePlatformAdmin, async (req, res, next) 
 
 monitoringRouter.post('/rules', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const body = z.object({
-      name: z.string().min(1).max(100),
-      targetType: z.enum(['SERVER', 'SERVICE', 'QUEUE', 'BACKUP']),
-      targetId: z.string().optional(),
-      metric: z.string().min(1),
-      operator: z.enum(['GT', 'LT', 'EQ', 'NEQ']),
-      threshold: z.number(),
-      severity: z.enum(['CRITICAL', 'WARNING', 'INFO']),
-      cooldownMinutes: z.number().int().min(1).default(60),
-      channels: z.array(z.string()).default(['in_app']),
-    }).parse(req.body);
+    const body = z
+      .object({
+        name: z.string().min(1).max(100),
+        targetType: z.enum(['SERVER', 'SERVICE', 'QUEUE', 'BACKUP']),
+        targetId: z.string().optional(),
+        metric: z.string().min(1),
+        operator: z.enum(['GT', 'LT', 'EQ', 'NEQ']),
+        threshold: z.number(),
+        severity: z.enum(['CRITICAL', 'WARNING', 'INFO']),
+        cooldownMinutes: z.number().int().min(1).default(60),
+        channels: z.array(z.string()).default(['in_app']),
+      })
+      .parse(req.body);
 
     const rule = await alertRuleRepository.create({ data: body });
     res.status(201).json({ rule });
@@ -344,75 +388,100 @@ monitoringRouter.delete('/rules/:id', requirePlatformAdmin, async (req, res, nex
 
 // --- Maintenance windows ---
 
-monitoringRouter.get('/maintenance-windows/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
-    const windows = await maintenanceWindowRepository.findMany({
-      where: { orgId },
-      orderBy: { startsAt: 'asc' },
-    });
-    res.json({ windows });
-  } catch (err) {
-    next(err);
+monitoringRouter.get(
+  '/maintenance-windows/:orgId',
+  requireOrg('VIEWER'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
+      const windows = await maintenanceWindowRepository.findMany({
+        where: { orgId },
+        orderBy: { startsAt: 'asc' },
+      });
+      res.json({ windows });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-monitoringRouter.post('/maintenance-windows/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
-    const body = z.object({
-      name: z.string().min(1),
-      startsAt: z.string().datetime(),
-      endsAt: z.string().datetime(),
-      recurring: z.boolean().default(false),
-    }).parse(req.body);
+monitoringRouter.post(
+  '/maintenance-windows/:orgId',
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
+      const body = z
+        .object({
+          name: z.string().min(1),
+          startsAt: z.string().datetime(),
+          endsAt: z.string().datetime(),
+          recurring: z.boolean().default(false),
+        })
+        .parse(req.body);
 
-    const window = await maintenanceWindowRepository.create({
-      data: { orgId, ...body, startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt) },
-    });
-    res.status(201).json({ window });
-  } catch (err) {
-    next(err);
+      const window = await maintenanceWindowRepository.create({
+        data: { orgId, ...body, startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt) },
+      });
+      res.status(201).json({ window });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-monitoringRouter.put('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const id = (req.params as Record<string, string>).id;
-    const body = z.object({
-      name: z.string().min(1).optional(),
-      startsAt: z.string().datetime().optional(),
-      endsAt: z.string().datetime().optional(),
-      recurring: z.boolean().optional(),
-      enabled: z.boolean().optional(),
-    }).parse(req.body);
+monitoringRouter.put(
+  '/maintenance-windows/:orgId/:id',
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as Record<string, string>).id;
+      const body = z
+        .object({
+          name: z.string().min(1).optional(),
+          startsAt: z.string().datetime().optional(),
+          endsAt: z.string().datetime().optional(),
+          recurring: z.boolean().optional(),
+          enabled: z.boolean().optional(),
+        })
+        .parse(req.body);
 
-    const data: Record<string, unknown> = { ...body };
-    if (body.startsAt) data.startsAt = new Date(body.startsAt);
-    if (body.endsAt) data.endsAt = new Date(body.endsAt);
+      const data: Record<string, unknown> = { ...body };
+      if (body.startsAt) data.startsAt = new Date(body.startsAt);
+      if (body.endsAt) data.endsAt = new Date(body.endsAt);
 
-    const window = await maintenanceWindowRepository.update({ where: { id }, data });
-    res.json({ window });
-  } catch (err) {
-    next(err);
+      const window = await maintenanceWindowRepository.update({ where: { id }, data });
+      res.json({ window });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-monitoringRouter.delete('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    await maintenanceWindowRepository.delete({ where: { id: (req.params as Record<string, string>).id } });
-    res.json({ success: true });
-  } catch (err) {
-    next(err);
+monitoringRouter.delete(
+  '/maintenance-windows/:orgId/:id',
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      await maintenanceWindowRepository.delete({
+        where: { id: (req.params as Record<string, string>).id },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Uptime / SLA per service and server for the given period
 // --- Firewall rules ---
 monitoringRouter.get('/firewall-rules/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const rules = await firewallRuleRepository.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
+    const rules = await firewallRuleRepository.findMany({
+      where: { orgId },
+      orderBy: { createdAt: 'asc' },
+    });
     res.json({ rules });
   } catch (err) {
     next(err);
@@ -422,15 +491,17 @@ monitoringRouter.get('/firewall-rules/:orgId', requireOrg('VIEWER'), async (req,
 monitoringRouter.post('/firewall-rules/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const body = z.object({
-      name: z.string().min(1),
-      direction: z.enum(['INGRESS', 'EGRESS']),
-      source: z.string().min(1),
-      destination: z.string().min(1),
-      port: z.string().min(1),
-      protocol: z.string().default('tcp'),
-      action: z.enum(['ALLOW', 'DENY']),
-    }).parse(req.body);
+    const body = z
+      .object({
+        name: z.string().min(1),
+        direction: z.enum(['INGRESS', 'EGRESS']),
+        source: z.string().min(1),
+        destination: z.string().min(1),
+        port: z.string().min(1),
+        protocol: z.string().default('tcp'),
+        action: z.enum(['ALLOW', 'DENY']),
+      })
+      .parse(req.body);
 
     const rule = await firewallRuleRepository.create({ data: { orgId, ...body } });
     res.status(201).json({ rule });
@@ -442,16 +513,18 @@ monitoringRouter.post('/firewall-rules/:orgId', requireOrg('ADMIN'), async (req,
 monitoringRouter.put('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const id = (req.params as Record<string, string>).id;
-    const body = z.object({
-      name: z.string().min(1).optional(),
-      direction: z.enum(['INGRESS', 'EGRESS']).optional(),
-      source: z.string().min(1).optional(),
-      destination: z.string().min(1).optional(),
-      port: z.string().min(1).optional(),
-      protocol: z.string().optional(),
-      action: z.enum(['ALLOW', 'DENY']).optional(),
-      enabled: z.boolean().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        name: z.string().min(1).optional(),
+        direction: z.enum(['INGRESS', 'EGRESS']).optional(),
+        source: z.string().min(1).optional(),
+        destination: z.string().min(1).optional(),
+        port: z.string().min(1).optional(),
+        protocol: z.string().optional(),
+        action: z.enum(['ALLOW', 'DENY']).optional(),
+        enabled: z.boolean().optional(),
+      })
+      .parse(req.body);
 
     const rule = await firewallRuleRepository.update({ where: { id }, data: body });
     res.json({ rule });
@@ -460,20 +533,29 @@ monitoringRouter.put('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (r
   }
 });
 
-monitoringRouter.delete('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    await firewallRuleRepository.delete({ where: { id: (req.params as Record<string, string>).id } });
-    res.json({ success: true });
-  } catch (err) {
-    next(err);
+monitoringRouter.delete(
+  '/firewall-rules/:orgId/:id',
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      await firewallRuleRepository.delete({
+        where: { id: (req.params as Record<string, string>).id },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Certificate transparency monitoring
 monitoringRouter.get('/ct-logs/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const monitors = await ctLogMonitorRepository.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
+    const monitors = await ctLogMonitorRepository.findMany({
+      where: { orgId },
+      orderBy: { createdAt: 'asc' },
+    });
     res.json({ monitors });
   } catch (err) {
     next(err);
@@ -518,13 +600,17 @@ monitoringRouter.get('/incidents/:orgId', requireOrg('VIEWER'), async (req, res,
 monitoringRouter.post('/incidents/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const body = z.object({
-      title: z.string().min(1),
-      severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']),
-      status: z.enum(['OPEN', 'RESOLVED', 'CLOSED']).default('OPEN'),
-      timeline: z.array(z.object({ timestamp: z.string().datetime(), event: z.string() })).default([]),
-      postMortem: z.string().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        title: z.string().min(1),
+        severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']),
+        status: z.enum(['OPEN', 'RESOLVED', 'CLOSED']).default('OPEN'),
+        timeline: z
+          .array(z.object({ timestamp: z.string().datetime(), event: z.string() }))
+          .default([]),
+        postMortem: z.string().optional(),
+      })
+      .parse(req.body);
 
     const incident = await incidentRepository.create({
       data: {
@@ -547,13 +633,17 @@ monitoringRouter.post('/incidents/:orgId', requireOrg('ADMIN'), async (req, res,
 monitoringRouter.put('/incidents/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const id = (req.params as Record<string, string>).id;
-    const body = z.object({
-      title: z.string().min(1).optional(),
-      severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']).optional(),
-      status: z.enum(['OPEN', 'RESOLVED', 'CLOSED']).optional(),
-      timeline: z.array(z.object({ timestamp: z.string().datetime(), event: z.string() })).optional(),
-      postMortem: z.string().optional().nullable(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        title: z.string().min(1).optional(),
+        severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']).optional(),
+        status: z.enum(['OPEN', 'RESOLVED', 'CLOSED']).optional(),
+        timeline: z
+          .array(z.object({ timestamp: z.string().datetime(), event: z.string() }))
+          .optional(),
+        postMortem: z.string().optional().nullable(),
+      })
+      .parse(req.body);
 
     const data: Record<string, unknown> = { ...body };
     if (body.status === 'RESOLVED' || body.status === 'CLOSED') {

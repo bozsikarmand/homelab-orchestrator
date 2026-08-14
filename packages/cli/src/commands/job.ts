@@ -1,8 +1,7 @@
 import { Command } from 'commander';
 import { api } from '../lib/client.js';
 
-export const jobCommand = new Command('job')
-  .description('Inspect orchestrator jobs');
+export const jobCommand = new Command('job').description('Inspect orchestrator jobs');
 
 jobCommand
   .command('list')
@@ -14,16 +13,18 @@ jobCommand
     params.set('limit', String(parseInt(options.limit, 10)));
     if (options.status) params.set('status', options.status);
 
-    const data = await api.get<{ jobs: Array<{
-      id: string;
-      type: string;
-      status: string;
-      progress: number;
-      service?: { name: string; catalogSlug: string } | null;
-      server?: { name: string } | null;
-      createdAt: string;
-      error: string | null;
-    }> }>(`/jobs?${params.toString()}`);
+    const data = await api.get<{
+      jobs: Array<{
+        id: string;
+        type: string;
+        status: string;
+        progress: number;
+        service?: { name: string; catalogSlug: string } | null;
+        server?: { name: string } | null;
+        createdAt: string;
+        error: string | null;
+      }>;
+    }>(`/jobs?${params.toString()}`);
 
     if (data.jobs.length === 0) {
       console.log('No jobs found.');
@@ -40,7 +41,7 @@ jobCommand
         server: j.server?.name || '-',
         createdAt: j.createdAt,
         error: j.error ? j.error.slice(0, 40) : '-',
-      })),
+      }))
     );
   });
 
@@ -56,11 +57,13 @@ jobCommand
 
     // eslint-disable-next-line no-constant-condition
     while (true) {
-      const data = await api.get<{ logs: Array<{
-        createdAt: string;
-        level: string;
-        message: string;
-      }> }>(`/jobs/${id}/logs`);
+      const data = await api.get<{
+        logs: Array<{
+          createdAt: string;
+          level: string;
+          message: string;
+        }>;
+      }>(`/jobs/${id}/logs`);
 
       for (const log of data.logs.slice(printed)) {
         console.log(`[${log.createdAt}] ${log.level}: ${log.message}`);
@@ -84,14 +87,16 @@ jobCommand
   .command('watch <id>')
   .description('Watch a job until it finishes (status + progress + logs)')
   .action(async (id: string) => {
-    const jobData = await api.get<{ job: {
-      id: string;
-      type: string;
-      status: string;
-      progress: number;
-      service?: { name: string } | null;
-      server?: { name: string } | null;
-    } }>(`/jobs/${id}`);
+    const jobData = await api.get<{
+      job: {
+        id: string;
+        type: string;
+        status: string;
+        progress: number;
+        service?: { name: string } | null;
+        server?: { name: string } | null;
+      };
+    }>(`/jobs/${id}`);
     const job = jobData.job;
 
     console.log(`Watching job ${job.id.slice(0, 8)} (${job.type})`);
@@ -102,11 +107,15 @@ jobCommand
 
     // eslint-disable-next-line no-constant-condition
     while (true) {
-      const currentData = await api.get<{ job: { status: string; progress: number } }>(`/jobs/${id}`);
+      const currentData = await api.get<{ job: { status: string; progress: number } }>(
+        `/jobs/${id}`
+      );
       const current = currentData.job;
       process.stdout.write(`\rStatus: ${current.status} | Progress: ${current.progress}%`);
 
-      const logsData = await api.get<{ logs: Array<{ createdAt: string; level: string; message: string }> }>(`/jobs/${id}/logs`);
+      const logsData = await api.get<{
+        logs: Array<{ createdAt: string; level: string; message: string }>;
+      }>(`/jobs/${id}/logs`);
       if (logsData.logs.length > printed) {
         process.stdout.write('\n');
         for (const log of logsData.logs.slice(printed)) {

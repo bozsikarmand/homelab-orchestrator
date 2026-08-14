@@ -14,7 +14,12 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { getServiceDefinition, type ServiceDefinition } from './catalog.js';
 import { createProvider } from '../providers/registry.js';
-import type { HealthCheckResult, AlertRule, HealthStatus, MonitorTargetType } from '../generated/prisma/client.js';
+import type {
+  HealthCheckResult,
+  AlertRule,
+  HealthStatus,
+  MonitorTargetType,
+} from '../generated/prisma/client.js';
 
 const INSECURE_AGENT = new https.Agent({ rejectUnauthorized: false });
 
@@ -55,14 +60,20 @@ async function httpProbe(
   host: string,
   port: number,
   path: string,
-  timeoutMs: number,
+  timeoutMs: number
 ): Promise<{ status: HealthStatus; latencyMs: number; statusCode?: number; error?: string }> {
   const start = Date.now();
   const protocol = port === 443 || port === 8200 ? https : http;
 
   return new Promise((resolve) => {
     const req = protocol.get(
-      { hostname: host, port, path, timeout: timeoutMs, agent: port === 443 || port === 8200 ? INSECURE_AGENT : undefined },
+      {
+        hostname: host,
+        port,
+        path,
+        timeout: timeoutMs,
+        agent: port === 443 || port === 8200 ? INSECURE_AGENT : undefined,
+      },
       (res) => {
         res.resume();
         const latencyMs = Date.now() - start;
@@ -72,7 +83,7 @@ async function httpProbe(
           latencyMs,
           statusCode: res.statusCode,
         });
-      },
+      }
     );
     req.on('error', (err) => {
       resolve({ status: 'DOWN', latencyMs: Date.now() - start, error: err.message });
@@ -87,7 +98,7 @@ async function httpProbe(
 async function tcpProbe(
   host: string,
   port: number,
-  timeoutMs: number,
+  timeoutMs: number
 ): Promise<{ status: HealthStatus; latencyMs: number; error?: string }> {
   const start = Date.now();
   return new Promise((resolve) => {
@@ -107,7 +118,7 @@ async function tcpProbe(
 
 async function certExpiryProbe(
   host: string,
-  port: number,
+  port: number
 ): Promise<{ daysUntilExpiry: number; expiresAt: string } | null> {
   return new Promise((resolve) => {
     const sock = tls.connect({ host, port, rejectUnauthorized: false, timeout: 5000 }, () => {
@@ -115,14 +126,19 @@ async function certExpiryProbe(
       sock.destroy();
       if (cert?.valid_to) {
         const expiresAt = new Date(cert.valid_to);
-        const daysUntilExpiry = Math.floor((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        const daysUntilExpiry = Math.floor(
+          (expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+        );
         resolve({ daysUntilExpiry, expiresAt: expiresAt.toISOString() });
       } else {
         resolve(null);
       }
     });
     sock.on('error', () => resolve(null));
-    sock.on('timeout', () => { sock.destroy(); resolve(null); });
+    sock.on('timeout', () => {
+      sock.destroy();
+      resolve(null);
+    });
   });
 }
 
@@ -131,7 +147,6 @@ async function certExpiryProbe(
 // ---------------------------------------------------------------------------
 
 export class MonitorService {
-
   /**
    * Run all health checks and return results.
    */
@@ -142,8 +157,13 @@ export class MonitorService {
     const services = await serviceRepository.findMany({
       where: { status: 'RUNNING', maintenanceMode: false },
       select: {
-        id: true, catalogSlug: true, name: true, ipAddress: true, vmId: true,
-        healthCheckPath: true, healthCheckPort: true,
+        id: true,
+        catalogSlug: true,
+        name: true,
+        ipAddress: true,
+        vmId: true,
+        healthCheckPath: true,
+        healthCheckPort: true,
         server: { select: { provider: { select: { type: true, credentials: true } } } },
       },
     });
@@ -159,9 +179,10 @@ export class MonitorService {
       };
 
       // Try direct HTTP/TCP probe first
-      let probe = hc.type === 'tcp'
-        ? await tcpProbe(service.ipAddress, hc.port, (hc.timeout ?? 5) * 1000)
-        : await httpProbe(service.ipAddress, hc.port, hc.path || '/', (hc.timeout ?? 5) * 1000);
+      let probe =
+        hc.type === 'tcp'
+          ? await tcpProbe(service.ipAddress, hc.port, (hc.timeout ?? 5) * 1000)
+          : await httpProbe(service.ipAddress, hc.port, hc.path || '/', (hc.timeout ?? 5) * 1000);
 
       // If direct probe fails and service has a VM ID, fall back to Proxmox API VM status check.
       // This handles the case where the orchestrator can't directly reach the VM network
@@ -170,7 +191,10 @@ export class MonitorService {
         try {
           const provider = service.server.provider;
           if (provider.type === 'PROXMOX') {
-            const infra = createProvider('PROXMOX', provider.credentials as Record<string, unknown>);
+            const infra = createProvider(
+              'PROXMOX',
+              provider.credentials as Record<string, unknown>
+            );
             const vm = await infra.getVM(String(service.vmId));
             infra.disconnect();
             if (vm && vm.status === 'running') {
@@ -188,7 +212,7 @@ export class MonitorService {
         targetName: service.name,
         status: probe.status,
         latencyMs: probe.latencyMs,
-        statusCode: 'statusCode' in probe ? (probe as any).statusCode ?? null : null,
+        statusCode: 'statusCode' in probe ? ((probe as any).statusCode ?? null) : null,
         error: probe.error ?? null,
         metadata: null,
         checkedAt: new Date(),
@@ -203,15 +227,27 @@ export class MonitorService {
         const targets = await resolveApexTargets(service as any);
 
         // DB status
-        const dbStatusRes = await runOnDb(targets, 'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select status from v\\$instance;\\" | sqlplus -s / as sysdba"', { timeout: 30000 });
+        const dbStatusRes = await runOnDb(
+          targets,
+          'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select status from v\\$instance;\\" | sqlplus -s / as sysdba"',
+          { timeout: 30000 }
+        );
         const dbStatus = dbStatusRes.stdout.includes('OPEN') ? 'UP' : 'DOWN';
 
         // Session count
-        const sessionsRes = await runOnDb(targets, 'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select count(*) from v\\$session;\\" | sqlplus -s / as sysdba"', { timeout: 30000 });
+        const sessionsRes = await runOnDb(
+          targets,
+          'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select count(*) from v\\$session;\\" | sqlplus -s / as sysdba"',
+          { timeout: 30000 }
+        );
         const sessions = parseInt(sessionsRes.stdout.trim().split('\n').pop() || '0', 10);
 
         // Tablespace usage
-        const tbsRes = await runOnDb(targets, 'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select round(sum(bytes)/1024/1024/1024,2) used_gb, round(sum(maxbytes)/1024/1024/1024,2) max_gb from dba_data_files;\\" | sqlplus -s / as sysdba"', { timeout: 30000 });
+        const tbsRes = await runOnDb(
+          targets,
+          'sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"select round(sum(bytes)/1024/1024/1024,2) used_gb, round(sum(maxbytes)/1024/1024/1024,2) max_gb from dba_data_files;\\" | sqlplus -s / as sysdba"',
+          { timeout: 30000 }
+        );
         const tbsLines = tbsRes.stdout.trim().split('\n');
         const tbsLast = tbsLines[tbsLines.length - 1] || '';
         const [usedGb, maxGb] = tbsLast.split(/\s+/).map(Number);
@@ -224,16 +260,22 @@ export class MonitorService {
         const ordsUp = ordsRes.stdout.trim() === 'active';
 
         // Tomcat memory
-        const memRes = await runOnWeb(targets, 'systemctl show tomcat -p MemoryCurrent -p MemoryMax', { timeout: 10000 });
+        const memRes = await runOnWeb(
+          targets,
+          'systemctl show tomcat -p MemoryCurrent -p MemoryMax',
+          { timeout: 10000 }
+        );
         const memLines = memRes.stdout.trim().split('\n');
-        let memCurrent = 0, memMax = 0;
+        let memCurrent = 0,
+          memMax = 0;
         for (const line of memLines) {
           if (line.startsWith('MemoryCurrent=')) memCurrent = parseInt(line.split('=')[1], 10);
           if (line.startsWith('MemoryMax=')) memMax = parseInt(line.split('=')[1], 10);
         }
         const memPct = memMax > 0 ? Math.round((memCurrent / memMax) * 100) : null;
 
-        const overall = dbStatus === 'UP' && listenerProbe.status === 'UP' && ordsUp ? 'UP' : 'DEGRADED';
+        const overall =
+          dbStatus === 'UP' && listenerProbe.status === 'UP' && ordsUp ? 'UP' : 'DEGRADED';
 
         results.push({
           targetType: 'SERVICE',
@@ -308,11 +350,17 @@ export class MonitorService {
 
     for (const server of servers) {
       try {
-        const infra = createProvider(server.provider.type, server.provider.credentials as Record<string, unknown>);
+        const infra = createProvider(
+          server.provider.type,
+          server.provider.credentials as Record<string, unknown>
+        );
         // Use first node for stats (most homelab setups have one node)
         const nodes = await infra.listNodes();
         const nodeId = nodes[0]?.id;
-        if (!nodeId) { infra.disconnect(); continue; }
+        if (!nodeId) {
+          infra.disconnect();
+          continue;
+        }
 
         const stats = await infra.getNodeStats(String(nodeId));
         infra.disconnect();
@@ -417,7 +465,10 @@ export class MonitorService {
         latencyMs: null,
         statusCode: null,
         error: ageHours === Infinity ? 'No backup found' : null,
-        metadata: { ageHours: Math.round(ageHours * 10) / 10, lastBackup: latest?.completedAt?.toISOString() ?? null } as any,
+        metadata: {
+          ageHours: Math.round(ageHours * 10) / 10,
+          lastBackup: latest?.completedAt?.toISOString() ?? null,
+        } as any,
         checkedAt: new Date(),
       });
     }
@@ -455,7 +506,8 @@ export class MonitorService {
       if (!service.ipAddress) continue;
 
       // Check TLS on known HTTPS ports
-      const tlsPort = service.catalogSlug === 'openbao' ? 8200 : service.catalogSlug === 'traefik' ? 443 : null;
+      const tlsPort =
+        service.catalogSlug === 'openbao' ? 8200 : service.catalogSlug === 'traefik' ? 443 : null;
       if (!tlsPort) continue;
 
       const certInfo = await certExpiryProbe(service.ipAddress, tlsPort);
@@ -464,7 +516,12 @@ export class MonitorService {
           targetType: 'CERTIFICATE',
           targetId: service.id,
           targetName: `Cert: ${service.name}`,
-          status: certInfo.daysUntilExpiry < 7 ? 'DOWN' : certInfo.daysUntilExpiry < 30 ? 'DEGRADED' : 'UP',
+          status:
+            certInfo.daysUntilExpiry < 7
+              ? 'DOWN'
+              : certInfo.daysUntilExpiry < 30
+                ? 'DEGRADED'
+                : 'UP',
           latencyMs: null,
           statusCode: null,
           error: null,
@@ -476,7 +533,7 @@ export class MonitorService {
 
     // Persist results
     const saved = await Promise.all(
-      results.map((r) => healthCheckResultRepository.create({ data: r as any })),
+      results.map((r) => healthCheckResultRepository.create({ data: r as any }))
     );
 
     return saved;
@@ -492,9 +549,10 @@ export class MonitorService {
       // Find the first matching result that actually carries the rule's
       // metric. (Plain service probes have no metadata — without this scan,
       // metric-specific rules like apex_* would never evaluate.)
-      const candidates = results.filter((r) =>
-        r.targetType === rule.targetType &&
-        (rule.targetId === null || r.targetId === rule.targetId),
+      const candidates = results.filter(
+        (r) =>
+          r.targetType === rule.targetType &&
+          (rule.targetId === null || r.targetId === rule.targetId)
       );
       let match: HealthCheckResult | null = null;
       let value: number | null = null;
@@ -590,11 +648,16 @@ export class MonitorService {
 
   private evaluateCondition(value: number, operator: string, threshold: number): boolean {
     switch (operator) {
-      case 'GT': return value > threshold;
-      case 'LT': return value < threshold;
-      case 'EQ': return value === threshold;
-      case 'NEQ': return value !== threshold;
-      default: return false;
+      case 'GT':
+        return value > threshold;
+      case 'LT':
+        return value < threshold;
+      case 'EQ':
+        return value === threshold;
+      case 'NEQ':
+        return value !== threshold;
+      default:
+        return false;
     }
   }
 
@@ -606,13 +669,76 @@ export class MonitorService {
     if (count > 0) return;
 
     const defaults = [
-      { name: 'Service Down', targetType: 'SERVICE' as const, metric: 'status', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
-      { name: 'Server CPU > 90%', targetType: 'SERVER' as const, metric: 'cpu', operator: 'GT' as const, threshold: 0.9, severity: 'WARNING' as const, cooldownMinutes: 60, channels: ['in_app'] },
-      { name: 'Server Disk > 85%', targetType: 'SERVER' as const, metric: 'disk', operator: 'GT' as const, threshold: 0.85, severity: 'WARNING' as const, cooldownMinutes: 120, channels: ['email', 'in_app'] },
-      { name: 'Queue Depth > 50', targetType: 'QUEUE' as const, metric: 'queue_depth', operator: 'GT' as const, threshold: 50, severity: 'WARNING' as const, cooldownMinutes: 30, channels: ['in_app'] },
-      { name: 'Backup Stale > 48h', targetType: 'BACKUP' as const, metric: 'backup_age', operator: 'GT' as const, threshold: 48, severity: 'CRITICAL' as const, cooldownMinutes: 360, channels: ['email', 'in_app'] },
-      { name: 'Cert Expiry < 14 days', targetType: 'CERTIFICATE' as const, metric: 'cert_expiry', operator: 'LT' as const, threshold: 14, severity: 'WARNING' as const, cooldownMinutes: 1440, channels: ['email', 'in_app'] },
-      { name: 'WAL Archive > 20 GB', targetType: 'ORCHESTRATOR' as const, metric: 'wal_archive_size_gb', operator: 'GT' as const, threshold: 20, severity: 'WARNING' as const, cooldownMinutes: 1440, channels: ['email', 'in_app'] },
+      {
+        name: 'Service Down',
+        targetType: 'SERVICE' as const,
+        metric: 'status',
+        operator: 'EQ' as const,
+        threshold: 0,
+        severity: 'CRITICAL' as const,
+        cooldownMinutes: 15,
+        channels: ['email', 'in_app'],
+      },
+      {
+        name: 'Server CPU > 90%',
+        targetType: 'SERVER' as const,
+        metric: 'cpu',
+        operator: 'GT' as const,
+        threshold: 0.9,
+        severity: 'WARNING' as const,
+        cooldownMinutes: 60,
+        channels: ['in_app'],
+      },
+      {
+        name: 'Server Disk > 85%',
+        targetType: 'SERVER' as const,
+        metric: 'disk',
+        operator: 'GT' as const,
+        threshold: 0.85,
+        severity: 'WARNING' as const,
+        cooldownMinutes: 120,
+        channels: ['email', 'in_app'],
+      },
+      {
+        name: 'Queue Depth > 50',
+        targetType: 'QUEUE' as const,
+        metric: 'queue_depth',
+        operator: 'GT' as const,
+        threshold: 50,
+        severity: 'WARNING' as const,
+        cooldownMinutes: 30,
+        channels: ['in_app'],
+      },
+      {
+        name: 'Backup Stale > 48h',
+        targetType: 'BACKUP' as const,
+        metric: 'backup_age',
+        operator: 'GT' as const,
+        threshold: 48,
+        severity: 'CRITICAL' as const,
+        cooldownMinutes: 360,
+        channels: ['email', 'in_app'],
+      },
+      {
+        name: 'Cert Expiry < 14 days',
+        targetType: 'CERTIFICATE' as const,
+        metric: 'cert_expiry',
+        operator: 'LT' as const,
+        threshold: 14,
+        severity: 'WARNING' as const,
+        cooldownMinutes: 1440,
+        channels: ['email', 'in_app'],
+      },
+      {
+        name: 'WAL Archive > 20 GB',
+        targetType: 'ORCHESTRATOR' as const,
+        metric: 'wal_archive_size_gb',
+        operator: 'GT' as const,
+        threshold: 20,
+        severity: 'WARNING' as const,
+        cooldownMinutes: 1440,
+        channels: ['email', 'in_app'],
+      },
     ];
 
     for (const rule of defaults) {
@@ -628,10 +754,46 @@ export class MonitorService {
    */
   async seedApexRules(): Promise<void> {
     const apexRules = [
-      { name: 'APEX Database Down', targetType: 'SERVICE' as const, metric: 'apex_db_up', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
-      { name: 'APEX ORDS Down', targetType: 'SERVICE' as const, metric: 'apex_ords_up', operator: 'EQ' as const, threshold: 0, severity: 'CRITICAL' as const, cooldownMinutes: 15, channels: ['email', 'in_app'] },
-      { name: 'APEX Tomcat Memory > 90%', targetType: 'SERVICE' as const, metric: 'apex_tomcat_mem_pct', operator: 'GT' as const, threshold: 90, severity: 'WARNING' as const, cooldownMinutes: 60, channels: ['in_app'] },
-      { name: 'APEX Alert Log ORA- Errors', targetType: 'SERVICE' as const, metric: 'apex_ora_errors', operator: 'GT' as const, threshold: 0, severity: 'WARNING' as const, cooldownMinutes: 60, channels: ['email', 'in_app'] },
+      {
+        name: 'APEX Database Down',
+        targetType: 'SERVICE' as const,
+        metric: 'apex_db_up',
+        operator: 'EQ' as const,
+        threshold: 0,
+        severity: 'CRITICAL' as const,
+        cooldownMinutes: 15,
+        channels: ['email', 'in_app'],
+      },
+      {
+        name: 'APEX ORDS Down',
+        targetType: 'SERVICE' as const,
+        metric: 'apex_ords_up',
+        operator: 'EQ' as const,
+        threshold: 0,
+        severity: 'CRITICAL' as const,
+        cooldownMinutes: 15,
+        channels: ['email', 'in_app'],
+      },
+      {
+        name: 'APEX Tomcat Memory > 90%',
+        targetType: 'SERVICE' as const,
+        metric: 'apex_tomcat_mem_pct',
+        operator: 'GT' as const,
+        threshold: 90,
+        severity: 'WARNING' as const,
+        cooldownMinutes: 60,
+        channels: ['in_app'],
+      },
+      {
+        name: 'APEX Alert Log ORA- Errors',
+        targetType: 'SERVICE' as const,
+        metric: 'apex_ora_errors',
+        operator: 'GT' as const,
+        threshold: 0,
+        severity: 'WARNING' as const,
+        cooldownMinutes: 60,
+        channels: ['email', 'in_app'],
+      },
     ];
 
     for (const rule of apexRules) {

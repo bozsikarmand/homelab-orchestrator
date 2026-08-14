@@ -53,7 +53,7 @@ export class OpenBaoClient {
       }
 
       return undici.fetch(url, {
-        ...options as any,
+        ...(options as any),
         dispatcher: new undici.Agent({
           connect: {
             rejectUnauthorized: !skipVerify,
@@ -82,7 +82,7 @@ export class OpenBaoClient {
   async writeServiceSecrets(
     serviceSlug: string,
     instanceId: string,
-    secrets: Record<string, string>,
+    secrets: Record<string, string>
   ): Promise<void> {
     const path = `services/${serviceSlug}/${instanceId}`;
     await this.kvPut(path, secrets);
@@ -94,7 +94,7 @@ export class OpenBaoClient {
    */
   async readServiceSecrets(
     serviceSlug: string,
-    instanceId: string,
+    instanceId: string
   ): Promise<Record<string, string> | null> {
     const path = `services/${serviceSlug}/${instanceId}`;
     return this.kvGet(path);
@@ -104,10 +104,7 @@ export class OpenBaoClient {
    * Delete secrets for a service instance (on destroy).
    * Uses KV v2 metadata delete to permanently remove all versions.
    */
-  async deleteServiceSecrets(
-    serviceSlug: string,
-    instanceId: string,
-  ): Promise<void> {
+  async deleteServiceSecrets(serviceSlug: string, instanceId: string): Promise<void> {
     const path = `services/${serviceSlug}/${instanceId}`;
     await this.kvDeleteMetadata(path);
   }
@@ -137,7 +134,7 @@ export class OpenBaoClient {
   async createServiceToken(
     policies: string[],
     displayName: string,
-    ttl = '8760h',
+    ttl = '8760h'
   ): Promise<string> {
     const result = await this.request<{ auth: { client_token: string } }>('auth/token/create', {
       method: 'POST',
@@ -259,7 +256,7 @@ path "sys/policies/acl/+" {
         headers: { 'X-Vault-Token': this.token, ...this.cfAccessHeaders },
       });
       if (res.ok) {
-        const data = await res.json() as any;
+        const data = (await res.json()) as any;
         return { healthy: true, version: data.version };
       }
       // 429 = standby, 472 = perf standby, 473 = DR secondary — all healthy
@@ -279,7 +276,7 @@ path "sys/policies/acl/+" {
    */
   async request<T = unknown>(
     path: string,
-    options: { method?: string; body?: unknown } = {},
+    options: { method?: string; body?: unknown } = {}
   ): Promise<T> {
     const fetchOptions: RequestInit = {
       method: options.method || 'GET',
@@ -308,7 +305,7 @@ path "sys/policies/acl/+" {
    */
   async requestOptional<T = unknown>(
     path: string,
-    options: { method?: string; body?: unknown } = {},
+    options: { method?: string; body?: unknown } = {}
   ): Promise<T | null> {
     const fetchOptions: RequestInit = {
       method: options.method || 'GET',
@@ -383,11 +380,11 @@ path "sys/leases/renew" {
     });
 
     const roleIdRes = await this.request<{ data: { role_id: string } }>(
-      `auth/approle/role/${roleName}/role-id`,
+      `auth/approle/role/${roleName}/role-id`
     );
     const secretIdRes = await this.request<{ data: { secret_id: string } }>(
       `auth/approle/role/${roleName}/secret-id`,
-      { method: 'POST' },
+      { method: 'POST' }
     );
 
     return {
@@ -401,8 +398,16 @@ path "sys/leases/renew" {
    */
   async deleteVmAppRole(serviceId: string, vmRole: string): Promise<void> {
     const roleName = `vm-${vmRole}-${serviceId}`;
-    try { await this.request(`auth/approle/role/${roleName}`, { method: 'DELETE' }); } catch { /* ignore */ }
-    try { await this.request(`sys/policies/acl/${roleName}-policy`, { method: 'DELETE' }); } catch { /* ignore */ }
+    try {
+      await this.request(`auth/approle/role/${roleName}`, { method: 'DELETE' });
+    } catch {
+      /* ignore */
+    }
+    try {
+      await this.request(`sys/policies/acl/${roleName}-policy`, { method: 'DELETE' });
+    } catch {
+      /* ignore */
+    }
   }
 
   // --- KV v2 low-level operations (delegate to request/requestOptional) ---
@@ -528,8 +533,10 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
 
   // Build candidate URLs: internal first, then public domain
   const outputs = service.outputs as Record<string, any> | null;
-  const internalUrl = outputs?.api_addr?.value ?? outputs?.api_addr
-    ?? (service.ipAddress ? `http://${service.ipAddress}:8200` : null);
+  const internalUrl =
+    outputs?.api_addr?.value ??
+    outputs?.api_addr ??
+    (service.ipAddress ? `http://${service.ipAddress}:8200` : null);
 
   const domain = await configService.getOrgDomain(service.orgId);
   const publicUrl = `https://openbao.${domain}`;
@@ -543,7 +550,10 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
       url: candidate.url,
       token: rootToken,
       ...(candidate.cfAccess && cfConfig?.cfAccessClientId && cfConfig?.cfAccessClientSecret
-        ? { cfAccessClientId: cfConfig.cfAccessClientId, cfAccessClientSecret: cfConfig.cfAccessClientSecret }
+        ? {
+            cfAccessClientId: cfConfig.cfAccessClientId,
+            cfAccessClientSecret: cfConfig.cfAccessClientSecret,
+          }
         : {}),
     };
 
@@ -580,7 +590,7 @@ export async function isOpenBaoAvailable(): Promise<boolean> {
  */
 export function extractSecrets(
   definition: { variables?: Array<{ name: string; type: string }> },
-  effectiveConfig: Record<string, unknown>,
+  effectiveConfig: Record<string, unknown>
 ): Record<string, string> {
   const secrets: Record<string, string> = {};
 

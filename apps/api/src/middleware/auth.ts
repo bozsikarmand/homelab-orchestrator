@@ -3,7 +3,12 @@ import { orgMemberRepository } from '../repositories/orgMember.js';
 import { organizationRepository } from '../repositories/organization.js';
 import { userRepository } from '../repositories/user.js';
 import { Request, Response, NextFunction } from 'express';
-import { verifyBootstrapToken, verifyKeycloakToken, extractKeycloakProfile, JwtPayload } from '../utils/jwt.js';
+import {
+  verifyBootstrapToken,
+  verifyKeycloakToken,
+  extractKeycloakProfile,
+  JwtPayload,
+} from '../utils/jwt.js';
 import { validateApiKey, hasScope } from '../services/api-keys.js';
 import { AppError } from './error.js';
 import { enforceEnterprise } from './enterprise.js';
@@ -26,10 +31,19 @@ declare global {
 }
 
 // Cache auth mode to avoid DB lookup on every request
-let authModeCache: { mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string; cachedAt: number } | null = null;
+let authModeCache: {
+  mode: 'bootstrap' | 'keycloak';
+  issuerUrl?: string;
+  clientId?: string;
+  cachedAt: number;
+} | null = null;
 const AUTH_MODE_CACHE_TTL = 30_000; // 30 seconds
 
-export async function getAuthMode(): Promise<{ mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string }> {
+export async function getAuthMode(): Promise<{
+  mode: 'bootstrap' | 'keycloak';
+  issuerUrl?: string;
+  clientId?: string;
+}> {
   if (authModeCache && Date.now() - authModeCache.cachedAt < AUTH_MODE_CACHE_TTL) {
     return authModeCache;
   }
@@ -40,7 +54,12 @@ export async function getAuthMode(): Promise<{ mode: 'bootstrap' | 'keycloak'; i
   if (keycloakConfig) {
     const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
     if (parsed.issuerUrl && parsed.enabled) {
-      authModeCache = { mode: 'keycloak', issuerUrl: parsed.issuerUrl, clientId: parsed.clientId, cachedAt: Date.now() };
+      authModeCache = {
+        mode: 'keycloak',
+        issuerUrl: parsed.issuerUrl,
+        clientId: parsed.clientId,
+        cachedAt: Date.now(),
+      };
       return authModeCache;
     }
   }
@@ -133,7 +152,7 @@ async function authenticateKeycloak(
   issuerUrl: string,
   clientId: string,
   req: Request,
-  next: NextFunction,
+  next: NextFunction
 ) {
   const keycloakPayload = await verifyKeycloakToken(token, issuerUrl, clientId);
   const profile = extractKeycloakProfile(keycloakPayload);
@@ -173,9 +192,11 @@ async function authenticateKeycloak(
     // Auto-add to default org if exists
     const defaultOrg = await organizationRepository.findFirst({ where: { slug: 'default' } });
     if (defaultOrg) {
-      await orgMemberRepository.create({
-        data: { orgId: defaultOrg.id, userId: user.id, role: 'MEMBER' },
-      }).catch(() => {}); // ignore if already exists
+      await orgMemberRepository
+        .create({
+          data: { orgId: defaultOrg.id, userId: user.id, role: 'MEMBER' },
+        })
+        .catch(() => {}); // ignore if already exists
     }
   }
 
@@ -254,7 +275,10 @@ const SCOPE_MIN_ROLE: Record<string, string> = {
 };
 
 const ROLE_LEVEL: Record<string, number> = {
-  'VIEWER': 1, 'MEMBER': 2, 'ADMIN': 3, 'OWNER': 4,
+  VIEWER: 1,
+  MEMBER: 2,
+  ADMIN: 3,
+  OWNER: 4,
 };
 
 export function requireScope(scope: string) {
@@ -275,11 +299,7 @@ export function requireScope(scope: string) {
   };
 }
 
-const MFA_EXEMPT_PATHS = [
-  /^\/auth\//,
-  /^\/mfa(\/.*)?$/,
-  /^\/audit\/activity\//,
-];
+const MFA_EXEMPT_PATHS = [/^\/auth\//, /^\/mfa(\/.*)?$/, /^\/audit\/activity\//];
 
 export async function requireMfa(req: Request, _res: Response, next: NextFunction) {
   try {
@@ -312,6 +332,10 @@ async function assertMfaRequired(orgId: string, userId: string, path: string) {
   ]);
 
   if (org?.requireMfa && mfaCount === 0) {
-    throw new AppError(403, 'Multi-factor authentication is required for this organization', 'MFA_REQUIRED');
+    throw new AppError(
+      403,
+      'Multi-factor authentication is required for this organization',
+      'MFA_REQUIRED'
+    );
   }
 }

@@ -126,7 +126,7 @@ services:
     volumes:
       - evolution_instances:/evolution/instances
     expose:
-      - "8080"
+      - '8080'
     healthcheck:
       test:
         - CMD-SHELL

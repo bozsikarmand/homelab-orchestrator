@@ -90,14 +90,22 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   }
 
   // Current status
-  if (!safeWrite(res, `event: status\ndata: ${JSON.stringify({ status: job.status, progress: job.progress })}\n\n`)) {
+  if (
+    !safeWrite(
+      res,
+      `event: status\ndata: ${JSON.stringify({ status: job.status, progress: job.progress })}\n\n`
+    )
+  ) {
     res.end();
     return;
   }
 
   // If job is already finished, close immediately
   if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status)) {
-    safeWrite(res, `event: complete\ndata: ${JSON.stringify({ status: job.status, error: job.error })}\n\n`);
+    safeWrite(
+      res,
+      `event: complete\ndata: ${JSON.stringify({ status: job.status, error: job.error })}\n\n`
+    );
     res.end();
     return;
   }
@@ -134,12 +142,15 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
 /**
  * Emit a log entry to all SSE clients watching a job.
  */
-export function emitJobLog(jobId: string, log: {
-  id: string;
-  level: string;
-  message: string;
-  createdAt: Date;
-}): void {
+export function emitJobLog(
+  jobId: string,
+  log: {
+    id: string;
+    level: string;
+    message: string;
+    createdAt: Date;
+  }
+): void {
   const jobClients = clients.get(jobId);
   if (!jobClients) return;
 
@@ -155,7 +166,11 @@ export function emitJobLog(jobId: string, log: {
  * Emit a status change to all SSE clients watching a job.
  * If the job is terminal, close all connections.
  */
-export function emitJobStatus(jobId: string, status: string, extra?: { progress?: number; error?: string }): void {
+export function emitJobStatus(
+  jobId: string,
+  status: string,
+  extra?: { progress?: number; error?: string }
+): void {
   const jobClients = clients.get(jobId);
   if (!jobClients) return;
 

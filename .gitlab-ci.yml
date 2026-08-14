@@ -6,8 +6,8 @@ stages:
   - security
 
 variables:
-  NODE_VERSION: "22"
-  PNPM_VERSION: "9"
+  NODE_VERSION: '22'
+  PNPM_VERSION: '9'
 
 # Cache pnpm store across jobs
 .pnpm-cache: &pnpm-cache
@@ -19,8 +19,7 @@ variables:
       - .pnpm-store/
     policy: pull-push
 
-.node-setup: &node-setup
-  # node:22-alpine
+.node-setup: &node-setup # node:22-alpine
   image: node:${NODE_VERSION}-alpine@sha256:76789712cd1ae89a1225eac9077010d68987a423588042dac30446f502f1858c
   tags:
     - homelab
@@ -59,8 +58,8 @@ unit-tests:
   <<: *node-setup
   <<: *pnpm-cache
   variables:
-    JWT_SECRET: "ci-test-secret-at-least-32-characters-long"
-    CONFIG_ENCRYPTION_KEY: "ci-test-encryption-key-at-least-32-chars"
+    JWT_SECRET: 'ci-test-secret-at-least-32-characters-long'
+    CONFIG_ENCRYPTION_KEY: 'ci-test-encryption-key-at-least-32-chars'
   script:
     - pnpm --filter @homelab/api test -- --run
   coverage: '/All files\s*\|\s*(\d+\.?\d*)\s*\|/'
@@ -169,7 +168,7 @@ trivy-api:
   image:
     # ghcr.io/aquasecurity/trivy:latest
     name: ghcr.io/aquasecurity/trivy:latest@sha256:ee940acbf1f58ebadb42d01434ce4609530bf1b52536afbd1eee66cd7123c5c9
-    entrypoint: [""]
+    entrypoint: ['']
   tags:
     - homelab
     - podman
@@ -187,7 +186,7 @@ trivy-web:
   image:
     # ghcr.io/aquasecurity/trivy:latest
     name: ghcr.io/aquasecurity/trivy:latest@sha256:ee940acbf1f58ebadb42d01434ce4609530bf1b52536afbd1eee66cd7123c5c9
-    entrypoint: [""]
+    entrypoint: ['']
   tags:
     - homelab
     - podman
@@ -230,11 +229,11 @@ e2e-tests:
     POSTGRES_USER: orchestrator
     POSTGRES_PASSWORD: testpassword
     POSTGRES_DB: homelab_test
-    DATABASE_URL: "postgresql://orchestrator:testpassword@postgres:5432/homelab_test"
-    REDIS_URL: "redis://redis:6379"
-    JWT_SECRET: "e2e-test-secret-at-least-32-characters-long"
-    CONFIG_ENCRYPTION_KEY: "e2e-test-encryption-key-at-least-32-chars"
-    E2E_BASE_URL: "http://localhost:8080"
+    DATABASE_URL: 'postgresql://orchestrator:testpassword@postgres:5432/homelab_test'
+    REDIS_URL: 'redis://redis:6379'
+    JWT_SECRET: 'e2e-test-secret-at-least-32-characters-long'
+    CONFIG_ENCRYPTION_KEY: 'e2e-test-encryption-key-at-least-32-chars'
+    E2E_BASE_URL: 'http://localhost:8080'
   before_script:
     - corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
     - pnpm config set store-dir .pnpm-store

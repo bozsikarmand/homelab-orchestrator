@@ -36,7 +36,8 @@ export default function AddServer() {
   const providers = providersData || [];
 
   const createMutation = useMutation({
-    mutationFn: (data: typeof form & { orgId: string }) => api.post<{ server: any }>('/servers', data),
+    mutationFn: (data: typeof form & { orgId: string }) =>
+      api.post<{ server: any }>('/servers', data),
     onSuccess: (res) => {
       setServerId(res.server.id);
       setStep(2);
@@ -65,16 +66,22 @@ export default function AddServer() {
     if (serverId) adoptMutation.mutate(serverId);
   };
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   return (
     <div className="mx-auto max-w-2xl">
-      <button onClick={() => navigate('/servers')} className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 mb-6">
+      <button
+        onClick={() => navigate('/servers')}
+        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 mb-6"
+      >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
       </button>
 
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('servers.addServer')}</h1>
+      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">
+        {t('servers.addServer')}
+      </h1>
 
       {/* Steps indicator */}
       <div className="mb-8 flex gap-4">
@@ -87,10 +94,12 @@ export default function AddServer() {
                 ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
                 : step > s
                   ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900',
+                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900'
             )}
           >
-            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('setup.step', { step: s })}</div>
+            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              {t('setup.step', { step: s })}
+            </div>
             <div className="text-sm font-medium text-gray-900 dark:text-white">
               {s === 1 ? t('servers.serverDetails') : t('servers.connectAndAdopt')}
             </div>
@@ -99,29 +108,75 @@ export default function AddServer() {
       </div>
 
       {step === 1 && (
-        <form onSubmit={handleStep1} className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4">
+        <form
+          onSubmit={handleStep1}
+          className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4"
+        >
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.name')}</label>
-            <input type="text" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className={inputClass} placeholder="my-proxmox" required />
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('servers.name')}
+            </label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              className={inputClass}
+              placeholder="my-proxmox"
+              required
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.ip')}</label>
-            <input type="text" value={form.ipAddress} onChange={(e) => setForm((f) => ({ ...f, ipAddress: e.target.value }))} className={inputClass} placeholder="192.168.1.100" required />
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('servers.ip')}
+            </label>
+            <input
+              type="text"
+              value={form.ipAddress}
+              onChange={(e) => setForm((f) => ({ ...f, ipAddress: e.target.value }))}
+              className={inputClass}
+              placeholder="192.168.1.100"
+              required
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.sshUser')}</label>
-            <input type="text" value={form.sshUser} onChange={(e) => setForm((f) => ({ ...f, sshUser: e.target.value }))} className={inputClass} required />
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('servers.sshUser')}
+            </label>
+            <input
+              type="text"
+              value={form.sshUser}
+              onChange={(e) => setForm((f) => ({ ...f, sshUser: e.target.value }))}
+              className={inputClass}
+              required
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.region', { defaultValue: 'Region' })}</label>
-            <input type="text" value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} className={inputClass} placeholder="eu-central" />
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('servers.region', { defaultValue: 'Region' })}
+            </label>
+            <input
+              type="text"
+              value={form.region}
+              onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
+              className={inputClass}
+              placeholder="eu-central"
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('servers.provider')}</label>
-            <select value={form.providerId} onChange={(e) => setForm((f) => ({ ...f, providerId: e.target.value }))} className={inputClass} required>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('servers.provider')}
+            </label>
+            <select
+              value={form.providerId}
+              onChange={(e) => setForm((f) => ({ ...f, providerId: e.target.value }))}
+              className={inputClass}
+              required
+            >
               <option value="">{t('servers.selectProvider')}</option>
               {providers.map((p: any) => (
-                <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.type})
+                </option>
               ))}
             </select>
             {providers.length === 0 && (
@@ -144,11 +199,20 @@ export default function AddServer() {
       )}
 
       {step === 2 && (
-        <form onSubmit={handleStep2} className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t('servers.serverCreated', { name: form.name })}</p>
+        <form
+          onSubmit={handleStep2}
+          className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4"
+        >
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {t('servers.serverCreated', { name: form.name })}
+          </p>
 
           <div className="pt-2 flex justify-between">
-            <button type="button" onClick={() => setStep(1)} className="text-sm text-gray-500 hover:text-gray-700">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className="text-sm text-gray-500 hover:text-gray-700"
+            >
               {t('common.back')}
             </button>
             <button

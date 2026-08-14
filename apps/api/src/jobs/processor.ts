@@ -12,11 +12,7 @@ import { jobContext } from '../middleware/requestLogger.js';
 import { sendJobStatusEmail, initializeEmail } from '../services/email.js';
 import { audit } from '../services/audit.js';
 import { dispatchWebhook } from '../services/webhook-dispatcher.js';
-import {
-  registerJobSignal,
-  abortJobSignal,
-  unregisterJobSignal,
-} from './signals.js';
+import { registerJobSignal, abortJobSignal, unregisterJobSignal } from './signals.js';
 
 // Import job handlers
 import { handleAdoptServer } from './handlers/adopt-server.js';
@@ -132,7 +128,14 @@ export function setupJobProcessor(): Worker {
       let { jobId, orgId } = job.data;
 
       // Pure system jobs (health-check, backup-cleanup) don't track status in DB
-      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip', 'apex-logs-collect', 'service-task', 'anonymize-audit-logs'].includes(job.name);
+      const isSystemJob = [
+        'health-check',
+        'backup-cleanup',
+        'refresh-geoip',
+        'apex-logs-collect',
+        'service-task',
+        'anonymize-audit-logs',
+      ].includes(job.name);
 
       if (isSystemJob) {
         try {
@@ -217,18 +220,26 @@ export function setupJobProcessor(): Worker {
         emitJobStatus(jobId, 'COMPLETED');
 
         // Audit + email on success
-        await audit({ orgId }, {
-          action: 'SERVICE_DEPLOYED',
-          resource: 'job',
-          resourceId: jobId,
-          details: { type: job.name, status: 'COMPLETED' },
-        });
+        await audit(
+          { orgId },
+          {
+            action: 'SERVICE_DEPLOYED',
+            resource: 'job',
+            resourceId: jobId,
+            details: { type: job.name, status: 'COMPLETED' },
+          }
+        );
 
         await sendJobStatusEmail(jobId, 'COMPLETED');
 
         // Dispatch event-driven webhooks
         if (orgId) {
-          const eventPayload: Record<string, unknown> = { jobId, type: job.name, serviceId: job.data.serviceId, serverId: job.data.serverId };
+          const eventPayload: Record<string, unknown> = {
+            jobId,
+            type: job.name,
+            serviceId: job.data.serviceId,
+            serverId: job.data.serverId,
+          };
           await dispatchWebhook('job.completed', orgId, eventPayload);
           if (job.name === 'deploy-service' && job.data.serviceId) {
             await dispatchWebhook('service.deployed', orgId, { serviceId: job.data.serviceId });
@@ -264,23 +275,35 @@ export function setupJobProcessor(): Worker {
         emitJobStatus(jobId, 'FAILED', { error: errorMessage });
 
         // Audit + email on failure
-        await audit({ orgId }, {
-          action: 'SERVICE_DEPLOYED',
-          resource: 'job',
-          resourceId: jobId,
-          details: { type: job.name, status: 'FAILED' },
-          error: errorMessage,
-          success: false,
-        });
+        await audit(
+          { orgId },
+          {
+            action: 'SERVICE_DEPLOYED',
+            resource: 'job',
+            resourceId: jobId,
+            details: { type: job.name, status: 'FAILED' },
+            error: errorMessage,
+            success: false,
+          }
+        );
 
         await sendJobStatusEmail(jobId, 'FAILED', errorMessage);
 
         // Dispatch event-driven webhooks
         if (orgId) {
-          const eventPayload: Record<string, unknown> = { jobId, type: job.name, serviceId: job.data.serviceId, serverId: job.data.serverId, error: errorMessage };
+          const eventPayload: Record<string, unknown> = {
+            jobId,
+            type: job.name,
+            serviceId: job.data.serviceId,
+            serverId: job.data.serverId,
+            error: errorMessage,
+          };
           await dispatchWebhook('job.failed', orgId, eventPayload);
           if (job.name === 'backup-create' && job.data.backupId) {
-            await dispatchWebhook('backup.failed', orgId, { backupId: job.data.backupId, error: errorMessage });
+            await dispatchWebhook('backup.failed', orgId, {
+              backupId: job.data.backupId,
+              error: errorMessage,
+            });
           }
         }
 
@@ -299,9 +322,9 @@ export function setupJobProcessor(): Worker {
       // duration so long-running SSH/tar/terraform operations don't get
       // incorrectly stalled. The stalledInterval controls how often the
       // worker checks for stalled jobs in other workers.
-      lockDuration: 30 * 60 * 1000,   // 30 minutes
-      stalledInterval: 60 * 1000,      // check every 60s
-    },
+      lockDuration: 30 * 60 * 1000, // 30 minutes
+      stalledInterval: 60 * 1000, // check every 60s
+    }
   );
 
   worker.on('completed', (job) => {
@@ -335,7 +358,9 @@ export function setupJobProcessor(): Worker {
         data: { status: 'FAILED', error: 'Worker restarted during backup' },
       });
       if (staleBackups.count > 0) {
-        logger.log(`Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`);
+        logger.log(
+          `Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`
+        );
       }
 
       // One-time backfill: apex services deployed before the deploy engine
@@ -355,7 +380,7 @@ export function setupJobProcessor(): Worker {
 
   // Initialize backup schedules
   initializeBackupSchedules().catch((err) =>
-    logger.error('Failed to initialize backup schedules:', err),
+    logger.error('Failed to initialize backup schedules:', err)
   );
 
   return worker;
@@ -371,12 +396,26 @@ async function initializeBackupSchedules() {
   // Default schedules (created on first run)
   const defaults: Array<{
     name: string;
-    type: 'POSTGRES_DUMP' | 'POSTGRES_BASEBACKUP' | 'TF_STATE' | 'OPENBAO_SNAPSHOT' | 'VM_SNAPSHOT' | 'SERVICE_DATA' | 'CONFIG_FILES' | 'ORACLE_EXPDB' | 'APEX_EXPORT';
+    type:
+      | 'POSTGRES_DUMP'
+      | 'POSTGRES_BASEBACKUP'
+      | 'TF_STATE'
+      | 'OPENBAO_SNAPSHOT'
+      | 'VM_SNAPSHOT'
+      | 'SERVICE_DATA'
+      | 'CONFIG_FILES'
+      | 'ORACLE_EXPDB'
+      | 'APEX_EXPORT';
     cron: string;
     retention: number;
   }> = [
     { name: 'postgres-daily', type: 'POSTGRES_DUMP', cron: '0 2 * * *', retention: 7 },
-    { name: 'postgres-basebackup-weekly', type: 'POSTGRES_BASEBACKUP', cron: '0 1 * * 0', retention: 28 },
+    {
+      name: 'postgres-basebackup-weekly',
+      type: 'POSTGRES_BASEBACKUP',
+      cron: '0 1 * * 0',
+      retention: 28,
+    },
     { name: 'tfstate-daily', type: 'TF_STATE', cron: '0 2 * * *', retention: 7 },
     { name: 'openbao-daily', type: 'OPENBAO_SNAPSHOT', cron: '0 3 * * *', retention: 7 },
     { name: 'vm-snapshots-weekly', type: 'VM_SNAPSHOT', cron: '0 4 * * 0', retention: 28 },
@@ -410,7 +449,7 @@ async function initializeBackupSchedules() {
       {
         repeat: { pattern: schedule.cronExpression },
         jobId: `backup-schedule-${schedule.id}`,
-      },
+      }
     );
   }
 
@@ -421,7 +460,7 @@ async function initializeBackupSchedules() {
     {
       repeat: { pattern: '0 5 * * *' },
       jobId: 'backup-cleanup-daily',
-    },
+    }
   );
 
   // Daily backup verification — picks the most recent completed backup
@@ -431,7 +470,7 @@ async function initializeBackupSchedules() {
     {
       repeat: { pattern: '0 2 * * *' },
       jobId: 'backup-verify-daily',
-    },
+    }
   );
 
   if (schedules.length > 0) {
@@ -439,34 +478,50 @@ async function initializeBackupSchedules() {
   }
 
   // --- Health check repeatable job ---
-  await jobQueue.add('health-check', { jobId: 'health-check' }, {
-    repeat: { every: 60_000 },
-    jobId: 'health-check-loop',
-  });
+  await jobQueue.add(
+    'health-check',
+    { jobId: 'health-check' },
+    {
+      repeat: { every: 60_000 },
+      jobId: 'health-check-loop',
+    }
+  );
 
   // --- GeoLite2 refresh repeatable: Sundays 04:30 UTC ---
   // System job (no DB tracking). Skipped silently when MAXMIND_* env vars
   // are missing — handler raises and BullMQ logs.
-  await jobQueue.add('refresh-geoip', { jobId: 'refresh-geoip' }, {
-    repeat: { pattern: '30 4 * * 0' },
-    jobId: 'refresh-geoip-weekly',
-  });
+  await jobQueue.add(
+    'refresh-geoip',
+    { jobId: 'refresh-geoip' },
+    {
+      repeat: { pattern: '30 4 * * 0' },
+      jobId: 'refresh-geoip-weekly',
+    }
+  );
 
   // --- APEX log aggregation repeatable: every 5 minutes ---
   // System job (no DB tracking). Collects Tomcat/ORDS/alert-log entries
   // from running APEX services into ServiceLog.
-  await jobQueue.add('apex-logs-collect', { jobId: 'apex-logs-collect' }, {
-    repeat: { every: 5 * 60_000 },
-    jobId: 'apex-logs-collect-loop',
-  });
+  await jobQueue.add(
+    'apex-logs-collect',
+    { jobId: 'apex-logs-collect' },
+    {
+      repeat: { every: 5 * 60_000 },
+      jobId: 'apex-logs-collect-loop',
+    }
+  );
 
   // --- Audit log PII anonymization: daily at 03:00 UTC ---
   // System job (no DB tracking). Strips userEmail/ipAddress/userAgent from
   // audit rows older than AUDIT_LOG_RETENTION_DAYS (default 90).
-  await jobQueue.add('anonymize-audit-logs', { jobId: 'anonymize-audit-logs' }, {
-    repeat: { pattern: '0 3 * * *' },
-    jobId: 'anonymize-audit-logs-daily',
-  });
+  await jobQueue.add(
+    'anonymize-audit-logs',
+    { jobId: 'anonymize-audit-logs' },
+    {
+      repeat: { pattern: '0 3 * * *' },
+      jobId: 'anonymize-audit-logs-daily',
+    }
+  );
 
   // --- Per-service scheduled tasks (user-defined cron) ---
   const { registerServiceTask } = await import('./service-task-registry.js');

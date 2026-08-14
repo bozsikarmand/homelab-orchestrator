@@ -32,7 +32,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: POSTGRESQL_DATABASE
     label: POSTGRESQL DATABASE
     type: string
@@ -64,7 +64,7 @@ variables:
     label: SMTP PORT
     type: string
     required: false
-    default: "587"
+    default: '587'
   - name: SMTP_USER
     label: SMTP USER
     type: string
@@ -80,12 +80,12 @@ variables:
     label: SMTP SECURE ENABLED
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: SMTP_REJECT_UNAUTHORIZED_TLS
     label: SMTP REJECT UNAUTHORIZED TLS
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: SHORT_URL_BASE
     label: SHORT URL BASE
     type: string
@@ -94,7 +94,7 @@ variables:
     label: EMAIL VERIFICATION DISABLED
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: PASSWORD_RESET_DISABLED
     label: PASSWORD RESET DISABLED
     type: password
@@ -105,12 +105,12 @@ variables:
     label: EMAIL AUTH DISABLED
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: INVITE_DISABLED
     label: INVITE DISABLED
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: ASSET_PREFIX_URL
     label: ASSET PREFIX URL
     type: string
@@ -231,7 +231,7 @@ variables:
     label: RATE LIMITING DISABLED
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: OPENTELEMETRY_LISTENER_URL
     label: OPENTELEMETRY LISTENER URL
     type: string

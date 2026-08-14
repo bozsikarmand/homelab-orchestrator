@@ -12,7 +12,7 @@ export class JobLogger {
 
   constructor(
     private jobId: string,
-    correlationId?: string,
+    correlationId?: string
   ) {
     this.correlationId = correlationId ?? jobContext.getStore()?.correlationId;
   }

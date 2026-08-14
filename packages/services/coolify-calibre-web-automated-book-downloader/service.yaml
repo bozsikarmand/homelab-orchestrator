@@ -34,17 +34,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: PUID
     label: PUID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: PGID
     label: PGID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: TZ
     label: TZ
     type: string
@@ -54,7 +54,7 @@ variables:
     label: NETWORK SHARE MODE
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

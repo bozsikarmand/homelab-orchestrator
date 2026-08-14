@@ -32,11 +32,11 @@ services:
       - type: bind
         source: ./config/custom.css
         target: /app/config/custom.css
-        content: ""
+        content: ''
       - type: bind
         source: ./config/custom.js
         target: /app/config/custom.js
-        content: ""
+        content: ''
       - type: bind
         source: ./config/docker.yaml
         target: /app/config/docker.yaml

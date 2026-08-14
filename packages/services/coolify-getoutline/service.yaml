@@ -30,7 +30,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_HEX_64_OUTLINE
     label: HEX 64 OUTLINE
     type: string
@@ -70,7 +70,7 @@ variables:
     label: OUTLINE PORT
     type: string
     required: false
-    default: "3000"
+    default: '3000'
   - name: FILE_STORAGE
     label: FILE STORAGE
     type: string
@@ -85,12 +85,12 @@ variables:
     label: FILE STORAGE UPLOAD MAX SIZE
     type: string
     required: false
-    default: "2000"
+    default: '2000'
   - name: FILE_STORAGE_IMPORT_MAX_SIZE
     label: FILE STORAGE IMPORT MAX SIZE
     type: string
     required: false
-    default: "100"
+    default: '100'
   - name: FILE_STORAGE_WORKSPACE_IMPORT_MAX_SIZE
     label: FILE STORAGE WORKSPACE IMPORT MAX SIZE
     type: string
@@ -127,7 +127,7 @@ variables:
     label: AWS S3 FORCE PATH STYLE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: AWS_S3_ACL
     label: AWS S3 ACL
     type: string
@@ -258,7 +258,7 @@ variables:
     label: FORCE HTTPS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: SMTP_HOST
     label: SMTP HOST
     type: string

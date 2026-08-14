@@ -12,11 +12,18 @@ function makeDef(variables: Array<{ name: string }>): ServiceDefinition {
     version: '1.0',
     icon: '',
     category: 'test',
-    resources: { minCores: 1, minMemoryMB: 512, minDiskGB: 10, recommendedCores: 2, recommendedMemoryMB: 1024, recommendedDiskGB: 20 },
+    resources: {
+      minCores: 1,
+      minMemoryMB: 512,
+      minDiskGB: 10,
+      recommendedCores: 2,
+      recommendedMemoryMB: 1024,
+      recommendedDiskGB: 20,
+    },
     dependencies: [],
     dependents: [],
     ports: [],
-    variables: variables.map(v => ({ ...v, type: 'string' as const, label: v.name })),
+    variables: variables.map((v) => ({ ...v, type: 'string' as const, label: v.name })),
     terraform: { module: 'test', variableMapping: {}, outputs: [] },
   };
 }
@@ -65,10 +72,7 @@ describe('getVmPrefixes', () => {
   });
 
   it('returns empty array when deployment_mode is single', () => {
-    const def = makeDef([
-      { name: 'db_ip_address' },
-      { name: 'web_ip_address' },
-    ]);
+    const def = makeDef([{ name: 'db_ip_address' }, { name: 'web_ip_address' }]);
     expect(getVmPrefixes(def, { deployment_mode: 'single' })).toEqual([]);
   });
 });

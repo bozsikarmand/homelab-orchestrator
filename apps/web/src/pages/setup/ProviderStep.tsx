@@ -28,11 +28,14 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
   });
   // Load pre-fill data from environment (e.g. PVE_API_TOKEN set by migrate script)
   useEffect(() => {
-    api.get<Record<string, any>>('/setup/prefill').then((data) => {
-      if (data.provider) {
-        setConfig(data.provider);
-      }
-    }).catch(() => {});
+    api
+      .get<Record<string, any>>('/setup/prefill')
+      .then((data) => {
+        if (data.provider) {
+          setConfig(data.provider);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const [testing, setTesting] = useState(false);
@@ -43,7 +46,20 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
   const [showInfra, setShowInfra] = useState(false);
 
   // Connection credentials that require re-testing when changed
-  const connectionKeys = new Set(['endpoint', 'tokenId', 'tokenSecret', 'apiToken', 'accessKeyId', 'secretAccessKey', 'region', 'host', 'port', 'username', 'privateKey', 'insecureTls']);
+  const connectionKeys = new Set([
+    'endpoint',
+    'tokenId',
+    'tokenSecret',
+    'apiToken',
+    'accessKeyId',
+    'secretAccessKey',
+    'region',
+    'host',
+    'port',
+    'username',
+    'privateKey',
+    'insecureTls',
+  ]);
 
   const updateCredential = (key: string, value: string | number | boolean) => {
     setConfig((prev) => ({
@@ -65,7 +81,9 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
       const result = await testProvider(config);
       setTestResult(result.success);
       if (result.success) {
-        setTestMessage(t('setup.connectionSuccess') + (result.nodeCount ? ` (${result.nodeCount} node)` : ''));
+        setTestMessage(
+          t('setup.connectionSuccess') + (result.nodeCount ? ` (${result.nodeCount} node)` : '')
+        );
         setShowInfra(true);
       } else {
         const msg = result.error || t('setup.connectionFailed');
@@ -112,7 +130,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
         return (
           <>
             <div>
-              <label htmlFor="endpoint" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="endpoint"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.providerEndpoint')}
               </label>
               <input
@@ -137,7 +158,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               </label>
             </div>
             <div>
-              <label htmlFor="tokenId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="tokenId"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.tokenId')}
               </label>
               <input
@@ -150,7 +174,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               />
             </div>
             <div>
-              <label htmlFor="tokenSecret" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="tokenSecret"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.tokenSecret')}
               </label>
               <input
@@ -176,7 +203,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="defaultNode" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label
+                      htmlFor="defaultNode"
+                      className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                    >
                       {t('settings.proxmoxNode')}
                     </label>
                     <input
@@ -189,7 +219,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                     />
                   </div>
                   <div>
-                    <label htmlFor="sshJumpHost" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label
+                      htmlFor="sshJumpHost"
+                      className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                    >
                       {t('settings.sshJumpHost')}
                     </label>
                     <input
@@ -214,7 +247,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
       case 'DIGITALOCEAN':
         return (
           <div>
-            <label htmlFor="apiToken" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label
+              htmlFor="apiToken"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
               {t('settings.providerApiToken')}
             </label>
             <input
@@ -232,7 +268,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
         return (
           <>
             <div>
-              <label htmlFor="accessKeyId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="accessKeyId"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.providerAccessKey')}
               </label>
               <input
@@ -245,7 +284,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               />
             </div>
             <div>
-              <label htmlFor="secretAccessKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="secretAccessKey"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.providerSecretKey')}
               </label>
               <input
@@ -257,7 +299,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               />
             </div>
             <div>
-              <label htmlFor="region" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="region"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.providerRegion')}
               </label>
               <select
@@ -281,7 +326,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
           <>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label htmlFor="host" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label
+                  htmlFor="host"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                >
                   {t('settings.providerHost')}
                 </label>
                 <input
@@ -294,7 +342,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 />
               </div>
               <div>
-                <label htmlFor="port" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label
+                  htmlFor="port"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                >
                   {t('settings.providerPort')}
                 </label>
                 <input
@@ -307,7 +358,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               </div>
             </div>
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="username"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.providerUsername')}
               </label>
               <input
@@ -320,7 +374,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               />
             </div>
             <div>
-              <label htmlFor="privateKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label
+                htmlFor="privateKey"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
                 {t('settings.providerPrivateKey')}
               </label>
               <textarea
@@ -350,15 +407,16 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
             {t('setup.providerTitle')}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            {t('setup.providerDesc')}
-          </p>
+          <p className="text-gray-600 dark:text-gray-400">{t('setup.providerDesc')}</p>
         </div>
       </div>
 
       <div className="space-y-4">
         <div>
-          <label htmlFor="providerName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="providerName"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('settings.providerName')}
           </label>
           <input
@@ -374,7 +432,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
         </div>
 
         <div>
-          <label htmlFor="providerType" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="providerType"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('settings.providerType')}
           </label>
           <select

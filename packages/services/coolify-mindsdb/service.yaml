@@ -33,12 +33,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: FLASK_DEBUG
     label: FLASK DEBUG
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: OPENAI_API_KEY
     label: OPENAI API KEY
     type: password
@@ -70,17 +70,17 @@ variables:
     label: LANGFUSE DEBUG
     type: string
     required: false
-    default: "False"
+    default: 'False'
   - name: LANGFUSE_TIMEOUT
     label: LANGFUSE TIMEOUT
     type: string
     required: false
-    default: "10"
+    default: '10'
   - name: LANGFUSE_SAMPLE_RATE
     label: LANGFUSE SAMPLE RATE
     type: string
     required: false
-    default: "1.0"
+    default: '1.0'
   - name: SERVICE_USER_POSTGRES
     label: USER POSTGRES
     type: string

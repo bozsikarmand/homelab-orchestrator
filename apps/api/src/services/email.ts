@@ -59,7 +59,9 @@ async function getEmailConfig(): Promise<EmailConfig | null> {
   const port = parseInt((await configService.getConfig<string>('smtp.port')) || '587', 10);
   const user = await configService.getConfig<string>('smtp.user');
   const pass = await configService.getConfig<string>('smtp.pass');
-  const from = (await configService.getConfig<string>('smtp.from')) || 'Homelab Orchestrator <noreply@homelab.local>';
+  const from =
+    (await configService.getConfig<string>('smtp.from')) ||
+    'Homelab Orchestrator <noreply@homelab.local>';
 
   cachedConfig = {
     host,
@@ -124,15 +126,13 @@ function createTransporter(config: EmailConfig): nodemailer.Transporter {
   });
 }
 
-
-
 /**
  * Send a service lifecycle notification email
  */
 export async function sendServiceStatusEmail(
   serviceId: string,
   action: 'DEPLOYED' | 'DESTROYED' | 'FAILED',
-  error?: string,
+  error?: string
 ): Promise<void> {
   const emailConfig = await getEmailConfig();
   if (!emailConfig) return;
@@ -159,9 +159,15 @@ export async function sendServiceStatusEmail(
     if (!owner?.user?.email) return;
 
     const messages: Record<string, { body: string }> = {
-      DEPLOYED: { body: `Service "${service.name}" has been deployed successfully on ${service.server.name}.` },
-      DESTROYED: { body: `Service "${service.name}" has been removed from ${service.server.name}.` },
-      FAILED: { body: `Service "${service.name}" deployment failed.${error ? ` Error: ${error}` : ''}` },
+      DEPLOYED: {
+        body: `Service "${service.name}" has been deployed successfully on ${service.server.name}.`,
+      },
+      DESTROYED: {
+        body: `Service "${service.name}" has been removed from ${service.server.name}.`,
+      },
+      FAILED: {
+        body: `Service "${service.name}" deployment failed.${error ? ` Error: ${error}` : ''}`,
+      },
     };
 
     const msg = messages[action];
@@ -175,11 +181,15 @@ export async function sendServiceStatusEmail(
       ${detailRow('Service', escapeHtml(service.name))}
       ${detailRow('Server', escapeHtml(service.server.name))}
       ${detailRow('Organization', escapeHtml(service.org.name))}
-      ${error ? `
+      ${
+        error
+          ? `
       <div class="error-box">
         <div class="error-title">Error Details</div>
         <div class="error-message">${escapeHtml(error)}</div>
-      </div>` : ''}
+      </div>`
+          : ''
+      }
     `);
 
     const text = `Hi ${owner.user.name},\n\n${msg.body}\n\nService: ${service.name}\nServer: ${service.server.name}\nOrganization: ${service.org.name}\n${error ? `Error: ${error}\n` : ''}\nThis is an automated message from Homelab Orchestrator.`;
@@ -219,7 +229,9 @@ async function webhookPost(url: string, payload: unknown): Promise<void> {
       },
       (res) => {
         let data = '';
-        res.on('data', (chunk) => { data += chunk; });
+        res.on('data', (chunk) => {
+          data += chunk;
+        });
         res.on('end', () => {
           if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
             resolve();
@@ -227,7 +239,7 @@ async function webhookPost(url: string, payload: unknown): Promise<void> {
             reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
           }
         });
-      },
+      }
     );
     req.on('error', reject);
     req.write(JSON.stringify(payload));
@@ -235,7 +247,12 @@ async function webhookPost(url: string, payload: unknown): Promise<void> {
   });
 }
 
-async function sendDiscordNotification(webhookUrl: string, title: string, description: string, color: number): Promise<void> {
+async function sendDiscordNotification(
+  webhookUrl: string,
+  title: string,
+  description: string,
+  color: number
+): Promise<void> {
   await webhookPost(webhookUrl, {
     embeds: [{ title, description, color }],
   });
@@ -258,7 +275,12 @@ async function sendTelegramNotification(chatOrUrl: string, text: string): Promis
   await webhookPost(url, { chat_id: chatOrUrl, text, parse_mode: 'HTML' });
 }
 
-async function sendNtfyNotification(topicOrUrl: string, title: string, message: string, tags: string[]): Promise<void> {
+async function sendNtfyNotification(
+  topicOrUrl: string,
+  title: string,
+  message: string,
+  tags: string[]
+): Promise<void> {
   let url: string;
   let headers: Record<string, string> = {};
   if (topicOrUrl.startsWith('http')) {
@@ -270,18 +292,16 @@ async function sendNtfyNotification(topicOrUrl: string, title: string, message: 
   headers['Tags'] = tags.join(',');
   await new Promise<void>((resolve, reject) => {
     const client = url.startsWith('https:') ? httpsRequest : httpRequest;
-    const req = client(
-      url,
-      { method: 'POST', headers },
-      (res) => {
-        let data = '';
-        res.on('data', (chunk) => { data += chunk; });
-        res.on('end', () => {
-          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) resolve();
-          else reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
-        });
-      },
-    );
+    const req = client(url, { method: 'POST', headers }, (res) => {
+      let data = '';
+      res.on('data', (chunk) => {
+        data += chunk;
+      });
+      res.on('end', () => {
+        if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) resolve();
+        else reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
+      });
+    });
     req.on('error', reject);
     req.write(message);
     req.end();
@@ -294,7 +314,7 @@ async function sendNtfyNotification(topicOrUrl: string, title: string, message: 
 export async function sendJobStatusEmail(
   jobId: string,
   status: 'COMPLETED' | 'FAILED' | 'CANCELLED',
-  error?: string,
+  error?: string
 ): Promise<void> {
   try {
     const job = await jobRepository.findUnique({
@@ -313,16 +333,20 @@ export async function sendJobStatusEmail(
 
     const prefs = user.notificationPrefs;
     const shouldNotify =
-      status === 'FAILED' ? (prefs?.onJobFailure ?? true)
-      : status === 'COMPLETED' ? (prefs?.onJobSuccess ?? false)
-      : false;
+      status === 'FAILED'
+        ? (prefs?.onJobFailure ?? true)
+        : status === 'COMPLETED'
+          ? (prefs?.onJobSuccess ?? false)
+          : false;
 
     if (!shouldNotify) return;
 
     const statusText =
-      status === 'COMPLETED' ? 'completed successfully'
-      : status === 'FAILED' ? 'failed'
-      : 'was cancelled';
+      status === 'COMPLETED'
+        ? 'completed successfully'
+        : status === 'FAILED'
+          ? 'failed'
+          : 'was cancelled';
 
     const title = `Job ${status}: ${job.type} for ${job.org.name}`;
     const textBody = [
@@ -337,7 +361,9 @@ export async function sendJobStatusEmail(
       `Started: ${job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A'}`,
       `Completed: ${job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A'}`,
       error ? `\nError: ${error}` : '',
-    ].join('\n').trim();
+    ]
+      .join('\n')
+      .trim();
 
     const htmlBody = buildEmailHtml(`
       <p>Your job ${escapeHtml(statusText)}.</p>
@@ -347,11 +373,15 @@ export async function sendJobStatusEmail(
       ${detailRow('Job ID', `<span style="font-family: monospace; font-size: 12px;">${job.id}</span>`)}
       ${detailRow('Started', job.startedAt ? new Date(job.startedAt).toLocaleString() : 'N/A')}
       ${detailRow('Completed', job.completedAt ? new Date(job.completedAt).toLocaleString() : 'N/A')}
-      ${error ? `
+      ${
+        error
+          ? `
       <div class="error-box">
         <div class="error-title">Error Details</div>
         <div class="error-message">${escapeHtml(error)}</div>
-      </div>` : ''}
+      </div>`
+          : ''
+      }
     `);
 
     // Email
@@ -374,29 +404,34 @@ export async function sendJobStatusEmail(
     if (prefs?.discord) {
       const color = status === 'COMPLETED' ? 0x22c55e : status === 'FAILED' ? 0xef4444 : 0x9ca3af;
       await sendDiscordNotification(prefs.discord, title, textBody, color).catch((err) =>
-        logger.error('Discord notification failed:', err.message),
+        logger.error('Discord notification failed:', err.message)
       );
     }
 
     // Slack
     if (prefs?.slack) {
       await sendSlackNotification(prefs.slack, textBody).catch((err) =>
-        logger.error('Slack notification failed:', err.message),
+        logger.error('Slack notification failed:', err.message)
       );
     }
 
     // Telegram
     if (prefs?.telegram) {
       await sendTelegramNotification(prefs.telegram, textBody).catch((err) =>
-        logger.error('Telegram notification failed:', err.message),
+        logger.error('Telegram notification failed:', err.message)
       );
     }
 
     // ntfy
     if (prefs?.ntfy) {
-      const tags = status === 'COMPLETED' ? ['white_check_mark'] : status === 'FAILED' ? ['x'] : ['grey_circle'];
+      const tags =
+        status === 'COMPLETED'
+          ? ['white_check_mark']
+          : status === 'FAILED'
+            ? ['x']
+            : ['grey_circle'];
       await sendNtfyNotification(prefs.ntfy, title, textBody, tags).catch((err) =>
-        logger.error('ntfy notification failed:', err.message),
+        logger.error('ntfy notification failed:', err.message)
       );
     }
   } catch (err) {
@@ -419,7 +454,7 @@ export async function sendInviteEmail(
   email: string,
   inviteUrl: string,
   orgName: string,
-  inviterName?: string | null,
+  inviterName?: string | null
 ): Promise<void> {
   const emailConfig = await getEmailConfig();
   if (!emailConfig) {
@@ -471,7 +506,13 @@ export async function sendInviteEmail(
 }
 
 function escapeHtml(text: string): string {
-  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  };
   return text.replace(/[&<>"']/g, (c) => entities[c]);
 }
 

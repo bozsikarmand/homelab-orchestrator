@@ -51,7 +51,8 @@ export async function listWarps(target: SshTarget): Promise<Warp[]> {
   // Stream every yaml in the warps dir with a header line so we can split
   // them client-side. Using sudo because /opt/game-server/data is owned by
   // the rootless container subuid and unreadable to deploy directly.
-  const cmd = `if sudo test -d ${WARPS_DIR}; then ` +
+  const cmd =
+    `if sudo test -d ${WARPS_DIR}; then ` +
     `for f in $(sudo find ${WARPS_DIR} -maxdepth 1 -type f -name '*.yml'); do ` +
     `echo "===WARP===$(basename $f .yml)"; sudo cat "$f"; done; ` +
     `fi`;
@@ -122,7 +123,7 @@ export async function detectBluemap(target: SshTarget): Promise<boolean> {
     const { stdout } = await sshCommand(
       target,
       `sudo test -d /opt/game-server/data/plugins/BlueMap && echo yes || echo no`,
-      15000,
+      15000
     );
     return stdout.trim() === 'yes';
   } catch {

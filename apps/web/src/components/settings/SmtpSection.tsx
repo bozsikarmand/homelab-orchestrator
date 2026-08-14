@@ -15,17 +15,17 @@ export function SmtpSection() {
   const [pass, setPass] = useState('');
   const [from, setFrom] = useState('');
 
-
   const { data: config, refetch } = useQuery({
     queryKey: ['smtp-config'],
-    queryFn: () => api.get<{
-      configured: boolean;
-      host: string;
-      port: string;
-      user: string;
-      from: string;
-      pass: string;
-    }>('/settings/smtp'),
+    queryFn: () =>
+      api.get<{
+        configured: boolean;
+        host: string;
+        port: string;
+        user: string;
+        from: string;
+        pass: string;
+      }>('/settings/smtp'),
   });
 
   const saveMutation = useMutation({
@@ -42,7 +42,8 @@ export function SmtpSection() {
     onError: (err) => toast.error(err.message),
   });
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -117,7 +118,9 @@ export function SmtpSection() {
         <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.smtp.host')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('settings.smtp.host')}
+              </label>
               <input
                 type="text"
                 value={host}
@@ -128,7 +131,9 @@ export function SmtpSection() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.smtp.port')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('settings.smtp.port')}
+              </label>
               <input
                 type="text"
                 value={port}
@@ -140,7 +145,9 @@ export function SmtpSection() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.smtp.user')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.smtp.user')}
+            </label>
             <input
               type="text"
               value={user}
@@ -151,7 +158,9 @@ export function SmtpSection() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.smtp.pass')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.smtp.pass')}
+            </label>
             <input
               type="password"
               value={pass}
@@ -162,7 +171,9 @@ export function SmtpSection() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.smtp.from')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.smtp.from')}
+            </label>
             <input
               type="text"
               value={from}
@@ -185,13 +196,15 @@ export function SmtpSection() {
               disabled={saveMutation.isPending || !host || !port || !user || !pass || !from}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : t('settings.smtp.save')}
+              {saveMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                t('settings.smtp.save')
+              )}
             </button>
           </div>
         </div>
       )}
-
-
     </div>
   );
 }

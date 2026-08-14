@@ -2,7 +2,7 @@ slug: coolify-openpanel
 name: Openpanel
 displayName: Openpanel
 description: Open source alternative to Mixpanel and Plausible for product analytics
-version: "2"
+version: '2'
 icon: bar-chart-3
 category: analytics
 tags:
@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_OPAPI
     label: FQDN OPAPI
     type: string

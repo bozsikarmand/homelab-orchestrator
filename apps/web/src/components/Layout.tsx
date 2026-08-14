@@ -100,7 +100,7 @@ export default function Layout() {
                       'w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 first:rounded-t-lg last:rounded-b-lg',
                       org.id === currentOrg?.id
                         ? 'text-brand-600 font-medium'
-                        : 'text-gray-700 dark:text-gray-300',
+                        : 'text-gray-700 dark:text-gray-300'
                     )}
                   >
                     {org.name}
@@ -121,7 +121,7 @@ export default function Layout() {
                 'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                 isActive(path)
                   ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800',
+                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
               )}
             >
               <Icon className="w-5 h-5" />
@@ -145,9 +145,7 @@ export default function Layout() {
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
                 {user?.name}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                {user?.email}
-              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user?.email}</p>
             </div>
             <AlertBell />
             <button

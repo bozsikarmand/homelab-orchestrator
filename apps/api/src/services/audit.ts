@@ -30,10 +30,7 @@ export function getAuditContext(req: Request): AuditContext {
   };
 }
 
-export async function audit(
-  context: AuditContext,
-  entry: AuditEntry
-): Promise<void> {
+export async function audit(context: AuditContext, entry: AuditEntry): Promise<void> {
   try {
     await auditLogRepository.create({
       data: {
@@ -55,10 +52,7 @@ export async function audit(
   }
 }
 
-export async function auditRequest(
-  req: Request,
-  entry: AuditEntry
-): Promise<void> {
+export async function auditRequest(req: Request, entry: AuditEntry): Promise<void> {
   await audit(getAuditContext(req), entry);
 }
 

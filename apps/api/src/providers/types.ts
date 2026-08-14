@@ -8,13 +8,13 @@ export interface NodeInfo {
   id: string;
   name: string;
   status: 'online' | 'offline' | 'unknown';
-  cpu: number;       // Current usage (0-1)
-  maxCpu: number;    // Total cores
-  mem: number;       // Used bytes
-  maxMem: number;    // Total bytes
-  disk: number;      // Used bytes
-  maxDisk: number;   // Total bytes
-  uptime: number;    // Seconds
+  cpu: number; // Current usage (0-1)
+  maxCpu: number; // Total cores
+  mem: number; // Used bytes
+  maxMem: number; // Total bytes
+  disk: number; // Used bytes
+  maxDisk: number; // Total bytes
+  uptime: number; // Seconds
 }
 
 export interface NodeStats {
@@ -28,18 +28,18 @@ export interface NodeStats {
 }
 
 export interface VMInfo {
-  id: string;            // Provider-specific VM ID (e.g. Proxmox vmid, Hetzner server id)
+  id: string; // Provider-specific VM ID (e.g. Proxmox vmid, Hetzner server id)
   name: string;
-  node?: string;         // Node the VM runs on (Proxmox-specific)
+  node?: string; // Node the VM runs on (Proxmox-specific)
   type: 'vm' | 'container';
   status: 'running' | 'stopped' | 'paused' | 'unknown';
-  cpu: number;           // Current CPU usage
-  cpus: number;          // Allocated vCPUs
-  mem: number;           // Used memory bytes
-  maxMem: number;        // Allocated memory bytes
-  disk: number;          // Used disk bytes
-  maxDisk: number;       // Allocated disk bytes
-  uptime: number;        // Seconds
+  cpu: number; // Current CPU usage
+  cpus: number; // Allocated vCPUs
+  mem: number; // Used memory bytes
+  maxMem: number; // Allocated memory bytes
+  disk: number; // Used disk bytes
+  maxDisk: number; // Allocated disk bytes
+  uptime: number; // Seconds
   ipAddress?: string;
 }
 
@@ -47,7 +47,7 @@ export interface VMDetail extends VMInfo {
   config: {
     cores: number;
     sockets?: number;
-    memory: number;        // MB
+    memory: number; // MB
     networks: NetworkInfo[];
     disks: DiskInfo[];
     osType?: string;
@@ -68,7 +68,7 @@ export interface NetworkInfo {
 export interface DiskInfo {
   id: string;
   storage: string;
-  size: number;           // Bytes
+  size: number; // Bytes
   format?: string;
 }
 
@@ -86,10 +86,10 @@ export interface ProviderCredentials {
 
 // Proxmox-specific credentials
 export interface ProxmoxCredentials extends ProviderCredentials {
-  endpoint: string;        // https://proxmox.local:8006
-  apiToken?: string;       // Combined: user@realm!tokenid=secret
-  tokenId?: string;        // Separate: user@realm!tokenid
-  tokenSecret?: string;    // Separate: uuid secret
+  endpoint: string; // https://proxmox.local:8006
+  apiToken?: string; // Combined: user@realm!tokenid=secret
+  tokenId?: string; // Separate: user@realm!tokenid
+  tokenSecret?: string; // Separate: uuid secret
   defaultNode?: string;
 }
 
@@ -127,7 +127,13 @@ export interface InfraProvider {
   readonly type: ProviderType;
 
   // Connection
-  testConnection(): Promise<{ success: boolean; message: string; nodes?: string[]; nodeCount?: number; error?: string }>;
+  testConnection(): Promise<{
+    success: boolean;
+    message: string;
+    nodes?: string[];
+    nodeCount?: number;
+    error?: string;
+  }>;
   disconnect(): void;
 
   // Node management (for node-based providers like Proxmox)
@@ -141,7 +147,10 @@ export interface InfraProvider {
   stopVM(vmId: string): Promise<void>;
   rebootVM(vmId: string): Promise<void>;
   deleteVM(vmId: string): Promise<void>;
-  updateVM(vmId: string, config: { cores?: number; memory?: number; diskSize?: number }): Promise<void>;
+  updateVM(
+    vmId: string,
+    config: { cores?: number; memory?: number; diskSize?: number }
+  ): Promise<void>;
 
   // Network
   getVMIP(vmId: string): Promise<string | null>;

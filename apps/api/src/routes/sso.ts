@@ -3,7 +3,12 @@ import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import crypto from 'crypto';
-import { getAuthorizationUrl, handleCallback, isOidcEnabled, clearOidcCache } from '../services/oidc.js';
+import {
+  getAuthorizationUrl,
+  handleCallback,
+  isOidcEnabled,
+  clearOidcCache,
+} from '../services/oidc.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { audit, getAuditContext } from '../services/audit.js';
@@ -94,21 +99,24 @@ ssoRouter.get('/callback', async (req, res) => {
       state,
       pending.nonce,
       req.headers['user-agent'],
-      req.ip,
+      req.ip
     );
 
-    await audit({
-      userId: result.user.id,
-      userEmail: result.user.email,
-      orgId: pending.orgId,
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
-    }, {
-      action: 'LOGIN',
-      resource: 'auth',
-      resourceId: result.user.id,
-      details: { method: 'oidc', isNewUser: result.isNewUser },
-    });
+    await audit(
+      {
+        userId: result.user.id,
+        userEmail: result.user.email,
+        orgId: pending.orgId,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      },
+      {
+        action: 'LOGIN',
+        resource: 'auth',
+        resourceId: result.user.id,
+        details: { method: 'oidc', isNewUser: result.isNewUser },
+      }
+    );
 
     // Set HTTP-only cookies and redirect without exposing tokens in the URL.
     setAuthCookies(res, result.accessToken, result.refreshToken);

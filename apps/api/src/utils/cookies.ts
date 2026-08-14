@@ -9,11 +9,7 @@ const ACCESS_TOKEN_MAX_AGE = 15 * 60 * 1000; // 15 minutes
 // Refresh token: long-lived, httpOnly, secure, strict path
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-export function setAuthCookies(
-  res: Response,
-  accessToken: string,
-  refreshToken: string,
-): void {
+export function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
   res.cookie('accessToken', accessToken, {
     httpOnly: true,
     secure: IS_PRODUCTION,

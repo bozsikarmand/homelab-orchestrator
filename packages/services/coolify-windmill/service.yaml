@@ -3,7 +3,7 @@ name: Windmill
 displayName: Windmill
 description: Windmill is a developer platform to build production-grade
   multi-steps automations and internal apps.
-version: "16"
+version: '16'
 icon: workflow
 category: automation
 tags:

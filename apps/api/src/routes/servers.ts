@@ -35,7 +35,16 @@ serversRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) =>
       where: { orgId },
       include: {
         provider: { select: { id: true, name: true, type: true } },
-        containerHost: { select: { id: true, name: true, status: true, ipAddress: true, portRangeStart: true, portRangeEnd: true } },
+        containerHost: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            ipAddress: true,
+            portRangeStart: true,
+            portRangeEnd: true,
+          },
+        },
         _count: { select: { services: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -129,41 +138,60 @@ serversRouter.post('/:id/cleanup', requireServerAccess('ADMIN'), async (req, res
 });
 
 // VM snapshot schedules for a server
-serversRouter.get('/:id/snapshot-schedules', requireServerAccess('VIEWER'), async (req, res, next) => {
-  try {
-    const serverId = (req.params as Record<string, string>).id;
-    const schedules = await vmSnapshotScheduleRepository.findMany({ where: { serverId }, orderBy: { createdAt: 'desc' } });
-    res.json({ schedules });
-  } catch (err) {
-    next(err);
+serversRouter.get(
+  '/:id/snapshot-schedules',
+  requireServerAccess('VIEWER'),
+  async (req, res, next) => {
+    try {
+      const serverId = (req.params as Record<string, string>).id;
+      const schedules = await vmSnapshotScheduleRepository.findMany({
+        where: { serverId },
+        orderBy: { createdAt: 'desc' },
+      });
+      res.json({ schedules });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-serversRouter.post('/:id/snapshot-schedules', requireServerAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serverId = (req.params as Record<string, string>).id;
-    const body = z.object({
-      vmId: z.number().int(),
-      name: z.string().min(1),
-      cronExpression: z.string().min(1),
-      retentionCount: z.number().int().min(1).default(3),
-    }).parse(req.body);
+serversRouter.post(
+  '/:id/snapshot-schedules',
+  requireServerAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serverId = (req.params as Record<string, string>).id;
+      const body = z
+        .object({
+          vmId: z.number().int(),
+          name: z.string().min(1),
+          cronExpression: z.string().min(1),
+          retentionCount: z.number().int().min(1).default(3),
+        })
+        .parse(req.body);
 
-    const schedule = await vmSnapshotScheduleRepository.create({ data: { serverId, ...body } });
-    res.status(201).json({ schedule });
-  } catch (err) {
-    next(err);
+      const schedule = await vmSnapshotScheduleRepository.create({ data: { serverId, ...body } });
+      res.status(201).json({ schedule });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-serversRouter.delete('/:id/snapshot-schedules/:scheduleId', requireServerAccess('ADMIN'), async (req, res, next) => {
-  try {
-    await vmSnapshotScheduleRepository.delete({ where: { id: (req.params as Record<string, string>).scheduleId } });
-    res.json({ success: true });
-  } catch (err) {
-    next(err);
+serversRouter.delete(
+  '/:id/snapshot-schedules/:scheduleId',
+  requireServerAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      await vmSnapshotScheduleRepository.delete({
+        where: { id: (req.params as Record<string, string>).scheduleId },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Rotate SSH key for a server
 serversRouter.post('/:id/rotate-ssh-key', requireServerAccess('ADMIN'), async (req, res, next) => {
@@ -234,21 +262,30 @@ serversRouter.get('/:id/vms', requireServerAccess('VIEWER'), async (req, res, ne
     }
 
     if (server.provider.type !== 'PROXMOX') {
-      throw new AppError(400, 'VM listing is only supported for Proxmox servers', 'UNSUPPORTED_PROVIDER');
+      throw new AppError(
+        400,
+        'VM listing is only supported for Proxmox servers',
+        'UNSUPPORTED_PROVIDER'
+      );
     }
 
-    const infra = createProvider(server.provider.type, server.provider.credentials as Record<string, unknown>);
+    const infra = createProvider(
+      server.provider.type,
+      server.provider.credentials as Record<string, unknown>
+    );
     try {
       const vms = await infra.listVMs(server.name);
 
       // Exclude VMs that are already adopted as services
       const adoptedVmIds = new Set(
-        (await serviceRepository.findMany({
-          where: { serverId: server.id, vmId: { not: null } },
-          select: { vmId: true },
-        }))
+        (
+          await serviceRepository.findMany({
+            where: { serverId: server.id, vmId: { not: null } },
+            select: { vmId: true },
+          })
+        )
           .map((s) => s.vmId)
-          .filter((id): id is number => id !== null),
+          .filter((id): id is number => id !== null)
       );
 
       const available = vms

@@ -34,7 +34,11 @@ export interface ApexSsoState {
   configuredAt: string;
 }
 
-async function getKcAdminToken(adminUrl: string, adminUser: string, adminPassword: string): Promise<string> {
+async function getKcAdminToken(
+  adminUrl: string,
+  adminUser: string,
+  adminPassword: string
+): Promise<string> {
   const res = await fetch(`${adminUrl}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -64,7 +68,10 @@ async function resolvePublicHost(service: { orgId: string; config: unknown }): P
  * Create/update the Keycloak OIDC client for this APEX service, store the
  * client secret in OpenBao, and run the APEX-side configuration script.
  */
-export async function configureKeycloakSso(serviceId: string, options: { workspace: string }): Promise<ApexSsoState> {
+export async function configureKeycloakSso(
+  serviceId: string,
+  options: { workspace: string }
+): Promise<ApexSsoState> {
   const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error(`Service not found: ${serviceId}`);
 
@@ -72,7 +79,7 @@ export async function configureKeycloakSso(serviceId: string, options: { workspa
   const kc = await configService.getConfig<KcAuthConfig>('auth.keycloak');
   if (!kc?.adminUrl || !kc.adminUser || !kc.adminPassword || !kc.realm || !kc.issuerUrl) {
     throw new Error(
-      'Keycloak admin credentials not available. They are only stored when Keycloak was deployed via the orchestrator.',
+      'Keycloak admin credentials not available. They are only stored when Keycloak was deployed via the orchestrator.'
     );
   }
 
@@ -86,7 +93,9 @@ export async function configureKeycloakSso(serviceId: string, options: { workspa
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
   // 2. Upsert the OIDC client (standard flow + PKCE)
-  const findRes = await fetch(`${adminBase}/clients?clientId=${encodeURIComponent(clientId)}`, { headers });
+  const findRes = await fetch(`${adminBase}/clients?clientId=${encodeURIComponent(clientId)}`, {
+    headers,
+  });
   if (!findRes.ok) throw new Error(`Keycloak client lookup failed: ${findRes.status}`);
   const found = (await findRes.json()) as Array<{ id: string }>;
 
@@ -111,15 +120,21 @@ export async function configureKeycloakSso(serviceId: string, options: { workspa
   if (found.length > 0) {
     kcInternalId = found[0].id;
     const updateRes = await fetch(`${adminBase}/clients/${kcInternalId}`, {
-      method: 'PUT', headers, body: JSON.stringify(clientPayload),
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(clientPayload),
     });
     if (!updateRes.ok) throw new Error(`Keycloak client update failed: ${updateRes.status}`);
   } else {
     const createRes = await fetch(`${adminBase}/clients`, {
-      method: 'POST', headers, body: JSON.stringify(clientPayload),
+      method: 'POST',
+      headers,
+      body: JSON.stringify(clientPayload),
     });
     if (!createRes.ok) throw new Error(`Keycloak client create failed: ${createRes.status}`);
-    const refind = await fetch(`${adminBase}/clients?clientId=${encodeURIComponent(clientId)}`, { headers });
+    const refind = await fetch(`${adminBase}/clients?clientId=${encodeURIComponent(clientId)}`, {
+      headers,
+    });
     const refound = (await refind.json()) as Array<{ id: string }>;
     if (refound.length === 0) throw new Error('Keycloak client created but not found on re-query');
     kcInternalId = refound[0].id;
@@ -149,7 +164,7 @@ export async function configureKeycloakSso(serviceId: string, options: { workspa
   const scriptResult = await runOnDb(
     targets,
     `SSO_CLIENT_ID='${clientId}' SSO_CLIENT_SECRET='${clientSecret}' SSO_DISCOVERY_URL='${discoveryUrl}' bash /tmp/configure-apex-sso.sh enable '${options.workspace}'`,
-    { timeout: 60000 },
+    { timeout: 60000 }
   );
   const automated = !scriptResult.stdout.includes('SSO_MANUAL_STEPS_REQUIRED');
 
@@ -192,7 +207,10 @@ export async function removeKeycloakSso(serviceId: string): Promise<{ output: st
       const token = await getKcAdminToken(kc.adminUrl, kc.adminUser, kc.adminPassword);
       const adminBase = `${kc.adminUrl}/admin/realms/${sso.realm}`;
       const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-      const findRes = await fetch(`${adminBase}/clients?clientId=${encodeURIComponent(sso.clientId)}`, { headers });
+      const findRes = await fetch(
+        `${adminBase}/clients?clientId=${encodeURIComponent(sso.clientId)}`,
+        { headers }
+      );
       const found = (await findRes.json()) as Array<{ id: string }>;
       if (found.length > 0) {
         await fetch(`${adminBase}/clients/${found[0].id}`, { method: 'DELETE', headers });
@@ -208,7 +226,7 @@ export async function removeKeycloakSso(serviceId: string): Promise<{ output: st
   const scriptResult = await runOnDb(
     targets,
     `bash /tmp/configure-apex-sso.sh disable '${sso.workspace}'`,
-    { timeout: 60000 },
+    { timeout: 60000 }
   );
 
   // 3. Remove sso_* keys from OpenBao (merge-write)

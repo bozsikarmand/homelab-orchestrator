@@ -30,11 +30,12 @@ export function NetworkSection({ orgId }: { orgId: string }) {
   }, [settings, loaded]);
 
   const saveMutation = useMutation({
-    mutationFn: () => api.put(`/orgs/${orgId}/settings`, {
-      domain: domain || undefined,
-      defaultGateway: gateway || undefined,
-      subnetMask: subnetMask || '/24',
-    }),
+    mutationFn: () =>
+      api.put(`/orgs/${orgId}/settings`, {
+        domain: domain || undefined,
+        defaultGateway: gateway || undefined,
+        subnetMask: subnetMask || '/24',
+      }),
     onSuccess: () => {
       toast.success(t('settings.network.saved', 'Network settings saved'));
       queryClient.invalidateQueries({ queryKey: ['org-settings', orgId] });
@@ -42,11 +43,13 @@ export function NetworkSection({ orgId }: { orgId: string }) {
     onError: (err: any) => toast.error(err.message),
   });
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   if (isLoading) return null;
 
-  const hasChanges = domain !== (settings?.domain || '') ||
+  const hasChanges =
+    domain !== (settings?.domain || '') ||
     gateway !== (settings?.defaultGateway || '') ||
     subnetMask !== (settings?.subnetMask || '/24');
 
@@ -62,7 +65,9 @@ export function NetworkSection({ orgId }: { orgId: string }) {
 
       <div className="space-y-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.network.domain')}</label>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {t('settings.network.domain')}
+          </label>
           <input
             type="text"
             value={domain}
@@ -77,7 +82,9 @@ export function NetworkSection({ orgId }: { orgId: string }) {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.network.defaultGateway')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.network.defaultGateway')}
+            </label>
             <input
               type="text"
               value={gateway}
@@ -87,7 +94,9 @@ export function NetworkSection({ orgId }: { orgId: string }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.network.subnet')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.network.subnet')}
+            </label>
             <select
               value={subnetMask}
               onChange={(e) => setSubnetMask(e.target.value)}

@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_EVO
     label: FQDN EVO
     type: string
@@ -57,7 +57,7 @@ variables:
     label: DB POSTGRESDB PORT
     type: string
     required: false
-    default: "5432"
+    default: '5432'
   - name: SERVICE_USER_POSTGRES
     label: USER POSTGRES
     type: string
@@ -77,42 +77,42 @@ variables:
     label: DEL INSTANCE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: DATABASE_SAVE_DATA_INSTANCE
     label: DATABASE SAVE DATA INSTANCE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DATABASE_SAVE_DATA_NEW_MESSAGE
     label: DATABASE SAVE DATA NEW MESSAGE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DATABASE_SAVE_MESSAGE_UPDATE
     label: DATABASE SAVE MESSAGE UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DATABASE_SAVE_DATA_CONTACTS
     label: DATABASE SAVE DATA CONTACTS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DATABASE_SAVE_DATA_CHATS
     label: DATABASE SAVE DATA CHATS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DATABASE_SAVE_DATA_LABELS
     label: DATABASE SAVE DATA LABELS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DATABASE_SAVE_DATA_HISTORIC
     label: DATABASE SAVE DATA HISTORIC
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DATABASE_CONNECTION_CLIENT_NAME
     label: DATABASE CONNECTION CLIENT NAME
     type: string
@@ -122,7 +122,7 @@ variables:
     label: RABBITMQ ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_URI
     label: RABBITMQ URI
     type: string
@@ -137,137 +137,137 @@ variables:
     label: RABBITMQ GLOBAL ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_APPLICATION_STARTUP
     label: RABBITMQ EVENTS APPLICATION STARTUP
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_INSTANCE_CREATE
     label: RABBITMQ EVENTS INSTANCE CREATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_INSTANCE_DELETE
     label: RABBITMQ EVENTS INSTANCE DELETE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_QRCODE_UPDATED
     label: RABBITMQ EVENTS QRCODE UPDATED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_MESSAGES_SET
     label: RABBITMQ EVENTS MESSAGES SET
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_MESSAGES_UPSERT
     label: RABBITMQ EVENTS MESSAGES UPSERT
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: RABBITMQ_EVENTS_MESSAGES_EDITED
     label: RABBITMQ EVENTS MESSAGES EDITED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_MESSAGES_UPDATE
     label: RABBITMQ EVENTS MESSAGES UPDATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_MESSAGES_DELETE
     label: RABBITMQ EVENTS MESSAGES DELETE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_SEND_MESSAGE
     label: RABBITMQ EVENTS SEND MESSAGE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CONTACTS_SET
     label: RABBITMQ EVENTS CONTACTS SET
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CONTACTS_UPSERT
     label: RABBITMQ EVENTS CONTACTS UPSERT
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CONTACTS_UPDATE
     label: RABBITMQ EVENTS CONTACTS UPDATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_PRESENCE_UPDATE
     label: RABBITMQ EVENTS PRESENCE UPDATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CHATS_SET
     label: RABBITMQ EVENTS CHATS SET
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CHATS_UPSERT
     label: RABBITMQ EVENTS CHATS UPSERT
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CHATS_UPDATE
     label: RABBITMQ EVENTS CHATS UPDATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CHATS_DELETE
     label: RABBITMQ EVENTS CHATS DELETE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_GROUPS_UPSERT
     label: RABBITMQ EVENTS GROUPS UPSERT
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_GROUP_UPDATE
     label: RABBITMQ EVENTS GROUP UPDATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_GROUP_PARTICIPANTS_UPDATE
     label: RABBITMQ EVENTS GROUP PARTICIPANTS UPDATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_CONNECTION_UPDATE
     label: RABBITMQ EVENTS CONNECTION UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: RABBITMQ_EVENTS_CALL
     label: RABBITMQ EVENTS CALL
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_TYPEBOT_START
     label: RABBITMQ EVENTS TYPEBOT START
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: RABBITMQ_EVENTS_TYPEBOT_CHANGE_STATUS
     label: RABBITMQ EVENTS TYPEBOT CHANGE STATUS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SQS_ENABLED
     label: SQS ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SQS_ACCESS_KEY_ID
     label: SQS ACCESS KEY ID
     type: password
@@ -284,22 +284,22 @@ variables:
     label: SQS ACCOUNT ID
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SQS_REGION
     label: SQS REGION
     type: string
     required: false
-    default: ""
+    default: ''
   - name: WEBSOCKET_ENABLED
     label: WEBSOCKET ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WEBSOCKET_GLOBAL_EVENTS
     label: WEBSOCKET GLOBAL EVENTS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WA_BUSINESS_TOKEN_WEBHOOK
     label: WA BUSINESS TOKEN WEBHOOK
     type: password
@@ -330,147 +330,147 @@ variables:
     label: WEBHOOK GLOBAL ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS
     label: WEBHOOK GLOBAL WEBHOOK BY EVENTS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WEBHOOK_EVENTS_APPLICATION_STARTUP
     label: WEBHOOK EVENTS APPLICATION STARTUP
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WEBHOOK_EVENTS_QRCODE_UPDATED
     label: WEBHOOK EVENTS QRCODE UPDATED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_MESSAGES_SET
     label: WEBHOOK EVENTS MESSAGES SET
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_MESSAGES_UPSERT
     label: WEBHOOK EVENTS MESSAGES UPSERT
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_MESSAGES_EDITED
     label: WEBHOOK EVENTS MESSAGES EDITED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_MESSAGES_UPDATE
     label: WEBHOOK EVENTS MESSAGES UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_MESSAGES_DELETE
     label: WEBHOOK EVENTS MESSAGES DELETE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_SEND_MESSAGE
     label: WEBHOOK EVENTS SEND MESSAGE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CONTACTS_SET
     label: WEBHOOK EVENTS CONTACTS SET
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CONTACTS_UPSERT
     label: WEBHOOK EVENTS CONTACTS UPSERT
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CONTACTS_UPDATE
     label: WEBHOOK EVENTS CONTACTS UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_PRESENCE_UPDATE
     label: WEBHOOK EVENTS PRESENCE UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CHATS_SET
     label: WEBHOOK EVENTS CHATS SET
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CHATS_UPSERT
     label: WEBHOOK EVENTS CHATS UPSERT
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CHATS_UPDATE
     label: WEBHOOK EVENTS CHATS UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CHATS_DELETE
     label: WEBHOOK EVENTS CHATS DELETE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_GROUPS_UPSERT
     label: WEBHOOK EVENTS GROUPS UPSERT
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_GROUPS_UPDATE
     label: WEBHOOK EVENTS GROUPS UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_GROUP_PARTICIPANTS_UPDATE
     label: WEBHOOK EVENTS GROUP PARTICIPANTS UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CONNECTION_UPDATE
     label: WEBHOOK EVENTS CONNECTION UPDATE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_LABELS_EDIT
     label: WEBHOOK EVENTS LABELS EDIT
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_LABELS_ASSOCIATION
     label: WEBHOOK EVENTS LABELS ASSOCIATION
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_CALL
     label: WEBHOOK EVENTS CALL
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: WEBHOOK_EVENTS_TYPEBOT_START
     label: WEBHOOK EVENTS TYPEBOT START
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WEBHOOK_EVENTS_TYPEBOT_CHANGE_STATUS
     label: WEBHOOK EVENTS TYPEBOT CHANGE STATUS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WEBHOOK_EVENTS_ERRORS
     label: WEBHOOK EVENTS ERRORS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: WEBHOOK_EVENTS_ERRORS_WEBHOOK
     label: WEBHOOK EVENTS ERRORS WEBHOOK
     type: string
     required: false
-    default: ""
+    default: ''
   - name: CONFIG_SESSION_PHONE_CLIENT
     label: CONFIG SESSION PHONE CLIENT
     type: string
@@ -485,32 +485,32 @@ variables:
     label: QRCODE LIMIT
     type: string
     required: false
-    default: "30"
+    default: '30'
   - name: OPENAI_ENABLED
     label: OPENAI ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: DIFY_ENABLED
     label: DIFY ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: FLOWISE_ENABLED
     label: FLOWISE ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: N8N_ENABLED
     label: N8N ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: TYPEBOT_ENABLED
     label: TYPEBOT ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: TYPEBOT_API_VERSION
     label: TYPEBOT API VERSION
     type: string
@@ -520,27 +520,27 @@ variables:
     label: CHATWOOT ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: CHATWOOT_MESSAGE_READ
     label: CHATWOOT MESSAGE READ
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: CHATWOOT_MESSAGE_DELETE
     label: CHATWOOT MESSAGE DELETE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: CHATWOOT_IMPORT_PLACEHOLDER_MEDIA_MESSAGE
     label: CHATWOOT IMPORT PLACEHOLDER MEDIA MESSAGE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: CACHE_REDIS_ENABLED
     label: CACHE REDIS ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: CACHE_REDIS_URI
     label: CACHE REDIS URI
     type: string
@@ -556,17 +556,17 @@ variables:
     label: CACHE REDIS SAVE INSTANCES
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: CACHE_LOCAL_ENABLED
     label: CACHE LOCAL ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: S3_ENABLED
     label: S3 ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: S3_ACCESS_KEY
     label: S3 ACCESS KEY
     type: password
@@ -588,7 +588,7 @@ variables:
     label: S3 PORT
     type: string
     required: false
-    default: "443"
+    default: '443'
   - name: S3_REGION
     label: S3 REGION
     type: string
@@ -603,7 +603,7 @@ variables:
     label: S3 USE SSL
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: SERVICE_PASSWORD_AUTHENTICATIONAPIKEY
     label: PASSWORD AUTHENTICATIONAPIKEY
     type: password
@@ -614,7 +614,7 @@ variables:
     label: AUTHENTICATION EXPOSE IN FETCH INSTANCES
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: LANGUAGE
     label: LANGUAGE
     type: string

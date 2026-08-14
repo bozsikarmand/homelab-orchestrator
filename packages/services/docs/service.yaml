@@ -1,13 +1,13 @@
 slug: docs
 name: Docs
-displayName: "Documentation Site"
-description: "Self-hosted documentation site powered by VitePress. Auto-updates from git every 15 minutes. Serves static HTML via nginx."
-version: "1.0.0"
-icon: "book"
+displayName: 'Documentation Site'
+description: 'Self-hosted documentation site powered by VitePress. Auto-updates from git every 15 minutes. Serves static HTML via nginx.'
+version: '1.0.0'
+icon: 'book'
 category: utility
 
 docs:
-  url: "https://vitepress.dev"
+  url: 'https://vitepress.dev'
   setup: |
     After deployment:
 
@@ -27,43 +27,43 @@ resources:
 ports:
   - port: 80
     protocol: tcp
-    description: "HTTP"
+    description: 'HTTP'
 
 variables:
   - name: docs_repo_url
     type: string
     required: true
-    label: "Git Repository URL"
-    description: "Git URL of the documentation repository (SSH or HTTPS)"
-    default: ""
+    label: 'Git Repository URL'
+    description: 'Git URL of the documentation repository (SSH or HTTPS)'
+    default: ''
 
   - name: docs_branch
     type: string
-    default: "main"
-    label: "Branch"
-    description: "Git branch to deploy"
+    default: 'main'
+    label: 'Branch'
+    description: 'Git branch to deploy'
 
   - name: hostname
     type: string
     required: false
-    label: "Hostname"
-    description: "Public hostname for the docs site (e.g., docs.example.com)"
+    label: 'Hostname'
+    description: 'Public hostname for the docs site (e.g., docs.example.com)'
 
 terraform:
-  module: "./terraform"
+  module: './terraform'
   variableMapping:
     docs_repo_url: docs_repo_url
     docs_branch: docs_branch
     hostname: docs_hostname
   outputs:
     - name: vm_ip
-      label: "VM IP Address"
+      label: 'VM IP Address'
     - name: docs_url
-      label: "Docs URL"
+      label: 'Docs URL'
 
 healthCheck:
   type: http
-  path: "/"
+  path: '/'
   port: 80
   interval: 60
   timeout: 10

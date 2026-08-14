@@ -51,7 +51,8 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
     }
   }, [security]);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['apex-security', serviceId] });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ['apex-security', serviceId] });
 
   const hardenMutation = useMutation({
     mutationFn: async () => {
@@ -88,7 +89,11 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
 
   const wafMutation = useMutation({
     mutationFn: async () => {
-      await api.patch(`/services/${serviceId}/apex/waf`, { enabled: wafEnabled, average: wafAverage, burst: wafBurst });
+      await api.patch(`/services/${serviceId}/apex/waf`, {
+        enabled: wafEnabled,
+        average: wafAverage,
+        burst: wafBurst,
+      });
     },
     onSuccess: () => {
       toast.success(t('apex.security.wafSaved'));
@@ -97,7 +102,8 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const inputClass = 'px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+  const inputClass =
+    'px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -105,7 +111,11 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
           <ShieldCheck className="w-5 h-5" /> {t('apex.security.title')}
         </h2>
-        <button onClick={invalidate} disabled={isLoading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+        <button
+          onClick={invalidate}
+          disabled={isLoading}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
           <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -119,7 +129,9 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
             <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white mb-1">
               <Lock className="w-4 h-4" /> {t('apex.security.ssl')}
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('apex.security.sslDesc')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              {t('apex.security.sslDesc')}
+            </p>
             <div className="flex items-center justify-between">
               <div className="text-xs text-gray-600 dark:text-gray-300">
                 REQUIRE_HTTPS:{' '}
@@ -144,16 +156,26 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
             <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white mb-1">
               <KeyRound className="w-4 h-4" /> {t('apex.security.sso')}
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('apex.security.ssoDesc')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              {t('apex.security.ssoDesc')}
+            </p>
             {security?.sso ? (
               <div className="space-y-2">
                 <div className="text-xs text-gray-600 dark:text-gray-300 space-y-0.5">
-                  <div>{t('apex.workspaces.workspaceName')}: <span className="font-medium">{security.sso.workspace}</span></div>
-                  <div>Client: <span className="font-mono">{security.sso.clientId}</span> ({security.sso.realm})</div>
+                  <div>
+                    {t('apex.workspaces.workspaceName')}:{' '}
+                    <span className="font-medium">{security.sso.workspace}</span>
+                  </div>
+                  <div>
+                    Client: <span className="font-mono">{security.sso.clientId}</span> (
+                    {security.sso.realm})
+                  </div>
                   <div>{new Date(security.sso.configuredAt).toLocaleString()}</div>
                 </div>
                 {!security.sso.automated && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400">{t('apex.security.manualSteps')}</p>
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    {t('apex.security.manualSteps')}
+                  </p>
                 )}
                 <button
                   onClick={() => {
@@ -190,7 +212,9 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
             <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white mb-1">
               <ShieldAlert className="w-4 h-4" /> {t('apex.security.waf')}
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('apex.security.wafDesc')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              {t('apex.security.wafDesc')}
+            </p>
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <input

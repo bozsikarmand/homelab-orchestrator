@@ -14,18 +14,14 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
           {t('setup.welcomeTitle')}
         </h1>
-        <p className="mt-3 text-lg text-gray-600 dark:text-gray-400">
-          {t('setup.welcomeDesc')}
-        </p>
+        <p className="mt-3 text-lg text-gray-600 dark:text-gray-400">{t('setup.welcomeDesc')}</p>
       </div>
 
       <div className="bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-lg p-6">
         <h2 className="text-lg font-semibold text-brand-900 dark:text-brand-200 mb-4">
           {t('setup.beforeYouBegin')}
         </h2>
-        <p className="text-brand-800 dark:text-brand-300 mb-4">
-          {t('setup.haveReady')}
-        </p>
+        <p className="text-brand-800 dark:text-brand-300 mb-4">{t('setup.haveReady')}</p>
         <ul className="space-y-3">
           <li className="flex items-start gap-3">
             <Server className="h-5 w-5 text-brand-600 dark:text-brand-400 mt-0.5 flex-shrink-0" />

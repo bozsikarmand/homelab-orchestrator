@@ -82,7 +82,9 @@ describe('enforceEnterprise', () => {
 
   it('bypasses checks for platform admins', async () => {
     mockPrisma.organization.findUnique.mockResolvedValue({ plan: 'ENTERPRISE' });
-    const req = makeReq({ user: { userId: 'user-1', authMode: 'bootstrap', isPlatformAdmin: true } });
+    const req = makeReq({
+      user: { userId: 'user-1', authMode: 'bootstrap', isPlatformAdmin: true },
+    });
     const next = vi.fn();
 
     await middleware(req as any, {} as any, next);

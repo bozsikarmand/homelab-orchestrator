@@ -36,7 +36,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_USER_POSTGRES
     label: USER POSTGRES
     type: string
@@ -56,7 +56,7 @@ variables:
     label: PORT SFTPGO
     type: string
     required: false
-    default: "2222"
+    default: '2222'
   - name: LOG_LEVEL
     label: LOG LEVEL
     type: string

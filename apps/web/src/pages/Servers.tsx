@@ -43,7 +43,9 @@ export default function Servers() {
         <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
           <Server className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
           <p className="mt-3 text-gray-500 dark:text-gray-400">{t('servers.noServers')}</p>
-          <p className="mt-1 text-sm text-gray-400 dark:text-gray-500">{t('servers.noServersDesc')}</p>
+          <p className="mt-1 text-sm text-gray-400 dark:text-gray-500">
+            {t('servers.noServersDesc')}
+          </p>
           <Link
             to="/servers/add"
             className="mt-4 inline-flex items-center gap-2 text-brand-600 hover:text-brand-500"
@@ -61,31 +63,45 @@ export default function Servers() {
               className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
             >
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{server.name}</h3>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  {server.name}
+                </h3>
                 <StatusBadge status={server.status} />
               </div>
               <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">{server.ipAddress}</p>
-              {server.region && <p className="text-xs text-brand-600 dark:text-brand-400 mb-4">{server.region}</p>}
+              {server.region && (
+                <p className="text-xs text-brand-600 dark:text-brand-400 mb-4">{server.region}</p>
+              )}
               {!server.region && <div className="mb-4" />}
 
               {server.cpuCores && (
                 <div className="grid grid-cols-3 gap-3 text-center text-sm">
                   <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-2">
                     <Cpu className="w-4 h-4 mx-auto text-gray-400 mb-1" />
-                    <div className="font-medium text-gray-900 dark:text-white">{server.cpuCores}</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{t('servers.cores')}</div>
+                    <div className="font-medium text-gray-900 dark:text-white">
+                      {server.cpuCores}
+                    </div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                      {t('servers.cores')}
+                    </div>
                   </div>
                   <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-2">
                     <MemoryStick className="w-4 h-4 mx-auto text-gray-400 mb-1" />
                     <div className="font-medium text-gray-900 dark:text-white">
                       {Math.round((server.memoryMB || 0) / 1024)}G
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{t('servers.memory')}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                      {t('servers.memory')}
+                    </div>
                   </div>
                   <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-2">
                     <HardDrive className="w-4 h-4 mx-auto text-gray-400 mb-1" />
-                    <div className="font-medium text-gray-900 dark:text-white">{server.diskGB}G</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{t('servers.disk')}</div>
+                    <div className="font-medium text-gray-900 dark:text-white">
+                      {server.diskGB}G
+                    </div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                      {t('servers.disk')}
+                    </div>
                   </div>
                 </div>
               )}

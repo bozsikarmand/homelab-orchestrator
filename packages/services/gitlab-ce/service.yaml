@@ -1,14 +1,14 @@
 slug: gitlab-ce
 name: GitLab CE
-displayName: "GitLab CE"
-description: "Self-hosted GitLab Community Edition with Keycloak SSO, Container Registry, and CI/CD Runner support. Deploys as a dedicated VM with rootless Podman."
-version: "1.0.0"
-icon: "code-2"
+displayName: 'GitLab CE'
+description: 'Self-hosted GitLab Community Edition with Keycloak SSO, Container Registry, and CI/CD Runner support. Deploys as a dedicated VM with rootless Podman.'
+version: '1.0.0'
+icon: 'code-2'
 category: development
 tags: [gitlab, git, ci-cd, registry, devops]
 
 docs:
-  url: "https://docs.gitlab.com/ce/install/docker.html"
+  url: 'https://docs.gitlab.com/ce/install/docker.html'
   setup: |
     After deployment:
 
@@ -33,25 +33,25 @@ dependents: []
 ports:
   - port: 8080
     protocol: tcp
-    description: "GitLab web UI (HTTP, Traefik terminates TLS)"
+    description: 'GitLab web UI (HTTP, Traefik terminates TLS)'
   - port: 5050
     protocol: tcp
-    description: "GitLab Container Registry"
+    description: 'GitLab Container Registry'
   - port: 2222
     protocol: tcp
-    description: "Git SSH"
+    description: 'Git SSH'
 
 variables:
   - name: hostname
     type: string
-    default: "gitlab"
-    label: "GitLab Hostname"
+    default: 'gitlab'
+    label: 'GitLab Hostname'
     description: "First label of the public hostname (e.g., 'gitlab' → gitlab.example.com)"
 
   - name: registry_hostname
     type: string
-    default: "registry.gitlab"
-    label: "Registry Hostname"
+    default: 'registry.gitlab'
+    label: 'Registry Hostname'
     description: "First label of the registry hostname (e.g., 'registry.gitlab' → registry.gitlab.example.com)"
 
   - name: admin_password
@@ -59,119 +59,119 @@ variables:
     required: true
     generate: true
     generateLength: 24
-    label: "Root Password"
-    description: "Initial GitLab root password (also used for local API calls)"
+    label: 'Root Password'
+    description: 'Initial GitLab root password (also used for local API calls)'
 
   - name: admin_email
     type: string
-    default: "admin@armands.dev"
-    label: "Root Email"
-    description: "GitLab root email address"
+    default: 'admin@armands.dev'
+    label: 'Root Email'
+    description: 'GitLab root email address'
 
   - name: keycloak_service_id
     type: string
     required: false
-    label: "Keycloak Service ID"
-    description: "Optional ID of the Keycloak service to use for OIDC. Auto-discovered if empty."
+    label: 'Keycloak Service ID'
+    description: 'Optional ID of the Keycloak service to use for OIDC. Auto-discovered if empty.'
 
   - name: keycloak_realm
     type: string
-    default: "homelab"
-    label: "Keycloak Realm"
-    description: "Keycloak realm for OIDC integration"
+    default: 'homelab'
+    label: 'Keycloak Realm'
+    description: 'Keycloak realm for OIDC integration'
 
   - name: keycloak_client_id
     type: string
-    default: "gitlab-ce"
-    label: "Keycloak Client ID"
-    description: "OIDC client ID for GitLab in Keycloak"
+    default: 'gitlab-ce'
+    label: 'Keycloak Client ID'
+    description: 'OIDC client ID for GitLab in Keycloak'
 
   - name: smtp_host
     type: string
     required: false
-    label: "SMTP Host"
-    description: "SMTP server for GitLab email notifications (optional)"
+    label: 'SMTP Host'
+    description: 'SMTP server for GitLab email notifications (optional)'
 
   - name: smtp_port
     type: number
     default: 587
-    label: "SMTP Port"
-    description: "SMTP server port"
+    label: 'SMTP Port'
+    description: 'SMTP server port'
 
   - name: smtp_user
     type: string
     required: false
-    label: "SMTP User"
-    description: "SMTP username"
+    label: 'SMTP User'
+    description: 'SMTP username'
 
   - name: smtp_password
     type: password
     required: false
-    label: "SMTP Password"
-    description: "SMTP password"
+    label: 'SMTP Password'
+    description: 'SMTP password'
 
   - name: smtp_domain
     type: string
     required: false
-    label: "SMTP Domain"
-    description: "SMTP HELO domain"
+    label: 'SMTP Domain'
+    description: 'SMTP HELO domain'
 
   - name: backup_retention_days
     type: number
     default: 7
-    label: "Backup Retention (days)"
-    description: "Number of days to retain local GitLab backups"
+    label: 'Backup Retention (days)'
+    description: 'Number of days to retain local GitLab backups'
 
   - name: restic_repository
     type: string
     required: false
-    label: "Restic Repository"
-    description: "Restic repository URL for offsite backups (e.g., s3:s3.amazonaws.com/bucket/gitlab)"
+    label: 'Restic Repository'
+    description: 'Restic repository URL for offsite backups (e.g., s3:s3.amazonaws.com/bucket/gitlab)'
 
   - name: restic_password
     type: password
     required: false
-    label: "Restic Password"
-    description: "Restic repository password"
+    label: 'Restic Password'
+    description: 'Restic repository password'
 
   - name: restic_aws_access_key_id
     type: string
     required: false
-    label: "Restic AWS Access Key ID"
-    description: "AWS access key ID for Restic S3 backend"
+    label: 'Restic AWS Access Key ID'
+    description: 'AWS access key ID for Restic S3 backend'
 
   - name: restic_aws_secret_access_key
     type: password
     required: false
-    label: "Restic AWS Secret Access Key"
-    description: "AWS secret access key for Restic S3 backend"
+    label: 'Restic AWS Secret Access Key'
+    description: 'AWS secret access key for Restic S3 backend'
 
   - name: headscale_url
     type: string
     required: false
-    label: "Headscale URL"
-    description: "Headscale server URL for Tailscale client registration (optional)"
+    label: 'Headscale URL'
+    description: 'Headscale server URL for Tailscale client registration (optional)'
 
   - name: headscale_auth_key
     type: password
     required: false
-    label: "Headscale Auth Key"
-    description: "Headscale pre-auth key for Tailscale client registration (optional)"
+    label: 'Headscale Auth Key'
+    description: 'Headscale pre-auth key for Tailscale client registration (optional)'
 
   - name: tailscale_tags
     type: string
-    default: "tag:homelab"
-    label: "Tailscale Tags"
-    description: "Comma-separated Tailscale tags"
+    default: 'tag:homelab'
+    label: 'Tailscale Tags'
+    description: 'Comma-separated Tailscale tags'
 
   - name: operator_ssh_public_key
     type: textarea
     required: false
-    label: "SSH Public Key"
-    description: "Operator SSH public key for debug access"
+    label: 'SSH Public Key'
+    description: 'Operator SSH public key for debug access'
 
 terraform:
-  module: "./terraform"
+  module: './terraform'
   injectOrchestratorUrl: false
   variableMapping:
     hostname: gitlab_domain
@@ -197,25 +197,25 @@ terraform:
     operator_ssh_public_key: operator_ssh_public_key
   outputs:
     - name: vm_ip
-      label: "VM IP Address"
+      label: 'VM IP Address'
     - name: vm_id
-      label: "VM ID"
+      label: 'VM ID'
     - name: web_url
-      label: "Web UI URL"
+      label: 'Web UI URL'
     - name: registry_url
-      label: "Registry URL"
+      label: 'Registry URL'
 
 postDeploy:
   - type: wait
     seconds: 60
-    description: "Wait for GitLab CE to finish first-run configuration"
+    description: 'Wait for GitLab CE to finish first-run configuration'
   - type: ssh
-    command: "sudo /opt/install/scripts/create-runner-token.sh homelab-orchestrator-runner"
+    command: 'sudo /opt/install/scripts/create-runner-token.sh homelab-orchestrator-runner'
     saveAs: runner_token
 
 healthCheck:
   type: http
-  path: "/users/sign_in"
+  path: '/users/sign_in'
   port: 8080
   interval: 60
   timeout: 10

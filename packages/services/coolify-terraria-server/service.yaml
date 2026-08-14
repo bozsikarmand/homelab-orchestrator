@@ -34,7 +34,7 @@ variables:
     label: AUTOCREATE
     type: string
     required: false
-    default: "2"
+    default: '2'
   - name: WORLDNAME
     label: WORLDNAME
     type: string
@@ -44,12 +44,12 @@ variables:
     label: DIFFICULTY
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: MAXPLAYERS
     label: MAXPLAYERS
     type: string
     required: false
-    default: "8"
+    default: '8'
   - name: PASSWORD
     label: PASSWORD
     type: password
@@ -70,7 +70,7 @@ variables:
     label: SECURE
     type: string
     required: false
-    default: "1"
+    default: '1'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

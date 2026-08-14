@@ -20,7 +20,7 @@ describe('buildSshArgs', () => {
     expect(args).toContain('StrictHostKeyChecking=accept-new');
     expect(args).toContain('BatchMode=yes');
 
-    const proxyArg = args.find(a => a.startsWith('ProxyCommand='));
+    const proxyArg = args.find((a) => a.startsWith('ProxyCommand='));
     expect(proxyArg).toBeDefined();
     expect(proxyArg).toContain(`-i ${PROVIDER_KEY_PATH}`);
     expect(proxyArg).toContain('root@bastion');
@@ -30,7 +30,7 @@ describe('buildSshArgs', () => {
   it('uses custom provider key in ProxyCommand', () => {
     const args = buildSshArgs('key.pem', 'root@bastion', '/custom/key');
 
-    const proxyArg = args.find(a => a.startsWith('ProxyCommand='));
+    const proxyArg = args.find((a) => a.startsWith('ProxyCommand='));
     expect(proxyArg).toBeDefined();
     expect(proxyArg).toContain('-i /custom/key');
     // Should NOT contain the default provider key path
@@ -54,7 +54,7 @@ describe('buildSshArgs', () => {
     expect(args).toContain(`UserKnownHostsFile=${KNOWN_HOSTS_PATH}`);
     expect(args.join(' ')).not.toContain('UserKnownHostsFile=/dev/null');
 
-    const proxyArg = args.find(a => a.startsWith('ProxyCommand='));
+    const proxyArg = args.find((a) => a.startsWith('ProxyCommand='));
     expect(proxyArg).toContain(`UserKnownHostsFile=${KNOWN_HOSTS_PATH}`);
     expect(proxyArg).not.toContain('UserKnownHostsFile=/dev/null');
   });

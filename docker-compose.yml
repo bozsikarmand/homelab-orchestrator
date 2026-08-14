@@ -27,7 +27,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - pg_wal_archive:/wal-archive
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orchestrator}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-orchestrator}']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -44,7 +44,7 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -65,15 +65,15 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      API_HOST: "0.0.0.0"
-      API_PORT: "3001"
+      API_HOST: '0.0.0.0'
+      API_PORT: '3001'
       # DATABASE_URL is built automatically by entrypoint from these vars (handles special chars)
       POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
       POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"
-      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      POSTGRES_PORT: '5432'
+      REDIS_URL: 'redis://:${REDIS_PASSWORD}@redis:6379'
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:?Set CONFIG_ENCRYPTION_KEY in .env}
       TF_WORKSPACE_DIR: /data/tf-workspaces
@@ -128,13 +128,13 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/health/ready"]
+      test: ['CMD', 'curl', '-f', 'http://localhost:3001/health/ready']
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
     ports:
-      - "127.0.0.1:3003:3001"
+      - '127.0.0.1:3003:3001'
     networks:
       - internal
 
@@ -149,9 +149,9 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-8082}:80"
+      - '${WEB_PORT:-8082}:80'
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80/"]
+      test: ['CMD', 'curl', '-f', 'http://localhost:80/']
       interval: 15s
       timeout: 5s
       retries: 3

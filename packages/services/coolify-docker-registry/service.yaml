@@ -2,7 +2,7 @@ slug: coolify-docker-registry
 name: Docker Registry
 displayName: Docker Registry
 description: The Docker Registry lets you distribute Docker images.
-version: "3"
+version: '3'
 icon: app-window
 category: apps
 tags:
@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_USER_REGISTRY
     label: USER REGISTRY
     type: string

@@ -29,9 +29,7 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'md' 
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            {title}
-          </h3>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{title}</h3>
         )}
         <div className="text-sm text-gray-900 dark:text-white">{children}</div>
         {footer && <div className="mt-6 flex justify-end gap-3">{footer}</div>}

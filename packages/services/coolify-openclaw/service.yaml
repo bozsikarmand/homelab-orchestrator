@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ANTHROPIC_API_KEY
     label: ANTHROPIC API KEY
     type: password
@@ -198,7 +198,7 @@ variables:
     label: BROWSER EVALUATE ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: BROWSER_SNAPSHOT_MODE
     label: BROWSER SNAPSHOT MODE
     type: string
@@ -208,17 +208,17 @@ variables:
     label: BROWSER REMOTE TIMEOUT MS
     type: string
     required: false
-    default: "1500"
+    default: '1500'
   - name: BROWSER_REMOTE_HANDSHAKE_TIMEOUT_MS
     label: BROWSER REMOTE HANDSHAKE TIMEOUT MS
     type: string
     required: false
-    default: "3000"
+    default: '3000'
   - name: HOOKS_ENABLED
     label: HOOKS ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: HOOKS_PATH
     label: HOOKS PATH
     type: string

@@ -1,4 +1,9 @@
-import { type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import {
+  type ReactNode,
+  type InputHTMLAttributes,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
 import clsx from 'clsx';
 
 interface BaseFieldProps {
@@ -14,7 +19,8 @@ const baseInputClass =
 const normalBorder = 'border-gray-300 dark:border-gray-700';
 const errorBorder = 'border-red-400 dark:border-red-500 focus:ring-red-500 focus:border-red-500';
 
-interface InputFieldProps extends BaseFieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, 'name'> {
+interface InputFieldProps
+  extends BaseFieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, 'name'> {
   type?: 'text' | 'email' | 'password' | 'number' | 'tel' | 'url';
 }
 
@@ -52,7 +58,8 @@ export function InputField({
   );
 }
 
-interface SelectFieldProps extends BaseFieldProps, Omit<SelectHTMLAttributes<HTMLSelectElement>, 'name'> {
+interface SelectFieldProps
+  extends BaseFieldProps, Omit<SelectHTMLAttributes<HTMLSelectElement>, 'name'> {
   options: { value: string; label: string }[];
 }
 
@@ -97,7 +104,8 @@ export function SelectField({
   );
 }
 
-interface TextareaFieldProps extends BaseFieldProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'name'> {}
+interface TextareaFieldProps
+  extends BaseFieldProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'name'> {}
 
 export function TextareaField({
   label,

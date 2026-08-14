@@ -14,7 +14,7 @@ services:
     command:
       - /usr/bin/wait-for.sh
       - -t
-      - "0"
+      - '0'
       - mariadb:3306
       - --
       - /docker-entrypoint.sh

@@ -32,22 +32,22 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ALLOW_SIGNUP
     label: ALLOW SIGNUP
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: PUID
     label: PUID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: PGID
     label: PGID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: TZ
     label: TZ
     type: string
@@ -57,12 +57,12 @@ variables:
     label: MAX WORKERS
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: WEB_CONCURRENCY
     label: WEB CONCURRENCY
     type: string
     required: false
-    default: "1"
+    default: '1'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { validatePostDeployCommand, validatePostDeploySaveAs } from './deploy/post-deploy-validation.js';
+import {
+  validatePostDeployCommand,
+  validatePostDeploySaveAs,
+} from './deploy/post-deploy-validation.js';
 
 /**
  * Zod schemas for service definition validation.
@@ -34,7 +37,14 @@ export const ServiceVariableSchema = z.object({
     )
     .optional(),
   source: z.enum(['spiget', 'modrinth']).optional(),
-  targets: z.custom<Record<string, string>>((val) => typeof val === 'object' && val !== null && Object.values(val).every((v) => typeof v === 'string')).optional(),
+  targets: z
+    .custom<Record<string, string>>(
+      (val) =>
+        typeof val === 'object' &&
+        val !== null &&
+        Object.values(val).every((v) => typeof v === 'string')
+    )
+    .optional(),
   generate: z.boolean().optional(),
   generateLength: z.number().int().min(1).max(128).optional(),
   showWhen: z
@@ -59,9 +69,12 @@ export const ServicePortSchema = z.object({
 export const ServiceTierSchema = z.enum(['FREE', 'PRO', 'ENTERPRISE']);
 
 export const ServiceDefinitionSchema = z.object({
-  slug: z.string().min(1).regex(/^[a-z0-9-]+$/, {
-    message: 'Slug must be lowercase alphanumeric with hyphens only',
-  }),
+  slug: z
+    .string()
+    .min(1)
+    .regex(/^[a-z0-9-]+$/, {
+      message: 'Slug must be lowercase alphanumeric with hyphens only',
+    }),
   name: z.string().min(1),
   displayName: z.string().min(1),
   description: z.string().min(1),
@@ -96,7 +109,14 @@ export const ServiceDefinitionSchema = z.object({
     .object({
       module: z.string().min(1),
       injectOrchestratorUrl: z.boolean().optional(),
-      variableMapping: z.custom<Record<string, string>>((val) => typeof val === 'object' && val !== null && Object.values(val).every((v) => typeof v === 'string')).default({}),
+      variableMapping: z
+        .custom<Record<string, string>>(
+          (val) =>
+            typeof val === 'object' &&
+            val !== null &&
+            Object.values(val).every((v) => typeof v === 'string')
+        )
+        .default({}),
       outputs: z
         .array(
           z.object({
@@ -211,7 +231,9 @@ export function validateCatalog(data: unknown): z.infer<typeof CatalogSchema> {
  */
 export function validateServiceDefinitionSafe(
   data: unknown
-): { success: true; data: z.infer<typeof ServiceDefinitionSchema> } | { success: false; errors: string[] } {
+):
+  | { success: true; data: z.infer<typeof ServiceDefinitionSchema> }
+  | { success: false; errors: string[] } {
   const result = ServiceDefinitionSchema.safeParse(data);
   if (result.success) {
     return { success: true, data: result.data };

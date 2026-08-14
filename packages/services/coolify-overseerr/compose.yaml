@@ -13,7 +13,7 @@ services:
         - CMD
         - wget
         - --tries
-        - "1"
+        - '1'
         - --no-verbose
         - --spider
         - http://localhost:5055/api/v1/status

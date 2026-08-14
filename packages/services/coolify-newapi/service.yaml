@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: POSTGRES_DATABASE
     label: POSTGRES DATABASE
     type: string
@@ -49,7 +49,7 @@ variables:
     label: ERROR LOG ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

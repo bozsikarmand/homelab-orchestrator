@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_PLANE
     label: FQDN PLANE
     type: string
@@ -42,7 +42,7 @@ variables:
     label: FILE SIZE LIMIT
     type: string
     required: false
-    default: "5242880"
+    default: '5242880'
   - name: AWS_S3_BUCKET_NAME
     label: AWS S3 BUCKET NAME
     type: string

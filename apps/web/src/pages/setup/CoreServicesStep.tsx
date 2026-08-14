@@ -32,36 +32,52 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     if (currentOrg?.id) {
       setOrgId(currentOrg.id);
     } else {
-      api.get<any>('/auth/me').then((user) => {
-        const org = user?.orgs?.[0];
-        if (org?.id) setOrgId(org.id);
-      }).catch(() => {});
+      api
+        .get<any>('/auth/me')
+        .then((user) => {
+          const org = user?.orgs?.[0];
+          if (org?.id) setOrgId(org.id);
+        })
+        .catch(() => {});
     }
   }, [currentOrg?.id]);
 
   // Pre-fill domain from env if available
   useEffect(() => {
-    api.get<Record<string, any>>('/setup/prefill').then((data) => {
-      if (data.domain && !domain) setDomain(data.domain);
-    }).catch(() => {});
+    api
+      .get<Record<string, any>>('/setup/prefill')
+      .then((data) => {
+        if (data.domain && !domain) setDomain(data.domain);
+      })
+      .catch(() => {});
   }, []);
 
   // Storage pools
-  const [storagePools, setStoragePools] = useState<{ id: string; type: string; availableGB: number; totalGB: number }[]>([]);
+  const [storagePools, setStoragePools] = useState<
+    { id: string; type: string; availableGB: number; totalGB: number }[]
+  >([]);
   const [storagePool, setStoragePool] = useState('');
 
   // Fetch storage pools when orgId is available
   useEffect(() => {
     if (!orgId) return;
-    api.get<{ servers: any[] }>(`/servers/org/${orgId}`).then(({ servers }) => {
-      const server = servers?.[0];
-      if (!server) return;
-      api.get<{ pools: typeof storagePools }>(`/providers/${orgId}/${server.providerId}/storage-pools`).then((res) => {
-        const pools = res.pools || [];
-        setStoragePools(pools);
-        if (pools.length > 0 && !storagePool) setStoragePool(pools[0].id);
-      }).catch(() => {});
-    }).catch(() => {});
+    api
+      .get<{ servers: any[] }>(`/servers/org/${orgId}`)
+      .then(({ servers }) => {
+        const server = servers?.[0];
+        if (!server) return;
+        api
+          .get<{ pools: typeof storagePools }>(
+            `/providers/${orgId}/${server.providerId}/storage-pools`
+          )
+          .then((res) => {
+            const pools = res.pools || [];
+            setStoragePools(pools);
+            if (pools.length > 0 && !storagePool) setStoragePool(pools[0].id);
+          })
+          .catch(() => {});
+      })
+      .catch(() => {});
   }, [orgId]);
 
   // Service deploy options
@@ -69,8 +85,18 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
   const [deployTraefik, setDeployTraefik] = useState(true);
   const [openBaoIp, setOpenBaoIp] = useState('');
   const [traefikIp, setTraefikIp] = useState('');
-  const [openBaoStatus, setOpenBaoStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
-  const [traefikStatus, setTraefikStatus] = useState<ServiceStatus>({ deploying: false, completed: false, error: null, jobId: null });
+  const [openBaoStatus, setOpenBaoStatus] = useState<ServiceStatus>({
+    deploying: false,
+    completed: false,
+    error: null,
+    jobId: null,
+  });
+  const [traefikStatus, setTraefikStatus] = useState<ServiceStatus>({
+    deploying: false,
+    completed: false,
+    error: null,
+    jobId: null,
+  });
   const [deploying, setDeploying] = useState(false);
   const [openBaoLogsOpen, setOpenBaoLogsOpen] = useState(false);
   const [traefikLogsOpen, setTraefikLogsOpen] = useState(false);
@@ -89,7 +115,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     ip: string,
     extraConfig: Record<string, string>,
     setStatus: (s: ServiceStatus) => void,
-    onJobStarted?: () => void,
+    onJobStarted?: () => void
   ) => {
     setStatus({ deploying: true, completed: false, error: null, jobId: null });
 
@@ -102,7 +128,8 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         orgId,
         serverId: server.id,
         catalogSlug: slug,
-        name: slug === 'openbao' ? t('setup.services.openBaoName') : t('setup.services.traefikName'),
+        name:
+          slug === 'openbao' ? t('setup.services.openBaoName') : t('setup.services.traefikName'),
         config: {
           ip_address: ip.includes('/') ? ip : `${ip}${subnetMask}`,
           gateway: gateway || undefined,
@@ -124,9 +151,16 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               setStatus({ deploying: false, completed: true, error: null, jobId });
             } else if (service.status === 'ERROR') {
               clearInterval(pollInterval);
-              setStatus({ deploying: false, completed: false, error: t('setup.services.deployFailed'), jobId });
+              setStatus({
+                deploying: false,
+                completed: false,
+                error: t('setup.services.deployFailed'),
+                jobId,
+              });
             }
-          } catch { /* ignore poll errors */ }
+          } catch {
+            /* ignore poll errors */
+          }
         }, 5000);
       }
     } catch (err: any) {
@@ -141,7 +175,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     await saveOrgSettings();
 
     if (deployOpenBao) {
-      await deployService('openbao', openBaoIp, {}, setOpenBaoStatus, () => setOpenBaoLogsOpen(true));
+      await deployService('openbao', openBaoIp, {}, setOpenBaoStatus, () =>
+        setOpenBaoLogsOpen(true)
+      );
       await new Promise<void>((resolve) => {
         const check = setInterval(async () => {
           try {
@@ -151,13 +187,17 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               clearInterval(check);
               resolve();
             }
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
         }, 5000);
       });
     }
 
     if (deployTraefik) {
-      await deployService('traefik', traefikIp, { domain }, setTraefikStatus, () => setTraefikLogsOpen(true));
+      await deployService('traefik', traefikIp, { domain }, setTraefikStatus, () =>
+        setTraefikLogsOpen(true)
+      );
     }
   };
 
@@ -167,16 +207,17 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     onNext();
   };
 
-  const allDone = (!deployOpenBao || openBaoStatus.completed) && (!deployTraefik || traefikStatus.completed);
+  const allDone =
+    (!deployOpenBao || openBaoStatus.completed) && (!deployTraefik || traefikStatus.completed);
   const hasError = openBaoStatus.error || traefikStatus.error;
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{t('setup.services.title')}</h2>
-        <p className="mt-1 text-gray-600 dark:text-gray-400">
-          {t('setup.services.description')}
-        </p>
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+          {t('setup.services.title')}
+        </h2>
+        <p className="mt-1 text-gray-600 dark:text-gray-400">{t('setup.services.description')}</p>
       </div>
 
       {/* Org-level network config */}
@@ -191,7 +232,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           </p>
           <div className="flex gap-3 flex-wrap">
             <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.domain')}</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                {t('setup.services.domain')}
+              </label>
               <input
                 type="text"
                 value={domain}
@@ -201,7 +244,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.defaultGateway')}</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                {t('setup.services.defaultGateway')}
+              </label>
               <input
                 type="text"
                 value={gateway}
@@ -211,7 +256,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.subnet')}</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                {t('setup.services.subnet')}
+              </label>
               <select
                 value={subnetMask}
                 onChange={(e) => setSubnetMask(e.target.value)}
@@ -226,7 +273,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           </div>
           {storagePools.length > 0 && (
             <div>
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('marketplace.storagePool')}</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                {t('marketplace.storagePool')}
+              </label>
               <select
                 value={storagePool}
                 onChange={(e) => setStoragePool(e.target.value)}
@@ -257,26 +306,41 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
             />
             <Shield className="w-5 h-5 text-brand-600 shrink-0" />
             <div className="flex-1">
-              <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.openBaoName')}</div>
-              <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.openBaoDesc')}</div>
+              <div className="font-medium text-gray-900 dark:text-white">
+                {t('setup.services.openBaoName')}
+              </div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                {t('setup.services.openBaoDesc')}
+              </div>
             </div>
-            {openBaoStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
+            {openBaoStatus.deploying && (
+              <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />
+            )}
             {openBaoStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
             {openBaoStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
             {openBaoStatus.jobId && (
               <button
                 type="button"
-                onClick={(e) => { e.preventDefault(); setOpenBaoLogsOpen((v) => !v); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setOpenBaoLogsOpen((v) => !v);
+                }}
                 className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                 title={t('services.logs')}
               >
-                {openBaoLogsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                {openBaoLogsOpen ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
               </button>
             )}
           </label>
           {deployOpenBao && !deploying && (
             <div className="px-4 pb-3 ml-8">
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                {t('setup.services.vmIpAddress')}
+              </label>
               <input
                 type="text"
                 value={openBaoIp}
@@ -307,26 +371,41 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
             />
             <Globe className="w-5 h-5 text-brand-600 shrink-0" />
             <div className="flex-1">
-              <div className="font-medium text-gray-900 dark:text-white">{t('setup.services.traefikName')}</div>
-              <div className="text-xs text-gray-500 dark:text-gray-400">{t('setup.services.traefikDesc')}</div>
+              <div className="font-medium text-gray-900 dark:text-white">
+                {t('setup.services.traefikName')}
+              </div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                {t('setup.services.traefikDesc')}
+              </div>
             </div>
-            {traefikStatus.deploying && <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />}
+            {traefikStatus.deploying && (
+              <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />
+            )}
             {traefikStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
             {traefikStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
             {traefikStatus.jobId && (
               <button
                 type="button"
-                onClick={(e) => { e.preventDefault(); setTraefikLogsOpen((v) => !v); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setTraefikLogsOpen((v) => !v);
+                }}
                 className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                 title={t('services.logs')}
               >
-                {traefikLogsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                {traefikLogsOpen ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
               </button>
             )}
           </label>
           {deployTraefik && !deploying && (
             <div className="px-4 pb-3 ml-8">
-              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('setup.services.vmIpAddress')}</label>
+              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                {t('setup.services.vmIpAddress')}
+              </label>
               <input
                 type="text"
                 value={traefikIp}
@@ -353,12 +432,18 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
       )}
 
       <div className="flex justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
-        <button onClick={onBack} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">
+        <button
+          onClick={onBack}
+          className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+        >
           {t('common.back')}
         </button>
         <div className="flex gap-3">
           {!deploying && !allDone && (
-            <button onClick={handleSkip} className="px-4 py-2 text-gray-500 hover:text-gray-700 dark:hover:text-white text-sm">
+            <button
+              onClick={handleSkip}
+              className="px-4 py-2 text-gray-500 hover:text-gray-700 dark:hover:text-white text-sm"
+            >
               {t('setup.skip')}
             </button>
           )}

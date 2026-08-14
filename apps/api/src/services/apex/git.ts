@@ -23,9 +23,7 @@ const GIT_CACHE_ROOT = process.env.APEX_GIT_CACHE || '/data/apex-git';
  * Parse APEX application directory names (`f<appId>`) into numeric app IDs.
  */
 export function parseAppDirNames(names: string[]): number[] {
-  return names
-    .filter((name) => /^f\d+$/.test(name))
-    .map((name) => parseInt(name.slice(1), 10));
+  return names.filter((name) => /^f\d+$/.test(name)).map((name) => parseInt(name.slice(1), 10));
 }
 
 /**
@@ -57,13 +55,16 @@ export interface GitStatus {
 async function ensureRepo(
   serviceId: string,
   repoUrl: string | null,
-  branch: string,
+  branch: string
 ): Promise<string> {
   const repoDir = path.join(GIT_CACHE_ROOT, serviceId, 'repo');
   await fs.mkdir(repoDir, { recursive: true });
 
   const gitDir = path.join(repoDir, '.git');
-  const exists = await fs.access(gitDir).then(() => true).catch(() => false);
+  const exists = await fs
+    .access(gitDir)
+    .then(() => true)
+    .catch(() => false);
 
   if (!exists) {
     if (!repoUrl) {
@@ -122,7 +123,9 @@ export async function exportToGit(serviceId: string, options: GitSyncOptions): P
 
   // Run export on DB VM
   const appArgs = appIds.map(String).join(' ');
-  await runOnDb(targets, `WORKSPACE=${workspace} /tmp/apex-export.sh ${appArgs}`, { timeout: 300000 });
+  await runOnDb(targets, `WORKSPACE=${workspace} /tmp/apex-export.sh ${appArgs}`, {
+    timeout: 300000,
+  });
 
   // Locate the export directory (last line of output)
   const { stdout: exportInfo } = await runOnDb(targets, 'ls -td /tmp/apex_export_* | head -1');
@@ -230,7 +233,10 @@ export async function importFromGit(serviceId: string, options: GitSyncOptions):
     const tarball = path.join(os.tmpdir(), `f${appId}-${Date.now()}.tar.gz`);
     await execFileAsync('tar', ['-czf', tarball, '-C', src, '.'], { timeout: 60000 });
     await scpToDb(targets, tarball, `${stagingDir}/f${appId}.tar.gz`);
-    await runOnDb(targets, `mkdir -p ${stagingDir}/f${appId} && tar -xzf ${stagingDir}/f${appId}.tar.gz -C ${stagingDir}/f${appId}`);
+    await runOnDb(
+      targets,
+      `mkdir -p ${stagingDir}/f${appId} && tar -xzf ${stagingDir}/f${appId}.tar.gz -C ${stagingDir}/f${appId}`
+    );
     await fs.rm(tarball, { force: true }).catch(() => {});
   }
 
@@ -239,7 +245,9 @@ export async function importFromGit(serviceId: string, options: GitSyncOptions):
 
   // Run import
   const appArgs = appIds.map(String).join(' ');
-  await runOnDb(targets, `WORKSPACE=${workspace} /tmp/apex-import.sh ${stagingDir} ${appArgs}`, { timeout: 600000 });
+  await runOnDb(targets, `WORKSPACE=${workspace} /tmp/apex-import.sh ${stagingDir} ${appArgs}`, {
+    timeout: 600000,
+  });
 
   // Cleanup
   await runOnDb(targets, `rm -rf ${stagingDir} /tmp/apex-import.sh`).catch(() => {});
@@ -258,7 +266,10 @@ export async function gitStatus(serviceId: string): Promise<GitStatus> {
 
   const repoDir = path.join(GIT_CACHE_ROOT, serviceId, 'repo');
   const gitDir = path.join(repoDir, '.git');
-  const exists = await fs.access(gitDir).then(() => true).catch(() => false);
+  const exists = await fs
+    .access(gitDir)
+    .then(() => true)
+    .catch(() => false);
 
   if (!exists) {
     return { repoUrl, branch, lastCommit: null, dirty: false };

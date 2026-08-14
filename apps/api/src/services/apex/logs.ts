@@ -39,27 +39,33 @@ export async function collectApexLogs(): Promise<{ collected: number }> {
       }
 
       // Collect Tomcat logs
-      const tomcatSince = lastBySource.get('tomcat')?.toISOString() || new Date(Date.now() - 6 * 60 * 1000).toISOString();
+      const tomcatSince =
+        lastBySource.get('tomcat')?.toISOString() ||
+        new Date(Date.now() - 6 * 60 * 1000).toISOString();
       const tomcatLogs = await runOnWeb(
         targets,
         `journalctl -u tomcat --since "${tomcatSince}" -o json --no-pager 2>/dev/null | tail -${MAX_LOGS_PER_RUN}`,
-        { timeout: 30000 },
+        { timeout: 30000 }
       );
 
       // Collect ORDS logs
-      const ordsSince = lastBySource.get('ords')?.toISOString() || new Date(Date.now() - 6 * 60 * 1000).toISOString();
+      const ordsSince =
+        lastBySource.get('ords')?.toISOString() ||
+        new Date(Date.now() - 6 * 60 * 1000).toISOString();
       const ordsLogs = await runOnWeb(
         targets,
         `journalctl -u ords --since "${ordsSince}" -o json --no-pager 2>/dev/null | tail -${MAX_LOGS_PER_RUN}`,
-        { timeout: 30000 },
+        { timeout: 30000 }
       );
 
       // Collect Oracle alert log errors
-      const alertSince = lastBySource.get('oracle-alert')?.toISOString() || new Date(Date.now() - 6 * 60 * 1000).toISOString();
+      const alertSince =
+        lastBySource.get('oracle-alert')?.toISOString() ||
+        new Date(Date.now() - 6 * 60 * 1000).toISOString();
       const alertLogs = await runOnDb(
         targets,
         `sudo -u oracle bash -c "source /etc/profile.d/oracle.sh 2>/dev/null || true; find \\\$ORACLE_BASE/diag/rdbms/*/trace/alert_*.log -newermt '${alertSince}' -exec grep -E 'ORA-' {} + 2>/dev/null | tail -${MAX_LOGS_PER_RUN}"`,
-        { timeout: 30000 },
+        { timeout: 30000 }
       );
 
       // Insert logs
@@ -80,7 +86,9 @@ export async function collectApexLogs(): Promise<{ collected: number }> {
             source: 'tomcat',
             level: obj.PRIORITY <= 3 ? 'ERROR' : obj.PRIORITY <= 4 ? 'WARN' : 'INFO',
             message: obj.MESSAGE || line,
-            loggedAt: new Date(obj.__REALTIME_TIMESTAMP ? parseInt(obj.__REALTIME_TIMESTAMP, 10) / 1000 : Date.now()),
+            loggedAt: new Date(
+              obj.__REALTIME_TIMESTAMP ? parseInt(obj.__REALTIME_TIMESTAMP, 10) / 1000 : Date.now()
+            ),
           });
         } catch {
           entries.push({
@@ -102,7 +110,9 @@ export async function collectApexLogs(): Promise<{ collected: number }> {
             source: 'ords',
             level: obj.PRIORITY <= 3 ? 'ERROR' : obj.PRIORITY <= 4 ? 'WARN' : 'INFO',
             message: obj.MESSAGE || line,
-            loggedAt: new Date(obj.__REALTIME_TIMESTAMP ? parseInt(obj.__REALTIME_TIMESTAMP, 10) / 1000 : Date.now()),
+            loggedAt: new Date(
+              obj.__REALTIME_TIMESTAMP ? parseInt(obj.__REALTIME_TIMESTAMP, 10) / 1000 : Date.now()
+            ),
           });
         } catch {
           entries.push({

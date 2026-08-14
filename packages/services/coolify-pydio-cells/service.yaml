@@ -4,7 +4,7 @@ displayName: Pydio Cells
 description: High-performance large file sharing, native no-code automation, and
   a collaboration-centric architecture that simplifies access control without
   compromising security or compliance.
-version: "4.4"
+version: '4.4'
 icon: hard-drive
 category: storage
 tags:
@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_CELLS
     label: FQDN CELLS
     type: string

@@ -3,7 +3,7 @@ name: Directus
 displayName: Directus
 description: Directus wraps databases with a dynamic API, and provides an
   intuitive app for managing its content.
-version: "11"
+version: '11'
 icon: app-window
 category: apps
 tags:
@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ADMIN_EMAIL
     label: ADMIN EMAIL
     type: string
@@ -43,7 +43,7 @@ variables:
     label: CORS ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: CORS_ORIGIN
     label: CORS ORIGIN
     type: string
@@ -62,7 +62,7 @@ variables:
     label: CORS CREDENTIALS
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

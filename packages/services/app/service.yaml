@@ -1,9 +1,9 @@
 slug: app
 name: Application (Git)
-displayName: "Application (Git Deploy)"
-description: "Deploy an application from a git repository onto a shared Docker Host. The repo must contain a Dockerfile at its root — or set a pre-built image instead (no repo needed). Each deploy replaces the running container; rollback returns to the previous build."
-version: "1.0"
-icon: "rocket"
+displayName: 'Application (Git Deploy)'
+description: 'Deploy an application from a git repository onto a shared Docker Host. The repo must contain a Dockerfile at its root — or set a pre-built image instead (no repo needed). Each deploy replaces the running container; rollback returns to the previous build.'
+version: '1.0'
+icon: 'rocket'
 category: apps
 tags: [app, git, deploy, docker]
 
@@ -38,21 +38,21 @@ variables:
     label: Git Repository URL
     type: string
     required: false
-    description: "SSH or HTTPS URL of the repository (e.g. git@gitlab.com:org/app.git). Leave empty when using a pre-built image."
+    description: 'SSH or HTTPS URL of the repository (e.g. git@gitlab.com:org/app.git). Leave empty when using a pre-built image.'
   - name: image
     label: Pre-built Image
     type: string
     required: false
-    description: "e.g. docker.io/library/adminer:latest — when set, no git repo is needed and the image is pulled directly"
+    description: 'e.g. docker.io/library/adminer:latest — when set, no git repo is needed and the image is pulled directly'
   - name: git_branch
     label: Branch
     type: string
-    default: "main"
+    default: 'main'
   - name: git_deploy_key
     label: Git Deploy Key (private repos)
     type: password
     required: false
-    description: "SSH private key with read access to the repository"
+    description: 'SSH private key with read access to the repository'
   - name: docker_host_service_id
     label: Docker Host Service ID
     type: string
@@ -62,40 +62,40 @@ variables:
     label: Application Port
     type: string
     required: true
-    description: "The port the application listens on inside the container (e.g. 3000)"
+    description: 'The port the application listens on inside the container (e.g. 3000)'
   - name: hostname
     label: Public Hostname
     type: string
     required: false
-    description: "Defaults to <app-name>.<org-domain>"
+    description: 'Defaults to <app-name>.<org-domain>'
   - name: env_vars
     label: Environment Variables
     type: textarea
     required: false
-    description: "One KEY=VALUE per line"
+    description: 'One KEY=VALUE per line'
   - name: webhook_secret
     label: Git Webhook Secret
     type: password
     required: false
-    description: "Secret used to verify incoming git webhooks (push / PR preview)"
+    description: 'Secret used to verify incoming git webhooks (push / PR preview)'
   - name: git_provider
     label: Git Provider
     type: select
     required: false
-    default: "auto"
+    default: 'auto'
     options:
-      - value: "auto"
+      - value: 'auto'
         label: Auto-detect from webhook headers
-      - value: "github"
+      - value: 'github'
         label: GitHub
-      - value: "gitlab"
+      - value: 'gitlab'
         label: GitLab
-    description: "Used for PR preview status checks"
+    description: 'Used for PR preview status checks'
   - name: git_status_token
     label: Git Status Token
     type: password
     required: false
-    description: "Personal / project access token for posting commit/merge-request status (preview URL)"
+    description: 'Personal / project access token for posting commit/merge-request status (preview URL)'
 
 healthCheck:
   type: tcp

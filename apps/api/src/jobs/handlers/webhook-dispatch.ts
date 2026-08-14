@@ -1,7 +1,15 @@
 import { signPayload } from '../../services/webhook-dispatcher.js';
 import { JobLogger } from '../log.js';
 
-export async function handleWebhookDispatch(job: { data: { subscriptionId: string; url: string; secret: string; event: string; payload: Record<string, unknown> } }): Promise<void> {
+export async function handleWebhookDispatch(job: {
+  data: {
+    subscriptionId: string;
+    url: string;
+    secret: string;
+    event: string;
+    payload: Record<string, unknown>;
+  };
+}): Promise<void> {
   const { subscriptionId, url, secret, event, payload } = job.data;
   const logger = new JobLogger(subscriptionId);
 

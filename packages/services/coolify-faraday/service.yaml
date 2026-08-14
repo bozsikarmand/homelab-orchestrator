@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_PASSWORD_POSTGRESQL
     label: PASSWORD POSTGRESQL
     type: password

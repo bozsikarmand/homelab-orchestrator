@@ -25,7 +25,14 @@ export const reqContext = new AsyncLocalStorage<{ reqId: string }>();
  */
 export const jobContext = new AsyncLocalStorage<{ correlationId?: string }>();
 
-const SENSITIVE_PARAMS = new Set(['token', 'secret', 'password', 'apiKey', 'refreshToken', 'access_token']);
+const SENSITIVE_PARAMS = new Set([
+  'token',
+  'secret',
+  'password',
+  'apiKey',
+  'refreshToken',
+  'access_token',
+]);
 
 function sanitizeUrl(url: string): string {
   const qIndex = url.indexOf('?');

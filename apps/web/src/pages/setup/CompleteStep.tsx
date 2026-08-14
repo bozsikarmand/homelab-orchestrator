@@ -55,9 +55,7 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
           {t('setup.completeTitle')}
         </h2>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">
-          {t('setup.completeDesc')}
-        </p>
+        <p className="mt-2 text-gray-600 dark:text-gray-400">{t('setup.completeDesc')}</p>
       </div>
 
       <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
@@ -67,10 +65,20 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
         <ul className="space-y-3">
           {configuredItems.map((item) => (
             <li key={item.label} className="flex items-center gap-3">
-              <div className={`p-1.5 rounded-lg ${item.configured ? 'bg-brand-100 dark:bg-brand-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}>
-                <item.icon className={`h-5 w-5 ${item.configured ? 'text-brand-600 dark:text-brand-400' : 'text-gray-400'}`} />
+              <div
+                className={`p-1.5 rounded-lg ${item.configured ? 'bg-brand-100 dark:bg-brand-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}
+              >
+                <item.icon
+                  className={`h-5 w-5 ${item.configured ? 'text-brand-600 dark:text-brand-400' : 'text-gray-400'}`}
+                />
               </div>
-              <span className={item.configured ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}>
+              <span
+                className={
+                  item.configured
+                    ? 'text-gray-900 dark:text-white'
+                    : 'text-gray-500 dark:text-gray-400'
+                }
+              >
                 {item.label}
               </span>
               {item.configured ? (

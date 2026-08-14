@@ -81,9 +81,7 @@ const CATEGORY_ICONS = {
 };
 
 function humanize(slug) {
-  return slug
-    .replace(/-/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function extractVersion(image) {
@@ -113,10 +111,17 @@ function extractVariables(envInput) {
       if (seen.has(name)) continue;
       seen.add(name);
 
-      const isPassword = name.includes('PASSWORD') || name.includes('SECRET') || name.includes('KEY') || name.includes('TOKEN');
+      const isPassword =
+        name.includes('PASSWORD') ||
+        name.includes('SECRET') ||
+        name.includes('KEY') ||
+        name.includes('TOKEN');
       const variable = {
         name,
-        label: humanize(name.replace(/^SERVICE_/, '').replace(/_/g, '-')).replace(/F Q D N/g, 'FQDN'),
+        label: humanize(name.replace(/^SERVICE_/, '').replace(/_/g, '-')).replace(
+          /F Q D N/g,
+          'FQDN'
+        ),
         type: isPassword ? 'password' : 'string',
         required: false,
       };
@@ -202,7 +207,17 @@ function pickPrimaryService(compose) {
   if (names.length === 0) return null;
   // Heuristic: prefer a service whose name matches the slug or that does not
   // look like a sidecar database/cache.
-  const sidecar = new Set(['postgres', 'postgresql', 'mysql', 'mariadb', 'redis', 'mongodb', 'mongo', 'elasticsearch', 'memcached']);
+  const sidecar = new Set([
+    'postgres',
+    'postgresql',
+    'mysql',
+    'mariadb',
+    'redis',
+    'mongodb',
+    'mongo',
+    'elasticsearch',
+    'memcached',
+  ]);
   const primary = names.find((n) => !sidecar.has(n.toLowerCase())) || names[0];
   return { name: primary, config: services[primary] };
 }
@@ -254,7 +269,10 @@ async function main() {
     const envEntries = Array.isArray(primary.config.environment)
       ? primary.config.environment
       : Object.entries(primary.config.environment || {}).map(([k, v]) => `${k}=${v}`);
-    if (envEntries.some((e) => typeof e === 'string' && e.includes('SERVICE_FQDN')) && !variables.find((v) => v.name === 'SERVICE_FQDN')) {
+    if (
+      envEntries.some((e) => typeof e === 'string' && e.includes('SERVICE_FQDN')) &&
+      !variables.find((v) => v.name === 'SERVICE_FQDN')
+    ) {
       variables.unshift({
         name: 'SERVICE_FQDN',
         label: 'Service Domain',
