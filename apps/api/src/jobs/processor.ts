@@ -8,6 +8,7 @@ import { logger } from '../lib/logger.js';
 import { Worker, Job } from 'bullmq';
 import { redis } from '../lib/redis.js';
 import { emitJobStatus } from '../routes/events.js';
+import { jobContext } from '../middleware/requestLogger.js';
 import { sendJobStatusEmail, initializeEmail } from '../services/email.js';
 import { audit } from '../services/audit.js';
 import { dispatchWebhook } from '../services/webhook-dispatcher.js';
@@ -135,7 +136,7 @@ export function setupJobProcessor(): Worker {
 
       if (isSystemJob) {
         try {
-          await handler(job);
+          await jobContext.run({ correlationId: job.data?.correlationId }, () => handler(job));
         } catch (err) {
           logger.error(`System job ${job.name} failed:`, err instanceof Error ? err.message : err);
         }
@@ -184,7 +185,7 @@ export function setupJobProcessor(): Worker {
       emitJobStatus(jobId, 'RUNNING');
 
       try {
-        await handler(job);
+        await jobContext.run({ correlationId: job.data?.correlationId }, () => handler(job));
 
         if (cancelled) {
           await jobRepository.update({
