@@ -38,6 +38,11 @@ if (resolvedWorkspaceDir === '/tmp' || resolvedWorkspaceDir.startsWith('/tmp/'))
 
 const WORKSPACE_BASE = resolvedWorkspaceDir;
 
+// PostgreSQL backend for remote Terraform state (F-P1-001).
+// When set, each service workspace gets its own schema so concurrent operations
+// on the same service are serialised by the backend.
+const TF_BACKEND_PG_CONN_STR = process.env.TF_BACKEND_PG_CONN_STR || process.env.DATABASE_URL;
+
 // Ensure workspace directory has restrictive permissions (owner-only)
 import { mkdirSync, chmodSync, statSync } from 'fs';
 try {
@@ -202,6 +207,23 @@ export class TerraformRunner extends EventEmitter {
   }
 
   /**
+   * Write a PostgreSQL backend configuration for remote state (F-P1-001).
+   * Each service gets its own schema to isolate state and enable locking.
+   * Skipped when TF_BACKEND_PG_CONN_STR/DATABASE_URL is not available.
+   */
+  async writeBackendConfig(workspacePath: string, stateSchema: string): Promise<void> {
+    if (!TF_BACKEND_PG_CONN_STR) return;
+
+    const backendTf = `terraform {
+  backend "pg" {
+    schema_name = "${stateSchema}"
+  }
+}
+`;
+    await fs.writeFile(path.join(workspacePath, 'backend.tf'), backendTf);
+  }
+
+  /**
    * Write terraform.tfvars.json to the workspace.
    *
    * Using JSON instead of hand-rolled HCL prevents HCL/YAML injection via
@@ -221,7 +243,11 @@ export class TerraformRunner extends EventEmitter {
   // ---------------------------------------------------------------------------
 
   async init(workspacePath: string): Promise<TerraformResult> {
-    return this.run(['init', '-no-color', '-upgrade'], workspacePath);
+    const args = ['init', '-no-color', '-upgrade'];
+    if (TF_BACKEND_PG_CONN_STR) {
+      args.push(`-backend-config=conn_str=${TF_BACKEND_PG_CONN_STR}`);
+    }
+    return this.run(args, workspacePath);
   }
 
   async plan(workspacePath: string): Promise<TerraformResult> {

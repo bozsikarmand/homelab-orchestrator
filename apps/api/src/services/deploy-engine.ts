@@ -37,6 +37,8 @@ import {
 } from './deploy/ssh.js';
 import { buildTfEnv, buildTfVars, writeProviderConfig } from './deploy/terraform.js';
 import { configureServiceDns, installCloudflared, cleanupServiceDns } from './deploy/cloudflare.js';
+
+const TF_BACKEND_SCHEMA_PREFIX = process.env.TF_BACKEND_PG_SCHEMA_PREFIX || 'tf_state';
 import { registerWithDatabaseEngine, installOpenBaoAgent } from './deploy/secrets.js';
 import { getVmPrefixes } from './deploy/utils.js';
 import { configureKeycloakOidcForGitlab, fetchGitlabRunnerToken } from './deploy/gitlab-ce.js';
@@ -111,7 +113,11 @@ export class DeployEngine {
       data: { tfStatePath: workspacePath },
     });
 
-    // 2. Write provider configuration (SSH access to Proxmox host)
+    // 2. Configure remote PostgreSQL backend for state locking/versioning (F-P1-001)
+    const stateSchema = `${TF_BACKEND_SCHEMA_PREFIX}_${service.id}`;
+    await runner.writeBackendConfig(workspacePath, stateSchema);
+
+    // 3. Write provider configuration (SSH access to Proxmox host)
     await writeProviderConfig(workspacePath, provider);
 
     // 3. Generate ephemeral SSH key pair(s) — one per VM for multi-VM services
