@@ -28,6 +28,7 @@ export interface JwtPayload {
   email: string;
   orgId?: string;
   orgRole?: string;
+  mfaVerified?: boolean;
 }
 
 // --- Bootstrap: local JWT generation (used ONLY before Keycloak is deployed) ---

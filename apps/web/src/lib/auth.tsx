@@ -58,7 +58,6 @@ interface AuthState {
 
 export interface MfaChallenge {
   mfaRequired: true;
-  mfaToken: string;
 }
 
 export interface AuthMode {
@@ -73,7 +72,7 @@ interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<MfaChallenge | void>;
   loginWithKeycloak: () => Promise<void>;
   handleKeycloakCallback: () => Promise<void>;
-  verifyMfa: (mfaToken: string, code: string) => Promise<void>;
+  verifyMfa: (code: string) => Promise<void>;
   loginWithTokens: (accessToken: string, refreshToken: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -149,7 +148,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string): Promise<MfaChallenge | void> => {
     const data = await api.post<{
       mfaRequired?: boolean;
-      mfaToken?: string;
       accessToken?: string;
       refreshToken?: string;
       user?: User;
@@ -158,8 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }>('/auth/login', { email, password });
 
     // MFA challenge — return to caller
-    if (data.mfaRequired && data.mfaToken) {
-      return { mfaRequired: true, mfaToken: data.mfaToken };
+    if (data.mfaRequired) {
+      return { mfaRequired: true };
     }
 
     api.setAuthenticated(true);
@@ -175,7 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const verifyMfa = useCallback(async (_mfaToken: string, code: string) => {
+  const verifyMfa = useCallback(async (code: string) => {
     api.setAuthenticated(true);
 
     const data = await api.post<{

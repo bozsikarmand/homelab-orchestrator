@@ -33,7 +33,26 @@ export function setAuthCookies(
   });
 }
 
+// MFA challenge token: very short-lived, httpOnly, secure, auth-only path
+const MFA_TOKEN_MAX_AGE = 5 * 60 * 1000; // 5 minutes
+
+export function setMfaCookie(res: Response, mfaToken: string): void {
+  res.cookie('mfaToken', mfaToken, {
+    httpOnly: true,
+    secure: IS_PRODUCTION,
+    sameSite: 'lax',
+    maxAge: MFA_TOKEN_MAX_AGE,
+    path: '/api/auth/mfa-verify',
+    domain: COOKIE_DOMAIN,
+  });
+}
+
+export function clearMfaCookie(res: Response): void {
+  res.clearCookie('mfaToken', { path: '/api/auth/mfa-verify', domain: COOKIE_DOMAIN });
+}
+
 export function clearAuthCookies(res: Response): void {
   res.clearCookie('accessToken', { path: '/', domain: COOKIE_DOMAIN });
   res.clearCookie('refreshToken', { path: '/api/auth', domain: COOKIE_DOMAIN });
+  clearMfaCookie(res);
 }
