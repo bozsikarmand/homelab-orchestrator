@@ -8,10 +8,10 @@ import { audit, getAuditContext } from '../services/audit.js';
 
 export const apiKeysRouter: Router = Router();
 
-// List API keys for current org
-apiKeysRouter.get('/', authenticate, requireOrg('MEMBER'), async (req, res) => {
+// List API keys for an org
+apiKeysRouter.get('/:orgId', authenticate, requireOrg('MEMBER'), async (req, res) => {
   try {
-    const orgId = req.user!.orgId!;
+    const orgId = (req.params as Record<string, string>).orgId;
     const keys = await listApiKeys(orgId);
     res.json({ apiKeys: keys });
   } catch (error) {
@@ -21,7 +21,7 @@ apiKeysRouter.get('/', authenticate, requireOrg('MEMBER'), async (req, res) => {
 });
 
 // Create API key
-apiKeysRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res) => {
+apiKeysRouter.post('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {
     const schema = z.object({
       name: z.string().min(1).max(100),
@@ -30,7 +30,7 @@ apiKeysRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res) => {
     });
 
     const data = schema.parse(req.body);
-    const orgId = req.user!.orgId!;
+    const orgId = (req.params as Record<string, string>).orgId;
     const userId = req.user!.userId;
 
     const expiresAt = data.expiresInDays
@@ -57,10 +57,11 @@ apiKeysRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res) => {
 });
 
 // Delete API key
-apiKeysRouter.delete('/:keyId', authenticate, requireOrg('ADMIN'), async (req, res) => {
+apiKeysRouter.delete('/:orgId/:keyId', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {
-    const keyId = req.params.keyId as string;
-    const orgId = req.user!.orgId!;
+    const params = req.params as Record<string, string>;
+    const keyId = params.keyId;
+    const orgId = params.orgId;
 
     await deleteApiKey(keyId, orgId);
 

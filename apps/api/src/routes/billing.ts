@@ -23,10 +23,10 @@ import { audit, getAuditContext } from '../services/audit.js';
 
 export const billingRouter: Router = Router();
 
-// Get plan info for current org
-billingRouter.get('/plan', authenticate, requireOrg('VIEWER'), async (req, res) => {
+// Get plan info for an org
+billingRouter.get('/:orgId/plan', authenticate, requireOrg('VIEWER'), async (req, res) => {
   try {
-    const orgId = req.user!.orgId!;
+    const orgId = (req.params as Record<string, string>).orgId;
     const planInfo = await getPlanInfo(orgId);
     res.json(planInfo);
   } catch (error) {
@@ -46,7 +46,7 @@ billingRouter.get('/plans', (_req, res) => {
 });
 
 // Create checkout session (SaaS mode)
-billingRouter.post('/checkout', authenticate, requireOrg('OWNER'), async (req, res) => {
+billingRouter.post('/:orgId/checkout', authenticate, requireOrg('OWNER'), async (req, res) => {
   try {
     if (!isBillingEnabled()) {
       return res.status(400).json({ error: 'Billing is not enabled (self-hosted mode)' });
@@ -57,7 +57,7 @@ billingRouter.post('/checkout', authenticate, requireOrg('OWNER'), async (req, r
       return res.status(400).json({ error: 'Invalid plan' });
     }
 
-    const orgId = req.user!.orgId!;
+    const orgId = (req.params as Record<string, string>).orgId;
     const appUrl = process.env.APP_URL || 'http://localhost:5173';
 
     const url = await createCheckoutSession(
@@ -75,13 +75,13 @@ billingRouter.post('/checkout', authenticate, requireOrg('OWNER'), async (req, r
 });
 
 // Create portal session (SaaS mode — manage subscription)
-billingRouter.post('/portal', authenticate, requireOrg('OWNER'), async (req, res) => {
+billingRouter.post('/:orgId/portal', authenticate, requireOrg('OWNER'), async (req, res) => {
   try {
     if (!isBillingEnabled()) {
       return res.status(400).json({ error: 'Billing is not enabled' });
     }
 
-    const orgId = req.user!.orgId!;
+    const orgId = (req.params as Record<string, string>).orgId;
     const appUrl = process.env.APP_URL || 'http://localhost:5173';
     const url = await createPortalSession(orgId, `${appUrl}/settings`);
 
@@ -93,14 +93,15 @@ billingRouter.post('/portal', authenticate, requireOrg('OWNER'), async (req, res
 });
 
 // Check plan limits
-billingRouter.get('/limits/:resource', authenticate, requireOrg('MEMBER'), async (req, res) => {
+billingRouter.get('/:orgId/limits/:resource', authenticate, requireOrg('MEMBER'), async (req, res) => {
   try {
-    const resource = req.params.resource as string;
+    const params = req.params as Record<string, string>;
+    const resource = params.resource;
     if (resource !== 'servers' && resource !== 'services') {
       return res.status(400).json({ error: 'Invalid resource type' });
     }
 
-    const orgId = req.user!.orgId!;
+    const orgId = params.orgId;
     const result = await checkPlanLimit(orgId, resource);
     res.json(result);
   } catch (error) {
@@ -114,7 +115,7 @@ billingRouter.get('/limits/:resource', authenticate, requireOrg('MEMBER'), async
 // ---------------------------------------------------------------------------
 
 // Get license status
-billingRouter.get('/license', authenticate, requireOrg('ADMIN'), async (_req, res) => {
+billingRouter.get('/:orgId/license', authenticate, requireOrg('ADMIN'), async (_req, res) => {
   try {
     if (!isSelfHosted()) {
       return res.json({ mode: 'saas', message: 'Running in SaaS mode (Stripe billing)' });
@@ -129,7 +130,7 @@ billingRouter.get('/license', authenticate, requireOrg('ADMIN'), async (_req, re
 });
 
 // Activate license
-billingRouter.post('/license/activate', authenticate, requireOrg('OWNER'), async (req, res) => {
+billingRouter.post('/:orgId/license/activate', authenticate, requireOrg('OWNER'), async (req, res) => {
   try {
     const { key } = req.body;
     if (!key) {

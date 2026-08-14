@@ -32,7 +32,6 @@ const upload = multer({ dest: '/tmp/uploads/', limits: { fileSize: 100 * 1024 * 
 export const coreRouter: Router = Router();
 
 const deployServiceSchema = z.object({
-  orgId: z.string(),
   serverId: z.string(),
   catalogSlug: z.string().min(1),
   name: z.string().min(1).max(100),
@@ -946,12 +945,13 @@ coreRouter.get('/:id', requireServiceAccess('VIEWER'), async (req, res, next) =>
 });
 
 // Deploy new service
-coreRouter.post('/', async (req, res, next) => {
+coreRouter.post('/org/:orgId', requireOrg('MEMBER'), async (req, res, next) => {
   try {
     const data = deployServiceSchema.parse(req.body);
+    const orgId = (req.params as Record<string, string>).orgId;
 
     const member = await orgMemberRepository.findUnique({
-      where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
+      where: { orgId_userId: { orgId, userId: req.user!.userId } },
     });
 
     if (!member || !['OWNER', 'ADMIN', 'MEMBER'].includes(member.role)) {
@@ -962,7 +962,7 @@ coreRouter.post('/', async (req, res, next) => {
       where: { id: data.serverId },
     });
 
-    if (!server || server.orgId !== data.orgId) {
+    if (!server || server.orgId !== orgId) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
     }
 
@@ -972,7 +972,7 @@ coreRouter.post('/', async (req, res, next) => {
 
     const existingDeploy = await serviceRepository.findFirst({
       where: {
-        orgId: data.orgId,
+        orgId,
         catalogSlug: data.catalogSlug,
         status: { in: ['PENDING', 'DEPLOYING'] },
       },
@@ -987,7 +987,7 @@ coreRouter.post('/', async (req, res, next) => {
 
     const service = await serviceRepository.create({
       data: {
-        orgId: data.orgId,
+        orgId,
         serverId: data.serverId,
         catalogSlug: data.catalogSlug,
         name: data.name,
@@ -999,7 +999,7 @@ coreRouter.post('/', async (req, res, next) => {
     const job = await jobRepository.create({
       data: {
         type: 'DEPLOY_SERVICE',
-        orgId: data.orgId,
+        orgId,
         serviceId: service.id,
         serverId: data.serverId,
         triggeredById: req.user!.userId,
@@ -1325,14 +1325,14 @@ coreRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, res,
 
 // Bulk service actions (start, stop, restart, destroy)
 const bulkActionSchema = z.object({
-  orgId: z.string(),
   ids: z.array(z.string()).min(1),
   action: z.enum(['start', 'stop', 'restart', 'destroy']),
 });
 
-coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => {
+coreRouter.post('/org/:orgId/bulk-action', requireOrg('MEMBER'), async (req, res, next) => {
   try {
-    const { orgId, ids, action } = bulkActionSchema.parse(req.body);
+    const { ids, action } = bulkActionSchema.parse(req.body);
+    const orgId = (req.params as Record<string, string>).orgId;
 
     const services = await serviceRepository.findMany({
       where: { id: { in: ids }, orgId },

@@ -15,7 +15,7 @@ export default function Billing() {
 
   const { data: planData } = useQuery({
     queryKey: ['plan', orgId],
-    queryFn: () => api.get<any>('/billing/plan'),
+    queryFn: () => api.get<any>(`/billing/${orgId}/plan`),
     enabled: !!orgId,
   });
 
@@ -25,8 +25,8 @@ export default function Billing() {
   });
 
   const { data: licenseData } = useQuery({
-    queryKey: ['license'],
-    queryFn: () => api.get<any>('/billing/license'),
+    queryKey: ['license', orgId],
+    queryFn: () => api.get<any>(`/billing/${orgId}/license`),
     enabled: !!orgId,
   });
 
@@ -41,7 +41,7 @@ export default function Billing() {
 
       <div className="space-y-6">
         {/* Current plan */}
-        {planData && <CurrentPlan planData={planData} />}
+        {planData && <CurrentPlan planData={planData} orgId={orgId!} />}
 
         {/* Plan comparison */}
         <PlanComparison
@@ -49,21 +49,22 @@ export default function Billing() {
           currentPlan={planData?.plan}
           billingEnabled={planData?.billingEnabled}
           isOwner={isOwner}
+          orgId={orgId!}
         />
 
         {/* License section (self-hosted) */}
-        {isSelfHosted && isOwner && <LicenseSection licenseData={licenseData} />}
+        {isSelfHosted && isOwner && <LicenseSection licenseData={licenseData} orgId={orgId!} />}
       </div>
     </div>
   );
 }
 
-function CurrentPlan({ planData }: { planData: any }) {
+function CurrentPlan({ planData, orgId }: { planData: any; orgId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
 
   const portalMutation = useMutation({
-    mutationFn: () => api.post<{ url: string }>('/billing/portal'),
+    mutationFn: () => api.post<{ url: string }>(`/billing/${orgId}/portal`),
     onSuccess: (res) => {
       window.location.href = res.url;
     },
@@ -136,17 +137,19 @@ function PlanComparison({
   currentPlan,
   billingEnabled,
   isOwner,
+  orgId,
 }: {
   plans: any[];
   currentPlan?: string;
   billingEnabled?: boolean;
   isOwner?: boolean;
+  orgId: string;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
 
   const checkoutMutation = useMutation({
-    mutationFn: (plan: string) => api.post<{ url: string }>('/billing/checkout', { plan }),
+    mutationFn: (plan: string) => api.post<{ url: string }>(`/billing/${orgId}/checkout`, { plan }),
     onSuccess: (res) => {
       window.location.href = res.url;
     },
@@ -230,13 +233,13 @@ function PlanComparison({
   );
 }
 
-function LicenseSection({ licenseData }: { licenseData: any }) {
+function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const [licenseKey, setLicenseKey] = useState('');
 
   const activateMutation = useMutation({
-    mutationFn: (key: string) => api.post<any>('/billing/license/activate', { key }),
+    mutationFn: (key: string) => api.post<any>(`/billing/${orgId}/license/activate`, { key }),
     onSuccess: (res) => {
       if (res.valid) {
         toast.success(t('billing.licenseActivated'));

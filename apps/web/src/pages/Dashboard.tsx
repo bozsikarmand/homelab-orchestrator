@@ -31,8 +31,9 @@ export default function Dashboard() {
   });
 
   const { data: jobsData } = useQuery({
-    queryKey: ['jobs-recent'],
-    queryFn: () => api.get<{ jobs: any[] }>('/jobs?limit=5'),
+    queryKey: ['jobs-recent', orgId],
+    queryFn: () => api.get<{ jobs: any[] }>(`/jobs/${orgId}?limit=5`),
+    enabled: !!orgId,
     refetchInterval: 5000,
   });
 

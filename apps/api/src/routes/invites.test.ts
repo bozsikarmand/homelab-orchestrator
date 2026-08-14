@@ -91,7 +91,7 @@ describe('Invites', () => {
     vi.clearAllMocks();
   });
 
-  describe('POST /invites', () => {
+  describe('POST /invites/:orgId', () => {
     it('creates an invite with default MEMBER role', async () => {
       mockPrisma.invite.findFirst.mockResolvedValue(null);
       mockPrisma.invite.create.mockResolvedValue({
@@ -103,7 +103,7 @@ describe('Invites', () => {
         org: { name: 'Test Org', slug: 'test-org' },
       });
 
-      const res = await request(app).post('/invites').send({ email: 'new@example.com' });
+      const res = await request(app).post('/invites/org-1').send({ email: 'new@example.com' });
 
       expect(res.status).toBe(201);
       expect(res.body.email).toBe('new@example.com');
@@ -114,20 +114,22 @@ describe('Invites', () => {
     it('rejects duplicate pending invite', async () => {
       mockPrisma.invite.findFirst.mockResolvedValue({ id: 'existing' });
 
-      const res = await request(app).post('/invites').send({ email: 'existing@example.com' });
+      const res = await request(app)
+        .post('/invites/org-1')
+        .send({ email: 'existing@example.com' });
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('INVITE_EXISTS');
     });
 
     it('rejects invalid email', async () => {
-      const res = await request(app).post('/invites').send({ email: '' });
+      const res = await request(app).post('/invites/org-1').send({ email: '' });
 
       expect(res.status).toBe(400);
     });
   });
 
-  describe('GET /invites', () => {
+  describe('GET /invites/:orgId', () => {
     it('lists invites for the org', async () => {
       mockPrisma.invite.findMany.mockResolvedValue([
         {
@@ -144,7 +146,7 @@ describe('Invites', () => {
         { id: 'admin-1', name: 'Admin', email: 'admin@example.com' },
       ]);
 
-      const res = await request(app).get('/invites');
+      const res = await request(app).get('/invites/org-1');
 
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
@@ -198,7 +200,7 @@ describe('Invites', () => {
     });
   });
 
-  describe('DELETE /invites/:id', () => {
+  describe('DELETE /invites/:orgId/:id', () => {
     it('revokes a pending invite', async () => {
       mockPrisma.invite.findFirst.mockResolvedValue({
         id: 'invite-1',
@@ -207,7 +209,7 @@ describe('Invites', () => {
       });
       mockPrisma.invite.update.mockResolvedValue({});
 
-      const res = await request(app).delete('/invites/invite-1');
+      const res = await request(app).delete('/invites/org-1/invite-1');
 
       expect(res.status).toBe(200);
       expect(res.body.status).toBe('revoked');
@@ -216,7 +218,7 @@ describe('Invites', () => {
     it('returns 404 for non-existent invite', async () => {
       mockPrisma.invite.findFirst.mockResolvedValue(null);
 
-      const res = await request(app).delete('/invites/bad-id');
+      const res = await request(app).delete('/invites/org-1/bad-id');
 
       expect(res.status).toBe(404);
     });

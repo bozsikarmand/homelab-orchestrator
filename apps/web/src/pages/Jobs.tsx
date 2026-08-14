@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
@@ -13,16 +14,19 @@ export default function Jobs() {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
   const [viewingJobId, setViewingJobId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['jobs'],
-    queryFn: () => api.get<{ jobs: any[] }>('/jobs'),
+    queryKey: ['jobs', orgId],
+    queryFn: () => api.get<{ jobs: any[] }>(`/jobs/${orgId}`),
+    enabled: !!orgId,
     refetchInterval: 5000,
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (jobId: string) => api.post(`/jobs/${jobId}/cancel`),
+    mutationFn: (jobId: string) => api.post(`/jobs/${orgId}/${jobId}/cancel`),
     onSuccess: () => {
       toast.success(t('jobs.cancelled'));
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
@@ -31,7 +35,7 @@ export default function Jobs() {
   });
 
   const retryMutation = useMutation({
-    mutationFn: (jobId: string) => api.post<{ jobId: string }>(`/jobs/${jobId}/retry`),
+    mutationFn: (jobId: string) => api.post<{ jobId: string }>(`/jobs/${orgId}/${jobId}/retry`),
     onSuccess: (res) => {
       toast.success(t('jobs.retried', { defaultValue: 'Job retried' }));
       queryClient.invalidateQueries({ queryKey: ['jobs'] });

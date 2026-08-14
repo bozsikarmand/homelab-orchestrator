@@ -110,8 +110,7 @@ export default function Services() {
 
   const bulkActionMutation = useMutation({
     mutationFn: (data: { action: 'start' | 'stop' | 'restart' | 'destroy'; ids: string[] }) =>
-      api.post<{ queued: number }>('/services/bulk-action', {
-        orgId,
+      api.post<{ queued: number }>(`/services/org/${orgId}/bulk-action`, {
         ids: data.ids,
         action: data.action,
       }),

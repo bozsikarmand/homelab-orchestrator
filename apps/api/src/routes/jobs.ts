@@ -11,16 +11,16 @@ import { auditRequest } from '../services/audit.js';
 export const jobsRouter: Router = Router();
 
 jobsRouter.use(authenticate);
-jobsRouter.use(requireOrg('VIEWER'));
 
 // List jobs
-jobsRouter.get('/', async (req, res, next) => {
+jobsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const { status, type, serverId, serviceId } = req.query;
     const { limit, offset } = parsePagination(req.query as { limit?: string; offset?: string });
+    const orgId = (req.params as Record<string, string>).orgId;
 
     const where = {
-      orgId: req.user!.orgId,
+      orgId,
       ...(status && { status: status as any }),
       ...(type && { type: type as any }),
       ...(serverId && { serverId: serverId as string }),
@@ -48,17 +48,19 @@ jobsRouter.get('/', async (req, res, next) => {
 });
 
 // Get single job
-jobsRouter.get('/:id', async (req, res, next) => {
+jobsRouter.get('/:orgId/:id', requireOrg('VIEWER'), async (req, res, next) => {
   try {
+    const params = req.params as Record<string, string>;
+    const orgId = params.orgId;
     const job = await jobRepository.findUnique({
-      where: { id: req.params.id },
+      where: { id: params.id },
       include: {
         server: true,
         service: true,
       },
     });
 
-    if (!job || job.orgId !== req.user!.orgId) {
+    if (!job || job.orgId !== orgId) {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
@@ -69,14 +71,16 @@ jobsRouter.get('/:id', async (req, res, next) => {
 });
 
 // Get job logs
-jobsRouter.get('/:id/logs', async (req, res, next) => {
+jobsRouter.get('/:orgId/:id/logs', requireOrg('VIEWER'), async (req, res, next) => {
   try {
+    const params = req.params as Record<string, string>;
+    const orgId = params.orgId;
     const job = await jobRepository.findUnique({
-      where: { id: req.params.id },
+      where: { id: params.id },
       select: { id: true, orgId: true },
     });
 
-    if (!job || job.orgId !== req.user!.orgId) {
+    if (!job || job.orgId !== orgId) {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
@@ -93,13 +97,15 @@ jobsRouter.get('/:id/logs', async (req, res, next) => {
 });
 
 // Cancel job
-jobsRouter.post('/:id/cancel', async (req, res, next) => {
+jobsRouter.post('/:orgId/:id/cancel', requireOrg('VIEWER'), async (req, res, next) => {
   try {
+    const params = req.params as Record<string, string>;
+    const orgId = params.orgId;
     const job = await jobRepository.findUnique({
-      where: { id: req.params.id },
+      where: { id: params.id },
     });
 
-    if (!job || job.orgId !== req.user!.orgId) {
+    if (!job || job.orgId !== orgId) {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
@@ -122,14 +128,16 @@ jobsRouter.post('/:id/cancel', async (req, res, next) => {
 });
 
 // Retry a completed/failed job
-jobsRouter.post('/:id/retry', async (req, res, next) => {
+jobsRouter.post('/:orgId/:id/retry', requireOrg('VIEWER'), async (req, res, next) => {
   try {
+    const params = req.params as Record<string, string>;
+    const orgId = params.orgId;
     const job = await jobRepository.findUnique({
-      where: { id: req.params.id },
+      where: { id: params.id },
       include: { server: true, service: true },
     });
 
-    if (!job || job.orgId !== req.user!.orgId) {
+    if (!job || job.orgId !== orgId) {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
