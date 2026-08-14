@@ -1,28 +1,21 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth';
 
 export default function SsoCallback() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
   const { loginWithTokens } = useAuth();
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const accessToken = searchParams.get('accessToken');
-    const refreshToken = searchParams.get('refreshToken');
-
-    if (!accessToken || !refreshToken) {
-      setError(t('auth.missingTokens'));
-      return;
-    }
-
-    loginWithTokens(accessToken, refreshToken)
+    // The backend sets HTTP-only cookies before redirecting here.
+    // We just need to verify the session with the API.
+    loginWithTokens('', '')
       .then(() => navigate('/'))
       .catch((err) => setError(err instanceof Error ? err.message : t('auth.ssoLoginFailed')));
-  }, [searchParams, loginWithTokens, navigate]);
+  }, [loginWithTokens, navigate]);
 
   if (error) {
     return (

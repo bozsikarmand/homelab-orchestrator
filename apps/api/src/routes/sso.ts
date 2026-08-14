@@ -6,6 +6,7 @@ import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { prisma } from '../lib/prisma.js';
 import { audit, getAuditContext } from '../services/audit.js';
+import { setAuthCookies } from '../utils/cookies.js';
 
 export const ssoRouter: Router = Router();
 
@@ -108,14 +109,11 @@ ssoRouter.get('/callback', async (req, res) => {
       details: { method: 'oidc', isNewUser: result.isNewUser },
     });
 
-    // Redirect to frontend with tokens in URL fragment
-    const appUrl = process.env.APP_URL || 'http://localhost:5173';
-    const params = new URLSearchParams({
-      accessToken: result.accessToken,
-      refreshToken: result.refreshToken,
-    });
+    // Set HTTP-only cookies and redirect without exposing tokens in the URL.
+    setAuthCookies(res, result.accessToken, result.refreshToken);
 
-    res.redirect(`${appUrl}/auth/sso/complete?${params.toString()}`);
+    const appUrl = process.env.APP_URL || 'http://localhost:5173';
+    res.redirect(`${appUrl}/auth/sso/complete`);
   } catch (error) {
     console.error('OIDC callback failed:', error);
     const appUrl = process.env.APP_URL || 'http://localhost:5173';
