@@ -96,7 +96,7 @@ describe('validateServiceDefinition', () => {
         },
       ],
       postDeploy: [
-        { type: 'ssh', command: 'echo hello', saveAs: 'hello' },
+        { type: 'ssh', command: 'cat /tmp/hello', saveAs: 'hello' },
         { type: 'wait', seconds: 5, description: 'Wait for service' },
         { type: 'http', method: 'GET', url: 'http://localhost:8080/health', expectStatus: 200 },
       ],
