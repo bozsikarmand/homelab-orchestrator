@@ -1305,5 +1305,11 @@
     "emailLabel": "Email",
     "roleLabel": "Role",
     "sendInvite": "Send invite"
+  },
+  "cookieConsent": {
+    "title": "Cookie consent",
+    "message": "We use local storage only for essential features such as authentication, language, and theme. No third-party tracking cookies are used.",
+    "accept": "Accept",
+    "decline": "Decline"
   }
 }

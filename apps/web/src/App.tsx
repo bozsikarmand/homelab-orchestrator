@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from './lib/auth';
 import { api } from './lib/api';
 import Layout from './components/Layout';
+import { CookieConsent } from './components/CookieConsent';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import Setup from './pages/Setup';
@@ -116,37 +117,40 @@ function ProtectedRoute() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<SetupGuard><Login /></SetupGuard>} />
-      <Route path="/forgot-password" element={<SetupGuard><ForgotPassword /></SetupGuard>} />
-      <Route path="/setup" element={<Setup />} />
-      <Route path="/auth/sso/complete" element={<SsoCallback />} />
-      <Route path="/auth/callback" element={<KeycloakCallback />} />
-      <Route path="/privacy" element={<Privacy />} />
-      <Route element={<ProtectedRoute />}>
-        <Route element={<Layout />}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/servers" element={<Servers />} />
-          <Route path="/servers/add" element={<AddServer />} />
-          <Route path="/servers/:id" element={<ServerDetail />} />
-          <Route path="/marketplace" element={<Marketplace />} />
-          <Route path="/templates" element={<Templates />} />
-          <Route path="/applications" element={<Applications />} />
-          <Route path="/services" element={<Services />} />
-          <Route path="/services/:id" element={<ServiceDetail />} />
-          <Route path="/jobs" element={<Jobs />} />
-          <Route path="/backups" element={<Backups />} />
-          <Route path="/monitoring" element={<Monitoring />} />
-          <Route path="/topology" element={<Topology />} />
-          <Route path="/dns" element={<Dns />} />
-          <Route path="/disaster-recovery" element={<DisasterRecovery />} />
-          <Route path="/audit" element={<Audit />} />
-          <Route path="/members" element={<Members />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/settings/security" element={<Security />} />
-          <Route path="/settings/billing" element={<Billing />} />
+    <>
+      <Routes>
+        <Route path="/login" element={<SetupGuard><Login /></SetupGuard>} />
+        <Route path="/forgot-password" element={<SetupGuard><ForgotPassword /></SetupGuard>} />
+        <Route path="/setup" element={<Setup />} />
+        <Route path="/auth/sso/complete" element={<SsoCallback />} />
+        <Route path="/auth/callback" element={<KeycloakCallback />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<Layout />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/servers" element={<Servers />} />
+            <Route path="/servers/add" element={<AddServer />} />
+            <Route path="/servers/:id" element={<ServerDetail />} />
+            <Route path="/marketplace" element={<Marketplace />} />
+            <Route path="/templates" element={<Templates />} />
+            <Route path="/applications" element={<Applications />} />
+            <Route path="/services" element={<Services />} />
+            <Route path="/services/:id" element={<ServiceDetail />} />
+            <Route path="/jobs" element={<Jobs />} />
+            <Route path="/backups" element={<Backups />} />
+            <Route path="/monitoring" element={<Monitoring />} />
+            <Route path="/topology" element={<Topology />} />
+            <Route path="/dns" element={<Dns />} />
+            <Route path="/disaster-recovery" element={<DisasterRecovery />} />
+            <Route path="/audit" element={<Audit />} />
+            <Route path="/members" element={<Members />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/security" element={<Security />} />
+            <Route path="/settings/billing" element={<Billing />} />
+          </Route>
         </Route>
-      </Route>
-    </Routes>
+      </Routes>
+      <CookieConsent />
+    </>
   );
 }

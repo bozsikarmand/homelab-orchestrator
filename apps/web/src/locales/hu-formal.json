@@ -1298,5 +1298,11 @@
     "emailLabel": "E-mail cím",
     "roleLabel": "Szerekrór",
     "sendInvite": "Meghívó kuldése"
+  },
+  "cookieConsent": {
+    "title": "Süti beállítások",
+    "message": "Csak az alapvető funkciókhoz (bejelentkezés, nyelv, megjelenés) használunk helyi tárolót. Harmadik féltől származó követő sütiket nem használunk.",
+    "accept": "Elfogadom",
+    "decline": "Elutasítom"
   }
 }
