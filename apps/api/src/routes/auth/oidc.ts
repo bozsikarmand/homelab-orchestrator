@@ -73,25 +73,18 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
       }
     }
 
-    // Find or create user
+    // Find or create user. Never link an existing local account by email alone;
+    // require an explicit linking flow to prevent IdP account takeover.
     let provisioningAction: 'returning' | 'linked_existing' | 'new_user' = 'returning';
 
     let user = await userRepository.findFirst({
-      where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
+      where: { oidcSubject: profile.sub },
       include: {
         orgMemberships: {
           include: { org: { select: { id: true, name: true, slug: true } } },
         },
       },
     });
-
-    if (user && !user.oidcSubject) {
-      provisioningAction = 'linked_existing';
-      await userRepository.update({
-        where: { id: user.id },
-        data: { oidcSubject: profile.sub, name: profile.name },
-      });
-    }
 
     if (!user) {
       provisioningAction = 'new_user';

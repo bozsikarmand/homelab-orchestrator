@@ -152,12 +152,11 @@ export async function handleCallback(
     }
   }
 
-  // Find or create user
+  // Find or create user. Do NOT link by email alone — that would let an IdP
+  // claim ownership of an existing bootstrap account without proof.
   let isNewUser = false;
   let user = await userRepository.findFirst({
-    where: {
-      OR: [{ oidcSubject: sub }, { email }],
-    },
+    where: { oidcSubject: sub },
     include: {
       orgMemberships: {
         include: { org: { select: { id: true, name: true, slug: true } } },
@@ -166,7 +165,8 @@ export async function handleCallback(
   });
 
   if (!user) {
-    // Auto-provision new user
+    // Auto-provision new SSO-only user. If an email collision exists, the
+    // local account remains separate until the user explicitly links it.
     isNewUser = true;
     user = await userRepository.create({
       data: {
@@ -175,17 +175,6 @@ export async function handleCallback(
         oidcSubject: sub,
         // No password — SSO-only user
       },
-      include: {
-        orgMemberships: {
-          include: { org: { select: { id: true, name: true, slug: true } } },
-        },
-      },
-    });
-  } else if (!user.oidcSubject) {
-    // Link existing user to OIDC subject
-    user = await userRepository.update({
-      where: { id: user.id },
-      data: { oidcSubject: sub },
       include: {
         orgMemberships: {
           include: { org: { select: { id: true, name: true, slug: true } } },

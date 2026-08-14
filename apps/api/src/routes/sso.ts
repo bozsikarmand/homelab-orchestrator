@@ -1,5 +1,6 @@
 import { organizationRepository } from '../repositories/organization.js';
 import { logger } from '../lib/logger.js';
+import { redis } from '../lib/redis.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import crypto from 'crypto';
@@ -16,8 +17,51 @@ import { setAuthCookies } from '../utils/cookies.js';
 
 export const ssoRouter: Router = Router();
 
-// Temporary state storage (in production, use Redis)
-const pendingStates = new Map<string, { orgId: string; nonce: string; expiresAt: number }>();
+const OIDC_STATE_TTL_SECONDS = 10 * 60; // 10 minutes
+const OIDC_STATE_SECRET = process.env.OIDC_STATE_SECRET || process.env.JWT_SECRET;
+
+export function signOidcState(state: string, orgId: string): string {
+  if (!OIDC_STATE_SECRET) throw new Error('OIDC_STATE_SECRET or JWT_SECRET is required');
+  return crypto.createHmac('sha256', OIDC_STATE_SECRET).update(`${state}:${orgId}`).digest('hex');
+}
+
+function stateKey(state: string): string {
+  return `oidc:state:${state}`;
+}
+
+async function storeOidcState(
+  state: string,
+  orgId: string,
+  nonce: string
+): Promise<void> {
+  const signature = signOidcState(state, orgId);
+  const payload = JSON.stringify({ orgId, nonce, signature });
+  await redis.setex(stateKey(state), OIDC_STATE_TTL_SECONDS, payload);
+}
+
+async function loadOidcState(
+  state: string
+): Promise<{ orgId: string; nonce: string } | null> {
+  const raw = await redis.get(stateKey(state));
+  if (!raw) return null;
+  await redis.del(stateKey(state)); // single-use
+  try {
+    const parsed = JSON.parse(raw) as { orgId: string; nonce: string; signature: string };
+    const expected = signOidcState(state, parsed.orgId);
+    const expectedBuf = Buffer.from(expected, 'hex');
+    const actualBuf = Buffer.from(parsed.signature, 'hex');
+    if (
+      expectedBuf.length !== actualBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, actualBuf)
+    ) {
+      logger.warn('OIDC state signature mismatch');
+      return null;
+    }
+    return { orgId: parsed.orgId, nonce: parsed.nonce };
+  } catch {
+    return null;
+  }
+}
 
 // Check if OIDC is enabled for an org (public — used by login page)
 ssoRouter.get('/status/:orgSlug', async (req, res) => {
@@ -55,12 +99,7 @@ ssoRouter.get('/authorize/:orgId', async (req, res) => {
     const state = crypto.randomBytes(32).toString('hex');
     const nonce = crypto.randomBytes(32).toString('hex');
 
-    // Store state with 10-minute expiry
-    pendingStates.set(state, {
-      orgId,
-      nonce,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-    });
+    await storeOidcState(state, orgId, nonce);
 
     const authUrl = await getAuthorizationUrl(orgId, state, nonce);
     res.redirect(authUrl);
@@ -79,17 +118,10 @@ ssoRouter.get('/callback', async (req, res) => {
       return res.status(400).json({ error: 'Missing state parameter' });
     }
 
-    const pending = pendingStates.get(state);
+    const pending = await loadOidcState(state);
     if (!pending) {
       return res.status(400).json({ error: 'Invalid or expired state' });
     }
-
-    if (pending.expiresAt < Date.now()) {
-      pendingStates.delete(state);
-      return res.status(400).json({ error: 'State expired' });
-    }
-
-    pendingStates.delete(state);
 
     const callbackUrl = new URL(`${req.protocol}://${req.get('host')}${req.originalUrl}`);
 
@@ -222,12 +254,4 @@ ssoRouter.delete('/config/:orgId', authenticate, requireOrg('ADMIN'), async (req
   }
 });
 
-// Cleanup expired states periodically
-setInterval(() => {
-  const now = Date.now();
-  for (const [state, data] of pendingStates.entries()) {
-    if (data.expiresAt < now) {
-      pendingStates.delete(state);
-    }
-  }
-}, 60 * 1000);
+
