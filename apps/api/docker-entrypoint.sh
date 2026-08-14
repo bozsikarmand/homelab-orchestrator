@@ -1,6 +1,34 @@
 #!/bin/sh
 set -e
 
+# Append sslmode to an existing DATABASE_URL unless the operator already set one.
+# Default: require TLS in production, disable elsewhere so local dev/tests keep working.
+# When a Postgres CA certificate is mounted, prefer verify-ca over plain require.
+ensure_sslmode() {
+  case "$DATABASE_URL" in
+    *sslmode=*) return ;;
+  esac
+  if [ -z "${DATABASE_SSL_MODE:-}" ]; then
+    if [ "${NODE_ENV:-}" = "production" ]; then
+      DATABASE_SSL_MODE="require"
+    else
+      DATABASE_SSL_MODE="disable"
+    fi
+  fi
+
+  SEPARATOR="?"
+  case "$DATABASE_URL" in
+    *\?*) SEPARATOR="&" ;;
+  esac
+  DATABASE_URL="${DATABASE_URL}${SEPARATOR}sslmode=${DATABASE_SSL_MODE}"
+
+  if [ "$DATABASE_SSL_MODE" = "verify-ca" ] || [ "$DATABASE_SSL_MODE" = "verify-full" ]; then
+    if [ -f /run/secrets/postgres-ca/ca.crt ]; then
+      DATABASE_URL="${DATABASE_URL}&sslrootcert=/run/secrets/postgres-ca/ca.crt"
+    fi
+  fi
+}
+
 # Build DATABASE_URL from components if not explicitly set
 if [ -z "$DATABASE_URL" ] && [ -n "$POSTGRES_PASSWORD" ]; then
   ENCODED_PW=$(node -e "process.stdout.write(encodeURIComponent(process.env.POSTGRES_PASSWORD))")
@@ -9,6 +37,11 @@ if [ -z "$DATABASE_URL" ] && [ -n "$POSTGRES_PASSWORD" ]; then
   DB_PORT="${POSTGRES_PORT:-5432}"
   DB_NAME="${POSTGRES_DB:-homelab_orchestrator}"
   export DATABASE_URL="postgresql://${DB_USER}:${ENCODED_PW}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
+fi
+
+if [ -n "$DATABASE_URL" ]; then
+  ensure_sslmode
+  export DATABASE_URL
 fi
 
 # Install additional CA certificates into the system trust store so that
