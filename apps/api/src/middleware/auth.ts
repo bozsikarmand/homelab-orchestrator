@@ -307,8 +307,9 @@ export async function requireMfa(req: Request, _res: Response, next: NextFunctio
       throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
     }
 
-    if (req.user.isApiKey) return next();
-
+    // API keys are also subject to organization MFA policy. They are not
+    // interactive, but allowing them to bypass MFA when the org requires it
+    // creates a trivial bypass for the MFA requirement.
     const path = req.path;
     if (MFA_EXEMPT_PATHS.some((re) => re.test(path))) return next();
 
