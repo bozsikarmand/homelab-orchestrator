@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: GOTIFY_USERNAME
     label: GOTIFY USERNAME
     type: string
@@ -57,7 +57,7 @@ variables:
     label: GOTIFY PASSSTRENGTH
     type: string
     required: false
-    default: "10"
+    default: '10'
   - name: GOTIFY_UPLOADEDIMAGESDIR
     label: GOTIFY UPLOADEDIMAGESDIR
     type: string
@@ -72,12 +72,12 @@ variables:
     label: GOTIFY SERVER PORT
     type: string
     required: false
-    default: "80"
+    default: '80'
   - name: GOTIFY_REGISTRATION
     label: GOTIFY REGISTRATION
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

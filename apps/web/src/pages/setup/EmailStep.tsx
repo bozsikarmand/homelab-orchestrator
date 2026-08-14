@@ -91,9 +91,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
             {t('setup.emailTitle')}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            {t('setup.emailDesc')}
-          </p>
+          <p className="text-gray-600 dark:text-gray-400">{t('setup.emailDesc')}</p>
         </div>
       </div>
 
@@ -106,7 +104,10 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="host" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label
+              htmlFor="host"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
               {t('setup.smtpHost')}
             </label>
             <input
@@ -122,7 +123,10 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
             />
           </div>
           <div>
-            <label htmlFor="port" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label
+              htmlFor="port"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
               {t('setup.smtpPort')}
             </label>
             <input
@@ -139,7 +143,10 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
         </div>
 
         <div>
-          <label htmlFor="user" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="user"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('setup.smtpUser')}
           </label>
           <input
@@ -156,7 +163,10 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
         </div>
 
         <div>
-          <label htmlFor="smtpPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="smtpPassword"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('settings.providerPassword')}
           </label>
           <input
@@ -173,7 +183,10 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
         </div>
 
         <div>
-          <label htmlFor="from" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="from"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('setup.smtpFrom')}
           </label>
           <input

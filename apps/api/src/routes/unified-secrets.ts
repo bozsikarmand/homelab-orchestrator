@@ -41,9 +41,7 @@ unifiedSecretsRouter.post('/rotate-all', requirePlatformAdmin, async (req, res, 
     const plan = await buildRotationPlan();
 
     const requestedSteps = body.steps?.length
-      ? body.steps.filter((id): id is RotationStepId =>
-          plan.steps.some((s) => s.id === id),
-        )
+      ? body.steps.filter((id): id is RotationStepId => plan.steps.some((s) => s.id === id))
       : plan.steps.map((s) => s.id);
 
     if (requestedSteps.length === 0) {
@@ -54,23 +52,24 @@ unifiedSecretsRouter.post('/rotate-all', requirePlatformAdmin, async (req, res, 
     for (const step of plan.steps) {
       if (!requestedSteps.includes(step.id)) continue;
       if (step.manualInputRequired && !body.manualValues[step.id]) {
-        throw new AppError(
-          400,
-          `Manual value required for ${step.name}`,
-          'INVALID_INPUT',
-        );
+        throw new AppError(400, `Manual value required for ${step.name}`, 'INVALID_INPUT');
       }
     }
 
-    const orgId = req.user!.orgId
-      || (await orgMemberRepository.findFirst({
-        where: { userId: req.user!.userId },
-        select: { orgId: true },
-      }))?.orgId
-      || (await organizationRepository.findFirst({
-        select: { id: true },
-      }))?.id
-      || '';
+    const orgId =
+      req.user!.orgId ||
+      (
+        await orgMemberRepository.findFirst({
+          where: { userId: req.user!.userId },
+          select: { orgId: true },
+        })
+      )?.orgId ||
+      (
+        await organizationRepository.findFirst({
+          select: { id: true },
+        })
+      )?.id ||
+      '';
     if (!orgId) {
       throw new AppError(400, 'No organization context found for user', 'INVALID_INPUT');
     }

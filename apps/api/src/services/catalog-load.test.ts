@@ -16,7 +16,9 @@ describe('repo service catalog', () => {
     expect(catalog.services.length).toBeGreaterThan(0);
 
     for (const entry of catalog.services) {
-      const serviceRaw = parseYaml(await readFile(join(SERVICES_DIR, entry.path, 'service.yaml'), 'utf-8'));
+      const serviceRaw = parseYaml(
+        await readFile(join(SERVICES_DIR, entry.path, 'service.yaml'), 'utf-8')
+      );
       const result = validateServiceDefinitionSafe(serviceRaw);
       if (!result.success) {
         logger.error(`${entry.slug}:`, result.errors);

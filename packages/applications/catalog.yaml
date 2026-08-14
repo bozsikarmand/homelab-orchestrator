@@ -1,9 +1,9 @@
-version: "1.0"
+version: '1.0'
 
 categories:
   - slug: applications
-    name: "Applications"
-    description: "Self-developed applications"
+    name: 'Applications'
+    description: 'Self-developed applications'
     order: 1
 
 services:

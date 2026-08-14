@@ -3,7 +3,7 @@ name: Forgejo
 displayName: Forgejo
 description: Forgejo is a self-hosted lightweight software forge. Easy to
   install and low maintenance, it just does the job.
-version: "8"
+version: '8'
 icon: code-2
 category: development
 tags:
@@ -37,7 +37,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_FORGEJO
     label: FQDN FORGEJO
     type: string

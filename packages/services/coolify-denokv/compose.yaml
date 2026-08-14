@@ -14,7 +14,7 @@ services:
         - nc
         - -zv
         - 127.0.0.1
-        - "4512"
+        - '4512'
       interval: 5s
       timeout: 5s
       retries: 3

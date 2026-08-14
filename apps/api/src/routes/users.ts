@@ -47,7 +47,7 @@ usersRouter.delete('/me', authenticate, async (req, res, next) => {
       throw new AppError(
         409,
         'User owns one or more organizations. Transfer ownership or delete the organizations first.',
-        'ORG_OWNERSHIP_BLOCKS_DELETION',
+        'ORG_OWNERSHIP_BLOCKS_DELETION'
       );
     }
 

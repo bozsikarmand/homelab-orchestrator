@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: DEBUG
     label: DEBUG
     type: string
@@ -44,12 +44,12 @@ variables:
     label: DEBUG DEPTH
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: DEBUG_MAX_ARRAY
     label: DEBUG MAX ARRAY
     type: string
     required: false
-    default: "100"
+    default: '100'
   - name: DEBUG_EXPAND
     label: DEBUG EXPAND
     type: string

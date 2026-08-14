@@ -32,7 +32,10 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const ids = appIds.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => !isNaN(n));
+      const ids = appIds
+        .split(',')
+        .map((s) => parseInt(s.trim(), 10))
+        .filter((n) => !isNaN(n));
       if (ids.length === 0) throw new Error(t('apex.git.appIdsRequired'));
       await api.post(`/services/${serviceId}/apex/git/export`, {
         workspace,
@@ -51,7 +54,10 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
   const importMutation = useMutation({
     mutationFn: async () => {
       const ids = appIds.trim()
-        ? appIds.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => !isNaN(n))
+        ? appIds
+            .split(',')
+            .map((s) => parseInt(s.trim(), 10))
+            .filter((n) => !isNaN(n))
         : undefined;
       await api.post(`/services/${serviceId}/apex/git/import`, {
         workspace,
@@ -76,7 +82,11 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
           <GitBranch className="w-5 h-5" /> {t('apex.git.title')}
         </h2>
-        <button onClick={refreshStatus} disabled={isLoading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+        <button
+          onClick={refreshStatus}
+          disabled={isLoading}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
           <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -90,7 +100,9 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
           <div className="text-sm space-y-1">
             <div className="flex justify-between">
               <span className="text-gray-500 dark:text-gray-400">{t('apex.git.repo')}</span>
-              <span className="text-gray-900 dark:text-white truncate max-w-[60%]">{status.repoUrl}</span>
+              <span className="text-gray-900 dark:text-white truncate max-w-[60%]">
+                {status.repoUrl}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-500 dark:text-gray-400">{t('apex.git.branch')}</span>
@@ -106,7 +118,9 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
               </div>
             )}
             {status.dirty && (
-              <div className="text-xs text-amber-600 dark:text-amber-400">{t('apex.git.dirtyWarning')}</div>
+              <div className="text-xs text-amber-600 dark:text-amber-400">
+                {t('apex.git.dirtyWarning')}
+              </div>
             )}
           </div>
 
@@ -122,7 +136,9 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
             {showConfig && (
               <div className="space-y-3 mb-4">
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.git.appIds')}</label>
+                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                    {t('apex.git.appIds')}
+                  </label>
                   <input
                     type="text"
                     value={appIds}
@@ -132,7 +148,9 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.git.workspace')}</label>
+                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                    {t('apex.git.workspace')}
+                  </label>
                   <input
                     type="text"
                     value={workspace}
@@ -141,7 +159,9 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.git.branch')}</label>
+                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                    {t('apex.git.branch')}
+                  </label>
                   <input
                     type="text"
                     value={branch}
@@ -150,7 +170,9 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.git.commitMessage')}</label>
+                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                    {t('apex.git.commitMessage')}
+                  </label>
                   <input
                     type="text"
                     value={message}

@@ -47,19 +47,27 @@ function validateJumpHost(jumpHost: string): string {
 export function buildSshArgs(
   vmKeyPath: string,
   jumpHost?: string,
-  providerKeyPath = PROVIDER_KEY_PATH,
+  providerKeyPath = PROVIDER_KEY_PATH
 ): string[] {
   const args = [
-    '-o', 'StrictHostKeyChecking=accept-new',
-    '-o', `UserKnownHostsFile=${KNOWN_HOSTS_PATH}`,
-    '-o', 'ConnectTimeout=10',
-    '-o', 'BatchMode=yes',
-    '-i', vmKeyPath,
+    '-o',
+    'StrictHostKeyChecking=accept-new',
+    '-o',
+    `UserKnownHostsFile=${KNOWN_HOSTS_PATH}`,
+    '-o',
+    'ConnectTimeout=10',
+    '-o',
+    'BatchMode=yes',
+    '-i',
+    vmKeyPath,
   ];
 
   if (jumpHost) {
     const sanitized = validateJumpHost(jumpHost);
-    args.push('-o', `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=${KNOWN_HOSTS_PATH} -W %h:%p ${sanitized}`);
+    args.push(
+      '-o',
+      `ProxyCommand=ssh -i ${providerKeyPath} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=${KNOWN_HOSTS_PATH} -W %h:%p ${sanitized}`
+    );
   }
 
   return args;
@@ -94,7 +102,7 @@ export async function runPostDeploy(
   ipAddress: string,
   ephemeralKey: EphemeralKeyPair,
   provider: Provider,
-  logger: JobLogger,
+  logger: JobLogger
 ): Promise<Record<string, string>> {
   const collected: Record<string, string> = {};
   const creds = provider.credentials as Record<string, unknown>;
@@ -114,11 +122,9 @@ export async function runPostDeploy(
       validatePostDeployCommand(sshStep.command);
       validatePostDeploySaveAs(sshStep.saveAs);
 
-      const { stdout } = await execFileAsync('ssh', [
-        ...sshArgs,
-        `deploy@${ip}`,
-        sshStep.command,
-      ], { timeout: 30000 });
+      const { stdout } = await execFileAsync('ssh', [...sshArgs, `deploy@${ip}`, sshStep.command], {
+        timeout: 30000,
+      });
 
       const trimmed = stdout.trim();
       if (trimmed) {
@@ -140,7 +146,7 @@ export async function sshExec(
   args: string[],
   target: string,
   command: string,
-  options?: { timeout?: number },
+  options?: { timeout?: number }
 ): Promise<{ stdout: string; stderr: string }> {
   return execFileAsync('ssh', [...args, target, command], {
     timeout: options?.timeout || 30000,

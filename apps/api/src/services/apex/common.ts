@@ -111,7 +111,7 @@ export async function resolveApexTargets(service: Service): Promise<ApexTargets>
 export async function runOnDb(
   targets: ApexTargets,
   command: string,
-  options?: { timeout?: number },
+  options?: { timeout?: number }
 ): Promise<{ stdout: string; stderr: string }> {
   return sshExec(targets.sshArgs, `deploy@${targets.dbIp}`, command, options);
 }
@@ -122,7 +122,7 @@ export async function runOnDb(
 export async function runOnWeb(
   targets: ApexTargets,
   command: string,
-  options?: { timeout?: number },
+  options?: { timeout?: number }
 ): Promise<{ stdout: string; stderr: string }> {
   return sshExec(targets.sshArgs, `deploy@${targets.webIp}`, command, options);
 }
@@ -133,11 +133,15 @@ export async function runOnWeb(
 export async function scpToDb(
   targets: ApexTargets,
   localPath: string,
-  remotePath: string,
+  remotePath: string
 ): Promise<void> {
-  await execFileAsync('scp', [...targets.scpArgs, localPath, `deploy@${targets.dbIp}:${remotePath}`], {
-    timeout: 60000,
-  });
+  await execFileAsync(
+    'scp',
+    [...targets.scpArgs, localPath, `deploy@${targets.dbIp}:${remotePath}`],
+    {
+      timeout: 60000,
+    }
+  );
 }
 
 /**
@@ -146,11 +150,15 @@ export async function scpToDb(
 export async function scpToWeb(
   targets: ApexTargets,
   localPath: string,
-  remotePath: string,
+  remotePath: string
 ): Promise<void> {
-  await execFileAsync('scp', [...targets.scpArgs, localPath, `deploy@${targets.webIp}:${remotePath}`], {
-    timeout: 60000,
-  });
+  await execFileAsync(
+    'scp',
+    [...targets.scpArgs, localPath, `deploy@${targets.webIp}:${remotePath}`],
+    {
+      timeout: 60000,
+    }
+  );
 }
 
 /**
@@ -171,7 +179,7 @@ export async function uploadRuntimeScript(
   targets: ApexTargets,
   scriptName: string,
   remotePath: string,
-  vm: 'db' | 'web' = 'db',
+  vm: 'db' | 'web' = 'db'
 ): Promise<void> {
   const localPath = stageRuntimeScript(scriptName);
   if (vm === 'db') {

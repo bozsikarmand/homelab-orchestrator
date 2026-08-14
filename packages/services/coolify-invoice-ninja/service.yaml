@@ -2,7 +2,7 @@ slug: coolify-invoice-ninja
 name: Invoice Ninja
 displayName: Invoice Ninja
 description: The leading open-source invoicing platform
-version: "5"
+version: '5'
 icon: app-window
 category: apps
 tags:
@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: APP_NAME
     label: APP NAME
     type: string
@@ -56,17 +56,17 @@ variables:
     label: APP DEBUG
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: REQUIRE_HTTPS
     label: REQUIRE HTTPS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: PHANTOMJS_PDF_GENERATION
     label: PHANTOMJS PDF GENERATION
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: PDF_GENERATOR
     label: PDF GENERATOR
     type: string
@@ -76,7 +76,7 @@ variables:
     label: TRUSTED PROXIES
     type: string
     required: false
-    default: "*"
+    default: '*'
   - name: QUEUE_CONNECTION
     label: QUEUE CONNECTION
     type: string
@@ -97,7 +97,7 @@ variables:
     label: REDIS PORT
     type: string
     required: false
-    default: "6379"
+    default: '6379'
   - name: DB_HOST
     label: DB HOST
     type: string
@@ -107,7 +107,7 @@ variables:
     label: DB PORT
     type: string
     required: false
-    default: "3306"
+    default: '3306'
   - name: DB_DATABASE
     label: DB DATABASE
     type: string

@@ -25,7 +25,9 @@ export function BackupsStep({ onNext, onBack }: Props) {
         enabled: enableBackups,
         retentionDays,
       });
-      toast.success(enableBackups ? t('setup.backups.backupsEnabled') : t('setup.backups.backupsSkipped'));
+      toast.success(
+        enableBackups ? t('setup.backups.backupsEnabled') : t('setup.backups.backupsSkipped')
+      );
       onNext();
     } catch (err: any) {
       toast.error(err.message);
@@ -38,7 +40,9 @@ export function BackupsStep({ onNext, onBack }: Props) {
     <div className="space-y-6">
       <div className="text-center">
         <Archive className="mx-auto h-12 w-12 text-brand-600 dark:text-brand-400" />
-        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">{t('setup.backups.title')}</h2>
+        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+          {t('setup.backups.title')}
+        </h2>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           {t('setup.backups.description')}
         </p>
@@ -47,7 +51,9 @@ export function BackupsStep({ onNext, onBack }: Props) {
       {/* Enable toggle */}
       <div className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-4">
         <div>
-          <h3 className="font-medium text-gray-900 dark:text-white">{t('setup.backups.enableBackups')}</h3>
+          <h3 className="font-medium text-gray-900 dark:text-white">
+            {t('setup.backups.enableBackups')}
+          </h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {t('setup.backups.recommended')}
           </p>
@@ -58,9 +64,11 @@ export function BackupsStep({ onNext, onBack }: Props) {
             enableBackups ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
           }`}
         >
-          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-            enableBackups ? 'translate-x-6' : 'translate-x-1'
-          }`} />
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              enableBackups ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
         </button>
       </div>
 
@@ -91,8 +99,12 @@ export function BackupsStep({ onNext, onBack }: Props) {
             {SCHEDULE_KEYS.map((key) => (
               <div key={key} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-white">{t(`setup.backups.schedules.${key}.label`)}</span>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{t(`setup.backups.schedules.${key}.desc`)}</p>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    {t(`setup.backups.schedules.${key}.label`)}
+                  </span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t(`setup.backups.schedules.${key}.desc`)}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                   <Clock className="w-3 h-3" />
@@ -121,7 +133,11 @@ export function BackupsStep({ onNext, onBack }: Props) {
           disabled={saving}
           className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
-          {saving ? t('common.saving') : enableBackups ? t('setup.backups.enableAndContinue') : t('setup.backups.skipAndContinue')}
+          {saving
+            ? t('common.saving')
+            : enableBackups
+              ? t('setup.backups.enableAndContinue')
+              : t('setup.backups.skipAndContinue')}
         </button>
       </div>
     </div>

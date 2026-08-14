@@ -3,7 +3,7 @@ name: Langfuse
 displayName: Langfuse
 description: Langfuse is an open-source LLM engineering platform that helps
   teams collaboratively debug, analyze, and iterate on their LLM applications.
-version: "3"
+version: '3'
 icon: brain
 category: ai
 tags:
@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_LANGFUSE
     label: FQDN LANGFUSE
     type: string
@@ -70,12 +70,12 @@ variables:
     label: TELEMETRY ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES
     label: LANGFUSE ENABLE EXPERIMENTAL FEATURES
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SERVICE_USER_CLICKHOUSE
     label: USER CLICKHOUSE
     type: string
@@ -90,7 +90,7 @@ variables:
     label: LANGFUSE USE AZURE BLOB
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET
     label: LANGFUSE S3 EVENT UPLOAD BUCKET
     type: string
@@ -121,7 +121,7 @@ variables:
     label: LANGFUSE S3 EVENT UPLOAD FORCE PATH STYLE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: LANGFUSE_S3_EVENT_UPLOAD_PREFIX
     label: LANGFUSE S3 EVENT UPLOAD PREFIX
     type: string
@@ -157,7 +157,7 @@ variables:
     label: LANGFUSE S3 MEDIA UPLOAD FORCE PATH STYLE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX
     label: LANGFUSE S3 MEDIA UPLOAD PREFIX
     type: string
@@ -167,7 +167,7 @@ variables:
     label: LANGFUSE S3 BATCH EXPORT ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET
     label: LANGFUSE S3 BATCH EXPORT BUCKET
     type: string
@@ -207,17 +207,17 @@ variables:
     label: LANGFUSE S3 BATCH EXPORT FORCE PATH STYLE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: LANGFUSE_INGESTION_QUEUE_DELAY_MS
     label: LANGFUSE INGESTION QUEUE DELAY MS
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: LANGFUSE_INGESTION_CLICKHOUSE_WRITE_INTERVAL_MS
     label: LANGFUSE INGESTION CLICKHOUSE WRITE INTERVAL MS
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: SERVICE_PASSWORD_REDIS
     label: PASSWORD REDIS
     type: password
@@ -233,7 +233,7 @@ variables:
     label: SMTP CONNECTION URL
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_BASE64_NEXTAUTHSECRET
     label: BASE64 NEXTAUTHSECRET
     type: password
@@ -244,7 +244,7 @@ variables:
     label: AUTH DISABLE SIGNUP
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: HOSTNAME
     label: HOSTNAME
     type: string

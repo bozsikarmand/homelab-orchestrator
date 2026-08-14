@@ -87,10 +87,12 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
     lines.push(`homelab_jobs_active ${activeJobs}`);
 
     // --- Backups ---
-    const backups = await backupRepository.groupBy({
-      by: ['type', 'status'],
-      _count: true,
-    }).catch(() => []);
+    const backups = await backupRepository
+      .groupBy({
+        by: ['type', 'status'],
+        _count: true,
+      })
+      .catch(() => []);
     if (backups.length > 0) {
       lines.push('# HELP homelab_backups_total Number of backups by type and status');
       lines.push('# TYPE homelab_backups_total gauge');
@@ -98,14 +100,20 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
         lines.push(`homelab_backups_total{type="${b.type}",status="${b.status}"} ${b._count}`);
       }
 
-      const lastBackup = await backupRepository.findFirst({
-        where: { status: 'COMPLETED' },
-        orderBy: { completedAt: 'desc' },
-        select: { completedAt: true },
-      }).catch(() => null);
-      lines.push('# HELP homelab_backup_last_success_timestamp Unix timestamp of last successful backup');
+      const lastBackup = await backupRepository
+        .findFirst({
+          where: { status: 'COMPLETED' },
+          orderBy: { completedAt: 'desc' },
+          select: { completedAt: true },
+        })
+        .catch(() => null);
+      lines.push(
+        '# HELP homelab_backup_last_success_timestamp Unix timestamp of last successful backup'
+      );
       lines.push('# TYPE homelab_backup_last_success_timestamp gauge');
-      lines.push(`homelab_backup_last_success_timestamp ${lastBackup?.completedAt ? Math.floor(lastBackup.completedAt.getTime() / 1000) : 0}`);
+      lines.push(
+        `homelab_backup_last_success_timestamp ${lastBackup?.completedAt ? Math.floor(lastBackup.completedAt.getTime() / 1000) : 0}`
+      );
     }
 
     // --- API info ---
@@ -119,19 +127,25 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
     lines.push(`homelab_api_info{version="1.0.0",node_version="${process.version}"} 1`);
 
     // --- Health check status per service/server ---
-    const latestHealth = await healthCheckResultRepository.findMany({
-      where: {},
-      orderBy: { checkedAt: 'desc' },
-      distinct: ['targetType', 'targetId'],
-      select: { targetType: true, targetId: true, status: true, checkedAt: true },
-    }).catch(() => []);
+    const latestHealth = await healthCheckResultRepository
+      .findMany({
+        where: {},
+        orderBy: { checkedAt: 'desc' },
+        distinct: ['targetType', 'targetId'],
+        select: { targetType: true, targetId: true, status: true, checkedAt: true },
+      })
+      .catch(() => []);
 
     if (latestHealth.length > 0) {
-      lines.push('# HELP homelab_health_check_status Latest health check status (1=UP, 0=DOWN/DEGRADED)');
+      lines.push(
+        '# HELP homelab_health_check_status Latest health check status (1=UP, 0=DOWN/DEGRADED)'
+      );
       lines.push('# TYPE homelab_health_check_status gauge');
       for (const h of latestHealth) {
         const value = h.status === 'UP' ? 1 : 0;
-        lines.push(`homelab_health_check_status{target_type="${h.targetType}",target_id="${h.targetId}"} ${value}`);
+        lines.push(
+          `homelab_health_check_status{target_type="${h.targetType}",target_id="${h.targetId}"} ${value}`
+        );
       }
     }
 

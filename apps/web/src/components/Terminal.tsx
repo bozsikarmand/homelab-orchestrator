@@ -17,7 +17,9 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
   const xtermRef = useRef<XTerm | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
-  const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('connecting');
+  const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>(
+    'connecting'
+  );
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
             xterm.writeln('\x1b[32m● Connected!\x1b[0m\r\n');
             break;
           case 'data':
-            xterm.write(Uint8Array.from(atob(msg.data), c => c.charCodeAt(0)));
+            xterm.write(Uint8Array.from(atob(msg.data), (c) => c.charCodeAt(0)));
             break;
           case 'error':
             setStatus('error');
@@ -114,10 +116,12 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
     // Terminal input → WebSocket
     xterm.onData((data) => {
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
-          type: 'input',
-          data: btoa(data),
-        }));
+        ws.send(
+          JSON.stringify({
+            type: 'input',
+            data: btoa(data),
+          })
+        );
       }
     });
 
@@ -125,11 +129,13 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
     const handleResize = () => {
       fitAddon.fit();
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
-          type: 'resize',
-          cols: xterm.cols,
-          rows: xterm.rows,
-        }));
+        ws.send(
+          JSON.stringify({
+            type: 'resize',
+            cols: xterm.cols,
+            rows: xterm.rows,
+          })
+        );
       }
     };
 
@@ -155,17 +161,25 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-4 py-2 bg-gray-900 border-b border-gray-700">
         <div className="flex items-center gap-2">
-          <div className={`w-2 h-2 rounded-full ${
-            status === 'connected' ? 'bg-green-500' :
-            status === 'connecting' ? 'bg-yellow-500 animate-pulse' :
-            status === 'error' ? 'bg-red-500' :
-            'bg-gray-500'
-          }`} />
+          <div
+            className={`w-2 h-2 rounded-full ${
+              status === 'connected'
+                ? 'bg-green-500'
+                : status === 'connecting'
+                  ? 'bg-yellow-500 animate-pulse'
+                  : status === 'error'
+                    ? 'bg-red-500'
+                    : 'bg-gray-500'
+            }`}
+          />
           <span className="text-sm text-gray-300">
-            {status === 'connected' ? t('terminal.connected') :
-             status === 'connecting' ? t('terminal.connecting') :
-             status === 'error' ? t('terminal.error', { message: errorMsg }) :
-             t('terminal.disconnected')}
+            {status === 'connected'
+              ? t('terminal.connected')
+              : status === 'connecting'
+                ? t('terminal.connecting')
+                : status === 'error'
+                  ? t('terminal.error', { message: errorMsg })
+                  : t('terminal.disconnected')}
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -176,10 +190,7 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
             {t('common.clear')}
           </button>
           {onClose && (
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-white text-sm"
-            >
+            <button onClick={onClose} className="text-gray-400 hover:text-white text-sm">
               {t('jobs.close')}
             </button>
           )}

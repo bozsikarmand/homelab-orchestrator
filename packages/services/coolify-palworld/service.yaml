@@ -37,47 +37,47 @@ variables:
     label: PUBLIC IP
     type: string
     required: false
-    default: ""
+    default: ''
   - name: RANDOMIZER_TYPE
     label: RANDOMIZER TYPE
     type: string
     required: false
-    default: ""
+    default: ''
   - name: REGION
     label: REGION
     type: string
     required: false
-    default: ""
+    default: ''
   - name: BOX64_DYNAREC_STRONGMEM
     label: BOX64 DYNAREC STRONGMEM
     type: string
     required: false
-    default: ""
+    default: ''
   - name: BOX64_DYNAREC_BIGBLOCK
     label: BOX64 DYNAREC BIGBLOCK
     type: string
     required: false
-    default: ""
+    default: ''
   - name: BOX64_DYNAREC_SAFEFLAGS
     label: BOX64 DYNAREC SAFEFLAGS
     type: string
     required: false
-    default: ""
+    default: ''
   - name: BOX64_DYNAREC_FASTROUND
     label: BOX64 DYNAREC FASTROUND
     type: string
     required: false
-    default: ""
+    default: ''
   - name: BOX64_DYNAREC_FASTNAN
     label: BOX64 DYNAREC FASTNAN
     type: string
     required: false
-    default: ""
+    default: ''
   - name: BOX64_DYNAREC_X87DOUBLE
     label: BOX64 DYNAREC X87DOUBLE
     type: string
     required: false
-    default: ""
+    default: ''
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

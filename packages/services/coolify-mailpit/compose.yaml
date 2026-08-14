@@ -9,7 +9,7 @@ services:
         source: ./htpasswd
         target: /data/htpasswd
         isDirectory: false
-        content: ""
+        content: ''
     environment:
       - SERVICE_FQDN_MAILPIT_8025
       - MP_MAX_MESSAGES=5000

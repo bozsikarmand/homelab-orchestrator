@@ -60,7 +60,8 @@ export async function handleBackupCreate(job: Job): Promise<void> {
 
       case 'ORACLE_EXPDB':
       case 'APEX_EXPORT': {
-        const apexConfig = job.data.config as { serviceId?: string; method?: 'expdp' | 'rman' } | undefined;
+        const apexConfig = job.data.config as
+          { serviceId?: string; method?: 'expdp' | 'rman' } | undefined;
         if (!apexConfig?.serviceId) {
           throw new Error('ORACLE_EXPDB/APEX_EXPORT backup requires config.serviceId');
         }

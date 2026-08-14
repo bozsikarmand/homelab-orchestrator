@@ -1,6 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { CheckCircle, Link, XCircle, PlayCircle, PauseCircle, MinusCircle, Shield, Rocket, Loader2, Clock } from 'lucide-react';
+import {
+  CheckCircle,
+  Link,
+  XCircle,
+  PlayCircle,
+  PauseCircle,
+  MinusCircle,
+  Shield,
+  Rocket,
+  Loader2,
+  Clock,
+} from 'lucide-react';
 
 const statusColors: Record<string, string> = {
   // Server
@@ -48,7 +59,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
       className={clsx(
         'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium',
         statusColors[status] || 'bg-gray-100 text-gray-700',
-        className,
+        className
       )}
       title={t(`status.${status}Description`, t(`status.${status}`, status))}
     >
@@ -58,7 +69,9 @@ export function StatusBadge({ status, className }: { status: string; className?:
           <span className="relative inline-flex rounded-full h-2 w-2 bg-current" />
         </span>
       )}
-      {Icon && <Icon className={clsx('h-3.5 w-3.5', pulsingStatuses.has(status) && 'animate-spin')} />}
+      {Icon && (
+        <Icon className={clsx('h-3.5 w-3.5', pulsingStatuses.has(status) && 'animate-spin')} />
+      )}
       {t(`status.${status}`, status)}
     </span>
   );

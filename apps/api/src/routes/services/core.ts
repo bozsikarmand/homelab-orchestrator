@@ -36,7 +36,9 @@ const deployServiceSchema = z.object({
   serverId: z.string(),
   catalogSlug: z.string().min(1),
   name: z.string().min(1).max(100),
-  config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).default({}),
+  config: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+    .default({}),
 });
 
 // Dependency graph for org
@@ -56,7 +58,12 @@ coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next)
       take: limit,
     });
 
-    const nodes = services.map((s) => ({ id: s.id, name: s.name, catalogSlug: s.catalogSlug, status: s.status }));
+    const nodes = services.map((s) => ({
+      id: s.id,
+      name: s.name,
+      catalogSlug: s.catalogSlug,
+      status: s.status,
+    }));
     const edges: { from: string; to: string }[] = [];
     const serviceIds = new Set(services.map((s) => s.id));
     for (const s of services) {
@@ -73,7 +80,10 @@ coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next)
   }
 });
 
-function topoSort(services: Array<{ id: string; dependsOn: string[] }>, edges: { from: string; to: string }[]) {
+function topoSort(
+  services: Array<{ id: string; dependsOn: string[] }>,
+  edges: { from: string; to: string }[]
+) {
   const inDegree = new Map<string, number>();
   for (const s of services) inDegree.set(s.id, 0);
   for (const e of edges) inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1);
@@ -92,69 +102,90 @@ function topoSort(services: Array<{ id: string; dependsOn: string[] }>, edges: {
 }
 
 // Service credential version history
-coreRouter.get('/:id/credentials/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const versions = await serviceCredentialVersionRepository.findMany({
-      where: { serviceId },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-      select: { id: true, createdAt: true, createdById: true },
-    });
-    res.json({ versions });
-  } catch (err) {
-    next(err);
+coreRouter.get(
+  '/:id/credentials/versions',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const versions = await serviceCredentialVersionRepository.findMany({
+        where: { serviceId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { id: true, createdAt: true, createdById: true },
+      });
+      res.json({ versions });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-coreRouter.post('/:id/credentials/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { credentials: true } });
-    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+coreRouter.post(
+  '/:id/credentials/versions',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const service = await serviceRepository.findUnique({
+        where: { id: serviceId },
+        select: { credentials: true },
+      });
+      if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const version = await serviceCredentialVersionRepository.create({
-      data: {
-        serviceId,
-        value: service.credentials || '',
-        createdById: req.user!.userId,
-      },
-    });
+      const version = await serviceCredentialVersionRepository.create({
+        data: {
+          serviceId,
+          value: service.credentials || '',
+          createdById: req.user!.userId,
+        },
+      });
 
-    await auditRequest(req, {
-      action: 'SERVICE_UPDATED',
-      resource: 'service',
-      resourceId: serviceId,
-      details: { credentialVersionSaved: version.id },
-    });
+      await auditRequest(req, {
+        action: 'SERVICE_UPDATED',
+        resource: 'service',
+        resourceId: serviceId,
+        details: { credentialVersionSaved: version.id },
+      });
 
-    res.status(201).json({ version });
-  } catch (err) {
-    next(err);
+      res.status(201).json({ version });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-coreRouter.post('/:id/credentials/versions/:versionId/restore', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const versionId = (req.params as Record<string, string>).versionId;
-    const version = await serviceCredentialVersionRepository.findUnique({ where: { id: versionId } });
-    if (!version || version.serviceId !== serviceId) throw new AppError(404, 'Version not found', 'NOT_FOUND');
+coreRouter.post(
+  '/:id/credentials/versions/:versionId/restore',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const versionId = (req.params as Record<string, string>).versionId;
+      const version = await serviceCredentialVersionRepository.findUnique({
+        where: { id: versionId },
+      });
+      if (!version || version.serviceId !== serviceId)
+        throw new AppError(404, 'Version not found', 'NOT_FOUND');
 
-    await serviceRepository.update({ where: { id: serviceId }, data: { credentials: version.value } });
+      await serviceRepository.update({
+        where: { id: serviceId },
+        data: { credentials: version.value },
+      });
 
-    await auditRequest(req, {
-      action: 'SERVICE_UPDATED',
-      resource: 'service',
-      resourceId: serviceId,
-      details: { credentialVersionRestored: versionId },
-    });
+      await auditRequest(req, {
+        action: 'SERVICE_UPDATED',
+        resource: 'service',
+        resourceId: serviceId,
+        details: { credentialVersionRestored: versionId },
+      });
 
-    res.json({ success: true });
-  } catch (err) {
-    next(err);
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Git build statuses for a service
 coreRouter.get('/:id/builds', requireServiceAccess('VIEWER'), async (req, res, next) => {
@@ -174,12 +205,14 @@ coreRouter.get('/:id/builds', requireServiceAccess('VIEWER'), async (req, res, n
 coreRouter.post('/:id/builds', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const body = z.object({
-      commitSha: z.string().min(1),
-      branch: z.string().optional(),
-      status: z.enum(['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE', 'CANCELLED']),
-      logUrl: z.string().url().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        commitSha: z.string().min(1),
+        branch: z.string().optional(),
+        status: z.enum(['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE', 'CANCELLED']),
+        logUrl: z.string().url().optional(),
+      })
+      .parse(req.body);
 
     const build = await gitBuildStatusRepository.create({
       data: { serviceId, ...body },
@@ -201,11 +234,13 @@ coreRouter.post('/:id/builds', requireServiceAccess('ADMIN'), async (req, res, n
 coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const buildId = (req.params as Record<string, string>).buildId;
-    const body = z.object({
-      status: z.enum(['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE', 'CANCELLED']).optional(),
-      logUrl: z.string().url().optional(),
-      completedAt: z.string().datetime().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        status: z.enum(['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE', 'CANCELLED']).optional(),
+        logUrl: z.string().url().optional(),
+        completedAt: z.string().datetime().optional(),
+      })
+      .parse(req.body);
 
     const data: Record<string, unknown> = { ...body };
     if (body.completedAt) data.completedAt = new Date(body.completedAt);
@@ -242,7 +277,10 @@ coreRouter.get('/:id/drift', requireServiceAccess('VIEWER'), async (req, res, ne
 coreRouter.post('/:id/drift', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true, config: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { orgId: true, serverId: true, config: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const job = await jobRepository.create({
@@ -280,8 +318,12 @@ coreRouter.get('/:id/slo', requireServiceAccess('VIEWER'), async (req, res, next
     const up = results.filter((r) => r.status === 'UP').length;
     const availability = (up / total) * 100;
     const latencies = results.map((r) => r.latencyMs ?? 0).filter((l) => l > 0);
-    const avgLatency = latencies.length ? latencies.reduce((a, b) => a + b, 0) / latencies.length : 0;
-    const p95Latency = latencies.length ? latencies.sort((a, b) => a - b)[Math.floor(latencies.length * 0.95)] : 0;
+    const avgLatency = latencies.length
+      ? latencies.reduce((a, b) => a + b, 0) / latencies.length
+      : 0;
+    const p95Latency = latencies.length
+      ? latencies.sort((a, b) => a - b)[Math.floor(latencies.length * 0.95)]
+      : 0;
 
     res.json({
       slo,
@@ -301,13 +343,18 @@ coreRouter.get('/:id/slo', requireServiceAccess('VIEWER'), async (req, res, next
 coreRouter.put('/:id/slo', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const body = z.object({
-      targetAvailability: z.number().min(0).max(100).optional(),
-      targetLatencyMs: z.number().int().min(1).optional().nullable(),
-      lookbackDays: z.number().int().min(1).optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        targetAvailability: z.number().min(0).max(100).optional(),
+        targetLatencyMs: z.number().int().min(1).optional().nullable(),
+        lookbackDays: z.number().int().min(1).optional(),
+      })
+      .parse(req.body);
 
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { orgId: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const slo = await serviceSloRepository.upsert({
@@ -347,7 +394,10 @@ coreRouter.get('/:id/vulnerabilities', requireServiceAccess('VIEWER'), async (re
 coreRouter.post('/:id/vulnerabilities', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { orgId: true, serverId: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const job = await jobRepository.create({
@@ -387,8 +437,13 @@ coreRouter.get('/:id/tf-state', requireServiceAccess('VIEWER'), async (req, res,
 coreRouter.post('/:id/tf-state', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { tfStatePath: true } });
-    const stateJson = service?.tfStatePath ? JSON.stringify({ path: service.tfStatePath, note: 'snapshot' }) : '{}';
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { tfStatePath: true },
+    });
+    const stateJson = service?.tfStatePath
+      ? JSON.stringify({ path: service.tfStatePath, note: 'snapshot' })
+      : '{}';
 
     const snapshot = await tfStateSnapshotRepository.create({
       data: { serviceId, stateJson, locked: false },
@@ -400,31 +455,39 @@ coreRouter.post('/:id/tf-state', requireServiceAccess('ADMIN'), async (req, res,
   }
 });
 
-coreRouter.post('/:id/tf-state/:snapshotId/lock', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const snapshotId = (req.params as Record<string, string>).snapshotId;
-    const snapshot = await tfStateSnapshotRepository.update({
-      where: { id: snapshotId },
-      data: { locked: true, lockedAt: new Date(), lockedById: req.user!.userId },
-    });
-    res.json({ snapshot });
-  } catch (err) {
-    next(err);
+coreRouter.post(
+  '/:id/tf-state/:snapshotId/lock',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const snapshotId = (req.params as Record<string, string>).snapshotId;
+      const snapshot = await tfStateSnapshotRepository.update({
+        where: { id: snapshotId },
+        data: { locked: true, lockedAt: new Date(), lockedById: req.user!.userId },
+      });
+      res.json({ snapshot });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-coreRouter.post('/:id/tf-state/:snapshotId/unlock', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const snapshotId = (req.params as Record<string, string>).snapshotId;
-    const snapshot = await tfStateSnapshotRepository.update({
-      where: { id: snapshotId },
-      data: { locked: false, lockedAt: null, lockedById: null },
-    });
-    res.json({ snapshot });
-  } catch (err) {
-    next(err);
+coreRouter.post(
+  '/:id/tf-state/:snapshotId/unlock',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const snapshotId = (req.params as Record<string, string>).snapshotId;
+      const snapshot = await tfStateSnapshotRepository.update({
+        where: { id: snapshotId },
+        data: { locked: false, lockedAt: null, lockedById: null },
+      });
+      res.json({ snapshot });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Service mesh / mTLS policy for a service
 coreRouter.get('/:id/mesh-policy', requireServiceAccess('VIEWER'), async (req, res, next) => {
@@ -440,14 +503,19 @@ coreRouter.get('/:id/mesh-policy', requireServiceAccess('VIEWER'), async (req, r
 coreRouter.put('/:id/mesh-policy', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { orgId: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const body = z.object({
-      mtlsEnabled: z.boolean().optional(),
-      ingressEnabled: z.boolean().optional(),
-      allowedServices: z.array(z.string()).optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        mtlsEnabled: z.boolean().optional(),
+        ingressEnabled: z.boolean().optional(),
+        allowedServices: z.array(z.string()).optional(),
+      })
+      .parse(req.body);
 
     const policy = await serviceMeshPolicyRepository.upsert({
       where: { serviceId },
@@ -472,11 +540,13 @@ coreRouter.put('/:id/mesh-policy', requireServiceAccess('ADMIN'), async (req, re
 coreRouter.patch('/:id/deployment', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const body = z.object({
-      deploymentMode: z.enum(['standard', 'blue-green', 'canary']).optional(),
-      activeColor: z.enum(['blue', 'green']).optional().nullable(),
-      canaryWeight: z.number().int().min(0).max(100).optional().nullable(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        deploymentMode: z.enum(['standard', 'blue-green', 'canary']).optional(),
+        activeColor: z.enum(['blue', 'green']).optional().nullable(),
+        canaryWeight: z.number().int().min(0).max(100).optional().nullable(),
+      })
+      .parse(req.body);
 
     const service = await serviceRepository.update({
       where: { id: serviceId },
@@ -500,9 +570,13 @@ coreRouter.patch('/:id/deployment', requireServiceAccess('ADMIN'), async (req, r
 coreRouter.post('/:id/switch-color', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { activeColor: true, deploymentMode: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { activeColor: true, deploymentMode: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (service.deploymentMode !== 'blue-green') throw new AppError(400, 'Service is not in blue-green mode', 'INVALID_STATUS');
+    if (service.deploymentMode !== 'blue-green')
+      throw new AppError(400, 'Service is not in blue-green mode', 'INVALID_STATUS');
 
     const newColor = service.activeColor === 'blue' ? 'green' : 'blue';
     const updated = await serviceRepository.update({
@@ -528,10 +602,12 @@ coreRouter.post('/:id/switch-color', requireServiceAccess('ADMIN'), async (req, 
 coreRouter.patch('/:id/health-check', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const body = z.object({
-      healthCheckPath: z.string().min(1).optional(),
-      healthCheckPort: z.number().int().min(1).max(65535).optional().nullable(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        healthCheckPath: z.string().min(1).optional(),
+        healthCheckPort: z.number().int().min(1).max(65535).optional().nullable(),
+      })
+      .parse(req.body);
 
     const service = await serviceRepository.update({
       where: { id: serviceId },
@@ -559,7 +635,10 @@ coreRouter.patch('/:id/health-check', requireServiceAccess('ADMIN'), async (req,
 coreRouter.post('/:id/migrate', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { orgId: true, serverId: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const body = z.object({ command: z.string().min(1).default('migrate') }).parse(req.body);
@@ -574,7 +653,11 @@ coreRouter.post('/:id/migrate', requireServiceAccess('ADMIN'), async (req, res, 
       },
     });
 
-    await jobQueue.add('db-migration', { jobId: job.id, serviceId, command: body.command }, { attempts: 1 });
+    await jobQueue.add(
+      'db-migration',
+      { jobId: job.id, serviceId, command: body.command },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_DEPLOYED',
@@ -593,13 +676,15 @@ coreRouter.post('/:id/migrate', requireServiceAccess('ADMIN'), async (req, res, 
 coreRouter.patch('/:id/autoscale', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const body = z.object({
-      autoScaleEnabled: z.boolean().optional(),
-      autoScaleMinReplicas: z.number().int().min(1).optional(),
-      autoScaleMaxReplicas: z.number().int().min(1).optional(),
-      autoScaleCpuThreshold: z.number().min(0).max(100).optional(),
-      autoScaleMemoryThreshold: z.number().min(0).max(100).optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        autoScaleEnabled: z.boolean().optional(),
+        autoScaleMinReplicas: z.number().int().min(1).optional(),
+        autoScaleMaxReplicas: z.number().int().min(1).optional(),
+        autoScaleCpuThreshold: z.number().min(0).max(100).optional(),
+        autoScaleMemoryThreshold: z.number().min(0).max(100).optional(),
+      })
+      .parse(req.body);
 
     const service = await serviceRepository.update({
       where: { id: serviceId },
@@ -658,7 +743,11 @@ coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res
           triggeredById: req.user!.userId,
         },
       });
-      await jobQueue.add('deploy-service', { jobId: job.id, serviceId, catalogSlug: service?.catalogSlug }, { attempts: 1 });
+      await jobQueue.add(
+        'deploy-service',
+        { jobId: job.id, serviceId, catalogSlug: service?.catalogSlug },
+        { attempts: 1 }
+      );
       jobs.push(job.id);
     }
 
@@ -694,7 +783,10 @@ coreRouter.get('/:id/versions', requireServiceAccess('VIEWER'), async (req, res,
 coreRouter.post('/:id/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { config: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { config: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const version = await serviceVersionRepository.create({
@@ -719,47 +811,55 @@ coreRouter.post('/:id/versions', requireServiceAccess('ADMIN'), async (req, res,
 });
 
 // Rollback service to a previous version and redeploy
-coreRouter.post('/:id/rollback/:versionId', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const versionId = (req.params as Record<string, string>).versionId;
+coreRouter.post(
+  '/:id/rollback/:versionId',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const versionId = (req.params as Record<string, string>).versionId;
 
-    const [service, version] = await Promise.all([
-      serviceRepository.findUnique({ where: { id: serviceId } }),
-      serviceVersionRepository.findFirst({ where: { id: versionId, serviceId } }),
-    ]);
+      const [service, version] = await Promise.all([
+        serviceRepository.findUnique({ where: { id: serviceId } }),
+        serviceVersionRepository.findFirst({ where: { id: versionId, serviceId } }),
+      ]);
 
-    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (!version) throw new AppError(404, 'Version not found', 'NOT_FOUND');
+      if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+      if (!version) throw new AppError(404, 'Version not found', 'NOT_FOUND');
 
-    await serviceRepository.update({
-      where: { id: serviceId },
-      data: { config: version.config as any },
-    });
+      await serviceRepository.update({
+        where: { id: serviceId },
+        data: { config: version.config as any },
+      });
 
-    const job = await jobRepository.create({
-      data: {
-        orgId: service.orgId,
-        type: 'DEPLOY_SERVICE',
+      const job = await jobRepository.create({
+        data: {
+          orgId: service.orgId,
+          type: 'DEPLOY_SERVICE',
+          serviceId,
+          triggeredById: req.user!.userId,
+        },
+      });
+
+      await jobQueue.add('deploy-service', {
+        jobId: job.id,
         serviceId,
-        triggeredById: req.user!.userId,
-      },
-    });
+        catalogSlug: service.catalogSlug,
+      });
 
-    await jobQueue.add('deploy-service', { jobId: job.id, serviceId, catalogSlug: service.catalogSlug });
+      await auditRequest(req, {
+        action: 'SERVICE_DEPLOYED',
+        resource: 'service',
+        resourceId: serviceId,
+        details: { rollbackToVersion: versionId },
+      });
 
-    await auditRequest(req, {
-      action: 'SERVICE_DEPLOYED',
-      resource: 'service',
-      resourceId: serviceId,
-      details: { rollbackToVersion: versionId },
-    });
-
-    res.json({ success: true, jobId: job.id });
-  } catch (err) {
-    next(err);
+      res.json({ success: true, jobId: job.id });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Update service tags
 coreRouter.patch('/:id/tags', requireServiceAccess('ADMIN'), async (req, res, next) => {
@@ -878,7 +978,11 @@ coreRouter.post('/', async (req, res, next) => {
       },
     });
     if (existingDeploy) {
-      throw new AppError(409, 'A deployment for this service is already in progress', 'DEPLOY_IN_PROGRESS');
+      throw new AppError(
+        409,
+        'A deployment for this service is already in progress',
+        'DEPLOY_IN_PROGRESS'
+      );
     }
 
     const service = await serviceRepository.create({
@@ -903,13 +1007,17 @@ coreRouter.post('/', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('deploy-service', {
-      jobId: job.id,
-      serviceId: service.id,
-      serverId: data.serverId,
-      catalogSlug: data.catalogSlug,
-      config: data.config,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'deploy-service',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+        serverId: data.serverId,
+        catalogSlug: data.catalogSlug,
+        config: data.config,
+      },
+      { attempts: 1 }
+    );
 
     await serviceRepository.update({
       where: { id: service.id },
@@ -960,7 +1068,11 @@ coreRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, re
         for (const [k, v] of Object.entries(secrets)) {
           if (k.startsWith('_postdeploy_')) {
             const key = k.replace('_postdeploy_', '');
-            try { postDeploySecrets[key] = JSON.parse(v); } catch { postDeploySecrets[key] = v; }
+            try {
+              postDeploySecrets[key] = JSON.parse(v);
+            } catch {
+              postDeploySecrets[key] = v;
+            }
           } else {
             configSecrets[k] = v;
           }
@@ -1011,10 +1123,14 @@ coreRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, next) 
       },
     });
 
-    await jobQueue.add('destroy-service', {
-      jobId: job.id,
-      serviceId: service.id,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'destroy-service',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+      },
+      { attempts: 1 }
+    );
 
     await serviceRepository.update({
       where: { id: service.id },
@@ -1040,7 +1156,8 @@ coreRouter.post('/:id/start', requireServiceAccess('MEMBER'), async (req, res, n
 
     const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (service.status !== 'STOPPED') throw new AppError(400, 'Service is not stopped', 'INVALID_STATUS');
+    if (service.status !== 'STOPPED')
+      throw new AppError(400, 'Service is not stopped', 'INVALID_STATUS');
 
     const job = await jobRepository.create({
       data: {
@@ -1054,7 +1171,11 @@ coreRouter.post('/:id/start', requireServiceAccess('MEMBER'), async (req, res, n
 
     await jobQueue.add('start-service', { jobId: job.id, serviceId: service.id });
 
-    await auditRequest(req, { action: 'SERVICE_STARTED', resource: 'service', resourceId: service.id });
+    await auditRequest(req, {
+      action: 'SERVICE_STARTED',
+      resource: 'service',
+      resourceId: service.id,
+    });
 
     res.json({ job });
   } catch (err) {
@@ -1069,7 +1190,8 @@ coreRouter.post('/:id/stop', requireServiceAccess('MEMBER'), async (req, res, ne
 
     const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (service.status !== 'RUNNING') throw new AppError(400, 'Service is not running', 'INVALID_STATUS');
+    if (service.status !== 'RUNNING')
+      throw new AppError(400, 'Service is not running', 'INVALID_STATUS');
 
     const job = await jobRepository.create({
       data: {
@@ -1083,37 +1205,8 @@ coreRouter.post('/:id/stop', requireServiceAccess('MEMBER'), async (req, res, ne
 
     await jobQueue.add('stop-service', { jobId: job.id, serviceId: service.id });
 
-    await auditRequest(req, { action: 'SERVICE_STOPPED', resource: 'service', resourceId: service.id });
-
-    res.json({ job });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Rotate credentials for a service
-coreRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-
-    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
-    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (service.status !== 'RUNNING') throw new AppError(400, 'Service must be running', 'INVALID_STATUS');
-
-    const job = await jobRepository.create({
-      data: {
-        type: 'ROTATE_CREDENTIALS',
-        orgId: service.orgId,
-        serviceId: service.id,
-        serverId: service.serverId,
-        triggeredById: req.user!.userId,
-      },
-    });
-
-    await jobQueue.add('rotate-credentials', { jobId: job.id, serviceId: service.id });
-
     await auditRequest(req, {
-      action: 'CREDENTIALS_ROTATED',
+      action: 'SERVICE_STOPPED',
       resource: 'service',
       resourceId: service.id,
     });
@@ -1123,6 +1216,44 @@ coreRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), async 
     next(err);
   }
 });
+
+// Rotate credentials for a service
+coreRouter.post(
+  '/:id/rotate-credentials',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+
+      const service = await serviceRepository.findUnique({ where: { id: serviceId } });
+      if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+      if (service.status !== 'RUNNING')
+        throw new AppError(400, 'Service must be running', 'INVALID_STATUS');
+
+      const job = await jobRepository.create({
+        data: {
+          type: 'ROTATE_CREDENTIALS',
+          orgId: service.orgId,
+          serviceId: service.id,
+          serverId: service.serverId,
+          triggeredById: req.user!.userId,
+        },
+      });
+
+      await jobQueue.add('rotate-credentials', { jobId: job.id, serviceId: service.id });
+
+      await auditRequest(req, {
+        action: 'CREDENTIALS_ROTATED',
+        resource: 'service',
+        resourceId: service.id,
+      });
+
+      res.json({ job });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // Deploy (redeploy) an existing service
 coreRouter.post('/:id/deploy', requireServiceAccess('ADMIN'), async (req, res, next) => {
@@ -1148,7 +1279,11 @@ coreRouter.post('/:id/deploy', requireServiceAccess('ADMIN'), async (req, res, n
       orgId: service.orgId,
     });
 
-    await auditRequest(req, { action: 'SERVICE_DEPLOYED', resource: 'service', resourceId: service.id });
+    await auditRequest(req, {
+      action: 'SERVICE_DEPLOYED',
+      resource: 'service',
+      resourceId: service.id,
+    });
 
     res.json({ job });
   } catch (err) {
@@ -1176,7 +1311,11 @@ coreRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, res,
 
     await jobQueue.add('restart-service', { jobId: job.id, serviceId: service.id });
 
-    await auditRequest(req, { action: 'SERVICE_RESTARTED', resource: 'service', resourceId: service.id });
+    await auditRequest(req, {
+      action: 'SERVICE_RESTARTED',
+      resource: 'service',
+      resourceId: service.id,
+    });
 
     res.json({ job });
   } catch (err) {
@@ -1213,7 +1352,10 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
       restart: 'SERVICE_RESTARTED',
       destroy: 'SERVICE_DESTROYED',
     } as const;
-    const prismaJobTypeMap: Record<string, 'START_SERVICE' | 'STOP_SERVICE' | 'RESTART_SERVICE' | 'DESTROY_SERVICE'> = {
+    const prismaJobTypeMap: Record<
+      string,
+      'START_SERVICE' | 'STOP_SERVICE' | 'RESTART_SERVICE' | 'DESTROY_SERVICE'
+    > = {
       start: 'START_SERVICE',
       stop: 'STOP_SERVICE',
       restart: 'RESTART_SERVICE',
@@ -1332,7 +1474,11 @@ coreRouter.patch('/:id/cost', requireServiceAccess('ADMIN'), async (req, res, ne
       details: { monthlyCost, costCurrency },
     });
 
-    res.json({ id: service.id, monthlyCost: service.monthlyCost, costCurrency: service.costCurrency });
+    res.json({
+      id: service.id,
+      monthlyCost: service.monthlyCost,
+      costCurrency: service.costCurrency,
+    });
   } catch (err) {
     next(err);
   }
@@ -1346,13 +1492,19 @@ coreRouter.patch('/:id/dependencies', requireServiceAccess('ADMIN'), async (req,
     const { dependsOn } = schema.parse(req.body);
 
     // Prevent self-dependency and ensure all IDs exist in the same org
-    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    const service = await serviceRepository.findUnique({
+      where: { id: serviceId },
+      select: { orgId: true },
+    });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const ids = [...new Set(dependsOn)].filter((id) => id !== serviceId);
     if (ids.length > 0) {
-      const existing = await serviceRepository.count({ where: { id: { in: ids }, orgId: service.orgId } });
-      if (existing !== ids.length) throw new AppError(400, 'One or more dependency IDs are invalid', 'INVALID_DEPENDENCIES');
+      const existing = await serviceRepository.count({
+        where: { id: { in: ids }, orgId: service.orgId },
+      });
+      if (existing !== ids.length)
+        throw new AppError(400, 'One or more dependency IDs are invalid', 'INVALID_DEPENDENCIES');
     }
 
     const updated = await serviceRepository.update({
@@ -1419,7 +1571,7 @@ coreRouter.put('/:id/resources', requireServiceAccess('ADMIN'), async (req, res,
 
     const infra = createProvider(
       service.server.provider.type,
-      service.server.provider.credentials as Record<string, unknown>,
+      service.server.provider.credentials as Record<string, unknown>
     );
 
     await infra.updateVM(String(service.vmId), config);
@@ -1452,7 +1604,7 @@ coreRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res, ne
 
     const infra = createProvider(
       service.server.provider.type,
-      service.server.provider.credentials as Record<string, unknown>,
+      service.server.provider.credentials as Record<string, unknown>
     );
 
     const vm = await infra.getVM(String(service.vmId));
@@ -1468,7 +1620,7 @@ coreRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res, ne
       _vmConfig: {
         cores: vm.config.cores,
         memory: vm.config.memory,
-        disks: vm.config.disks.map(d => ({ id: d.id, size: d.size })),
+        disks: vm.config.disks.map((d) => ({ id: d.id, size: d.size })),
         status: vm.status,
       },
     };
@@ -1491,124 +1643,174 @@ coreRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res, ne
 });
 
 // Upload file to service VM
-coreRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single('file'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const file = req.file;
-    if (!file) throw new AppError(400, 'No file uploaded', 'NO_FILE');
+coreRouter.post(
+  '/:id/upload',
+  requireServiceAccess('ADMIN'),
+  upload.single('file'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const file = req.file;
+      if (!file) throw new AppError(400, 'No file uploaded', 'NO_FILE');
 
-    const service = await serviceRepository.findUnique({
-      where: { id: serviceId },
-      include: { server: { include: { provider: true } } },
-    });
-    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (!service.ipAddress) throw new AppError(400, 'Service has no IP address', 'NO_IP');
+      const service = await serviceRepository.findUnique({
+        where: { id: serviceId },
+        include: { server: { include: { provider: true } } },
+      });
+      if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+      if (!service.ipAddress) throw new AppError(400, 'Service has no IP address', 'NO_IP');
 
-    const creds = service.server.provider.credentials as Record<string, unknown>;
-    const jumpHost = creds.sshJumpHost as string | undefined;
-    const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
-    const privateKey = readFileSync(sshKeyPath);
+      const creds = service.server.provider.credentials as Record<string, unknown>;
+      const jumpHost = creds.sshJumpHost as string | undefined;
+      const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+      const privateKey = readFileSync(sshKeyPath);
 
-    const dataPath = service.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
-    const isZip = file.originalname.endsWith('.zip');
-    const isTarGz = file.originalname.endsWith('.tar.gz') || file.originalname.endsWith('.tgz');
+      const dataPath =
+        service.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
+      const isZip = file.originalname.endsWith('.zip');
+      const isTarGz = file.originalname.endsWith('.tar.gz') || file.originalname.endsWith('.tgz');
 
-    if (!isZip && !isTarGz) {
-      try { unlinkSync(file.path); } catch { /* cleanup */ }
-      throw new AppError(400, 'Only .zip and .tar.gz files are supported', 'INVALID_FORMAT');
-    }
+      if (!isZip && !isTarGz) {
+        try {
+          unlinkSync(file.path);
+        } catch {
+          /* cleanup */
+        }
+        throw new AppError(400, 'Only .zip and .tar.gz files are supported', 'INVALID_FORMAT');
+      }
 
-    const fileData = readFileSync(file.path);
-    const magic = fileData.subarray(0, 4);
-    const isValidZip = isZip && magic[0] === 0x50 && magic[1] === 0x4B;
-    const isValidGzip = isTarGz && magic[0] === 0x1F && magic[1] === 0x8B;
-    if (!isValidZip && !isValidGzip) {
-      try { unlinkSync(file.path); } catch { /* cleanup */ }
-      throw new AppError(400, 'Invalid file format — file header does not match extension', 'INVALID_FORMAT');
-    }
+      const fileData = readFileSync(file.path);
+      const magic = fileData.subarray(0, 4);
+      const isValidZip = isZip && magic[0] === 0x50 && magic[1] === 0x4b;
+      const isValidGzip = isTarGz && magic[0] === 0x1f && magic[1] === 0x8b;
+      if (!isValidZip && !isValidGzip) {
+        try {
+          unlinkSync(file.path);
+        } catch {
+          /* cleanup */
+        }
+        throw new AppError(
+          400,
+          'Invalid file format — file header does not match extension',
+          'INVALID_FORMAT'
+        );
+      }
 
-    await new Promise<void>((resolve, reject) => {
-      const doUpload = (client: SSHClient) => {
-        client.sftp((err, sftp) => {
-          if (err) { client.end(); reject(err); return; }
+      await new Promise<void>((resolve, reject) => {
+        const doUpload = (client: SSHClient) => {
+          client.sftp((err, sftp) => {
+            if (err) {
+              client.end();
+              reject(err);
+              return;
+            }
 
-          const remotePath = `/tmp/upload-${Date.now()}${isZip ? '.zip' : '.tar.gz'}`;
-          const ws = sftp.createWriteStream(remotePath);
-          ws.on('close', () => {
-            const extractCmd = isZip
-              ? `cd ${dataPath} && sudo unzip -o -j ${remotePath} -d ${dataPath} && sudo rm ${remotePath}`
-              : `cd ${dataPath} && sudo tar xzf ${remotePath} --no-absolute-filenames && sudo rm ${remotePath}`;
+            const remotePath = `/tmp/upload-${Date.now()}${isZip ? '.zip' : '.tar.gz'}`;
+            const ws = sftp.createWriteStream(remotePath);
+            ws.on('close', () => {
+              const extractCmd = isZip
+                ? `cd ${dataPath} && sudo unzip -o -j ${remotePath} -d ${dataPath} && sudo rm ${remotePath}`
+                : `cd ${dataPath} && sudo tar xzf ${remotePath} --no-absolute-filenames && sudo rm ${remotePath}`;
 
-            client.exec(extractCmd, (err2, stream) => {
-              if (err2) { client.end(); reject(err2); return; }
-              stream.on('close', (code: number) => {
-                client.exec('systemctl --user restart game-server', (err3, stream2) => {
-                  if (err3) { client.end(); reject(err3); return; }
-                  stream2.on('close', () => {
-                    client.end();
-                    resolve();
+              client.exec(extractCmd, (err2, stream) => {
+                if (err2) {
+                  client.end();
+                  reject(err2);
+                  return;
+                }
+                stream.on('close', (code: number) => {
+                  client.exec('systemctl --user restart game-server', (err3, stream2) => {
+                    if (err3) {
+                      client.end();
+                      reject(err3);
+                      return;
+                    }
+                    stream2.on('close', () => {
+                      client.end();
+                      resolve();
+                    });
                   });
                 });
+                stream.stderr.on('data', () => {});
               });
-              stream.stderr.on('data', () => {});
+            });
+            ws.on('error', (e: Error) => {
+              client.end();
+              reject(e);
+            });
+            ws.end(fileData);
+          });
+        };
+
+        const targetClient = new SSHClient();
+        const connectOpts: any = {
+          host: service.ipAddress,
+          port: 22,
+          username: 'deploy',
+          privateKey,
+          readyTimeout: 30000,
+        };
+
+        if (jumpHost) {
+          const bastion = new SSHClient();
+          bastion.on('ready', () => {
+            bastion.forwardOut('127.0.0.1', 0, service.ipAddress!, 22, (err, stream) => {
+              if (err) {
+                bastion.end();
+                reject(err);
+                return;
+              }
+              targetClient.on('ready', () => doUpload(targetClient));
+              targetClient.on('error', (e) => {
+                bastion.end();
+                reject(e);
+              });
+              targetClient.connect({
+                ...connectOpts,
+                host: undefined,
+                port: undefined,
+                sock: stream,
+              });
             });
           });
-          ws.on('error', (e: Error) => { client.end(); reject(e); });
-          ws.end(fileData);
-        });
-      };
-
-      const targetClient = new SSHClient();
-      const connectOpts: any = {
-        host: service.ipAddress,
-        port: 22,
-        username: 'deploy',
-        privateKey,
-        readyTimeout: 30000,
-      };
-
-      if (jumpHost) {
-        const bastion = new SSHClient();
-        bastion.on('ready', () => {
-          bastion.forwardOut('127.0.0.1', 0, service.ipAddress!, 22, (err, stream) => {
-            if (err) { bastion.end(); reject(err); return; }
-            targetClient.on('ready', () => doUpload(targetClient));
-            targetClient.on('error', (e) => { bastion.end(); reject(e); });
-            targetClient.connect({ ...connectOpts, host: undefined, port: undefined, sock: stream });
+          bastion.on('error', reject);
+          const bastionUser = (creds.sshUsername as string) || 'root';
+          bastion.connect({
+            host: jumpHost.replace(/.*@/, ''),
+            port: 22,
+            username: bastionUser,
+            privateKey,
+            readyTimeout: 15000,
           });
-        });
-        bastion.on('error', reject);
-        const bastionUser = (creds.sshUsername as string) || 'root';
-        bastion.connect({
-          host: jumpHost.replace(/.*@/, ''),
-          port: 22,
-          username: bastionUser,
-          privateKey,
-          readyTimeout: 15000,
-        });
-        targetClient.on('close', () => bastion.end());
-      } else {
-        targetClient.on('ready', () => doUpload(targetClient));
-        targetClient.on('error', reject);
-        targetClient.connect(connectOpts);
-      }
-    });
+          targetClient.on('close', () => bastion.end());
+        } else {
+          targetClient.on('ready', () => doUpload(targetClient));
+          targetClient.on('error', reject);
+          targetClient.connect(connectOpts);
+        }
+      });
 
-    try { unlinkSync(file.path); } catch {}
+      try {
+        unlinkSync(file.path);
+      } catch {}
 
-    await auditRequest(req, {
-      action: 'SERVICE_UPDATED',
-      resource: 'service',
-      resourceId: service.id,
-      details: { upload: file.originalname, size: file.size },
-    });
+      await auditRequest(req, {
+        action: 'SERVICE_UPDATED',
+        resource: 'service',
+        resourceId: service.id,
+        details: { upload: file.originalname, size: file.size },
+      });
 
-    res.json({ success: true, filename: file.originalname, size: file.size });
-  } catch (err) {
-    if (req.file?.path) try { unlinkSync(req.file.path); } catch {}
-    next(err);
+      res.json({ success: true, filename: file.originalname, size: file.size });
+    } catch (err) {
+      if (req.file?.path)
+        try {
+          unlinkSync(req.file.path);
+        } catch {}
+      next(err);
+    }
   }
-});
+);
 
 // --- Generic service logs (docker containers / journald on the service VM) ---
 
@@ -1651,7 +1853,7 @@ coreRouter.get('/:id/metrics', requireServiceAccess('MEMBER'), async (req, res, 
     const result = await sshExecOnService(
       serviceId,
       `command -v docker >/dev/null 2>&1 && docker stats --no-stream --format '{{json .}}' 2>/dev/null || true`,
-      { timeout: 20000 },
+      { timeout: 20000 }
     );
 
     const containers = result.stdout
@@ -1750,7 +1952,8 @@ coreRouter.patch('/:id/tasks/:taskId', requireServiceAccess('ADMIN'), async (req
     });
 
     // Re-register the repeatable job to match the new state
-    const { registerServiceTask, unregisterServiceTask } = await import('../../jobs/service-task-registry.js');
+    const { registerServiceTask, unregisterServiceTask } =
+      await import('../../jobs/service-task-registry.js');
     await unregisterServiceTask(existing);
     if (task.enabled) {
       await registerServiceTask(task);
@@ -1835,13 +2038,17 @@ coreRouter.post('/:id/app/redeploy', requireServiceAccess('ADMIN'), async (req, 
       },
     });
 
-    await jobQueue.add('deploy-service', {
-      jobId: job.id,
-      serviceId: service.id,
-      serverId: service.serverId,
-      catalogSlug: 'app',
-      config: service.config,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'deploy-service',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+        serverId: service.serverId,
+        catalogSlug: 'app',
+        config: service.config,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_DEPLOYED',
@@ -1875,10 +2082,14 @@ coreRouter.post('/:id/app/rollback', requireServiceAccess('ADMIN'), async (req, 
       },
     });
 
-    await jobQueue.add('app-rollback', {
-      jobId: job.id,
-      serviceId: service.id,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'app-rollback',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -1920,30 +2131,35 @@ coreRouter.get('/:id/app/webhook', requireServiceAccess('ADMIN'), async (req, re
 });
 
 // POST /:id/app/webhook/regenerate — rotate the webhook secret
-coreRouter.post('/:id/app/webhook/regenerate', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
-    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
+coreRouter.post(
+  '/:id/app/webhook/regenerate',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const service = await serviceRepository.findUnique({ where: { id: serviceId } });
+      if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+      if (service.catalogSlug !== 'app')
+        throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
 
-    const config = (service.config ?? {}) as Record<string, unknown>;
-    const crypto = await import('crypto');
-    const secret = crypto.randomBytes(24).toString('hex');
-    await serviceRepository.update({
-      where: { id: service.id },
-      data: { config: { ...config, webhook_secret: secret } as any },
-    });
+      const config = (service.config ?? {}) as Record<string, unknown>;
+      const crypto = await import('crypto');
+      const secret = crypto.randomBytes(24).toString('hex');
+      await serviceRepository.update({
+        where: { id: service.id },
+        data: { config: { ...config, webhook_secret: secret } as any },
+      });
 
-    await auditRequest(req, {
-      action: 'SERVICE_UPDATED',
-      resource: 'service',
-      resourceId: service.id,
-      details: { operation: 'app_webhook_regenerate' },
-    });
+      await auditRequest(req, {
+        action: 'SERVICE_UPDATED',
+        resource: 'service',
+        resourceId: service.id,
+        details: { operation: 'app_webhook_regenerate' },
+      });
 
-    res.json({ path: `/api/webhooks/git/${service.id}?token=${secret}` });
-  } catch (err) {
-    next(err);
+      res.json({ path: `/api/webhooks/git/${service.id}?token=${secret}` });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);

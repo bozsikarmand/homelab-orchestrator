@@ -57,7 +57,11 @@ export async function enrollTotp(userId: string, name?: string): Promise<MfaEnro
 /**
  * Verify a TOTP code to confirm enrollment.
  */
-export async function verifyEnrollment(methodId: string, userId: string, code: string): Promise<boolean> {
+export async function verifyEnrollment(
+  methodId: string,
+  userId: string,
+  code: string
+): Promise<boolean> {
   const method = await mfaMethodRepository.findFirst({
     where: { id: methodId, userId, type: 'TOTP', verified: false },
   });
@@ -173,4 +177,3 @@ export async function removeMfaMethod(methodId: string, userId: string): Promise
 
   await mfaMethodRepository.delete({ where: { id: methodId } });
 }
-

@@ -21,18 +21,30 @@ import {
   getWhitelistEnabled,
   setWhitelistEnabled,
 } from '../../services/game-whitelist.js';
-import { getOnlinePlayers, teleportPlayerToWarp, bringEntitiesToPlayer, teleportPlayerToCoords, rconCli } from '../../services/game-rcon.js';
+import {
+  getOnlinePlayers,
+  teleportPlayerToWarp,
+  bringEntitiesToPlayer,
+  teleportPlayerToCoords,
+  rconCli,
+} from '../../services/game-rcon.js';
 
 export const gameRouter: Router = Router();
 
-async function loadGameServerForPlugins(serviceId: string): Promise<{ target: SshTarget; gameType?: string }> {
+async function loadGameServerForPlugins(
+  serviceId: string
+): Promise<{ target: SshTarget; gameType?: string }> {
   const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
   });
   if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
   if (service.catalogSlug !== 'game-server') {
-    throw new AppError(400, 'Plugin management is only available for game-server', 'NOT_GAME_SERVER');
+    throw new AppError(
+      400,
+      'Plugin management is only available for game-server',
+      'NOT_GAME_SERVER'
+    );
   }
   if (!service.ipAddress) throw new AppError(400, 'Service has no IP address', 'NO_IP');
   if (service.status !== 'RUNNING') {
@@ -106,10 +118,7 @@ gameRouter.get('/:id/warps', requireServiceAccess('MEMBER'), async (req, res, ne
   try {
     const serviceId = (req.params as Record<string, string>).id;
     const { target } = await loadGameServerForPlugins(serviceId);
-    const [warps, bluemap] = await Promise.all([
-      listWarps(target),
-      detectBluemap(target),
-    ]);
+    const [warps, bluemap] = await Promise.all([listWarps(target), detectBluemap(target)]);
     res.json({ warps, bluemap });
   } catch (err) {
     next(err);
@@ -191,12 +200,29 @@ gameRouter.post('/:id/bring-entity', requireServiceAccess('MEMBER'), async (req,
     const serviceId = (req.params as Record<string, string>).id;
     const { player, entityType, radius, limit, fromX, fromZ } = bringEntitySchema.parse(req.body);
     const { target } = await loadGameServerForPlugins(serviceId);
-    const message = await bringEntitiesToPlayer(target, player, entityType, radius, limit, fromX, fromZ);
+    const message = await bringEntitiesToPlayer(
+      target,
+      player,
+      entityType,
+      radius,
+      limit,
+      fromX,
+      fromZ
+    );
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
       resource: 'service',
       resourceId: serviceId,
-      details: { bringEntity: { player, entityType, radius: radius ?? 200, limit: limit ?? 50, fromX, fromZ } },
+      details: {
+        bringEntity: {
+          player,
+          entityType,
+          radius: radius ?? 200,
+          limit: limit ?? 50,
+          fromX,
+          fromZ,
+        },
+      },
     });
     res.json({ success: true, message });
   } catch (err) {
@@ -327,7 +353,7 @@ function warpsToMarkerSet(warps: Warp[], world: string) {
 
 async function proxyBluemap(
   req: import('express').Request,
-  res: import('express').Response,
+  res: import('express').Response
 ): Promise<void> {
   const serviceId = (req.params as Record<string, string>).id;
   const service = await serviceRepository.findUnique({
@@ -371,7 +397,10 @@ async function proxyBluemap(
           upstreamJson['warps'] = warpsToMarkerSet(warps, world);
         }
       } catch (err: any) {
-        logger.warn(`[bluemap-markers] warp injection failed for ${serviceId}/${world}:`, err?.message || err);
+        logger.warn(
+          `[bluemap-markers] warp injection failed for ${serviceId}/${world}:`,
+          err?.message || err
+        );
       }
       res.setHeader('content-type', 'application/json');
       res.setHeader('cache-control', 'no-store');
@@ -380,7 +409,14 @@ async function proxyBluemap(
     }
 
     res.status(upstreamRes.status);
-    const passHeaders = ['content-type', 'content-length', 'cache-control', 'etag', 'last-modified', 'accept-ranges'];
+    const passHeaders = [
+      'content-type',
+      'content-length',
+      'cache-control',
+      'etag',
+      'last-modified',
+      'accept-ranges',
+    ];
     for (const h of passHeaders) {
       const v = upstreamRes.headers.get(h);
       if (v) res.setHeader(h, v);
@@ -401,26 +437,34 @@ async function proxyBluemap(
 }
 
 const bluemapHandler: import('express').RequestHandler = async (req, res, next) => {
-  try { await proxyBluemap(req, res); } catch (err) { next(err); }
+  try {
+    await proxyBluemap(req, res);
+  } catch (err) {
+    next(err);
+  }
 };
 
 gameRouter.get('/:id/bluemap', requireServiceAccess('MEMBER'), bluemapHandler);
 gameRouter.get('/:id/bluemap/*splat', requireServiceAccess('MEMBER'), bluemapHandler);
 
 // Uninstall a plugin jar by filename
-gameRouter.delete('/:id/plugins/:filename', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const params = req.params as Record<string, string>;
-    const { target } = await loadGameServerForPlugins(params.id);
-    await uninstallPlugin(target, params.filename);
-    await auditRequest(req, {
-      action: 'SERVICE_UPDATED',
-      resource: 'service',
-      resourceId: params.id,
-      details: { pluginUninstall: { filename: params.filename } },
-    });
-    res.json({ success: true });
-  } catch (err) {
-    next(err);
+gameRouter.delete(
+  '/:id/plugins/:filename',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const params = req.params as Record<string, string>;
+      const { target } = await loadGameServerForPlugins(params.id);
+      await uninstallPlugin(target, params.filename);
+      await auditRequest(req, {
+        action: 'SERVICE_UPDATED',
+        resource: 'service',
+        resourceId: params.id,
+        details: { pluginUninstall: { filename: params.filename } },
+      });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);

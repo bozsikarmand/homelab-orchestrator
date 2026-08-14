@@ -6,11 +6,16 @@ import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
 
-export async function handleBackupReplication(job: { data: { jobId: string; sourceTargetId: string; destinationTargetId: string } }): Promise<void> {
+export async function handleBackupReplication(job: {
+  data: { jobId: string; sourceTargetId: string; destinationTargetId: string };
+}): Promise<void> {
   const { jobId, sourceTargetId, destinationTargetId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({
+    where: { id: jobId },
+    data: { status: 'RUNNING', startedAt: new Date() },
+  });
   await logger.info(`Starting replication from ${sourceTargetId} to ${destinationTargetId}`);
 
   try {
@@ -24,15 +29,17 @@ export async function handleBackupReplication(job: { data: { jobId: string; sour
     const sourceConfig = source.config as Record<string, unknown>;
     const destConfig = destination.config as Record<string, unknown>;
 
-    const sourceRepo = source.type === 'LOCAL'
-      ? String(sourceConfig.path || '/data/backups/restic')
-      : `s3:${sourceConfig.endpoint}/${sourceConfig.bucket}`;
-    const destRepo = destination.type === 'LOCAL'
-      ? String(destConfig.path || '/data/backups/restic-replica')
-      : `s3:${destConfig.endpoint}/${destConfig.bucket}`;
+    const sourceRepo =
+      source.type === 'LOCAL'
+        ? String(sourceConfig.path || '/data/backups/restic')
+        : `s3:${sourceConfig.endpoint}/${sourceConfig.bucket}`;
+    const destRepo =
+      destination.type === 'LOCAL'
+        ? String(destConfig.path || '/data/backups/restic-replica')
+        : `s3:${destConfig.endpoint}/${destConfig.bucket}`;
 
     const env: Record<string, string> = {
-      ...process.env as Record<string, string>,
+      ...(process.env as Record<string, string>),
       RESTIC_REPOSITORY: destRepo,
       RESTIC_REPOSITORY2: sourceRepo,
       RESTIC_PASSWORD: process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '',

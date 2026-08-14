@@ -86,17 +86,14 @@ interface PluginMeta {
  * tells us the itzg image has finished pulling Paper and the server has
  * booted at least once. Returns true if the file appeared in time.
  */
-export async function waitForServerReady(
-  target: SshTarget,
-  maxSeconds = 600,
-): Promise<boolean> {
+export async function waitForServerReady(target: SshTarget, maxSeconds = 600): Promise<boolean> {
   const start = Date.now();
   while ((Date.now() - start) / 1000 < maxSeconds) {
     try {
       const { stdout } = await sshCommand(
         target,
         `sudo test -f ${DATA_DIR}/version_history.json && echo ready || true`,
-        15000,
+        15000
       );
       if (stdout.trim() === 'ready') return true;
     } catch {
@@ -117,7 +114,7 @@ async function detectMcVersion(target: SshTarget): Promise<string | null> {
     const { stdout } = await sshCommand(
       target,
       `sudo cat ${DATA_DIR}/version_history.json 2>/dev/null || true`,
-      15000,
+      15000
     );
     if (!stdout.trim()) return null;
     const data = JSON.parse(stdout) as { currentVersion?: string };
@@ -136,7 +133,9 @@ async function detectMcVersion(target: SshTarget): Promise<string | null> {
  * filtering is possible — caller has been warned.
  */
 async function fetchSpigetMeta(id: string): Promise<PluginMeta> {
-  const r = await fetch(`https://api.spiget.org/v2/resources/${encodeURIComponent(id)}?fields=id,name`);
+  const r = await fetch(
+    `https://api.spiget.org/v2/resources/${encodeURIComponent(id)}?fields=id,name`
+  );
   if (!r.ok) throw new Error(`Spiget lookup failed for ${id}: ${r.status}`);
   const data = (await r.json()) as { id: number; name: string };
   return {
@@ -178,7 +177,11 @@ function gameTypeToModrinthLoaders(gameType: string | undefined | null): string[
   return map[gameType];
 }
 
-async function fetchModrinthMeta(slug: string, mcVersion: string | null, loaders?: string[]): Promise<PluginMeta> {
+async function fetchModrinthMeta(
+  slug: string,
+  mcVersion: string | null,
+  loaders?: string[]
+): Promise<PluginMeta> {
   // Project metadata gives us the loaders[] list, which is the reliable
   // signal for whether a project is a Bukkit/Paper plugin (loads from
   // plugins/) or a Fabric/Forge mod (loads from mods/). project_type
@@ -187,7 +190,16 @@ async function fetchModrinthMeta(slug: string, mcVersion: string | null, loaders
   const projR = await fetch(`https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}`);
   if (!projR.ok) throw new Error(`Modrinth lookup failed for ${slug}: ${projR.status}`);
   const project = (await projR.json()) as { project_type?: string; loaders?: string[] };
-  const PLUGIN_LOADERS = new Set(['bukkit', 'spigot', 'paper', 'purpur', 'folia', 'waterfall', 'velocity', 'bungeecord']);
+  const PLUGIN_LOADERS = new Set([
+    'bukkit',
+    'spigot',
+    'paper',
+    'purpur',
+    'folia',
+    'waterfall',
+    'velocity',
+    'bungeecord',
+  ]);
   const projectLoaders = project.loaders || [];
   // If ANY loader is a Bukkit/Paper-family loader, treat it as a plugin
   // (jar lands in plugins/). Otherwise it's a mod (mods/).
@@ -206,9 +218,7 @@ async function fetchModrinthMeta(slug: string, mcVersion: string | null, loaders
   // Iterate the preferred loader list and use the first one that finds
   // matching versions.
   const baseUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(slug)}/version`;
-  const mcQs = mcVersion
-    ? `game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`
-    : '';
+  const mcQs = mcVersion ? `game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}` : '';
   const loaderList = loaders && loaders.length ? loaders : [];
 
   const tryFetch = async (qs: string): Promise<ModrinthVersion[]> => {
@@ -258,7 +268,7 @@ export async function installPlugin(
   target: SshTarget,
   source: PluginSource,
   id: string,
-  options?: { gameType?: string },
+  options?: { gameType?: string }
 ): Promise<{ filename: string; kind: PluginKind; mcVersion: string | null }> {
   // Detect the running MC version up front so the Modrinth lookup can pick a
   // compatible release. Spiget doesn't expose version compat reliably so we
@@ -344,7 +354,7 @@ export async function uninstallPlugin(target: SshTarget, filename: string): Prom
  */
 export async function acceptBluemapDownloadIfPresent(
   target: SshTarget,
-  maxSeconds = 120,
+  maxSeconds = 120
 ): Promise<boolean> {
   const bluemapDir = `${PLUGINS_DIR}/BlueMap`;
   const coreConf = `${bluemapDir}/core.conf`;
@@ -353,7 +363,7 @@ export async function acceptBluemapDownloadIfPresent(
     const { stdout } = await sshCommand(
       target,
       `sudo test -d ${bluemapDir} && echo yes || echo no`,
-      15000,
+      15000
     );
     if (stdout.trim() !== 'yes') return false;
   } catch {
@@ -368,7 +378,7 @@ export async function acceptBluemapDownloadIfPresent(
       const { stdout } = await sshCommand(
         target,
         `sudo test -f ${coreConf} && echo yes || echo no`,
-        15000,
+        15000
       );
       if (stdout.trim() === 'yes') {
         exists = true;

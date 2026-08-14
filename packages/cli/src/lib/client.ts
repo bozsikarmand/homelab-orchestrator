@@ -33,7 +33,9 @@ export class ApiError extends Error {
 
 async function fetchJson<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (!isConfigured()) {
-    throw new Error('CLI not configured: set HOMELAB_API_URL and HOMELAB_API_KEY, or use --api-url and --api-key');
+    throw new Error(
+      'CLI not configured: set HOMELAB_API_URL and HOMELAB_API_KEY, or use --api-url and --api-key'
+    );
   }
 
   const url = `${baseUrl}${path}`;
@@ -80,9 +82,13 @@ let meCache: { user: unknown; orgs: unknown[]; currentOrg: { id: string } } | nu
 
 export async function getCurrentOrgId(): Promise<string> {
   if (meCache) return meCache.currentOrg.id;
-  const me = await api.get<{ user: unknown; orgs: unknown[]; currentOrg: { id: string } }>('/auth/me');
+  const me = await api.get<{ user: unknown; orgs: unknown[]; currentOrg: { id: string } }>(
+    '/auth/me'
+  );
   if (!me.currentOrg?.id) {
-    throw new Error('No organization associated with this API key. Create an org or use a different key.');
+    throw new Error(
+      'No organization associated with this API key. Create an org or use a different key.'
+    );
   }
   meCache = me;
   return me.currentOrg.id;

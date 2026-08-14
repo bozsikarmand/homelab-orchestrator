@@ -169,10 +169,38 @@ export class OpenBaoDatabaseService {
       password: params.sysPassword,
     });
 
-    await this.createRole({ name: `${prefix}-admin`, dbName: connName, creationStatements: ORACLE_SQL.createAdmin, revocationStatements: ORACLE_SQL.revoke, defaultTtl: '1h', maxTtl: '24h' });
-    await this.createRole({ name: `${prefix}-app`, dbName: connName, creationStatements: ORACLE_SQL.createApp, revocationStatements: ORACLE_SQL.revoke, defaultTtl: '4h', maxTtl: '24h' });
-    await this.createRole({ name: `${prefix}-readonly`, dbName: connName, creationStatements: ORACLE_SQL.createReadonly, revocationStatements: ORACLE_SQL.revoke, defaultTtl: '1h', maxTtl: '8h' });
-    await this.createRole({ name: `${prefix}-ords`, dbName: connName, creationStatements: ORACLE_SQL.createOrds, revocationStatements: ORACLE_SQL.revoke, defaultTtl: '8h', maxTtl: '24h' });
+    await this.createRole({
+      name: `${prefix}-admin`,
+      dbName: connName,
+      creationStatements: ORACLE_SQL.createAdmin,
+      revocationStatements: ORACLE_SQL.revoke,
+      defaultTtl: '1h',
+      maxTtl: '24h',
+    });
+    await this.createRole({
+      name: `${prefix}-app`,
+      dbName: connName,
+      creationStatements: ORACLE_SQL.createApp,
+      revocationStatements: ORACLE_SQL.revoke,
+      defaultTtl: '4h',
+      maxTtl: '24h',
+    });
+    await this.createRole({
+      name: `${prefix}-readonly`,
+      dbName: connName,
+      creationStatements: ORACLE_SQL.createReadonly,
+      revocationStatements: ORACLE_SQL.revoke,
+      defaultTtl: '1h',
+      maxTtl: '8h',
+    });
+    await this.createRole({
+      name: `${prefix}-ords`,
+      dbName: connName,
+      creationStatements: ORACLE_SQL.createOrds,
+      revocationStatements: ORACLE_SQL.revoke,
+      defaultTtl: '8h',
+      maxTtl: '24h',
+    });
   }
 
   async registerPostgresDb(params: {
@@ -195,8 +223,22 @@ export class OpenBaoDatabaseService {
       password: params.password,
     });
 
-    await this.createRole({ name: `${prefix}-app`, dbName: connName, creationStatements: POSTGRESQL_SQL.createApp, revocationStatements: POSTGRESQL_SQL.revoke, defaultTtl: '1h', maxTtl: '24h' });
-    await this.createRole({ name: `${prefix}-readonly`, dbName: connName, creationStatements: POSTGRESQL_SQL.createReadonly, revocationStatements: POSTGRESQL_SQL.revoke, defaultTtl: '1h', maxTtl: '8h' });
+    await this.createRole({
+      name: `${prefix}-app`,
+      dbName: connName,
+      creationStatements: POSTGRESQL_SQL.createApp,
+      revocationStatements: POSTGRESQL_SQL.revoke,
+      defaultTtl: '1h',
+      maxTtl: '24h',
+    });
+    await this.createRole({
+      name: `${prefix}-readonly`,
+      dbName: connName,
+      creationStatements: POSTGRESQL_SQL.createReadonly,
+      revocationStatements: POSTGRESQL_SQL.revoke,
+      defaultTtl: '1h',
+      maxTtl: '8h',
+    });
   }
 
   /**
@@ -205,10 +247,22 @@ export class OpenBaoDatabaseService {
   async unregisterService(serviceId: string): Promise<void> {
     const prefix = serviceId;
     for (const suffix of ['admin', 'app', 'readonly', 'ords']) {
-      try { await this.deleteRole(`${prefix}-${suffix}`); } catch { /* ignore */ }
+      try {
+        await this.deleteRole(`${prefix}-${suffix}`);
+      } catch {
+        /* ignore */
+      }
     }
-    try { await this.deleteConnection(`svc-${serviceId}-oracle`); } catch { /* ignore */ }
-    try { await this.deleteConnection(`svc-${serviceId}-postgres`); } catch { /* ignore */ }
+    try {
+      await this.deleteConnection(`svc-${serviceId}-oracle`);
+    } catch {
+      /* ignore */
+    }
+    try {
+      await this.deleteConnection(`svc-${serviceId}-postgres`);
+    } catch {
+      /* ignore */
+    }
   }
 }
 

@@ -9,13 +9,22 @@ export const traefikRouter: Router = Router();
  * Extract admin URL and port from service outputs.
  * Returns { url, scheme, host, port } or null.
  */
-function getServiceBackend(service: { ipAddress: string | null; outputs: unknown; catalogSlug?: string }): string | null {
+function getServiceBackend(service: {
+  ipAddress: string | null;
+  outputs: unknown;
+  catalogSlug?: string;
+}): string | null {
   const outputs = service.outputs as Record<string, unknown> | null;
 
   // Prefer IP-based URL for Traefik routing (avoid circular proxy through public domain)
   if (service.ipAddress) {
     // Container-mode services expose a specific host port on the shared container host
-    if ('provisioningMode' in service && service.provisioningMode === 'container' && 'hostPort' in service && service.hostPort) {
+    if (
+      'provisioningMode' in service &&
+      service.provisioningMode === 'container' &&
+      'hostPort' in service &&
+      service.hostPort
+    ) {
       return `http://${service.ipAddress}:${service.hostPort}`;
     }
 
@@ -24,7 +33,10 @@ function getServiceBackend(service: { ipAddress: string | null; outputs: unknown
       for (const key of ['api_addr', 'web_url', 'url']) {
         const val = outputs[key];
         if (val) {
-          const raw = typeof val === 'object' && val !== null ? (val as Record<string, unknown>).value : String(val);
+          const raw =
+            typeof val === 'object' && val !== null
+              ? (val as Record<string, unknown>).value
+              : String(val);
           if (typeof raw === 'string' && raw.startsWith('http')) {
             // Extract port from output URL and apply to IP
             try {
@@ -32,7 +44,9 @@ function getServiceBackend(service: { ipAddress: string | null; outputs: unknown
               // Skip if the URL points to a public domain (not internal IP)
               if (!parsed.hostname.match(/^(\d+\.){3}\d+$/)) continue;
               return raw;
-            } catch { continue; }
+            } catch {
+              continue;
+            }
           }
         }
       }
@@ -45,7 +59,10 @@ function getServiceBackend(service: { ipAddress: string | null; outputs: unknown
     for (const key of ['api_addr', 'web_url', 'url']) {
       const val = outputs[key];
       if (val) {
-        const raw = typeof val === 'object' && val !== null ? (val as Record<string, unknown>).value : String(val);
+        const raw =
+          typeof val === 'object' && val !== null
+            ? (val as Record<string, unknown>).value
+            : String(val);
         if (typeof raw === 'string' && raw.startsWith('http')) return raw;
       }
     }
@@ -130,14 +147,18 @@ traefikRouter.get('/config', async (req, res, next) => {
         if (!ip) continue;
 
         if (importedType === 'prometheus') {
-          traefikServices[`svc-imported-vm-${serviceIdSuffix}-prometheus`] = { loadBalancer: { servers: [{ url: `http://${ip}:9090` }] } };
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-prometheus`] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:9090` }] },
+          };
           routers[`svc-imported-vm-${serviceIdSuffix}-prometheus`] = {
             rule: `Host(\`prometheus.${domain}\`)`,
             service: `svc-imported-vm-${serviceIdSuffix}-prometheus`,
             entryPoints: ['websecure'],
             tls: {},
           };
-          traefikServices[`svc-imported-vm-${serviceIdSuffix}-grafana`] = { loadBalancer: { servers: [{ url: `http://${ip}:3000` }] } };
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-grafana`] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:3000` }] },
+          };
           routers[`svc-imported-vm-${serviceIdSuffix}-grafana`] = {
             rule: `Host(\`grafana.${domain}\`)`,
             service: `svc-imported-vm-${serviceIdSuffix}-grafana`,
@@ -145,7 +166,9 @@ traefikRouter.get('/config', async (req, res, next) => {
             tls: {},
           };
         } else if (importedType === 'keycloak') {
-          traefikServices[`svc-imported-vm-${serviceIdSuffix}-keycloak`] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-keycloak`] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:8080` }] },
+          };
           routers[`svc-imported-vm-${serviceIdSuffix}-keycloak`] = {
             rule: `Host(\`auth.${domain}\`)`,
             service: `svc-imported-vm-${serviceIdSuffix}-keycloak`,
@@ -160,7 +183,9 @@ traefikRouter.get('/config', async (req, res, next) => {
             tls: {},
           };
         } else if (importedType === 'openbao') {
-          traefikServices[`svc-imported-vm-${serviceIdSuffix}-openbao`] = { loadBalancer: { servers: [{ url: `http://${ip}:8200` }] } };
+          traefikServices[`svc-imported-vm-${serviceIdSuffix}-openbao`] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:8200` }] },
+          };
           routers[`svc-imported-vm-${serviceIdSuffix}-openbao`] = {
             rule: `Host(\`openbao.${domain}\`)`,
             service: `svc-imported-vm-${serviceIdSuffix}-openbao`,
@@ -168,7 +193,9 @@ traefikRouter.get('/config', async (req, res, next) => {
             tls: {},
           };
         } else if (importedType === 'minecraft') {
-          tcpServices[`svc-imported-vm-${serviceIdSuffix}-minecraft`] = { loadBalancer: { servers: [{ address: `${ip}:25565` }] } };
+          tcpServices[`svc-imported-vm-${serviceIdSuffix}-minecraft`] = {
+            loadBalancer: { servers: [{ address: `${ip}:25565` }] },
+          };
           tcpRouters[`svc-imported-vm-${serviceIdSuffix}-minecraft`] = {
             rule: 'HostSNI(`*`)',
             service: `svc-imported-vm-${serviceIdSuffix}-minecraft`,
@@ -176,7 +203,9 @@ traefikRouter.get('/config', async (req, res, next) => {
           };
         } else if (importedType === 'apex-web') {
           const apexServiceName = `svc-imported-vm-${serviceIdSuffix}-apex`;
-          traefikServices[apexServiceName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+          traefikServices[apexServiceName] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:8080` }] },
+          };
           routers[`${apexServiceName}-public`] = {
             rule: `Host(\`apex.${domain}\`) && (Path(\`/\`) || PathPrefix(\`/ords/r/\`) || PathPrefix(\`/ords/apex_public\`) || PathPrefix(\`/i/\`) || PathPrefix(\`/favicon\`))`,
             service: apexServiceName,
@@ -200,7 +229,9 @@ traefikRouter.get('/config', async (req, res, next) => {
           const customHost = (config?.custom_hostname as string) || service.catalogSlug;
           const customPort = Number(config?.custom_port) || 80;
           const customServiceName = `svc-imported-vm-${serviceIdSuffix}-custom`;
-          traefikServices[customServiceName] = { loadBalancer: { servers: [{ url: `http://${ip}:${customPort}` }] } };
+          traefikServices[customServiceName] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:${customPort}` }] },
+          };
           routers[customServiceName] = {
             rule: `Host(\`${customHost}.${domain}\`)`,
             service: customServiceName,
@@ -255,12 +286,19 @@ traefikRouter.get('/config', async (req, res, next) => {
         // Admin/workspace hostnames derive from the service host's first
         // label (apex.example.com → apex-admin.example.com).
         const firstDot = host.indexOf('.');
-        const adminHost = firstDot > 0 ? `${host.slice(0, firstDot)}-admin${host.slice(firstDot)}` : `apex-admin.${domain}`;
-        const wsHost = firstDot > 0 ? `${host.slice(0, firstDot)}-ws${host.slice(firstDot)}` : `apex-ws.${domain}`;
+        const adminHost =
+          firstDot > 0
+            ? `${host.slice(0, firstDot)}-admin${host.slice(firstDot)}`
+            : `apex-admin.${domain}`;
+        const wsHost =
+          firstDot > 0
+            ? `${host.slice(0, firstDot)}-ws${host.slice(firstDot)}`
+            : `apex-ws.${domain}`;
 
         // Optional WAF middlewares (rate limit + in-flight cap + security
         // headers), toggled per-service via PATCH /services/:id/apex/waf.
-        const waf = config?.waf as { enabled?: boolean; average?: number; burst?: number } | undefined;
+        const waf = config?.waf as
+          { enabled?: boolean; average?: number; burst?: number } | undefined;
         let apexMiddlewares: string[] = [];
         if (waf?.enabled) {
           const wafSuffix = serviceIdSuffix;
@@ -279,7 +317,11 @@ traefikRouter.get('/config', async (req, res, next) => {
               referrerPolicy: 'strict-origin-when-cross-origin',
             },
           };
-          apexMiddlewares = [`apex-ratelimit-${wafSuffix}`, `apex-inflight-${wafSuffix}`, `apex-headers-${wafSuffix}`];
+          apexMiddlewares = [
+            `apex-ratelimit-${wafSuffix}`,
+            `apex-inflight-${wafSuffix}`,
+            `apex-headers-${wafSuffix}`,
+          ];
         }
         const wafOpts = apexMiddlewares.length > 0 ? { middlewares: apexMiddlewares } : {};
 
@@ -321,7 +363,9 @@ traefikRouter.get('/config', async (req, res, next) => {
             entryPoints: ['websecure'],
             tls: {},
           };
-          traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+          traefikServices[routerName] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:8080` }] },
+          };
         }
       } else if (service.catalogSlug === 'gitlab-ce') {
         // GitLab CE: web UI on :8080, Container Registry on :5050.
@@ -334,9 +378,12 @@ traefikRouter.get('/config', async (req, res, next) => {
             entryPoints: ['websecure'],
             tls: {},
           };
-          traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:8080` }] } };
+          traefikServices[routerName] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:8080` }] },
+          };
 
-          const registryHost = (config?.registry_hostname as string | undefined) || `registry.gitlab.${domain}`;
+          const registryHost =
+            (config?.registry_hostname as string | undefined) || `registry.gitlab.${domain}`;
           const registryRouterName = `svc-gitlab-ce-${serviceIdSuffix}-registry`;
           routers[registryRouterName] = {
             rule: `Host(\`${registryHost}\`)`,
@@ -344,7 +391,9 @@ traefikRouter.get('/config', async (req, res, next) => {
             entryPoints: ['websecure'],
             tls: {},
           };
-          traefikServices[registryRouterName] = { loadBalancer: { servers: [{ url: `http://${ip}:5050` }] } };
+          traefikServices[registryRouterName] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:5050` }] },
+          };
         }
       } else if (service.catalogSlug === 'prometheus') {
         // Prometheus stack: prometheus.domain → :9090, grafana.domain → :3000
@@ -356,7 +405,9 @@ traefikRouter.get('/config', async (req, res, next) => {
             entryPoints: ['websecure'],
             tls: {},
           };
-          traefikServices[routerName] = { loadBalancer: { servers: [{ url: `http://${ip}:9090` }] } };
+          traefikServices[routerName] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:9090` }] },
+          };
 
           routers[`svc-grafana`] = {
             rule: `Host(\`grafana.${domain}\`)`,
@@ -364,7 +415,9 @@ traefikRouter.get('/config', async (req, res, next) => {
             entryPoints: ['websecure'],
             tls: {},
           };
-          traefikServices[`svc-grafana`] = { loadBalancer: { servers: [{ url: `http://${ip}:3000` }] } };
+          traefikServices[`svc-grafana`] = {
+            loadBalancer: { servers: [{ url: `http://${ip}:3000` }] },
+          };
         }
       } else if (service.catalogSlug === 'app') {
         // Git-deployed apps: backend is the docker host on the allocated
@@ -375,7 +428,9 @@ traefikRouter.get('/config', async (req, res, next) => {
         if (appPort && service.ipAddress) {
           const appName = `svc-app-${serviceIdSuffix}`;
           delete traefikServices[routerName];
-          traefikServices[appName] = { loadBalancer: { servers: [{ url: `http://${service.ipAddress}:${appPort}` }] } };
+          traefikServices[appName] = {
+            loadBalancer: { servers: [{ url: `http://${service.ipAddress}:${appPort}` }] },
+          };
           routers[appName] = {
             rule: `Host(\`${host}\`)`,
             service: appName,

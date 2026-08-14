@@ -26,11 +26,15 @@ export async function generateEphemeralKeyPair(dir: string): Promise<EphemeralKe
   await fs.rm(keyPath + '.pub', { force: true });
 
   await execFileAsync('ssh-keygen', [
-    '-t', 'ed25519',
-    '-f', keyPath,
-    '-N', '',                             // no passphrase
-    '-C', 'deploy@homelab-orchestrator',  // comment
-    '-q',                                 // quiet
+    '-t',
+    'ed25519',
+    '-f',
+    keyPath,
+    '-N',
+    '', // no passphrase
+    '-C',
+    'deploy@homelab-orchestrator', // comment
+    '-q', // quiet
   ]);
 
   // Lock down the private key
@@ -47,7 +51,7 @@ export async function generateEphemeralKeyPair(dir: string): Promise<EphemeralKe
  */
 export async function generateEphemeralKeyPairs(
   dir: string,
-  prefixes: string[],
+  prefixes: string[]
 ): Promise<Map<string, EphemeralKeyPair>> {
   const keys = new Map<string, EphemeralKeyPair>();
   for (const prefix of prefixes) {
@@ -57,10 +61,14 @@ export async function generateEphemeralKeyPairs(
     await fs.rm(keyPath + '.pub', { force: true });
 
     await execFileAsync('ssh-keygen', [
-      '-t', 'ed25519',
-      '-f', keyPath,
-      '-N', '',
-      '-C', `deploy-${prefix}@homelab-orchestrator`,
+      '-t',
+      'ed25519',
+      '-f',
+      keyPath,
+      '-N',
+      '',
+      '-C',
+      `deploy-${prefix}@homelab-orchestrator`,
       '-q',
     ]);
 

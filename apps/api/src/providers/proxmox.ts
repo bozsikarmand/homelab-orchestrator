@@ -68,7 +68,7 @@ export class ProxmoxProvider implements InfraProvider {
     const headers: Record<string, string> = {
       Authorization: `PVEAPIToken=${this.tokenId}=${this.tokenSecret}`,
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(options.headers as Record<string, string> || {}),
+      ...((options.headers as Record<string, string>) || {}),
     };
 
     let response: Response;
@@ -76,11 +76,11 @@ export class ProxmoxProvider implements InfraProvider {
     if (this.insecureTls) {
       // Use undici's own fetch with per-request TLS bypass (does NOT affect global fetch)
       const undici = await import('undici');
-      response = await undici.fetch(url, {
-        ...options as any,
+      response = (await undici.fetch(url, {
+        ...(options as any),
         headers,
         dispatcher: new undici.Agent({ connect: { rejectUnauthorized: false } }),
-      } as any) as unknown as Response;
+      } as any)) as unknown as Response;
     } else {
       response = await fetch(url, { ...options, headers });
     }
@@ -98,7 +98,13 @@ export class ProxmoxProvider implements InfraProvider {
   // Connection
   // ---------------------------------------------------------------------------
 
-  async testConnection(): Promise<{ success: boolean; message: string; nodes?: string[]; nodeCount?: number; error?: string }> {
+  async testConnection(): Promise<{
+    success: boolean;
+    message: string;
+    nodes?: string[];
+    nodeCount?: number;
+    error?: string;
+  }> {
     try {
       const nodes = await this.request<PveNode[]>('/nodes');
       const nodeNames = nodes.map((n) => n.node);
@@ -123,7 +129,11 @@ export class ProxmoxProvider implements InfraProvider {
     return data <= 100 ? 101 : data;
   }
 
-  async listStoragePools(node?: string): Promise<{ id: string; type: string; availableGB: number; totalGB: number; content: string[] }[]> {
+  async listStoragePools(
+    node?: string
+  ): Promise<
+    { id: string; type: string; availableGB: number; totalGB: number; content: string[] }[]
+  > {
     const targetNode = node || this.defaultNode;
     if (!targetNode) throw new Error('No node specified');
 
@@ -232,30 +242,27 @@ export class ProxmoxProvider implements InfraProvider {
   async startVM(vmId: string): Promise<void> {
     const { node, vmid, isQemu } = await this.resolveVM(vmId);
     const endpoint = isQemu ? 'qemu' : 'lxc';
-    const taskId = await this.request<string>(
-      `/nodes/${node}/${endpoint}/${vmid}/status/start`,
-      { method: 'POST' },
-    );
+    const taskId = await this.request<string>(`/nodes/${node}/${endpoint}/${vmid}/status/start`, {
+      method: 'POST',
+    });
     await this.waitForTask(node, taskId);
   }
 
   async stopVM(vmId: string): Promise<void> {
     const { node, vmid, isQemu } = await this.resolveVM(vmId);
     const endpoint = isQemu ? 'qemu' : 'lxc';
-    const taskId = await this.request<string>(
-      `/nodes/${node}/${endpoint}/${vmid}/status/stop`,
-      { method: 'POST' },
-    );
+    const taskId = await this.request<string>(`/nodes/${node}/${endpoint}/${vmid}/status/stop`, {
+      method: 'POST',
+    });
     await this.waitForTask(node, taskId);
   }
 
   async rebootVM(vmId: string): Promise<void> {
     const { node, vmid, isQemu } = await this.resolveVM(vmId);
     const endpoint = isQemu ? 'qemu' : 'lxc';
-    const taskId = await this.request<string>(
-      `/nodes/${node}/${endpoint}/${vmid}/status/reboot`,
-      { method: 'POST' },
-    );
+    const taskId = await this.request<string>(`/nodes/${node}/${endpoint}/${vmid}/status/reboot`, {
+      method: 'POST',
+    });
     await this.waitForTask(node, taskId);
   }
 
@@ -265,11 +272,13 @@ export class ProxmoxProvider implements InfraProvider {
 
     // Stop first if running
     try {
-      const status = await this.request<PveVmStatus>(`/nodes/${node}/${endpoint}/${vmid}/status/current`);
+      const status = await this.request<PveVmStatus>(
+        `/nodes/${node}/${endpoint}/${vmid}/status/current`
+      );
       if (status.status === 'running') {
         const stopTask = await this.request<string>(
           `/nodes/${node}/${endpoint}/${vmid}/status/stop`,
-          { method: 'POST' },
+          { method: 'POST' }
         );
         await this.waitForTask(node, stopTask);
       }
@@ -277,14 +286,16 @@ export class ProxmoxProvider implements InfraProvider {
       // VM might already be stopped
     }
 
-    const taskId = await this.request<string>(
-      `/nodes/${node}/${endpoint}/${vmid}`,
-      { method: 'DELETE' },
-    );
+    const taskId = await this.request<string>(`/nodes/${node}/${endpoint}/${vmid}`, {
+      method: 'DELETE',
+    });
     await this.waitForTask(node, taskId);
   }
 
-  async updateVM(vmId: string, config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
+  async updateVM(
+    vmId: string,
+    config: { cores?: number; memory?: number; diskSize?: number }
+  ): Promise<void> {
     const { node, vmid, isQemu } = await this.resolveVM(vmId);
     const endpoint = isQemu ? 'qemu' : 'lxc';
 
@@ -302,7 +313,9 @@ export class ProxmoxProvider implements InfraProvider {
 
     // Disk resize (only grow, Proxmox doesn't support shrink)
     if (config.diskSize !== undefined) {
-      const currentConfig = await this.request<PveVmConfig>(`/nodes/${node}/${endpoint}/${vmid}/config`);
+      const currentConfig = await this.request<PveVmConfig>(
+        `/nodes/${node}/${endpoint}/${vmid}/config`
+      );
       // Find the main disk (virtio0 or scsi0)
       const diskKey = currentConfig.virtio0 ? 'virtio0' : currentConfig.scsi0 ? 'scsi0' : null;
       if (diskKey) {
@@ -331,7 +344,7 @@ export class ProxmoxProvider implements InfraProvider {
     if (isQemu) {
       try {
         const result = await this.request<PveNetworkInterface[]>(
-          `/nodes/${node}/qemu/${vmid}/agent/network-get-interfaces`,
+          `/nodes/${node}/qemu/${vmid}/agent/network-get-interfaces`
         );
 
         if (Array.isArray(result)) {
@@ -339,10 +352,7 @@ export class ProxmoxProvider implements InfraProvider {
             if (iface.name === 'lo') continue;
             if (iface['ip-addresses']) {
               for (const addr of iface['ip-addresses']) {
-                if (
-                  addr['ip-address-type'] === 'ipv4' &&
-                  !addr['ip-address'].startsWith('127.')
-                ) {
+                if (addr['ip-address-type'] === 'ipv4' && !addr['ip-address'].startsWith('127.')) {
                   return addr['ip-address'];
                 }
               }
@@ -382,7 +392,7 @@ export class ProxmoxProvider implements InfraProvider {
     const endpoint = isQemu ? 'qemu' : 'lxc';
 
     const snapshots = await this.request<PveSnapshot[]>(
-      `/nodes/${node}/${endpoint}/${vmid}/snapshot`,
+      `/nodes/${node}/${endpoint}/${vmid}/snapshot`
     );
 
     return snapshots
@@ -403,10 +413,10 @@ export class ProxmoxProvider implements InfraProvider {
     const body: Record<string, string> = { snapname: name };
     if (description) body.description = description;
 
-    const taskId = await this.request<string>(
-      `/nodes/${node}/${endpoint}/${vmid}/snapshot`,
-      { method: 'POST', body: JSON.stringify(body) },
-    );
+    const taskId = await this.request<string>(`/nodes/${node}/${endpoint}/${vmid}/snapshot`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
     await this.waitForTask(node, taskId);
   }
 
@@ -416,7 +426,7 @@ export class ProxmoxProvider implements InfraProvider {
 
     const taskId = await this.request<string>(
       `/nodes/${node}/${endpoint}/${vmid}/snapshot/${snapshotId}/rollback`,
-      { method: 'POST' },
+      { method: 'POST' }
     );
     await this.waitForTask(node, taskId);
   }
@@ -427,7 +437,7 @@ export class ProxmoxProvider implements InfraProvider {
 
     const taskId = await this.request<string>(
       `/nodes/${node}/${endpoint}/${vmid}/snapshot/${snapshotId}`,
-      { method: 'DELETE' },
+      { method: 'DELETE' }
     );
     await this.waitForTask(node, taskId);
   }
@@ -473,7 +483,9 @@ export class ProxmoxProvider implements InfraProvider {
     const pollInterval = 2000;
 
     while (Date.now() - startTime < timeoutMs) {
-      const status = await this.request<{ status: string; exitstatus?: string }>(`/nodes/${node}/tasks/${taskId}/status`);
+      const status = await this.request<{ status: string; exitstatus?: string }>(
+        `/nodes/${node}/tasks/${taskId}/status`
+      );
 
       if (status.status === 'stopped') {
         if (status.exitstatus !== 'OK') {
@@ -585,18 +597,25 @@ interface PveNetworkInterface {
 
 function mapNodeStatus(status: string): NodeInfo['status'] {
   switch (status) {
-    case 'online': return 'online';
-    case 'offline': return 'offline';
-    default: return 'unknown';
+    case 'online':
+      return 'online';
+    case 'offline':
+      return 'offline';
+    default:
+      return 'unknown';
   }
 }
 
 function mapVMStatus(status: string): VMInfo['status'] {
   switch (status) {
-    case 'running': return 'running';
-    case 'stopped': return 'stopped';
-    case 'paused': return 'paused';
-    default: return 'unknown';
+    case 'running':
+      return 'running';
+    case 'stopped':
+      return 'stopped';
+    case 'paused':
+      return 'paused';
+    default:
+      return 'unknown';
   }
 }
 

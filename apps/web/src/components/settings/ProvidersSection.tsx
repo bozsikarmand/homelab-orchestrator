@@ -33,8 +33,14 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: { orgId: string; type: string; name: string; region: string; providerGroup: string; credentials: Record<string, string> }) =>
-      api.post('/providers', data),
+    mutationFn: (data: {
+      orgId: string;
+      type: string;
+      name: string;
+      region: string;
+      providerGroup: string;
+      credentials: Record<string, string>;
+    }) => api.post('/providers', data),
     onSuccess: () => {
       toast.success(t('settings.providerCreated'));
       queryClient.invalidateQueries({ queryKey: ['providers'] });
@@ -67,8 +73,19 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: { providerId: string; name: string; region: string; providerGroup: string; credentials: Record<string, string> }) =>
-      api.put(`/providers/${orgId}/${data.providerId}`, { name: data.name, region: data.region, providerGroup: data.providerGroup, credentials: data.credentials }),
+    mutationFn: (data: {
+      providerId: string;
+      name: string;
+      region: string;
+      providerGroup: string;
+      credentials: Record<string, string>;
+    }) =>
+      api.put(`/providers/${orgId}/${data.providerId}`, {
+        name: data.name,
+        region: data.region,
+        providerGroup: data.providerGroup,
+        credentials: data.credentials,
+      }),
     onSuccess: () => {
       toast.success(t('settings.providerUpdated'));
       queryClient.invalidateQueries({ queryKey: ['providers'] });
@@ -102,7 +119,14 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
     if (editingId) {
       updateMutation.mutate({ providerId: editingId, name, region, providerGroup, credentials });
     } else {
-      createMutation.mutate({ orgId, type: providerType, name, region, providerGroup, credentials });
+      createMutation.mutate({
+        orgId,
+        type: providerType,
+        name,
+        region,
+        providerGroup,
+        credentials,
+      });
     }
   };
 
@@ -110,7 +134,8 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
     setCredentials((prev) => ({ ...prev, [key]: value }));
   };
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -149,7 +174,8 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                     {PROVIDER_LABELS[p.type] || p.type}
                     {p.region && ` · ${p.region}`}
                     {p.providerGroup && ` · ${p.providerGroup}`}
-                    {p._count?.servers > 0 && ` — ${t('settings.serverCount', { count: p._count.servers })}`}
+                    {p._count?.servers > 0 &&
+                      ` — ${t('settings.serverCount', { count: p._count.servers })}`}
                   </div>
                 </div>
               </div>
@@ -161,12 +187,13 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                   disabled={testMutation.isPending}
                   className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
                 >
-                  {testMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : t('settings.providerTestConnection')}
+                  {testMutation.isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    t('settings.providerTestConnection')
+                  )}
                 </button>
-                <button
-                  onClick={() => startEdit(p)}
-                  className="text-gray-400 hover:text-brand-500"
-                >
+                <button onClick={() => startEdit(p)} className="text-gray-400 hover:text-brand-500">
                   <Pencil className="w-4 h-4" />
                 </button>
                 <button
@@ -184,7 +211,10 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
 
       {/* Add/Edit provider form */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-4">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-4"
+        >
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -213,7 +243,9 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                 disabled={!!editingId}
               >
                 {PROVIDER_TYPES.map((type) => (
-                  <option key={type} value={type}>{PROVIDER_LABELS[type]}</option>
+                  <option key={type} value={type}>
+                    {PROVIDER_LABELS[type]}
+                  </option>
                 ))}
               </select>
             </div>
@@ -267,9 +299,11 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
               disabled={createMutation.isPending || updateMutation.isPending || !name}
               className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {(createMutation.isPending || updateMutation.isPending)
+              {createMutation.isPending || updateMutation.isPending
                 ? t('common.loading')
-                : editingId ? t('common.save') : t('settings.addProvider')}
+                : editingId
+                  ? t('common.save')
+                  : t('settings.addProvider')}
             </button>
           </div>
         </form>
@@ -349,7 +383,9 @@ function CredentialFields({
           </div>
 
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-2">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">{t('settings.infraSettings')}</p>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              {t('settings.infraSettings')}
+            </p>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -378,8 +414,12 @@ function CredentialFields({
               </div>
             </div>
 
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mt-3 mb-2">{t('settings.hostSsh')}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{t('settings.hostSshDesc')}</p>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mt-3 mb-2">
+              {t('settings.hostSsh')}
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+              {t('settings.hostSshDesc')}
+            </p>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -468,7 +508,9 @@ function CredentialFields({
               className={inputClass}
             >
               {AWS_REGIONS.map((r) => (
-                <option key={r.value} value={r.value}>{r.label}</option>
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
               ))}
             </select>
           </div>

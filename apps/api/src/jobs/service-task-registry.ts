@@ -12,10 +12,17 @@ export async function registerServiceTask(task: ServiceTask): Promise<void> {
     {
       repeat: { pattern: task.cronExpression },
       jobId: `service-task-${task.id}`,
-    },
+    }
   );
 }
 
-export async function unregisterServiceTask(task: { id: string; cronExpression: string }): Promise<void> {
-  await jobQueue.removeRepeatable('service-task', { pattern: task.cronExpression }, `service-task-${task.id}`);
+export async function unregisterServiceTask(task: {
+  id: string;
+  cronExpression: string;
+}): Promise<void> {
+  await jobQueue.removeRepeatable(
+    'service-task',
+    { pattern: task.cronExpression },
+    `service-task-${task.id}`
+  );
 }

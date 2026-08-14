@@ -30,17 +30,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: LT_SSL
     label: LT SSL
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: LT_UPDATE_MODELS
     label: LT UPDATE MODELS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: LT_LOAD_ONLY
     label: LT LOAD ONLY
     type: string

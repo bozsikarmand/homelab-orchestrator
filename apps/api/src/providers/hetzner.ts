@@ -37,10 +37,7 @@ export class HetznerProvider implements InfraProvider {
   // HTTP client
   // ---------------------------------------------------------------------------
 
-  private async request<T = unknown>(
-    path: string,
-    options: RequestInit = {},
-  ): Promise<T> {
+  private async request<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
     const response = await fetch(`${HETZNER_API}${path}`, {
       ...options,
       headers: {
@@ -149,48 +146,50 @@ export class HetznerProvider implements InfraProvider {
         cores: s.server_type.cores,
         memory: s.server_type.memory * 1024, // GB → MB
         networks: (s.public_net?.ipv4?.ip
-          ? [{
-              id: 'public-ipv4',
-              ipAddress: s.public_net.ipv4.ip,
-            }]
+          ? [
+              {
+                id: 'public-ipv4',
+                ipAddress: s.public_net.ipv4.ip,
+              },
+            ]
           : []
         ).concat(
           (s.private_net || []).map((pn, i) => ({
             id: `private-${i}`,
             ipAddress: pn.ip,
-          })),
+          }))
         ),
-        disks: [{
-          id: 'root',
-          storage: 'local',
-          size: s.server_type.disk * 1024 * 1024 * 1024,
-        }],
+        disks: [
+          {
+            id: 'root',
+            storage: 'local',
+            size: s.server_type.disk * 1024 * 1024 * 1024,
+          },
+        ],
         osType: s.image?.os_flavor,
       },
     };
   }
 
   async startVM(vmId: string): Promise<void> {
-    const data = await this.request<{ action: HetznerAction }>(
-      `/servers/${vmId}/actions/poweron`,
-      { method: 'POST' },
-    );
+    const data = await this.request<{ action: HetznerAction }>(`/servers/${vmId}/actions/poweron`, {
+      method: 'POST',
+    });
     await this.waitForAction(data.action.id);
   }
 
   async stopVM(vmId: string): Promise<void> {
     const data = await this.request<{ action: HetznerAction }>(
       `/servers/${vmId}/actions/poweroff`,
-      { method: 'POST' },
+      { method: 'POST' }
     );
     await this.waitForAction(data.action.id);
   }
 
   async rebootVM(vmId: string): Promise<void> {
-    const data = await this.request<{ action: HetznerAction }>(
-      `/servers/${vmId}/actions/reboot`,
-      { method: 'POST' },
-    );
+    const data = await this.request<{ action: HetznerAction }>(`/servers/${vmId}/actions/reboot`, {
+      method: 'POST',
+    });
     await this.waitForAction(data.action.id);
   }
 
@@ -198,8 +197,11 @@ export class HetznerProvider implements InfraProvider {
     await this.request(`/servers/${vmId}`, { method: 'DELETE' });
   }
 
-  async updateVM(_vmId: string, _config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
-    throw new Error("VM resource update not supported for this provider");
+  async updateVM(
+    _vmId: string,
+    _config: { cores?: number; memory?: number; diskSize?: number }
+  ): Promise<void> {
+    throw new Error('VM resource update not supported for this provider');
   }
 
   async getVMIP(vmId: string): Promise<string | null> {
@@ -213,7 +215,7 @@ export class HetznerProvider implements InfraProvider {
 
   async listSnapshots(vmId: string): Promise<SnapshotInfo[]> {
     const data = await this.request<{ images: HetznerImage[] }>(
-      `/images?type=snapshot&sort=created:desc&per_page=50`,
+      `/images?type=snapshot&sort=created:desc&per_page=50`
     );
 
     // Filter snapshots created from this server
@@ -236,19 +238,16 @@ export class HetznerProvider implements InfraProvider {
           type: 'snapshot',
           description: description || name,
         }),
-      },
+      }
     );
     await this.waitForAction(data.action.id);
   }
 
   async restoreSnapshot(vmId: string, snapshotId: string): Promise<void> {
-    const data = await this.request<{ action: HetznerAction }>(
-      `/servers/${vmId}/actions/rebuild`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ image: Number(snapshotId) }),
-      },
-    );
+    const data = await this.request<{ action: HetznerAction }>(`/servers/${vmId}/actions/rebuild`, {
+      method: 'POST',
+      body: JSON.stringify({ image: Number(snapshotId) }),
+    });
     await this.waitForAction(data.action.id);
   }
 
@@ -323,14 +322,17 @@ interface HetznerImage {
 
 function mapHetznerStatus(status: string): VMInfo['status'] {
   switch (status) {
-    case 'running': return 'running';
-    case 'off': return 'stopped';
+    case 'running':
+      return 'running';
+    case 'off':
+      return 'stopped';
     case 'stopping':
     case 'starting':
     case 'migrating':
     case 'rebuilding':
       return 'unknown';
-    default: return 'unknown';
+    default:
+      return 'unknown';
   }
 }
 

@@ -3,7 +3,7 @@ name: Moodle
 displayName: Moodle
 description: Moodle is the world’s most customisable and trusted eLearning
   solution that empowers educators to improve our world.
-version: "4.3"
+version: '4.3'
 icon: app-window
 category: apps
 tags:
@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: MOODLE_USERNAME
     label: MOODLE USERNAME
     type: string

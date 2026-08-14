@@ -6,18 +6,27 @@ import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
 
-const SSH_KEY_PATH = process.env.SSH_DEFAULT_KEY_PATH || process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+const SSH_KEY_PATH =
+  process.env.SSH_DEFAULT_KEY_PATH || process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
 const SSH_USER = process.env.SSH_DEFAULT_USER || 'root';
 
-export async function handleServerDiskCleanup(job: { data: { jobId: string; serverId: string } }): Promise<void> {
+export async function handleServerDiskCleanup(job: {
+  data: { jobId: string; serverId: string };
+}): Promise<void> {
   const { jobId, serverId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({
+    where: { id: jobId },
+    data: { status: 'RUNNING', startedAt: new Date() },
+  });
 
   const server = await serverRepository.findUnique({ where: { id: serverId } });
   if (!server || !server.ipAddress) {
-    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Server or IP not found' } });
+    await jobRepository.update({
+      where: { id: jobId },
+      data: { status: 'FAILED', completedAt: new Date(), error: 'Server or IP not found' },
+    });
     return;
   }
 
@@ -33,15 +42,24 @@ export async function handleServerDiskCleanup(job: { data: { jobId: string; serv
   try {
     for (const cmd of commands) {
       await logger.info(`Running: ${cmd}`);
-      const { stdout, stderr } = await execFileAsync('ssh', [
-        '-o', 'StrictHostKeyChecking=accept-new',
-        '-o', 'UserKnownHostsFile=/dev/null',
-        '-o', 'ConnectTimeout=10',
-        '-o', 'BatchMode=yes',
-        '-i', SSH_KEY_PATH,
-        `${SSH_USER}@${ip}`,
-        cmd,
-      ], { timeout: 300000 });
+      const { stdout, stderr } = await execFileAsync(
+        'ssh',
+        [
+          '-o',
+          'StrictHostKeyChecking=accept-new',
+          '-o',
+          'UserKnownHostsFile=/dev/null',
+          '-o',
+          'ConnectTimeout=10',
+          '-o',
+          'BatchMode=yes',
+          '-i',
+          SSH_KEY_PATH,
+          `${SSH_USER}@${ip}`,
+          cmd,
+        ],
+        { timeout: 300000 }
+      );
       if (stdout) await logger.info(stdout);
       if (stderr) await logger.warn(stderr);
     }

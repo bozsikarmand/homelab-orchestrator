@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_POSTIZ
     label: FQDN POSTIZ
     type: string
@@ -304,17 +304,17 @@ variables:
     label: NX ADD PLUGINS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: NOT_SECURED
     label: NOT SECURED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: FEE_AMOUNT
     label: FEE AMOUNT
     type: string
     required: false
-    default: "0.05"
+    default: '0.05'
   - name: STRIPE_PUBLISHABLE_KEY
     label: STRIPE PUBLISHABLE KEY
     type: password

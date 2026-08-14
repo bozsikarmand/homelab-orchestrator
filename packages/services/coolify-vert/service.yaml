@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_VERT_80
     label: FQDN VERT 80
     type: string

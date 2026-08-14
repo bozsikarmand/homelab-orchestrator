@@ -33,17 +33,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: CONFIG_DISABLE_SIGNUP
     label: CONFIG DISABLE SIGNUP
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: CONFIG_DISABLE_LANDING
     label: CONFIG DISABLE LANDING
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SERVICE_FQDN_BACKEND
     label: FQDN BACKEND
     type: string

@@ -35,7 +35,9 @@ export default function Billing() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('billing.title')}</h1>
+      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">
+        {t('billing.title')}
+      </h1>
 
       <div className="space-y-6">
         {/* Current plan */}
@@ -79,9 +81,16 @@ function CurrentPlan({ planData }: { planData: any }) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <CreditCard className="w-5 h-5 text-brand-600" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('billing.currentPlan')}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            {t('billing.currentPlan')}
+          </h2>
         </div>
-        <span className={clsx('px-3 py-1 rounded-full text-sm font-medium', planColors[planData.plan] || planColors.FREE)}>
+        <span
+          className={clsx(
+            'px-3 py-1 rounded-full text-sm font-medium',
+            planColors[planData.plan] || planColors.FREE
+          )}
+        >
           {planData.plan}
         </span>
       </div>
@@ -92,7 +101,8 @@ function CurrentPlan({ planData }: { planData: any }) {
           <p className="text-lg font-semibold text-gray-900 dark:text-white">
             {planData.usage.servers}
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              {' / '}{planData.limits.maxServers === -1 ? '∞' : planData.limits.maxServers}
+              {' / '}
+              {planData.limits.maxServers === -1 ? '∞' : planData.limits.maxServers}
             </span>
           </p>
         </div>
@@ -101,7 +111,8 @@ function CurrentPlan({ planData }: { planData: any }) {
           <p className="text-lg font-semibold text-gray-900 dark:text-white">
             {planData.usage.services}
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              {' / '}{planData.limits.maxServices === -1 ? '∞' : planData.limits.maxServices}
+              {' / '}
+              {planData.limits.maxServices === -1 ? '∞' : planData.limits.maxServices}
             </span>
           </p>
         </div>
@@ -156,7 +167,9 @@ function PlanComparison({
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('billing.plans')}</h2>
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {t('billing.plans')}
+      </h2>
 
       <div className="grid gap-4 sm:grid-cols-3">
         {plans.map((plan: any) => {
@@ -170,7 +183,7 @@ function PlanComparison({
                 'rounded-lg border p-4 transition-colors',
                 isCurrent
                   ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10'
-                  : 'border-gray-200 dark:border-gray-700',
+                  : 'border-gray-200 dark:border-gray-700'
               )}
             >
               <div className="flex items-center gap-2 mb-2">
@@ -179,14 +192,19 @@ function PlanComparison({
               </div>
 
               <div className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-                {plan.maxServers === -1 ? t('billing.unlimited') : plan.maxServers} {t('billing.servers').toLowerCase()}
+                {plan.maxServers === -1 ? t('billing.unlimited') : plan.maxServers}{' '}
+                {t('billing.servers').toLowerCase()}
                 {' / '}
-                {plan.maxServices === -1 ? t('billing.unlimited') : plan.maxServices} {t('billing.services').toLowerCase()}
+                {plan.maxServices === -1 ? t('billing.unlimited') : plan.maxServices}{' '}
+                {t('billing.services').toLowerCase()}
               </div>
 
               <ul className="space-y-1 mb-4">
                 {plan.features.map((f: string) => (
-                  <li key={f} className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400">
+                  <li
+                    key={f}
+                    className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400"
+                  >
                     <Check className="w-3 h-3 text-green-500 shrink-0" />
                     {featureLabels[f] || f}
                   </li>
@@ -234,7 +252,9 @@ function LicenseSection({ licenseData }: { licenseData: any }) {
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2 mb-4">
         <Key className="w-5 h-5 text-brand-600" />
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('billing.license')}</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {t('billing.license')}
+        </h2>
       </div>
 
       {licenseData?.valid ? (
@@ -258,10 +278,16 @@ function LicenseSection({ licenseData }: { licenseData: any }) {
             {licenseData.daysRemaining !== null && (
               <div className="flex justify-between">
                 <dt className="text-gray-500 dark:text-gray-400">{t('billing.licenseDaysLeft')}</dt>
-                <dd className={clsx(
-                  'font-medium',
-                  licenseData.daysRemaining > 30 ? 'text-green-600' : licenseData.daysRemaining > 7 ? 'text-yellow-600' : 'text-red-600',
-                )}>
+                <dd
+                  className={clsx(
+                    'font-medium',
+                    licenseData.daysRemaining > 30
+                      ? 'text-green-600'
+                      : licenseData.daysRemaining > 7
+                        ? 'text-yellow-600'
+                        : 'text-red-600'
+                  )}
+                >
                   {licenseData.daysRemaining} {t('common.days')}
                 </dd>
               </div>
@@ -277,11 +303,11 @@ function LicenseSection({ licenseData }: { licenseData: any }) {
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t('billing.licenseDescription')}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {t('billing.licenseDescription')}
+          </p>
 
-          {licenseData?.error && (
-            <p className="text-sm text-red-500">{licenseData.error}</p>
-          )}
+          {licenseData?.error && <p className="text-sm text-red-500">{licenseData.error}</p>}
 
           <div className="flex gap-2">
             <input

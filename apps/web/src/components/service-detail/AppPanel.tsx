@@ -16,7 +16,13 @@ interface AppOutputs {
   previous_sha?: string;
   app_port_host?: number;
   docker_host_id?: string;
-  previews?: Array<{ pr: string; sha: string; hostname: string; deployedAt: string; jobId?: string }>;
+  previews?: Array<{
+    pr: string;
+    sha: string;
+    hostname: string;
+    deployedAt: string;
+    jobId?: string;
+  }>;
 }
 
 interface JobLog {
@@ -26,7 +32,11 @@ interface JobLog {
   createdAt: string;
 }
 
-export function AppPanel({ service }: { service: { id: string; name: string; status: string; config?: any; outputs?: any } }) {
+export function AppPanel({
+  service,
+}: {
+  service: { id: string; name: string; status: string; config?: any; outputs?: any };
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -79,7 +89,10 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
 
   const regenerateMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.post<{ path: string }>(`/services/${service.id}/app/webhook/regenerate`, {});
+      const res = await api.post<{ path: string }>(
+        `/services/${service.id}/app/webhook/regenerate`,
+        {}
+      );
       return res.path;
     },
     onSuccess: (path) => {
@@ -102,7 +115,9 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
         {config.git_repo_url && (
           <div className="flex justify-between">
             <span className="text-gray-500 dark:text-gray-400">{t('app.repo')}</span>
-            <span className="font-mono text-xs text-gray-900 dark:text-white">{config.git_repo_url} ({config.git_branch || 'main'})</span>
+            <span className="font-mono text-xs text-gray-900 dark:text-white">
+              {config.git_repo_url} ({config.git_branch || 'main'})
+            </span>
           </div>
         )}
         {sha && (
@@ -114,7 +129,9 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
         {outputs.app_port_host && (
           <div className="flex justify-between">
             <span className="text-gray-500 dark:text-gray-400">{t('app.hostPort')}</span>
-            <span className="font-mono text-xs text-gray-900 dark:text-white">{outputs.app_port_host}</span>
+            <span className="font-mono text-xs text-gray-900 dark:text-white">
+              {outputs.app_port_host}
+            </span>
           </div>
         )}
         {config.hostname && (
@@ -138,7 +155,9 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
           disabled={redeployMutation.isPending}
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${redeployMutation.isPending ? 'animate-spin' : ''}`} />
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${redeployMutation.isPending ? 'animate-spin' : ''}`}
+          />
           {t('app.redeploy')}
         </button>
         {prevSha && (
@@ -158,7 +177,9 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
       {/* Active PR previews */}
       {outputs.previews && outputs.previews.length > 0 && (
         <div className="border-t border-gray-200 dark:border-gray-700 mt-4 pt-4">
-          <div className="text-sm font-medium text-gray-900 dark:text-white mb-2">{t('app.previews')}</div>
+          <div className="text-sm font-medium text-gray-900 dark:text-white mb-2">
+            {t('app.previews')}
+          </div>
           <ul className="space-y-1">
             {outputs.previews.map((p) => (
               <li key={p.pr} className="flex items-center justify-between text-xs">
@@ -206,8 +227,18 @@ export function AppPanel({ service }: { service: { id: string; name: string; sta
                 ) : (
                   previewLogs.logs.map((log) => (
                     <div key={log.id}>
-                      <span className="text-gray-400">[{new Date(log.createdAt).toLocaleTimeString()}]</span>{' '}
-                      <span className={log.level === 'ERROR' ? 'text-red-600' : log.level === 'WARN' ? 'text-amber-600' : ''}>
+                      <span className="text-gray-400">
+                        [{new Date(log.createdAt).toLocaleTimeString()}]
+                      </span>{' '}
+                      <span
+                        className={
+                          log.level === 'ERROR'
+                            ? 'text-red-600'
+                            : log.level === 'WARN'
+                              ? 'text-amber-600'
+                              : ''
+                        }
+                      >
                         {log.level}:
                       </span>{' '}
                       {log.message}

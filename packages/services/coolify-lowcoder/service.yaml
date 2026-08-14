@@ -34,12 +34,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: LOWCODER_EMAIL_SIGNUP_ENABLED
     label: LOWCODER EMAIL SIGNUP ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: SERVICE_PASSWORD_ENCRYPTION
     label: PASSWORD ENCRYPTION
     type: password

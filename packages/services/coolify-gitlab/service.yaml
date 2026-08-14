@@ -37,7 +37,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: TZ
     label: TZ
     type: string
@@ -52,12 +52,12 @@ variables:
     label: GITLAB SMTP ENABLE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: GITLAB_SMTP_PORT
     label: GITLAB SMTP PORT
     type: string
     required: false
-    default: "587"
+    default: '587'
   - name: GITLAB_SMTP_USER_NAME
     label: GITLAB SMTP USER NAME
     type: string
@@ -76,12 +76,12 @@ variables:
     label: GITLAB STARTTLS AUTO
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: GITLAB_SMTP_TLS
     label: GITLAB SMTP TLS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: GITLAB_EMAIL_FROM
     label: GITLAB EMAIL FROM
     type: string

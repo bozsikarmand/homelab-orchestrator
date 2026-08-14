@@ -35,7 +35,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_USER_MOSQUITTO
     label: USER MOSQUITTO
     type: string
@@ -50,12 +50,12 @@ variables:
     label: REQUIRE CERTIFICATE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: ALLOW_ANONYMOUS
     label: ALLOW ANONYMOUS
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

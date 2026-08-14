@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: GRAMPSWEB_TREE
     label: GRAMPSWEB TREE
     type: string
@@ -41,7 +41,7 @@ variables:
     label: GUNICORN NUM WORKERS
     type: string
     required: false
-    default: "2"
+    default: '2'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

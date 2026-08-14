@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_DOCUMENSO
     label: FQDN DOCUMENSO
     type: string
@@ -117,7 +117,7 @@ variables:
     label: CERT VALID DAYS
     type: string
     required: false
-    default: "365"
+    default: '365'
   - name: CERT_INFO_COUNTRY_NAME
     label: CERT INFO COUNTRY NAME
     type: string
@@ -152,7 +152,7 @@ variables:
     label: DISABLE LOGIN
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

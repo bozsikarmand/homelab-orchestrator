@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_GRIST
     label: FQDN GRIST
     type: string
@@ -48,22 +48,22 @@ variables:
     label: SUPPORT ANON
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: FORCE_LOGIN
     label: FORCE LOGIN
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: COOKIE_MAX_AGE
     label: COOKIE MAX AGE
     type: string
     required: false
-    default: "86400000"
+    default: '86400000'
   - name: PAGE_TITLE_SUFFIX
     label: PAGE TITLE SUFFIX
     type: string
     required: false
-    default: " - Suffix"
+    default: ' - Suffix'
   - name: HIDE_UI_ELEMENTS
     label: HIDE UI ELEMENTS
     type: string
@@ -78,12 +78,12 @@ variables:
     label: DEFAULT EMAIL
     type: string
     required: false
-    default: "?"
+    default: '?'
   - name: ORG_IN_PATH
     label: ORG IN PATH
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: OIDC_IDP_SCOPES
     label: OIDC IDP SCOPES
     type: string
@@ -93,7 +93,7 @@ variables:
     label: OIDC IDP SKIP END SESSION ENDPOINT
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SERVICE_REALBASE64_128
     label: REALBASE64 128
     type: string
@@ -102,7 +102,7 @@ variables:
     label: HOME INCLUDE STATIC
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: SANDBOX_FLAVOR
     label: SANDBOX FLAVOR
     type: string
@@ -116,7 +116,7 @@ variables:
     label: COMMENTS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: TYPEORM_TYPE
     label: TYPEORM TYPE
     type: string
@@ -146,12 +146,12 @@ variables:
     label: TYPEORM PORT
     type: string
     required: false
-    default: "5432"
+    default: '5432'
   - name: TYPEORM_LOGGING
     label: TYPEORM LOGGING
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: REDIS_URL
     label: REDIS URL
     type: string

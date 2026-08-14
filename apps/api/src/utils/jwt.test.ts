@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { generateAccessToken, verifyBootstrapToken, generateRefreshToken, getRefreshTokenExpiry } from './jwt.js';
+import {
+  generateAccessToken,
+  verifyBootstrapToken,
+  generateRefreshToken,
+  getRefreshTokenExpiry,
+} from './jwt.js';
 import jwt from 'jsonwebtoken';
 
 describe('JWT utilities', () => {

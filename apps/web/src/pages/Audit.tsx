@@ -12,7 +12,13 @@ export default function Audit() {
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
 
-  const [filters, setFilters] = useState<{ action: string; userId: string; resource: string; startDate: string; endDate: string }>({
+  const [filters, setFilters] = useState<{
+    action: string;
+    userId: string;
+    resource: string;
+    startDate: string;
+    endDate: string;
+  }>({
     action: '',
     userId: '',
     resource: '',
@@ -29,7 +35,8 @@ export default function Audit() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['audit', orgId, filters],
-    queryFn: () => api.get<{ logs: any[]; total: number }>(`/audit/${orgId}?${queryParams.toString()}`),
+    queryFn: () =>
+      api.get<{ logs: any[]; total: number }>(`/audit/${orgId}?${queryParams.toString()}`),
     enabled: !!orgId,
   });
 
@@ -61,34 +68,84 @@ export default function Audit() {
         <input
           type="text"
           value={filters.action}
-          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, action: e.target.value }))}
+          onChange={(e) =>
+            setFilters(
+              (f: {
+                action: string;
+                userId: string;
+                resource: string;
+                startDate: string;
+                endDate: string;
+              }) => ({ ...f, action: e.target.value })
+            )
+          }
           placeholder={t('audit.filterAction', { defaultValue: 'Action' })}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="text"
           value={filters.userId}
-          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, userId: e.target.value }))}
+          onChange={(e) =>
+            setFilters(
+              (f: {
+                action: string;
+                userId: string;
+                resource: string;
+                startDate: string;
+                endDate: string;
+              }) => ({ ...f, userId: e.target.value })
+            )
+          }
           placeholder={t('audit.filterUser', { defaultValue: 'User ID' })}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="text"
           value={filters.resource}
-          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, resource: e.target.value }))}
+          onChange={(e) =>
+            setFilters(
+              (f: {
+                action: string;
+                userId: string;
+                resource: string;
+                startDate: string;
+                endDate: string;
+              }) => ({ ...f, resource: e.target.value })
+            )
+          }
           placeholder={t('audit.filterResource', { defaultValue: 'Resource' })}
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="date"
           value={filters.startDate}
-          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, startDate: e.target.value }))}
+          onChange={(e) =>
+            setFilters(
+              (f: {
+                action: string;
+                userId: string;
+                resource: string;
+                startDate: string;
+                endDate: string;
+              }) => ({ ...f, startDate: e.target.value })
+            )
+          }
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
         <input
           type="date"
           value={filters.endDate}
-          onChange={(e) => setFilters((f: { action: string; userId: string; resource: string; startDate: string; endDate: string }) => ({ ...f, endDate: e.target.value }))}
+          onChange={(e) =>
+            setFilters(
+              (f: {
+                action: string;
+                userId: string;
+                resource: string;
+                startDate: string;
+                endDate: string;
+              }) => ({ ...f, endDate: e.target.value })
+            )
+          }
           className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
         />
       </div>
@@ -106,8 +163,16 @@ export default function Audit() {
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
             <thead className="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                {[t('audit.action'), t('audit.user'), t('audit.resource'), t('audit.timestamp')].map((h) => (
-                  <th key={h} className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                {[
+                  t('audit.action'),
+                  t('audit.user'),
+                  t('audit.resource'),
+                  t('audit.timestamp'),
+                ].map((h) => (
+                  <th
+                    key={h}
+                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400"
+                  >
                     {h}
                   </th>
                 ))}
@@ -118,14 +183,17 @@ export default function Audit() {
                 <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
                   <td className="whitespace-nowrap px-6 py-4">
                     <span className="text-sm font-medium text-gray-900 dark:text-white">
-                      {t('auditActions.' + log.action, { defaultValue: log.action.replace(/_/g, ' ') })}
+                      {t('auditActions.' + log.action, {
+                        defaultValue: log.action.replace(/_/g, ' '),
+                      })}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
                     {log.userEmail || '-'}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
-                    {log.resource}{log.resourceId ? ` (${log.resourceId.slice(0, 8)}...)` : ''}
+                    {log.resource}
+                    {log.resourceId ? ` (${log.resourceId.slice(0, 8)}...)` : ''}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
                     {formatDistanceToNow(new Date(log.createdAt), t)}

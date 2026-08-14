@@ -4,7 +4,7 @@ displayName: Glpi
 description: GLPI (Gestionnaire Libre de Parc Informatique) is a free,
   open-source IT Service Management (ITSM) platform used for IT asset
   management, helpdesk, and service desk operations.
-version: "11"
+version: '11'
 icon: app-window
 category: apps
 tags:
@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: MYSQL_DATABASE
     label: MYSQL DATABASE
     type: string

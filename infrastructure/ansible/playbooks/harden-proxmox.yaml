@@ -21,37 +21,37 @@
 
   vars:
     # SSH Configuration
-    ssh_permit_root_login: "prohibit-password"
+    ssh_permit_root_login: 'prohibit-password'
     ssh_password_auth: false
-    ssh_allowed_users: "root deploy"
-    ssh_management_subnet: "192.168.1.0/24"
+    ssh_allowed_users: 'root deploy'
+    ssh_management_subnet: '192.168.1.0/24'
 
     # Firewall Configuration
     pve_firewall_enabled: true
-    pve_firewall_default_input: "DROP"
-    pve_firewall_default_output: "ACCEPT"
-    pve_firewall_default_forward: "DROP"
+    pve_firewall_default_input: 'DROP'
+    pve_firewall_default_output: 'ACCEPT'
+    pve_firewall_default_forward: 'DROP'
 
     # Allowed ports (customize per environment)
     pve_allowed_ports:
-      - { port: 22, protocol: "tcp", comment: "SSH" }
-      - { port: 8006, protocol: "tcp", comment: "PVE Web UI" }
-      - { port: 3128, protocol: "tcp", comment: "SPICE Proxy" }
-      - { port: 5900:5999, protocol: "tcp", comment: "VNC" }
+      - { port: 22, protocol: 'tcp', comment: 'SSH' }
+      - { port: 8006, protocol: 'tcp', comment: 'PVE Web UI' }
+      - { port: 3128, protocol: 'tcp', comment: 'SPICE Proxy' }
+      - { port: 5900:5999, protocol: 'tcp', comment: 'VNC' }
 
     # Fail2Ban Configuration
     fail2ban_enabled: true
-    fail2ban_bantime: "1h"
-    fail2ban_findtime: "10m"
+    fail2ban_bantime: '1h'
+    fail2ban_findtime: '10m'
     fail2ban_maxretry: 5
 
     # Automatic Updates
     auto_updates_enabled: true
-    auto_updates_mail_to: "root"
+    auto_updates_mail_to: 'root'
 
     # 2FA Configuration
-    pve_2fa_enabled: false  # Set to true to enforce 2FA
-    pve_2fa_type: "oath"    # oath or yubico
+    pve_2fa_enabled: false # Set to true to enforce 2FA
+    pve_2fa_type: 'oath' # oath or yubico
 
     # Audit Configuration
     audit_enabled: true
@@ -76,7 +76,7 @@
 
     - name: Display Proxmox VE version
       ansible.builtin.debug:
-        msg: "{{ pve_version.stdout }}"
+        msg: '{{ pve_version.stdout }}'
       tags: always
 
     # =========================================================================
@@ -120,7 +120,7 @@
       ansible.builtin.template:
         src: ../templates/50unattended-upgrades.j2
         dest: /etc/apt/apt.conf.d/50unattended-upgrades
-        mode: "0644"
+        mode: '0644'
       when: auto_updates_enabled
       tags: updates
 
@@ -128,7 +128,7 @@
       ansible.builtin.template:
         src: ../templates/20auto-upgrades.j2
         dest: /etc/apt/apt.conf.d/20auto-upgrades
-        mode: "0644"
+        mode: '0644'
       when: auto_updates_enabled
       tags: updates
 
@@ -141,15 +141,15 @@
         dest: /etc/ssh/sshd_config.backup
         remote_src: true
         force: false
-        mode: "0600"
+        mode: '0600'
       tags: ssh
 
     - name: Configure SSH hardening
       ansible.builtin.template:
         src: ../templates/sshd_config.j2
         dest: /etc/ssh/sshd_config
-        mode: "0600"
-        validate: "sshd -t -f %s"
+        mode: '0600'
+        validate: 'sshd -t -f %s'
       notify: Restart SSH
       tags: ssh
 
@@ -164,7 +164,7 @@
           *  prosecuted to the full extent of the law.                     *
           ******************************************************************
         dest: /etc/ssh/banner
-        mode: "0644"
+        mode: '0644'
       tags: ssh
 
     # =========================================================================
@@ -174,7 +174,7 @@
       ansible.builtin.template:
         src: ../templates/fail2ban-sshd.j2
         dest: /etc/fail2ban/jail.d/sshd.local
-        mode: "0644"
+        mode: '0644'
       when: fail2ban_enabled
       notify: Restart Fail2Ban
       tags: firewall
@@ -191,7 +191,7 @@
           bantime = {{ fail2ban_bantime }}
           findtime = {{ fail2ban_findtime }}
         dest: /etc/fail2ban/jail.d/proxmox.local
-        mode: "0644"
+        mode: '0644'
       when: fail2ban_enabled
       notify: Restart Fail2Ban
       tags: firewall
@@ -203,7 +203,7 @@
           failregex = pvedaemon\[.*authentication failure; rhost=<HOST> user=.* msg=.*
           ignoreregex =
         dest: /etc/fail2ban/filter.d/proxmox.conf
-        mode: "0644"
+        mode: '0644'
       when: fail2ban_enabled
       notify: Restart Fail2Ban
       tags: firewall
@@ -222,10 +222,10 @@
     - name: Enable PVE Datacenter Firewall
       ansible.builtin.lineinfile:
         path: /etc/pve/firewall/cluster.fw
-        regexp: "^enable:"
-        line: "enable: 1"
+        regexp: '^enable:'
+        line: 'enable: 1'
         create: true
-        mode: "0640"
+        mode: '0640'
       when: pve_firewall_enabled
       tags: firewall
 
@@ -243,7 +243,7 @@
           IN ACCEPT -source {{ ssh_management_subnet }} -p tcp -dport 8006 -log nolog
           IN ACCEPT -p icmp -log nolog
         create: true
-        mode: "0640"
+        mode: '0640'
       when: pve_firewall_enabled
       tags: firewall
 
@@ -259,7 +259,7 @@
           -w /etc/pve/datacenter.cfg -p wa -k pve_datacenter
           -w /etc/pve/corosync.conf -p wa -k pve_cluster
         dest: /etc/audit/rules.d/pve.rules
-        mode: "0640"
+        mode: '0640'
       when: audit_enabled and audit_pve_config
       notify: Restart Auditd
       tags: audit
@@ -278,17 +278,17 @@
     - name: Set password policy
       ansible.builtin.lineinfile:
         path: /etc/login.defs
-        regexp: "{{ item.regexp }}"
-        line: "{{ item.line }}"
+        regexp: '{{ item.regexp }}'
+        line: '{{ item.line }}'
       loop:
-        - { regexp: "^PASS_MAX_DAYS", line: "PASS_MAX_DAYS 90" }
-        - { regexp: "^PASS_MIN_DAYS", line: "PASS_MIN_DAYS 1" }
-        - { regexp: "^PASS_WARN_AGE", line: "PASS_WARN_AGE 14" }
+        - { regexp: '^PASS_MAX_DAYS', line: 'PASS_MAX_DAYS 90' }
+        - { regexp: '^PASS_MIN_DAYS', line: 'PASS_MIN_DAYS 1' }
+        - { regexp: '^PASS_WARN_AGE', line: 'PASS_WARN_AGE 14' }
       tags: users
 
     - name: Disable unused system accounts
       ansible.builtin.user:
-        name: "{{ item }}"
+        name: '{{ item }}'
         shell: /usr/sbin/nologin
       loop:
         - games
@@ -305,28 +305,28 @@
     # =========================================================================
     - name: Apply kernel security parameters
       ansible.builtin.sysctl:
-        name: "{{ item.name }}"
-        value: "{{ item.value }}"
+        name: '{{ item.name }}'
+        value: '{{ item.value }}'
         sysctl_file: /etc/sysctl.d/99-security.conf
         reload: true
       loop:
         # Network security
-        - { name: "net.ipv4.conf.all.accept_redirects", value: "0" }
-        - { name: "net.ipv4.conf.default.accept_redirects", value: "0" }
-        - { name: "net.ipv4.conf.all.send_redirects", value: "0" }
-        - { name: "net.ipv4.conf.default.send_redirects", value: "0" }
-        - { name: "net.ipv4.conf.all.accept_source_route", value: "0" }
-        - { name: "net.ipv4.conf.default.accept_source_route", value: "0" }
-        - { name: "net.ipv4.conf.all.log_martians", value: "1" }
-        - { name: "net.ipv4.icmp_echo_ignore_broadcasts", value: "1" }
-        - { name: "net.ipv4.icmp_ignore_bogus_error_responses", value: "1" }
-        - { name: "net.ipv4.tcp_syncookies", value: "1" }
+        - { name: 'net.ipv4.conf.all.accept_redirects', value: '0' }
+        - { name: 'net.ipv4.conf.default.accept_redirects', value: '0' }
+        - { name: 'net.ipv4.conf.all.send_redirects', value: '0' }
+        - { name: 'net.ipv4.conf.default.send_redirects', value: '0' }
+        - { name: 'net.ipv4.conf.all.accept_source_route', value: '0' }
+        - { name: 'net.ipv4.conf.default.accept_source_route', value: '0' }
+        - { name: 'net.ipv4.conf.all.log_martians', value: '1' }
+        - { name: 'net.ipv4.icmp_echo_ignore_broadcasts', value: '1' }
+        - { name: 'net.ipv4.icmp_ignore_bogus_error_responses', value: '1' }
+        - { name: 'net.ipv4.tcp_syncookies', value: '1' }
         # Kernel security
-        - { name: "kernel.randomize_va_space", value: "2" }
-        - { name: "kernel.kptr_restrict", value: "2" }
-        - { name: "kernel.dmesg_restrict", value: "1" }
-        - { name: "fs.protected_hardlinks", value: "1" }
-        - { name: "fs.protected_symlinks", value: "1" }
+        - { name: 'kernel.randomize_va_space', value: '2' }
+        - { name: 'kernel.kptr_restrict', value: '2' }
+        - { name: 'kernel.dmesg_restrict', value: '1' }
+        - { name: 'fs.protected_hardlinks', value: '1' }
+        - { name: 'fs.protected_symlinks', value: '1' }
       tags: kernel
 
     # =========================================================================
@@ -339,7 +339,7 @@
           Playbook version: 1.0.0
           Proxmox version: {{ pve_version.stdout }}
         dest: /etc/pve/.hardening-status
-        mode: "0644"
+        mode: '0644'
       tags: always
 
   handlers:

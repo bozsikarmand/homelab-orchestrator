@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: VITE_ALLOWED_AUTH_PROVIDERS
     label: VITE ALLOWED AUTH PROVIDERS
     type: string
@@ -65,7 +65,7 @@ variables:
     label: MAILER USE CUSTOM CONFIGS
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

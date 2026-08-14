@@ -116,7 +116,9 @@ describe('validateServiceDefinition', () => {
   });
 
   it('accepts skipTraefikRouter and preserves it', () => {
-    const result = validateServiceDefinition(minimalService({ skipCloudflareDns: true, skipTraefikRouter: true }));
+    const result = validateServiceDefinition(
+      minimalService({ skipCloudflareDns: true, skipTraefikRouter: true })
+    );
     expect(result.skipTraefikRouter).toBe(true);
     expect(result.skipCloudflareDns).toBe(true);
   });
@@ -165,7 +167,9 @@ describe('validateServiceDefinition', () => {
     });
 
     it('rejects terraform with an empty module', () => {
-      expect(() => validateServiceDefinition(minimalService({ terraform: { module: '' } }))).toThrow();
+      expect(() =>
+        validateServiceDefinition(minimalService({ terraform: { module: '' } }))
+      ).toThrow();
     });
   });
 
@@ -290,9 +294,7 @@ describe('validateCatalog', () => {
       categories: [
         { slug: 'infra', name: 'Infrastructure', description: 'Core services', order: 1 },
       ],
-      services: [
-        { slug: 'test', path: 'test/service.yaml', featured: true },
-      ],
+      services: [{ slug: 'test', path: 'test/service.yaml', featured: true }],
     };
 
     const result = validateCatalog(catalog);

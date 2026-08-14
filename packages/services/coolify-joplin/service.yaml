@@ -29,7 +29,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_JOPLIN
     label: FQDN JOPLIN
     type: string

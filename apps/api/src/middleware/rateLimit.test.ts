@@ -73,7 +73,7 @@ describe('rateLimit middleware', () => {
     expect(mockRes.json).toHaveBeenCalledWith(
       expect.objectContaining({
         error: expect.any(String),
-      }),
+      })
     );
   });
 
@@ -140,7 +140,7 @@ describe('rateLimit middleware', () => {
     expect(mockRes.json).toHaveBeenCalledWith(
       expect.objectContaining({
         error: customMessage,
-      }),
+      })
     );
   });
 

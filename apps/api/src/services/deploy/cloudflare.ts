@@ -21,7 +21,7 @@ export async function configureServiceDns(
   definition: ServiceDefinition,
   ipAddress: string,
   logger: JobLogger,
-  portOverride?: number,
+  portOverride?: number
 ): Promise<void> {
   const configService = getConfigService();
   const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
@@ -51,12 +51,13 @@ export async function configureServiceDns(
 
   // 2. Tunnel ingress rule (skip if wildcard exists)
   const tunnelCfg = await cf.getTunnelConfig(cfConfig.accountId, cfConfig.tunnelId);
-  const hasWildcard = tunnelCfg.ingress?.some(
-    (r) => r.hostname === `*.${orgDomain}`,
-  );
+  const hasWildcard = tunnelCfg.ingress?.some((r) => r.hostname === `*.${orgDomain}`);
   if (!hasWildcard) {
     const added = await cf.addIngressRule(
-      cfConfig.accountId, cfConfig.tunnelId, hostname, backendUrl,
+      cfConfig.accountId,
+      cfConfig.tunnelId,
+      hostname,
+      backendUrl
     );
     if (added) await logger.info(`CF tunnel ingress: ${hostname} → ${backendUrl}`);
   }
@@ -70,16 +71,23 @@ export async function configureServiceDns(
   if (definition.slug === 'apex') {
     extras.push(
       { host: `apex-admin.${orgDomain}`, port: backendPort },
-      { host: `apex-ws.${orgDomain}`, port: backendPort },
+      { host: `apex-ws.${orgDomain}`, port: backendPort }
     );
   }
 
   for (const { host, port } of extras) {
     try {
       await cf.createCnameDnsRecord(cfConfig.zoneId, host, cfConfig.tunnelId);
-    } catch { /* may exist */ }
+    } catch {
+      /* may exist */
+    }
     if (!hasWildcard) {
-      await cf.addIngressRule(cfConfig.accountId, cfConfig.tunnelId, host, `http://${ipAddress}:${port}`);
+      await cf.addIngressRule(
+        cfConfig.accountId,
+        cfConfig.tunnelId,
+        host,
+        `http://${ipAddress}:${port}`
+      );
     }
   }
 }
@@ -90,12 +98,14 @@ export async function configureServiceDns(
 export async function installCloudflared(
   sshArgs: string[],
   ipAddress: string,
-  logger: JobLogger,
+  logger: JobLogger
 ): Promise<void> {
   const configService = getConfigService();
   const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
 
-  await logger.info(`CF config check: tunnelId=${!!cfConfig?.tunnelId}, accountId=${!!cfConfig?.accountId}`);
+  await logger.info(
+    `CF config check: tunnelId=${!!cfConfig?.tunnelId}, accountId=${!!cfConfig?.accountId}`
+  );
   if (!cfConfig?.tunnelId || !cfConfig?.accountId) return;
 
   const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
@@ -106,28 +116,36 @@ export async function installCloudflared(
   const tunnelToken = await cf.getTunnelToken(cfConfig.accountId, cfConfig.tunnelId);
 
   // Install cloudflared binary
-  const installResult = await sshExec(sshArgs, `deploy@${ipAddress}`,
+  const installResult = await sshExec(
+    sshArgs,
+    `deploy@${ipAddress}`,
     'if ! command -v cloudflared &>/dev/null; then ' +
-    'curl -fSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && ' +
-    'sudo install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared && rm -f /tmp/cloudflared && ' +
-    'echo "cloudflared installed"; else echo "cloudflared already installed"; fi',
-    { timeout: 120000 },
+      'curl -fSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && ' +
+      'sudo install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared && rm -f /tmp/cloudflared && ' +
+      'echo "cloudflared installed"; else echo "cloudflared already installed"; fi',
+    { timeout: 120000 }
   );
   await logger.info(installResult.stdout.trim() || 'cloudflared install step done');
 
   // Verify binary exists
-  await sshExec(sshArgs, `deploy@${ipAddress}`, '/usr/local/bin/cloudflared --version', { timeout: 10000 });
+  await sshExec(sshArgs, `deploy@${ipAddress}`, '/usr/local/bin/cloudflared --version', {
+    timeout: 10000,
+  });
 
   // Install as systemd service
-  await sshExec(sshArgs, `deploy@${ipAddress}`,
+  await sshExec(
+    sshArgs,
+    `deploy@${ipAddress}`,
     `sudo /usr/local/bin/cloudflared service install ${tunnelToken}`,
-    { timeout: 30000 },
+    { timeout: 30000 }
   );
 
   // Ensure the service is running
-  await sshExec(sshArgs, `deploy@${ipAddress}`,
+  await sshExec(
+    sshArgs,
+    `deploy@${ipAddress}`,
     'sudo systemctl enable --now cloudflared 2>/dev/null || sudo systemctl restart cloudflared',
-    { timeout: 15000 },
+    { timeout: 15000 }
   );
 
   await logger.info(`Cloudflared configured: tunnel ${cfConfig.tunnelName || cfConfig.tunnelId}`);
@@ -136,10 +154,7 @@ export async function installCloudflared(
 /**
  * Clean up Cloudflare DNS + tunnel ingress on service destroy.
  */
-export async function cleanupServiceDns(
-  service: Service,
-  logger: JobLogger,
-): Promise<void> {
+export async function cleanupServiceDns(service: Service, logger: JobLogger): Promise<void> {
   const configService = getConfigService();
   const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
   if (!cfConfig?.zoneId || !cfConfig?.accountId) {
@@ -161,7 +176,8 @@ export async function cleanupServiceDns(
   }
 
   const serviceConfig = service.config as Record<string, unknown> | null;
-  const primaryHostname = (serviceConfig?.hostname as string) || `${service.catalogSlug}.${orgDomain}`;
+  const primaryHostname =
+    (serviceConfig?.hostname as string) || `${service.catalogSlug}.${orgDomain}`;
 
   // Gather all hostnames to clean up
   const hostnames: string[] = [primaryHostname];
@@ -180,7 +196,7 @@ export async function cleanupServiceDns(
   }
 
   for (const host of hostnames) {
-    const record = records.find(r => r.name === host);
+    const record = records.find((r) => r.name === host);
     if (record) {
       try {
         await cf.deleteDnsRecord(cfConfig.zoneId, record.id);

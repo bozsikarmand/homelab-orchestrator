@@ -28,7 +28,7 @@ export async function createTerminalSession(
   ws: WebSocket,
   serviceId: string,
   user: TerminalUser,
-  command?: string,
+  command?: string
 ): Promise<void> {
   const service = await serviceRepository.findUnique({
     where: { id: serviceId },
@@ -42,7 +42,10 @@ export async function createTerminalSession(
   }
 
   const memberRoles = ['MEMBER', 'ADMIN', 'OWNER'];
-  if (!user.isPlatformAdmin && (service.orgId !== user.orgId || !memberRoles.includes(user.orgRole || ''))) {
+  if (
+    !user.isPlatformAdmin &&
+    (service.orgId !== user.orgId || !memberRoles.includes(user.orgRole || ''))
+  ) {
     ws.send(JSON.stringify({ type: 'error', message: 'Forbidden' }));
     ws.close();
     return;
@@ -85,7 +88,9 @@ export async function createTerminalSession(
     bastion.on('ready', () => {
       bastion.forwardOut('127.0.0.1', 0, service.ipAddress!, 22, (err, stream) => {
         if (err) {
-          ws.send(JSON.stringify({ type: 'error', message: `Bastion forward failed: ${err.message}` }));
+          ws.send(
+            JSON.stringify({ type: 'error', message: `Bastion forward failed: ${err.message}` })
+          );
           ws.close();
           bastion.end();
           return;
@@ -96,7 +101,9 @@ export async function createTerminalSession(
     });
 
     bastion.on('error', (err) => {
-      ws.send(JSON.stringify({ type: 'error', message: `Bastion connection failed: ${err.message}` }));
+      ws.send(
+        JSON.stringify({ type: 'error', message: `Bastion connection failed: ${err.message}` })
+      );
       ws.close();
     });
 
@@ -223,9 +230,7 @@ function bridgeStream(ws: WebSocket, stream: any) {
  * Returns null for a plain interactive shell.
  */
 const ALLOWED_COMMANDS: Record<string, string[]> = {
-  'game-server': [
-    'podman exec -it game-server rcon-cli 2>/dev/null || podman attach game-server',
-  ],
+  'game-server': ['podman exec -it game-server rcon-cli 2>/dev/null || podman attach game-server'],
 };
 
 function getDefaultCommand(catalogSlug: string): string | null {

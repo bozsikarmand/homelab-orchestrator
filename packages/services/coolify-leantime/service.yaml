@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_LEANTIME
     label: FQDN LEANTIME
     type: string
@@ -63,17 +63,17 @@ variables:
     label: SESSION EXPIRATION
     type: string
     required: false
-    default: "28800"
+    default: '28800'
   - name: USE_REDIS
     label: USE REDIS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: REDIS_PORT
     label: REDIS PORT
     type: string
     required: false
-    default: "6379"
+    default: '6379'
   - name: REDIS_SCHEME
     label: REDIS SCHEME
     type: string

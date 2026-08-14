@@ -61,7 +61,9 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
       <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="text-4xl">&#x26A0;</div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">API Unreachable</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            API Unreachable
+          </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Cannot connect to the backend API. Please check that the server is running.
           </p>
@@ -119,8 +121,22 @@ export default function App() {
   return (
     <>
       <Routes>
-        <Route path="/login" element={<SetupGuard><Login /></SetupGuard>} />
-        <Route path="/forgot-password" element={<SetupGuard><ForgotPassword /></SetupGuard>} />
+        <Route
+          path="/login"
+          element={
+            <SetupGuard>
+              <Login />
+            </SetupGuard>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <SetupGuard>
+              <ForgotPassword />
+            </SetupGuard>
+          }
+        />
         <Route path="/setup" element={<Setup />} />
         <Route path="/auth/sso/complete" element={<SsoCallback />} />
         <Route path="/auth/callback" element={<KeycloakCallback />} />

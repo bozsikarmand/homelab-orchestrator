@@ -30,7 +30,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: EMAIL_NOREPLY
     label: EMAIL NOREPLY
     type: string
@@ -45,7 +45,7 @@ variables:
     label: EMAIL SMTP PORT
     type: string
     required: false
-    default: "587"
+    default: '587'
   - name: EMAIL_SMTP_USERNAME
     label: EMAIL SMTP USERNAME
     type: string

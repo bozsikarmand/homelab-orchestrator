@@ -32,12 +32,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: DEBUG
     label: DEBUG
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: SERVICE_USER_SOKETI
     label: USER SOKETI
     type: string

@@ -35,7 +35,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: MONGODB_ADVERTISED_HOSTNAME
     label: MONGODB ADVERTISED HOSTNAME
     type: string
@@ -45,7 +45,7 @@ variables:
     label: MONGODB INITIAL PRIMARY PORT NUMBER
     type: string
     required: false
-    default: "27017"
+    default: '27017'
   - name: MONGODB_DATABASE
     label: MONGODB DATABASE
     type: string

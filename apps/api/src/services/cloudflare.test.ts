@@ -27,7 +27,7 @@ describe('CloudflareClient', () => {
         expect.stringContaining('/user/tokens/verify'),
         expect.objectContaining({
           headers: { Authorization: 'Bearer my-token' },
-        }),
+        })
       );
     });
   });
@@ -43,7 +43,7 @@ describe('CloudflareClient', () => {
         'https://api.cloudflare.com/client/v4/user/tokens/verify',
         expect.objectContaining({
           headers: { Authorization: 'Bearer test-token' },
-        }),
+        })
       );
       expect(result).toEqual({ id: 'tok-1', status: 'active' });
     });
@@ -62,7 +62,7 @@ describe('CloudflareClient', () => {
           headers: expect.objectContaining({
             Authorization: 'Bearer test-token',
           }),
-        }),
+        })
       );
       expect(zones).toHaveLength(1);
       expect(zones[0].name).toBe('example.com');
@@ -85,7 +85,12 @@ describe('CloudflareClient', () => {
       });
 
       const client = new CloudflareClient('test-token');
-      const added = await client.addIngressRule(accountId, tunnelId, 'app.example.com', 'http://localhost:9090');
+      const added = await client.addIngressRule(
+        accountId,
+        tunnelId,
+        'app.example.com',
+        'http://localhost:9090'
+      );
 
       expect(added).toBe(false);
       // Only getTunnelConfig was called, no updateTunnelConfig
@@ -106,7 +111,12 @@ describe('CloudflareClient', () => {
       mockCfResponse({});
 
       const client = new CloudflareClient('test-token');
-      const added = await client.addIngressRule(accountId, tunnelId, 'new.example.com', 'http://localhost:8080');
+      const added = await client.addIngressRule(
+        accountId,
+        tunnelId,
+        'new.example.com',
+        'http://localhost:8080'
+      );
 
       expect(added).toBe(true);
       expect(mockFetch).toHaveBeenCalledTimes(2);

@@ -68,12 +68,16 @@ apexRouter.post('/:id/apex/git/export', requireServiceAccess('ADMIN'), async (re
       },
     });
 
-    await jobQueue.add('apex-git-sync', {
-      jobId: job.id,
-      serviceId: service.id,
-      direction: 'export',
-      ...data,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'apex-git-sync',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+        direction: 'export',
+        ...data,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -109,12 +113,16 @@ apexRouter.post('/:id/apex/git/import', requireServiceAccess('ADMIN'), async (re
       },
     });
 
-    await jobQueue.add('apex-git-sync', {
-      jobId: job.id,
-      serviceId: service.id,
-      direction: 'import',
-      ...data,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'apex-git-sync',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+        direction: 'import',
+        ...data,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -180,17 +188,25 @@ apexRouter.post('/:id/apex/update', requireServiceAccess('ADMIN'), async (req, r
       },
     });
 
-    await jobQueue.add('apex-update', {
-      jobId: job.id,
-      serviceId: service.id,
-      ...data,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'apex-update',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+        ...data,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
       resource: 'service',
       resourceId: service.id,
-      details: { operation: 'apex_update', component: data.component, targetVersion: data.targetVersion },
+      details: {
+        operation: 'apex_update',
+        component: data.component,
+        targetVersion: data.targetVersion,
+      },
     });
 
     res.status(202).json({ job });
@@ -235,12 +251,16 @@ apexRouter.post('/:id/apex/workspaces', requireServiceAccess('ADMIN'), async (re
       },
     });
 
-    await jobQueue.add('apex-workspace', {
-      jobId: job.id,
-      serviceId: service.id,
-      action: 'create',
-      ...data,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'apex-workspace',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+        action: 'create',
+        ...data,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -256,44 +276,53 @@ apexRouter.post('/:id/apex/workspaces', requireServiceAccess('ADMIN'), async (re
 });
 
 // DELETE /:id/apex/workspaces/:name
-apexRouter.delete('/:id/apex/workspaces/:name', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const workspaceName = (req.params as Record<string, string>).name;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
-    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
+apexRouter.delete(
+  '/:id/apex/workspaces/:name',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const workspaceName = (req.params as Record<string, string>).name;
+      const service = await serviceRepository.findUnique({ where: { id: serviceId } });
+      if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+      if (!isApexService(service))
+        throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const job = await jobRepository.create({
-      data: {
-        type: 'APEX_WORKSPACE',
-        orgId: service.orgId,
-        serviceId: service.id,
-        serverId: service.serverId,
-        triggeredById: req.user!.userId,
-        payload: { action: 'delete', workspaceName } as any,
-      },
-    });
+      const job = await jobRepository.create({
+        data: {
+          type: 'APEX_WORKSPACE',
+          orgId: service.orgId,
+          serviceId: service.id,
+          serverId: service.serverId,
+          triggeredById: req.user!.userId,
+          payload: { action: 'delete', workspaceName } as any,
+        },
+      });
 
-    await jobQueue.add('apex-workspace', {
-      jobId: job.id,
-      serviceId: service.id,
-      action: 'delete',
-      workspaceName,
-    }, { attempts: 1 });
+      await jobQueue.add(
+        'apex-workspace',
+        {
+          jobId: job.id,
+          serviceId: service.id,
+          action: 'delete',
+          workspaceName,
+        },
+        { attempts: 1 }
+      );
 
-    await auditRequest(req, {
-      action: 'SERVICE_UPDATED',
-      resource: 'service',
-      resourceId: service.id,
-      details: { operation: 'apex_workspace_delete', workspaceName },
-    });
+      await auditRequest(req, {
+        action: 'SERVICE_UPDATED',
+        resource: 'service',
+        resourceId: service.id,
+        details: { operation: 'apex_workspace_delete', workspaceName },
+      });
 
-    res.status(202).json({ job });
-  } catch (err) {
-    next(err);
+      res.status(202).json({ job });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // --- Log aggregation ---
 
@@ -373,13 +402,13 @@ apexRouter.get('/:id/apex/logs/live', requireServiceAccess('MEMBER'), async (req
       result = await runOnDb(
         targets,
         `sudo -u oracle bash -c "source /etc/profile.d/oracle.sh 2>/dev/null || true; tail -n ${query.lines} \\$(ls -t \\$ORACLE_BASE/diag/rdbms/*/trace/alert_*.log | head -1)"`,
-        { timeout: 30000 },
+        { timeout: 30000 }
       );
     } else {
       result = await runOnWeb(
         targets,
         `journalctl -u ${query.source} -n ${query.lines} --no-pager 2>/dev/null`,
-        { timeout: 30000 },
+        { timeout: 30000 }
       );
     }
 
@@ -406,10 +435,13 @@ apexRouter.get('/:id/apex/em-express', requireServiceAccess('MEMBER'), async (re
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const { resolveApexTargets, runOnDb, uploadRuntimeScript } = await import('../../services/apex/common.js');
+    const { resolveApexTargets, runOnDb, uploadRuntimeScript } =
+      await import('../../services/apex/common.js');
     const targets = await resolveApexTargets(service);
     await uploadRuntimeScript(targets, 'em-express.sh', '/tmp/em-express.sh');
-    const result = await runOnDb(targets, 'sudo bash /tmp/em-express.sh status', { timeout: 60000 });
+    const result = await runOnDb(targets, 'sudo bash /tmp/em-express.sh status', {
+      timeout: 60000,
+    });
 
     const ports = [...result.stdout.matchAll(/port:\s*(\d+)/g)].map((m) => parseInt(m[1], 10));
     res.json({ enabled: ports.some((p) => p > 0), ports, output: result.stdout.trim() });
@@ -428,10 +460,15 @@ apexRouter.post('/:id/apex/em-express', requireServiceAccess('ADMIN'), async (re
 
     const data = emExpressSchema.parse(req.body);
 
-    const { resolveApexTargets, runOnDb, uploadRuntimeScript } = await import('../../services/apex/common.js');
+    const { resolveApexTargets, runOnDb, uploadRuntimeScript } =
+      await import('../../services/apex/common.js');
     const targets = await resolveApexTargets(service);
     await uploadRuntimeScript(targets, 'em-express.sh', '/tmp/em-express.sh');
-    const result = await runOnDb(targets, `sudo bash /tmp/em-express.sh ${data.enabled ? 'enable' : 'disable'}`, { timeout: 60000 });
+    const result = await runOnDb(
+      targets,
+      `sudo bash /tmp/em-express.sh ${data.enabled ? 'enable' : 'disable'}`,
+      { timeout: 60000 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -461,10 +498,13 @@ apexRouter.get('/:id/apex/security', requireServiceAccess('MEMBER'), async (req,
     // REQUIRE_HTTPS via SSH (best-effort — panel still renders without it)
     let requireHttps: string | null = null;
     try {
-      const { resolveApexTargets, runOnDb, uploadRuntimeScript } = await import('../../services/apex/common.js');
+      const { resolveApexTargets, runOnDb, uploadRuntimeScript } =
+        await import('../../services/apex/common.js');
       const targets = await resolveApexTargets(service);
       await uploadRuntimeScript(targets, 'apex-https-hardening.sh', '/tmp/apex-https-hardening.sh');
-      const result = await runOnDb(targets, 'bash /tmp/apex-https-hardening.sh status', { timeout: 60000 });
+      const result = await runOnDb(targets, 'bash /tmp/apex-https-hardening.sh status', {
+        timeout: 60000,
+      });
       const match = result.stdout.match(/REQUIRE_HTTPS=(\w+)/);
       requireHttps = match ? match[1] : null;
     } catch {
@@ -489,10 +529,13 @@ apexRouter.post('/:id/apex/ssl/harden', requireServiceAccess('ADMIN'), async (re
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const { resolveApexTargets, runOnDb, uploadRuntimeScript } = await import('../../services/apex/common.js');
+    const { resolveApexTargets, runOnDb, uploadRuntimeScript } =
+      await import('../../services/apex/common.js');
     const targets = await resolveApexTargets(service);
     await uploadRuntimeScript(targets, 'apex-https-hardening.sh', '/tmp/apex-https-hardening.sh');
-    const result = await runOnDb(targets, 'bash /tmp/apex-https-hardening.sh enable', { timeout: 60000 });
+    const result = await runOnDb(targets, 'bash /tmp/apex-https-hardening.sh enable', {
+      timeout: 60000,
+    });
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -508,7 +551,10 @@ apexRouter.post('/:id/apex/ssl/harden', requireServiceAccess('ADMIN'), async (re
 });
 
 const ssoConfigureSchema = z.object({
-  workspace: z.string().min(1).regex(/^[A-Za-z0-9_-]+$/, 'Workspace name may only contain letters, digits, _ and -'),
+  workspace: z
+    .string()
+    .min(1)
+    .regex(/^[A-Za-z0-9_-]+$/, 'Workspace name may only contain letters, digits, _ and -'),
 });
 
 // POST /:id/apex/sso/keycloak
@@ -527,7 +573,11 @@ apexRouter.post('/:id/apex/sso/keycloak', requireServiceAccess('ADMIN'), async (
       action: 'SERVICE_UPDATED',
       resource: 'service',
       resourceId: service.id,
-      details: { operation: 'apex_sso_configure', workspace: data.workspace, clientId: state.clientId },
+      details: {
+        operation: 'apex_sso_configure',
+        workspace: data.workspace,
+        clientId: state.clientId,
+      },
     });
 
     res.json({ sso: state });
@@ -537,28 +587,33 @@ apexRouter.post('/:id/apex/sso/keycloak', requireServiceAccess('ADMIN'), async (
 });
 
 // DELETE /:id/apex/sso/keycloak
-apexRouter.delete('/:id/apex/sso/keycloak', requireServiceAccess('ADMIN'), async (req, res, next) => {
-  try {
-    const serviceId = (req.params as Record<string, string>).id;
-    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
-    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
+apexRouter.delete(
+  '/:id/apex/sso/keycloak',
+  requireServiceAccess('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const serviceId = (req.params as Record<string, string>).id;
+      const service = await serviceRepository.findUnique({ where: { id: serviceId } });
+      if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+      if (!isApexService(service))
+        throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const { removeKeycloakSso } = await import('../../services/apex/sso.js');
-    const result = await removeKeycloakSso(service.id);
+      const { removeKeycloakSso } = await import('../../services/apex/sso.js');
+      const result = await removeKeycloakSso(service.id);
 
-    await auditRequest(req, {
-      action: 'SERVICE_UPDATED',
-      resource: 'service',
-      resourceId: service.id,
-      details: { operation: 'apex_sso_revert' },
-    });
+      await auditRequest(req, {
+        action: 'SERVICE_UPDATED',
+        resource: 'service',
+        resourceId: service.id,
+        details: { operation: 'apex_sso_revert' },
+      });
 
-    res.json({ output: result.output });
-  } catch (err) {
-    next(err);
+      res.json({ output: result.output });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 const wafSchema = z.object({
   enabled: z.boolean(),
@@ -652,10 +707,14 @@ apexRouter.post('/:id/apex/backup/drill', requireServiceAccess('ADMIN'), async (
       },
     });
 
-    await jobQueue.add('apex-backup-drill', {
-      jobId: job.id,
-      serviceId: service.id,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'apex-backup-drill',
+      {
+        jobId: job.id,
+        serviceId: service.id,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',

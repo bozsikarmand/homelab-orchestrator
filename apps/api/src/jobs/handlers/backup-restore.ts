@@ -18,7 +18,8 @@ export async function handleBackupRestore(job: Job): Promise<void> {
 
   const backup = await backupRepository.findUnique({ where: { id: backupId } });
   if (!backup) throw new Error('Backup not found');
-  if (backup.status !== 'COMPLETED') throw new Error(`Backup status is ${backup.status}, expected COMPLETED`);
+  if (backup.status !== 'COMPLETED')
+    throw new Error(`Backup status is ${backup.status}, expected COMPLETED`);
 
   const meta = backup.metadata as any;
   const snapshotId = meta?.resticSnapshotId;
@@ -72,17 +73,26 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       const sshKey = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
 
       const sshArgs = [
-        '-o', 'StrictHostKeyChecking=no',
-        '-o', 'UserKnownHostsFile=/dev/null',
-        '-o', 'BatchMode=yes',
-        '-o', 'ConnectTimeout=10',
-        '-i', sshKey,
+        '-o',
+        'StrictHostKeyChecking=no',
+        '-o',
+        'UserKnownHostsFile=/dev/null',
+        '-o',
+        'BatchMode=yes',
+        '-o',
+        'ConnectTimeout=10',
+        '-i',
+        sshKey,
       ];
       if (jumpHost) {
-        sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${sshKey}' -W %h:%p '${jumpHost}'`);
+        sshArgs.push(
+          '-o',
+          `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${sshKey}' -W %h:%p '${jumpHost}'`
+        );
       }
       const sshTarget = `deploy@${target.ipAddress}`;
-      const ssh = (cmd: string) => execFileAsync('ssh', [...sshArgs, sshTarget, cmd], { timeout: 600000 });
+      const ssh = (cmd: string) =>
+        execFileAsync('ssh', [...sshArgs, sshTarget, cmd], { timeout: 600000 });
 
       // 1. Extract the snapshot to a tmp dir on the orchestrator container
       const stagingDir = path.join(os.tmpdir(), `restore-${backupId}`);
@@ -92,12 +102,17 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       // 2. Push the staged data to the game server VM via rsync over ssh
       const remoteStaging = `/tmp/restore-${backupId}`;
       await logger.info(`Uploading restored files to ${target.ipAddress}:${remoteStaging}...`);
-      await execFileAsync('rsync', [
-        '-az',
-        '-e', `ssh ${sshArgs.join(' ')}`,
-        `${stagingDir}/`,
-        `${sshTarget}:${remoteStaging}/`,
-      ], { timeout: 1800000 });
+      await execFileAsync(
+        'rsync',
+        [
+          '-az',
+          '-e',
+          `ssh ${sshArgs.join(' ')}`,
+          `${stagingDir}/`,
+          `${sshTarget}:${remoteStaging}/`,
+        ],
+        { timeout: 1800000 }
+      );
       await logger.progress(70);
 
       // 3. Stop the game server, swap the data dir, restart
@@ -125,16 +140,23 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       await ssh('XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user start game-server');
 
       // Local cleanup
-      try { await execFileAsync('rm', ['-rf', stagingDir]); } catch { /* best effort */ }
+      try {
+        await execFileAsync('rm', ['-rf', stagingDir]);
+      } catch {
+        /* best effort */
+      }
 
-      await logger.info(`Game world restored. Previous data preserved at /opt/game-server/data.prev on ${target.ipAddress}.`);
+      await logger.info(
+        `Game world restored. Previous data preserved at /opt/game-server/data.prev on ${target.ipAddress}.`
+      );
       break;
     }
 
     case 'ORACLE_EXPDB':
     case 'APEX_EXPORT': {
       if (!snapshotId) throw new Error('No restic snapshot ID in backup metadata');
-      if (!job.data.confirmServiceId) throw new Error('confirmServiceId is required for APEX restore');
+      if (!job.data.confirmServiceId)
+        throw new Error('confirmServiceId is required for APEX restore');
       if (!job.data.overwrite) throw new Error('overwrite: true is required for APEX restore');
 
       const apexService = await serviceRepository.findUnique({
@@ -142,9 +164,11 @@ export async function handleBackupRestore(job: Job): Promise<void> {
         include: { server: { include: { provider: true } } },
       });
       if (!apexService) throw new Error('Target APEX service not found');
-      if (apexService.catalogSlug !== 'apex') throw new Error('Target service is not an APEX service');
+      if (apexService.catalogSlug !== 'apex')
+        throw new Error('Target service is not an APEX service');
 
-      const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } = await import('../../services/apex/common.js');
+      const { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } =
+        await import('../../services/apex/common.js');
       const targets = await resolveApexTargets(apexService);
 
       // 1. Extract the snapshot locally
@@ -164,18 +188,32 @@ export async function handleBackupRestore(job: Job): Promise<void> {
 
       // 4. Extract on DB VM
       const remoteRestoreDir = `/tmp/apex-restore-${backupId}`;
-      await runOnDb(targets, `mkdir -p ${remoteRestoreDir} && tar -xzf ${remoteTarball} -C ${remoteRestoreDir}`);
+      await runOnDb(
+        targets,
+        `mkdir -p ${remoteRestoreDir} && tar -xzf ${remoteTarball} -C ${remoteRestoreDir}`
+      );
       await logger.progress(60);
 
       // 5. Run restore script
       await uploadRuntimeScript(targets, 'db-restore.sh', '/tmp/db-restore.sh');
       await logger.info('Running database restore...');
-      await runOnDb(targets, `sudo PDB_NAME=${getApexPdbName(apexService)} /tmp/db-restore.sh ${remoteRestoreDir}`, { timeout: 1800000 });
+      await runOnDb(
+        targets,
+        `sudo PDB_NAME=${getApexPdbName(apexService)} /tmp/db-restore.sh ${remoteRestoreDir}`,
+        { timeout: 1800000 }
+      );
       await logger.progress(90);
 
       // 6. Cleanup
-      await runOnDb(targets, `rm -rf ${remoteRestoreDir} ${remoteTarball} /tmp/db-restore.sh`).catch(() => {});
-      try { await execFileAsync('rm', ['-rf', stagingDir]); } catch { /* best effort */ }
+      await runOnDb(
+        targets,
+        `rm -rf ${remoteRestoreDir} ${remoteTarball} /tmp/db-restore.sh`
+      ).catch(() => {});
+      try {
+        await execFileAsync('rm', ['-rf', stagingDir]);
+      } catch {
+        /* best effort */
+      }
 
       await logger.info('APEX database restore completed.');
       break;

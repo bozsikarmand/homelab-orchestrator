@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_TWENTY
     label: FQDN TWENTY
     type: string
@@ -51,12 +51,12 @@ variables:
     label: API RATE LIMITING TTL
     type: string
     required: false
-    default: "100"
+    default: '100'
   - name: API_RATE_LIMITING_LIMIT
     label: API RATE LIMITING LIMIT
     type: string
     required: false
-    default: "100"
+    default: '100'
   - name: SERVICE_PASSWORD_POSTGRES
     label: PASSWORD POSTGRES
     type: password
@@ -76,7 +76,7 @@ variables:
     label: IS SIGN UP DISABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: PASSWORD_RESET_TOKEN_EXPIRES_IN
     label: PASSWORD RESET TOKEN EXPIRES IN
     type: password
@@ -87,12 +87,12 @@ variables:
     label: WORKSPACE INACTIVE DAYS BEFORE NOTIFICATION
     type: string
     required: false
-    default: "7"
+    default: '7'
   - name: WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION
     label: WORKSPACE INACTIVE DAYS BEFORE DELETION
     type: string
     required: false
-    default: "21"
+    default: '21'
   - name: STORAGE_TYPE
     label: STORAGE TYPE
     type: string
@@ -112,12 +112,12 @@ variables:
     label: DEBUG MODE
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: TELEMETRY_ENABLED
     label: TELEMETRY ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

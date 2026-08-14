@@ -98,7 +98,7 @@ export async function getOnlinePlayers(target: SshTarget): Promise<string[]> {
 export async function teleportPlayerToWarp(
   target: SshTarget,
   player: string,
-  warpName: string,
+  warpName: string
 ): Promise<string> {
   if (!SAFE_NAME_RE.test(player)) {
     throw new Error(`Invalid player name: ${player}`);
@@ -166,7 +166,7 @@ export async function bringEntitiesToPlayer(
   radius: number = 200,
   limit: number = 50,
   fromX?: number,
-  fromZ?: number,
+  fromZ?: number
 ): Promise<string> {
   if (!SAFE_NAME_RE.test(player)) {
     throw new Error(`Invalid player name: ${player}`);
@@ -185,7 +185,9 @@ export async function bringEntitiesToPlayer(
   // in-game even though the command returns success. Until a reliable
   // workaround is found, reject the request early so the UI doesn't
   // pretend it worked.
-  throw new Error('Entity teleportation is temporarily disabled due to server-side command limitations.');
+  throw new Error(
+    'Entity teleportation is temporarily disabled due to server-side command limitations.'
+  );
 }
 
 /**
@@ -197,7 +199,7 @@ export async function bringLeashedEntitiesToPlayer(
   target: SshTarget,
   player: string,
   radius: number = 100,
-  limit: number = 20,
+  limit: number = 20
 ): Promise<string> {
   if (!SAFE_NAME_RE.test(player)) {
     throw new Error(`Invalid player name: ${player}`);
@@ -250,7 +252,7 @@ export async function teleportPlayerToCoords(
   player: string,
   x: number,
   z: number,
-  dimension: string = 'overworld',
+  dimension: string = 'overworld'
 ): Promise<string> {
   if (!SAFE_NAME_RE.test(player)) {
     throw new Error(`Invalid player name: ${player}`);

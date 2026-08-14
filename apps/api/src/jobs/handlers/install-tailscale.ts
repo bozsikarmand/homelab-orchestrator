@@ -9,7 +9,8 @@ import { sshExecOnService } from '../../services/service-logs.js';
 
 const execFileAsync = promisify(execFile);
 
-const SCRIPT_PATH = '/homelab-core/infrastructure/terraform/modules/provisioner-tailscale-client/scripts/install-tailscale.sh';
+const SCRIPT_PATH =
+  '/homelab-core/infrastructure/terraform/modules/provisioner-tailscale-client/scripts/install-tailscale.sh';
 const REMOTE_SCRIPT_PATH = '/tmp/install-tailscale.sh';
 
 /**
@@ -52,7 +53,7 @@ export async function handleInstallTailscale(job: Job): Promise<void> {
   await sshExecOnService(
     serviceId,
     `echo '${encoded}' | base64 -d > ${REMOTE_SCRIPT_PATH} && chmod +x ${REMOTE_SCRIPT_PATH}`,
-    { timeout: 30000 },
+    { timeout: 30000 }
   );
 
   // Run the install script
@@ -60,7 +61,7 @@ export async function handleInstallTailscale(job: Job): Promise<void> {
   const result = await sshExecOnService(
     serviceId,
     `sudo ${REMOTE_SCRIPT_PATH} --headscale-url '${headscaleUrl}' --auth-key '${authKey}' --operator root --tags '${tags}' --accept-routes`,
-    { timeout: 300000 },
+    { timeout: 300000 }
   );
 
   const out = result.stdout.trim();

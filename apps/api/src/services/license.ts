@@ -66,10 +66,7 @@ export function isSelfHosted(): boolean {
  */
 export function generateLicenseKey(payload: LicensePayload): string {
   const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const signature = crypto
-    .createHmac('sha256', LICENSE_SECRET)
-    .update(data)
-    .digest('base64url');
+  const signature = crypto.createHmac('sha256', LICENSE_SECRET).update(data).digest('base64url');
 
   return `${data}.${signature}`;
 }
@@ -83,10 +80,7 @@ export function decodeLicenseKey(key: string): LicensePayload | null {
 
   const [data, signature] = parts;
 
-  const expectedSig = crypto
-    .createHmac('sha256', LICENSE_SECRET)
-    .update(data)
-    .digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', LICENSE_SECRET).update(data).digest('base64url');
 
   if (signature !== expectedSig) return null;
 
@@ -207,7 +201,7 @@ export async function activateLicense(key: string): Promise<LicenseStatus> {
  */
 export async function checkPlanLimit(
   orgId: string,
-  resource: 'servers' | 'services',
+  resource: 'servers' | 'services'
 ): Promise<{ allowed: boolean; limit: number; current: number }> {
   const org = await prisma.organization.findUniqueOrThrow({
     where: { id: orgId },
@@ -221,9 +215,10 @@ export async function checkPlanLimit(
     return { allowed: true, limit: -1, current: 0 };
   }
 
-  const count = resource === 'servers'
-    ? await serverRepository.count({ where: { orgId } })
-    : await serviceRepository.count({ where: { orgId } });
+  const count =
+    resource === 'servers'
+      ? await serverRepository.count({ where: { orgId } })
+      : await serviceRepository.count({ where: { orgId } });
 
   return { allowed: count < max, limit: max, current: count };
 }

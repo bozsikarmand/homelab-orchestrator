@@ -2,7 +2,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useToast } from '../../lib/toast';
-import { HeartPulse, RefreshCw, Database, Users, HardDrive, Radio, Globe, MemoryStick } from 'lucide-react';
+import {
+  HeartPulse,
+  RefreshCw,
+  Database,
+  Users,
+  HardDrive,
+  Radio,
+  Globe,
+  MemoryStick,
+} from 'lucide-react';
 
 interface ApexChecks {
   dbStatus: string;
@@ -28,7 +37,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
   const { data: health, isLoading } = useQuery({
     queryKey: ['apex-health', serviceId],
     queryFn: async () => {
-      const res = await api.get<{ health: ApexHealth | null }>(`/services/${serviceId}/apex/health`);
+      const res = await api.get<{ health: ApexHealth | null }>(
+        `/services/${serviceId}/apex/health`
+      );
       return res.health;
     },
     refetchInterval: 60_000,
@@ -37,7 +48,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
   const { data: emExpress } = useQuery({
     queryKey: ['apex-em-express', serviceId],
     queryFn: async () => {
-      const res = await api.get<{ enabled: boolean; ports: number[] }>(`/services/${serviceId}/apex/em-express`);
+      const res = await api.get<{ enabled: boolean; ports: number[] }>(
+        `/services/${serviceId}/apex/em-express`
+      );
       return res;
     },
     retry: false,
@@ -57,8 +70,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
   const checks = health?.metadata?.checks;
 
   const badge = (ok: boolean) =>
-    ok ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
-       : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400';
+    ok
+      ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
+      : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -66,7 +80,11 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
           <HeartPulse className="w-5 h-5" /> {t('apex.health.title')}
         </h2>
-        <button onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-health', serviceId] })} disabled={isLoading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+        <button
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-health', serviceId] })}
+          disabled={isLoading}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
           <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -82,7 +100,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
                 <Database className="w-3.5 h-3.5" /> {t('apex.health.db')}
               </div>
-              <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${badge(checks.dbStatus === 'UP')}`}>
+              <span
+                className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${badge(checks.dbStatus === 'UP')}`}
+              >
                 {checks.dbStatus}
               </span>
             </div>
@@ -90,7 +110,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
                 <Users className="w-3.5 h-3.5" /> {t('apex.health.sessions')}
               </div>
-              <span className="text-sm font-medium text-gray-900 dark:text-white">{checks.sessions}</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">
+                {checks.sessions}
+              </span>
             </div>
             <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
               <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
@@ -104,7 +126,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
                 <Radio className="w-3.5 h-3.5" /> {t('apex.health.listener')}
               </div>
-              <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${badge(checks.listener === 'UP')}`}>
+              <span
+                className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${badge(checks.listener === 'UP')}`}
+              >
                 {checks.listener}
               </span>
             </div>
@@ -112,7 +136,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
                 <Globe className="w-3.5 h-3.5" /> {t('apex.health.ords')}
               </div>
-              <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${badge(checks.ordsUp)}`}>
+              <span
+                className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${badge(checks.ordsUp)}`}
+              >
                 {checks.ordsUp ? 'UP' : 'DOWN'}
               </span>
             </div>
@@ -132,9 +158,15 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
 
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex items-center justify-between">
             <div>
-              <div className="text-sm font-medium text-gray-900 dark:text-white">{t('apex.emExpress.title')}</div>
+              <div className="text-sm font-medium text-gray-900 dark:text-white">
+                {t('apex.emExpress.title')}
+              </div>
               <div className="text-xs text-gray-500 dark:text-gray-400">
-                {emExpress ? (emExpress.enabled ? t('apex.emExpress.enabled') : t('apex.emExpress.disabled')) : '—'}
+                {emExpress
+                  ? emExpress.enabled
+                    ? t('apex.emExpress.enabled')
+                    : t('apex.emExpress.disabled')
+                  : '—'}
               </div>
             </div>
             <button
@@ -142,7 +174,9 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               disabled={emMutation.isPending || !emExpress}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 ${emExpress?.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'}`}
             >
-              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${emExpress?.enabled ? 'translate-x-6' : 'translate-x-1'}`} />
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${emExpress?.enabled ? 'translate-x-6' : 'translate-x-1'}`}
+              />
             </button>
           </div>
         </div>

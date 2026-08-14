@@ -32,7 +32,8 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
     },
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['service-tasks', serviceId] });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ['service-tasks', serviceId] });
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -73,7 +74,8 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const inputClass = 'px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+  const inputClass =
+    'px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -130,17 +132,31 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
       ) : tasks && tasks.length > 0 ? (
         <ul className="space-y-2">
           {tasks.map((task) => (
-            <li key={task.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+            <li
+              key={task.id}
+              className="flex items-center justify-between gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+            >
               <div className="min-w-0">
-                <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{task.name}</div>
+                <div className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                  {task.name}
+                </div>
                 <div className="text-xs text-gray-500 font-mono truncate">{task.command}</div>
                 <div className="text-xs text-gray-400 mt-0.5">
                   <span className="font-mono">{task.cronExpression}</span>
                   {task.lastRunAt && (
-                    <> — {t('serviceTasks.lastRun')}: {new Date(task.lastRunAt).toLocaleString()}
+                    <>
+                      {' '}
+                      — {t('serviceTasks.lastRun')}: {new Date(task.lastRunAt).toLocaleString()}
                       {task.lastStatus && (
-                        <span className={task.lastStatus === 'SUCCESS' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                          {' '}({task.lastStatus})
+                        <span
+                          className={
+                            task.lastStatus === 'SUCCESS'
+                              ? 'text-green-600 dark:text-green-400'
+                              : 'text-red-600 dark:text-red-400'
+                          }
+                        >
+                          {' '}
+                          ({task.lastStatus})
                         </span>
                       )}
                     </>
@@ -159,7 +175,9 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
                   onClick={() => toggleMutation.mutate(task)}
                   className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${task.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'}`}
                 >
-                  <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${task.enabled ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${task.enabled ? 'translate-x-4.5' : 'translate-x-0.5'}`}
+                  />
                 </button>
                 <button
                   onClick={() => {

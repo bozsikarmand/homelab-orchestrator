@@ -6,14 +6,18 @@ function generateCodeVerifier(): string {
   const array = new Uint8Array(32);
   crypto.getRandomValues(array);
   return btoa(String.fromCharCode(...array))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=/g, '');
 }
 
 async function generateCodeChallengeS256(verifier: string): Promise<string> {
   const encoder = new TextEncoder();
   const digest = await crypto.subtle.digest('SHA-256', encoder.encode(verifier));
   return btoa(String.fromCharCode(...new Uint8Array(digest)))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=/g, '');
 }
 
 // ---------------------------------------------------------------------------
@@ -142,36 +146,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const login = useCallback(async (email: string, password: string): Promise<MfaChallenge | void> => {
-    const data = await api.post<{
-      mfaRequired?: boolean;
-      accessToken?: string;
-      refreshToken?: string;
-      user?: User;
-      orgs?: Org[];
-      currentOrg?: Org | null;
-    }>('/auth/login', { email, password });
+  const login = useCallback(
+    async (email: string, password: string): Promise<MfaChallenge | void> => {
+      const data = await api.post<{
+        mfaRequired?: boolean;
+        accessToken?: string;
+        refreshToken?: string;
+        user?: User;
+        orgs?: Org[];
+        currentOrg?: Org | null;
+      }>('/auth/login', { email, password });
 
-    // MFA challenge — return to caller
-    if (data.mfaRequired) {
-      return { mfaRequired: true };
-    }
+      // MFA challenge — return to caller
+      if (data.mfaRequired) {
+        return { mfaRequired: true };
+      }
 
-    api.setAuthenticated(true);
-    const org = data.currentOrg ?? data.orgs?.[0] ?? null;
-    if (org) api.setCurrentOrg(org.id);
+      api.setAuthenticated(true);
+      const org = data.currentOrg ?? data.orgs?.[0] ?? null;
+      if (org) api.setCurrentOrg(org.id);
 
-    setState({
-      user: data.user!,
-      orgs: data.orgs || [],
-      currentOrg: org,
-      isAuthenticated: true,
-      isLoading: false,
-    });
-  }, []);
+      setState({
+        user: data.user!,
+        orgs: data.orgs || [],
+        currentOrg: org,
+        isAuthenticated: true,
+        isLoading: false,
+      });
+    },
+    []
+  );
 
   const verifyMfa = useCallback(async (code: string) => {
     api.setAuthenticated(true);
@@ -369,7 +378,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ...state, authMode, login, loginWithKeycloak, handleKeycloakCallback, verifyMfa, loginWithTokens, register, logout, switchOrg }}>
+    <AuthContext.Provider
+      value={{
+        ...state,
+        authMode,
+        login,
+        loginWithKeycloak,
+        handleKeycloakCallback,
+        verifyMfa,
+        loginWithTokens,
+        register,
+        logout,
+        switchOrg,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

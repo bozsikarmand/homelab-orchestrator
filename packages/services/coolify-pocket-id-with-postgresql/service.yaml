@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_POCKETID
     label: FQDN POCKETID
     type: string
@@ -42,7 +42,7 @@ variables:
     label: TRUST PROXY
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: SERVICE_USER_POSTGRESQL
     label: USER POSTGRESQL
     type: string
@@ -84,7 +84,7 @@ variables:
     label: SMTP PORT
     type: string
     required: false
-    default: "587"
+    default: '587'
   - name: SMTP_FROM
     label: SMTP FROM
     type: string
@@ -108,17 +108,17 @@ variables:
     label: SMTP SKIP CERT VERIFY
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: EMAIL_LOGIN_NOTIFICATION_ENABLED
     label: EMAIL LOGIN NOTIFICATION ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED
     label: EMAIL ONE TIME ACCESS AS ADMIN ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: EMAIL_API_KEY_EXPIRATION_ENABLED
     label: EMAIL API KEY EXPIRATION ENABLED
     type: password
@@ -129,12 +129,12 @@ variables:
     label: PUID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: PGID
     label: PGID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

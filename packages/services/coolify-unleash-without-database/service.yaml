@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_UNLEASH
     label: FQDN UNLEASH
     type: string
@@ -52,7 +52,7 @@ variables:
     label: DATABASE SSL
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

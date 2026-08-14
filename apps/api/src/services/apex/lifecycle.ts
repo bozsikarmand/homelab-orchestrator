@@ -6,7 +6,13 @@
  */
 
 import { serviceRepository } from '../../repositories/service.js';
-import { resolveApexTargets, runOnDb, runOnWeb, uploadRuntimeScript, getApexPdbName } from './common.js';
+import {
+  resolveApexTargets,
+  runOnDb,
+  runOnWeb,
+  uploadRuntimeScript,
+  getApexPdbName,
+} from './common.js';
 
 export interface ApexVersions {
   apex: string | null;
@@ -42,13 +48,30 @@ export async function getInstalledVersions(serviceId: string): Promise<ApexVersi
   const pdb = getApexPdbName(service);
 
   const [apexRes, ordsRes, tomcatRes, oracleRes] = await Promise.allSettled([
-    runOnDb(targets, `sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"alter session set container = ${pdb}; select version_no from apex_release;\\" | sqlplus -s / as sysdba"`, { timeout: 30000 }),
-    runOnWeb(targets, '/opt/ords/bin/ords --version 2>/dev/null || echo unknown', { timeout: 30000 }),
-    runOnWeb(targets, '/opt/tomcat/bin/version.sh 2>/dev/null | grep "Server version" | awk \'{print $3}\' || echo unknown', { timeout: 30000 }),
-    runOnDb(targets, `rpm -q 'oracle-database-*' 'oracle-ai-database-*' 2>/dev/null || echo unknown`, { timeout: 30000 }),
+    runOnDb(
+      targets,
+      `sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"alter session set container = ${pdb}; select version_no from apex_release;\\" | sqlplus -s / as sysdba"`,
+      { timeout: 30000 }
+    ),
+    runOnWeb(targets, '/opt/ords/bin/ords --version 2>/dev/null || echo unknown', {
+      timeout: 30000,
+    }),
+    runOnWeb(
+      targets,
+      '/opt/tomcat/bin/version.sh 2>/dev/null | grep "Server version" | awk \'{print $3}\' || echo unknown',
+      { timeout: 30000 }
+    ),
+    runOnDb(
+      targets,
+      `rpm -q 'oracle-database-*' 'oracle-ai-database-*' 2>/dev/null || echo unknown`,
+      { timeout: 30000 }
+    ),
   ]);
 
-  const extract = (res: PromiseSettledResult<{ stdout: string; stderr: string }>, pattern?: RegExp): string | null => {
+  const extract = (
+    res: PromiseSettledResult<{ stdout: string; stderr: string }>,
+    pattern?: RegExp
+  ): string | null => {
     if (res.status !== 'fulfilled') return null;
     return extractVersion(res.value.stdout, pattern);
   };
@@ -71,7 +94,7 @@ export async function updateComponent(
   serviceId: string,
   component: ApexComponent,
   targetVersion: string,
-  options?: { preBackup?: boolean },
+  options?: { preBackup?: boolean }
 ): Promise<void> {
   const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
@@ -89,19 +112,25 @@ export async function updateComponent(
   switch (component) {
     case 'ords': {
       await uploadRuntimeScript(targets, 'install-ords.sh', '/tmp/install-ords.sh', 'web');
-      await runOnWeb(targets, `sudo /tmp/install-ords.sh --version ${targetVersion}`, { timeout: 600000 });
+      await runOnWeb(targets, `sudo /tmp/install-ords.sh --version ${targetVersion}`, {
+        timeout: 600000,
+      });
       await runOnWeb(targets, 'sudo systemctl restart tomcat', { timeout: 60000 });
       break;
     }
     case 'tomcat': {
       await uploadRuntimeScript(targets, 'install-tomcat.sh', '/tmp/install-tomcat.sh', 'web');
-      await runOnWeb(targets, `sudo /tmp/install-tomcat.sh --version ${targetVersion}`, { timeout: 600000 });
+      await runOnWeb(targets, `sudo /tmp/install-tomcat.sh --version ${targetVersion}`, {
+        timeout: 600000,
+      });
       await runOnWeb(targets, 'sudo systemctl restart tomcat', { timeout: 60000 });
       break;
     }
     case 'apex': {
       await uploadRuntimeScript(targets, 'install-apex.sh', '/tmp/install-apex.sh', 'db');
-      await runOnDb(targets, `sudo /tmp/install-apex.sh --version ${targetVersion} --upgrade`, { timeout: 1200000 });
+      await runOnDb(targets, `sudo /tmp/install-apex.sh --version ${targetVersion} --upgrade`, {
+        timeout: 1200000,
+      });
       await runOnWeb(targets, 'sudo systemctl restart tomcat', { timeout: 60000 });
       break;
     }
@@ -109,7 +138,9 @@ export async function updateComponent(
       // Only minor version updates are supported via dnf. Package and
       // service names differ per edition: 23ai/26ai only exist as Free,
       // 19c/21c only as XE.
-      const oracleVersion = String(((service.config as Record<string, unknown>) ?? {}).oracle_version || '26ai');
+      const oracleVersion = String(
+        ((service.config as Record<string, unknown>) ?? {}).oracle_version || '26ai'
+      );
       const pkgMap: Record<string, { pkg: string; service: string }> = {
         '26ai': { pkg: 'oracle-ai-database-free-26ai*', service: 'oracle-free-26ai' },
         '23ai': { pkg: 'oracle-database-free-23ai*', service: 'oracle-database-free-23ai' },
@@ -118,7 +149,9 @@ export async function updateComponent(
       };
       const target = pkgMap[oracleVersion] ?? pkgMap['26ai'];
       await runOnDb(targets, `sudo dnf update -y '${target.pkg}'`, { timeout: 1800000 });
-      await runOnDb(targets, `sudo systemctl restart ${target.service} || true`, { timeout: 300000 });
+      await runOnDb(targets, `sudo systemctl restart ${target.service} || true`, {
+        timeout: 300000,
+      });
       break;
     }
     default:
@@ -129,7 +162,9 @@ export async function updateComponent(
 /**
  * List APEX workspaces.
  */
-export async function listWorkspaces(serviceId: string): Promise<Array<{ name: string; id: number }>> {
+export async function listWorkspaces(
+  serviceId: string
+): Promise<Array<{ name: string; id: number }>> {
   const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
@@ -138,7 +173,7 @@ export async function listWorkspaces(serviceId: string): Promise<Array<{ name: s
   const { stdout } = await runOnDb(
     targets,
     `sudo -u oracle bash -c "source /etc/profile.d/oracle.sh && echo \\"alter session set container = ${pdb}; select workspace, workspace_id from apex_workspaces order by workspace;\\" | sqlplus -s / as sysdba"`,
-    { timeout: 30000 },
+    { timeout: 30000 }
   );
 
   const lines = stdout.split('\n').filter((l) => l.trim() && !l.startsWith('---'));
@@ -154,7 +189,7 @@ export async function listWorkspaces(serviceId: string): Promise<Array<{ name: s
 export async function createWorkspace(
   serviceId: string,
   workspaceName: string,
-  options?: { devUsername?: string; devPassword?: string; devEmail?: string },
+  options?: { devUsername?: string; devPassword?: string; devEmail?: string }
 ): Promise<void> {
   const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
@@ -170,7 +205,11 @@ export async function createWorkspace(
     options?.devEmail || '',
   ];
 
-  await runOnDb(targets, `sudo ORACLE_PDB=${getApexPdbName(service)} /tmp/manage-workspace.sh ${args.join(' ')}`, { timeout: 300000 });
+  await runOnDb(
+    targets,
+    `sudo ORACLE_PDB=${getApexPdbName(service)} /tmp/manage-workspace.sh ${args.join(' ')}`,
+    { timeout: 300000 }
+  );
 }
 
 /**
@@ -183,5 +222,9 @@ export async function deleteWorkspace(serviceId: string, workspaceName: string):
   const targets = await resolveApexTargets(service);
   await uploadRuntimeScript(targets, 'manage-workspace.sh', '/tmp/manage-workspace.sh');
 
-  await runOnDb(targets, `sudo ORACLE_PDB=${getApexPdbName(service)} /tmp/manage-workspace.sh delete ${workspaceName}`, { timeout: 300000 });
+  await runOnDb(
+    targets,
+    `sudo ORACLE_PDB=${getApexPdbName(service)} /tmp/manage-workspace.sh delete ${workspaceName}`,
+    { timeout: 300000 }
+  );
 }

@@ -17,11 +17,7 @@ function bundleBudgetPlugin(): Plugin {
     writeBundle(_options, bundle) {
       let totalGzipped = 0;
       for (const [fileName, chunk] of Object.entries(bundle)) {
-        if (
-          chunk.type === 'chunk' &&
-          chunk.isEntry &&
-          /\.js$/.test(fileName)
-        ) {
+        if (chunk.type === 'chunk' && chunk.isEntry && /\.js$/.test(fileName)) {
           const gzipped = gzipSync(Buffer.from(chunk.code)).length;
           totalGzipped += gzipped;
           // eslint-disable-next-line no-console
@@ -31,11 +27,13 @@ function bundleBudgetPlugin(): Plugin {
       const totalKb = totalGzipped / 1024;
       if (totalKb > INITIAL_JS_BUDGET_KB) {
         throw new Error(
-          `Initial JS bundle budget exceeded: ${totalKb.toFixed(2)} KB > ${INITIAL_JS_BUDGET_KB} KB`,
+          `Initial JS bundle budget exceeded: ${totalKb.toFixed(2)} KB > ${INITIAL_JS_BUDGET_KB} KB`
         );
       }
       // eslint-disable-next-line no-console
-      console.log(`Initial JS bundle: ${totalKb.toFixed(2)} KB / ${INITIAL_JS_BUDGET_KB} KB budget`);
+      console.log(
+        `Initial JS bundle: ${totalKb.toFixed(2)} KB / ${INITIAL_JS_BUDGET_KB} KB budget`
+      );
     },
   };
 }

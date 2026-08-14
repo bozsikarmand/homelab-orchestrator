@@ -24,7 +24,10 @@ export function SecurityStep({ onNext, onBack }: Props) {
     if (!cfApiToken.trim()) return;
     setCfConnecting(true);
     try {
-      const res = await api.post<{ connected: boolean; accountName: string }>('/setup/cloudflare/connect', { apiToken: cfApiToken });
+      const res = await api.post<{ connected: boolean; accountName: string }>(
+        '/setup/cloudflare/connect',
+        { apiToken: cfApiToken }
+      );
       setCfConnected(true);
       setCfAccountName(res.accountName || '');
       setCfApiToken('');
@@ -36,7 +39,8 @@ export function SecurityStep({ onNext, onBack }: Props) {
     }
   };
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   const handleSave = async () => {
     setSaving(true);
@@ -57,7 +61,9 @@ export function SecurityStep({ onNext, onBack }: Props) {
     <div className="space-y-6">
       <div className="text-center">
         <Shield className="mx-auto h-12 w-12 text-brand-600 dark:text-brand-400" />
-        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">{t('setup.security.title')}</h2>
+        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+          {t('setup.security.title')}
+        </h2>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           {t('setup.security.description')}
         </p>
@@ -75,7 +81,11 @@ export function SecurityStep({ onNext, onBack }: Props) {
         {cfConnected ? (
           <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
             <CheckCircle className="w-4 h-4" />
-            {cfAccountName ? t('settings.cloudflare.connectedTo', { name: cfAccountName.replace(/'s Account$/i, '') }) : t('settings.cloudflare.connectedNoName')}
+            {cfAccountName
+              ? t('settings.cloudflare.connectedTo', {
+                  name: cfAccountName.replace(/'s Account$/i, ''),
+                })
+              : t('settings.cloudflare.connectedNoName')}
           </div>
         ) : (
           <div className="flex gap-2">
@@ -97,7 +107,6 @@ export function SecurityStep({ onNext, onBack }: Props) {
         )}
       </div>
 
-
       {/* Global SSH Key */}
       <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
         <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
@@ -107,7 +116,9 @@ export function SecurityStep({ onNext, onBack }: Props) {
 
         <div className="flex items-start gap-2 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 px-3 py-2">
           <AlertTriangle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 mt-0.5 shrink-0" />
-          <p className="text-xs text-yellow-700 dark:text-yellow-300">{t('setup.security.sshWarning')}</p>
+          <p className="text-xs text-yellow-700 dark:text-yellow-300">
+            {t('setup.security.sshWarning')}
+          </p>
         </div>
 
         <div className="flex items-start gap-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2">

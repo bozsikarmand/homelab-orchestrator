@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_RYBBIT
     label: FQDN RYBBIT
     type: string
@@ -42,7 +42,7 @@ variables:
     label: DISABLE SIGNUP
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

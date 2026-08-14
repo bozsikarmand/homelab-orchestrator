@@ -87,8 +87,20 @@ export default function Topology() {
               if (!from || !to) return null;
               return (
                 <g key={i}>
-                  <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#9ca3af" strokeWidth="1.5" />
-                  <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2 - 4} className="text-[10px] fill-gray-500" textAnchor="middle">
+                  <line
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    stroke="#9ca3af"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x={(from.x + to.x) / 2}
+                    y={(from.y + to.y) / 2 - 4}
+                    className="text-[10px] fill-gray-500"
+                    textAnchor="middle"
+                  >
                     {e.label}
                   </text>
                 </g>
@@ -104,7 +116,13 @@ export default function Topology() {
                   <foreignObject x="-12" y="-12" width="24" height="24">
                     <Icon className="w-6 h-6" style={{ color }} />
                   </foreignObject>
-                  <text y="38" textAnchor="middle" className="text-xs fill-gray-700 dark:fill-gray-300">{n.label}</text>
+                  <text
+                    y="38"
+                    textAnchor="middle"
+                    className="text-xs fill-gray-700 dark:fill-gray-300"
+                  >
+                    {n.label}
+                  </text>
                 </g>
               );
             })}

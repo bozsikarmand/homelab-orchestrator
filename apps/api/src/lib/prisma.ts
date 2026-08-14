@@ -35,7 +35,7 @@ function createPrismaClient(): PrismaClient {
           durationMs: event.duration,
           params: event.params,
         },
-        'Slow database query detected',
+        'Slow database query detected'
       );
     }
   });

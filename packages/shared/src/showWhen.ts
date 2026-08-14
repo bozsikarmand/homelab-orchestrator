@@ -31,7 +31,7 @@ export interface ShowWhenConfig {
 export function showWhenSatisfied(
   variable: ShowWhenVariable,
   config: ShowWhenConfig,
-  defaults: Record<string, unknown> = {},
+  defaults: Record<string, unknown> = {}
 ): boolean {
   if (!variable.showWhen) return true;
 
@@ -44,7 +44,7 @@ export function showWhenSatisfied(
 
   if (Array.isArray(normExpected)) {
     const normArray = normExpected.map((v) =>
-      v === true ? 'true' : v === false ? 'false' : v,
+      v === true ? 'true' : v === false ? 'false' : v
     ) as (string | number)[];
     return normArray.includes(normCurrent as string | number);
   }
@@ -58,7 +58,7 @@ export function showWhenSatisfied(
 export function filterVisibleVariables(
   variables: ShowWhenVariable[],
   config: ShowWhenConfig,
-  defaults: Record<string, unknown> = {},
+  defaults: Record<string, unknown> = {}
 ): ShowWhenVariable[] {
   return variables.filter((v) => showWhenSatisfied(v, config, defaults));
 }

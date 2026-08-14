@@ -50,7 +50,9 @@ describe('MonitorService.extractMetric', () => {
   });
 
   it('cert_expiry reads from metadata.daysUntilExpiry', () => {
-    expect(extract(makeResult({ metadata: { daysUntilExpiry: 10 } as any }), 'cert_expiry')).toBe(10);
+    expect(extract(makeResult({ metadata: { daysUntilExpiry: 10 } as any }), 'cert_expiry')).toBe(
+      10
+    );
   });
 
   it('latency reads from result.latencyMs', () => {
@@ -66,21 +68,39 @@ describe('MonitorService.extractMetric', () => {
   });
 
   it('apex_db_up: 1 when checks.dbStatus is UP, 0 otherwise, null without checks', () => {
-    expect(extract(makeResult({ metadata: { checks: { dbStatus: 'UP' } } as any }), 'apex_db_up')).toBe(1);
-    expect(extract(makeResult({ metadata: { checks: { dbStatus: 'DOWN' } } as any }), 'apex_db_up')).toBe(0);
+    expect(
+      extract(makeResult({ metadata: { checks: { dbStatus: 'UP' } } as any }), 'apex_db_up')
+    ).toBe(1);
+    expect(
+      extract(makeResult({ metadata: { checks: { dbStatus: 'DOWN' } } as any }), 'apex_db_up')
+    ).toBe(0);
     expect(extract(makeResult({ metadata: null }), 'apex_db_up')).toBeNull();
     expect(extract(makeResult(), 'apex_db_up')).toBeNull();
   });
 
   it('apex_ords_up: 1/0 from checks.ordsUp boolean, null when absent', () => {
-    expect(extract(makeResult({ metadata: { checks: { ordsUp: true } } as any }), 'apex_ords_up')).toBe(1);
-    expect(extract(makeResult({ metadata: { checks: { ordsUp: false } } as any }), 'apex_ords_up')).toBe(0);
+    expect(
+      extract(makeResult({ metadata: { checks: { ordsUp: true } } as any }), 'apex_ords_up')
+    ).toBe(1);
+    expect(
+      extract(makeResult({ metadata: { checks: { ordsUp: false } } as any }), 'apex_ords_up')
+    ).toBe(0);
     expect(extract(makeResult({ metadata: { checks: {} } as any }), 'apex_ords_up')).toBeNull();
   });
 
   it('apex_tomcat_mem_pct reads checks.tomcatMemPct', () => {
-    expect(extract(makeResult({ metadata: { checks: { tomcatMemPct: 87 } } as any }), 'apex_tomcat_mem_pct')).toBe(87);
-    expect(extract(makeResult({ metadata: { checks: { tomcatMemPct: null } } as any }), 'apex_tomcat_mem_pct')).toBeNull();
+    expect(
+      extract(
+        makeResult({ metadata: { checks: { tomcatMemPct: 87 } } as any }),
+        'apex_tomcat_mem_pct'
+      )
+    ).toBe(87);
+    expect(
+      extract(
+        makeResult({ metadata: { checks: { tomcatMemPct: null } } as any }),
+        'apex_tomcat_mem_pct'
+      )
+    ).toBeNull();
     expect(extract(makeResult({ metadata: null }), 'apex_tomcat_mem_pct')).toBeNull();
   });
 

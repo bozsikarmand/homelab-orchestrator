@@ -35,7 +35,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ZO_ROOT_USER_EMAIL
     label: ZO ROOT USER EMAIL
     type: string
@@ -51,12 +51,12 @@ variables:
     label: ZO TELEMETRY
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: ZO_COOKIE_SECURE_ONLY
     label: ZO COOKIE SECURE ONLY
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

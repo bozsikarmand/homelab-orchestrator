@@ -3,7 +3,7 @@ name: Uptime Kuma With Mysql
 displayName: Uptime Kuma With Mysql
 description: Uptime Kuma is a monitoring tool for tracking the status and
   performance of your applications in real-time.
-version: "2"
+version: '2'
 icon: activity
 category: monitoring
 tags:
@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: TZ
     label: TZ
     type: string

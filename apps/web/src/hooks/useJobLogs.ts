@@ -106,25 +106,31 @@ export function useJobLogs(jobId: string | null): UseJobLogsResult {
       .then(() => {
         // SSE stream ended — load logs from REST API if we got nothing
         if (!controller.signal.aborted) {
-          api.get<{ logs: LogEntry[] }>(`/jobs/${jobId}/logs`).then((data) => {
-            if (data.logs?.length > 0) {
-              setLogs(data.logs);
-              setIsComplete(true);
-              setProgress(100);
-            }
-          }).catch(() => {});
+          api
+            .get<{ logs: LogEntry[] }>(`/jobs/${jobId}/logs`)
+            .then((data) => {
+              if (data.logs?.length > 0) {
+                setLogs(data.logs);
+                setIsComplete(true);
+                setProgress(100);
+              }
+            })
+            .catch(() => {});
         }
       })
       .catch((err) => {
         if (err.name !== 'AbortError') {
           // SSE failed — fall back to REST API
-          api.get<{ logs: LogEntry[] }>(`/jobs/${jobId}/logs`).then((data) => {
-            if (data.logs?.length > 0) {
-              setLogs(data.logs);
-              setIsComplete(true);
-              setProgress(100);
-            }
-          }).catch(() => {});
+          api
+            .get<{ logs: LogEntry[] }>(`/jobs/${jobId}/logs`)
+            .then((data) => {
+              if (data.logs?.length > 0) {
+                setLogs(data.logs);
+                setIsComplete(true);
+                setProgress(100);
+              }
+            })
+            .catch(() => {});
           setError(err.message);
         }
       });

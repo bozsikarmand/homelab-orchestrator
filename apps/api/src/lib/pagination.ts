@@ -20,7 +20,7 @@ export interface PaginatedResult<T> {
  */
 export function parsePagination(
   query: { limit?: string; offset?: string },
-  defaults?: { limit?: number; maxLimit?: number },
+  defaults?: { limit?: number; maxLimit?: number }
 ): PaginationParams {
   const maxLimit = defaults?.maxLimit ?? MAX_PAGE_SIZE;
   const rawLimit = parseInt(query.limit ?? String(defaults?.limit ?? DEFAULT_PAGE_SIZE), 10);

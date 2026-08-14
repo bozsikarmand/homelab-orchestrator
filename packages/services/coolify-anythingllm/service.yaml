@@ -34,12 +34,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: DISABLE_TELEMETRY
     label: DISABLE TELEMETRY
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: PASSWORDLOWERCASE
     label: PASSWORDLOWERCASE
     type: password
@@ -110,7 +110,7 @@ variables:
     label: SERVER PORT
     type: string
     required: false
-    default: "3001"
+    default: '3001'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

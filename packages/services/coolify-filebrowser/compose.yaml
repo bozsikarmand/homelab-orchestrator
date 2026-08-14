@@ -12,7 +12,7 @@ services:
         source: ./database.db
         target: /database.db
         isDirectory: false
-        content: ""
+        content: ''
       - type: bind
         source: ./filebrowser.json
         target: /.filebrowser.json

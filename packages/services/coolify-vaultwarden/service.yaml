@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_VAULTWARDEN
     label: FQDN VAULTWARDEN
     type: string
@@ -45,7 +45,7 @@ variables:
     label: SIGNUP ALLOWED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: SERVICE_PASSWORD_64_ADMIN
     label: PASSWORD 64 ADMIN
     type: password
@@ -56,7 +56,7 @@ variables:
     label: PUSH ENABLED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: PUSH_SERVICE_ID
     label: PUSH SERVICE ID
     type: string

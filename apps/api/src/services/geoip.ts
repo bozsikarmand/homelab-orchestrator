@@ -40,14 +40,14 @@ import { getOpenBaoClient } from './openbao.js';
 
 const exec = promisify(execFile);
 
-const BASTION   = process.env.GEOIP_BASTION   ?? 'root@192.168.1.156';
-const DB_HOST   = process.env.GEOIP_DB_HOST   ?? '192.168.100.150';
-const DB_USER   = process.env.GEOIP_DB_USER   ?? 'deploy';
-const PDB       = process.env.GEOIP_PDB       ?? 'FREEPDB1';
+const BASTION = process.env.GEOIP_BASTION ?? 'root@192.168.1.156';
+const DB_HOST = process.env.GEOIP_DB_HOST ?? '192.168.100.150';
+const DB_USER = process.env.GEOIP_DB_USER ?? 'deploy';
+const PDB = process.env.GEOIP_PDB ?? 'FREEPDB1';
 const WORKSPACE = process.env.GEOIP_WORKSPACE ?? 'CENTRAL';
 
 const MAXMIND_BASE = 'https://download.maxmind.com/geoip/databases/GeoLite2-City-CSV/download';
-const REMOTE_TMP   = '/tmp/geoip';
+const REMOTE_TMP = '/tmp/geoip';
 
 interface GeoipLogger {
   info: (s: string) => Promise<void> | void;
@@ -115,27 +115,41 @@ export class GeoipService {
     try {
       const zipPath = join(work, 'geolite2-city.zip');
       await logger.info('Downloading GeoLite2-City-CSV.zip + .sha256');
-      await this.fetchAuthed(`${MAXMIND_BASE}?suffix=zip`,        accountId, licenseKey, zipPath);
-      const shaText = await this.fetchAuthedText(`${MAXMIND_BASE}?suffix=zip.sha256`, accountId, licenseKey);
+      await this.fetchAuthed(`${MAXMIND_BASE}?suffix=zip`, accountId, licenseKey, zipPath);
+      const shaText = await this.fetchAuthedText(
+        `${MAXMIND_BASE}?suffix=zip.sha256`,
+        accountId,
+        licenseKey
+      );
       const expected = shaText.trim().split(/\s+/)[0];
-      const actual   = await this.sha256(zipPath);
+      const actual = await this.sha256(zipPath);
       if (expected !== actual) {
         throw new Error(`SHA-256 mismatch (expected=${expected} actual=${actual})`);
       }
       await logger.info(`SHA-256 ok (${expected.slice(0, 16)}...)`);
 
       await logger.info('Extracting Blocks-IPv4 + Blocks-IPv6 + Locations-en');
-      await exec('unzip', ['-q', '-j', '-o', zipPath, '-d', work,
-        '*/GeoLite2-City-Blocks-IPv4.csv',
-        '*/GeoLite2-City-Blocks-IPv6.csv',
-        '*/GeoLite2-City-Locations-en.csv',
-      ], { maxBuffer: 256 * 1024 * 1024 });
+      await exec(
+        'unzip',
+        [
+          '-q',
+          '-j',
+          '-o',
+          zipPath,
+          '-d',
+          work,
+          '*/GeoLite2-City-Blocks-IPv4.csv',
+          '*/GeoLite2-City-Blocks-IPv6.csv',
+          '*/GeoLite2-City-Locations-en.csv',
+        ],
+        { maxBuffer: 256 * 1024 * 1024 }
+      );
 
       const blocksV4Raw = join(work, 'GeoLite2-City-Blocks-IPv4.csv');
       const blocksV6Raw = join(work, 'GeoLite2-City-Blocks-IPv6.csv');
-      const locations   = join(work, 'GeoLite2-City-Locations-en.csv');
-      const blocksV4    = join(work, 'blocks-ipv4-ranged.csv');
-      const blocksV6    = join(work, 'blocks-ipv6-ranged.csv');
+      const locations = join(work, 'GeoLite2-City-Locations-en.csv');
+      const blocksV4 = join(work, 'blocks-ipv4-ranged.csv');
+      const blocksV6 = join(work, 'blocks-ipv6-ranged.csv');
 
       const v4Rows = await this.preprocessV4(blocksV4Raw, blocksV4);
       await logger.info(`v4 preprocessed: ${v4Rows} rows`);
@@ -156,17 +170,28 @@ export class GeoipService {
       // Wipe any leftovers from a previous failed run — files in there
       // would be oracle-owned (from the chown step) and scp wouldn't be
       // able to overwrite them as the deploy user.
-      await exec('ssh', [...sshArgs, dbTarget,
+      await exec('ssh', [
+        ...sshArgs,
+        dbTarget,
         `sudo rm -rf ${REMOTE_TMP} && sudo install -d -m 777 ${REMOTE_TMP}`,
       ]);
-      await exec('scp', [...sshArgs,
-        blocksV4, blocksV6, locations,
-        join(work, 'blocks_v4.ctl'),
-        join(work, 'blocks_v6.ctl'),
-        join(work, 'locations.ctl'),
-        `${dbTarget}:${REMOTE_TMP}/`,
-      ], { maxBuffer: 1024 * 1024 * 1024 });
-      await exec('ssh', [...sshArgs, dbTarget,
+      await exec(
+        'scp',
+        [
+          ...sshArgs,
+          blocksV4,
+          blocksV6,
+          locations,
+          join(work, 'blocks_v4.ctl'),
+          join(work, 'blocks_v6.ctl'),
+          join(work, 'locations.ctl'),
+          `${dbTarget}:${REMOTE_TMP}/`,
+        ],
+        { maxBuffer: 1024 * 1024 * 1024 }
+      );
+      await exec('ssh', [
+        ...sshArgs,
+        dbTarget,
         `sudo chown oracle:oinstall ${REMOTE_TMP}/* && sudo chmod 644 ${REMOTE_TMP}/*`,
       ]);
 
@@ -179,17 +204,36 @@ export class GeoipService {
       ]);
 
       await logger.info('sqlldr → LIB_GEOIP_LOCATIONS');
-      await this.runSqlldr(sshArgs, dbTarget, wsPassword, 'locations.ctl',
-                           'GeoLite2-City-Locations-en.csv', 'locations');
+      await this.runSqlldr(
+        sshArgs,
+        dbTarget,
+        wsPassword,
+        'locations.ctl',
+        'GeoLite2-City-Locations-en.csv',
+        'locations'
+      );
       await logger.info('sqlldr → LIB_GEOIP_BLOCKS_V4');
-      await this.runSqlldr(sshArgs, dbTarget, wsPassword, 'blocks_v4.ctl',
-                           'blocks-ipv4-ranged.csv', 'blocks_v4');
+      await this.runSqlldr(
+        sshArgs,
+        dbTarget,
+        wsPassword,
+        'blocks_v4.ctl',
+        'blocks-ipv4-ranged.csv',
+        'blocks_v4'
+      );
       await logger.info('sqlldr → LIB_GEOIP_BLOCKS_V6');
-      await this.runSqlldr(sshArgs, dbTarget, wsPassword, 'blocks_v6.ctl',
-                           'blocks-ipv6-ranged.csv', 'blocks_v6');
+      await this.runSqlldr(
+        sshArgs,
+        dbTarget,
+        wsPassword,
+        'blocks_v6.ctl',
+        'blocks-ipv6-ranged.csv',
+        'blocks_v6'
+      );
 
-      await exec('ssh', [...sshArgs, dbTarget, `sudo rm -rf ${REMOTE_TMP}`])
-        .catch((err) => logger.warn?.(`Cleanup failed: ${err.message ?? err}`));
+      await exec('ssh', [...sshArgs, dbTarget, `sudo rm -rf ${REMOTE_TMP}`]).catch((err) =>
+        logger.warn?.(`Cleanup failed: ${err.message ?? err}`)
+      );
 
       await logger.info('GeoLite2-City refresh complete');
     } finally {
@@ -206,7 +250,7 @@ export class GeoipService {
    * APEX deploy is updated to capture the values.
    */
   private async resolveCredentials(
-    logger: GeoipLogger,
+    logger: GeoipLogger
   ): Promise<{ accountId: string; licenseKey: string; source: string } | null> {
     try {
       const apex = await serviceRepository.findFirst({
@@ -221,12 +265,18 @@ export class GeoipService {
           const a = secrets?.maxmind_account_id;
           const k = secrets?.maxmind_license_key;
           if (a && k) {
-            return { accountId: String(a), licenseKey: String(k), source: `openbao(apex:${apex.id})` };
+            return {
+              accountId: String(a),
+              licenseKey: String(k),
+              source: `openbao(apex:${apex.id})`,
+            };
           }
         }
       }
     } catch (err) {
-      await logger.warn?.(`OpenBao lookup failed, falling back to env: ${err instanceof Error ? err.message : err}`);
+      await logger.warn?.(
+        `OpenBao lookup failed, falling back to env: ${err instanceof Error ? err.message : err}`
+      );
     }
 
     const envA = process.env.MAXMIND_ACCOUNT_ID;
@@ -277,8 +327,8 @@ export class GeoipService {
       const [ip, prefix] = cidr.split('/');
       const oct = ip.split('.').map(Number);
       const start = oct[0] * 16777216 + oct[1] * 65536 + oct[2] * 256 + oct[3];
-      const size  = 2 ** (32 - Number(prefix));
-      const end   = start + size - 1;
+      const size = 2 ** (32 - Number(prefix));
+      const end = start + size - 1;
       return [String(start), String(end)];
     });
   }
@@ -287,12 +337,12 @@ export class GeoipService {
     return this.preprocess(src, dst, (cidr) => {
       const [ip, prefix] = cidr.split('/');
       const startBig = ipv6ToBig(ip);
-      const prefixN  = Number(prefix);
+      const prefixN = Number(prefix);
       const hostBits = BigInt(128 - prefixN);
-      const mask     = (1n << hostBits) - 1n;
-      const cap      = (1n << 128n) - 1n;
-      const start    = startBig & (~mask & cap);
-      const end      = start | mask;
+      const mask = (1n << hostBits) - 1n;
+      const cap = (1n << 128n) - 1n;
+      const start = startBig & (~mask & cap);
+      const end = start | mask;
       return [start.toString(16).padStart(32, '0'), end.toString(16).padStart(32, '0')];
     });
   }
@@ -300,7 +350,7 @@ export class GeoipService {
   private async preprocess(
     src: string,
     dst: string,
-    rangeFn: (cidr: string) => [string, string],
+    rangeFn: (cidr: string) => [string, string]
   ): Promise<number> {
     const out = createWriteStream(dst);
     const rl = createInterface({ input: createReadStream(src), crlfDelay: Infinity });
@@ -324,7 +374,10 @@ export class GeoipService {
       written++;
     }
     out.end();
-    await new Promise<void>((res, rej) => { out.on('finish', () => res()); out.on('error', rej); });
+    await new Promise<void>((res, rej) => {
+      out.on('finish', () => res());
+      out.on('error', rej);
+    });
     return written;
   }
 
@@ -374,7 +427,7 @@ export class GeoipService {
     wsPassword: string,
     ctlFile: string,
     dataFile: string,
-    label: string,
+    label: string
   ): Promise<void> {
     const pwB64 = Buffer.from(wsPassword).toString('base64');
     const cmd =
@@ -394,7 +447,7 @@ function ipv6ToBig(ip: string): bigint {
   if (ip.includes('::')) {
     const [before, after] = ip.split('::');
     const beforeParts = before ? before.split(':') : [];
-    const afterParts  = after  ? after.split(':')  : [];
+    const afterParts = after ? after.split(':') : [];
     const missing = 8 - beforeParts.length - afterParts.length;
     groups = [...beforeParts, ...new Array(missing).fill('0'), ...afterParts];
   } else {

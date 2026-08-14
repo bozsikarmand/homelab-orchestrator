@@ -3,18 +3,25 @@ import { readFile, stat } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { parse as parseYaml } from 'yaml';
-import {
-  validateServiceDefinition,
-  validateCatalog,
-} from './catalog-schema.js';
+import { validateServiceDefinition, validateCatalog } from './catalog-schema.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const SERVICES_DIR = process.env.SERVICES_DIR || join(__dirname, '../../../../packages/services');
-const APPLICATIONS_DIR = process.env.APPLICATIONS_DIR || join(__dirname, '../../../../packages/applications');
+export const SERVICES_DIR =
+  process.env.SERVICES_DIR || join(__dirname, '../../../../packages/services');
+const APPLICATIONS_DIR =
+  process.env.APPLICATIONS_DIR || join(__dirname, '../../../../packages/applications');
 
 export interface ServiceVariable {
   name: string;
-  type: 'string' | 'number' | 'boolean' | 'password' | 'select' | 'multiselect' | 'searchable-multiselect' | 'textarea';
+  type:
+    | 'string'
+    | 'number'
+    | 'boolean'
+    | 'password'
+    | 'select'
+    | 'multiselect'
+    | 'searchable-multiselect'
+    | 'textarea';
   default?: any;
   required?: boolean;
   label: string;
@@ -189,7 +196,10 @@ export async function loadCatalog(): Promise<Catalog> {
   } catch (err) {
     // Log validation errors but don't crash — return empty catalog
     if (err instanceof Error && err.name === 'ZodError') {
-      logger.error('Invalid services catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error(
+        'Invalid services catalog.yaml:',
+        (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', ')
+      );
     }
     return {
       version: '1.0',
@@ -221,7 +231,10 @@ export async function loadApplicationsCatalog(): Promise<Catalog> {
   } catch (err) {
     // Log validation errors but don't crash — return empty catalog
     if (err instanceof Error && err.name === 'ZodError') {
-      logger.error('Invalid applications catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error(
+        'Invalid applications catalog.yaml:',
+        (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', ')
+      );
     }
     return {
       version: '1.0',
@@ -231,13 +244,15 @@ export async function loadApplicationsCatalog(): Promise<Catalog> {
   }
 }
 
-export async function getServiceDefinition(
-  slug: string
-): Promise<ServiceDefinition | null> {
+export async function getServiceDefinition(slug: string): Promise<ServiceDefinition | null> {
   const servicePath = join(SERVICES_DIR, slug, 'service.yaml');
   const serviceMtime = await getMtime(servicePath);
   const cachedServiceMtime = serviceCacheMtimes.get(slug);
-  if (serviceCache.has(slug) && cachedServiceMtime !== undefined && serviceMtime <= cachedServiceMtime) {
+  if (
+    serviceCache.has(slug) &&
+    cachedServiceMtime !== undefined &&
+    serviceMtime <= cachedServiceMtime
+  ) {
     return serviceCache.get(slug)!;
   }
 
@@ -258,7 +273,10 @@ export async function getServiceDefinition(
     return service;
   } catch (err) {
     if (err instanceof Error && err.name === 'ZodError') {
-      logger.error(`Invalid service definition for "${slug}" (services):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error(
+        `Invalid service definition for "${slug}" (services):`,
+        (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', ')
+      );
     }
     // Not found in services — try applications
   }
@@ -273,7 +291,10 @@ export async function getServiceDefinition(
     return service;
   } catch (err) {
     if (err instanceof Error && err.name === 'ZodError') {
-      logger.error(`Invalid service definition for "${slug}" (applications):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error(
+        `Invalid service definition for "${slug}" (applications):`,
+        (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', ')
+      );
     }
     return null;
   }

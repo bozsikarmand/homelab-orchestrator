@@ -73,7 +73,11 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
           <Archive className="w-5 h-5" /> {t('apex.backup.title')}
         </h2>
-        <button onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-backups', serviceId] })} disabled={isLoading} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+        <button
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-backups', serviceId] })}
+          disabled={isLoading}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
           <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -81,7 +85,9 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
       <div className="space-y-4">
         <div className="space-y-3">
           <div>
-            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">{t('apex.backup.method')}</label>
+            <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+              {t('apex.backup.method')}
+            </label>
             <select
               value={method}
               onChange={(e) => setMethod(e.target.value as 'expdp' | 'rman')}
@@ -126,16 +132,25 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
         </div>
 
         <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">{t('apex.backup.recentBackups')}</h3>
+          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            {t('apex.backup.recentBackups')}
+          </h3>
           {isLoading ? (
             <p className="text-sm text-gray-400">{t('common.loading')}</p>
           ) : backups && backups.length > 0 ? (
             <ul className="space-y-2">
               {backups.map((b) => (
-                <li key={b.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <li
+                  key={b.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                >
                   <div>
-                    <div className="text-sm font-medium text-gray-900 dark:text-white">{b.type}</div>
-                    <div className="text-xs text-gray-500">{new Date(b.createdAt).toLocaleString()} — {b.status}</div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">
+                      {b.type}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {new Date(b.createdAt).toLocaleString()} — {b.status}
+                    </div>
                   </div>
                   {b.status === 'COMPLETED' && (
                     <button

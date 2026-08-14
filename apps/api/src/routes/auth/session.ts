@@ -25,7 +25,8 @@ sessionRouter.get('/mode', async (_req, res) => {
     const keycloakConfig = await configService.getConfig('auth.keycloak');
 
     if (keycloakConfig) {
-      const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
+      const parsed =
+        typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
       if (parsed.enabled && parsed.issuerUrl && parsed.clientId) {
         return res.json({
           mode: 'keycloak',
@@ -324,10 +325,18 @@ const DEFAULT_WIDGETS = [
 sessionRouter.get('/me/dashboard-widgets', authenticate, async (req, res, next) => {
   try {
     const userId = req.user!.userId;
-    let widgets = await userDashboardWidgetRepository.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+    let widgets = await userDashboardWidgetRepository.findMany({
+      where: { userId },
+      orderBy: { sortOrder: 'asc' },
+    });
     if (widgets.length === 0) {
-      await userDashboardWidgetRepository.createMany({ data: DEFAULT_WIDGETS.map((w) => ({ ...w, userId })) });
-      widgets = await userDashboardWidgetRepository.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+      await userDashboardWidgetRepository.createMany({
+        data: DEFAULT_WIDGETS.map((w) => ({ ...w, userId })),
+      });
+      widgets = await userDashboardWidgetRepository.findMany({
+        where: { userId },
+        orderBy: { sortOrder: 'asc' },
+      });
     }
     res.json({ widgets });
   } catch (err) {
@@ -339,7 +348,9 @@ sessionRouter.get('/me/dashboard-widgets', authenticate, async (req, res, next) 
 sessionRouter.put('/me/dashboard-widgets', authenticate, async (req, res, next) => {
   try {
     const userId = req.user!.userId;
-    const body = req.body as { widgets: Array<{ type: string; visible: boolean; sortOrder: number }> };
+    const body = req.body as {
+      widgets: Array<{ type: string; visible: boolean; sortOrder: number }>;
+    };
     for (const w of body.widgets) {
       await userDashboardWidgetRepository.upsert({
         where: { userId_type: { userId, type: w.type } },
@@ -347,7 +358,10 @@ sessionRouter.put('/me/dashboard-widgets', authenticate, async (req, res, next) 
         update: { visible: w.visible, sortOrder: w.sortOrder },
       });
     }
-    const widgets = await userDashboardWidgetRepository.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+    const widgets = await userDashboardWidgetRepository.findMany({
+      where: { userId },
+      orderBy: { sortOrder: 'asc' },
+    });
     res.json({ widgets });
   } catch (err) {
     next(err);

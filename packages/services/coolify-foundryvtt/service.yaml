@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: FOUNDRY_USERNAME
     label: FOUNDRY USERNAME
     type: string
@@ -71,12 +71,12 @@ variables:
     label: FOUNDRY PROXY PORT
     type: string
     required: false
-    default: "80"
+    default: '80'
   - name: FOUNDRY_PROXY_SSL
     label: FOUNDRY PROXY SSL
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: FOUNDRY_AWS_CONFIG
     label: FOUNDRY AWS CONFIG
     type: string
@@ -95,7 +95,7 @@ variables:
     label: FOUNDRY MINIFY STATIC FILES
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: FOUNDRY_WORLD
     label: FOUNDRY WORLD
     type: string
@@ -104,7 +104,7 @@ variables:
     label: FOUNDRY TELEMETRY
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: TIMEZONE
     label: TIMEZONE
     type: string

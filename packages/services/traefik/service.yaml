@@ -1,13 +1,13 @@
 slug: traefik
 name: Traefik
-displayName: "Traefik Reverse Proxy"
+displayName: 'Traefik Reverse Proxy'
 description: "Cloud-native reverse proxy and load balancer. Automatically discovers services, manages SSL certificates with Let's Encrypt, and provides a dashboard for monitoring."
-version: "3.6.11"
-icon: "globe"
+version: '3.6.11'
+icon: 'globe'
 category: core
 
 docs:
-  url: "https://doc.traefik.io/traefik/"
+  url: 'https://doc.traefik.io/traefik/'
   setup: |
     Traefik is configured as a reverse proxy for all services.
 
@@ -32,39 +32,39 @@ dependents:
 ports:
   - port: 80
     protocol: tcp
-    description: "HTTP"
+    description: 'HTTP'
   - port: 443
     protocol: tcp
-    description: "HTTPS"
+    description: 'HTTPS'
   - port: 8080
     protocol: tcp
-    description: "Dashboard & API"
+    description: 'Dashboard & API'
 
 variables:
   - name: enable_dashboard
     type: boolean
     default: true
-    label: "Enable Dashboard"
-    description: "Enable Traefik dashboard for monitoring"
+    label: 'Enable Dashboard'
+    description: 'Enable Traefik dashboard for monitoring'
 
   - name: dashboard_auth_mode
     type: select
-    default: "cf_access"
-    label: "Dashboard Authentication"
-    description: "How to protect the Traefik dashboard"
+    default: 'cf_access'
+    label: 'Dashboard Authentication'
+    description: 'How to protect the Traefik dashboard'
     options:
-      - value: "none"
-        label: "None (open access)"
-      - value: "basic_auth"
-        label: "Basic Auth (username/password)"
-      - value: "cf_access"
-        label: "Cloudflare Access (Zero Trust)"
+      - value: 'none'
+        label: 'None (open access)'
+      - value: 'basic_auth'
+        label: 'Basic Auth (username/password)'
+      - value: 'cf_access'
+        label: 'Cloudflare Access (Zero Trust)'
 
   - name: dashboard_user
     type: string
-    default: "admin"
-    label: "Dashboard Username"
-    description: "Username for dashboard authentication"
+    default: 'admin'
+    label: 'Dashboard Username'
+    description: 'Username for dashboard authentication'
     showWhen:
       field: dashboard_auth_mode
       value: basic_auth
@@ -72,8 +72,8 @@ variables:
   - name: dashboard_password
     type: password
     required: false
-    label: "Dashboard Password"
-    description: "Password for dashboard (generated if empty)"
+    label: 'Dashboard Password'
+    description: 'Password for dashboard (generated if empty)'
     generate: true
     generateLength: 16
     showWhen:
@@ -83,23 +83,23 @@ variables:
   - name: acme_email
     type: string
     required: false
-    label: "ACME Email"
+    label: 'ACME Email'
     description: "Email for Let's Encrypt certificate notifications"
 
   - name: enable_cloudflare
     type: boolean
     default: false
-    label: "Enable Cloudflare Tunnel"
-    description: "Use Cloudflare Tunnel for external access (requires token)"
+    label: 'Enable Cloudflare Tunnel'
+    description: 'Use Cloudflare Tunnel for external access (requires token)'
 
   - name: cloudflare_token
     type: password
     required: false
-    label: "Cloudflare Tunnel Token"
-    description: "Token from Cloudflare Zero Trust dashboard"
+    label: 'Cloudflare Tunnel Token'
+    description: 'Token from Cloudflare Zero Trust dashboard'
 
 terraform:
-  module: "./terraform"
+  module: './terraform'
   injectOrchestratorUrl: true
   variableMapping:
     enable_dashboard: traefik_enable_dashboard
@@ -111,13 +111,13 @@ terraform:
     cloudflare_token: cloudflare_tunnel_token
   outputs:
     - name: vm_ip
-      label: "VM IP Address"
+      label: 'VM IP Address'
     - name: dashboard_url
-      label: "Dashboard URL"
+      label: 'Dashboard URL'
 
 healthCheck:
   type: http
-  path: "/ping"
+  path: '/ping'
   port: 8080
   interval: 15
   timeout: 5

@@ -1,13 +1,13 @@
 slug: keycloak
 name: Keycloak
-displayName: "Keycloak Identity Provider"
-description: "Open source identity and access management solution. Provides SSO, social login, user federation, and fine-grained authorization for all your applications."
-version: "26.0.0"
-icon: "shield"
+displayName: 'Keycloak Identity Provider'
+description: 'Open source identity and access management solution. Provides SSO, social login, user federation, and fine-grained authorization for all your applications.'
+version: '26.0.0'
+icon: 'shield'
 category: core
 
 docs:
-  url: "https://www.keycloak.org/documentation"
+  url: 'https://www.keycloak.org/documentation'
   setup: |
     Access the admin console at https://<vm-ip>:8443/admin
 
@@ -29,7 +29,7 @@ resources:
   recommendedDiskGB: 40
 
 dependencies:
-  - openbao  # For storing client secrets
+  - openbao # For storing client secrets
 
 dependents:
   - apex-provisioner
@@ -37,83 +37,83 @@ dependents:
 ports:
   - port: 8080
     protocol: tcp
-    description: "HTTP"
+    description: 'HTTP'
   - port: 8443
     protocol: tcp
-    description: "HTTPS"
+    description: 'HTTPS'
 
 variables:
   - name: admin_user
     type: string
-    default: "admin"
-    label: "Admin Username"
-    description: "Username for the Keycloak admin console"
+    default: 'admin'
+    label: 'Admin Username'
+    description: 'Username for the Keycloak admin console'
 
   - name: admin_password
     type: password
     required: true
-    label: "Admin Password"
-    description: "Password for the Keycloak admin user"
+    label: 'Admin Password'
+    description: 'Password for the Keycloak admin user'
     generate: true
     generateLength: 24
 
   - name: hostname
     type: string
     required: false
-    label: "Hostname"
-    description: "Public hostname for Keycloak (e.g., auth.example.com)"
+    label: 'Hostname'
+    description: 'Public hostname for Keycloak (e.g., auth.example.com)'
 
   - name: db_vendor
     type: select
-    default: "postgres"
-    label: "Database"
-    description: "Database backend for Keycloak"
+    default: 'postgres'
+    label: 'Database'
+    description: 'Database backend for Keycloak'
     options:
-      - value: "postgres"
-        label: "PostgreSQL (recommended)"
-      - value: "h2"
-        label: "H2 (embedded, dev only)"
+      - value: 'postgres'
+        label: 'PostgreSQL (recommended)'
+      - value: 'h2'
+        label: 'H2 (embedded, dev only)'
 
   - name: db_password
     type: password
     required: false
-    label: "Database Password"
-    description: "PostgreSQL password (generated if empty)"
+    label: 'Database Password'
+    description: 'PostgreSQL password (generated if empty)'
     generate: true
     generateLength: 24
 
   - name: enable_metrics
     type: boolean
     default: true
-    label: "Enable Metrics"
-    description: "Enable Prometheus metrics endpoint"
+    label: 'Enable Metrics'
+    description: 'Enable Prometheus metrics endpoint'
 
   - name: java_opts
     type: string
-    default: "-Xms512m -Xmx1024m"
-    label: "Java Options"
-    description: "JVM options for Keycloak"
+    default: '-Xms512m -Xmx1024m'
+    label: 'Java Options'
+    description: 'JVM options for Keycloak'
 
   - name: realm
     type: string
-    default: "homelab"
-    label: "Realm Name"
-    description: "Keycloak realm for orchestrator authentication"
+    default: 'homelab'
+    label: 'Realm Name'
+    description: 'Keycloak realm for orchestrator authentication'
 
   - name: orchestrator_client_id
     type: string
-    default: "homelab-orchestrator"
-    label: "Orchestrator Client ID"
-    description: "OIDC client ID for the orchestrator"
+    default: 'homelab-orchestrator'
+    label: 'Orchestrator Client ID'
+    description: 'OIDC client ID for the orchestrator'
 
   - name: operator_ssh_public_key
     type: textarea
     required: false
-    label: "SSH Public Key"
-    description: "Operator SSH public key for debug access"
+    label: 'SSH Public Key'
+    description: 'Operator SSH public key for debug access'
 
 terraform:
-  module: "./terraform"
+  module: './terraform'
   variableMapping:
     admin_user: keycloak_admin_user
     admin_password: keycloak_admin_password
@@ -128,19 +128,19 @@ terraform:
   injectOrchestratorUrl: true
   outputs:
     - name: vm_ip
-      label: "VM IP Address"
+      label: 'VM IP Address'
     - name: admin_url
-      label: "Admin Console URL"
+      label: 'Admin Console URL'
     - name: realm_url
-      label: "Default Realm URL"
+      label: 'Default Realm URL'
     - name: keycloak_url
-      label: "Keycloak Base URL"
+      label: 'Keycloak Base URL'
 
 healthCheck:
   type: http
   # Keycloak Quarkus serves health endpoints on the management interface
   # (port 9000 by default), NOT on the main HTTP port (8080).
-  path: "/health/ready"
+  path: '/health/ready'
   port: 9000
   interval: 30
   timeout: 10
@@ -148,4 +148,4 @@ healthCheck:
 postDeploy:
   - type: wait
     seconds: 60
-    description: "Wait for Keycloak to fully start"
+    description: 'Wait for Keycloak to fully start'

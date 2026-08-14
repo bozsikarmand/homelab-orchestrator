@@ -67,7 +67,8 @@ export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
     {
       key: 'JWT_SECRET',
       name: 'JWT Secret',
-      description: 'Used to sign bootstrap access tokens. All existing sessions will be invalidated after restart.',
+      description:
+        'Used to sign bootstrap access tokens. All existing sessions will be invalidated after restart.',
       restartRequired: true,
       generate: generateJwtSecret,
       validate: (value) => {
@@ -79,7 +80,8 @@ export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
     {
       key: 'CONFIG_ENCRYPTION_KEY',
       name: 'Config Encryption Key',
-      description: 'Local fallback key for encrypting sensitive SystemConfig values. Not used when OpenBao Transit is active.',
+      description:
+        'Local fallback key for encrypting sensitive SystemConfig values. Not used when OpenBao Transit is active.',
       restartRequired: true,
       generate: () => generateUrlSafeToken(48),
       validate: (value) => {
@@ -91,7 +93,8 @@ export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
     {
       key: 'POSTGRES_PASSWORD',
       name: 'PostgreSQL Password',
-      description: 'Password for the orchestrator PostgreSQL user. The DB user password is updated immediately; restart is required for the API to reconnect with the new credentials.',
+      description:
+        'Password for the orchestrator PostgreSQL user. The DB user password is updated immediately; restart is required for the API to reconnect with the new credentials.',
       restartRequired: true,
       generate: generatePassword,
       validate: (value) => {
@@ -162,10 +165,7 @@ async function rotatePostgresPassword(newPassword: string): Promise<void> {
   if (newPassword.includes("'") || newPassword.includes('\\')) {
     throw new Error('PostgreSQL password cannot contain single quotes or backslashes');
   }
-  await prisma.$executeRawUnsafe(
-    `ALTER ROLE "${user}" WITH PASSWORD $1`,
-    newPassword,
-  );
+  await prisma.$executeRawUnsafe(`ALTER ROLE "${user}" WITH PASSWORD $1`, newPassword);
 }
 
 export interface RotationResult {
@@ -177,7 +177,7 @@ export interface RotationResult {
 
 export async function rotatePlatformSecret(
   key: PlatformSecretKey,
-  newValue?: string,
+  newValue?: string
 ): Promise<RotationResult> {
   const meta = getMetadata(key);
   const value = newValue ?? meta.generate();

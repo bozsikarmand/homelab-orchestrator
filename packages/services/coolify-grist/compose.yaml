@@ -52,7 +52,7 @@ services:
         - -e
         - "require('http').get('http://localhost:8484/status', res =>
           process.exit(res.statusCode === 200 ? 0 : 1))"
-        - "> /dev/null 2>&1"
+        - '> /dev/null 2>&1'
       interval: 5s
       timeout: 20s
       retries: 10

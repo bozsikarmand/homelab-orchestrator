@@ -47,7 +47,9 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
     }
 
     // Email domain whitelist (if configured)
-    const allowedDomains = process.env.ALLOWED_EMAIL_DOMAINS?.split(',').map(d => d.trim()).filter(Boolean);
+    const allowedDomains = process.env.ALLOWED_EMAIL_DOMAINS?.split(',')
+      .map((d) => d.trim())
+      .filter(Boolean);
     if (allowedDomains && allowedDomains.length > 0) {
       const domain = profile.email.split('@')[1]?.toLowerCase();
       if (!domain || !allowedDomains.includes(domain)) {
@@ -63,7 +65,10 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
           return res.status(400).json({ error: 'Nonce mismatch — possible token replay' });
         }
       } catch (err) {
-        logger.warn('Nonce validation failed (id_token verification error):', err instanceof Error ? err.message : err);
+        logger.warn(
+          'Nonce validation failed (id_token verification error):',
+          err instanceof Error ? err.message : err
+        );
         return res.status(400).json({ error: 'Nonce validation failed' });
       }
     }
@@ -102,9 +107,11 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
 
       const defaultOrg = await organizationRepository.findFirst({ where: { slug: 'default' } });
       if (defaultOrg) {
-        await orgMemberRepository.create({
-          data: { orgId: defaultOrg.id, userId: newUser.id, role: 'MEMBER' },
-        }).catch(() => {});
+        await orgMemberRepository
+          .create({
+            data: { orgId: defaultOrg.id, userId: newUser.id, role: 'MEMBER' },
+          })
+          .catch(() => {});
       }
 
       user = await prisma.user.findUniqueOrThrow({
@@ -145,17 +152,20 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
 
     setAuthCookies(res, accessToken, refreshToken);
 
-    await audit({ ...getAuditContext(req), userId: user.id, orgId: defaultOrg?.org.id }, {
-      action: 'LOGIN',
-      resource: 'auth',
-      resourceId: user.id,
-      details: {
-        provider: 'keycloak',
-        provisioningAction,
-        oidcSubject: profile.sub,
-        email: profile.email,
-      },
-    });
+    await audit(
+      { ...getAuditContext(req), userId: user.id, orgId: defaultOrg?.org.id },
+      {
+        action: 'LOGIN',
+        resource: 'auth',
+        resourceId: user.id,
+        details: {
+          provider: 'keycloak',
+          provisioningAction,
+          oidcSubject: profile.sub,
+          email: profile.email,
+        },
+      }
+    );
 
     res.json({
       user: {
@@ -170,12 +180,14 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
         slug: m.org.slug,
         role: m.role,
       })),
-      currentOrg: defaultOrg ? {
-        id: defaultOrg.org.id,
-        name: defaultOrg.org.name,
-        slug: defaultOrg.org.slug,
-        role: defaultOrg.role,
-      } : null,
+      currentOrg: defaultOrg
+        ? {
+            id: defaultOrg.org.id,
+            name: defaultOrg.org.name,
+            slug: defaultOrg.org.slug,
+            role: defaultOrg.role,
+          }
+        : null,
     });
   } catch (error) {
     logger.error('Keycloak exchange failed:', error);

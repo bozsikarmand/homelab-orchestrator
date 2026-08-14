@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: PENPOT_BACKEND_FLAGS
     label: PENPOT BACKEND FLAGS
     type: string

@@ -57,6 +57,7 @@ Homelab Orchestrator is a self-hosted web application that provides a **Hetzner/
 #### 1. Web UI (React + Vite)
 
 **Tech Stack:**
+
 - React 19
 - Vite
 - TailwindCSS
@@ -65,6 +66,7 @@ Homelab Orchestrator is a self-hosted web application that provides a **Hetzner/
 - WebSocket for real-time updates
 
 **Key Pages:**
+
 - `/` - Dashboard (server overview, resource usage)
 - `/servers` - Server management
 - `/servers/add` - Add server wizard
@@ -76,6 +78,7 @@ Homelab Orchestrator is a self-hosted web application that provides a **Hetzner/
 #### 2. REST API (Express + TypeScript)
 
 **Tech Stack:**
+
 - Express.js
 - TypeScript
 - Prisma ORM
@@ -129,17 +132,18 @@ GET    /api/auth/me              # Current user
 
 **Job Types:**
 
-| Job Type | Description | Idempotent |
-|----------|-------------|------------|
-| `ADOPT_SERVER` | Connect to existing Proxmox | Yes |
-| `HARDEN_SERVER` | Run Ansible hardening playbook | Yes |
-| `DEPLOY_SERVICE` | Create VM + run Terraform | No |
-| `DESTROY_SERVICE` | Destroy VM + cleanup | No |
-| `START_SERVICE` | Start service VM | Yes |
-| `STOP_SERVICE` | Stop service VM | Yes |
-| `UPDATE_SERVICE` | Update service (rolling) | No |
+| Job Type          | Description                    | Idempotent |
+| ----------------- | ------------------------------ | ---------- |
+| `ADOPT_SERVER`    | Connect to existing Proxmox    | Yes        |
+| `HARDEN_SERVER`   | Run Ansible hardening playbook | Yes        |
+| `DEPLOY_SERVICE`  | Create VM + run Terraform      | No         |
+| `DESTROY_SERVICE` | Destroy VM + cleanup           | No         |
+| `START_SERVICE`   | Start service VM               | Yes        |
+| `STOP_SERVICE`    | Stop service VM                | Yes        |
+| `UPDATE_SERVICE`  | Update service (rolling)       | No         |
 
 **Job Lifecycle:**
+
 ```
 PENDING → RUNNING → COMPLETED
                  └→ FAILED
@@ -151,6 +155,7 @@ PENDING → RUNNING → COMPLETED
 Services are defined as YAML files with associated Terraform modules.
 
 **Directory Structure:**
+
 ```
 packages/services/
 ├── catalog.yaml           # Service registry
@@ -310,15 +315,15 @@ enum UserRole {
 
 slug: openbao
 name: OpenBao
-displayName: "OpenBao Secrets Manager"
-description: "Self-hosted secrets management solution (HashiCorp Vault fork)"
-version: "2.4.4"
-icon: "lock"
+displayName: 'OpenBao Secrets Manager'
+description: 'Self-hosted secrets management solution (HashiCorp Vault fork)'
+version: '2.4.4'
+icon: 'lock'
 category: core
 
 # Documentation
 docs:
-  url: "https://openbao.org/docs"
+  url: 'https://openbao.org/docs'
   setup: |
     After deployment, retrieve your credentials:
     1. SSH into the VM
@@ -345,37 +350,37 @@ dependents:
 ports:
   - port: 8200
     protocol: tcp
-    description: "API & Web UI"
+    description: 'API & Web UI'
   - port: 8201
     protocol: tcp
-    description: "Cluster communication"
+    description: 'Cluster communication'
 
 # Configuration variables (shown in UI)
 variables:
   - name: enable_tls
     type: boolean
     default: true
-    label: "Enable TLS"
-    description: "Use HTTPS with self-signed certificate"
+    label: 'Enable TLS'
+    description: 'Use HTTPS with self-signed certificate'
 
   - name: enable_ui
     type: boolean
     default: true
-    label: "Enable Web UI"
-    description: "Enable the OpenBao web interface"
+    label: 'Enable Web UI'
+    description: 'Enable the OpenBao web interface'
 
   - name: admin_password
     type: password
     required: false
-    label: "Admin Password"
-    description: "Password for admin user (optional)"
+    label: 'Admin Password'
+    description: 'Password for admin user (optional)'
     generate: true
     generateLength: 24
 
 # Terraform configuration
 terraform:
   # Path to terraform module (relative to service directory)
-  module: "./terraform"
+  module: './terraform'
 
   # Variable mapping (service var -> terraform var)
   variableMapping:
@@ -386,14 +391,14 @@ terraform:
   # Outputs to capture
   outputs:
     - name: api_addr
-      label: "API Address"
+      label: 'API Address'
     - name: vm_ip
-      label: "VM IP Address"
+      label: 'VM IP Address'
 
 # Health check
 healthCheck:
   type: http
-  path: "/v1/sys/health"
+  path: '/v1/sys/health'
   port: 8200
   interval: 30
   timeout: 10
@@ -401,8 +406,8 @@ healthCheck:
 # Post-deploy actions
 postDeploy:
   - type: ssh
-    command: "cat ~/.openbao/approle-credentials.json"
-    saveAs: "approle_credentials"
+    command: 'cat ~/.openbao/approle-credentials.json'
+    saveAs: 'approle_credentials'
 ```
 
 ### catalog.yaml Format
@@ -410,22 +415,22 @@ postDeploy:
 ```yaml
 # packages/services/catalog.yaml
 
-version: "1.0"
+version: '1.0'
 
 categories:
   - slug: core
-    name: "Core Services"
-    description: "Essential infrastructure services"
+    name: 'Core Services'
+    description: 'Essential infrastructure services'
     order: 1
 
   - slug: development
-    name: "Development"
-    description: "Development and deployment tools"
+    name: 'Development'
+    description: 'Development and deployment tools'
     order: 2
 
   - slug: monitoring
-    name: "Monitoring"
-    description: "Observability and monitoring"
+    name: 'Monitoring'
+    description: 'Observability and monitoring'
     order: 3
 
 services:
@@ -504,22 +509,27 @@ services:
 ## Security Considerations
 
 ### Authentication
+
 - Local user accounts with bcrypt passwords
 - JWT tokens (15min access, 7d refresh)
 - Optional OIDC integration (via Keycloak)
 
 ### Secrets Management
+
 - Sensitive config encrypted at rest (AES-256-GCM)
 - CONFIG_ENCRYPTION_KEY required in production
 - Proxmox tokens stored encrypted
 
 ### Network Security
+
 - API only listens on localhost by default
 - Reverse proxy (Traefik) for external access
 - All service VMs on private network
 
 ### Proxmox Security (Hardening Playbook)
+
 Based on [Proxmox Hardening Guide](https://github.com/HomeSecExplorer/Proxmox-Hardening-Guide):
+
 - Disable root password SSH
 - Configure firewall
 - Enable 2FA for web UI
@@ -530,16 +540,16 @@ Based on [Proxmox Hardening Guide](https://github.com/HomeSecExplorer/Proxmox-Ha
 
 ## Technology Stack Summary
 
-| Layer | Technology |
-|-------|------------|
-| Frontend | React 19, Vite, TailwindCSS, React Router, TanStack Query |
-| Backend | Express.js 5, TypeScript 6, Node.js 22+ |
-| Database | PostgreSQL 16 |
-| ORM | Prisma |
-| Job Queue | BullMQ + Redis |
-| Infrastructure | Terraform/OpenTofu |
-| Configuration | Ansible |
-| Monorepo | Turborepo (pnpm workspaces) |
+| Layer          | Technology                                                |
+| -------------- | --------------------------------------------------------- |
+| Frontend       | React 19, Vite, TailwindCSS, React Router, TanStack Query |
+| Backend        | Express.js 5, TypeScript 6, Node.js 22+                   |
+| Database       | PostgreSQL 16                                             |
+| ORM            | Prisma                                                    |
+| Job Queue      | BullMQ + Redis                                            |
+| Infrastructure | Terraform/OpenTofu                                        |
+| Configuration  | Ansible                                                   |
+| Monorepo       | Turborepo (pnpm workspaces)                               |
 
 ---
 
@@ -613,6 +623,7 @@ homelab-orchestrator/
 ## MVP Scope
 
 ### Phase 1: Core Infrastructure
+
 - [ ] Project scaffolding (monorepo)
 - [ ] Basic API with auth
 - [ ] PostgreSQL + Prisma setup
@@ -620,6 +631,7 @@ homelab-orchestrator/
 - [ ] Basic dashboard
 
 ### Phase 2: Service Deployment
+
 - [ ] Service catalog loader
 - [ ] OpenBao service definition
 - [ ] Traefik service definition
@@ -628,16 +640,19 @@ homelab-orchestrator/
 - [ ] Deploy service flow
 
 ### Phase 3: Hardening
+
 - [ ] Ansible integration
 - [ ] Proxmox hardening playbook
 - [ ] Hardening UI options
 
 ### Phase 4: Additional Services
+
 - [ ] Keycloak service
 - [ ] APEX Provisioner service
 - [ ] Service dependencies
 
 ### Future
+
 - [ ] PXE boot Proxmox installation
 - [ ] Multi-node Proxmox clusters
 - [ ] Backup/restore

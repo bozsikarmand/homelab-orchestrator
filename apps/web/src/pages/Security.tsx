@@ -15,7 +15,9 @@ export default function Security() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('security.title')}</h1>
+      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">
+        {t('security.title')}
+      </h1>
 
       <div className="space-y-8">
         <SessionsSection />
@@ -58,7 +60,9 @@ function SessionsSection() {
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2 mb-4">
         <Monitor className="w-5 h-5 text-brand-600" />
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.sessions')}</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {t('security.sessions')}
+        </h2>
       </div>
 
       {isLoading ? (
@@ -68,9 +72,14 @@ function SessionsSection() {
       ) : (
         <div className="space-y-3">
           {sessions.map((session: any) => (
-            <div key={session.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+            <div
+              key={session.id}
+              className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+            >
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-white">{session.userAgent || t('security.unknownDevice')}</p>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">
+                  {session.userAgent || t('security.unknownDevice')}
+                </p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {session.ipAddress || '-'} · {new Date(session.createdAt).toLocaleString()}
                 </p>
@@ -100,7 +109,11 @@ function MfaSection({ userId }: { userId?: string }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [enrolling, setEnrolling] = useState(false);
-  const [enrollData, setEnrollData] = useState<{ methodId: string; secret: string; qrCode: string } | null>(null);
+  const [enrollData, setEnrollData] = useState<{
+    methodId: string;
+    secret: string;
+    qrCode: string;
+  } | null>(null);
   const [code, setCode] = useState('');
 
   const { data } = useQuery({
@@ -119,8 +132,7 @@ function MfaSection({ userId }: { userId?: string }) {
   });
 
   const verifyMutation = useMutation({
-    mutationFn: (data: { methodId: string; code: string }) =>
-      api.post('/mfa/totp/verify', data),
+    mutationFn: (data: { methodId: string; code: string }) => api.post('/mfa/totp/verify', data),
     onSuccess: () => {
       toast.success(t('security.mfaEnabled'));
       setEnrolling(false);
@@ -159,8 +171,12 @@ function MfaSection({ userId }: { userId?: string }) {
           </div>
 
           <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3">
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('security.mfaManualKey')}</p>
-            <code className="text-sm font-mono text-gray-900 dark:text-white break-all">{enrollData.secret}</code>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+              {t('security.mfaManualKey')}
+            </p>
+            <code className="text-sm font-mono text-gray-900 dark:text-white break-all">
+              {enrollData.secret}
+            </code>
           </div>
 
           <div>
@@ -180,7 +196,11 @@ function MfaSection({ userId }: { userId?: string }) {
 
           <div className="flex gap-3">
             <button
-              onClick={() => { setEnrolling(false); setEnrollData(null); setCode(''); }}
+              onClick={() => {
+                setEnrolling(false);
+                setEnrollData(null);
+                setCode('');
+              }}
               className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
             >
               {t('common.cancel')}
@@ -199,11 +219,17 @@ function MfaSection({ userId }: { userId?: string }) {
           {verifiedMethods.length > 0 ? (
             <>
               {verifiedMethods.map((method: any) => (
-                <div key={method.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div
+                  key={method.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                >
                   <div>
-                    <p className="text-sm font-medium text-gray-900 dark:text-white">{method.name}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">
+                      {method.name}
+                    </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      TOTP — {t('security.mfaAdded')} {new Date(method.createdAt).toLocaleDateString()}
+                      TOTP — {t('security.mfaAdded')}{' '}
+                      {new Date(method.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                   <button
@@ -215,10 +241,14 @@ function MfaSection({ userId }: { userId?: string }) {
                   </button>
                 </div>
               ))}
-              <p className="text-xs text-green-600 dark:text-green-400">{t('security.mfaActive')}</p>
+              <p className="text-xs text-green-600 dark:text-green-400">
+                {t('security.mfaActive')}
+              </p>
             </>
           ) : (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t('security.mfaNotEnabled')}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {t('security.mfaNotEnabled')}
+            </p>
           )}
 
           <button
@@ -239,7 +269,15 @@ function MfaSection({ userId }: { userId?: string }) {
 // Scope Selector
 // ---------------------------------------------------------------------------
 
-function ScopeSelector({ scopes, selected, onChange }: { scopes: string[]; selected: string[]; onChange: (scopes: string[]) => void }) {
+function ScopeSelector({
+  scopes,
+  selected,
+  onChange,
+}: {
+  scopes: string[];
+  selected: string[];
+  onChange: (scopes: string[]) => void;
+}) {
   const { t } = useTranslation();
   const byResource = scopes.reduce<Record<string, string[]>>((acc, scope) => {
     const [resource] = scope.split(':');
@@ -259,25 +297,50 @@ function ScopeSelector({ scopes, selected, onChange }: { scopes: string[]; selec
   return (
     <div>
       <div className="flex items-center justify-between mb-1">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('security.scopes')}</label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          {t('security.scopes')}
+        </label>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setPreset('read')} className="text-xs text-brand-600 hover:underline">{t('security.scopesReadOnly', { defaultValue: 'Read-only' })}</button>
-          <button type="button" onClick={() => setPreset('admin')} className="text-xs text-brand-600 hover:underline">{t('security.scopesAll', { defaultValue: 'All' })}</button>
-          <button type="button" onClick={() => onChange([])} className="text-xs text-gray-500 hover:underline">{t('common.clear', { defaultValue: 'Clear' })}</button>
+          <button
+            type="button"
+            onClick={() => setPreset('read')}
+            className="text-xs text-brand-600 hover:underline"
+          >
+            {t('security.scopesReadOnly', { defaultValue: 'Read-only' })}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPreset('admin')}
+            className="text-xs text-brand-600 hover:underline"
+          >
+            {t('security.scopesAll', { defaultValue: 'All' })}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="text-xs text-gray-500 hover:underline"
+          >
+            {t('common.clear', { defaultValue: 'Clear' })}
+          </button>
         </div>
       </div>
       <div className="space-y-3 max-h-60 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700 p-3">
         {Object.entries(byResource).map(([resource, resourceScopes]) => (
           <div key={resource}>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">{resource}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+              {resource}
+            </p>
             <div className="flex flex-wrap gap-2">
               {resourceScopes.map((scope) => (
-                <label key={scope} className={clsx(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-colors',
-                  selected.includes(scope)
-                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
-                    : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800',
-                )}>
+                <label
+                  key={scope}
+                  className={clsx(
+                    'inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-colors',
+                    selected.includes(scope)
+                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
+                      : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  )}
+                >
                   <input
                     type="checkbox"
                     className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
@@ -348,7 +411,9 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Key className="w-5 h-5 text-brand-600" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.apiKeys')}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            {t('security.apiKeys')}
+          </h2>
         </div>
         <button
           onClick={() => setCreating(true)}
@@ -369,18 +434,27 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
             <code className="flex-1 text-xs font-mono bg-white dark:bg-gray-800 rounded px-2 py-1 text-gray-900 dark:text-white overflow-hidden">
               {showKey ? createdKey : '••••••••••••••••••••••••'}
             </code>
-            <button onClick={() => setShowKey(!showKey)} className="p-1 text-gray-500 hover:text-gray-700">
+            <button
+              onClick={() => setShowKey(!showKey)}
+              className="p-1 text-gray-500 hover:text-gray-700"
+            >
               {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
             <button
-              onClick={() => { navigator.clipboard.writeText(createdKey); toast.success(t('security.copied')); }}
+              onClick={() => {
+                navigator.clipboard.writeText(createdKey);
+                toast.success(t('security.copied'));
+              }}
               className="p-1 text-gray-500 hover:text-gray-700"
             >
               <Copy className="w-4 h-4" />
             </button>
           </div>
           <button
-            onClick={() => { setCreatedKey(null); setShowKey(false); }}
+            onClick={() => {
+              setCreatedKey(null);
+              setShowKey(false);
+            }}
             className="mt-2 text-xs text-yellow-700 dark:text-yellow-300 hover:underline"
           >
             {t('common.dismiss')}
@@ -457,16 +531,31 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
       ) : (
         <div className="space-y-2">
           {apiKeys.map((key: any) => (
-            <div key={key.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+            <div
+              key={key.id}
+              className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+            >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-gray-900 dark:text-white">{key.name}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-1">
                   <code>{key.keyPrefix}...</code>
-                  {key.lastUsedAt && <span>— {t('security.lastUsed', { date: new Date(key.lastUsedAt).toLocaleDateString() })}</span>}
+                  {key.lastUsedAt && (
+                    <span>
+                      —{' '}
+                      {t('security.lastUsed', {
+                        date: new Date(key.lastUsedAt).toLocaleDateString(),
+                      })}
+                    </span>
+                  )}
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {(key.scopes || []).map((scope: string) => (
-                    <span key={scope} className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300">{scope}</span>
+                    <span
+                      key={scope}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
+                    >
+                      {scope}
+                    </span>
                   ))}
                 </div>
               </div>
@@ -510,15 +599,27 @@ function OrgMfaSection({ orgId }: { orgId: string }) {
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.orgMfa')}</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t('security.orgMfaDescription')}</p>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            {t('security.orgMfa')}
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {t('security.orgMfaDescription')}
+          </p>
         </div>
         <button
           onClick={() => mutation.mutate(!enabled)}
           disabled={mutation.isPending}
-          className={clsx('relative inline-flex h-6 w-11 items-center rounded-full transition-colors', enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600')}
+          className={clsx(
+            'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
+            enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
+          )}
         >
-          <span className={clsx('inline-block h-4 w-4 transform rounded-full bg-white transition-transform', enabled ? 'translate-x-6' : 'translate-x-1')} />
+          <span
+            className={clsx(
+              'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
+              enabled ? 'translate-x-6' : 'translate-x-1'
+            )}
+          />
         </button>
       </div>
     </div>
@@ -558,11 +659,14 @@ function SsoSection({ orgId }: { orgId: string }) {
     onError: (err) => toast.error(err.message),
   });
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('security.sso')}</h2>
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {t('security.sso')}
+      </h2>
 
       {editing ? (
         <div className="space-y-3">
@@ -614,12 +718,17 @@ function SsoSection({ orgId }: { orgId: string }) {
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">
+            <button
+              onClick={() => setEditing(false)}
+              className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+            >
               {t('common.cancel')}
             </button>
             <button
               onClick={() => saveMutation.mutate(form)}
-              disabled={!form.issuerUrl || !form.clientId || !form.clientSecret || saveMutation.isPending}
+              disabled={
+                !form.issuerUrl || !form.clientId || !form.clientSecret || saveMutation.isPending
+              }
               className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {saveMutation.isPending ? t('common.loading') : t('common.save')}
@@ -688,7 +797,8 @@ function NotificationSection() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: NotificationPrefs) => api.put<NotificationPrefs>('/auth/me/notifications', data),
+    mutationFn: (data: NotificationPrefs) =>
+      api.put<NotificationPrefs>('/auth/me/notifications', data),
     onSuccess: () => {
       toast.success(t('security.notificationsSaved'));
       queryClient.invalidateQueries({ queryKey: ['notification-prefs'] });
@@ -702,7 +812,9 @@ function NotificationSection() {
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2 mb-4">
         <Bell className="w-5 h-5 text-brand-600" />
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.notifications')}</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {t('security.notifications')}
+        </h2>
       </div>
 
       {isLoading ? (
@@ -717,7 +829,9 @@ function NotificationSection() {
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.checked }))}
                 className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
               />
-              <span className="text-sm text-gray-700 dark:text-gray-300">{t('security.notifyEmail')}</span>
+              <span className="text-sm text-gray-700 dark:text-gray-300">
+                {t('security.notifyEmail')}
+              </span>
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -726,7 +840,9 @@ function NotificationSection() {
                 onChange={(e) => setForm((f) => ({ ...f, onJobSuccess: e.target.checked }))}
                 className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
               />
-              <span className="text-sm text-gray-700 dark:text-gray-300">{t('security.notifyOnSuccess')}</span>
+              <span className="text-sm text-gray-700 dark:text-gray-300">
+                {t('security.notifyOnSuccess')}
+              </span>
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -735,13 +851,17 @@ function NotificationSection() {
                 onChange={(e) => setForm((f) => ({ ...f, onJobFailure: e.target.checked }))}
                 className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
               />
-              <span className="text-sm text-gray-700 dark:text-gray-300">{t('security.notifyOnFailure')}</span>
+              <span className="text-sm text-gray-700 dark:text-gray-300">
+                {t('security.notifyOnFailure')}
+              </span>
             </label>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.discordWebhook')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('security.discordWebhook')}
+              </label>
               <input
                 type="url"
                 value={value.discord}
@@ -751,7 +871,9 @@ function NotificationSection() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.slackWebhook')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('security.slackWebhook')}
+              </label>
               <input
                 type="url"
                 value={value.slack}
@@ -761,7 +883,9 @@ function NotificationSection() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.telegramChat')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('security.telegramChat')}
+              </label>
               <input
                 type="text"
                 value={value.telegram}
@@ -771,7 +895,9 @@ function NotificationSection() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('security.ntfyTopic')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('security.ntfyTopic')}
+              </label>
               <input
                 type="text"
                 value={value.ntfy}

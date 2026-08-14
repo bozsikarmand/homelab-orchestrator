@@ -19,7 +19,7 @@ services:
     logging:
       options:
         max-size: 50m
-        max-file: "3"
+        max-file: '3'
   zookeeper:
     image: signoz/zookeeper:3.9.3
     user: root
@@ -34,7 +34,7 @@ services:
     logging:
       options:
         max-size: 50m
-        max-file: "3"
+        max-file: '3'
     volumes:
       - zookeeper:/bitnami/zookeeper
     environment:
@@ -68,7 +68,7 @@ services:
     logging:
       options:
         max-size: 50m
-        max-file: "3"
+        max-file: '3'
     environment:
       - CLICKHOUSE_SKIP_USER_SETUP=1
     volumes:
@@ -388,7 +388,7 @@ services:
     logging:
       options:
         max-size: 50m
-        max-file: "3"
+        max-file: '3'
     command:
       - --config=/root/config/prometheus.yml
     volumes:
@@ -474,7 +474,7 @@ services:
     logging:
       options:
         max-size: 50m
-        max-file: "3"
+        max-file: '3'
     command:
       - --config=/etc/otel-collector-config.yaml
       - --manager-config=/etc/manager-config.yaml
@@ -605,7 +605,7 @@ services:
     logging:
       options:
         max-size: 50m
-        max-file: "3"
+        max-file: '3'
   schema-migrator-async:
     image: signoz/signoz-schema-migrator:v0.129.7
     depends_on:
@@ -618,7 +618,7 @@ services:
     logging:
       options:
         max-size: 50m
-        max-file: "3"
+        max-file: '3'
     command:
       - async
       - --dsn=tcp://clickhouse:9000

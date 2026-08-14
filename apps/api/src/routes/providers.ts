@@ -32,10 +32,12 @@ providersRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, r
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json(providers.map((p) => ({
-      ...p,
-      credentials: maskCredentials(p.credentials as Record<string, unknown>),
-    })));
+    res.json(
+      providers.map((p) => ({
+        ...p,
+        credentials: maskCredentials(p.credentials as Record<string, unknown>),
+      }))
+    );
   } catch (error) {
     logger.error('Failed to list providers:', error);
     res.status(500).json({ error: 'Failed to list providers' });
@@ -115,104 +117,121 @@ providersRouter.post('/', authenticate, async (req, res) => {
 });
 
 // Test provider connection
-providersRouter.post('/:orgId/:providerId/test', authenticate, requireOrg('ADMIN'), async (req, res) => {
-  try {
-    const { providerId } = req.params as Record<string, string>;
+providersRouter.post(
+  '/:orgId/:providerId/test',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res) => {
+    try {
+      const { providerId } = req.params as Record<string, string>;
 
-    const provider = await providerRepository.findUnique({
-      where: { id: providerId },
-    });
+      const provider = await providerRepository.findUnique({
+        where: { id: providerId },
+      });
 
-    if (!provider) {
-      return res.status(404).json({ error: 'Provider not found' });
+      if (!provider) {
+        return res.status(404).json({ error: 'Provider not found' });
+      }
+
+      if (!isProviderSupported(provider.type)) {
+        return res
+          .status(400)
+          .json({ error: `Provider type ${provider.type} is not yet supported` });
+      }
+
+      const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+      const result = await infra.testConnection();
+      infra.disconnect();
+
+      await providerRepository.update({
+        where: { id: providerId },
+        data: { status: result.success ? 'CONNECTED' : 'ERROR' },
+      });
+
+      await auditRequest(req, {
+        action: 'PROVIDER_TESTED',
+        resource: 'provider',
+        resourceId: providerId,
+        details: { success: result.success, message: result.message },
+      });
+
+      res.json(result);
+    } catch (error) {
+      logger.error('Failed to test provider:', error);
+      res.status(500).json({ error: 'Failed to test provider connection' });
     }
-
-    if (!isProviderSupported(provider.type)) {
-      return res.status(400).json({ error: `Provider type ${provider.type} is not yet supported` });
-    }
-
-    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
-    const result = await infra.testConnection();
-    infra.disconnect();
-
-    await providerRepository.update({
-      where: { id: providerId },
-      data: { status: result.success ? 'CONNECTED' : 'ERROR' },
-    });
-
-    await auditRequest(req, {
-      action: 'PROVIDER_TESTED',
-      resource: 'provider',
-      resourceId: providerId,
-      details: { success: result.success, message: result.message },
-    });
-
-    res.json(result);
-  } catch (error) {
-    logger.error('Failed to test provider:', error);
-    res.status(500).json({ error: 'Failed to test provider connection' });
   }
-});
+);
 
 // Get next available VM ID (Proxmox only)
-providersRouter.get('/:orgId/:providerId/next-vmid', authenticate, requireOrg('VIEWER'), async (req, res) => {
-  try {
-    const { providerId } = req.params as Record<string, string>;
-
-    const provider = await providerRepository.findUnique({
-      where: { id: providerId },
-    });
-
-    if (!provider) {
-      return res.status(404).json({ error: 'Provider not found' });
-    }
-
-    if (provider.type !== 'PROXMOX') {
-      return res.status(400).json({ error: 'Only Proxmox providers support VM ID allocation' });
-    }
-
-    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+providersRouter.get(
+  '/:orgId/:providerId/next-vmid',
+  authenticate,
+  requireOrg('VIEWER'),
+  async (req, res) => {
     try {
-      const vmId = await (infra as any).getNextVmId();
-      res.json({ vmId });
-    } finally {
-      infra.disconnect();
+      const { providerId } = req.params as Record<string, string>;
+
+      const provider = await providerRepository.findUnique({
+        where: { id: providerId },
+      });
+
+      if (!provider) {
+        return res.status(404).json({ error: 'Provider not found' });
+      }
+
+      if (provider.type !== 'PROXMOX') {
+        return res.status(400).json({ error: 'Only Proxmox providers support VM ID allocation' });
+      }
+
+      const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+      try {
+        const vmId = await (infra as any).getNextVmId();
+        res.json({ vmId });
+      } finally {
+        infra.disconnect();
+      }
+    } catch (error) {
+      logger.error('Failed to get next VM ID:', error);
+      res.status(500).json({ error: 'Failed to get next VM ID' });
     }
-  } catch (error) {
-    logger.error('Failed to get next VM ID:', error);
-    res.status(500).json({ error: 'Failed to get next VM ID' });
   }
-});
+);
 
 // List storage pools (Proxmox only)
-providersRouter.get('/:orgId/:providerId/storage-pools', authenticate, requireOrg('VIEWER'), async (req, res) => {
-  try {
-    const { providerId } = req.params as Record<string, string>;
-
-    const provider = await providerRepository.findUnique({
-      where: { id: providerId },
-    });
-
-    if (!provider) {
-      return res.status(404).json({ error: 'Provider not found' });
-    }
-
-    if (provider.type !== 'PROXMOX') {
-      return res.status(400).json({ error: 'Only Proxmox providers support storage pools' });
-    }
-
-    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+providersRouter.get(
+  '/:orgId/:providerId/storage-pools',
+  authenticate,
+  requireOrg('VIEWER'),
+  async (req, res) => {
     try {
-      const pools = await (infra as any).listStoragePools();
-      res.json({ pools });
-    } finally {
-      infra.disconnect();
+      const { providerId } = req.params as Record<string, string>;
+
+      const provider = await providerRepository.findUnique({
+        where: { id: providerId },
+      });
+
+      if (!provider) {
+        return res.status(404).json({ error: 'Provider not found' });
+      }
+
+      if (provider.type !== 'PROXMOX') {
+        return res.status(400).json({ error: 'Only Proxmox providers support storage pools' });
+      }
+
+      const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+      try {
+        const pools = await (infra as any).listStoragePools();
+        res.json({ pools });
+      } finally {
+        infra.disconnect();
+      }
+    } catch (error) {
+      logger.error('Failed to list storage pools:', error);
+      res.status(500).json({ error: 'Failed to list storage pools' });
     }
-  } catch (error) {
-    logger.error('Failed to list storage pools:', error);
-    res.status(500).json({ error: 'Failed to list storage pools' });
   }
-});
+);
 
 // Update provider
 providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
@@ -267,38 +286,43 @@ providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), as
 });
 
 // Delete provider
-providersRouter.delete('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
-  try {
-    const { providerId } = req.params as Record<string, string>;
+providersRouter.delete(
+  '/:orgId/:providerId',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res) => {
+    try {
+      const { providerId } = req.params as Record<string, string>;
 
-    const provider = await providerRepository.findUnique({
-      where: { id: providerId },
-      include: { _count: { select: { servers: true } } },
-    });
+      const provider = await providerRepository.findUnique({
+        where: { id: providerId },
+        include: { _count: { select: { servers: true } } },
+      });
 
-    if (!provider) {
-      return res.status(404).json({ error: 'Provider not found' });
+      if (!provider) {
+        return res.status(404).json({ error: 'Provider not found' });
+      }
+
+      if (provider._count.servers > 0) {
+        return res.status(400).json({ error: 'Cannot delete provider with active servers' });
+      }
+
+      await providerRepository.delete({ where: { id: providerId } });
+
+      await auditRequest(req, {
+        action: 'PROVIDER_DELETED',
+        resource: 'provider',
+        resourceId: providerId,
+        details: { name: provider.name, type: provider.type },
+      });
+
+      res.json({ message: 'Provider deleted' });
+    } catch (error) {
+      logger.error('Failed to delete provider:', error);
+      res.status(500).json({ error: 'Failed to delete provider' });
     }
-
-    if (provider._count.servers > 0) {
-      return res.status(400).json({ error: 'Cannot delete provider with active servers' });
-    }
-
-    await providerRepository.delete({ where: { id: providerId } });
-
-    await auditRequest(req, {
-      action: 'PROVIDER_DELETED',
-      resource: 'provider',
-      resourceId: providerId,
-      details: { name: provider.name, type: provider.type },
-    });
-
-    res.json({ message: 'Provider deleted' });
-  } catch (error) {
-    logger.error('Failed to delete provider:', error);
-    res.status(500).json({ error: 'Failed to delete provider' });
   }
-});
+);
 
 function maskCredentials(creds: Record<string, unknown>): Record<string, unknown> {
   const sensitivePatterns = ['token', 'secret', 'password', 'key', 'credential'];

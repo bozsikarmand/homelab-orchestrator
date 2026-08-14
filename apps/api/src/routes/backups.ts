@@ -35,7 +35,10 @@ backupsRouter.get('/', async (req, res, next) => {
         orderBy: { createdAt: 'desc' },
         take: limit,
         skip: offset,
-        include: { target: { select: { name: true, type: true } }, schedule: { select: { name: true } } },
+        include: {
+          target: { select: { name: true, type: true } },
+          schedule: { select: { name: true } },
+        },
       }),
       backupRepository.count({ where }),
     ]);
@@ -69,20 +72,22 @@ backupsRouter.get('/:id', async (req, res, next) => {
 // Trigger manual backup
 backupsRouter.post('/', async (req, res, next) => {
   try {
-    const body = z.object({
-      type: z.enum([
-        'POSTGRES_DUMP',
-        'POSTGRES_BASEBACKUP',
-        'TF_STATE',
-        'OPENBAO_SNAPSHOT',
-        'VM_SNAPSHOT',
-        'CONFIG_FILES',
-        'SERVICE_DATA',
-        'ORACLE_EXPDB',
-        'APEX_EXPORT',
-      ]),
-      serviceId: z.string().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        type: z.enum([
+          'POSTGRES_DUMP',
+          'POSTGRES_BASEBACKUP',
+          'TF_STATE',
+          'OPENBAO_SNAPSHOT',
+          'VM_SNAPSHOT',
+          'CONFIG_FILES',
+          'SERVICE_DATA',
+          'ORACLE_EXPDB',
+          'APEX_EXPORT',
+        ]),
+        serviceId: z.string().optional(),
+      })
+      .parse(req.body);
 
     const config = body.serviceId ? { serviceId: body.serviceId } : undefined;
 
@@ -94,11 +99,15 @@ backupsRouter.post('/', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('backup-create', {
-      jobId: job.id,
-      backupType: body.type,
-      config,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'backup-create',
+      {
+        jobId: job.id,
+        backupType: body.type,
+        config,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'BACKUP_CREATED',
@@ -115,7 +124,9 @@ backupsRouter.post('/', async (req, res, next) => {
 // Trigger restore
 backupsRouter.post('/:id/restore', async (req, res, next) => {
   try {
-    const backup = await backupRepository.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
+    const backup = await backupRepository.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
+    });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
 
     const job = await jobRepository.create({
@@ -126,10 +137,14 @@ backupsRouter.post('/:id/restore', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('backup-restore', {
-      jobId: job.id,
-      backupId: backup.id,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'backup-restore',
+      {
+        jobId: job.id,
+        backupId: backup.id,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'BACKUP_RESTORED',
@@ -147,19 +162,28 @@ backupsRouter.post('/:id/restore', async (req, res, next) => {
 // Bulk action on backups
 backupsRouter.post('/bulk-action', async (req, res, next) => {
   try {
-    const body = z.object({
-      ids: z.array(z.string().min(1)).min(1),
-      action: z.enum(['delete', 'verify', 'drill']),
-    }).parse(req.body);
+    const body = z
+      .object({
+        ids: z.array(z.string().min(1)).min(1),
+        action: z.enum(['delete', 'verify', 'drill']),
+      })
+      .parse(req.body);
 
-    const backups = await backupRepository.findMany({ where: { id: { in: body.ids }, orgId: req.user!.orgId } });
+    const backups = await backupRepository.findMany({
+      where: { id: { in: body.ids }, orgId: req.user!.orgId },
+    });
     if (backups.length === 0) return res.status(404).json({ error: 'No matching backups' });
 
     if (body.action === 'delete') {
       const deletable = backups.filter((b) => !b.lockedUntil || b.lockedUntil <= new Date());
       const locked = backups.filter((b) => b.lockedUntil && b.lockedUntil > new Date());
-      if (deletable.length === 0) return res.status(423).json({ error: 'All selected backups are locked', locked: locked.map((b) => b.id) });
-      await backupRepository.deleteMany({ where: { id: { in: deletable.map((b) => b.id) }, orgId: req.user!.orgId } });
+      if (deletable.length === 0)
+        return res
+          .status(423)
+          .json({ error: 'All selected backups are locked', locked: locked.map((b) => b.id) });
+      await backupRepository.deleteMany({
+        where: { id: { in: deletable.map((b) => b.id) }, orgId: req.user!.orgId },
+      });
       for (const backup of deletable) {
         await auditRequest(req, {
           action: 'BACKUP_DELETED',
@@ -168,7 +192,11 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
           details: { type: backup.type, bulk: true },
         });
       }
-      return res.json({ success: true, deleted: deletable.length, skipped: locked.map((b) => b.id) });
+      return res.json({
+        success: true,
+        deleted: deletable.length,
+        skipped: locked.map((b) => b.id),
+      });
     }
 
     if (body.action === 'verify') {
@@ -178,10 +206,15 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
       for (const backup of backups) {
         const meta = backup.metadata as any;
         const snapshotId = meta?.resticSnapshotId;
-        const valid = snapshotId ? snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId)) : false;
+        const valid = snapshotId
+          ? snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId))
+          : false;
         await backupRepository.update({
           where: { id: backup.id },
-          data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
+          data: {
+            verifiedAt: new Date(),
+            metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } },
+          },
         });
         results.push({ id: backup.id, valid, snapshotId });
         await auditRequest(req, {
@@ -196,7 +229,8 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
 
     if (body.action === 'drill') {
       const completed = backups.filter((b) => b.status === 'COMPLETED');
-      if (completed.length === 0) return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
+      if (completed.length === 0)
+        return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
       const jobs = [];
       for (const backup of completed) {
         const job = await jobRepository.create({
@@ -206,7 +240,11 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
             triggeredById: req.user!.userId,
           },
         });
-        await jobQueue.add('backup-verify', { jobId: job.id, backupId: backup.id }, { attempts: 1 });
+        await jobQueue.add(
+          'backup-verify',
+          { jobId: job.id, backupId: backup.id },
+          { attempts: 1 }
+        );
         jobs.push({ backupId: backup.id, jobId: job.id });
         await auditRequest(req, {
           action: 'BACKUP_RESTORED',
@@ -260,7 +298,9 @@ backupsRouter.get('/integrity-reports', async (req, res, next) => {
 
 backupsRouter.post('/integrity-reports', async (req, res, next) => {
   try {
-    const { orgId, targetId } = z.object({ orgId: z.string(), targetId: z.string() }).parse(req.body);
+    const { orgId, targetId } = z
+      .object({ orgId: z.string(), targetId: z.string() })
+      .parse(req.body);
     const target = await backupTargetRepository.findUnique({ where: { id: targetId } });
     if (!target) return res.status(404).json({ error: 'Backup target not found' });
 
@@ -276,11 +316,15 @@ backupsRouter.post('/integrity-reports', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('backup-integrity-report', {
-      jobId: job.id,
-      reportId: report.id,
-      targetId,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'backup-integrity-report',
+      {
+        jobId: job.id,
+        reportId: report.id,
+        targetId,
+      },
+      { attempts: 1 }
+    );
 
     res.status(201).json({ report, jobId: job.id });
   } catch (err) {
@@ -313,7 +357,9 @@ backupsRouter.delete('/:id', async (req, res, next) => {
     });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
     if (backup.lockedUntil && backup.lockedUntil > new Date()) {
-      return res.status(423).json({ error: 'Backup is locked until ' + backup.lockedUntil.toISOString() });
+      return res
+        .status(423)
+        .json({ error: 'Backup is locked until ' + backup.lockedUntil.toISOString() });
     }
 
     // Restic handles storage — backup record deletion is sufficient
@@ -347,10 +393,14 @@ backupsRouter.post('/key-rotation', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('backup-key-rotation', {
-      jobId: job.id,
-      newPassword: body.newPassword,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'backup-key-rotation',
+      {
+        jobId: job.id,
+        newPassword: body.newPassword,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'BACKUP_SCHEDULE_UPDATED',
@@ -383,11 +433,16 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
     try {
       const service = new BackupService();
       const snapshots = await service.listSnapshots();
-      const valid = snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId));
+      const valid = snapshots.some(
+        (s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId)
+      );
 
       await backupRepository.update({
         where: { id: backup.id },
-        data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
+        data: {
+          verifiedAt: new Date(),
+          metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } },
+        },
       });
 
       res.json({ valid, snapshotId });
@@ -402,9 +457,12 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
 // Trigger a full restore drill (backup-verify job)
 backupsRouter.post('/:id/drill', async (req, res, next) => {
   try {
-    const backup = await backupRepository.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
+    const backup = await backupRepository.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
+    });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
-    if (backup.status !== 'COMPLETED') return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
+    if (backup.status !== 'COMPLETED')
+      return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
 
     const job = await jobRepository.create({
       data: {
@@ -414,10 +472,14 @@ backupsRouter.post('/:id/drill', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('backup-verify', {
-      jobId: job.id,
-      backupId: backup.id,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'backup-verify',
+      {
+        jobId: job.id,
+        backupId: backup.id,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'BACKUP_RESTORED',
@@ -470,7 +532,8 @@ backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
       include: { replicationTarget: true },
     });
     if (!target) return res.status(404).json({ error: 'Backup target not found' });
-    if (!target.replicationTarget) return res.status(400).json({ error: 'No replication target configured' });
+    if (!target.replicationTarget)
+      return res.status(400).json({ error: 'No replication target configured' });
 
     const job = await jobRepository.create({
       data: {
@@ -480,11 +543,15 @@ backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
       },
     });
 
-    await jobQueue.add('backup-replication', {
-      jobId: job.id,
-      sourceTargetId: target.id,
-      destinationTargetId: target.replicationTarget.id,
-    }, { attempts: 1 });
+    await jobQueue.add(
+      'backup-replication',
+      {
+        jobId: job.id,
+        sourceTargetId: target.id,
+        destinationTargetId: target.replicationTarget.id,
+      },
+      { attempts: 1 }
+    );
 
     await auditRequest(req, {
       action: 'BACKUP_CREATED',
@@ -518,11 +585,13 @@ backupsRouter.get('/schedules/list', async (req, res, next) => {
 // Update schedule
 backupsRouter.put('/schedules/:id', async (req, res, next) => {
   try {
-    const body = z.object({
-      cronExpression: z.string().optional(),
-      retentionDays: z.number().int().min(1).max(365).optional(),
-      enabled: z.boolean().optional(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        cronExpression: z.string().optional(),
+        retentionDays: z.number().int().min(1).max(365).optional(),
+        enabled: z.boolean().optional(),
+      })
+      .parse(req.body);
 
     const schedule = await backupScheduleRepository.update({
       where: { id: req.params.id as string },
@@ -549,7 +618,7 @@ backupsRouter.put('/schedules/:id', async (req, res, next) => {
           repeat: { pattern: schedule.cronExpression },
           jobId: repeatJobId,
           attempts: 1,
-        },
+        }
       );
     }
 
@@ -569,14 +638,22 @@ backupsRouter.put('/schedules/:id', async (req, res, next) => {
 // Create schedule
 backupsRouter.post('/schedules', async (req, res, next) => {
   try {
-    const body = z.object({
-      name: z.string().min(1).max(100),
-      type: z.enum(['POSTGRES_DUMP', 'TF_STATE', 'OPENBAO_SNAPSHOT', 'VM_SNAPSHOT', 'SERVICE_DATA']),
-      cronExpression: z.string().min(1),
-      retentionDays: z.number().int().min(1).max(365),
-      targetId: z.string().optional(),
-      enabled: z.boolean().default(true),
-    }).parse(req.body);
+    const body = z
+      .object({
+        name: z.string().min(1).max(100),
+        type: z.enum([
+          'POSTGRES_DUMP',
+          'TF_STATE',
+          'OPENBAO_SNAPSHOT',
+          'VM_SNAPSHOT',
+          'SERVICE_DATA',
+        ]),
+        cronExpression: z.string().min(1),
+        retentionDays: z.number().int().min(1).max(365),
+        targetId: z.string().optional(),
+        enabled: z.boolean().default(true),
+      })
+      .parse(req.body);
 
     const schedule = await backupScheduleRepository.create({
       data: {
@@ -597,7 +674,7 @@ backupsRouter.post('/schedules', async (req, res, next) => {
           repeat: { pattern: schedule.cronExpression },
           jobId: `backup-schedule-${schedule.id}`,
           attempts: 1,
-        },
+        }
       );
     }
 

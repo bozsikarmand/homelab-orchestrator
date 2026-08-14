@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ANTHROPIC_API_KEY
     label: ANTHROPIC API KEY
     type: password

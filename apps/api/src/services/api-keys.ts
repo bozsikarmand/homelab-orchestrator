@@ -17,7 +17,7 @@ export const VALID_SCOPES = [
   'audit:read',
 ] as const;
 
-export type ApiKeyScope = typeof VALID_SCOPES[number];
+export type ApiKeyScope = (typeof VALID_SCOPES)[number];
 
 interface CreateApiKeyResult {
   id: string;
@@ -38,7 +38,7 @@ export async function createApiKey(
   userId: string,
   name: string,
   scopes: string[],
-  expiresAt?: Date,
+  expiresAt?: Date
 ): Promise<CreateApiKeyResult> {
   // Validate scopes
   for (const scope of scopes) {

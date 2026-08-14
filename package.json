@@ -13,12 +13,15 @@
     "db:push": "pnpm --filter @homelab/api exec prisma db push",
     "db:migrate": "pnpm --filter @homelab/api exec prisma migrate dev",
     "db:studio": "pnpm --filter @homelab/api exec prisma studio",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "sbom": "cdxgen -o sbom.json"
   },
   "devDependencies": {
     "@cyclonedx/cdxgen": "^12.8.3",
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
+    "prettier": "^3.5.3",
     "turbo": "^2.3.0",
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.0.0",

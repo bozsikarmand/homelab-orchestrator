@@ -32,17 +32,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: WWW_USER_ID
     label: WWW USER ID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: WWW_GROUP_ID
     label: WWW GROUP ID
     type: string
     required: false
-    default: "1000"
+    default: '1000'
   - name: MYSQL_DATABASE
     label: MYSQL DATABASE
     type: string
@@ -76,12 +76,12 @@ variables:
     label: DOLI CRON
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: DOLI_INIT_DEMO
     label: DOLI INIT DEMO
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: DOLI_COMPANY_NAME
     label: DOLI COMPANY NAME
     type: string

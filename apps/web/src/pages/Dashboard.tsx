@@ -45,14 +45,26 @@ export default function Dashboard() {
 
   const { data: budgetData } = useQuery({
     queryKey: ['org-budget', orgId],
-    queryFn: () => api.get<{ budget: number | null; currency: string; currentSpend: number; overBudget: boolean }>(`/orgs/${orgId}/budget`),
+    queryFn: () =>
+      api.get<{
+        budget: number | null;
+        currency: string;
+        currentSpend: number;
+        overBudget: boolean;
+      }>(`/orgs/${orgId}/budget`),
     enabled: !!orgId,
     refetchInterval: 60000,
   });
 
   const { data: costAnomalyData } = useQuery({
     queryKey: ['org-cost-anomalies', orgId],
-    queryFn: () => api.get<{ anomalous: boolean; increasePct: number; currentSpend: number; previousSpend: number }>(`/orgs/${orgId}/cost-anomalies`),
+    queryFn: () =>
+      api.get<{
+        anomalous: boolean;
+        increasePct: number;
+        currentSpend: number;
+        previousSpend: number;
+      }>(`/orgs/${orgId}/cost-anomalies`),
     enabled: !!orgId,
     refetchInterval: 60000,
   });
@@ -92,18 +104,22 @@ export default function Dashboard() {
   const services = servicesData?.services || [];
   const jobs = jobsData?.jobs || [];
 
-  const readyServers = servers.filter((s: any) => s.status === 'READY' || s.status === 'CONNECTED').length;
+  const readyServers = servers.filter(
+    (s: any) => s.status === 'READY' || s.status === 'CONNECTED'
+  ).length;
   const runningServices = services.filter((s: any) => s.status === 'RUNNING').length;
 
   const avgCpu = useMemo(() => {
     if (servers.length === 0) return 0;
-    return servers.reduce((acc: number, s: any) => acc + ((s.cpuUsage || 0) * 100), 0) / servers.length;
+    return (
+      servers.reduce((acc: number, s: any) => acc + (s.cpuUsage || 0) * 100, 0) / servers.length
+    );
   }, [servers]);
 
   const costByTagPercentages = useMemo(() => {
     if (!costByTagData || costByTagData.total === 0) return {} as Record<string, number>;
     return Object.fromEntries(
-      costByTagData.tags.map((tag: any) => [tag.tag, (tag.amount / costByTagData.total) * 100]),
+      costByTagData.tags.map((tag: any) => [tag.tag, (tag.amount / costByTagData.total) * 100])
     ) as Record<string, number>;
   }, [costByTagData]);
 
@@ -131,15 +147,22 @@ export default function Dashboard() {
 
       {showWidgetSettings && widgetsData?.widgets && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-sm font-medium text-gray-900 dark:text-white mb-3">{t('dashboard.visibleWidgets', { defaultValue: 'Visible widgets' })}</h2>
+          <h2 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
+            {t('dashboard.visibleWidgets', { defaultValue: 'Visible widgets' })}
+          </h2>
           <div className="flex flex-wrap gap-3">
             {widgetsData.widgets.map((w: any) => (
-              <label key={w.type} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <label
+                key={w.type}
+                className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+              >
                 <input
                   type="checkbox"
                   checked={w.visible}
                   onChange={(e) => {
-                    const next = widgetsData.widgets.map((x: any) => x.type === w.type ? { ...x, visible: e.target.checked } : x);
+                    const next = widgetsData.widgets.map((x: any) =>
+                      x.type === w.type ? { ...x, visible: e.target.checked } : x
+                    );
                     widgetMutation.mutate(next);
                   }}
                   className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
@@ -158,26 +181,43 @@ export default function Dashboard() {
               {t('dashboard.costAnomaly', { defaultValue: 'Cost anomaly detected' })}
             </p>
             <p className="text-xs text-red-600 dark:text-red-300">
-              {t('dashboard.costAnomalyDesc', { defaultValue: 'Spending increased {{pct}}% compared to previous period', pct: costAnomalyData.increasePct })}
+              {t('dashboard.costAnomalyDesc', {
+                defaultValue: 'Spending increased {{pct}}% compared to previous period',
+                pct: costAnomalyData.increasePct,
+              })}
             </p>
           </div>
-          <Link to="/billing" className="text-sm font-medium text-red-700 dark:text-red-300 hover:underline">{t('common.view')}</Link>
+          <Link
+            to="/billing"
+            className="text-sm font-medium text-red-700 dark:text-red-300 hover:underline"
+          >
+            {t('common.view')}
+          </Link>
         </div>
       )}
 
       {/* Cost by tag */}
       {costByTagData && costByTagData.tags.length > 0 && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('dashboard.costByTag', { defaultValue: 'Cost by tag' })}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            {t('dashboard.costByTag', { defaultValue: 'Cost by tag' })}
+          </h2>
           <div className="space-y-3">
             {costByTagData.tags.map((tag: any) => (
               <div key={tag.tag}>
                 <div className="flex justify-between text-sm mb-1">
-                  <span className="text-gray-700 dark:text-gray-300">{tag.tag} ({tag.services})</span>
-                  <span className="text-gray-900 dark:text-white font-medium">{tag.amount.toFixed(2)} {tag.currency}</span>
+                  <span className="text-gray-700 dark:text-gray-300">
+                    {tag.tag} ({tag.services})
+                  </span>
+                  <span className="text-gray-900 dark:text-white font-medium">
+                    {tag.amount.toFixed(2)} {tag.currency}
+                  </span>
                 </div>
                 <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-brand-600" style={{ width: `${costByTagPercentages[tag.tag] ?? 0}%` }} />
+                  <div
+                    className="h-full rounded-full bg-brand-600"
+                    style={{ width: `${costByTagPercentages[tag.tag] ?? 0}%` }}
+                  />
                 </div>
               </div>
             ))}
@@ -188,91 +228,113 @@ export default function Dashboard() {
       {/* Stats */}
       <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {visible('servers') && (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-4">
-            <div className="rounded-lg bg-blue-100 dark:bg-blue-900/40 p-3">
-              <Server className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {serversLoading ? <Skeleton className="h-8 w-16" /> : `${readyServers}/${servers.length}`}
+          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+            <div className="flex items-center gap-4">
+              <div className="rounded-lg bg-blue-100 dark:bg-blue-900/40 p-3">
+                <Server className="h-6 w-6 text-blue-600 dark:text-blue-400" />
               </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">
-                {t('dashboard.servers')} {t('dashboard.serversReady')}
+              <div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {serversLoading ? (
+                    <Skeleton className="h-8 w-16" />
+                  ) : (
+                    `${readyServers}/${servers.length}`
+                  )}
+                </div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  {t('dashboard.servers')} {t('dashboard.serversReady')}
+                </div>
               </div>
             </div>
           </div>
-        </div>
         )}
 
         {visible('services') && (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-4">
-            <div className="rounded-lg bg-green-100 dark:bg-green-900/40 p-3">
-              <Box className="h-6 w-6 text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {servicesLoading ? <Skeleton className="h-8 w-16" /> : `${runningServices}/${services.length}`}
+          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+            <div className="flex items-center gap-4">
+              <div className="rounded-lg bg-green-100 dark:bg-green-900/40 p-3">
+                <Box className="h-6 w-6 text-green-600 dark:text-green-400" />
               </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">
-                {t('dashboard.services')} {t('dashboard.servicesRunning')}
+              <div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {servicesLoading ? (
+                    <Skeleton className="h-8 w-16" />
+                  ) : (
+                    `${runningServices}/${services.length}`
+                  )}
+                </div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  {t('dashboard.services')} {t('dashboard.servicesRunning')}
+                </div>
               </div>
             </div>
           </div>
-        </div>
         )}
 
         {visible('resources') && (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-4">
-            <div className="rounded-lg bg-purple-100 dark:bg-purple-900/40 p-3">
-              <Activity className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {serversLoading ? <Skeleton className="h-8 w-16" /> : `${avgCpu.toFixed(0)}%`}
+          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+            <div className="flex items-center gap-4">
+              <div className="rounded-lg bg-purple-100 dark:bg-purple-900/40 p-3">
+                <Activity className="h-6 w-6 text-purple-600 dark:text-purple-400" />
               </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">
-                {t('dashboard.avgCpu')}
+              <div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {serversLoading ? <Skeleton className="h-8 w-16" /> : `${avgCpu.toFixed(0)}%`}
+                </div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  {t('dashboard.avgCpu')}
+                </div>
               </div>
             </div>
           </div>
-        </div>
         )}
 
         {visible('costs') && (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-4">
-            <div className="rounded-lg bg-amber-100 dark:bg-amber-900/40 p-3">
-              <Wallet className="h-6 w-6 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {costsData ? costsData.total.toFixed(2) : <Skeleton className="h-8 w-20" />}
+          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+            <div className="flex items-center gap-4">
+              <div className="rounded-lg bg-amber-100 dark:bg-amber-900/40 p-3">
+                <Wallet className="h-6 w-6 text-amber-600 dark:text-amber-400" />
               </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">
-                {costsData ? `${t('dashboard.monthlyCost')} (${costsData.currency})` : t('dashboard.monthlyCost')}
+              <div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {costsData ? costsData.total.toFixed(2) : <Skeleton className="h-8 w-20" />}
+                </div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  {costsData
+                    ? `${t('dashboard.monthlyCost')} (${costsData.currency})`
+                    : t('dashboard.monthlyCost')}
+                </div>
               </div>
             </div>
+            {budgetData?.budget !== null && budgetData?.budget !== undefined && (
+              <div className="mt-4">
+                <div className="flex justify-between text-xs mb-1">
+                  <span
+                    className={budgetData.overBudget ? 'text-red-600 font-medium' : 'text-gray-500'}
+                  >
+                    {budgetData.overBudget
+                      ? t('dashboard.overBudget', { defaultValue: 'Over budget' })
+                      : t('dashboard.budgetUsed', { defaultValue: 'Budget used' })}
+                  </span>
+                  <span className="text-gray-500">
+                    {budgetData.currentSpend.toFixed(2)} / {Number(budgetData.budget).toFixed(2)}{' '}
+                    {budgetData.currency}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                  <div
+                    className={clsx(
+                      'h-full rounded-full',
+                      budgetData.overBudget ? 'bg-red-500' : 'bg-brand-600'
+                    )}
+                    style={{
+                      width: `${Math.min(100, (budgetData.currentSpend / Number(budgetData.budget)) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
-          {budgetData?.budget !== null && budgetData?.budget !== undefined && (
-            <div className="mt-4">
-              <div className="flex justify-between text-xs mb-1">
-                <span className={budgetData.overBudget ? 'text-red-600 font-medium' : 'text-gray-500'}>
-                  {budgetData.overBudget ? t('dashboard.overBudget', { defaultValue: 'Over budget' }) : t('dashboard.budgetUsed', { defaultValue: 'Budget used' })}
-                </span>
-                <span className="text-gray-500">{budgetData.currentSpend.toFixed(2)} / {Number(budgetData.budget).toFixed(2)} {budgetData.currency}</span>
-              </div>
-              <div className="h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                <div
-                  className={clsx('h-full rounded-full', budgetData.overBudget ? 'bg-red-500' : 'bg-brand-600')}
-                  style={{ width: `${Math.min(100, (budgetData.currentSpend / Number(budgetData.budget)) * 100)}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
         )}
       </div>
 
@@ -280,8 +342,13 @@ export default function Dashboard() {
         {/* Servers */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.servers')}</h2>
-            <Link to="/servers" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              {t('dashboard.servers')}
+            </h2>
+            <Link
+              to="/servers"
+              className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1"
+            >
               {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
@@ -325,89 +392,111 @@ export default function Dashboard() {
 
         {/* Recent Jobs */}
         {visible('jobs') && (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('dashboard.recentJobs')}</h2>
-            <Link to="/jobs" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
-              {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
-          {!jobsData ? (
-            <div className="space-y-3">
-              <CardSkeleton />
-              <CardSkeleton />
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                {t('dashboard.recentJobs')}
+              </h2>
+              <Link
+                to="/jobs"
+                className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1"
+              >
+                {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
+              </Link>
             </div>
-          ) : jobs.length === 0 ? (
-            <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
-              <p className="text-gray-500 dark:text-gray-400">{t('jobs.noJobs')}</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {jobs.map((job: any) => (
-                <div
-                  key={job.id}
-                  className="rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-sm font-medium text-gray-900 dark:text-white">
-                        {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
-                      </span>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {job.service?.name || job.server?.name || '-'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <StatusBadge status={job.status} />
-                      <span className="text-xs text-gray-400">{formatDistanceToNow(new Date(job.createdAt), t)}</span>
+            {!jobsData ? (
+              <div className="space-y-3">
+                <CardSkeleton />
+                <CardSkeleton />
+              </div>
+            ) : jobs.length === 0 ? (
+              <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
+                <p className="text-gray-500 dark:text-gray-400">{t('jobs.noJobs')}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {jobs.map((job: any) => (
+                  <div
+                    key={job.id}
+                    className="rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-sm font-medium text-gray-900 dark:text-white">
+                          {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
+                        </span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {job.service?.name || job.server?.name || '-'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <StatusBadge status={job.status} />
+                        <span className="text-xs text-gray-400">
+                          {formatDistanceToNow(new Date(job.createdAt), t)}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </div>
 
       {/* Activity feed */}
       {visible('activity') && (
-      <div className="mt-8">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            <History className="w-5 h-5 text-brand-600" />
-            {t('dashboard.activity', { defaultValue: 'Recent activity' })}
-          </h2>
-          <Link to="/audit" className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1">
-            {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
-          </Link>
+        <div className="mt-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+              <History className="w-5 h-5 text-brand-600" />
+              {t('dashboard.activity', { defaultValue: 'Recent activity' })}
+            </h2>
+            <Link
+              to="/audit"
+              className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1"
+            >
+              {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+            {!activityData ? (
+              <div className="p-4 space-y-3">
+                <CardSkeleton />
+                <CardSkeleton />
+              </div>
+            ) : activityData?.activity?.length ? (
+              <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+                {activityData.activity.map((entry: any) => (
+                  <li key={entry.id} className="px-4 py-3 flex items-center justify-between">
+                    <div>
+                      <span className="text-sm font-medium text-gray-900 dark:text-white">
+                        {entry.action}
+                      </span>
+                      <span className="text-sm text-gray-500">
+                        {' '}
+                        — {entry.resource}
+                        {entry.resourceId ? ` (${entry.resourceId.slice(0, 8)})` : ''}
+                      </span>
+                      {entry.details && Object.keys(entry.details).length > 0 && (
+                        <p className="text-xs text-gray-400">
+                          {JSON.stringify(entry.details).slice(0, 80)}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-xs text-gray-400">
+                      {formatDistanceToNow(new Date(entry.createdAt), t)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('dashboard.noActivity', { defaultValue: 'No recent activity' })}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
-          {!activityData ? (
-            <div className="p-4 space-y-3">
-              <CardSkeleton />
-              <CardSkeleton />
-            </div>
-          ) : activityData?.activity?.length ? (
-            <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-              {activityData.activity.map((entry: any) => (
-                <li key={entry.id} className="px-4 py-3 flex items-center justify-between">
-                  <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{entry.action}</span>
-                    <span className="text-sm text-gray-500"> — {entry.resource}{entry.resourceId ? ` (${entry.resourceId.slice(0, 8)})` : ''}</span>
-                    {entry.details && Object.keys(entry.details).length > 0 && (
-                      <p className="text-xs text-gray-400">{JSON.stringify(entry.details).slice(0, 80)}</p>
-                    )}
-                  </div>
-                  <span className="text-xs text-gray-400">{formatDistanceToNow(new Date(entry.createdAt), t)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">{t('dashboard.noActivity', { defaultValue: 'No recent activity' })}</p>
-          )}
-        </div>
-      </div>
       )}
     </div>
   );

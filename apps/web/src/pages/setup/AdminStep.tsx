@@ -77,7 +77,9 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
 
   const inputClass = (field: string) =>
     `w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
-      fieldErrors[field] ? 'border-red-500 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'
+      fieldErrors[field]
+        ? 'border-red-500 dark:border-red-500'
+        : 'border-gray-300 dark:border-gray-600'
     }`;
 
   return (
@@ -90,21 +92,20 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
             {t('setup.adminTitle')}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            {t('setup.adminDesc')}
-          </p>
+          <p className="text-gray-600 dark:text-gray-400">{t('setup.adminDesc')}</p>
         </div>
       </div>
 
       <div className="bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-lg p-4">
-        <p className="text-sm text-brand-800 dark:text-brand-300">
-          {t('setup.adminNote')}
-        </p>
+        <p className="text-sm text-brand-800 dark:text-brand-300">{t('setup.adminNote')}</p>
       </div>
 
       <div className="space-y-4">
         <div>
-          <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="name"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('auth.name')} <span className="text-red-500">*</span>
           </label>
           <input
@@ -118,11 +119,16 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
             placeholder={t('setup.namePlaceholder')}
             className={inputClass('name')}
           />
-          {fieldErrors.name && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.name}</p>}
+          {fieldErrors.name && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.name}</p>
+          )}
         </div>
 
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="email"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('auth.email')} <span className="text-red-500">*</span>
           </label>
           <input
@@ -136,11 +142,16 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
             placeholder="admin@example.com"
             className={inputClass('email')}
           />
-          {fieldErrors.email && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.email}</p>}
+          {fieldErrors.email && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.email}</p>
+          )}
         </div>
 
         <div>
-          <label htmlFor="orgName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="orgName"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('setup.orgName')} <span className="text-red-500">*</span>
           </label>
           <input
@@ -154,11 +165,16 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
             placeholder={t('setup.orgNamePlaceholder')}
             className={inputClass('orgName')}
           />
-          {fieldErrors.orgName && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.orgName}</p>}
+          {fieldErrors.orgName && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.orgName}</p>
+          )}
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="password"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('auth.password')} <span className="text-red-500">*</span>
           </label>
           <div className="relative">
@@ -181,11 +197,16 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
               {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             </button>
           </div>
-          {fieldErrors.password && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p>}
+          {fieldErrors.password && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p>
+          )}
         </div>
 
         <div>
-          <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label
+            htmlFor="confirmPassword"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+          >
             {t('setup.confirmPassword')} <span className="text-red-500">*</span>
           </label>
           <input
@@ -199,7 +220,11 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
             placeholder={t('setup.confirmPasswordPlaceholder')}
             className={inputClass('confirmPassword')}
           />
-          {fieldErrors.confirmPassword && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{fieldErrors.confirmPassword}</p>}
+          {fieldErrors.confirmPassword && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+              {fieldErrors.confirmPassword}
+            </p>
+          )}
         </div>
       </div>
 

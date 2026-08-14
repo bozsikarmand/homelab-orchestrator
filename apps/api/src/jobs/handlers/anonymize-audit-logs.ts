@@ -15,7 +15,9 @@ export async function handleAnonymizeAuditLogs(job: Job): Promise<void> {
   }
 
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
-  await logger.info(`Anonymizing audit logs older than ${retentionDays} days (before ${cutoff.toISOString()})`);
+  await logger.info(
+    `Anonymizing audit logs older than ${retentionDays} days (before ${cutoff.toISOString()})`
+  );
 
   const result = await auditLogRepository.updateMany({
     where: {

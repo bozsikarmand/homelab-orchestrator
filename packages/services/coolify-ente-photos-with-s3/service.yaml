@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: POSTGRES_DB
     label: POSTGRES DB
     type: string
@@ -54,7 +54,7 @@ variables:
     label: ENTE HTTP USE TLS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SERVICE_USER_MINIO
     label: USER MINIO
     type: string
@@ -85,12 +85,12 @@ variables:
     label: ENTE INTERNAL ADMIN
     type: string
     required: false
-    default: "1580559962386438"
+    default: '1580559962386438'
   - name: ENTE_INTERNAL_DISABLE_REGISTRATION
     label: ENTE INTERNAL DISABLE REGISTRATION
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: ENTE_SMTP_HOST
     label: ENTE SMTP HOST
     type: string
@@ -100,7 +100,7 @@ variables:
     label: ENTE SMTP PORT
     type: string
     required: false
-    default: "587"
+    default: '587'
   - name: ENTE_SMTP_USERNAME
     label: ENTE SMTP USERNAME
     type: string

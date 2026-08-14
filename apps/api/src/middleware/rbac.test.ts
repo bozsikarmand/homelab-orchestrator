@@ -75,7 +75,10 @@ describe('RBAC middleware', () => {
     });
 
     it('allows platform admins to bypass', async () => {
-      const req = createReq({ user: { userId: 'admin-1', isPlatformAdmin: true }, params: { orgId: 'org-1' } });
+      const req = createReq({
+        user: { userId: 'admin-1', isPlatformAdmin: true },
+        params: { orgId: 'org-1' },
+      });
       const next = createNext();
 
       await requireOrg('VIEWER')(req, createRes(), next);
@@ -149,7 +152,10 @@ describe('RBAC middleware', () => {
     });
 
     it('allows platform admins to bypass', async () => {
-      const req = createReq({ user: { userId: 'admin-1', isPlatformAdmin: true }, params: { id: 'server-1' } });
+      const req = createReq({
+        user: { userId: 'admin-1', isPlatformAdmin: true },
+        params: { id: 'server-1' },
+      });
       const next = createNext();
       mockPrisma.server.findUnique.mockResolvedValue({ id: 'server-1', orgId: 'org-1' });
 
@@ -160,7 +166,7 @@ describe('RBAC middleware', () => {
       expect(req.orgMember).toEqual({ orgId: 'org-1', role: 'OWNER' });
     });
 
-    it('returns 403 when user has no access to the server\'s organisation', async () => {
+    it("returns 403 when user has no access to the server's organisation", async () => {
       const req = createReq({ params: { id: 'server-1' } });
       const next = createNext();
       mockPrisma.server.findUnique.mockResolvedValue({ id: 'server-1', orgId: 'org-1' });
@@ -224,7 +230,10 @@ describe('RBAC middleware', () => {
     });
 
     it('allows platform admins to bypass', async () => {
-      const req = createReq({ user: { userId: 'admin-1', isPlatformAdmin: true }, params: { id: 'service-1' } });
+      const req = createReq({
+        user: { userId: 'admin-1', isPlatformAdmin: true },
+        params: { id: 'service-1' },
+      });
       const next = createNext();
       mockPrisma.service.findUnique.mockResolvedValue({ id: 'service-1', orgId: 'org-1' });
 

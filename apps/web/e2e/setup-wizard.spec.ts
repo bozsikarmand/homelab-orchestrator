@@ -13,7 +13,9 @@ test.describe('Setup Wizard', () => {
     await page.goto('/setup');
     await page.getByRole('button', { name: /get started/i }).click();
     // Should advance to provider step
-    await expect(page.getByText(/infrastructure|provider|proxmox/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/infrastructure|provider|proxmox/i)).toBeVisible({
+      timeout: 10000,
+    });
   });
 
   test('provider step requires endpoint', async ({ page }) => {
@@ -26,9 +28,11 @@ test.describe('Setup Wizard', () => {
     if (await nextBtn.isVisible()) {
       await nextBtn.click();
       // Should still be on provider step or show error
-      await expect(page.getByText(/required|endpoint|url/i)).toBeVisible({ timeout: 5000 }).catch(() => {
-        // Form validation may prevent navigation silently
-      });
+      await expect(page.getByText(/required|endpoint|url/i))
+        .toBeVisible({ timeout: 5000 })
+        .catch(() => {
+          // Form validation may prevent navigation silently
+        });
     }
   });
 });

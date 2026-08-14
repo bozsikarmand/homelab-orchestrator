@@ -135,7 +135,11 @@ jobsRouter.post('/:id/retry', async (req, res, next) => {
 
     const retryableStatuses = ['COMPLETED', 'FAILED', 'CANCELLED'];
     if (!retryableStatuses.includes(job.status)) {
-      throw new AppError(400, 'Job can only be retried when completed, failed or cancelled', 'INVALID_STATUS');
+      throw new AppError(
+        400,
+        'Job can only be retried when completed, failed or cancelled',
+        'INVALID_STATUS'
+      );
     }
 
     const newJob = await jobRepository.create({
@@ -149,7 +153,7 @@ jobsRouter.post('/:id/retry', async (req, res, next) => {
       },
     });
 
-    const payload = { ...(job.payload as Record<string, unknown> || {}), jobId: newJob.id };
+    const payload = { ...((job.payload as Record<string, unknown>) || {}), jobId: newJob.id };
     await jobQueue.add(job.type, payload);
 
     await auditRequest(req, {

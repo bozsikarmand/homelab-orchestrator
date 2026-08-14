@@ -34,12 +34,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ENTE_HTTP_USE_TLS
     label: ENTE HTTP USE TLS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: SERVICE_FQDN_WEB_3002
     label: FQDN WEB 3002
     type: string
@@ -65,7 +65,7 @@ variables:
     label: ENTE DB PORT
     type: string
     required: false
-    default: "5432"
+    default: '5432'
   - name: ENTE_DB_NAME
     label: ENTE DB NAME
     type: string
@@ -98,22 +98,22 @@ variables:
     label: ENTE INTERNAL ADMIN
     type: string
     required: false
-    default: "1580559962386438"
+    default: '1580559962386438'
   - name: ENTE_INTERNAL_DISABLE_REGISTRATION
     label: ENTE INTERNAL DISABLE REGISTRATION
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: PRIMARY_STORAGE_ARE_LOCAL_BUCKETS
     label: PRIMARY STORAGE ARE LOCAL BUCKETS
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: PRIMARY_STORAGE_USE_PATH_STYLE_URLS
     label: PRIMARY STORAGE USE PATH STYLE URLS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: S3_STORAGE_REGION
     label: S3 STORAGE REGION
     type: string

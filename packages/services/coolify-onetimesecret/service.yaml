@@ -33,17 +33,17 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AUTH_AUTOVERIFY
     label: AUTH AUTOVERIFY
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: AUTH_SIGNUP
     label: AUTH SIGNUP
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: COLONEL
     label: COLONEL
     type: string
@@ -70,7 +70,7 @@ variables:
     label: SSL
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

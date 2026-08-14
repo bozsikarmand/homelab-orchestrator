@@ -37,7 +37,11 @@ export default function Login() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t(isRegister ? 'auth.registerFailed' : 'auth.loginFailed'));
+      setError(
+        err instanceof Error
+          ? err.message
+          : t(isRegister ? 'auth.registerFailed' : 'auth.loginFailed')
+      );
     } finally {
       setLoading(false);
     }
@@ -58,7 +62,8 @@ export default function Login() {
     }
   };
 
-  const inputClass = 'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-950">
@@ -68,9 +73,7 @@ export default function Login() {
             <div className="rounded-lg bg-brand-600 p-2">
               <Server className="h-6 w-6 text-white" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Homelab
-            </h1>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Homelab</h1>
           </div>
 
           {error && (
@@ -89,7 +92,9 @@ export default function Login() {
                 {t('auth.signInKeycloak')}
               </button>
               <p className="text-center text-xs text-gray-500 dark:text-gray-400">
-                {t('auth.keycloakHint', { defaultValue: 'Authentication is managed by your identity provider.' })}
+                {t('auth.keycloakHint', {
+                  defaultValue: 'Authentication is managed by your identity provider.',
+                })}
               </p>
             </div>
           ) : mfaChallenge ? (
@@ -128,7 +133,11 @@ export default function Login() {
 
               <button
                 type="button"
-                onClick={() => { setMfaChallenge(null); setMfaCode(''); setError(''); }}
+                onClick={() => {
+                  setMfaChallenge(null);
+                  setMfaCode('');
+                  setError('');
+                }}
                 className="w-full text-sm text-gray-500 hover:text-gray-700"
               >
                 {t('common.back')}
@@ -184,12 +193,19 @@ export default function Login() {
                   disabled={loading}
                   className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50 transition-colors"
                 >
-                  {loading ? t('common.loading') : isRegister ? t('auth.register') : t('auth.login')}
+                  {loading
+                    ? t('common.loading')
+                    : isRegister
+                      ? t('auth.register')
+                      : t('auth.login')}
                 </button>
 
                 {!isRegister && (
                   <div className="mt-2 text-right">
-                    <Link to="/forgot-password" className="text-xs text-brand-600 hover:text-brand-500">
+                    <Link
+                      to="/forgot-password"
+                      className="text-xs text-brand-600 hover:text-brand-500"
+                    >
                       {t('auth.forgotPassword')}
                     </Link>
                   </div>
@@ -198,7 +214,10 @@ export default function Login() {
 
               <div className="mt-6 text-center">
                 <button
-                  onClick={() => { setIsRegister(!isRegister); setError(''); }}
+                  onClick={() => {
+                    setIsRegister(!isRegister);
+                    setError('');
+                  }}
                   className="text-sm text-brand-600 hover:text-brand-500"
                 >
                   {isRegister ? t('auth.hasAccount') : t('auth.noAccount')}

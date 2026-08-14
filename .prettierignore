@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+coverage
+.turbo
+*.lock
+pnpm-lock.yaml
+*.min.*
+CHANGELOG.md
+audit/
+apps/api/src/generated
+packages/*/dist
+packages/services/game-server/terraform/cloud-init.yaml
+sbom.json

@@ -14,8 +14,7 @@ const VALID_BACKUP_TYPES: BackupType[] = [
   'APEX_EXPORT',
 ];
 
-export const backupCommand = new Command('backup')
-  .description('Manage orchestrator backups');
+export const backupCommand = new Command('backup').description('Manage orchestrator backups');
 
 backupCommand
   .command('list')
@@ -23,14 +22,17 @@ backupCommand
   .option('-l, --limit <n>', 'Number of backups to show', '20')
   .action(async (options) => {
     const limit = parseInt(options.limit, 10);
-    const data = await api.get<{ backups: Array<{
-      id: string;
-      type: string;
-      status: string;
-      sizeBytes: string | null;
-      schedule?: { name: string } | null;
-      createdAt: string;
-    }>; total: number }>(`/backups?limit=${limit}`);
+    const data = await api.get<{
+      backups: Array<{
+        id: string;
+        type: string;
+        status: string;
+        sizeBytes: string | null;
+        schedule?: { name: string } | null;
+        createdAt: string;
+      }>;
+      total: number;
+    }>(`/backups?limit=${limit}`);
 
     if (data.backups.length === 0) {
       console.log('No backups found.');
@@ -45,7 +47,7 @@ backupCommand
         sizeMB: b.sizeBytes ? (Number(b.sizeBytes) / 1024 / 1024).toFixed(1) : '-',
         schedule: b.schedule?.name || '-',
         createdAt: b.createdAt,
-      })),
+      }))
     );
     console.log(`Total: ${data.total}`);
   });
@@ -53,7 +55,10 @@ backupCommand
 backupCommand
   .command('trigger <type>')
   .description(`Trigger a backup job. Types: ${VALID_BACKUP_TYPES.join(', ')}`)
-  .option('--service-id <id>', 'Service ID for service-specific backups (ORACLE_EXPDB, APEX_EXPORT, SERVICE_DATA)')
+  .option(
+    '--service-id <id>',
+    'Service ID for service-specific backups (ORACLE_EXPDB, APEX_EXPORT, SERVICE_DATA)'
+  )
   .action(async (type: string, options) => {
     if (!VALID_BACKUP_TYPES.includes(type as BackupType)) {
       console.error(`Invalid backup type: ${type}`);
@@ -92,13 +97,16 @@ backupCommand
   .description('Bulk action on backups: delete|verify|drill (comma-separated IDs)')
   .action(async (action: string, ids: string) => {
     const validActions = ['delete', 'verify', 'drill'] as const;
-    type BulkAction = typeof validActions[number];
+    type BulkAction = (typeof validActions)[number];
     if (!validActions.includes(action as BulkAction)) {
       console.error(`Invalid action: ${action}. Use: delete, verify, drill`);
       process.exit(1);
     }
 
-    const idList = ids.split(',').map((s) => s.trim()).filter(Boolean);
+    const idList = ids
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (idList.length === 0) {
       console.error('No IDs provided');
       process.exit(1);

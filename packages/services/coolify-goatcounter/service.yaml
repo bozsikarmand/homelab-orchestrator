@@ -2,7 +2,7 @@ slug: coolify-goatcounter
 name: Goatcounter
 displayName: Goatcounter
 description: Lightweight web analytics platform.
-version: "2.7"
+version: '2.7'
 icon: bar-chart-3
 category: analytics
 tags:
@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

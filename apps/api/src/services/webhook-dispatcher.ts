@@ -14,7 +14,11 @@ export type WebhookEvent =
   | 'job.completed'
   | 'job.failed';
 
-export async function dispatchWebhook(event: WebhookEvent, orgId: string, payload: Record<string, unknown>): Promise<void> {
+export async function dispatchWebhook(
+  event: WebhookEvent,
+  orgId: string,
+  payload: Record<string, unknown>
+): Promise<void> {
   const subscriptions = await webhookSubscriptionRepository.findMany({
     where: { orgId, enabled: true, events: { has: event } },
   });
@@ -29,7 +33,7 @@ export async function dispatchWebhook(event: WebhookEvent, orgId: string, payloa
         event,
         payload,
       },
-      { attempts: 3, backoff: { type: 'exponential', delay: 5000 } },
+      { attempts: 3, backoff: { type: 'exponential', delay: 5000 } }
     );
   }
 }

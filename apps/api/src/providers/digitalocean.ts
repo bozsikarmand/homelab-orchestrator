@@ -37,10 +37,7 @@ export class DigitalOceanProvider implements InfraProvider {
   // HTTP client
   // ---------------------------------------------------------------------------
 
-  private async request<T = any>(
-    path: string,
-    options: RequestInit = {},
-  ): Promise<T> {
+  private async request<T = any>(path: string, options: RequestInit = {}): Promise<T> {
     const response = await fetch(`${DO_API}${path}`, {
       ...options,
       headers: {
@@ -153,44 +150,42 @@ export class DigitalOceanProvider implements InfraProvider {
         cores: d.vcpus,
         memory: d.memory, // already MB
         networks: [
-          ...(publicIpv4
-            ? [{ id: 'public-ipv4', ipAddress: publicIpv4.ip_address }]
-            : []),
-          ...(privateIpv4
-            ? [{ id: 'private-ipv4', ipAddress: privateIpv4.ip_address }]
-            : []),
+          ...(publicIpv4 ? [{ id: 'public-ipv4', ipAddress: publicIpv4.ip_address }] : []),
+          ...(privateIpv4 ? [{ id: 'private-ipv4', ipAddress: privateIpv4.ip_address }] : []),
         ],
-        disks: [{
-          id: 'root',
-          storage: 'local',
-          size: d.disk * 1024 * 1024 * 1024,
-        }],
+        disks: [
+          {
+            id: 'root',
+            storage: 'local',
+            size: d.disk * 1024 * 1024 * 1024,
+          },
+        ],
         osType: d.image?.distribution,
       },
     };
   }
 
   async startVM(vmId: string): Promise<void> {
-    const data = await this.request<{ action: DOAction }>(
-      `/droplets/${vmId}/actions`,
-      { method: 'POST', body: JSON.stringify({ type: 'power_on' }) },
-    );
+    const data = await this.request<{ action: DOAction }>(`/droplets/${vmId}/actions`, {
+      method: 'POST',
+      body: JSON.stringify({ type: 'power_on' }),
+    });
     await this.waitForAction(data.action.id);
   }
 
   async stopVM(vmId: string): Promise<void> {
-    const data = await this.request<{ action: DOAction }>(
-      `/droplets/${vmId}/actions`,
-      { method: 'POST', body: JSON.stringify({ type: 'power_off' }) },
-    );
+    const data = await this.request<{ action: DOAction }>(`/droplets/${vmId}/actions`, {
+      method: 'POST',
+      body: JSON.stringify({ type: 'power_off' }),
+    });
     await this.waitForAction(data.action.id);
   }
 
   async rebootVM(vmId: string): Promise<void> {
-    const data = await this.request<{ action: DOAction }>(
-      `/droplets/${vmId}/actions`,
-      { method: 'POST', body: JSON.stringify({ type: 'reboot' }) },
-    );
+    const data = await this.request<{ action: DOAction }>(`/droplets/${vmId}/actions`, {
+      method: 'POST',
+      body: JSON.stringify({ type: 'reboot' }),
+    });
     await this.waitForAction(data.action.id);
   }
 
@@ -198,8 +193,11 @@ export class DigitalOceanProvider implements InfraProvider {
     await this.request(`/droplets/${vmId}`, { method: 'DELETE' });
   }
 
-  async updateVM(_vmId: string, _config: { cores?: number; memory?: number; diskSize?: number }): Promise<void> {
-    throw new Error("VM resource update not supported for this provider");
+  async updateVM(
+    _vmId: string,
+    _config: { cores?: number; memory?: number; diskSize?: number }
+  ): Promise<void> {
+    throw new Error('VM resource update not supported for this provider');
   }
 
   async getVMIP(vmId: string): Promise<string | null> {
@@ -214,7 +212,7 @@ export class DigitalOceanProvider implements InfraProvider {
 
   async listSnapshots(vmId: string): Promise<SnapshotInfo[]> {
     const data = await this.request<{ snapshots: DOSnapshot[] }>(
-      `/droplets/${vmId}/snapshots?per_page=50`,
+      `/droplets/${vmId}/snapshots?per_page=50`
     );
 
     return data.snapshots.map((snap) => ({
@@ -225,21 +223,18 @@ export class DigitalOceanProvider implements InfraProvider {
   }
 
   async createSnapshot(vmId: string, name: string): Promise<void> {
-    const data = await this.request<{ action: DOAction }>(
-      `/droplets/${vmId}/actions`,
-      { method: 'POST', body: JSON.stringify({ type: 'snapshot', name }) },
-    );
+    const data = await this.request<{ action: DOAction }>(`/droplets/${vmId}/actions`, {
+      method: 'POST',
+      body: JSON.stringify({ type: 'snapshot', name }),
+    });
     await this.waitForAction(data.action.id);
   }
 
   async restoreSnapshot(vmId: string, snapshotId: string): Promise<void> {
-    const data = await this.request<{ action: DOAction }>(
-      `/droplets/${vmId}/actions`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ type: 'restore', image: Number(snapshotId) }),
-      },
-    );
+    const data = await this.request<{ action: DOAction }>(`/droplets/${vmId}/actions`, {
+      method: 'POST',
+      body: JSON.stringify({ type: 'restore', image: Number(snapshotId) }),
+    });
     await this.waitForAction(data.action.id);
   }
 
@@ -285,8 +280,8 @@ interface DODroplet {
   name: string;
   status: string;
   vcpus: number;
-  memory: number;      // MB
-  disk: number;        // GB
+  memory: number; // MB
+  disk: number; // GB
   region: { slug: string; name: string };
   image: { distribution?: string; name?: string } | null;
   networks: {
@@ -313,12 +308,15 @@ interface DOSnapshot {
 
 function mapDropletStatus(status: string): VMInfo['status'] {
   switch (status) {
-    case 'active': return 'running';
-    case 'off': return 'stopped';
+    case 'active':
+      return 'running';
+    case 'off':
+      return 'stopped';
     case 'new':
     case 'archive':
       return 'unknown';
-    default: return 'unknown';
+    default:
+      return 'unknown';
   }
 }
 

@@ -11,16 +11,8 @@ export const auditRouter: Router = Router();
 auditRouter.get('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const {
-      userId,
-      action,
-      resource,
-      resourceId,
-      startDate,
-      endDate,
-      limit,
-      offset,
-    } = req.query as Record<string, string>;
+    const { userId, action, resource, resourceId, startDate, endDate, limit, offset } =
+      req.query as Record<string, string>;
 
     const { logs, total } = await queryAuditLogs({
       orgId,

@@ -62,7 +62,14 @@ class ApiClient {
       clearTimeout(timeoutId);
       const isTimeout = err instanceof Error && err.name === 'AbortError';
       // Retry transient network errors / timeouts for idempotent methods only.
-      if (isTimeout && retryCount < 2 && (!options.method || options.method === 'GET' || options.method === 'DELETE' || options.method === 'HEAD')) {
+      if (
+        isTimeout &&
+        retryCount < 2 &&
+        (!options.method ||
+          options.method === 'GET' ||
+          options.method === 'DELETE' ||
+          options.method === 'HEAD')
+      ) {
         await delay(300 * (retryCount + 1));
         return this.request<T>(endpoint, options, retryCount + 1);
       }
@@ -156,7 +163,10 @@ class ApiClient {
           success = true;
         } else {
           this.authenticated = false;
-          if (!window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/setup')) {
+          if (
+            !window.location.pathname.startsWith('/login') &&
+            !window.location.pathname.startsWith('/setup')
+          ) {
             window.location.href = '/login';
           }
         }
@@ -187,7 +197,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
-    public code?: string,
+    public code?: string
   ) {
     super(message);
     this.name = 'ApiError';

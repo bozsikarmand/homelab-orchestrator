@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: POSTGRES_HOST
     label: POSTGRES HOST
     type: string
@@ -64,7 +64,7 @@ variables:
     label: AUTHENTIK ERROR REPORTING  ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: AUTHENTIK_EMAIL__HOST
     label: AUTHENTIK EMAIL  HOST
     type: string

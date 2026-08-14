@@ -1,8 +1,7 @@
 import { Command } from 'commander';
 import { api, getCurrentOrgId } from '../lib/client.js';
 
-export const serviceCommand = new Command('service')
-  .description('Manage orchestrator services');
+export const serviceCommand = new Command('service').description('Manage orchestrator services');
 
 serviceCommand
   .command('list')
@@ -11,15 +10,17 @@ serviceCommand
   .action(async (options) => {
     const orgId = await getCurrentOrgId();
     const limit = parseInt(options.limit, 10);
-    const data = await api.get<{ services: Array<{
-      id: string;
-      name: string;
-      catalogSlug: string;
-      status: string;
-      ipAddress: string | null;
-      server?: { name: string } | null;
-      createdAt: string;
-    }> }>(`/services/org/${orgId}?limit=${limit}`);
+    const data = await api.get<{
+      services: Array<{
+        id: string;
+        name: string;
+        catalogSlug: string;
+        status: string;
+        ipAddress: string | null;
+        server?: { name: string } | null;
+        createdAt: string;
+      }>;
+    }>(`/services/org/${orgId}?limit=${limit}`);
 
     if (data.services.length === 0) {
       console.log('No services found.');
@@ -35,7 +36,7 @@ serviceCommand
         ip: s.ipAddress || '-',
         server: s.server?.name || '-',
         createdAt: s.createdAt,
-      })),
+      }))
     );
   });
 
@@ -52,7 +53,9 @@ serviceCommand
   .command('destroy <id>')
   .description('Trigger a destroy job for a service')
   .action(async (id: string) => {
-    const data = await api.post<{ results?: Array<{ id: string; success: boolean; error?: string }> }>('/services/bulk-action', {
+    const data = await api.post<{
+      results?: Array<{ id: string; success: boolean; error?: string }>;
+    }>('/services/bulk-action', {
       orgId: await getCurrentOrgId(),
       ids: [id],
       action: 'destroy',
@@ -96,18 +99,20 @@ serviceCommand
   .command('status <id>')
   .description('Show detailed status for a service')
   .action(async (id: string) => {
-    const data = await api.get<{ service: {
-      id: string;
-      name: string;
-      catalogSlug: string;
-      status: string;
-      ipAddress: string | null;
-      vmId: string | null;
-      server?: { name: string } | null;
-      createdAt: string;
-      updatedAt: string;
-      jobs?: Array<{ id: string; type: string; status: string; createdAt: string }>;
-    } }>(`/services/${id}`);
+    const data = await api.get<{
+      service: {
+        id: string;
+        name: string;
+        catalogSlug: string;
+        status: string;
+        ipAddress: string | null;
+        vmId: string | null;
+        server?: { name: string } | null;
+        createdAt: string;
+        updatedAt: string;
+        jobs?: Array<{ id: string; type: string; status: string; createdAt: string }>;
+      };
+    }>(`/services/${id}`);
     const service = data.service;
 
     console.log(`ID:        ${service.id}`);
@@ -124,4 +129,3 @@ serviceCommand
       console.log(`Last job:  ${latestJob.type} (${latestJob.status}) at ${latestJob.createdAt}`);
     }
   });
-

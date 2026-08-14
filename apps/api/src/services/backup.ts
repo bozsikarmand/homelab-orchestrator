@@ -11,12 +11,22 @@ import { readdir, stat, unlink } from 'fs/promises';
 import { createProvider } from '../providers/registry.js';
 import { JobLogger } from '../jobs/log.js';
 import type { BackupType } from '../generated/prisma/client.js';
-import { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript, getApexPdbName } from './apex/common.js';
+import {
+  resolveApexTargets,
+  runOnDb,
+  scpToDb,
+  uploadRuntimeScript,
+  getApexPdbName,
+} from './apex/common.js';
 
 const execFileAsync = promisify(execFile);
 
-const TF_WORKSPACE_DIR = process.env.TF_WORKSPACE_DIR
-  || path.join(process.env.HOME || '/var/lib/homelab-orchestrator', '.homelab-orchestrator/tf-workspaces');
+const TF_WORKSPACE_DIR =
+  process.env.TF_WORKSPACE_DIR ||
+  path.join(
+    process.env.HOME || '/var/lib/homelab-orchestrator',
+    '.homelab-orchestrator/tf-workspaces'
+  );
 
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
 const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '';
@@ -30,7 +40,10 @@ interface BackupResult {
 /**
  * Run a restic command with the configured repo and password.
  */
-async function restic(args: string[], opts?: { timeout?: number; env?: Record<string, string> }): Promise<string> {
+async function restic(
+  args: string[],
+  opts?: { timeout?: number; env?: Record<string, string> }
+): Promise<string> {
   const env = {
     ...process.env,
     RESTIC_REPOSITORY: RESTIC_REPO,
@@ -70,8 +83,8 @@ async function ensureRepo(): Promise<void> {
     if (msg.includes('ciphertext verification failed') || msg.includes('wrong password')) {
       throw new Error(
         'Restic repository exists but the password is wrong (RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY ' +
-        'does not match the password used when the repo was created). Either restore the original ' +
-        'password, or delete /data/backups/restic and let the next backup run re-initialize it.',
+          'does not match the password used when the repo was created). Either restore the original ' +
+          'password, or delete /data/backups/restic and let the next backup run re-initialize it.'
       );
     }
 
@@ -81,7 +94,6 @@ async function ensureRepo(): Promise<void> {
 }
 
 export class BackupService {
-
   /**
    * PostgreSQL database dump via pg_dump → restic backup.
    * Restic handles encryption and deduplication.
@@ -106,9 +118,12 @@ export class BackupService {
 
       await logger.info('Backing up to restic repository...');
       const output = await restic([
-        'backup', tmpDir,
-        '--tag', 'postgres',
-        '--tag', `ts:${timestamp}`,
+        'backup',
+        tmpDir,
+        '--tag',
+        'postgres',
+        '--tag',
+        `ts:${timestamp}`,
         '--json',
       ]);
 
@@ -155,14 +170,19 @@ export class BackupService {
       await execFileAsync(
         'pg_basebackup',
         [
-          '-h', pgHost,
-          '-p', pgPort,
-          '-U', pgUser,
-          '-D', baseBackupDir,
+          '-h',
+          pgHost,
+          '-p',
+          pgPort,
+          '-U',
+          pgUser,
+          '-D',
+          baseBackupDir,
           '-Ft', // tar format
-          '-z',  // gzip
+          '-z', // gzip
           '-P',
-          '-X', 'stream',
+          '-X',
+          'stream',
           '--wal-method=stream',
         ],
         {
@@ -172,7 +192,7 @@ export class BackupService {
             PGPASSWORD: pgPassword,
             PGDATABASE: pgDb,
           },
-        },
+        }
       );
 
       // Copy current WAL archive so the backup is immediately restorable
@@ -196,16 +216,19 @@ export class BackupService {
       };
       await fs.writeFile(
         path.join(tmpDir, 'backup.manifest.json'),
-        JSON.stringify(manifest, null, 2),
+        JSON.stringify(manifest, null, 2)
       );
 
       const stat = await dirSize(tmpDir);
 
       await logger.info('Backing up base backup + WAL archive to restic...');
       const output = await restic([
-        'backup', tmpDir,
-        '--tag', 'postgres-basebackup',
-        '--tag', `ts:${timestamp}`,
+        'backup',
+        tmpDir,
+        '--tag',
+        'postgres-basebackup',
+        '--tag',
+        `ts:${timestamp}`,
         '--json',
       ]);
 
@@ -237,9 +260,12 @@ export class BackupService {
 
     await logger.info('Backing up Terraform state to restic...');
     const output = await restic([
-      'backup', TF_WORKSPACE_DIR,
-      '--tag', 'tf-state',
-      '--tag', `ts:${timestamp}`,
+      'backup',
+      TF_WORKSPACE_DIR,
+      '--tag',
+      'tf-state',
+      '--tag',
+      `ts:${timestamp}`,
       '--json',
     ]);
 
@@ -251,7 +277,9 @@ export class BackupService {
       const stats = await restic(['stats', snapshotId, '--json']);
       const parsed = JSON.parse(stats);
       sizeBytes = BigInt(parsed.total_size || 0);
-    } catch { /* non-critical */ }
+    } catch {
+      /* non-critical */
+    }
 
     return {
       snapshotId,
@@ -281,10 +309,9 @@ export class BackupService {
       if (bao) {
         try {
           await logger.info('Taking OpenBao raft snapshot via API...');
-          const result = await bao.request<ArrayBuffer>(
-            'sys/storage/raft/snapshot',
-            { method: 'GET' },
-          );
+          const result = await bao.request<ArrayBuffer>('sys/storage/raft/snapshot', {
+            method: 'GET',
+          });
           await fs.writeFile(snapshotFile, Buffer.from(result as ArrayBuffer));
         } catch (err: any) {
           await logger.warn(`Raft snapshot failed: ${err.message}, falling back to SSH...`);
@@ -296,9 +323,12 @@ export class BackupService {
 
       await logger.info('Backing up to restic repository...');
       const output = await restic([
-        'backup', tmpDir,
-        '--tag', 'openbao',
-        '--tag', `ts:${timestamp}`,
+        'backup',
+        tmpDir,
+        '--tag',
+        'openbao',
+        '--tag',
+        `ts:${timestamp}`,
         '--json',
       ]);
 
@@ -330,10 +360,14 @@ export class BackupService {
 
     const creds = openbaoService.server.provider.credentials as Record<string, unknown>;
     const sshArgs = [
-      '-o', 'StrictHostKeyChecking=no',
-      '-o', 'UserKnownHostsFile=/dev/null',
-      '-o', 'BatchMode=yes',
-      '-o', 'ConnectTimeout=10',
+      '-o',
+      'StrictHostKeyChecking=no',
+      '-o',
+      'UserKnownHostsFile=/dev/null',
+      '-o',
+      'BatchMode=yes',
+      '-o',
+      'ConnectTimeout=10',
     ];
 
     // Prefer mounted key
@@ -341,25 +375,30 @@ export class BackupService {
     try {
       await fs.access(mountedKey);
       sshArgs.push('-i', mountedKey);
-    } catch { /* no mounted key */ }
+    } catch {
+      /* no mounted key */
+    }
 
     if (creds.sshJumpHost) {
       const jumpHost = String(creds.sshJumpHost);
       const bastionKey = mountedKey;
-      sshArgs.push('-o', `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKey}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`);
+      sshArgs.push(
+        '-o',
+        `ProxyCommand=ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i '${bastionKey}' -W %h:%p '${jumpHost.replace(/'/g, "'\\''")}'`
+      );
     }
 
     await logger.info(`SSH backup from ${openbaoService.ipAddress}...`);
 
-    const { stdout } = await execFileAsync('ssh', [
-      ...sshArgs,
-      `deploy@${openbaoService.ipAddress}`,
-      'sudo tar -czf - -C /opt/openbao data',
-    ], {
-      timeout: 300000,
-      maxBuffer: 500 * 1024 * 1024,
-      encoding: 'buffer' as BufferEncoding,
-    });
+    const { stdout } = await execFileAsync(
+      'ssh',
+      [...sshArgs, `deploy@${openbaoService.ipAddress}`, 'sudo tar -czf - -C /opt/openbao data'],
+      {
+        timeout: 300000,
+        maxBuffer: 500 * 1024 * 1024,
+        encoding: 'buffer' as BufferEncoding,
+      }
+    );
 
     await fs.writeFile(targetFile, stdout as unknown as Buffer);
   }
@@ -369,7 +408,7 @@ export class BackupService {
    */
   async backupVmSnapshots(
     logger: JobLogger,
-    config?: { vmIds?: number[] },
+    config?: { vmIds?: number[] }
   ): Promise<{ vmSnapshots: Array<{ vmId: number; snapshotName: string }> }> {
     const timestamp = new Date().toISOString().replace(/[:.T]/g, '').slice(0, 15);
     const snapshotName = `backup-${timestamp}`;
@@ -394,10 +433,7 @@ export class BackupService {
 
     if (!provider) throw new Error('No connected Proxmox provider found');
 
-    const infra = createProvider(
-      provider.type,
-      provider.credentials as Record<string, unknown>,
-    );
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
 
     const results: Array<{ vmId: number; snapshotName: string }> = [];
 
@@ -421,7 +457,7 @@ export class BackupService {
    */
   async backupOracleApex(
     logger: JobLogger,
-    config: { serviceId: string; method?: 'expdp' | 'rman'; includeApexExport?: boolean },
+    config: { serviceId: string; method?: 'expdp' | 'rman'; includeApexExport?: boolean }
   ): Promise<BackupResult> {
     const { serviceId, method = 'expdp', includeApexExport = true } = config;
 
@@ -444,7 +480,9 @@ export class BackupService {
       if (method === 'rman') {
         await uploadRuntimeScript(targets, 'db-backup-rman.sh', '/tmp/db-backup-rman.sh');
         await logger.info('Running RMAN backup...');
-        await runOnDb(targets, `sudo /tmp/db-backup-rman.sh ${remoteBackupDir}`, { timeout: 1800000 });
+        await runOnDb(targets, `sudo /tmp/db-backup-rman.sh ${remoteBackupDir}`, {
+          timeout: 1800000,
+        });
       } else {
         await uploadRuntimeScript(targets, 'db-backup-expdp.sh', '/tmp/db-backup-expdp.sh');
         // Determine schemas from workspace config
@@ -455,7 +493,11 @@ export class BackupService {
         if (config.install_custom_app) schemas.push('LIB', 'LIB_LOG', 'PORTFOLIO');
 
         await logger.info(`Running expdp backup for schemas: ${schemas.join(', ')}...`);
-        await runOnDb(targets, `sudo PDB_NAME=${getApexPdbName(service)} /tmp/db-backup-expdp.sh ${remoteBackupDir} ${schemas.join(' ')}`, { timeout: 1800000 });
+        await runOnDb(
+          targets,
+          `sudo PDB_NAME=${getApexPdbName(service)} /tmp/db-backup-expdp.sh ${remoteBackupDir} ${schemas.join(' ')}`,
+          { timeout: 1800000 }
+        );
       }
 
       // 3. Run APEX app export if requested
@@ -466,11 +508,16 @@ export class BackupService {
         const appIds = [100, 101, 102, 103, 104, 105]; // default Nexus apps
 
         await logger.info('Running APEX application export...');
-        await runOnDb(targets, `WORKSPACE=${workspace} /tmp/apex-export.sh ${appIds.join(' ')}`, { timeout: 600000 });
+        await runOnDb(targets, `WORKSPACE=${workspace} /tmp/apex-export.sh ${appIds.join(' ')}`, {
+          timeout: 600000,
+        });
 
         // Copy APEX export into backup dir
         const { stdout: exportDir } = await runOnDb(targets, 'ls -td /tmp/apex_export_* | head -1');
-        await runOnDb(targets, `cp -r ${exportDir.trim()}/* ${remoteBackupDir}/ 2>/dev/null || true`);
+        await runOnDb(
+          targets,
+          `cp -r ${exportDir.trim()}/* ${remoteBackupDir}/ 2>/dev/null || true`
+        );
       }
 
       // 4. Create tarball on DB VM
@@ -481,17 +528,25 @@ export class BackupService {
 
       // 5. Download tarball
       const localTarball = path.join(tmpDir, tarballName);
-      await execFileAsync('scp', [...targets.scpArgs, `deploy@${targets.dbIp}:${remoteTarball}`, localTarball], {
-        timeout: 1800000,
-      });
+      await execFileAsync(
+        'scp',
+        [...targets.scpArgs, `deploy@${targets.dbIp}:${remoteTarball}`, localTarball],
+        {
+          timeout: 1800000,
+        }
+      );
 
       // 6. Upload to restic
       await logger.info('Uploading to restic repository...');
       const output = await restic([
-        'backup', localTarball,
-        '--tag', 'oracle-apex',
-        '--tag', `svc:${serviceId}`,
-        '--tag', `ts:${timestamp}`,
+        'backup',
+        localTarball,
+        '--tag',
+        'oracle-apex',
+        '--tag',
+        `svc:${serviceId}`,
+        '--tag',
+        `ts:${timestamp}`,
         '--json',
       ]);
 
@@ -499,7 +554,10 @@ export class BackupService {
       const stat = await fs.stat(localTarball);
 
       // 7. Cleanup remote
-      await runOnDb(targets, `rm -rf ${remoteBackupDir} ${remoteTarball} /tmp/db-backup-expdp.sh /tmp/db-backup-rman.sh /tmp/apex-export.sh`).catch(() => {});
+      await runOnDb(
+        targets,
+        `rm -rf ${remoteBackupDir} ${remoteTarball} /tmp/db-backup-expdp.sh /tmp/db-backup-rman.sh /tmp/apex-export.sh`
+      ).catch(() => {});
 
       return {
         snapshotId,
@@ -517,19 +575,29 @@ export class BackupService {
    */
   async backupServiceData(
     logger: JobLogger,
-    config?: { serviceId?: string },
+    config?: { serviceId?: string }
   ): Promise<BackupResult> {
     const ssh2 = await import('ssh2');
     const { readFileSync } = await import('fs');
 
     // Find services to back up
-    const where: Record<string, unknown> = { status: 'RUNNING', vmId: { not: null }, ipAddress: { not: null } };
+    const where: Record<string, unknown> = {
+      status: 'RUNNING',
+      vmId: { not: null },
+      ipAddress: { not: null },
+    };
     if (config?.serviceId) where.id = config.serviceId;
     else where.catalogSlug = 'game-server'; // Default: back up all game servers
 
     const services = await serviceRepository.findMany({
       where,
-      select: { id: true, name: true, ipAddress: true, catalogSlug: true, server: { select: { provider: { select: { credentials: true } } } } },
+      select: {
+        id: true,
+        name: true,
+        ipAddress: true,
+        catalogSlug: true,
+        server: { select: { provider: { select: { credentials: true } } } },
+      },
     });
 
     if (services.length === 0) throw new Error('No services to back up');
@@ -553,7 +621,8 @@ export class BackupService {
 
         const creds = svc.server.provider.credentials as Record<string, unknown>;
         const jumpHost = creds.sshJumpHost as string | undefined;
-        const dataPath = svc.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
+        const dataPath =
+          svc.catalogSlug === 'game-server' ? '/opt/game-server/data' : '/opt/service-data';
         const archiveName = `${svc.catalogSlug}-${svc.id}.tar.gz`;
         const localArchive = path.join(tmpDir, archiveName);
 
@@ -574,13 +643,12 @@ export class BackupService {
             // XDG_RUNTIME_DIR set. The `|| true` on save-off/save-on prevents
             // backup failure if RCON is unreachable (e.g. server is stopped).
             const isGameServer = svc.catalogSlug === 'game-server';
-            const rconPrefix = 'XDG_RUNTIME_DIR=/run/user/$(id -u) podman exec game-server rcon-cli';
+            const rconPrefix =
+              'XDG_RUNTIME_DIR=/run/user/$(id -u) podman exec game-server rcon-cli';
             const preBackupCmd = isGameServer
               ? `${rconPrefix} save-all flush 2>/dev/null || true; sleep 2; ${rconPrefix} save-off 2>/dev/null || true; sleep 1; `
               : '';
-            const postBackupCmd = isGameServer
-              ? `; ${rconPrefix} save-on 2>/dev/null || true`
-              : '';
+            const postBackupCmd = isGameServer ? `; ${rconPrefix} save-on 2>/dev/null || true` : '';
 
             // Exclude regeneratable data from game server backups:
             //   bluemap/       — 3.7G+ of rendered tiles, rebuilt by BlueMap on start
@@ -596,7 +664,11 @@ export class BackupService {
             const fullCmd = `${preBackupCmd}sudo tar czf - ${excludes}-C ${dataPath} . 2>/dev/null${postBackupCmd}`;
 
             client.exec(fullCmd, (err: Error | undefined, stream: any) => {
-              if (err) { client.end(); reject(err); return; }
+              if (err) {
+                client.end();
+                reject(err);
+                return;
+              }
 
               const chunks: Buffer[] = [];
               stream.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -624,10 +696,22 @@ export class BackupService {
             const bastion = new ssh2.Client();
             bastion.on('ready', () => {
               bastion.forwardOut('127.0.0.1', 0, svc.ipAddress!, 22, (err, stream) => {
-                if (err) { bastion.end(); reject(err); return; }
+                if (err) {
+                  bastion.end();
+                  reject(err);
+                  return;
+                }
                 targetClient.on('ready', () => doBackup(targetClient));
-                targetClient.on('error', (e) => { bastion.end(); reject(e); });
-                targetClient.connect({ ...connectOpts, host: undefined, port: undefined, sock: stream });
+                targetClient.on('error', (e) => {
+                  bastion.end();
+                  reject(e);
+                });
+                targetClient.connect({
+                  ...connectOpts,
+                  host: undefined,
+                  port: undefined,
+                  sock: stream,
+                });
               });
             });
             bastion.on('error', reject);
@@ -677,8 +761,12 @@ export class BackupService {
    * Run restic check on a snapshot (read-data-subset for speed).
    */
   async check(snapshotId: string, logger: JobLogger, samplePercent = 10): Promise<void> {
-    await logger.info(`Running restic check on snapshot ${snapshotId} (reading ${samplePercent}% of data)...`);
-    await restic(['check', '--read-data-subset', `${samplePercent}%`, snapshotId], { timeout: 3600000 });
+    await logger.info(
+      `Running restic check on snapshot ${snapshotId} (reading ${samplePercent}% of data)...`
+    );
+    await restic(['check', '--read-data-subset', `${samplePercent}%`, snapshotId], {
+      timeout: 3600000,
+    });
     await logger.info('Restic check passed.');
   }
 
@@ -702,7 +790,9 @@ export class BackupService {
    * window unless a base backup snapshot is restored. Set WAL_ARCHIVE_RETENTION_DAYS
    * to adjust.
    */
-  async cleanupWalArchive(logger: JobLogger): Promise<{ scanned: number; removed: number; bytesFreed: bigint }> {
+  async cleanupWalArchive(
+    logger: JobLogger
+  ): Promise<{ scanned: number; removed: number; bytesFreed: bigint }> {
     const retentionDays = parseInt(process.env.WAL_ARCHIVE_RETENTION_DAYS || '14', 10);
     const archiveDir = process.env.WAL_ARCHIVE_DIR || '/wal-archive';
     const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
@@ -737,7 +827,9 @@ export class BackupService {
     }
 
     if (removed > 0) {
-      await logger.info(`WAL archive cleanup: removed ${removed}/${scanned} files, freed ${(Number(bytesFreed) / 1024 / 1024).toFixed(1)} MB`);
+      await logger.info(
+        `WAL archive cleanup: removed ${removed}/${scanned} files, freed ${(Number(bytesFreed) / 1024 / 1024).toFixed(1)} MB`
+      );
     }
     return { scanned, removed, bytesFreed };
   }
@@ -769,7 +861,16 @@ export class BackupService {
     // Prune restic (remove unreferenced data)
     try {
       await logger.info('Pruning restic repository...');
-      await restic(['forget', '--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '6', '--prune']);
+      await restic([
+        'forget',
+        '--keep-daily',
+        '7',
+        '--keep-weekly',
+        '4',
+        '--keep-monthly',
+        '6',
+        '--prune',
+      ]);
     } catch (err: any) {
       await logger.warn(`Restic prune failed: ${err.message}`);
     }
@@ -797,11 +898,16 @@ export class BackupService {
           });
 
           if (provider) {
-            const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+            const infra = createProvider(
+              provider.type,
+              provider.credentials as Record<string, unknown>
+            );
             for (const snap of meta.vmSnapshots as Array<{ vmId: number; snapshotName: string }>) {
               try {
                 await infra.deleteSnapshot(String(snap.vmId), snap.snapshotName);
-              } catch { /* snapshot may already be gone */ }
+              } catch {
+                /* snapshot may already be gone */
+              }
             }
             infra.disconnect();
           }
@@ -868,7 +974,9 @@ function extractSnapshotId(jsonOutput: string): string {
     try {
       const obj = JSON.parse(line);
       if (obj.snapshot_id) return obj.snapshot_id;
-    } catch { /* not json */ }
+    } catch {
+      /* not json */
+    }
   }
   return 'unknown';
 }

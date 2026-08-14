@@ -2,15 +2,23 @@ import { ctLogMonitorRepository } from '../../repositories/ctLogMonitor.js';
 import { jobRepository } from '../../repositories/job.js';
 import { JobLogger } from '../log.js';
 
-export async function handleCtLogCheck(job: { data: { jobId: string; monitorId: string } }): Promise<void> {
+export async function handleCtLogCheck(job: {
+  data: { jobId: string; monitorId: string };
+}): Promise<void> {
   const { jobId, monitorId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({
+    where: { id: jobId },
+    data: { status: 'RUNNING', startedAt: new Date() },
+  });
 
   const monitor = await ctLogMonitorRepository.findUnique({ where: { id: monitorId } });
   if (!monitor) {
-    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Monitor not found' } });
+    await jobRepository.update({
+      where: { id: jobId },
+      data: { status: 'FAILED', completedAt: new Date(), error: 'Monitor not found' },
+    });
     return;
   }
 
@@ -20,7 +28,7 @@ export async function handleCtLogCheck(job: { data: { jobId: string; monitorId: 
     const res = await fetch(url, { timeout: 30000 } as any);
     if (!res.ok) throw new Error(`crt.sh returned ${res.status}`);
 
-    const data = await res.json() as Array<Record<string, unknown>>;
+    const data = (await res.json()) as Array<Record<string, unknown>>;
     const entries = data.slice(0, 20).map((entry) => ({
       sha256: entry.sha256,
       subjectName: entry.name_value,

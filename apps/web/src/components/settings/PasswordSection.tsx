@@ -52,7 +52,7 @@ export function PasswordSection() {
           <input
             type="password"
             value={form.currentPassword}
-            onChange={(e) => setForm(f => ({ ...f, currentPassword: e.target.value }))}
+            onChange={(e) => setForm((f) => ({ ...f, currentPassword: e.target.value }))}
             required
             className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
           />
@@ -64,7 +64,7 @@ export function PasswordSection() {
           <input
             type="password"
             value={form.newPassword}
-            onChange={(e) => setForm(f => ({ ...f, newPassword: e.target.value }))}
+            onChange={(e) => setForm((f) => ({ ...f, newPassword: e.target.value }))}
             required
             minLength={8}
             maxLength={128}
@@ -78,7 +78,7 @@ export function PasswordSection() {
           <input
             type="password"
             value={form.confirmPassword}
-            onChange={(e) => setForm(f => ({ ...f, confirmPassword: e.target.value }))}
+            onChange={(e) => setForm((f) => ({ ...f, confirmPassword: e.target.value }))}
             required
             minLength={8}
             maxLength={128}

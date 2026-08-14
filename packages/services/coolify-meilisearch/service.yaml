@@ -33,12 +33,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: MEILI_NO_ANALYTICS
     label: MEILI NO ANALYTICS
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: MEILI_ENV
     label: MEILI ENV
     type: string

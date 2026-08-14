@@ -2,7 +2,7 @@ slug: coolify-wikijs
 name: Wikijs
 displayName: Wikijs
 description: The most powerful and extensible open source Wiki software.
-version: "2"
+version: '2'
 icon: app-window
 category: apps
 tags:
@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_USER_POSTGRES
     label: USER POSTGRES
     type: string

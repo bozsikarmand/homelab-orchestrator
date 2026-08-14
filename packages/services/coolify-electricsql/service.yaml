@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_PASSWORD_64_ELECTRIC
     label: PASSWORD 64 ELECTRIC
     type: password
@@ -44,7 +44,7 @@ variables:
     label: ELECTRIC USAGE REPORTING
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

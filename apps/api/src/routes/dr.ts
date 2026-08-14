@@ -25,10 +25,14 @@ drRouter.get('/executions/:orgId', requireOrg('VIEWER'), async (req, res, next) 
 drRouter.post('/executions/:orgId', requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const body = z.object({
-      name: z.string().min(1),
-      steps: z.array(z.object({ name: z.string(), status: z.string().default('PENDING') })).default([]),
-    }).parse(req.body);
+    const body = z
+      .object({
+        name: z.string().min(1),
+        steps: z
+          .array(z.object({ name: z.string(), status: z.string().default('PENDING') }))
+          .default([]),
+      })
+      .parse(req.body);
 
     const execution = await drRunbookExecutionRepository.create({
       data: {
@@ -49,12 +53,14 @@ drRouter.post('/executions/:orgId', requireOrg('ADMIN'), async (req, res, next) 
 drRouter.patch('/executions/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const id = (req.params as Record<string, string>).id;
-    const body = z.object({
-      status: z.enum(['PENDING', 'RUNNING', 'COMPLETED', 'FAILED']).optional(),
-      steps: z.array(z.any()).optional(),
-      summary: z.string().optional(),
-      error: z.string().optional().nullable(),
-    }).parse(req.body);
+    const body = z
+      .object({
+        status: z.enum(['PENDING', 'RUNNING', 'COMPLETED', 'FAILED']).optional(),
+        steps: z.array(z.any()).optional(),
+        summary: z.string().optional(),
+        error: z.string().optional().nullable(),
+      })
+      .parse(req.body);
 
     const data: Record<string, unknown> = { ...body };
     if (body.status === 'COMPLETED' || body.status === 'FAILED') {

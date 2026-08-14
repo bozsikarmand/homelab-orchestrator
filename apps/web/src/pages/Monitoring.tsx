@@ -7,7 +7,15 @@ import { useAuth } from '../lib/auth';
 import clsx from 'clsx';
 import {
   Activity,
-  AlertTriangle, CheckCircle, XCircle, Bell, Loader2, Lock, Shield, Plus, Trash2,
+  AlertTriangle,
+  CheckCircle,
+  XCircle,
+  Bell,
+  Loader2,
+  Lock,
+  Shield,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { NotificationChannels } from '../components/monitoring/NotificationChannels';
 
@@ -158,7 +166,12 @@ export default function Monitoring() {
   });
 
   const [showIncidentForm, setShowIncidentForm] = useState(false);
-  const [incidentForm, setIncidentForm] = useState({ title: '', severity: 'MEDIUM', status: 'OPEN', postMortem: '' });
+  const [incidentForm, setIncidentForm] = useState({
+    title: '',
+    severity: 'MEDIUM',
+    status: 'OPEN',
+    postMortem: '',
+  });
   const { data: incidentsData } = useQuery({
     queryKey: ['incidents', orgId],
     queryFn: () => api.get<{ incidents: any[] }>(`/monitoring/incidents/${orgId}`),
@@ -196,7 +209,15 @@ export default function Monitoring() {
     onSuccess: () => {
       toast.success(t('monitoring.firewallRuleCreated', { defaultValue: 'Firewall rule created' }));
       setShowFirewallForm(false);
-      setNewFirewallRule({ name: '', direction: 'INGRESS', source: '', destination: '', port: '', protocol: 'tcp', action: 'ALLOW' });
+      setNewFirewallRule({
+        name: '',
+        direction: 'INGRESS',
+        source: '',
+        destination: '',
+        port: '',
+        protocol: 'tcp',
+        action: 'ALLOW',
+      });
       queryClient.invalidateQueries({ queryKey: ['firewall-rules', orgId] });
     },
     onError: (err) => toast.error(err.message),
@@ -250,7 +271,16 @@ export default function Monitoring() {
     onSuccess: () => {
       toast.success(t('monitoring.ruleCreated', { defaultValue: 'Alert rule created' }));
       setShowRuleForm(false);
-      setNewRule({ name: '', targetType: 'SERVER', metric: 'cpu', operator: 'GT', threshold: 80, severity: 'WARNING', cooldownMinutes: 60, channels: ['in_app'] });
+      setNewRule({
+        name: '',
+        targetType: 'SERVER',
+        metric: 'cpu',
+        operator: 'GT',
+        threshold: 80,
+        severity: 'WARNING',
+        cooldownMinutes: 60,
+        channels: ['in_app'],
+      });
       queryClient.invalidateQueries({ queryKey: ['monitoring-rules'] });
     },
     onError: (err) => toast.error(err.message),
@@ -282,7 +312,13 @@ export default function Monitoring() {
   const [resourceHours, setResourceHours] = useState(24);
   const { data: resourcesData } = useQuery({
     queryKey: ['monitoring-resources', resourceHours],
-    queryFn: () => api.get<{ servers: Record<string, { name: string; data: { time: string; cpu: number; memory: number; disk: number }[] }> }>(`/monitoring/resources?hours=${resourceHours}`),
+    queryFn: () =>
+      api.get<{
+        servers: Record<
+          string,
+          { name: string; data: { time: string; cpu: number; memory: number; disk: number }[] }
+        >;
+      }>(`/monitoring/resources?hours=${resourceHours}`),
     refetchInterval: 60000,
   });
 
@@ -340,10 +376,14 @@ export default function Monitoring() {
   const rules = rulesData?.rules ?? [];
 
   // Check if health data is stale (> 3 minutes old)
-  const isStale = summary?.lastCheck && (Date.now() - new Date(summary.lastCheck).getTime() > 180000);
+  const isStale = summary?.lastCheck && Date.now() - new Date(summary.lastCheck).getTime() > 180000;
 
   if (isLoading) {
-    return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>;
+    return (
+      <div className="flex justify-center py-12">
+        <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+      </div>
+    );
   }
 
   return (
@@ -354,7 +394,12 @@ export default function Monitoring() {
           {t('monitoring.title')}
         </h1>
         {summary && (
-          <span className={clsx('text-sm font-semibold', STATUS_COLORS[summary.overall as keyof typeof STATUS_COLORS])}>
+          <span
+            className={clsx(
+              'text-sm font-semibold',
+              STATUS_COLORS[summary.overall as keyof typeof STATUS_COLORS]
+            )}
+          >
             {summary.overall}
           </span>
         )}
@@ -381,18 +426,29 @@ export default function Monitoring() {
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
             {((summary?.servers?.avgCpu ?? 0) * 100).toFixed(0)}%
           </div>
-          <ProgressBar value={summary?.servers?.avgCpu ?? 0} color={summary?.servers?.avgCpu > 0.8 ? 'bg-red-500' : 'bg-brand-500'} />
+          <ProgressBar
+            value={summary?.servers?.avgCpu ?? 0}
+            color={summary?.servers?.avgCpu > 0.8 ? 'bg-red-500' : 'bg-brand-500'}
+          />
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
           <div className="text-xs text-gray-500 mb-1">{t('monitoring.memory')}</div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
             {((summary?.servers?.avgMemory ?? 0) * 100).toFixed(0)}%
           </div>
-          <ProgressBar value={summary?.servers?.avgMemory ?? 0} color={summary?.servers?.avgMemory > 0.8 ? 'bg-red-500' : 'bg-brand-500'} />
+          <ProgressBar
+            value={summary?.servers?.avgMemory ?? 0}
+            color={summary?.servers?.avgMemory > 0.8 ? 'bg-red-500' : 'bg-brand-500'}
+          />
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
           <div className="text-xs text-gray-500 mb-1">{t('monitoring.alerts')}</div>
-          <div className={clsx('text-2xl font-bold', alerts.length > 0 ? 'text-red-600' : 'text-gray-900 dark:text-white')}>
+          <div
+            className={clsx(
+              'text-2xl font-bold',
+              alerts.length > 0 ? 'text-red-600' : 'text-gray-900 dark:text-white'
+            )}
+          >
             {alerts.length}
           </div>
           <div className="text-xs text-gray-400">{t('monitoring.firing')}</div>
@@ -403,23 +459,38 @@ export default function Monitoring() {
       <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
           <Lock className="w-4 h-4 text-brand-600" />
-          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.ssl', { defaultValue: 'SSL Certificates' })}</span>
+          <span className="font-medium text-gray-900 dark:text-white">
+            {t('monitoring.ssl', { defaultValue: 'SSL Certificates' })}
+          </span>
         </div>
         <div className="divide-y divide-gray-100 dark:divide-gray-800">
           {sslLoading ? (
-            <div className="px-4 py-6 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto text-gray-400" /></div>
+            <div className="px-4 py-6 text-center">
+              <Loader2 className="w-5 h-5 animate-spin mx-auto text-gray-400" />
+            </div>
           ) : sslData?.checks && sslData.checks.length > 0 ? (
             sslData.checks.map((check: any) => (
               <div key={check.serviceId} className="px-4 py-3 flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">{check.serviceName}</div>
+                  <div className="text-sm font-medium text-gray-900 dark:text-white">
+                    {check.serviceName}
+                  </div>
                   <div className="text-xs text-gray-500">{check.host}</div>
                   {check.error && <div className="text-xs text-red-500">{check.error}</div>}
                 </div>
                 <div className="text-right">
                   {check.days !== null ? (
                     <>
-                      <div className={clsx('text-sm font-medium', check.days < 14 ? 'text-red-600' : check.days < 30 ? 'text-yellow-600' : 'text-green-600')}>
+                      <div
+                        className={clsx(
+                          'text-sm font-medium',
+                          check.days < 14
+                            ? 'text-red-600'
+                            : check.days < 30
+                              ? 'text-yellow-600'
+                              : 'text-green-600'
+                        )}
+                      >
                         {check.days} {t('monitoring.daysLeft', { defaultValue: 'days left' })}
                       </div>
                       <div className="text-xs text-gray-500">{check.issuer || ''}</div>
@@ -431,7 +502,9 @@ export default function Monitoring() {
               </div>
             ))
           ) : (
-            <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noSsl', { defaultValue: 'No SSL checks available' })}</div>
+            <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+              {t('monitoring.noSsl', { defaultValue: 'No SSL checks available' })}
+            </div>
           )}
         </div>
       </div>
@@ -442,14 +515,18 @@ export default function Monitoring() {
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-brand-600" />
-              <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.securityScans', { defaultValue: 'Security Scans' })}</span>
+              <span className="font-medium text-gray-900 dark:text-white">
+                {t('monitoring.securityScans', { defaultValue: 'Security Scans' })}
+              </span>
             </div>
             <button
               onClick={() => scanMutation.mutate()}
               disabled={scanMutation.isPending}
               className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {scanMutation.isPending ? t('common.loading') : t('monitoring.runScan', { defaultValue: 'Run scan' })}
+              {scanMutation.isPending
+                ? t('common.loading')
+                : t('monitoring.runScan', { defaultValue: 'Run scan' })}
             </button>
           </div>
           <div className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -457,22 +534,52 @@ export default function Monitoring() {
               scansData.scans.map((scan: any) => (
                 <div key={scan.id} className="px-4 py-3 flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-medium text-gray-900 dark:text-white">{scan.target}{scan.service ? ` — ${scan.service.name}` : ''}</div>
-                    <div className="text-xs text-gray-500">{scan.status} · {new Date(scan.createdAt).toLocaleString()}</div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">
+                      {scan.target}
+                      {scan.service ? ` — ${scan.service.name}` : ''}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {scan.status} · {new Date(scan.createdAt).toLocaleString()}
+                    </div>
                   </div>
                   {scan.summary && (
                     <div className="flex gap-2 text-xs">
-                      {scan.summary.critical > 0 && <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700">{scan.summary.critical} C</span>}
-                      {scan.summary.high > 0 && <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">{scan.summary.high} H</span>}
-                      {scan.summary.medium > 0 && <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-700">{scan.summary.medium} M</span>}
-                      {scan.summary.low > 0 && <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">{scan.summary.low} L</span>}
-                      {scan.summary.critical === 0 && scan.summary.high === 0 && scan.summary.medium === 0 && scan.summary.low === 0 && <span className="text-green-600">{t('monitoring.clean', { defaultValue: 'Clean' })}</span>}
+                      {scan.summary.critical > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                          {scan.summary.critical} C
+                        </span>
+                      )}
+                      {scan.summary.high > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">
+                          {scan.summary.high} H
+                        </span>
+                      )}
+                      {scan.summary.medium > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-700">
+                          {scan.summary.medium} M
+                        </span>
+                      )}
+                      {scan.summary.low > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">
+                          {scan.summary.low} L
+                        </span>
+                      )}
+                      {scan.summary.critical === 0 &&
+                        scan.summary.high === 0 &&
+                        scan.summary.medium === 0 &&
+                        scan.summary.low === 0 && (
+                          <span className="text-green-600">
+                            {t('monitoring.clean', { defaultValue: 'Clean' })}
+                          </span>
+                        )}
                     </div>
                   )}
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noScans', { defaultValue: 'No security scans yet' })}</div>
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('monitoring.noScans', { defaultValue: 'No security scans yet' })}
+              </div>
             )}
           </div>
         </div>
@@ -482,34 +589,68 @@ export default function Monitoring() {
       {orgId && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.incidents', { defaultValue: 'Incidents' })}</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {t('monitoring.incidents', { defaultValue: 'Incidents' })}
+            </span>
             <button
               onClick={() => setShowIncidentForm(true)}
               className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
             >
-              <Plus className="w-3 h-3" /> {t('monitoring.newIncident', { defaultValue: 'New incident' })}
+              <Plus className="w-3 h-3" />{' '}
+              {t('monitoring.newIncident', { defaultValue: 'New incident' })}
             </button>
           </div>
           {showIncidentForm && (
             <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 space-y-2">
-              <input type="text" value={incidentForm.title} onChange={(e) => setIncidentForm((f) => ({ ...f, title: e.target.value }))} placeholder={t('monitoring.incidentTitle', { defaultValue: 'Incident title' })} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
+              <input
+                type="text"
+                value={incidentForm.title}
+                onChange={(e) => setIncidentForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder={t('monitoring.incidentTitle', { defaultValue: 'Incident title' })}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
               <div className="flex gap-2">
-                <select value={incidentForm.severity} onChange={(e) => setIncidentForm((f) => ({ ...f, severity: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                <select
+                  value={incidentForm.severity}
+                  onChange={(e) => setIncidentForm((f) => ({ ...f, severity: e.target.value }))}
+                  className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                >
                   <option value="CRITICAL">CRITICAL</option>
                   <option value="HIGH">HIGH</option>
                   <option value="MEDIUM">MEDIUM</option>
                   <option value="LOW">LOW</option>
                 </select>
-                <select value={incidentForm.status} onChange={(e) => setIncidentForm((f) => ({ ...f, status: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+                <select
+                  value={incidentForm.status}
+                  onChange={(e) => setIncidentForm((f) => ({ ...f, status: e.target.value }))}
+                  className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                >
                   <option value="OPEN">OPEN</option>
                   <option value="RESOLVED">RESOLVED</option>
                   <option value="CLOSED">CLOSED</option>
                 </select>
               </div>
-              <textarea value={incidentForm.postMortem} onChange={(e) => setIncidentForm((f) => ({ ...f, postMortem: e.target.value }))} placeholder={t('monitoring.postMortem', { defaultValue: 'Post-mortem (optional)' })} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" rows={2} />
+              <textarea
+                value={incidentForm.postMortem}
+                onChange={(e) => setIncidentForm((f) => ({ ...f, postMortem: e.target.value }))}
+                placeholder={t('monitoring.postMortem', { defaultValue: 'Post-mortem (optional)' })}
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                rows={2}
+              />
               <div className="flex gap-2 justify-end">
-                <button onClick={() => setShowIncidentForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
-                <button onClick={() => incidentMutation.mutate()} disabled={!incidentForm.title || incidentMutation.isPending} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">{incidentMutation.isPending ? t('common.loading') : t('common.create')}</button>
+                <button
+                  onClick={() => setShowIncidentForm(false)}
+                  className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  onClick={() => incidentMutation.mutate()}
+                  disabled={!incidentForm.title || incidentMutation.isPending}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {incidentMutation.isPending ? t('common.loading') : t('common.create')}
+                </button>
               </div>
             </div>
           )}
@@ -518,17 +659,39 @@ export default function Monitoring() {
               incidentsData.incidents.map((inc: any) => (
                 <div key={inc.id} className="px-4 py-3 flex items-center justify-between">
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{inc.title}</span>
-                    <span className={clsx('ml-2 text-xs font-medium px-1.5 py-0.5 rounded', inc.severity === 'CRITICAL' ? 'bg-red-100 text-red-700' : inc.severity === 'HIGH' ? 'bg-orange-100 text-orange-700' : inc.severity === 'MEDIUM' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700')}>{inc.severity}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {inc.title}
+                    </span>
+                    <span
+                      className={clsx(
+                        'ml-2 text-xs font-medium px-1.5 py-0.5 rounded',
+                        inc.severity === 'CRITICAL'
+                          ? 'bg-red-100 text-red-700'
+                          : inc.severity === 'HIGH'
+                            ? 'bg-orange-100 text-orange-700'
+                            : inc.severity === 'MEDIUM'
+                              ? 'bg-yellow-100 text-yellow-700'
+                              : 'bg-blue-100 text-blue-700'
+                      )}
+                    >
+                      {inc.severity}
+                    </span>
                     <span className="ml-2 text-xs text-gray-500">{inc.status}</span>
                   </div>
-                  <button onClick={() => deleteIncidentMutation.mutate(inc.id)} disabled={deleteIncidentMutation.isPending} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title={t('common.delete')}>
+                  <button
+                    onClick={() => deleteIncidentMutation.mutate(inc.id)}
+                    disabled={deleteIncidentMutation.isPending}
+                    className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                    title={t('common.delete')}
+                  >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noIncidents', { defaultValue: 'No incidents' })}</div>
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('monitoring.noIncidents', { defaultValue: 'No incidents' })}
+              </div>
             )}
           </div>
         </div>
@@ -538,7 +701,9 @@ export default function Monitoring() {
       {orgId && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.ctLogs', { defaultValue: 'Certificate Transparency' })}</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {t('monitoring.ctLogs', { defaultValue: 'Certificate Transparency' })}
+            </span>
           </div>
           <div className="px-4 py-3 flex gap-2">
             <input
@@ -561,14 +726,24 @@ export default function Monitoring() {
               ctData.monitors.map((m: any) => (
                 <div key={m.id} className="px-4 py-3 flex items-center justify-between">
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{m.domain}</span>
-                    <span className="ml-2 text-xs text-gray-500">{m.lastCheckedAt ? new Date(m.lastCheckedAt).toLocaleString() : t('common.never')}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {m.domain}
+                    </span>
+                    <span className="ml-2 text-xs text-gray-500">
+                      {m.lastCheckedAt
+                        ? new Date(m.lastCheckedAt).toLocaleString()
+                        : t('common.never')}
+                    </span>
                   </div>
-                  <span className="text-xs text-gray-500">{Array.isArray(m.entries) ? `${m.entries.length} certs` : ''}</span>
+                  <span className="text-xs text-gray-500">
+                    {Array.isArray(m.entries) ? `${m.entries.length} certs` : ''}
+                  </span>
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noCtLogs', { defaultValue: 'No CT log monitors' })}</div>
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('monitoring.noCtLogs', { defaultValue: 'No CT log monitors' })}
+              </div>
             )}
           </div>
         </div>
@@ -578,7 +753,9 @@ export default function Monitoring() {
       {orgId && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.firewallRules', { defaultValue: 'Firewall Rules' })}</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {t('monitoring.firewallRules', { defaultValue: 'Firewall Rules' })}
+            </span>
             <button
               onClick={() => setShowFirewallForm(true)}
               className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
@@ -596,28 +773,69 @@ export default function Monitoring() {
                 placeholder={t('monitoring.ruleName', { defaultValue: 'Rule name' })}
                 className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
-              <select value={newFirewallRule.direction} onChange={(e) => setNewFirewallRule((r) => ({ ...r, direction: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+              <select
+                value={newFirewallRule.direction}
+                onChange={(e) => setNewFirewallRule((r) => ({ ...r, direction: e.target.value }))}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
                 <option value="INGRESS">INGRESS</option>
                 <option value="EGRESS">EGRESS</option>
               </select>
-              <input type="text" value={newFirewallRule.source} onChange={(e) => setNewRule((r) => ({ ...r, source: e.target.value }))} placeholder="Source CIDR" className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
-              <input type="text" value={newFirewallRule.destination} onChange={(e) => setNewRule((r) => ({ ...r, destination: e.target.value }))} placeholder="Destination CIDR" className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
-              <input type="text" value={newFirewallRule.port} onChange={(e) => setNewRule((r) => ({ ...r, port: e.target.value }))} placeholder="Port" className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white" />
-              <select value={newFirewallRule.protocol} onChange={(e) => setNewRule((r) => ({ ...r, protocol: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+              <input
+                type="text"
+                value={newFirewallRule.source}
+                onChange={(e) => setNewRule((r) => ({ ...r, source: e.target.value }))}
+                placeholder="Source CIDR"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <input
+                type="text"
+                value={newFirewallRule.destination}
+                onChange={(e) => setNewRule((r) => ({ ...r, destination: e.target.value }))}
+                placeholder="Destination CIDR"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <input
+                type="text"
+                value={newFirewallRule.port}
+                onChange={(e) => setNewRule((r) => ({ ...r, port: e.target.value }))}
+                placeholder="Port"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              />
+              <select
+                value={newFirewallRule.protocol}
+                onChange={(e) => setNewRule((r) => ({ ...r, protocol: e.target.value }))}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
                 <option value="tcp">tcp</option>
                 <option value="udp">udp</option>
                 <option value="icmp">icmp</option>
                 <option value="any">any</option>
               </select>
-              <select value={newFirewallRule.action} onChange={(e) => setNewRule((r) => ({ ...r, action: e.target.value }))} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white">
+              <select
+                value={newFirewallRule.action}
+                onChange={(e) => setNewRule((r) => ({ ...r, action: e.target.value }))}
+                className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
                 <option value="ALLOW">ALLOW</option>
                 <option value="DENY">DENY</option>
               </select>
               <div className="flex gap-2 justify-end">
-                <button onClick={() => setShowFirewallForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+                <button
+                  onClick={() => setShowFirewallForm(false)}
+                  className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+                >
+                  {t('common.cancel')}
+                </button>
                 <button
                   onClick={() => createFirewallMutation.mutate(newRule)}
-                  disabled={!newRule.name || !newFirewallRule.source || !newFirewallRule.destination || !newFirewallRule.port || createFirewallMutation.isPending}
+                  disabled={
+                    !newRule.name ||
+                    !newFirewallRule.source ||
+                    !newFirewallRule.destination ||
+                    !newFirewallRule.port ||
+                    createFirewallMutation.isPending
+                  }
                   className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {createFirewallMutation.isPending ? t('common.loading') : t('common.create')}
@@ -630,17 +848,38 @@ export default function Monitoring() {
               firewallData.rules.map((rule: any) => (
                 <div key={rule.id} className="px-4 py-3 flex items-center justify-between">
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{rule.name}</span>
-                    <span className="ml-2 text-xs text-gray-500">{rule.direction} {rule.source} → {rule.destination}:{rule.port}/{rule.protocol}</span>
-                    <span className={clsx('ml-2 text-xs font-medium px-1.5 py-0.5 rounded', rule.action === 'ALLOW' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700')}>{rule.action}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {rule.name}
+                    </span>
+                    <span className="ml-2 text-xs text-gray-500">
+                      {rule.direction} {rule.source} → {rule.destination}:{rule.port}/
+                      {rule.protocol}
+                    </span>
+                    <span
+                      className={clsx(
+                        'ml-2 text-xs font-medium px-1.5 py-0.5 rounded',
+                        rule.action === 'ALLOW'
+                          ? 'bg-green-50 text-green-700'
+                          : 'bg-red-50 text-red-700'
+                      )}
+                    >
+                      {rule.action}
+                    </span>
                   </div>
-                  <button onClick={() => deleteFirewallMutation.mutate(rule.id)} disabled={deleteFirewallMutation.isPending} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title={t('common.delete')}>
+                  <button
+                    onClick={() => deleteFirewallMutation.mutate(rule.id)}
+                    disabled={deleteFirewallMutation.isPending}
+                    className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                    title={t('common.delete')}
+                  >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noFirewallRules', { defaultValue: 'No firewall rules' })}</div>
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('monitoring.noFirewallRules', { defaultValue: 'No firewall rules' })}
+              </div>
             )}
           </div>
         </div>
@@ -649,10 +888,17 @@ export default function Monitoring() {
       {/* Prometheus metrics */}
       <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.prometheus', { defaultValue: 'Prometheus metrics' })}</span>
+          <span className="font-medium text-gray-900 dark:text-white">
+            {t('monitoring.prometheus', { defaultValue: 'Prometheus metrics' })}
+          </span>
         </div>
         <div className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300 space-y-2">
-          <p>{t('monitoring.prometheusDesc', { defaultValue: 'Scrape the /metrics endpoint to pull orchestrator metrics into Prometheus.' })}</p>
+          <p>
+            {t('monitoring.prometheusDesc', {
+              defaultValue:
+                'Scrape the /metrics endpoint to pull orchestrator metrics into Prometheus.',
+            })}
+          </p>
           <code className="block rounded bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white">
             {window.location.origin.replace(/^https?:\/\//, '').split(':')[0]}/metrics
           </code>
@@ -663,13 +909,20 @@ export default function Monitoring() {
       {orgId && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.uptime', { defaultValue: 'Uptime / SLA' })}</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {t('monitoring.uptime', { defaultValue: 'Uptime / SLA' })}
+            </span>
             <div className="flex items-center gap-2">
               {[7, 30, 90].map((d) => (
                 <button
                   key={d}
                   onClick={() => setUptimeDays(d)}
-                  className={clsx('px-2 py-1 text-xs rounded transition-colors', uptimeDays === d ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+                  className={clsx(
+                    'px-2 py-1 text-xs rounded transition-colors',
+                    uptimeDays === d
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  )}
                 >
                   {d}d
                 </button>
@@ -679,13 +932,27 @@ export default function Monitoring() {
           <div className="divide-y divide-gray-100 dark:divide-gray-800">
             {uptimeData?.uptime && uptimeData.uptime.length > 0 ? (
               uptimeData.uptime.map((entry: any) => (
-                <div key={`${entry.type}:${entry.id}`} className="px-4 py-3 flex items-center justify-between">
+                <div
+                  key={`${entry.type}:${entry.id}`}
+                  className="px-4 py-3 flex items-center justify-between"
+                >
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{entry.name}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {entry.name}
+                    </span>
                     <span className="ml-2 text-xs text-gray-500">{entry.type}</span>
                   </div>
                   <div className="text-right">
-                    <div className={clsx('text-sm font-bold', (entry.uptime ?? 0) >= 99 ? 'text-green-600' : (entry.uptime ?? 0) >= 95 ? 'text-yellow-600' : 'text-red-600')}>
+                    <div
+                      className={clsx(
+                        'text-sm font-bold',
+                        (entry.uptime ?? 0) >= 99
+                          ? 'text-green-600'
+                          : (entry.uptime ?? 0) >= 95
+                            ? 'text-yellow-600'
+                            : 'text-red-600'
+                      )}
+                    >
                       {entry.uptime ?? 0}%
                     </div>
                     <div className="text-xs text-gray-500">{entry.checks} checks</div>
@@ -693,7 +960,9 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noUptime', { defaultValue: 'No uptime data yet' })}</div>
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('monitoring.noUptime', { defaultValue: 'No uptime data yet' })}
+              </div>
             )}
           </div>
         </div>
@@ -703,7 +972,9 @@ export default function Monitoring() {
       {resourcesData && Object.keys(resourcesData.servers).length > 0 && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.resources')}</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {t('monitoring.resources')}
+            </span>
             <div className="flex items-center gap-2">
               {[24, 48, 168, 720].map((h) => (
                 <button
@@ -711,7 +982,9 @@ export default function Monitoring() {
                   onClick={() => setResourceHours(h)}
                   className={clsx(
                     'px-2 py-1 text-xs rounded transition-colors',
-                    resourceHours === h ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700',
+                    resourceHours === h
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                   )}
                 >
                   {h >= 24 ? `${h / 24}d` : `${h}h`}
@@ -722,10 +995,27 @@ export default function Monitoring() {
           <div className="p-4 space-y-6">
             {Object.entries(resourcesData.servers).map(([id, server]) => (
               <div key={id}>
-                <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">{server.name}</h3>
-                <MetricChart data={server.data} metric="cpu" color="#ef4444" label={t('monitoring.cpu')} />
-                <MetricChart data={server.data} metric="memory" color="#f59e0b" label={t('monitoring.memory')} />
-                <MetricChart data={server.data} metric="disk" color="#3b82f6" label={t('monitoring.disk')} />
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
+                  {server.name}
+                </h3>
+                <MetricChart
+                  data={server.data}
+                  metric="cpu"
+                  color="#ef4444"
+                  label={t('monitoring.cpu')}
+                />
+                <MetricChart
+                  data={server.data}
+                  metric="memory"
+                  color="#f59e0b"
+                  label={t('monitoring.memory')}
+                />
+                <MetricChart
+                  data={server.data}
+                  metric="disk"
+                  color="#3b82f6"
+                  label={t('monitoring.disk')}
+                />
               </div>
             ))}
           </div>
@@ -737,18 +1027,29 @@ export default function Monitoring() {
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
             <Bell className="w-4 h-4 text-red-500" />
-            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.activeAlerts')}</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {t('monitoring.activeAlerts')}
+            </span>
           </div>
           <div className="divide-y divide-gray-100 dark:divide-gray-800">
             {alerts.map((a: any) => (
               <div key={a.id} className="px-4 py-3 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', SEVERITY_BADGE[a.severity as keyof typeof SEVERITY_BADGE])}>
+                  <span
+                    className={clsx(
+                      'text-xs font-medium px-2 py-0.5 rounded-full',
+                      SEVERITY_BADGE[a.severity as keyof typeof SEVERITY_BADGE]
+                    )}
+                  >
                     {a.severity}
                   </span>
                   <div>
-                    <div className="text-sm font-medium text-gray-900 dark:text-white">{a.title}</div>
-                    <div className="text-xs text-gray-500">{a.message} — {formatAge(a.firedAt, t)}</div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">
+                      {a.title}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {a.message} — {formatAge(a.firedAt, t)}
+                    </div>
                   </div>
                 </div>
                 <button
@@ -766,33 +1067,63 @@ export default function Monitoring() {
       {/* Health grid */}
       <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden mb-6">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
-          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.healthStatus')}</span>
+          <span className="font-medium text-gray-900 dark:text-white">
+            {t('monitoring.healthStatus')}
+          </span>
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 dark:border-gray-800">
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.target')}</th>
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.status')}</th>
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.latency')}</th>
-              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">{t('monitoring.lastCheck')}</th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
+                {t('monitoring.target')}
+              </th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
+                {t('monitoring.status')}
+              </th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
+                {t('monitoring.latency')}
+              </th>
+              <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">
+                {t('monitoring.lastCheck')}
+              </th>
             </tr>
           </thead>
           <tbody>
             {health.map((h: any) => (
-              <tr key={h.id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
+              <tr
+                key={h.id}
+                className="border-b border-gray-100 dark:border-gray-800 last:border-0"
+              >
                 <td className="px-4 py-2 text-gray-900 dark:text-white">{h.targetName}</td>
                 <td className="px-4 py-2">
-                  <span className={clsx('inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full', HEALTH_BADGE[h.status as keyof typeof HEALTH_BADGE])}>
-                    {h.status === 'UP' ? <CheckCircle className="w-3 h-3" /> : h.status === 'DOWN' ? <XCircle className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                  <span
+                    className={clsx(
+                      'inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full',
+                      HEALTH_BADGE[h.status as keyof typeof HEALTH_BADGE]
+                    )}
+                  >
+                    {h.status === 'UP' ? (
+                      <CheckCircle className="w-3 h-3" />
+                    ) : h.status === 'DOWN' ? (
+                      <XCircle className="w-3 h-3" />
+                    ) : (
+                      <AlertTriangle className="w-3 h-3" />
+                    )}
                     {h.status}
                   </span>
                 </td>
-                <td className="px-4 py-2 text-gray-500">{h.latencyMs ? `${h.latencyMs}ms` : '-'}</td>
+                <td className="px-4 py-2 text-gray-500">
+                  {h.latencyMs ? `${h.latencyMs}ms` : '-'}
+                </td>
                 <td className="px-4 py-2 text-gray-500">{formatAge(h.checkedAt, t)}</td>
               </tr>
             ))}
             {health.length === 0 && (
-              <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-500">{t('monitoring.noHealthData')}</td></tr>
+              <tr>
+                <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
+                  {t('monitoring.noHealthData')}
+                </td>
+              </tr>
             )}
           </tbody>
         </table>
@@ -804,7 +1135,9 @@ export default function Monitoring() {
       {/* Alert Rules */}
       <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-          <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.alertRules')}</span>
+          <span className="font-medium text-gray-900 dark:text-white">
+            {t('monitoring.alertRules')}
+          </span>
           <button
             onClick={() => setShowRuleForm(true)}
             className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
@@ -870,7 +1203,12 @@ export default function Monitoring() {
               </select>
             </div>
             <div className="flex gap-2 justify-end">
-              <button onClick={() => setShowRuleForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+              <button
+                onClick={() => setShowRuleForm(false)}
+                className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+              >
+                {t('common.cancel')}
+              </button>
               <button
                 onClick={() => createRuleMutation.mutate(newRule)}
                 disabled={!newRule.name || createRuleMutation.isPending}
@@ -887,7 +1225,8 @@ export default function Monitoring() {
               <div>
                 <span className="text-sm font-medium text-gray-900 dark:text-white">{r.name}</span>
                 <span className="ml-2 text-xs text-gray-400">
-                  {r.metric} {r.operator} {r.threshold} — {t('monitoring.cooldown')} {r.cooldownMinutes}m
+                  {r.metric} {r.operator} {r.threshold} — {t('monitoring.cooldown')}{' '}
+                  {r.cooldownMinutes}m
                 </span>
                 <div className="flex flex-wrap gap-1 mt-1.5">
                   {RULE_CHANNELS.map((ch) => (
@@ -898,7 +1237,7 @@ export default function Monitoring() {
                         'px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors',
                         (r.channels ?? []).includes(ch)
                           ? 'bg-brand-600 border-brand-600 text-white'
-                          : 'border-gray-300 dark:border-gray-600 text-gray-400 hover:border-gray-400',
+                          : 'border-gray-300 dark:border-gray-600 text-gray-400 hover:border-gray-400'
                       )}
                     >
                       {ch}
@@ -910,13 +1249,15 @@ export default function Monitoring() {
                 onClick={() => toggleRule.mutate({ id: r.id, enabled: !r.enabled })}
                 className={clsx(
                   'relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ml-3',
-                  r.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600',
+                  r.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
                 )}
               >
-                <span className={clsx(
-                  'inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform',
-                  r.enabled ? 'translate-x-4.5' : 'translate-x-0.5',
-                )} />
+                <span
+                  className={clsx(
+                    'inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform',
+                    r.enabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                  )}
+                />
               </button>
               <button
                 onClick={() => deleteRuleMutation.mutate(r.id)}
@@ -935,7 +1276,9 @@ export default function Monitoring() {
       {orgId && (
         <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-            <span className="font-medium text-gray-900 dark:text-white">{t('monitoring.maintenanceWindows', { defaultValue: 'Maintenance Windows' })}</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {t('monitoring.maintenanceWindows', { defaultValue: 'Maintenance Windows' })}
+            </span>
             <button
               onClick={() => setShowWindowForm(true)}
               className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
@@ -977,10 +1320,20 @@ export default function Monitoring() {
                 {t('monitoring.recurring', { defaultValue: 'Recurring daily' })}
               </label>
               <div className="flex gap-2 justify-end">
-                <button onClick={() => setShowWindowForm(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400">{t('common.cancel')}</button>
+                <button
+                  onClick={() => setShowWindowForm(false)}
+                  className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+                >
+                  {t('common.cancel')}
+                </button>
                 <button
                   onClick={() => createWindowMutation.mutate(newWindow)}
-                  disabled={!newWindow.name || !newWindow.startsAt || !newWindow.endsAt || createWindowMutation.isPending}
+                  disabled={
+                    !newWindow.name ||
+                    !newWindow.startsAt ||
+                    !newWindow.endsAt ||
+                    createWindowMutation.isPending
+                  }
                   className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {createWindowMutation.isPending ? t('common.loading') : t('common.create')}
@@ -993,9 +1346,18 @@ export default function Monitoring() {
               windowsData.windows.map((w: any) => (
                 <div key={w.id} className="px-4 py-3 flex items-center justify-between">
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{w.name}</span>
-                    <span className="ml-2 text-xs text-gray-500">{new Date(w.startsAt).toLocaleString()} — {new Date(w.endsAt).toLocaleString()}</span>
-                    {w.recurring && <span className="ml-2 text-xs text-brand-600">{t('monitoring.recurring', { defaultValue: 'Recurring daily' })}</span>}
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {w.name}
+                    </span>
+                    <span className="ml-2 text-xs text-gray-500">
+                      {new Date(w.startsAt).toLocaleString()} —{' '}
+                      {new Date(w.endsAt).toLocaleString()}
+                    </span>
+                    {w.recurring && (
+                      <span className="ml-2 text-xs text-brand-600">
+                        {t('monitoring.recurring', { defaultValue: 'Recurring daily' })}
+                      </span>
+                    )}
                   </div>
                   <button
                     onClick={() => deleteWindowMutation.mutate(w.id)}
@@ -1008,7 +1370,9 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{t('monitoring.noWindows', { defaultValue: 'No maintenance windows' })}</div>
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('monitoring.noWindows', { defaultValue: 'No maintenance windows' })}
+              </div>
             )}
           </div>
         </div>

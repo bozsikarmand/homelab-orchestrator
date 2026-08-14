@@ -1,8 +1,8 @@
 slug: coolify-nexus-arm
 name: Nexus Arm
 displayName: Nexus Arm
-description: "Open source Universal Repository Manager (ARM version, community
-  edition), default credentials: admin/admin123"
+description: 'Open source Universal Repository Manager (ARM version, community
+  edition), default credentials: admin/admin123'
 version: latest
 icon: app-window
 category: apps
@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

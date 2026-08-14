@@ -32,7 +32,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_PASSWORD_DENOKV
     label: PASSWORD DENOKV
     type: password

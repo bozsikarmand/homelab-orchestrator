@@ -12,17 +12,25 @@ describe('extractVersion', () => {
   });
 
   it('parses ORDS 5-part versions and falls back to 3-part', () => {
-    expect(extractVersion('Picked up JAVA_TOOL_OPTIONS: \n25.1.2.3.4\n', APEX_PATTERN)).toBe('25.1.2.3.4');
+    expect(extractVersion('Picked up JAVA_TOOL_OPTIONS: \n25.1.2.3.4\n', APEX_PATTERN)).toBe(
+      '25.1.2.3.4'
+    );
     expect(extractVersion('25.1.2\n', SEMVER_PATTERN)).toBe('25.1.2');
   });
 
   it('parses the Tomcat version from version.sh output', () => {
-    expect(extractVersion('Using CATALINA_BASE: /opt/tomcat\nServer version: 10.1.34\n', SEMVER_PATTERN)).toBe('10.1.34');
+    expect(
+      extractVersion('Using CATALINA_BASE: /opt/tomcat\nServer version: 10.1.34\n', SEMVER_PATTERN)
+    ).toBe('10.1.34');
   });
 
   it('parses the Oracle DB marketing version from the rpm package name', () => {
-    expect(extractVersion('oracle-database-free-23ai-1.0-1.el9.x86_64', ORACLE_PATTERN)).toBe('23ai');
-    expect(extractVersion('oracle-ai-database-free-26ai-23.26.0-1.el9.x86_64', ORACLE_PATTERN)).toBe('26ai');
+    expect(extractVersion('oracle-database-free-23ai-1.0-1.el9.x86_64', ORACLE_PATTERN)).toBe(
+      '23ai'
+    );
+    expect(
+      extractVersion('oracle-ai-database-free-26ai-23.26.0-1.el9.x86_64', ORACLE_PATTERN)
+    ).toBe('26ai');
     expect(extractVersion('oracle-database-xe-21c-1.0-1.ol8.x86_64', ORACLE_PATTERN)).toBe('21c');
     expect(extractVersion('oracle-database-xe-19c-1.0-1.el7.x86_64', ORACLE_PATTERN)).toBe('19c');
   });

@@ -22,7 +22,7 @@ services:
     healthcheck:
       test:
         - CMD
-        - "true"
+        - 'true'
   postgres:
     image: postgres:16-alpine
     volumes:

@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from './api';
 
-export type SetupStep = 'welcome' | 'provider' | 'email' | 'admin' | 'security' | 'services' | 'backups' | 'complete';
+export type SetupStep =
+  'welcome' | 'provider' | 'email' | 'admin' | 'security' | 'services' | 'backups' | 'complete';
 
 export interface SmtpConfig {
   host: string;
@@ -64,11 +65,20 @@ export function useSetup() {
   };
 
   const testProvider = async (config: ProviderConfig) => {
-    return api.post<{ success: boolean; message: string; nodes?: string[]; nodeCount?: number; error?: string }>('/setup/provider/test', config);
+    return api.post<{
+      success: boolean;
+      message: string;
+      nodes?: string[];
+      nodeCount?: number;
+      error?: string;
+    }>('/setup/provider/test', config);
   };
 
   const saveProvider = async (config: ProviderConfig) => {
-    const data = await api.post<{ success: boolean; status: SetupStatus }>('/setup/provider', config);
+    const data = await api.post<{ success: boolean; status: SetupStatus }>(
+      '/setup/provider',
+      config
+    );
     setStatus(data.status);
   };
 

@@ -54,7 +54,10 @@ export function SecretsSection() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['unified-secrets'],
-    queryFn: () => api.get<{ targets: UnifiedSecretTarget[]; restartRequired: boolean }>('/settings/unified-secrets'),
+    queryFn: () =>
+      api.get<{ targets: UnifiedSecretTarget[]; restartRequired: boolean }>(
+        '/settings/unified-secrets'
+      ),
     enabled: !!user?.isPlatformAdmin,
   });
 
@@ -101,7 +104,7 @@ export function SecretsSection() {
       toast.error(
         activeJob.error ||
           activeJob.result?.error ||
-          t('settings.rotationFailed', { defaultValue: 'Rotation failed' }),
+          t('settings.rotationFailed', { defaultValue: 'Rotation failed' })
       );
       queryClient.invalidateQueries({ queryKey: ['unified-secrets'] });
       setActiveJobId(null);
@@ -135,7 +138,7 @@ export function SecretsSection() {
             t('settings.manualValueRequiredFor', {
               name: target.name,
               defaultValue: `Please enter a value for ${target.name}`,
-            }),
+            })
           );
           return;
         }
@@ -157,10 +160,12 @@ export function SecretsSection() {
 
   const selectedTargetList = useMemo(
     () => targets.filter((t) => selectedSteps.has(t.id)),
-    [targets, selectedSteps],
+    [targets, selectedSteps]
   );
 
-  const irreversibleSteps = selectedTargetList.filter((t) => t.irreversible || t.type === 'openbao-root');
+  const irreversibleSteps = selectedTargetList.filter(
+    (t) => t.irreversible || t.type === 'openbao-root'
+  );
   const externalSteps = selectedTargetList.filter((t) => t.type === 'external-api');
   const restartRequired = selectedTargetList.some((t) => t.restartRequired);
 
@@ -239,7 +244,9 @@ export function SecretsSection() {
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Key className="w-4 h-4 text-gray-400" />
-                  <h3 className="text-sm font-medium text-gray-900 dark:text-white">{target.name}</h3>
+                  <h3 className="text-sm font-medium text-gray-900 dark:text-white">
+                    {target.name}
+                  </h3>
                   <span className="text-xs rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 dark:bg-gray-800 dark:text-gray-300">
                     {getTypeLabel(target.type)}
                   </span>
@@ -254,10 +261,13 @@ export function SecretsSection() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{target.description}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  {target.description}
+                </p>
                 {target.currentPrefix && (
                   <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 font-mono">
-                    {t('settings.currentValue', { defaultValue: 'Current' })}: {target.currentPrefix}
+                    {t('settings.currentValue', { defaultValue: 'Current' })}:{' '}
+                    {target.currentPrefix}
                   </p>
                 )}
                 {target.affectedServices && target.affectedServices.length > 0 && (
@@ -287,7 +297,9 @@ export function SecretsSection() {
                   disabled={rotateMutation.isPending || activeJobId != null}
                   className="flex items-center justify-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-sm text-white hover:bg-purple-700 disabled:opacity-50 whitespace-nowrap"
                 >
-                  <RefreshCw className={`w-4 h-4 ${rotateMutation.isPending ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`w-4 h-4 ${rotateMutation.isPending ? 'animate-spin' : ''}`}
+                  />
                   {t('settings.rotate', { defaultValue: 'Rotate' })}
                 </button>
               </div>
@@ -302,7 +314,9 @@ export function SecretsSection() {
         title={
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-yellow-600" />
-            <span>{t('settings.rotateAllConfirmTitle', { defaultValue: 'Rotate all secrets?' })}</span>
+            <span>
+              {t('settings.rotateAllConfirmTitle', { defaultValue: 'Rotate all secrets?' })}
+            </span>
           </div>
         }
         maxWidth="lg"

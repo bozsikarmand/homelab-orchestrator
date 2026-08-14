@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_USER_POSTGRES
     label: USER POSTGRES
     type: string
@@ -59,22 +59,22 @@ variables:
     label: ARGILLA ENABLE TELEMETRY
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: HF_HUB_DISABLE_TELEMETRY
     label: HF HUB DISABLE TELEMETRY
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: REINDEX_DATASETS
     label: REINDEX DATASETS
     type: string
     required: false
-    default: "1"
+    default: '1'
   - name: DEFAULT_USER_ENABLED
     label: DEFAULT USER ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: ARGILLA_USERNAME
     label: ARGILLA USERNAME
     type: string

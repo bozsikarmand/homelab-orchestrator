@@ -84,7 +84,10 @@ export function CloudflareSection() {
     const tunnel = tunnels?.find((t: any) => t.id === tunnelId);
     if (!tunnel) return;
     try {
-      await api.post('/cloudflare/tunnels/select', { tunnelId: tunnel.id, tunnelName: tunnel.name });
+      await api.post('/cloudflare/tunnels/select', {
+        tunnelId: tunnel.id,
+        tunnelName: tunnel.name,
+      });
       invalidateAll();
       toast.success(t('settings.cloudflare.tunnelSelected', { name: tunnel.name }));
     } catch (err: any) {
@@ -92,7 +95,8 @@ export function CloudflareSection() {
     }
   };
 
-  const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
 
   if (isLoading) return null;
 
@@ -121,10 +125,15 @@ export function CloudflareSection() {
             />
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {t('settings.cloudflare.apiTokenHelp')}{' '}
-              <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">
+              <a
+                href="https://dash.cloudflare.com/profile/api-tokens"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-600 hover:underline"
+              >
                 {t('settings.cloudflare.apiTokenHelpLink')}
-              </a>
-              {' '}{t('settings.cloudflare.apiTokenPermissions')}
+              </a>{' '}
+              {t('settings.cloudflare.apiTokenPermissions')}
             </p>
           </div>
           <button
@@ -142,7 +151,11 @@ export function CloudflareSection() {
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-green-500" />
               <span className="text-sm text-gray-700 dark:text-gray-300">
-                {status.accountName ? t('settings.cloudflare.connectedTo', { name: status.accountName.replace(/'s Account$/i, '') }) : t('settings.cloudflare.connectedNoName')}
+                {status.accountName
+                  ? t('settings.cloudflare.connectedTo', {
+                      name: status.accountName.replace(/'s Account$/i, ''),
+                    })
+                  : t('settings.cloudflare.connectedNoName')}
               </span>
             </div>
             <button
@@ -156,7 +169,9 @@ export function CloudflareSection() {
 
           {/* Zone selector */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.cloudflare.zoneLabel')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.cloudflare.zoneLabel')}
+            </label>
             <select
               value={status.zoneId || ''}
               onChange={(e) => handleSelectZone(e.target.value)}
@@ -164,14 +179,18 @@ export function CloudflareSection() {
             >
               <option value="">{t('settings.cloudflare.zonePlaceholder')}</option>
               {zones?.map((z: any) => (
-                <option key={z.id} value={z.id}>{z.name}</option>
+                <option key={z.id} value={z.id}>
+                  {z.name}
+                </option>
               ))}
             </select>
           </div>
 
           {/* Tunnel selector */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.cloudflare.tunnelLabel')}</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('settings.cloudflare.tunnelLabel')}
+            </label>
             <select
               value={status.tunnelId || ''}
               onChange={(e) => handleSelectTunnel(e.target.value)}
@@ -189,12 +208,18 @@ export function CloudflareSection() {
           {/* Tunnel ingress rules */}
           {tunnelConfig?.ingress && tunnelConfig.ingress.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('settings.cloudflare.ingressRules')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('settings.cloudflare.ingressRules')}
+              </label>
               <div className="rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 text-xs">
                 {tunnelConfig.ingress.map((rule: any, i: number) => (
                   <div key={i} className="flex items-center justify-between px-3 py-2">
                     <span className="text-gray-900 dark:text-white font-mono">
-                      {rule.hostname || <span className="text-gray-400 italic">{t('settings.cloudflare.catchAll')}</span>}
+                      {rule.hostname || (
+                        <span className="text-gray-400 italic">
+                          {t('settings.cloudflare.catchAll')}
+                        </span>
+                      )}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">{rule.service}</span>
                   </div>
@@ -209,7 +234,12 @@ export function CloudflareSection() {
           {/* Summary */}
           {status.zoneName && status.tunnelName && (
             <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-400">
-              <span>{t('settings.cloudflare.routeSummary', { zone: status.zoneName, tunnel: status.tunnelName })}</span>
+              <span>
+                {t('settings.cloudflare.routeSummary', {
+                  zone: status.zoneName,
+                  tunnel: status.tunnelName,
+                })}
+              </span>
               {status.accessClientId && t('settings.cloudflare.accessConfigured')}
             </div>
           )}

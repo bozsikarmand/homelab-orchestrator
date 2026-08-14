@@ -2,7 +2,7 @@ slug: coolify-ghost
 name: Ghost
 displayName: Ghost
 description: Ghost is a content management system (CMS) and blogging platform.
-version: "5"
+version: '5'
 icon: app-window
 category: apps
 tags:
@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: MAIL_OPTIONS_AUTH_PASS
     label: MAIL OPTIONS AUTH PASS
     type: string
@@ -46,12 +46,12 @@ variables:
     label: MAIL OPTIONS SECURE
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: MAIL_OPTIONS_PORT
     label: MAIL OPTIONS PORT
     type: string
     required: false
-    default: "465"
+    default: '465'
   - name: MAIL_OPTIONS_SERVICE
     label: MAIL OPTIONS SERVICE
     type: string

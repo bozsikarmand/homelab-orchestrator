@@ -1,9 +1,9 @@
 slug: container-host
 name: Container Host
-displayName: "Container Host"
-description: "Shared container host for running marketplace services as Podman containers instead of dedicated Proxmox VMs. Deploy lightweight services here to save resources."
-version: "1.0"
-icon: "container"
+displayName: 'Container Host'
+description: 'Shared container host for running marketplace services as Podman containers instead of dedicated Proxmox VMs. Deploy lightweight services here to save resources.'
+version: '1.0'
+icon: 'container'
 category: core
 tags: [container, podman, host, platform, shared]
 
@@ -30,7 +30,7 @@ dependents: []
 ports:
   - port: 20000
     protocol: tcp
-    description: "Container service port range start (20000-29999)"
+    description: 'Container service port range start (20000-29999)'
 
 skipCloudflareDns: true
 skipTraefikRouter: true
@@ -40,13 +40,13 @@ variables:
     label: Container Port Range Start
     type: number
     default: 20000
-    description: "First port allocated to container services on this host"
+    description: 'First port allocated to container services on this host'
 
   - name: port_range_end
     label: Container Port Range End
     type: number
     default: 29999
-    description: "Last port allocated to container services on this host"
+    description: 'Last port allocated to container services on this host'
 
   - name: operator_ssh_public_key
     label: SSH Public Key (for debug access)

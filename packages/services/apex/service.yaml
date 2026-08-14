@@ -1,13 +1,13 @@
 slug: apex
 name: Oracle APEX
-displayName: "Oracle APEX Stack"
-description: "Full Oracle APEX environment with dedicated Database and Web VMs. Includes Oracle Database (19c/21c/23ai/26ai), APEX, ORDS, and Tomcat."
-version: "1.0.0"
-icon: "database"
+displayName: 'Oracle APEX Stack'
+description: 'Full Oracle APEX environment with dedicated Database and Web VMs. Includes Oracle Database (19c/21c/23ai/26ai), APEX, ORDS, and Tomcat.'
+version: '1.0.0'
+icon: 'database'
 category: development
 
 docs:
-  url: "https://apex.oracle.com"
+  url: 'https://apex.oracle.com'
   setup: |
     Two VMs are provisioned:
     1. Database VM — Oracle Database + APEX
@@ -38,127 +38,127 @@ dependents: []
 ports:
   - port: 1521
     protocol: tcp
-    description: "Oracle Database listener (DB VM)"
+    description: 'Oracle Database listener (DB VM)'
   - port: 8080
     protocol: tcp
-    description: "ORDS / APEX (Web VM)"
+    description: 'ORDS / APEX (Web VM)'
 
 variables:
   # --- Deployment mode ---
   - name: deployment_mode
     type: select
     required: false
-    label: "Deployment Mode"
-    description: "Single VM (everything on one VM) or Multi VM (separate DB + Web VMs)"
-    default: "multi"
+    label: 'Deployment Mode'
+    description: 'Single VM (everything on one VM) or Multi VM (separate DB + Web VMs)'
+    default: 'multi'
     options:
-      - value: "single"
-        label: "Single VM (all-in-one)"
-      - value: "multi"
-        label: "Multi VM (DB + Web separate)"
+      - value: 'single'
+        label: 'Single VM (all-in-one)'
+      - value: 'multi'
+        label: 'Multi VM (DB + Web separate)'
 
   # --- VM configuration ---
   - name: db_ip_address
     type: string
     required: true
-    label: "Database VM IP"
-    description: "IP address for the database VM (CIDR format, e.g., 10.0.0.30/24)"
-    showWhen: { field: "deployment_mode", value: "multi" }
+    label: 'Database VM IP'
+    description: 'IP address for the database VM (CIDR format, e.g., 10.0.0.30/24)'
+    showWhen: { field: 'deployment_mode', value: 'multi' }
 
   - name: web_ip_address
     type: string
     required: true
-    label: "Web VM IP"
-    description: "IP address for the web/ORDS VM (CIDR format, e.g., 10.0.0.31/24)"
-    showWhen: { field: "deployment_mode", value: "multi" }
+    label: 'Web VM IP'
+    description: 'IP address for the web/ORDS VM (CIDR format, e.g., 10.0.0.31/24)'
+    showWhen: { field: 'deployment_mode', value: 'multi' }
 
   - name: gateway
     type: string
     required: false
-    label: "Network Gateway"
+    label: 'Network Gateway'
     description: "Override the default gateway used by both VMs (e.g. 192.168.100.1). Leave empty to inherit from the org's defaultGateway, or to auto-derive .1 of the DB VM's subnet."
 
   - name: db_vm_id
     type: number
     required: false
-    label: "Database VM ID"
-    description: "Proxmox VM ID for the database (auto if empty)"
-    showWhen: { field: "deployment_mode", value: "multi" }
+    label: 'Database VM ID'
+    description: 'Proxmox VM ID for the database (auto if empty)'
+    showWhen: { field: 'deployment_mode', value: 'multi' }
 
   - name: web_vm_id
     type: number
     required: false
-    label: "Web VM ID"
-    description: "Proxmox VM ID for the web server (auto if empty)"
-    showWhen: { field: "deployment_mode", value: "multi" }
+    label: 'Web VM ID'
+    description: 'Proxmox VM ID for the web server (auto if empty)'
+    showWhen: { field: 'deployment_mode', value: 'multi' }
 
   - name: db_cpu_cores
     type: number
     required: false
-    label: "DB CPU Cores"
-    description: "CPU cores for the database VM"
+    label: 'DB CPU Cores'
+    description: 'CPU cores for the database VM'
     default: 4
 
   - name: db_memory_mb
     type: number
     required: false
-    label: "DB Memory (MB)"
-    description: "Memory for the database VM (minimum 8192)"
+    label: 'DB Memory (MB)'
+    description: 'Memory for the database VM (minimum 8192)'
     default: 8192
 
   - name: db_disk_size
     type: string
     required: false
-    label: "DB Disk Size"
-    description: "Disk size for the database VM"
-    default: "60G"
+    label: 'DB Disk Size'
+    description: 'Disk size for the database VM'
+    default: '60G'
 
   - name: web_cpu_cores
     type: number
     required: false
-    label: "Web CPU Cores"
-    description: "CPU cores for the web VM"
+    label: 'Web CPU Cores'
+    description: 'CPU cores for the web VM'
     default: 2
-    showWhen: { field: "deployment_mode", value: "multi" }
+    showWhen: { field: 'deployment_mode', value: 'multi' }
 
   - name: web_memory_mb
     type: number
     required: false
-    label: "Web Memory (MB)"
-    description: "Memory for the web VM"
+    label: 'Web Memory (MB)'
+    description: 'Memory for the web VM'
     default: 4096
-    showWhen: { field: "deployment_mode", value: "multi" }
+    showWhen: { field: 'deployment_mode', value: 'multi' }
 
   - name: web_disk_size
     type: string
     required: false
-    label: "Web Disk Size"
-    description: "Disk size for the web VM"
-    default: "40G"
-    showWhen: { field: "deployment_mode", value: "multi" }
+    label: 'Web Disk Size'
+    description: 'Disk size for the web VM'
+    default: '40G'
+    showWhen: { field: 'deployment_mode', value: 'multi' }
 
   # --- Oracle Database ---
   - name: oracle_version
     type: select
     required: false
-    label: "Oracle Version"
-    description: "Oracle Database version to install. The edition is determined by the version: 23ai/26ai exist only as Free, 19c/21c only as XE."
-    default: "26ai"
+    label: 'Oracle Version'
+    description: 'Oracle Database version to install. The edition is determined by the version: 23ai/26ai exist only as Free, 19c/21c only as XE.'
+    default: '26ai'
     options:
-      - value: "26ai"
-        label: "Oracle 26ai Free (latest)"
-      - value: "23ai"
-        label: "Oracle 23ai Free"
-      - value: "21c"
-        label: "Oracle 21c XE"
-      - value: "19c"
-        label: "Oracle 19c XE (requires manual RPM download)"
+      - value: '26ai'
+        label: 'Oracle 26ai Free (latest)'
+      - value: '23ai'
+        label: 'Oracle 23ai Free'
+      - value: '21c'
+        label: 'Oracle 21c XE'
+      - value: '19c'
+        label: 'Oracle 19c XE (requires manual RPM download)'
 
   - name: oracle_sys_password
     type: password
     required: false
-    label: "SYS Password"
-    description: "Oracle SYS/SYSTEM password"
+    label: 'SYS Password'
+    description: 'Oracle SYS/SYSTEM password'
     generate: true
     generateLength: 20
 
@@ -166,51 +166,51 @@ variables:
   - name: apex_version
     type: select
     required: false
-    label: "APEX Version"
-    description: "Oracle APEX version to install"
-    default: "26.1"
+    label: 'APEX Version'
+    description: 'Oracle APEX version to install'
+    default: '26.1'
     options:
-      - value: "26.1"
-        label: "Oracle APEX 26.1 (with AI / APEXlang support)"
-      - value: "24.2"
-        label: "Oracle APEX 24.2"
+      - value: '26.1'
+        label: 'Oracle APEX 26.1 (with AI / APEXlang support)'
+      - value: '24.2'
+        label: 'Oracle APEX 24.2'
 
   - name: apex_admin_password
     type: password
     required: false
-    label: "APEX Admin Password"
-    description: "APEX INTERNAL workspace ADMIN password"
+    label: 'APEX Admin Password'
+    description: 'APEX INTERNAL workspace ADMIN password'
     generate: true
     generateLength: 20
 
   - name: apex_admin_email
     type: string
     required: false
-    label: "APEX Admin Email"
-    description: "Email for the APEX ADMIN account"
-    default: "admin@localhost"
+    label: 'APEX Admin Email'
+    description: 'Email for the APEX ADMIN account'
+    default: 'admin@localhost'
 
   - name: apex_public_user_password
     type: password
     required: false
-    label: "APEX_PUBLIC_USER Password"
-    description: "Password for APEX_PUBLIC_USER database account"
+    label: 'APEX_PUBLIC_USER Password'
+    description: 'Password for APEX_PUBLIC_USER database account'
     generate: true
     generateLength: 24
 
   - name: apex_listener_password
     type: password
     required: false
-    label: "APEX_LISTENER Password"
-    description: "Password for APEX_LISTENER database account"
+    label: 'APEX_LISTENER Password'
+    description: 'Password for APEX_LISTENER database account'
     generate: true
     generateLength: 24
 
   - name: apex_rest_public_user_password
     type: password
     required: false
-    label: "APEX_REST_PUBLIC_USER Password"
-    description: "Password for APEX_REST_PUBLIC_USER database account"
+    label: 'APEX_REST_PUBLIC_USER Password'
+    description: 'Password for APEX_REST_PUBLIC_USER database account'
     generate: true
     generateLength: 24
 
@@ -218,24 +218,24 @@ variables:
   - name: ords_version
     type: select
     required: false
-    label: "ORDS Version"
-    description: "Oracle REST Data Services version"
-    default: "26.1.1"
+    label: 'ORDS Version'
+    description: 'Oracle REST Data Services version'
+    default: '26.1.1'
     options:
-      - value: "26.1.1"
-        label: "ORDS 26.1.1 (latest stable)"
-      - value: "25.4.2.050.2119"
-        label: "ORDS 25.4.2"
-      - value: "25.1.0.123.4567"
-        label: "ORDS 25.1"
-      - value: "24.4.0.345.6789"
-        label: "ORDS 24.4"
+      - value: '26.1.1'
+        label: 'ORDS 26.1.1 (latest stable)'
+      - value: '25.4.2.050.2119'
+        label: 'ORDS 25.4.2'
+      - value: '25.1.0.123.4567'
+        label: 'ORDS 25.1'
+      - value: '24.4.0.345.6789'
+        label: 'ORDS 24.4'
 
   - name: ords_public_user_password
     type: password
     required: false
-    label: "ORDS_PUBLIC_USER Password"
-    description: "Password for ORDS_PUBLIC_USER database account"
+    label: 'ORDS_PUBLIC_USER Password'
+    description: 'Password for ORDS_PUBLIC_USER database account'
     generate: true
     generateLength: 24
 
@@ -243,122 +243,122 @@ variables:
   - name: tomcat_version
     type: select
     required: false
-    label: "Tomcat Version"
-    description: "Apache Tomcat version (must be 9.x for ORDS compatibility)"
-    default: "9.0.118"
+    label: 'Tomcat Version'
+    description: 'Apache Tomcat version (must be 9.x for ORDS compatibility)'
+    default: '9.0.118'
     options:
-      - value: "9.0.118"
-        label: "Tomcat 9.0.118 (latest stable)"
-      - value: "9.0.113"
-        label: "Tomcat 9.0.113"
-      - value: "9.0.116"
-        label: "Tomcat 9.0.116"
-      - value: "9.0.119"
-        label: "Tomcat 9.0.119"
+      - value: '9.0.118'
+        label: 'Tomcat 9.0.118 (latest stable)'
+      - value: '9.0.113'
+        label: 'Tomcat 9.0.113'
+      - value: '9.0.116'
+        label: 'Tomcat 9.0.116'
+      - value: '9.0.119'
+        label: 'Tomcat 9.0.119'
 
   # --- APEX Workspace (optional) ---
   - name: workspace_name
     type: string
     required: false
-    label: "Workspace Name"
-    description: "APEX workspace to create (leave empty to skip)"
+    label: 'Workspace Name'
+    description: 'APEX workspace to create (leave empty to skip)'
 
   - name: workspace_password
     type: password
     required: false
-    label: "Workspace Schema Password"
-    description: "Password for the workspace schema"
+    label: 'Workspace Schema Password'
+    description: 'Password for the workspace schema'
     generate: true
     generateLength: 20
 
   - name: dev_username
     type: string
     required: false
-    label: "Developer Username"
-    description: "Developer user for the workspace"
+    label: 'Developer Username'
+    description: 'Developer user for the workspace'
 
   - name: dev_password
     type: password
     required: false
-    label: "Developer Password"
-    description: "Developer user password"
+    label: 'Developer Password'
+    description: 'Developer user password'
     generate: true
     generateLength: 20
 
   - name: dev_email
     type: string
     required: false
-    label: "Developer Email"
-    description: "Developer user email"
-    default: "dev@localhost"
+    label: 'Developer Email'
+    description: 'Developer user email'
+    default: 'dev@localhost'
 
   # --- Custom Application ---
   - name: install_custom_app
     type: boolean
     required: false
-    label: "Install Custom Application"
-    description: "Install custom PL/SQL packages, Java libraries, database schemas (LIB, LIB_LOG, PORTFOLIO), and REST API endpoints"
+    label: 'Install Custom Application'
+    description: 'Install custom PL/SQL packages, Java libraries, database schemas (LIB, LIB_LOG, PORTFOLIO), and REST API endpoints'
     default: false
 
   - name: lib_password
     type: password
     required: false
-    label: "LIB Schema Password"
-    description: "Password for the LIB schema"
+    label: 'LIB Schema Password'
+    description: 'Password for the LIB schema'
     generate: true
     generateLength: 20
-    showWhen: { field: "install_custom_app", value: true }
+    showWhen: { field: 'install_custom_app', value: true }
 
   - name: lib_log_password
     type: password
     required: false
-    label: "LIB_LOG Schema Password"
-    description: "Password for the LIB_LOG schema"
+    label: 'LIB_LOG Schema Password'
+    description: 'Password for the LIB_LOG schema'
     generate: true
     generateLength: 20
-    showWhen: { field: "install_custom_app", value: true }
+    showWhen: { field: 'install_custom_app', value: true }
 
   - name: portfolio_schema_password
     type: password
     required: false
-    label: "PORTFOLIO Schema Password"
-    description: "Password for the PORTFOLIO schema (REST API)"
+    label: 'PORTFOLIO Schema Password'
+    description: 'Password for the PORTFOLIO schema (REST API)'
     generate: true
     generateLength: 20
-    showWhen: { field: "install_custom_app", value: true }
+    showWhen: { field: 'install_custom_app', value: true }
 
   - name: install_nexus_schema
     type: boolean
     required: false
-    label: "Install Nexus Schema"
-    description: "Install Nexus domain tables (venues, performances, hours, assignments) in the NXS schema. Requires Custom Application (LIB tables must exist)."
+    label: 'Install Nexus Schema'
+    description: 'Install Nexus domain tables (venues, performances, hours, assignments) in the NXS schema. Requires Custom Application (LIB tables must exist).'
     default: false
-    showWhen: { field: "install_custom_app", value: true }
+    showWhen: { field: 'install_custom_app', value: true }
 
   - name: nxs_password
     type: password
     required: false
-    label: "NXS Schema Password"
-    description: "Password for the NXS schema (Nexus domain tables)"
+    label: 'NXS Schema Password'
+    description: 'Password for the NXS schema (Nexus domain tables)'
     generate: true
     generateLength: 20
-    showWhen: { field: "install_nexus_schema", value: true }
+    showWhen: { field: 'install_nexus_schema', value: true }
 
   - name: nxs_log_password
     type: password
     required: false
-    label: "NXS_LOG Schema Password"
-    description: "Password for the NXS_LOG schema (Nexus audit logs)"
+    label: 'NXS_LOG Schema Password'
+    description: 'Password for the NXS_LOG schema (Nexus audit logs)'
     generate: true
     generateLength: 20
-    showWhen: { field: "install_nexus_schema", value: true }
+    showWhen: { field: 'install_nexus_schema', value: true }
 
   # --- AI Integration (Gemini via OpenBao Agent) ---
   - name: enable_ai_integration
     type: boolean
     required: false
-    label: "Enable AI Integration (Gemini)"
-    description: "Set up the Oracle DB to call Google Gemini for embeddings and chat. Creates the OPENBAO_SECRETS directory, grants the network ACL to LIB, and registers an OpenBao Agent template for the API key."
+    label: 'Enable AI Integration (Gemini)'
+    description: 'Set up the Oracle DB to call Google Gemini for embeddings and chat. Creates the OPENBAO_SECRETS directory, grants the network ACL to LIB, and registers an OpenBao Agent template for the API key.'
     default: false
     showWhen:
       field: install_custom_app
@@ -367,8 +367,8 @@ variables:
   - name: gemini_api_key
     type: password
     required: false
-    label: "Gemini API Key"
-    description: "Your Google Gemini API key from aistudio.google.com. Stored securely in OpenBao and rendered to a local file on the DB VM by the OpenBao Agent. Leave empty to set it later."
+    label: 'Gemini API Key'
+    description: 'Your Google Gemini API key from aistudio.google.com. Stored securely in OpenBao and rendered to a local file on the DB VM by the OpenBao Agent. Leave empty to set it later.'
     showWhen:
       field: enable_ai_integration
       value: true
@@ -377,7 +377,7 @@ variables:
   - name: enable_geoip
     type: boolean
     required: false
-    label: "Enable GeoIP (MaxMind GeoLite2-City)"
+    label: 'Enable GeoIP (MaxMind GeoLite2-City)'
     description: "Populate LIB.lib_geoip_blocks_v4 / lib_geoip_blocks_v6 / lib_geoip_locations from MaxMind. The orchestrator's weekly refresh-geoip BullMQ job downloads the GeoLite2-City CSV with the credentials below."
     default: false
     showWhen:
@@ -387,8 +387,8 @@ variables:
   - name: maxmind_account_id
     type: password
     required: false
-    label: "MaxMind Account ID"
-    description: "Numeric account ID from your MaxMind account (Account → Manage License Keys). Stored in OpenBao at secret/services/apex/<service-id> alongside other APEX secrets."
+    label: 'MaxMind Account ID'
+    description: 'Numeric account ID from your MaxMind account (Account → Manage License Keys). Stored in OpenBao at secret/services/apex/<service-id> alongside other APEX secrets.'
     showWhen:
       field: enable_geoip
       value: true
@@ -396,8 +396,8 @@ variables:
   - name: maxmind_license_key
     type: password
     required: false
-    label: "MaxMind License Key"
-    description: "License key paired with the MaxMind account ID. Same OpenBao path as the account ID."
+    label: 'MaxMind License Key'
+    description: 'License key paired with the MaxMind account ID. Same OpenBao path as the account ID.'
     showWhen:
       field: enable_geoip
       value: true
@@ -406,31 +406,31 @@ variables:
   - name: domain
     type: string
     required: false
-    label: "Domain"
-    description: "Domain for the APEX instance (e.g., apex.example.com)"
+    label: 'Domain'
+    description: 'Domain for the APEX instance (e.g., apex.example.com)'
 
   # --- Git integration (optional) ---
   - name: git_repo_url
     type: string
     required: false
-    label: "Git Repository URL"
-    description: "SSH URL of the git repository for APEX app export/import (e.g., git@gitlab.com:org/apex-apps.git). Leave empty to disable git sync."
+    label: 'Git Repository URL'
+    description: 'SSH URL of the git repository for APEX app export/import (e.g., git@gitlab.com:org/apex-apps.git). Leave empty to disable git sync.'
 
   - name: git_branch
     type: string
     required: false
-    label: "Git Branch"
-    description: "Branch to use for APEX app export/import"
-    default: "main"
+    label: 'Git Branch'
+    description: 'Branch to use for APEX app export/import'
+    default: 'main'
 
   - name: git_deploy_key
     type: password
     required: false
-    label: "Git Deploy Key"
+    label: 'Git Deploy Key'
     description: "SSH private key for git push. Stored in OpenBao alongside other APEX secrets. Leave empty to use the orchestrator's default key."
 
 terraform:
-  module: "./terraform"
+  module: './terraform'
   variableMapping:
     deployment_mode: deployment_mode
     db_ip_address: db_ip_address
@@ -471,17 +471,17 @@ terraform:
     domain: domain
   outputs:
     - name: db_vm_ip
-      label: "Database VM IP"
+      label: 'Database VM IP'
     - name: web_vm_ip
-      label: "Web VM IP"
+      label: 'Web VM IP'
     - name: web_url
-      label: "Web URL"
+      label: 'Web URL'
     - name: apex_url
-      label: "APEX URL"
+      label: 'APEX URL'
     - name: apex_admin_url
-      label: "APEX Admin URL"
+      label: 'APEX Admin URL'
     - name: db_connection_string
-      label: "Database Connection String"
+      label: 'Database Connection String'
 
 # OpenBao Agent template registration (only effective when
 # enable_ai_integration is true and the agent is installed). The deploy
@@ -496,21 +496,21 @@ openbaoAgentTemplates:
     name: gemini-api-key
     field: gemini_api_key
     destination: /var/lib/openbao-agent/rendered/gemini-api-key
-    perms: "0640"
+    perms: '0640'
   - vmRole: db
     name: workspace-password
     field: workspace_password
     destination: /var/lib/openbao-agent/rendered/workspace-password
-    perms: "0640"
+    perms: '0640'
 
 postDeploy:
   - type: ssh
-    command: "echo '{\"apex_admin_password\": \"'$(cat /tmp/.apex-admin-pw 2>/dev/null || echo 'see-config')'\"}'"
+    command: 'echo ''{"apex_admin_password": "''$(cat /tmp/.apex-admin-pw 2>/dev/null || echo ''see-config'')''"}'''
     saveAs: apex_credentials
 
 healthCheck:
   type: http
-  path: "/ords/apex"
+  path: '/ords/apex'
   port: 8080
   interval: 60
   timeout: 15

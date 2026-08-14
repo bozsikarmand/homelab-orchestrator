@@ -133,9 +133,9 @@ services:
       - --config
       - /app/config.yaml
       - --port
-      - "4000"
+      - '4000'
       - --num_workers
-      - "8"
+      - '8'
   postgres:
     image: postgres:16-alpine
     environment:

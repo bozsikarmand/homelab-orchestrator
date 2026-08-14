@@ -1,9 +1,9 @@
 slug: docker-host
 name: Docker Host
-displayName: "Docker Host (App Platform)"
+displayName: 'Docker Host (App Platform)'
 description: "Shared container host VM for git-deployed applications. Apps (catalog: 'Application (Git)') run as containers on this host. One host can serve many apps."
-version: "1.0"
-icon: "container"
+version: '1.0'
+icon: 'container'
 category: apps
 tags: [docker, containers, platform, apps]
 
@@ -29,7 +29,7 @@ dependents: []
 ports:
   - port: 10000
     protocol: tcp
-    description: "App port range start (10000-10100)"
+    description: 'App port range start (10000-10100)'
 
 skipCloudflareDns: true
 skipTraefikRouter: true

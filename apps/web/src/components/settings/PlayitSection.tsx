@@ -15,7 +15,10 @@ export function PlayitSection() {
   // Load current value
   const { data: currentConfig } = useQuery({
     queryKey: ['playit-config'],
-    queryFn: () => api.get<{ value: string | null }>('/settings/config/playit.secretKey').catch(() => ({ value: null })),
+    queryFn: () =>
+      api
+        .get<{ value: string | null }>('/settings/config/playit.secretKey')
+        .catch(() => ({ value: null })),
   });
 
   const save = async () => {
@@ -36,7 +39,9 @@ export function PlayitSection() {
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-2">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('settings.playit.title')}</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          {t('settings.playit.title')}
+        </h2>
         {configured && (
           <span className="flex items-center gap-1 text-sm text-green-600 dark:text-green-400">
             <CheckCircle className="w-4 h-4" /> {t('settings.playit.configured')}
@@ -44,15 +49,30 @@ export function PlayitSection() {
         )}
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-        {t('settings.playit.description')}{' '}
-        {t('settings.playit.getKey')} <a href="https://playit.gg/account/setup/wizard/new-account/docker/docker-name" target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:text-brand-500 underline">playit.gg</a>.
+        {t('settings.playit.description')} {t('settings.playit.getKey')}{' '}
+        <a
+          href="https://playit.gg/account/setup/wizard/new-account/docker/docker-name"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-brand-600 hover:text-brand-500 underline"
+        >
+          playit.gg
+        </a>
+        .
       </p>
       <div className="flex gap-2">
         <input
           type="password"
           value={secretKey}
-          onChange={(e) => { setSecretKey(e.target.value); setSaved(false); }}
-          placeholder={configured ? t('settings.playit.placeholderConfigured') : t('settings.playit.placeholderNew')}
+          onChange={(e) => {
+            setSecretKey(e.target.value);
+            setSaved(false);
+          }}
+          placeholder={
+            configured
+              ? t('settings.playit.placeholderConfigured')
+              : t('settings.playit.placeholderNew')
+          }
           className="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
         />
         <button

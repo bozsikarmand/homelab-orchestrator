@@ -59,8 +59,18 @@ export default function Jobs() {
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
             <thead className="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                {[t('common.type'), t('jobs.target'), t('common.status'), t('jobs.progress'), t('common.created'), t('common.actions')].map((h) => (
-                  <th key={h} className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                {[
+                  t('common.type'),
+                  t('jobs.target'),
+                  t('common.status'),
+                  t('jobs.progress'),
+                  t('common.created'),
+                  t('common.actions'),
+                ].map((h) => (
+                  <th
+                    key={h}
+                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400"
+                  >
                     {h}
                   </th>
                 ))}
@@ -68,7 +78,10 @@ export default function Jobs() {
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
               {jobs.map((job: any) => (
-                <tr key={job.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                <tr
+                  key={job.id}
+                  className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                >
                   <td className="whitespace-nowrap px-6 py-4">
                     <span className="text-sm font-medium text-gray-900 dark:text-white">
                       {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
@@ -89,7 +102,9 @@ export default function Jobs() {
                             style={{ width: `${job.progress}%` }}
                           />
                         </div>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">{job.progress}%</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                          {job.progress}%
+                        </span>
                       </div>
                     )}
                   </td>
@@ -136,8 +151,13 @@ export default function Jobs() {
       {viewingJobId && (
         <div className="mt-6">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('jobs.viewLogs')}</h2>
-            <button onClick={() => setViewingJobId(null)} className="text-sm text-gray-400 hover:text-gray-600">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              {t('jobs.viewLogs')}
+            </h2>
+            <button
+              onClick={() => setViewingJobId(null)}
+              className="text-sm text-gray-400 hover:text-gray-600"
+            >
               {t('jobs.close')}
             </button>
           </div>

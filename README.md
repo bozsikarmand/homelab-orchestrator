@@ -64,14 +64,14 @@ packages/
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Runtime | Node.js 22, TypeScript 6 |
-| Frontend | React, Vite, Tailwind v4, react-i18next |
-| Backend | Express, Prisma 7, BullMQ, Redis |
-| Infrastructure | OpenTofu, Proxmox API, Cloudflare API |
-| Auth | Bootstrap JWT + Keycloak OIDC, httpOnly cookies |
-| CI/CD | GitLab CI (lint, test, build, container, security scan) |
+| Layer          | Technology                                              |
+| -------------- | ------------------------------------------------------- |
+| Runtime        | Node.js 22, TypeScript 6                                |
+| Frontend       | React, Vite, Tailwind v4, react-i18next                 |
+| Backend        | Express, Prisma 7, BullMQ, Redis                        |
+| Infrastructure | OpenTofu, Proxmox API, Cloudflare API                   |
+| Auth           | Bootstrap JWT + Keycloak OIDC, httpOnly cookies         |
+| CI/CD          | GitLab CI (lint, test, build, container, security scan) |
 
 ## License
 

@@ -7,27 +7,42 @@ import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
 
-export async function handleBackupIntegrityReport(job: { data: { jobId: string; reportId: string; targetId: string } }): Promise<void> {
+export async function handleBackupIntegrityReport(job: {
+  data: { jobId: string; reportId: string; targetId: string };
+}): Promise<void> {
   const { jobId, reportId, targetId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
-  await backupIntegrityReportRepository.update({ where: { id: reportId }, data: { status: 'RUNNING' } });
+  await jobRepository.update({
+    where: { id: jobId },
+    data: { status: 'RUNNING', startedAt: new Date() },
+  });
+  await backupIntegrityReportRepository.update({
+    where: { id: reportId },
+    data: { status: 'RUNNING' },
+  });
 
   const target = await backupTargetRepository.findUnique({ where: { id: targetId } });
   if (!target) {
-    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' } });
-    await backupIntegrityReportRepository.update({ where: { id: reportId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' } });
+    await jobRepository.update({
+      where: { id: jobId },
+      data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' },
+    });
+    await backupIntegrityReportRepository.update({
+      where: { id: reportId },
+      data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' },
+    });
     return;
   }
 
   const targetConfig = target.config as Record<string, unknown>;
-  const repo = target.type === 'LOCAL'
-    ? String(targetConfig.path || '/data/backups/restic')
-    : `s3:${targetConfig.endpoint}/${targetConfig.bucket}`;
+  const repo =
+    target.type === 'LOCAL'
+      ? String(targetConfig.path || '/data/backups/restic')
+      : `s3:${targetConfig.endpoint}/${targetConfig.bucket}`;
 
   const env: Record<string, string> = {
-    ...process.env as Record<string, string>,
+    ...(process.env as Record<string, string>),
     RESTIC_REPOSITORY: repo,
     RESTIC_PASSWORD: process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '',
   };
@@ -39,7 +54,10 @@ export async function handleBackupIntegrityReport(job: { data: { jobId: string; 
   try {
     await logger.info(`Starting restic check on ${repo}`);
     const start = Date.now();
-    const { stdout, stderr } = await execFileAsync('restic', ['check', '--read-data-subset=10%'], { env, timeout: 3600000 });
+    const { stdout, stderr } = await execFileAsync('restic', ['check', '--read-data-subset=10%'], {
+      env,
+      timeout: 3600000,
+    });
     const durationMs = Date.now() - start;
     await logger.info(stdout);
     if (stderr) await logger.warn(stderr);

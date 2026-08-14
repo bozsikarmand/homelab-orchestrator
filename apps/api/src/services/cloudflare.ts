@@ -74,7 +74,11 @@ export class CloudflareClient {
       },
     });
 
-    const data = await res.json() as { success: boolean; result: T; errors?: Array<{ message: string }> };
+    const data = (await res.json()) as {
+      success: boolean;
+      result: T;
+      errors?: Array<{ message: string }>;
+    };
     if (!data.success) {
       const msg = data.errors?.[0]?.message || `CF API error (${res.status})`;
       throw new Error(msg);
@@ -87,7 +91,12 @@ export class CloudflareClient {
     const res = await fetch(`${CF_API}/user/tokens/verify`, {
       headers: { Authorization: `Bearer ${this.token}` },
     });
-    const data = await res.json() as { success: boolean; result: { id: string; status: string }; errors?: Array<{ message: string }>; messages?: Array<{ message: string }> };
+    const data = (await res.json()) as {
+      success: boolean;
+      result: { id: string; status: string };
+      errors?: Array<{ message: string }>;
+      messages?: Array<{ message: string }>;
+    };
     if (!data.success) {
       const msg = data.errors?.[0]?.message || `CF verify failed (${res.status})`;
       logger.error('CF verify response:', JSON.stringify(data));
@@ -109,7 +118,7 @@ export class CloudflareClient {
   /** List tunnels for an account. */
   async listTunnels(accountId: string): Promise<CfTunnel[]> {
     const tunnels = await this.request<CfTunnel[]>(
-      `/accounts/${accountId}/cfd_tunnel?per_page=50&is_deleted=false`,
+      `/accounts/${accountId}/cfd_tunnel?per_page=50&is_deleted=false`
     );
     return tunnels;
   }
@@ -122,7 +131,7 @@ export class CloudflareClient {
   /** Get tunnel configuration (ingress rules). */
   async getTunnelConfig(accountId: string, tunnelId: string): Promise<CfTunnelConfig> {
     const result = await this.request<{ config: CfTunnelConfig }>(
-      `/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`,
+      `/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`
     );
     return result.config;
   }
@@ -131,7 +140,7 @@ export class CloudflareClient {
   async updateTunnelConfig(
     accountId: string,
     tunnelId: string,
-    config: CfTunnelConfig,
+    config: CfTunnelConfig
   ): Promise<void> {
     await this.request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`, {
       method: 'PUT',
@@ -148,16 +157,16 @@ export class CloudflareClient {
     accountId: string,
     tunnelId: string,
     hostname: string,
-    service: string,
+    service: string
   ): Promise<boolean> {
     const config = await this.getTunnelConfig(accountId, tunnelId);
     const ingress = config.ingress || [];
 
     // Skip if already exists
-    if (ingress.some(r => r.hostname === hostname)) return false;
+    if (ingress.some((r) => r.hostname === hostname)) return false;
 
     // Insert before catch-all (last rule without hostname)
-    const catchAllIndex = ingress.findIndex(r => !r.hostname);
+    const catchAllIndex = ingress.findIndex((r) => !r.hostname);
     const newRule: CfIngressRule = { hostname, service };
 
     if (catchAllIndex >= 0) {
@@ -173,14 +182,10 @@ export class CloudflareClient {
   }
 
   /** Remove an ingress rule by hostname. */
-  async removeIngressRule(
-    accountId: string,
-    tunnelId: string,
-    hostname: string,
-  ): Promise<boolean> {
+  async removeIngressRule(accountId: string, tunnelId: string, hostname: string): Promise<boolean> {
     const config = await this.getTunnelConfig(accountId, tunnelId);
     const ingress = config.ingress || [];
-    const filtered = ingress.filter(r => r.hostname !== hostname);
+    const filtered = ingress.filter((r) => r.hostname !== hostname);
     if (filtered.length === ingress.length) return false;
     await this.updateTunnelConfig(accountId, tunnelId, { ingress: filtered });
     return true;
@@ -197,7 +202,7 @@ export class CloudflareClient {
     zoneId: string,
     name: string,
     tunnelId: string,
-    proxied = true,
+    proxied = true
   ): Promise<CfDnsRecord> {
     return this.request(`/zones/${zoneId}/dns_records`, {
       method: 'POST',
@@ -219,10 +224,7 @@ export class CloudflareClient {
   }
 
   /** Create an Access service token for machine-to-machine auth. */
-  async createAccessServiceToken(
-    accountId: string,
-    name: string,
-  ): Promise<CfAccessServiceToken> {
+  async createAccessServiceToken(accountId: string, name: string): Promise<CfAccessServiceToken> {
     return this.request(`/accounts/${accountId}/access/service_tokens`, {
       method: 'POST',
       body: JSON.stringify({ name, duration: '8760h' }), // 1 year

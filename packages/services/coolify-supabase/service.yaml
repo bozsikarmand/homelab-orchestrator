@@ -31,7 +31,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_PASSWORD_JWT
     label: PASSWORD JWT
     type: password
@@ -88,27 +88,27 @@ variables:
     label: KONG STORAGE CONNECT TIMEOUT
     type: string
     required: false
-    default: "60"
+    default: '60'
   - name: KONG_STORAGE_WRITE_TIMEOUT
     label: KONG STORAGE WRITE TIMEOUT
     type: string
     required: false
-    default: "3600"
+    default: '3600'
   - name: KONG_STORAGE_READ_TIMEOUT
     label: KONG STORAGE READ TIMEOUT
     type: string
     required: false
-    default: "3600"
+    default: '3600'
   - name: KONG_STORAGE_REQUEST_BUFFERING
     label: KONG STORAGE REQUEST BUFFERING
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: KONG_STORAGE_RESPONSE_BUFFERING
     label: KONG STORAGE RESPONSE BUFFERING
     type: string
     required: false
-    default: "false"
+    default: 'false'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

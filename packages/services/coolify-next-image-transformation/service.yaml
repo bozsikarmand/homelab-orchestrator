@@ -32,12 +32,12 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ALLOWED_REMOTE_DOMAINS
     label: ALLOWED REMOTE DOMAINS
     type: string
     required: false
-    default: "*"
+    default: '*'
   - name: IMGPROXY_URL
     label: IMGPROXY URL
     type: string

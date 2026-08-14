@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_TRIGGER_3000
     label: FQDN TRIGGER 3000
     type: string
@@ -87,7 +87,7 @@ variables:
     label: DEV OTEL EXPORTER OTLP ENDPOINT
     type: string
     required: false
-    default: ""
+    default: ''
   - name: DEPLOY_REGISTRY_HOST
     label: DEPLOY REGISTRY HOST
     type: string
@@ -133,17 +133,17 @@ variables:
     label: DEFAULT ORG EXECUTION CONCURRENCY LIMIT
     type: string
     required: false
-    default: "300"
+    default: '300'
   - name: DEFAULT_ENV_EXECUTION_CONCURRENCY_LIMIT
     label: DEFAULT ENV EXECUTION CONCURRENCY LIMIT
     type: string
     required: false
-    default: "100"
+    default: '100'
   - name: AUTH_GITHUB_CLIENT_ID
     label: AUTH GITHUB CLIENT ID
     type: string
     required: false
-    default: ""
+    default: ''
   - name: AUTH_GITHUB_CLIENT_SECRET
     label: AUTH GITHUB CLIENT SECRET
     type: password
@@ -203,12 +203,12 @@ variables:
     label: INTERNAL OTEL TRACE LOGGING ENABLED
     type: string
     required: false
-    default: "0"
+    default: '0'
   - name: TRIGGER_TELEMETRY_DISABLED
     label: TRIGGER TELEMETRY DISABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

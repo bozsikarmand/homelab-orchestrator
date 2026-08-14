@@ -90,8 +90,7 @@ restorable without touching production schemas. Prints per-schema
 
 ### `em-express.sh enable|disable|status`
 
-Enables/disables EM Express (`DBMS_XDB_CONFIG.sethttpsport`, default port
-5500) for the CDB and PDB, and opens/closes the port in firewalld to match.
+Enables/disables EM Express (`DBMS_XDB_CONFIG.sethttpsport`, default port 5500) for the CDB and PDB, and opens/closes the port in firewalld to match.
 `status` prints `CDB https port:` / `PDB https port:` lines.
 
 - Env: `PDB_NAME`, `SQLCL`, `EM_PORT` (default `5500`)

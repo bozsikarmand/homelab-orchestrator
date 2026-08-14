@@ -2,7 +2,7 @@ slug: coolify-odoo
 name: Odoo
 displayName: Odoo
 description: Odoo is a suite of open-source business apps that cover all your company needs.
-version: "18"
+version: '18'
 icon: app-window
 category: apps
 tags:
@@ -33,7 +33,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

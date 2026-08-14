@@ -23,8 +23,10 @@ const execFileAsync = promisify(execFile);
 // Input validation helpers for Terraform variables (F-P2c-001 defence)
 // ---------------------------------------------------------------------------
 
-const IP_CIDR_RE = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/(?:[0-9]|[1-2][0-9]|3[0-2]))?$/;
-const HOSTNAME_RE = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+const IP_CIDR_RE =
+  /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/(?:[0-9]|[1-2][0-9]|3[0-2]))?$/;
+const HOSTNAME_RE =
+  /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 const POSIX_USERNAME_RE = /^[a-z_]([a-z0-9_-]{0,31})$/;
 
 function validateIpCidr(value: unknown, field: string): string {
@@ -85,7 +87,10 @@ async function getOrchestratorPublicKey(): Promise<string | null> {
  * Write a provider.tf file to the workspace for Proxmox SSH access.
  * The bpg/proxmox provider needs SSH to upload cloud-init files to the node.
  */
-export async function writeProviderConfig(workspacePath: string, provider: Provider): Promise<void> {
+export async function writeProviderConfig(
+  workspacePath: string,
+  provider: Provider
+): Promise<void> {
   if (provider.type !== 'PROXMOX') return;
 
   const creds = provider.credentials as Record<string, unknown>;
@@ -93,7 +98,10 @@ export async function writeProviderConfig(workspacePath: string, provider: Provi
   // Write SSH private key to file if provided in credentials (fallback for non-containerized)
   if (creds.sshPrivateKey) {
     const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
-    const mountedKeyExists = await fs.access(sshKeyPath).then(() => true).catch(() => false);
+    const mountedKeyExists = await fs
+      .access(sshKeyPath)
+      .then(() => true)
+      .catch(() => false);
     if (!mountedKeyExists) {
       const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
       const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
@@ -180,7 +188,7 @@ export async function buildTfVars(
   provider: Provider,
   ephemeralKeys: Map<string, EphemeralKeyPair>,
   orgSettings: Record<string, unknown> = {},
-  serviceSlug?: string,
+  serviceSlug?: string
 ): Promise<Record<string, unknown>> {
   const vars: Record<string, unknown> = {};
   const creds = provider.credentials as Record<string, unknown>;
@@ -200,7 +208,7 @@ export async function buildTfVars(
         }
       }
       const len = variable.generateLength || 24;
-      effectiveConfig[variable.name] = randomBytes(Math.ceil(len * 3 / 4))
+      effectiveConfig[variable.name] = randomBytes(Math.ceil((len * 3) / 4))
         .toString('base64url')
         .substring(0, len);
     }
@@ -249,7 +257,12 @@ export async function buildTfVars(
   for (const variable of definition.variables ?? []) {
     const tfName = variable.name;
     if (variable.type === 'password' && !mappedKeys.has(tfName)) continue;
-    if (effectiveConfig[tfName] !== undefined && !(tfName in vars) && !mappedKeys.has(tfName) && !internalKeys.has(tfName)) {
+    if (
+      effectiveConfig[tfName] !== undefined &&
+      !(tfName in vars) &&
+      !mappedKeys.has(tfName) &&
+      !internalKeys.has(tfName)
+    ) {
       vars[tfName] = effectiveConfig[tfName];
     }
   }
@@ -264,7 +277,7 @@ export async function buildTfVars(
   };
 
   // Inject standard infrastructure variables
-  const hasOwnIpVars = (definition.variables ?? []).some(v => v.name.includes('ip_address'));
+  const hasOwnIpVars = (definition.variables ?? []).some((v) => v.name.includes('ip_address'));
   if (!hasOwnIpVars) {
     if (config.vm_id !== undefined) vars['vm_id'] = Number(config.vm_id);
     if (config.ip_address) {
@@ -346,8 +359,15 @@ export async function buildTfVars(
   } else {
     const globalUserKey = config.ssh_public_key ? [String(config.ssh_public_key)] : [];
     for (const [prefix, key] of ephemeralKeys) {
-      const perVmKey = config[`${prefix}_ssh_public_key`] ? [String(config[`${prefix}_ssh_public_key`])] : [];
-      vars[`${prefix}_ssh_public_keys`] = [key.publicKey, ...providerSshKeys, ...perVmKey, ...globalUserKey];
+      const perVmKey = config[`${prefix}_ssh_public_key`]
+        ? [String(config[`${prefix}_ssh_public_key`])]
+        : [];
+      vars[`${prefix}_ssh_public_keys`] = [
+        key.publicKey,
+        ...providerSshKeys,
+        ...perVmKey,
+        ...globalUserKey,
+      ];
       vars[`${prefix}_ssh_private_key_path`] = key.privateKeyPath;
     }
   }
@@ -392,16 +412,16 @@ export async function buildTfVars(
   // Inject central SMTP config for APEX DB provisioning
   // (reads from SystemConfig at runtime, falls back to env vars)
   const configService = getConfigService();
-  const smtpHost = await configService.getConfig<string>('smtp.host') || process.env.SMTP_HOST;
+  const smtpHost = (await configService.getConfig<string>('smtp.host')) || process.env.SMTP_HOST;
   if (smtpHost) {
     vars['smtp_host'] = smtpHost;
-    const smtpPort = await configService.getConfig<string>('smtp.port') || process.env.SMTP_PORT;
+    const smtpPort = (await configService.getConfig<string>('smtp.port')) || process.env.SMTP_PORT;
     if (smtpPort) vars['smtp_port'] = smtpPort;
-    const smtpUser = await configService.getConfig<string>('smtp.user') || process.env.SMTP_USER;
+    const smtpUser = (await configService.getConfig<string>('smtp.user')) || process.env.SMTP_USER;
     if (smtpUser) vars['smtp_user'] = smtpUser;
-    const smtpPass = await configService.getConfig<string>('smtp.pass') || process.env.SMTP_PASS;
+    const smtpPass = (await configService.getConfig<string>('smtp.pass')) || process.env.SMTP_PASS;
     if (smtpPass) vars['smtp_pass'] = smtpPass;
-    const smtpFrom = await configService.getConfig<string>('smtp.from') || process.env.SMTP_FROM;
+    const smtpFrom = (await configService.getConfig<string>('smtp.from')) || process.env.SMTP_FROM;
     if (smtpFrom) vars['smtp_from'] = smtpFrom;
   }
 
@@ -414,14 +434,26 @@ export async function buildTfVars(
       vars[key] = validateIpCidr(value, key);
     } else if (lower === 'gateway' || lower.endsWith('_gateway')) {
       vars[key] = validateIpCidr(value, key);
-    } else if (lower === 'hostname' || lower.endsWith('_hostname') || lower === 'domain' || lower.endsWith('_domain')) {
+    } else if (
+      lower === 'hostname' ||
+      lower.endsWith('_hostname') ||
+      lower === 'domain' ||
+      lower.endsWith('_domain')
+    ) {
       vars[key] = validateHostname(value, key);
     } else if (
-      lower === 'ssh_user' || lower === 'cloud_init_user' || lower === 'ssh_bastion_user' ||
-      lower.endsWith('_ssh_user') || lower.endsWith('_bastion_user')
+      lower === 'ssh_user' ||
+      lower === 'cloud_init_user' ||
+      lower === 'ssh_bastion_user' ||
+      lower.endsWith('_ssh_user') ||
+      lower.endsWith('_bastion_user')
     ) {
       vars[key] = validatePosixUsername(value, key);
-    } else if (lower === 'ssh_jump_host' || lower === 'ssh_bastion_host' || lower.endsWith('_jump_host')) {
+    } else if (
+      lower === 'ssh_jump_host' ||
+      lower === 'ssh_bastion_host' ||
+      lower.endsWith('_jump_host')
+    ) {
       // Allow IP or hostname for jump host
       try {
         validateIpCidr(value, key);

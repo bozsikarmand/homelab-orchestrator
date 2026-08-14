@@ -34,27 +34,27 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: ACCOUNT_REGISTRATION
     label: ACCOUNT REGISTRATION
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: HTTP_ALLOWED
     label: HTTP ALLOWED
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: ALLOW_UNAUTHENTICATED
     label: ALLOW UNAUTHENTICATED
     type: string
     required: false
-    default: "false"
+    default: 'false'
   - name: AUTO_DELETE_EVERY_N_HOURS
     label: AUTO DELETE EVERY N HOURS
     type: string
     required: false
-    default: "24"
+    default: '24'
   - name: SERVICE_PASSWORD_CONVERTXJWTSECRET
     label: PASSWORD CONVERTXJWTSECRET
     type: password

@@ -14,7 +14,12 @@ vi.mock('../lib/prisma.js', () => ({
 
 vi.mock('../middleware/auth.js', () => ({
   authenticate: (req: any, _res: any, next: any) => {
-    req.user = { userId: 'owner-1', email: 'owner@example.com', orgId: 'org-1', isPlatformAdmin: false };
+    req.user = {
+      userId: 'owner-1',
+      email: 'owner@example.com',
+      orgId: 'org-1',
+      isPlatformAdmin: false,
+    };
     next();
   },
 }));
@@ -78,7 +83,9 @@ describe('Organizations', () => {
       expect(openBaoClient.deleteServiceSecrets).toHaveBeenCalledWith('postgres', 'svc-1');
       expect(openBaoClient.deleteServiceSecrets).toHaveBeenCalledWith('apex', 'svc-2');
       expect(mockPrisma.backup.deleteMany).toHaveBeenCalledWith({ where: { orgId: 'org-1' } });
-      expect(mockPrisma.backupIntegrityReport.deleteMany).toHaveBeenCalledWith({ where: { orgId: 'org-1' } });
+      expect(mockPrisma.backupIntegrityReport.deleteMany).toHaveBeenCalledWith({
+        where: { orgId: 'org-1' },
+      });
       expect(mockPrisma.organization.delete).toHaveBeenCalledWith({ where: { id: 'org-1' } });
       expect(mockPrisma.auditLog.create).toHaveBeenCalled();
     });

@@ -15,7 +15,7 @@ services:
       - type: bind
         source: ./etc/entrypoint.sh
         target: /entrypoint.sh
-        mode: "0755"
+        mode: '0755'
         content: >
           #!/usr/bin/env sh
 

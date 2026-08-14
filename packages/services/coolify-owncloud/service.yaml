@@ -34,7 +34,7 @@ variables:
     label: Service Domain
     type: string
     required: false
-    default: ""
+    default: ''
   - name: SERVICE_FQDN_OWNCLOUD
     label: FQDN OWNCLOUD
     type: string
@@ -68,12 +68,12 @@ variables:
     label: MYSQL UTF8MB4
     type: string
     required: false
-    default: "true"
+    default: 'true'
   - name: REDIS_ENABLED
     label: REDIS ENABLED
     type: string
     required: false
-    default: "true"
+    default: 'true'
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false

@@ -8,7 +8,19 @@ import { useToast } from '../lib/toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { JobLogs } from '../components/JobLogs';
 import { CardSkeleton } from '../components/Skeleton';
-import { Boxes, ExternalLink, Globe, Trash2, ChevronDown, ChevronUp, Play, Square, RotateCcw, GitBranch, PlayCircle } from 'lucide-react';
+import {
+  Boxes,
+  ExternalLink,
+  Globe,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  Play,
+  Square,
+  RotateCcw,
+  GitBranch,
+  PlayCircle,
+} from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import clsx from 'clsx';
 
@@ -20,7 +32,9 @@ function getAdminUrl(service: any, domain: string): string | null {
   const customHostname = config?.hostname as string | undefined;
   if (customHostname) {
     // If hostname already contains a dot, it's a full domain (e.g. auth.example.com)
-    return customHostname.includes('.') ? `https://${customHostname}` : `https://${customHostname}.${domain}`;
+    return customHostname.includes('.')
+      ? `https://${customHostname}`
+      : `https://${customHostname}.${domain}`;
   }
   return `https://${service.catalogSlug}.${domain}`;
 }
@@ -32,7 +46,10 @@ export default function Services() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [confirmBulkAction, setConfirmBulkAction] = useState<{ action: 'start' | 'stop' | 'restart' | 'destroy'; ids: string[] } | null>(null);
+  const [confirmBulkAction, setConfirmBulkAction] = useState<{
+    action: 'start' | 'stop' | 'restart' | 'destroy';
+    ids: string[];
+  } | null>(null);
   const [expandedLogs, setExpandedLogs] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showGraph, setShowGraph] = useState(false);
@@ -57,14 +74,22 @@ export default function Services() {
 
   const { data: graphData } = useQuery({
     queryKey: ['services-graph', orgId],
-    queryFn: () => api.get<{ nodes: any[]; edges: any[]; order: string[] | null; cycle: boolean }>(`/services/org/${orgId}/graph`),
+    queryFn: () =>
+      api.get<{ nodes: any[]; edges: any[]; order: string[] | null; cycle: boolean }>(
+        `/services/org/${orgId}/graph`
+      ),
     enabled: !!orgId,
   });
 
   const deployChainMutation = useMutation({
     mutationFn: () => api.post<{ jobIds: string[] }>(`/services/org/${orgId}/deploy-chain`),
     onSuccess: (data) => {
-      toast.success(t('services.deployChainStarted', { defaultValue: 'Deploy chain started', count: data.jobIds.length }));
+      toast.success(
+        t('services.deployChainStarted', {
+          defaultValue: 'Deploy chain started',
+          count: data.jobIds.length,
+        })
+      );
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
     },
     onError: (err) => toast.error(err.message),
@@ -85,7 +110,11 @@ export default function Services() {
 
   const bulkActionMutation = useMutation({
     mutationFn: (data: { action: 'start' | 'stop' | 'restart' | 'destroy'; ids: string[] }) =>
-      api.post<{ queued: number }>('/services/bulk-action', { orgId, ids: data.ids, action: data.action }),
+      api.post<{ queued: number }>('/services/bulk-action', {
+        orgId,
+        ids: data.ids,
+        action: data.action,
+      }),
     onSuccess: (res, vars) => {
       toast.success(t('services.bulkQueued', { count: res.queued, action: vars.action }));
       setSelected(new Set());
@@ -100,7 +129,9 @@ export default function Services() {
 
   const services = data?.services || [];
   const allTags = Array.from(new Set(services.flatMap((s: any) => s.tags || []))).sort();
-  const filteredServices = tagFilter ? services.filter((s: any) => (s.tags || []).includes(tagFilter)) : services;
+  const filteredServices = tagFilter
+    ? services.filter((s: any) => (s.tags || []).includes(tagFilter))
+    : services;
   const allSelected = filteredServices.length > 0 && selected.size === filteredServices.length;
 
   const toggleSelectAll = () => {
@@ -126,7 +157,9 @@ export default function Services() {
             onClick={() => setShowGraph((s) => !s)}
             className={clsx(
               'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
-              showGraph ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800',
+              showGraph
+                ? 'bg-brand-600 text-white hover:bg-brand-700'
+                : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
             )}
           >
             <GitBranch className="w-4 h-4" />
@@ -152,15 +185,22 @@ export default function Services() {
       {showGraph && graphData && (
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-medium text-gray-900 dark:text-white">{t('services.dependencyGraph')}</h2>
+            <h2 className="text-sm font-medium text-gray-900 dark:text-white">
+              {t('services.dependencyGraph')}
+            </h2>
             {graphData.cycle && (
-              <span className="text-xs text-red-600 dark:text-red-400">{t('services.dependencyCycle')}</span>
+              <span className="text-xs text-red-600 dark:text-red-400">
+                {t('services.dependencyCycle')}
+              </span>
             )}
           </div>
           <DependencyGraph nodes={graphData.nodes} edges={graphData.edges} />
           {graphData.order && (
             <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-              {t('services.startupOrder')}: {graphData.order.map((id) => graphData.nodes.find((n) => n.id === id)?.name || id).join(' → ')}
+              {t('services.startupOrder')}:{' '}
+              {graphData.order
+                .map((id) => graphData.nodes.find((n) => n.id === id)?.name || id)
+                .join(' → ')}
             </p>
           )}
         </div>
@@ -171,7 +211,12 @@ export default function Services() {
           <span className="text-sm text-gray-500 dark:text-gray-400">{t('services.tags')}:</span>
           <button
             onClick={() => setTagFilter(null)}
-            className={clsx('px-2 py-1 text-xs rounded-full transition-colors', tagFilter === null ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+            className={clsx(
+              'px-2 py-1 text-xs rounded-full transition-colors',
+              tagFilter === null
+                ? 'bg-brand-600 text-white'
+                : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+            )}
           >
             {t('common.all')}
           </button>
@@ -179,7 +224,12 @@ export default function Services() {
             <button
               key={tag}
               onClick={() => setTagFilter(tag === tagFilter ? null : tag)}
-              className={clsx('px-2 py-1 text-xs rounded-full transition-colors', tagFilter === tag ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+              className={clsx(
+                'px-2 py-1 text-xs rounded-full transition-colors',
+                tagFilter === tag
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+              )}
             >
               {tag}
             </button>
@@ -196,7 +246,9 @@ export default function Services() {
               onChange={toggleSelectAll}
               className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
             />
-            {selected.size > 0 ? t('services.selected', { count: selected.size }) : t('services.selectAll')}
+            {selected.size > 0
+              ? t('services.selected', { count: selected.size })
+              : t('services.selectAll')}
           </label>
 
           {selected.size > 0 && (
@@ -216,14 +268,18 @@ export default function Services() {
                 {t('common.stop')}
               </button>
               <button
-                onClick={() => setConfirmBulkAction({ action: 'restart', ids: Array.from(selected) })}
+                onClick={() =>
+                  setConfirmBulkAction({ action: 'restart', ids: Array.from(selected) })
+                }
                 className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 {t('common.restart')}
               </button>
               <button
-                onClick={() => setConfirmBulkAction({ action: 'destroy', ids: Array.from(selected) })}
+                onClick={() =>
+                  setConfirmBulkAction({ action: 'destroy', ids: Array.from(selected) })
+                }
                 className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -243,7 +299,9 @@ export default function Services() {
       ) : filteredServices.length === 0 ? (
         <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
           <Boxes className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
-          <p className="mt-3 text-gray-500 dark:text-gray-400">{tagFilter ? t('services.noServicesForTag') : t('services.noServices')}</p>
+          <p className="mt-3 text-gray-500 dark:text-gray-400">
+            {tagFilter ? t('services.noServicesForTag') : t('services.noServices')}
+          </p>
           <Link
             to="/marketplace"
             className="mt-4 inline-flex items-center gap-2 text-brand-600 hover:text-brand-500"
@@ -296,7 +354,11 @@ export default function Services() {
                         className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                         title={t('services.logs')}
                       >
-                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
+                        )}
                       </button>
                     )}
                   </div>
@@ -312,7 +374,12 @@ export default function Services() {
                       <button
                         key={tag}
                         onClick={() => setTagFilter(tag === tagFilter ? null : tag)}
-                        className={clsx('px-2 py-0.5 text-[10px] rounded-full transition-colors', tagFilter === tag ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700')}
+                        className={clsx(
+                          'px-2 py-0.5 text-[10px] rounded-full transition-colors',
+                          tagFilter === tag
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        )}
                       >
                         {tag}
                       </button>
@@ -389,7 +456,10 @@ export default function Services() {
           }
         }}
         title={t('common.destroy')}
-        message={t('services.destroyConfirm', { defaultValue: 'This will permanently destroy the service and its VM. This action cannot be undone.' })}
+        message={t('services.destroyConfirm', {
+          defaultValue:
+            'This will permanently destroy the service and its VM. This action cannot be undone.',
+        })}
         confirmLabel={t('common.destroy')}
         requirePassword
         loading={destroyMutation.isPending}
@@ -419,7 +489,13 @@ export default function Services() {
   );
 }
 
-function DependencyGraph({ nodes, edges }: { nodes: any[]; edges: { from: string; to: string }[] }) {
+function DependencyGraph({
+  nodes,
+  edges,
+}: {
+  nodes: any[];
+  edges: { from: string; to: string }[];
+}) {
   const width = 600;
   const height = Math.max(200, nodes.length * 60);
   const nodePositions = new Map<string, { x: number; y: number }>();
@@ -462,7 +538,9 @@ function DependencyGraph({ nodes, edges }: { nodes: any[]; edges: { from: string
         return (
           <g key={n.id} transform={`translate(${pos.x},${pos.y})`}>
             <circle r="8" className={n.status === 'RUNNING' ? 'fill-green-500' : 'fill-gray-400'} />
-            <text x="12" y="4" className="text-xs fill-gray-700 dark:fill-gray-300">{n.name}</text>
+            <text x="12" y="4" className="text-xs fill-gray-700 dark:fill-gray-300">
+              {n.name}
+            </text>
           </g>
         );
       })}

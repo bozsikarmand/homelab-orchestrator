@@ -52,7 +52,8 @@ export default function ForgotPassword() {
     }
   };
 
-  const inputClass = 'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  const inputClass =
+    'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-950">
@@ -74,22 +75,42 @@ export default function ForgotPassword() {
           {step === 'done' ? (
             <div className="text-center space-y-4">
               <p className="text-green-600 dark:text-green-400">{t('auth.resetSuccess')}</p>
-              <Link to="/login" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500"
+              >
                 <ArrowLeft className="w-4 h-4" /> {t('auth.backToLogin')}
               </Link>
             </div>
           ) : step === 'request' ? (
             <form onSubmit={handleRequest} className="space-y-4">
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t('auth.resetInstructions')}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {t('auth.resetInstructions')}
+              </p>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.email')}</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {t('auth.email')}
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputClass}
+                  required
+                />
               </div>
-              <button type="submit" disabled={loading} className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              >
                 {loading ? t('common.loading') : t('auth.sendResetToken')}
               </button>
               <div className="text-center">
-                <Link to="/login" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500"
+                >
                   <ArrowLeft className="w-4 h-4" /> {t('auth.backToLogin')}
                 </Link>
               </div>
@@ -103,16 +124,37 @@ export default function ForgotPassword() {
                     {t('auth.resetTokenSent')}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.resetToken')}</label>
-                    <input type="text" value={token} onChange={(e) => setToken(e.target.value)} className={inputClass} required />
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      {t('auth.resetToken')}
+                    </label>
+                    <input
+                      type="text"
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                      className={inputClass}
+                      required
+                    />
                   </div>
                 </>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.newPassword')}</label>
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required minLength={8} />
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {t('auth.newPassword')}
+                </label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={inputClass}
+                  required
+                  minLength={8}
+                />
               </div>
-              <button type="submit" disabled={loading} className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              >
                 {loading ? t('common.loading') : t('auth.resetPassword')}
               </button>
             </form>
