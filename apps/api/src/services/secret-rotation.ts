@@ -34,14 +34,15 @@ export interface RotateServiceTokenParams {
  */
 export class SecretRotationService {
   /**
-   * Rotate the OpenBao root token used by the orchestrator.
-   * Returns the prefix of the new token so it can be shown in the UI.
+   * Rotate the OpenBao token used by the orchestrator.
+   * The orchestrator no longer holds the root token; this rotates the
+   * long-lived orchestrator-scoped token.
    */
   async rotateOpenBaoRootToken(): Promise<{ newTokenPrefix: string }> {
     const configService = getConfigService();
     const config = await configService.getConfig<{ url: string; token: string }>('secrets.openbao');
     if (!config?.token) {
-      throw new Error('OpenBao root token is not configured');
+      throw new Error('OpenBao token is not configured');
     }
 
     const oldToken = config.token;
@@ -55,8 +56,12 @@ export class SecretRotationService {
       throw new Error('OpenBao is not healthy');
     }
 
-    // 1. Create a new root token using the current one.
-    const newToken = await bao.createRootToken();
+    // 1. Create a new orchestrator-scoped token using the current one.
+    const newToken = await bao.createServiceToken(
+      ['homelab-orchestrator'],
+      'homelab-orchestrator-rotated',
+      '8760h',
+    );
 
     // 2. Verify the new token works.
     const { OpenBaoClient } = await import('./openbao.js');
@@ -64,22 +69,20 @@ export class SecretRotationService {
     const newClient = new OpenBaoClient(newConfig);
     const newHealth = await newClient.healthCheck();
     if (!newHealth.healthy) {
-      // Best-effort cleanup of the new token if it is invalid.
       try {
         await bao.revokeToken(newToken);
       } catch { /* ignore */ }
-      throw new Error('Newly created OpenBao root token is not valid');
+      throw new Error('Newly created OpenBao orchestrator token is not valid');
     }
 
     // 3. Persist the new token in system_config.
     await configService.setConfig('secrets.openbao', newConfig, true);
 
-    // 4. Revoke the old root token using the new one.
+    // 4. Revoke the old token using the new one.
     try {
       await newClient.revokeToken(oldToken);
     } catch (err: any) {
-      // Do not fail the whole operation; the new token is already active.
-      console.error('Failed to revoke old OpenBao root token:', err.message);
+      console.error('Failed to revoke old OpenBao orchestrator token:', err.message);
     }
 
     return { newTokenPrefix: `${newToken.slice(0, 8)}...` };

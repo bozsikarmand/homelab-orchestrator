@@ -167,6 +167,68 @@ export class OpenBaoClient {
     await this.request('auth/token/revoke-self', { method: 'POST' });
   }
 
+  /**
+   * Ensure the client is not using a root token. If the current token has the
+   * root policy, create a long-lived orchestrator-scoped token and return it.
+   * The caller is responsible for persisting the scoped token.
+   *
+   * This is the F-P2d-003 mitigation: the orchestrator panel should never hold
+   * the OpenBao root token.
+   */
+  async ensureOrchestratorToken(): Promise<string | null> {
+    let self: { data?: { policies?: string[] } };
+    try {
+      self = await this.request<{ data?: { policies?: string[] } }>('auth/token/lookup-self');
+    } catch {
+      return null;
+    }
+    const policies = self.data?.policies ?? [];
+    if (!policies.includes('root')) {
+      return null;
+    }
+
+    const policyName = 'homelab-orchestrator';
+    const policyHcl = `
+# Manage orchestrator service secrets
+path "secret/data/services/+/+" {
+  capabilities = ["create", "read", "update", "delete"]
+}
+path "secret/metadata/services/+/+" {
+  capabilities = ["delete"]
+}
+# Manage VM AppRoles and their policies
+path "auth/approle/role/+" {
+  capabilities = ["create", "read", "update", "delete"]
+}
+path "auth/approle/role/+/role-id" {
+  capabilities = ["read"]
+}
+path "auth/approle/role/+/secret-id" {
+  capabilities = ["create", "update"]
+}
+path "sys/policies/acl/+" {
+  capabilities = ["create", "read", "update", "delete"]
+}
+`;
+
+    await this.request(`sys/policies/acl/${policyName}`, {
+      method: 'PUT',
+      body: { policy: policyHcl },
+    });
+
+    const tokenRes = await this.request<{ auth: { client_token: string } }>('auth/token/create', {
+      method: 'POST',
+      body: {
+        policies: [policyName],
+        display_name: 'homelab-orchestrator',
+        ttl: '8760h',
+        renewable: true,
+        no_default_policy: true,
+      },
+    });
+    return tokenRes.auth.client_token;
+  }
+
   // --- Generic KV v2 helpers ---
 
   /**
@@ -370,6 +432,8 @@ path "sys/leases/renew" {
  * Returns null if OpenBao is not configured or not available.
  */
 export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
+  const configService = getConfigService();
+
   // Avoid recursive Transit decryption: decrypting the OpenBao config through
   // OpenBao itself creates a deadlock because the config stores the root token.
   // Read the raw row and only attempt local decryption; if it is Transit-encrypted,
@@ -390,7 +454,14 @@ export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
     try {
       const config = JSON.parse(value) as OpenBaoConfig;
       if (config?.url && config?.token) {
-        return new OpenBaoClient(config);
+        const client = new OpenBaoClient(config);
+        const scopedToken = await client.ensureOrchestratorToken();
+        if (scopedToken) {
+          const scopedConfig = { ...config, token: scopedToken };
+          await configService.setConfig('secrets.openbao', scopedConfig, true);
+          return new OpenBaoClient(scopedConfig);
+        }
+        return client;
       }
     } catch {}
   }
@@ -479,9 +550,13 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
     const health = await client.healthCheck();
 
     if (health.healthy) {
-      // Cache the working config
+      const scopedToken = await client.ensureOrchestratorToken();
+      if (scopedToken) {
+        config.token = scopedToken;
+      }
+      // Cache the working config (scoped token, never root)
       await configService.setConfig('secrets.openbao', config, true);
-      return client;
+      return new OpenBaoClient(config);
     }
   }
 
