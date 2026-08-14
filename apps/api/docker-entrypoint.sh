@@ -1,6 +1,34 @@
 #!/bin/sh
 set -e
 
+# -----------------------------------------------------------------------------
+# F-P2d-006: platform secret bootstrap
+#
+# High-sensitivity secrets are stored in encrypted SystemConfig. The only
+# secrets that must be available to the entrypoint are:
+#   - POSTGRES_PASSWORD (to connect to SystemConfig)
+#   - CONFIG_ENCRYPTION_KEY (to decrypt locally-encrypted SystemConfig values)
+#
+# Priority for bootstrap secrets:
+#   1. Environment variable
+#   2. Docker secret file under /run/secrets/
+# -----------------------------------------------------------------------------
+
+read_secret() {
+  env_key="$1"
+  secret_path="$2"
+  eval "current_value=\${${env_key}:-}"
+  if [ -z "$current_value" ] && [ -f "$secret_path" ]; then
+    value=$(cat "$secret_path")
+    if [ -n "$value" ]; then
+      export "$env_key=$value"
+    fi
+  fi
+}
+
+read_secret POSTGRES_PASSWORD /run/secrets/postgres_password
+read_secret REDIS_PASSWORD /run/secrets/redis_password
+
 # Append sslmode to an existing DATABASE_URL unless the operator already set one.
 # Default: require TLS in production, disable elsewhere so local dev/tests keep working.
 # When a Postgres CA certificate is mounted, prefer verify-ca over plain require.
@@ -42,6 +70,14 @@ fi
 if [ -n "$DATABASE_URL" ]; then
   ensure_sslmode
   export DATABASE_URL
+fi
+
+# Build REDIS_URL from REDIS_PASSWORD if not explicitly set
+if [ -z "$REDIS_URL" ] && [ -n "$REDIS_PASSWORD" ]; then
+  ENCODED_REDIS_PW=$(node -e "process.stdout.write(encodeURIComponent(process.env.REDIS_PASSWORD))")
+  REDIS_HOST="${REDIS_HOST:-redis}"
+  REDIS_PORT="${REDIS_PORT:-6379}"
+  export REDIS_URL="redis://:${ENCODED_REDIS_PW}@${REDIS_HOST}:${REDIS_PORT}"
 fi
 
 # Install additional CA certificates into the system trust store so that
@@ -86,6 +122,8 @@ if [ -f "/opt/orchestrator/.env" ]; then
 fi
 
 # Run Prisma migrations as app user
+# Note: migrations run before loading SystemConfig secrets because the loader
+# needs a working schema; only POSTGRES_PASSWORD/DATABASE_URL are required here.
 echo "Running database migrations..."
 echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
 if [ "$NODE_ENV" = "production" ]; then
@@ -96,6 +134,17 @@ else
   echo "Using prisma db push (development mode)"
   su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma db push --accept-data-loss 2>&1" || \
     echo "Migration warning (non-fatal)"
+fi
+
+# Load remaining platform secrets from encrypted SystemConfig into the
+# environment so the main app sees them without reading the .env file.
+LOAD_SECRETS_SCRIPT="/app/apps/api/dist/scripts/load-secrets.js"
+if [ -f "$LOAD_SECRETS_SCRIPT" ] && [ -n "$DATABASE_URL" ] && [ -n "$CONFIG_ENCRYPTION_KEY" ]; then
+  echo "Loading platform secrets from SystemConfig..."
+  eval "$(su-exec app node "$LOAD_SECRETS_SCRIPT")" || \
+    echo "Secret loading warning (non-fatal; will use env fallbacks if any)"
+else
+  echo "Skipping SystemConfig secret loader (missing script, DATABASE_URL, or CONFIG_ENCRYPTION_KEY)"
 fi
 
 echo "Starting API server..."

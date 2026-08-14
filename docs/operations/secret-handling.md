@@ -89,9 +89,34 @@ chmod 600 secrets/pve-ca.crt
 
 - [ ] `.env` létrehozva, `0640` jogosultsággal
 - [ ] `secrets/` könyvtár létrehozva, `0700` jogosultsággal
-- [ ] `POSTGRES_PASSWORD`, `JWT_SECRET`, `CONFIG_ENCRYPTION_KEY`,
-      `REDIS_PASSWORD` generálva
+- [ ] `CONFIG_ENCRYPTION_KEY` generálva (ez marad a `.env`-ben)
+- [ ] `./scripts/generate-secrets.sh` lefuttatva a Docker secret fájlokhoz
+      (`secrets/postgres_password`, `secrets/redis_password`)
+- [ ] Egyéb titkok (`JWT_SECRET`, `RESTIC_PASSWORD`, `AWS_*`, `STRIPE_*`,
+      `LICENSE_SECRET`, `SMTP_PASS`, `PVE_API_TOKEN`, `MAXMIND_LICENSE_KEY`)
+      az első induláskor betöltődnek titkosított SystemConfig-be
 - [ ] `PVE_INSECURE_TLS=false`
 - [ ] Proxmox CA cert betöltve a `secrets/` könyvtárba
 - [ ] `OPENBAO_TLS_SKIP_VERIFY=false`
 - [ ] SSH `StrictHostKeyChecking` nincs kikapcsolva
+
+## F-P2d-006: titkok migrálása a `.env`-ből
+
+A magas érzékenységű titkokat a következő sorrendben kell kezelni:
+
+1. **Bootstrap titkok** — ezeknek elérhetőnek kell lenniük a konténer
+   indulása előtt:
+   - `CONFIG_ENCRYPTION_KEY`: marad a `.env`-ben vagy Docker secretben.
+   - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`: production környezetben Docker
+     secret fájlban tárolandók (`secrets/postgres_password`,
+     `secrets/redis_password`).
+2. **Többi titok** — betöltődnek titkosított `SystemConfig` sorokból az
+   `apps/api/src/scripts/load-secrets.ts` segítségével, mielőtt a fő
+   Node.js folyamat elindul. Ha még nem szerepelnek SystemConfig-ben, az
+   első induláskor a környezeti változókból átmásolódnak, majd a
+   `.env`-beli értékek legacy fallbackként használhatók.
+3. **Rotáció** — a Platform Secrets UI vagy `/api/settings/platform-secrets`
+   végponton keresztül végrehajtott rotáció frissíti a SystemConfig-et és
+   a `.env` fájlt. A `POSTGRES_PASSWORD` és `REDIS_PASSWORD` esetében a
+   Docker secret fájlokat a gazdagépen is frissíteni kell a konténer
+   újraindítása előtt.

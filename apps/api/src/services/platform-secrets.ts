@@ -1,12 +1,20 @@
 import { randomBytes } from 'crypto';
+import { existsSync, writeFileSync } from 'fs';
 import { prisma } from '../lib/prisma.js';
-import { reEncryptAllLocalConfigs } from './config.js';
+import { reEncryptAllLocalConfigs, encrypt } from './config.js';
 import { getConfigService } from './config.js';
 
 export const PLATFORM_SECRET_KEYS = [
   'JWT_SECRET',
   'CONFIG_ENCRYPTION_KEY',
   'POSTGRES_PASSWORD',
+  'REDIS_PASSWORD',
+  'RESTIC_PASSWORD',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'LICENSE_SECRET',
   'SMTP_PASS',
   'PVE_API_TOKEN',
   'MAXMIND_LICENSE_KEY',
@@ -18,10 +26,31 @@ const SECRET_CONFIG_KEY: Record<PlatformSecretKey, string> = {
   JWT_SECRET: 'secrets.jwt',
   CONFIG_ENCRYPTION_KEY: 'CONFIG_ENCRYPTION_KEY', // kept in env — bootstrap key for SystemConfig encryption
   POSTGRES_PASSWORD: 'secrets.postgresPassword',
+  REDIS_PASSWORD: 'secrets.redisPassword',
+  RESTIC_PASSWORD: 'secrets.resticPassword',
+  AWS_ACCESS_KEY_ID: 'secrets.awsAccessKeyId',
+  AWS_SECRET_ACCESS_KEY: 'secrets.awsSecretAccessKey',
+  STRIPE_SECRET_KEY: 'secrets.stripeSecretKey',
+  STRIPE_WEBHOOK_SECRET: 'secrets.stripeWebhookSecret',
+  LICENSE_SECRET: 'secrets.licenseSecret',
   SMTP_PASS: 'smtp.pass',
   PVE_API_TOKEN: 'secrets.pveApiToken',
   MAXMIND_LICENSE_KEY: 'secrets.maxmindLicenseKey',
 };
+
+/** Secrets that must be encrypted with the local AES cipher so the bootstrap
+ *  entrypoint loader can decrypt them before OpenBao is reachable. */
+const LOCAL_AES_SECRET_KEYS: Set<PlatformSecretKey> = new Set([
+  'JWT_SECRET',
+  'POSTGRES_PASSWORD',
+  'REDIS_PASSWORD',
+  'RESTIC_PASSWORD',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'LICENSE_SECRET',
+]);
 
 export interface PlatformSecretMetadata {
   key: PlatformSecretKey;
@@ -103,12 +132,101 @@ export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
       key: 'POSTGRES_PASSWORD',
       name: 'PostgreSQL Password',
       description:
-        'Password for the orchestrator PostgreSQL user. The DB user password is updated immediately; restart is required for the API to reconnect with the new credentials.',
+        'Password for the orchestrator PostgreSQL user. The DB user password is updated immediately; restart is required for the API to reconnect with the new credentials. In production the Docker secret file must also be updated before restart.',
       restartRequired: true,
       generate: generatePassword,
       validate: (value) => {
         if (value.length < 16) {
           throw new Error('POSTGRES_PASSWORD must be at least 16 characters');
+        }
+        if (value.includes("'") || value.includes('\\')) {
+          throw new Error('POSTGRES_PASSWORD cannot contain single quotes or backslashes');
+        }
+      },
+    },
+    {
+      key: 'REDIS_PASSWORD',
+      name: 'Redis Password',
+      description:
+        'Password for the Redis/BullMQ instance. In production the Docker secret file must also be updated before restart.',
+      restartRequired: true,
+      generate: generatePassword,
+      validate: (value) => {
+        if (value.length < 16) {
+          throw new Error('REDIS_PASSWORD must be at least 16 characters');
+        }
+      },
+    },
+    {
+      key: 'RESTIC_PASSWORD',
+      name: 'Restic Repository Password',
+      description:
+        'Password used to encrypt the restic backup repository. Changing this without re-initializing the repository will make existing backups unreadable.',
+      restartRequired: true,
+      generate: () => generateUrlSafeToken(48),
+      validate: (value) => {
+        if (value.length < 16) {
+          throw new Error('RESTIC_PASSWORD must be at least 16 characters');
+        }
+      },
+    },
+    {
+      key: 'AWS_ACCESS_KEY_ID',
+      name: 'AWS Access Key ID',
+      description: 'Access key ID for S3/MinIO backup storage.',
+      restartRequired: true,
+      generate: () => generateHexToken(20),
+      validate: (value) => {
+        if (value.length < 1) {
+          throw new Error('AWS_ACCESS_KEY_ID cannot be empty');
+        }
+      },
+    },
+    {
+      key: 'AWS_SECRET_ACCESS_KEY',
+      name: 'AWS Secret Access Key',
+      description: 'Secret access key for S3/MinIO backup storage.',
+      restartRequired: true,
+      generate: () => generateHexToken(40),
+      validate: (value) => {
+        if (value.length < 1) {
+          throw new Error('AWS_SECRET_ACCESS_KEY cannot be empty');
+        }
+      },
+    },
+    {
+      key: 'STRIPE_SECRET_KEY',
+      name: 'Stripe Secret Key',
+      description: 'Stripe API secret key used for billing operations.',
+      restartRequired: true,
+      generate: () => `sk_test_${generateHexToken(24)}`,
+      validate: (value) => {
+        if (!value.startsWith('sk_')) {
+          throw new Error('STRIPE_SECRET_KEY must start with sk_');
+        }
+      },
+    },
+    {
+      key: 'STRIPE_WEBHOOK_SECRET',
+      name: 'Stripe Webhook Secret',
+      description: 'Stripe webhook endpoint secret used to verify webhook signatures.',
+      restartRequired: true,
+      generate: () => `whsec_${generateHexToken(32)}`,
+      validate: (value) => {
+        if (!value.startsWith('whsec_')) {
+          throw new Error('STRIPE_WEBHOOK_SECRET must start with whsec_');
+        }
+      },
+    },
+    {
+      key: 'LICENSE_SECRET',
+      name: 'License Signing Secret',
+      description: 'Shared secret used to sign and validate license payloads.',
+      restartRequired: true,
+      generate: () => generateHexToken(32),
+      validate: (value) => {
+        if (value.length < 16) {
+          throw new Error('LICENSE_SECRET must be at least 16 characters');
         }
       },
     },
@@ -169,12 +287,37 @@ async function rotatePostgresPassword(newPassword: string): Promise<void> {
   if (!/^[a-zA-Z0-9_]+$/.test(user)) {
     throw new Error('Invalid PostgreSQL user name');
   }
-  // Reject characters that could still be mishandled by layers above PostgreSQL.
-  // The actual value is sent as a bound parameter, so SQL injection is not possible.
-  if (newPassword.includes("'") || newPassword.includes('\\')) {
-    throw new Error('PostgreSQL password cannot contain single quotes or backslashes');
-  }
+  // Validation already rejects single quotes and backslashes.
   await prisma.$executeRawUnsafe(`ALTER ROLE "${user}" WITH PASSWORD $1`, newPassword);
+}
+
+async function setEncryptedConfig(key: string, value: string): Promise<void> {
+  const encrypted = encrypt(value);
+  await prisma.systemConfig.upsert({
+    where: { key },
+    update: { value: encrypted, encrypted: true },
+    create: { key, value: encrypted, encrypted: true },
+  });
+}
+
+async function updateEnvFallback(key: PlatformSecretKey, value: string): Promise<void> {
+  const { updateEnvValue } = await import('../lib/env-writer.js');
+  updateEnvValue(key, value);
+}
+
+async function updateDockerSecretFile(key: PlatformSecretKey, value: string): Promise<boolean> {
+  const pathMap: Record<string, string> = {
+    POSTGRES_PASSWORD: '/run/secrets/postgres_password',
+    REDIS_PASSWORD: '/run/secrets/redis_password',
+  };
+  const path = pathMap[key];
+  if (!path || !existsSync(path)) return false;
+  try {
+    writeFileSync(path, value, { mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface RotationResult {
@@ -200,15 +343,29 @@ export async function rotatePlatformSecret(
     await reEncryptAllLocalConfigs(value);
   }
 
+  const extraMessages: string[] = [];
+
   if (key === 'CONFIG_ENCRYPTION_KEY') {
     // The config encryption key is the bootstrap key used to encrypt/decrypt
     // SystemConfig itself. It must remain available via the environment so the
     // container can start before OpenBao Transit is reachable.
-    const { updateEnvValue } = await import('../lib/env-writer.js');
-    updateEnvValue(key, value);
+    await updateEnvFallback(key, value);
   } else {
-    const configService = getConfigService();
-    await configService.setConfig(SECRET_CONFIG_KEY[key], value, true);
+    // Store in SystemConfig with local AES so the bootstrap loader can decrypt it.
+    await setEncryptedConfig(SECRET_CONFIG_KEY[key], value);
+
+    // Keep .env in sync as a legacy fallback for local development.
+    await updateEnvFallback(key, value);
+
+    // Update Docker secret files when running in a container with writable secrets.
+    // In production these are usually mounted read-only; the admin must update the
+    // host secret files before restarting the container.
+    const secretUpdated = await updateDockerSecretFile(key, value);
+    if (!secretUpdated && (key === 'POSTGRES_PASSWORD' || key === 'REDIS_PASSWORD')) {
+      extraMessages.push(
+        'Update the Docker secret file on the host before restarting the container.'
+      );
+    }
   }
 
   // If SMTP_PASS changes, invalidate the runtime email cache so the new value
@@ -218,11 +375,37 @@ export async function rotatePlatformSecret(
     invalidateEmailCache();
   }
 
+  // Invalidate runtime caches for secrets that are read at module load.
+  if (key === 'JWT_SECRET') {
+    process.env.JWT_SECRET = value;
+  }
+  if (key === 'RESTIC_PASSWORD') {
+    process.env.RESTIC_PASSWORD = value;
+  }
+  if (key === 'AWS_ACCESS_KEY_ID') {
+    process.env.AWS_ACCESS_KEY_ID = value;
+  }
+  if (key === 'AWS_SECRET_ACCESS_KEY') {
+    process.env.AWS_SECRET_ACCESS_KEY = value;
+  }
+  if (key === 'STRIPE_SECRET_KEY' || key === 'STRIPE_WEBHOOK_SECRET') {
+    process.env[key] = value;
+  }
+  if (key === 'LICENSE_SECRET') {
+    process.env.LICENSE_SECRET = value;
+  }
+
+  const messageParts = [
+    `${meta.name} rotated.`,
+    meta.restartRequired ? 'API container restart is required to activate the new value.' : '',
+    ...extraMessages,
+  ].filter(Boolean);
+
   return {
     key,
     newPrefix: maskValue(value),
     restartRequired: meta.restartRequired,
-    message: `${meta.name} rotated. ${meta.restartRequired ? 'API container restart is required to activate the new value.' : ''}`,
+    message: messageParts.join(' '),
   };
 }
 
@@ -245,6 +428,11 @@ export async function listPlatformSecrets(): Promise<PlatformSecretListItem[]> {
         value = env[meta.key];
       } else {
         value = await configService.getConfig<string>(SECRET_CONFIG_KEY[meta.key]);
+        // Legacy fallback: if the secret has not been migrated to SystemConfig yet,
+        // report the env value so existing deployments show a configured state.
+        if (!value && LOCAL_AES_SECRET_KEYS.has(meta.key)) {
+          value = env[meta.key];
+        }
       }
       return {
         key: meta.key,

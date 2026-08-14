@@ -29,11 +29,15 @@ const TF_WORKSPACE_DIR =
   );
 
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
-const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
-if (!RESTIC_PASSWORD) {
-  throw new Error(
-    'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
-  );
+
+function getResticPassword(): string {
+  const password = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+  if (!password) {
+    throw new Error(
+      'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+    );
+  }
+  return password;
 }
 
 interface BackupResult {
@@ -52,7 +56,7 @@ async function restic(
   const env = {
     ...process.env,
     RESTIC_REPOSITORY: RESTIC_REPO,
-    RESTIC_PASSWORD: RESTIC_PASSWORD,
+    RESTIC_PASSWORD: getResticPassword(),
     ...opts?.env,
   };
 
