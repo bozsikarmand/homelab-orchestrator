@@ -48,7 +48,9 @@ resource "null_resource" "deploy_nexus_apps" {
   }
 
   provisioner "local-exec" {
-    command = "bash ${var.project_root}/deploy-nexus-apps.sh --skip-vm-check --db-host ${var.apex_db_ip} --${var.deploy_mode}"
+    # Quote interpolated paths/IPs so spaces or shell metacharacters cannot
+    # break out of the intended command.
+    command = "bash '${var.project_root}/deploy-nexus-apps.sh' --skip-vm-check --db-host '${var.apex_db_ip}' --${var.deploy_mode}"
 
     environment = {
       DB_PASSWORD = var.db_password
