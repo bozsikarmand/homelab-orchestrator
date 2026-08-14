@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import Stripe from 'stripe';
 import { prisma } from '../lib/prisma.js';
 import { OrgPlan } from '../generated/prisma/client.js';
@@ -188,7 +189,7 @@ export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
       });
 
       if (org) {
-        console.warn(`Payment failed for org ${org.slug} (${org.id})`);
+        logger.warn(`Payment failed for org ${org.slug} (${org.id})`);
         // Could send email notification here
       }
       break;

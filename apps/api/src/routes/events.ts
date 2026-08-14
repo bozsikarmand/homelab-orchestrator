@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router, Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
@@ -12,7 +13,7 @@ function safeWrite(client: Response, payload: string): boolean {
   try {
     return client.write(payload);
   } catch (err) {
-    console.warn('SSE write failed, evicting client:', err instanceof Error ? err.message : err);
+    logger.warn('SSE write failed, evicting client:', err instanceof Error ? err.message : err);
     return false;
   }
 }
@@ -106,7 +107,7 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   clients.get(jobId)!.add(res);
 
   res.on('error', (err) => {
-    console.warn(`SSE response error for job ${jobId}:`, err.message);
+    logger.warn(`SSE response error for job ${jobId}:`, err.message);
     clearInterval(heartbeat);
     evictClient(jobId, res);
   });

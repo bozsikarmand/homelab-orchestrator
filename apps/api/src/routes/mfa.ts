@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
@@ -12,7 +13,7 @@ mfaRouter.get('/', authenticate, async (req, res) => {
     const methods = await listMfaMethods(req.user!.userId);
     res.json({ methods });
   } catch (error) {
-    console.error('Failed to list MFA methods:', error);
+    logger.error('Failed to list MFA methods:', error);
     res.status(500).json({ error: 'Failed to list MFA methods' });
   }
 });
@@ -24,7 +25,7 @@ mfaRouter.post('/totp/enroll', authenticate, async (req, res) => {
     const result = await enrollTotp(req.user!.userId, name);
     res.json(result);
   } catch (error) {
-    console.error('TOTP enrollment failed:', error);
+    logger.error('TOTP enrollment failed:', error);
     res.status(500).json({ error: 'TOTP enrollment failed' });
   }
 });
@@ -56,7 +57,7 @@ mfaRouter.post('/totp/verify', authenticate, async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('TOTP verification failed:', error);
+    logger.error('TOTP verification failed:', error);
     res.status(500).json({ error: 'TOTP verification failed' });
   }
 });
@@ -80,7 +81,7 @@ mfaRouter.post('/totp/validate', authenticate, async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('TOTP validation failed:', error);
+    logger.error('TOTP validation failed:', error);
     res.status(500).json({ error: 'TOTP validation failed' });
   }
 });
@@ -99,7 +100,7 @@ mfaRouter.delete('/:methodId', authenticate, async (req, res) => {
 
     res.json({ message: 'MFA method removed' });
   } catch (error) {
-    console.error('Failed to remove MFA method:', error);
+    logger.error('Failed to remove MFA method:', error);
     res.status(500).json({ error: 'Failed to remove MFA method' });
   }
 });

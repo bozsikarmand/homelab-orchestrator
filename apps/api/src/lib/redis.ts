@@ -1,3 +1,4 @@
+import { logger } from './/logger.js';
 import Redis from 'ioredis';
 
 const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
@@ -9,15 +10,15 @@ function createRedisClient(name: string) {
   });
 
   client.on('error', (err: Error) => {
-    console.error(`Redis ${name} error:`, err.message);
+    logger.error(`Redis ${name} error:`, err.message);
   });
 
   client.on('reconnecting', () => {
-    console.warn(`Redis ${name} reconnecting...`);
+    logger.warn(`Redis ${name} reconnecting...`);
   });
 
   client.on('connect', () => {
-    console.log(`Redis ${name} connected`);
+    logger.log(`Redis ${name} connected`);
   });
 
   return client;

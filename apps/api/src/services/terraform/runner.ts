@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import * as fs from 'fs/promises';
@@ -41,7 +42,7 @@ try {
   const mode = stats.mode & 0o777;
   if (mode & 0o077) {
     chmodSync(WORKSPACE_BASE, 0o700);
-    console.warn(`WARNING: Fixed permissions on ${WORKSPACE_BASE} (was ${mode.toString(8)}, now 700)`);
+    logger.warn(`WARNING: Fixed permissions on ${WORKSPACE_BASE} (was ${mode.toString(8)}, now 700)`);
   }
 } catch {
   // Will be created later if it doesn't exist

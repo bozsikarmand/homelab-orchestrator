@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { prisma } from '../../lib/prisma.js';
 import {
@@ -93,7 +94,7 @@ sessionRouter.post('/refresh', async (req, res) => {
     setAuthCookies(res, accessToken, newRefreshToken);
     res.json({ accessToken, refreshToken: newRefreshToken });
   } catch (error) {
-    console.error('Token refresh failed:', error);
+    logger.error('Token refresh failed:', error);
     res.status(500).json({ error: 'Token refresh failed' });
   }
 });
@@ -122,7 +123,7 @@ sessionRouter.post('/logout', authenticate, async (req, res) => {
     clearAuthCookies(res);
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
-    console.error('Logout failed:', error);
+    logger.error('Logout failed:', error);
     res.status(500).json({ error: 'Logout failed' });
   }
 });
@@ -138,7 +139,7 @@ sessionRouter.get('/sessions', authenticate, async (req, res) => {
 
     res.json({ sessions });
   } catch (error) {
-    console.error('Failed to list sessions:', error);
+    logger.error('Failed to list sessions:', error);
     res.status(500).json({ error: 'Failed to list sessions' });
   }
 });
@@ -165,7 +166,7 @@ sessionRouter.delete('/sessions/:id', authenticate, async (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Failed to revoke session:', error);
+    logger.error('Failed to revoke session:', error);
     res.status(500).json({ error: 'Failed to revoke session' });
   }
 });
@@ -204,7 +205,7 @@ sessionRouter.get('/me', authenticate, async (req, res) => {
       })),
     });
   } catch (error) {
-    console.error('Failed to get user:', error);
+    logger.error('Failed to get user:', error);
     res.status(500).json({ error: 'Failed to get user' });
   }
 });
@@ -226,7 +227,7 @@ sessionRouter.get('/me/notifications', authenticate, async (req, res) => {
       onJobFailure: prefs?.onJobFailure ?? true,
     });
   } catch (error) {
-    console.error('Failed to get notification preferences:', error);
+    logger.error('Failed to get notification preferences:', error);
     res.status(500).json({ error: 'Failed to get notification preferences' });
   }
 });
@@ -254,7 +255,7 @@ sessionRouter.put('/me/notifications', authenticate, async (req, res) => {
 
     res.json(prefs);
   } catch (error) {
-    console.error('Failed to update notification preferences:', error);
+    logger.error('Failed to update notification preferences:', error);
     res.status(500).json({ error: 'Failed to update notification preferences' });
   }
 });
@@ -301,7 +302,7 @@ sessionRouter.post('/switch-org', authenticate, async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Org switch failed:', error);
+    logger.error('Org switch failed:', error);
     res.status(500).json({ error: 'Failed to switch organization' });
   }
 });

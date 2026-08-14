@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router, raw } from 'express';
 import Stripe from 'stripe';
 import { authenticate } from '../middleware/auth.js';
@@ -29,7 +30,7 @@ billingRouter.get('/plan', authenticate, requireOrg('VIEWER'), async (req, res) 
     const planInfo = await getPlanInfo(orgId);
     res.json(planInfo);
   } catch (error) {
-    console.error('Failed to get plan info:', error);
+    logger.error('Failed to get plan info:', error);
     res.status(500).json({ error: 'Failed to get plan info' });
   }
 });
@@ -68,7 +69,7 @@ billingRouter.post('/checkout', authenticate, requireOrg('OWNER'), async (req, r
 
     res.json({ url });
   } catch (error) {
-    console.error('Failed to create checkout session:', error);
+    logger.error('Failed to create checkout session:', error);
     res.status(500).json({ error: 'Failed to create checkout session' });
   }
 });
@@ -86,7 +87,7 @@ billingRouter.post('/portal', authenticate, requireOrg('OWNER'), async (req, res
 
     res.json({ url });
   } catch (error) {
-    console.error('Failed to create portal session:', error);
+    logger.error('Failed to create portal session:', error);
     res.status(500).json({ error: 'Failed to create portal session' });
   }
 });
@@ -103,7 +104,7 @@ billingRouter.get('/limits/:resource', authenticate, requireOrg('MEMBER'), async
     const result = await checkPlanLimit(orgId, resource);
     res.json(result);
   } catch (error) {
-    console.error('Failed to check plan limit:', error);
+    logger.error('Failed to check plan limit:', error);
     res.status(500).json({ error: 'Failed to check plan limit' });
   }
 });
@@ -122,7 +123,7 @@ billingRouter.get('/license', authenticate, requireOrg('ADMIN'), async (_req, re
     const status = await getLicenseStatus();
     res.json({ mode: 'self-hosted', ...status });
   } catch (error) {
-    console.error('Failed to get license status:', error);
+    logger.error('Failed to get license status:', error);
     res.status(500).json({ error: 'Failed to get license status' });
   }
 });
@@ -145,7 +146,7 @@ billingRouter.post('/license/activate', authenticate, requireOrg('OWNER'), async
 
     res.json(status);
   } catch (error) {
-    console.error('Failed to activate license:', error);
+    logger.error('Failed to activate license:', error);
     res.status(500).json({ error: 'Failed to activate license' });
   }
 });
@@ -175,7 +176,7 @@ billingRouter.post('/license/generate', authenticate, requirePlatformAdmin, asyn
 
     res.json({ key, expiresAt: expiresAt.toISOString() });
   } catch (error) {
-    console.error('Failed to generate license:', error);
+    logger.error('Failed to generate license:', error);
     res.status(500).json({ error: 'Failed to generate license' });
   }
 });
@@ -205,7 +206,7 @@ stripeWebhookRouter.post(
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
       event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
     } catch (err) {
-      console.error('Webhook signature verification failed:', err);
+      logger.error('Webhook signature verification failed:', err);
       return res.status(400).json({ error: 'Invalid signature' });
     }
 
@@ -213,7 +214,7 @@ stripeWebhookRouter.post(
       await handleStripeWebhook(event);
       res.json({ received: true });
     } catch (error) {
-      console.error('Webhook handler error:', error);
+      logger.error('Webhook handler error:', error);
       res.status(500).json({ error: 'Webhook handler failed' });
     }
   },

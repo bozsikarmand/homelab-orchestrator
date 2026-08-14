@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
 import crypto from 'crypto';
 
@@ -213,7 +214,7 @@ export class ConfigService {
       try {
         value = await decryptAsync(value);
       } catch (error) {
-        console.error(`Failed to decrypt config key: ${key}`, error);
+        logger.error(`Failed to decrypt config key: ${key}`, error);
         return null;
       }
     }

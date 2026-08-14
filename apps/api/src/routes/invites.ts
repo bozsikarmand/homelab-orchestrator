@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import crypto from 'crypto';
@@ -80,7 +81,7 @@ inviteRouter.post(
       if (appUrl) {
         const inviteUrl = `${appUrl.replace(/\/$/, '')}/invite/${token}`;
         sendInviteEmail(invite.email, inviteUrl, invite.org.name, inviter?.name).catch((err) => {
-          console.error('Failed to send invite email:', err);
+          logger.error('Failed to send invite email:', err);
         });
       }
 

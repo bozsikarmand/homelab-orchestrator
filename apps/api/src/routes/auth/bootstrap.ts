@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { randomBytes, createHash } from 'crypto';
@@ -161,7 +162,7 @@ bootstrapRouter.post('/register', async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Registration failed:', error);
+    logger.error('Registration failed:', error);
     res.status(500).json({ error: 'Registration failed' });
   }
 });
@@ -310,7 +311,7 @@ bootstrapRouter.post('/login', async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Login failed:', error);
+    logger.error('Login failed:', error);
     res.status(500).json({ error: 'Login failed' });
   }
 });
@@ -395,7 +396,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('MFA verification failed:', error);
+    logger.error('MFA verification failed:', error);
     res.status(500).json({ error: 'MFA verification failed' });
   }
 });
@@ -446,7 +447,7 @@ bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
         });
         return tokenRes.ok;
       } catch (err: any) {
-        console.warn('Keycloak ROPC verify error:', err.message);
+        logger.warn('Keycloak ROPC verify error:', err.message);
         return false;
       }
     };
@@ -522,7 +523,7 @@ bootstrapRouter.post('/change-password', authenticate, async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Password change failed:', error);
+    logger.error('Password change failed:', error);
     res.status(500).json({ error: 'Password change failed' });
   }
 });
@@ -553,7 +554,7 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
     const resetLink = appUrl ? `${appUrl}/reset-password?token=${token}` : '';
 
     if (!resetLink || !resetLink.startsWith('https://')) {
-      console.error('Password reset email skipped: ORCHESTRATOR_PUBLIC_URL must be an HTTPS URL');
+      logger.error('Password reset email skipped: ORCHESTRATOR_PUBLIC_URL must be an HTTPS URL');
     } else {
       await sendPasswordResetEmail(user.email, resetLink);
     }
@@ -563,7 +564,7 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Forgot password failed:', error);
+    logger.error('Forgot password failed:', error);
     res.status(500).json({ error: 'Failed to send password reset email' });
   }
 });
@@ -611,7 +612,7 @@ bootstrapRouter.post('/reset-password', async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Reset password failed:', error);
+    logger.error('Reset password failed:', error);
     res.status(500).json({ error: 'Failed to reset password' });
   }
 });

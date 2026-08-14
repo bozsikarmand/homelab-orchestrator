@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { getOpenBaoClient } from './openbao.js';
 import { getConfigService } from './config.js';
 import { prisma } from '../lib/prisma.js';
@@ -82,7 +83,7 @@ export class SecretRotationService {
     try {
       await newClient.revokeToken(oldToken);
     } catch (err: any) {
-      console.error('Failed to revoke old OpenBao orchestrator token:', err.message);
+      logger.error('Failed to revoke old OpenBao orchestrator token:', err.message);
     }
 
     return { newTokenPrefix: `${newToken.slice(0, 8)}...` };
@@ -198,10 +199,10 @@ export class SecretRotationService {
     if (!fullCommand) return;
     const { stdout, stderr } = await sshExec(args, `deploy@${ip}`, fullCommand, { timeout: 60000 });
     if (stderr.trim()) {
-      console.warn(`VM refresh stderr on ${ip}${serviceName ? ` (${serviceName})` : ''}:`, stderr.trim());
+      logger.warn(`VM refresh stderr on ${ip}${serviceName ? ` (${serviceName})` : ''}:`, stderr.trim());
     }
     if (stdout.trim()) {
-      console.info(`VM refresh stdout on ${ip}${serviceName ? ` (${serviceName})` : ''}:`, stdout.trim());
+      logger.info(`VM refresh stdout on ${ip}${serviceName ? ` (${serviceName})` : ''}:`, stdout.trim());
     }
   }
 

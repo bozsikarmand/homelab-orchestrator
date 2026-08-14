@@ -1,4 +1,14 @@
+import { randomUUID } from 'crypto';
 import { Request, Response, NextFunction } from 'express';
+import { logger } from '../lib/logger.js';
+
+declare global {
+  namespace Express {
+    interface Request {
+      id?: string;
+    }
+  }
+}
 
 const SENSITIVE_PARAMS = new Set(['token', 'secret', 'password', 'apiKey', 'refreshToken', 'access_token']);
 
@@ -24,9 +34,13 @@ const MAX_RECENT_DURATIONS = 100;
 
 /**
  * Request logging middleware — emits structured logs and keeps rolling counters.
+ * Attaches a correlation ID to every request and returns it in the X-Request-Id header.
  */
 export function requestLogger(req: Request, res: Response, next: NextFunction) {
   const startTime = process.hrtime();
+  req.id = (req.id as string) || randomUUID();
+  res.setHeader('X-Request-Id', req.id);
+  const log = logger.child({ reqId: req.id });
 
   res.on('finish', () => {
     const diff = process.hrtime(startTime);
@@ -46,22 +60,25 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
       recentDurations.shift();
     }
 
-    const statusColor = res.statusCode >= 500 ? '\x1b[31m' : res.statusCode >= 400 ? '\x1b[33m' : '\x1b[32m';
-    console.log(
-      JSON.stringify({
-        level: res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
-        method: req.method,
-        url: sanitizeUrl(req.originalUrl || req.url),
-        status: res.statusCode,
-        durationMs: roundedDuration,
-        ip: req.ip || req.socket?.remoteAddress || 'unknown',
-        userAgent: req.headers['user-agent'],
-        userId: (req as any).user?.userId,
-      }),
-    );
-    console.log(
-      `${statusColor}${req.method}\x1b[0m ${req.originalUrl} ${statusColor}${res.statusCode}\x1b[0m ${duration.toFixed(2)}ms`,
-    );
+    const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
+    const payload = {
+      method: req.method,
+      url: sanitizeUrl(req.originalUrl || req.url),
+      normalizedUrl,
+      status: res.statusCode,
+      durationMs: roundedDuration,
+      ip: req.ip || req.socket?.remoteAddress || 'unknown',
+      userAgent: req.headers['user-agent'],
+      userId: (req as any).user?.userId,
+    };
+
+    if (level === 'error') {
+      log.error(payload, 'request completed');
+    } else if (level === 'warn') {
+      log.warn(payload, 'request completed');
+    } else {
+      log.info(payload, 'request completed');
+    }
   });
 
   next();

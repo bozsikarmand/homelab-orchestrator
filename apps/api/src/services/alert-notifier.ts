@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import type { Alert, AlertRule } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
@@ -102,7 +103,7 @@ export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> 
     where: { enabled: true, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } },
   });
   if (inMaintenance) {
-    console.log(`Alert ${alert.id} suppressed due to active maintenance window ${inMaintenance.id}`);
+    logger.log(`Alert ${alert.id} suppressed due to active maintenance window ${inMaintenance.id}`);
     return;
   }
 
@@ -110,7 +111,7 @@ export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> 
 
   for (const channel of rule.channels) {
     if (inQuietHours && alert.severity !== 'CRITICAL' && channel !== 'in_app') {
-      console.log(`Alert ${alert.id} suppressed during quiet hours for channel ${channel}`);
+      logger.log(`Alert ${alert.id} suppressed during quiet hours for channel ${channel}`);
       continue;
     }
     try {
@@ -132,7 +133,7 @@ export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> 
           break;
       }
     } catch (err) {
-      console.error(`Alert notification failed (${channel}):`, err);
+      logger.error(`Alert notification failed (${channel}):`, err);
     }
   }
 }
@@ -209,7 +210,7 @@ async function sendWebhook(alert: Alert, event: 'fired' | 'resolved'): Promise<v
 
       await fetch(wh.url, { method: 'POST', headers, body: payload });
     } catch (err) {
-      console.error(`Webhook ${wh.url} failed:`, err);
+      logger.error(`Webhook ${wh.url} failed:`, err);
     }
   }
 }

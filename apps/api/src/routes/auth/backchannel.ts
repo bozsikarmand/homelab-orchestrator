@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { prisma } from '../../lib/prisma.js';
 import { audit, getAuditContext } from '../../services/audit.js';
@@ -72,7 +73,7 @@ backchannelRouter.post('/logout', async (req, res) => {
 
     res.status(200).json({ status: 'ok' });
   } catch (error) {
-    console.error('Backchannel logout failed:', error);
+    logger.error('Backchannel logout failed:', error);
     res.status(400).json({ error: 'Invalid logout_token' });
   }
 });

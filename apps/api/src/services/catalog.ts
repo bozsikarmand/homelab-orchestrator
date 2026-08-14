@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { readFile, stat } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -188,7 +189,7 @@ export async function loadCatalog(): Promise<Catalog> {
   } catch (err) {
     // Log validation errors but don't crash — return empty catalog
     if (err instanceof Error && err.name === 'ZodError') {
-      console.error('Invalid services catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error('Invalid services catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
     }
     return {
       version: '1.0',
@@ -220,7 +221,7 @@ export async function loadApplicationsCatalog(): Promise<Catalog> {
   } catch (err) {
     // Log validation errors but don't crash — return empty catalog
     if (err instanceof Error && err.name === 'ZodError') {
-      console.error('Invalid applications catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error('Invalid applications catalog.yaml:', (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
     }
     return {
       version: '1.0',
@@ -257,7 +258,7 @@ export async function getServiceDefinition(
     return service;
   } catch (err) {
     if (err instanceof Error && err.name === 'ZodError') {
-      console.error(`Invalid service definition for "${slug}" (services):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error(`Invalid service definition for "${slug}" (services):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
     }
     // Not found in services — try applications
   }
@@ -272,7 +273,7 @@ export async function getServiceDefinition(
     return service;
   } catch (err) {
     if (err instanceof Error && err.name === 'ZodError') {
-      console.error(`Invalid service definition for "${slug}" (applications):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
+      logger.error(`Invalid service definition for "${slug}" (applications):`, (err as any).issues?.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '));
     }
     return null;
   }

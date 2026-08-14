@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma.js';
 import { OrgPlan } from '../generated/prisma/client.js';
@@ -22,7 +23,7 @@ import { PLAN_LIMITS } from './billing.js';
 
 const LICENSE_SECRET = process.env.LICENSE_SECRET || '';
 if (!LICENSE_SECRET && process.env.NODE_ENV === 'production') {
-  console.warn('WARNING: LICENSE_SECRET not set — license validation disabled in production');
+  logger.warn('WARNING: LICENSE_SECRET not set — license validation disabled in production');
 }
 const GRACE_PERIOD_DAYS = 30;
 

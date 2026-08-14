@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
@@ -343,7 +344,7 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
         });
         openbaoOk = true;
       } catch (baoErr: any) {
-        console.warn('Failed to write SMTP to OpenBao:', baoErr.message);
+        logger.warn('Failed to write SMTP to OpenBao:', baoErr.message);
       }
     }
 
@@ -358,7 +359,7 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
       updateEnvValue('SMTP_FROM', body.from);
     } catch (envErr: any) {
       if (envErr.code === 'EACCES' || envErr.code === 'EROFS') {
-        console.warn('SMTP settings saved to SystemConfig, but .env is read-only:', envErr.message);
+        logger.warn('SMTP settings saved to SystemConfig, but .env is read-only:', envErr.message);
       } else {
         throw envErr;
       }
