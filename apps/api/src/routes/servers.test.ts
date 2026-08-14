@@ -18,10 +18,12 @@ vi.mock('../middleware/auth.js', () => ({
       userId: 'admin-1',
       email: 'admin@example.com',
       orgId: 'org-1',
+      orgRole: 'ADMIN',
       isPlatformAdmin: false,
     };
     next();
   },
+  requireResourceScope: (_resource: string) => (_req: any, _res: any, next: any) => next(),
 }));
 
 vi.mock('../lib/queue.js', () => ({

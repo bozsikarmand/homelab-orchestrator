@@ -7,7 +7,7 @@ import { vmSnapshotScheduleRepository } from '../repositories/vmSnapshotSchedule
 import { Router } from 'express';
 import { z } from 'zod';
 import { jobQueue } from '../lib/queue.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireResourceScope } from '../middleware/auth.js';
 import { requireOrg, requireServerAccess } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
@@ -16,6 +16,7 @@ import { createProvider } from '../providers/registry.js';
 export const serversRouter: Router = Router();
 
 serversRouter.use(authenticate);
+serversRouter.use(requireResourceScope('servers'));
 
 const createServerSchema = z.object({
   orgId: z.string(),

@@ -3,7 +3,7 @@ import { jobLogRepository } from '../repositories/jobLog.js';
 import { Router } from 'express';
 import { jobQueue } from '../lib/queue.js';
 import { parsePagination } from '../lib/pagination.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireResourceScope } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
@@ -11,6 +11,7 @@ import { auditRequest } from '../services/audit.js';
 export const jobsRouter: Router = Router();
 
 jobsRouter.use(authenticate);
+jobsRouter.use(requireResourceScope('jobs'));
 
 // List jobs
 jobsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
