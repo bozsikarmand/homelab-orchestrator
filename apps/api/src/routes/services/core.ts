@@ -1101,6 +1101,38 @@ coreRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), async 
   }
 });
 
+// Deploy (redeploy) an existing service
+coreRouter.post('/:id/deploy', requireServiceAccess('ADMIN'), async (req, res, next) => {
+  try {
+    const serviceId = (req.params as Record<string, string>).id;
+
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
+
+    const job = await prisma.job.create({
+      data: {
+        type: 'DEPLOY_SERVICE',
+        orgId: service.orgId,
+        serviceId: service.id,
+        serverId: service.serverId,
+        triggeredById: req.user!.userId,
+      },
+    });
+
+    await jobQueue.add('deploy-service', {
+      jobId: job.id,
+      serviceId: service.id,
+      orgId: service.orgId,
+    });
+
+    await auditRequest(req, { action: 'SERVICE_DEPLOYED', resource: 'service', resourceId: service.id });
+
+    res.json({ job });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Restart service
 coreRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
