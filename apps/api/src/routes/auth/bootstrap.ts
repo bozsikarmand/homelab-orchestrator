@@ -4,7 +4,7 @@ import { userRepository } from '../../repositories/user.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { randomBytes, createHash } from 'crypto';
+import { randomBytes, createHash, createHmac, timingSafeEqual } from 'crypto';
 import { prisma } from '../../lib/prisma.js';
 import { hashPassword, verifyPassword } from '../../utils/password.js';
 import {
@@ -21,6 +21,25 @@ import { setAuthCookies, setMfaCookie, clearMfaCookie } from '../../utils/cookie
 import { AppError } from '../../middleware/error.js';
 
 export const bootstrapRouter: Router = Router();
+
+const RESET_TOKEN_SECRET = process.env.RESET_TOKEN_SECRET || process.env.JWT_SECRET;
+
+function signResetToken(token: string): string {
+  if (!RESET_TOKEN_SECRET) throw new Error('RESET_TOKEN_SECRET or JWT_SECRET is required');
+  return createHmac('sha256', RESET_TOKEN_SECRET).update(token).digest('hex');
+}
+
+function verifyResetTokenSignature(token: string, signature: string): boolean {
+  if (!RESET_TOKEN_SECRET) return false;
+  try {
+    const expected = signResetToken(token);
+    const expectedBuf = Buffer.from(expected, 'hex');
+    const actualBuf = Buffer.from(signature, 'hex');
+    return expectedBuf.length === actualBuf.length && timingSafeEqual(expectedBuf, actualBuf);
+  } catch {
+    return false;
+  }
+}
 
 // Rate limiting is applied at the /api/auth mount point in index.ts so all
 // bootstrap endpoints (register, login, mfa-verify, forgot-password,
@@ -582,7 +601,10 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
       /\/$/,
       ''
     );
-    const resetLink = appUrl ? `${appUrl}/reset-password?token=${token}` : '';
+    const signature = signResetToken(token);
+    const resetLink = appUrl
+      ? `${appUrl}/reset-password?token=${token}&signature=${signature}`
+      : '';
 
     if (!resetLink || !resetLink.startsWith('https://')) {
       logger.error('Password reset email skipped: ORCHESTRATOR_PUBLIC_URL must be an HTTPS URL');
@@ -607,9 +629,14 @@ bootstrapRouter.post('/reset-password', async (req, res) => {
       .object({
         email: z.string().email().optional(),
         token: z.string().min(1),
+        signature: z.string().min(1),
         password: z.string().min(8).max(128),
       })
       .parse(req.body);
+
+    if (!verifyResetTokenSignature(data.token, data.signature)) {
+      return res.status(400).json({ error: 'Invalid reset token signature' });
+    }
 
     const tokenHash = createHash('sha256').update(data.token).digest('hex');
     const where: Record<string, unknown> = {

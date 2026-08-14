@@ -14,10 +14,14 @@ export default function ForgotPassword() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const [signature, setSignature] = useState('');
+
   useEffect(() => {
     const tokenFromUrl = searchParams.get('token');
+    const signatureFromUrl = searchParams.get('signature');
     if (tokenFromUrl) {
       setToken(tokenFromUrl);
+      if (signatureFromUrl) setSignature(signatureFromUrl);
       setStep('reset');
     }
   }, [searchParams]);
@@ -41,7 +45,11 @@ export default function ForgotPassword() {
     setError('');
     setLoading(true);
     try {
-      const payload: { email?: string; token: string; password: string } = { token, password };
+      const payload: { email?: string; token: string; signature: string; password: string } = {
+        token,
+        signature,
+        password,
+      };
       if (email) payload.email = email;
       await api.post('/auth/reset-password', payload);
       setStep('done');
