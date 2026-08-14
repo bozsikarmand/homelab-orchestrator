@@ -50,7 +50,7 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
       '-o', 'BatchMode=yes',
       '-i', SSH_KEY_PATH,
       `${SSH_USER}@${host}`,
-      `qm snapshot ${vmId} ${snapshotName} --description "Homelab Orchestrator scheduled snapshot"`,
+      'qm', 'snapshot', String(vmId), snapshotName, '--description', 'Homelab Orchestrator scheduled snapshot',
     ], { timeout: 300000 });
     if (stdout) await logger.info(stdout);
     if (stderr) await logger.warn(stderr);
@@ -61,7 +61,7 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
       '-o', 'UserKnownHostsFile=/dev/null',
       '-i', SSH_KEY_PATH,
       `${SSH_USER}@${host}`,
-      `qm listsnapshot ${vmId}`,
+      'qm', 'listsnapshot', String(vmId),
     ], { timeout: 120000 });
     const snapshots = listOut.split('\n').filter((l) => l.includes('homelab-')).slice(0, -schedule.retentionCount);
     for (const line of snapshots) {
@@ -76,7 +76,7 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
           '-o', 'UserKnownHostsFile=/dev/null',
           '-i', SSH_KEY_PATH,
           `${SSH_USER}@${host}`,
-          `qm delsnapshot ${vmId} '${name}'`,
+          'qm', 'delsnapshot', String(vmId), name,
         ], { timeout: 120000 });
         await logger.info(`Deleted old snapshot ${name}`);
       }

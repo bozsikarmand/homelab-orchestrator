@@ -1,24 +1,30 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { authenticate } from '../middleware/auth.js';
 
 export const metricsRouter: Router = Router();
 
-function isPrivateIp(ip: string | undefined): boolean {
-  if (!ip) return false;
-  // Handle IPv4-mapped IPv6 addresses (::ffff:192.168.x.x)
-  const ipv4 = ip.startsWith('::ffff:') ? ip.substring(7) : ip;
-  const parts = ipv4.split('.').map(Number);
-  if (parts.length !== 4 || parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
-    return false;
+/**
+ * Metrics authentication.
+ *
+ * - If METRICS_TOKEN is configured, the request must present it as a Bearer token.
+ * - Otherwise, normal authentication is required (API key or session cookie)
+ *   so /metrics is never publicly accessible.
+ */
+function metricsAuth(req: Request, res: Response, next: NextFunction): void {
+  const metricsToken = process.env.METRICS_TOKEN;
+  if (metricsToken) {
+    const authHeader = req.headers.authorization;
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    if (bearerToken !== metricsToken) {
+      res.status(403).send('Forbidden');
+      return;
+    }
+    next();
+    return;
   }
-  const [a, b, c] = parts;
-  return (
-    a === 127 ||
-    a === 10 ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 169 && b === 254)
-  );
+
+  authenticate(req, res, next);
 }
 
 /**
@@ -37,21 +43,7 @@ function isPrivateIp(ip: string | undefined): boolean {
 
 const startTime = Date.now();
 
-metricsRouter.get('/', async (req: Request, res: Response) => {
-  // Protect metrics with Bearer token or allow from private subnets.
-  // If no token is configured, only private-network sources may access /metrics.
-  const metricsToken = process.env.METRICS_TOKEN;
-  if (metricsToken) {
-    const authHeader = req.headers.authorization;
-    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    if (bearerToken !== metricsToken) {
-      res.status(403).send('Forbidden');
-      return;
-    }
-  } else if (!isPrivateIp(req.ip)) {
-    res.status(403).send('Forbidden');
-    return;
-  }
+metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
   try {
     const lines: string[] = [];
 

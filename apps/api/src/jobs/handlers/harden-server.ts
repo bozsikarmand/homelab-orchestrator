@@ -3,9 +3,22 @@ import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
+import { stringify as stringifyYaml } from 'yaml';
 import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { buildSshArgs, resolveProviderKeyPath } from '../../services/deploy/ssh.js';
+
+const IPV4_CIDR_RE = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/(?:[0-9]|[1-2][0-9]|3[0-2]))?$/;
+const POSIX_USERNAME_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
+
+function validateInputs(ipAddress: string, sshUser: string): void {
+  if (!IPV4_CIDR_RE.test(ipAddress)) {
+    throw new Error(`Invalid server IP address: ${ipAddress}`);
+  }
+  if (!POSIX_USERNAME_RE.test(sshUser)) {
+    throw new Error(`Invalid SSH user: ${sshUser}`);
+  }
+}
 
 const PLAYBOOKS: Record<string, string> = {
   proxmox: '/app/infrastructure/ansible/playbooks/harden-proxmox.yaml',
@@ -34,12 +47,14 @@ export async function handleHardenServer(job: Job): Promise<void> {
   const creds = server.provider.credentials as Record<string, unknown>;
   const jumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;
   const providerKey = await resolveProviderKeyPath();
-  const sshCommonArgs = buildSshArgs(providerKey, jumpHost, providerKey)
-    .map((arg) => (arg.includes(' ') ? `"${arg}"` : arg))
-    .join(' ');
+  const sshCommonArgs = buildSshArgs(providerKey, jumpHost, providerKey).join(' ');
+
+  const sshUser = server.sshUser || 'root';
+  validateInputs(server.ipAddress, sshUser);
+  const ansibleHost = server.ipAddress.includes('/') ? server.ipAddress.split('/')[0] : server.ipAddress;
 
   const inventoryDir = await fs.mkdtemp(path.join(os.tmpdir(), 'harden-'));
-  const inventoryPath = path.join(inventoryDir, 'inventory.ini');
+  const inventoryPath = path.join(inventoryDir, 'inventory.yml');
   const playbookPath = PLAYBOOKS[playbook] ?? PLAYBOOKS.proxmox;
 
   if (!PLAYBOOKS[playbook]) {
@@ -47,11 +62,17 @@ export async function handleHardenServer(job: Job): Promise<void> {
   }
   await logger.info(`Using playbook: ${playbookPath}`);
 
-  const inventory = [
-    '[harden]',
-    `${server.ipAddress} ansible_user=${server.sshUser || 'root'} ansible_ssh_common_args='${sshCommonArgs}'`,
-    '',
-  ].join('\n');
+  const inventory = stringifyYaml({
+    harden: {
+      hosts: {
+        target: {
+          ansible_host: ansibleHost,
+          ansible_user: sshUser,
+          ansible_ssh_common_args: sshCommonArgs,
+        },
+      },
+    },
+  });
 
   await fs.writeFile(inventoryPath, inventory, { mode: 0o600 });
 
