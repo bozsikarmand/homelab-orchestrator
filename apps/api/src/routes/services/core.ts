@@ -16,6 +16,7 @@ import { vulnerabilityReportRepository } from '../../repositories/vulnerabilityR
 import { Router } from 'express';
 import { z } from 'zod';
 import { jobQueue } from '../../lib/queue.js';
+import { parsePagination } from '../../lib/pagination.js';
 import { requireOrg, requireServiceAccess } from '../../middleware/rbac.js';
 import { AppError } from '../../middleware/error.js';
 import { auditRequest } from '../../services/audit.js';
@@ -42,9 +43,17 @@ const deployServiceSchema = z.object({
 coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
+    // Cap graph result size to protect memory and response time; the frontend
+    // can paginate or request follow-up pages if needed.
+    const { limit } = parsePagination(req.query as { limit?: string; offset?: string }, {
+      limit: 500,
+      maxLimit: 1000,
+    });
     const services = await serviceRepository.findMany({
       where: { orgId },
       select: { id: true, name: true, catalogSlug: true, status: true, dependsOn: true },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
     });
 
     const nodes = services.map((s) => ({ id: s.id, name: s.name, catalogSlug: s.catalogSlug, status: s.status }));
@@ -58,7 +67,7 @@ coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next)
 
     const { order, cycle } = topoSort(services, edges);
 
-    res.json({ nodes, edges, order: cycle ? null : order, cycle });
+    res.json({ nodes, edges, order: cycle ? null : order, cycle, pagination: { limit } });
   } catch (err) {
     next(err);
   }
