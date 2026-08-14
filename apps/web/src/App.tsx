@@ -9,6 +9,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import Setup from './pages/Setup';
 import SsoCallback from './pages/SsoCallback';
 import KeycloakCallback from './pages/KeycloakCallback';
+import Privacy from './pages/Privacy';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Servers = lazy(() => import('./pages/Servers'));
@@ -121,6 +122,7 @@ export default function App() {
       <Route path="/setup" element={<Setup />} />
       <Route path="/auth/sso/complete" element={<SsoCallback />} />
       <Route path="/auth/callback" element={<KeycloakCallback />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />
