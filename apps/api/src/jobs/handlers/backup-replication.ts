@@ -38,11 +38,18 @@ export async function handleBackupReplication(job: {
         ? String(destConfig.path || '/data/backups/restic-replica')
         : `s3:${destConfig.endpoint}/${destConfig.bucket}`;
 
+    const resticPassword = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+    if (!resticPassword) {
+      throw new Error(
+        'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+      );
+    }
+
     const env: Record<string, string> = {
       ...(process.env as Record<string, string>),
       RESTIC_REPOSITORY: destRepo,
       RESTIC_REPOSITORY2: sourceRepo,
-      RESTIC_PASSWORD: process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '',
+      RESTIC_PASSWORD: resticPassword,
     };
 
     if (destination.type === 'S3') {
