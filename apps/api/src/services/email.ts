@@ -1,6 +1,9 @@
+import { jobRepository } from '../repositories/job.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { serviceRepository } from '../repositories/service.js';
+import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
 import nodemailer from 'nodemailer';
-import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
 import { request as httpsRequest } from 'https';
 import { request as httpRequest } from 'http';
@@ -137,7 +140,7 @@ export async function sendServiceStatusEmail(
   const transporter = createTransporter(emailConfig);
 
   try {
-    const service = await prisma.service.findUnique({
+    const service = await serviceRepository.findUnique({
       where: { id: serviceId },
       include: {
         org: { select: { name: true } },
@@ -148,7 +151,7 @@ export async function sendServiceStatusEmail(
     if (!service) return;
 
     // Get org owner email
-    const owner = await prisma.orgMember.findFirst({
+    const owner = await orgMemberRepository.findFirst({
       where: { orgId: service.orgId, role: 'OWNER' },
       include: { user: { select: { email: true, name: true } } },
     });
@@ -294,14 +297,14 @@ export async function sendJobStatusEmail(
   error?: string,
 ): Promise<void> {
   try {
-    const job = await prisma.job.findUnique({
+    const job = await jobRepository.findUnique({
       where: { id: jobId },
       include: { org: { select: { name: true } } },
     });
 
     if (!job || !job.triggeredById) return;
 
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { id: job.triggeredById },
       include: { notificationPrefs: true },
     });

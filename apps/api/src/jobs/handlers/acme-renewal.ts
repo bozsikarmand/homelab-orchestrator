@@ -1,6 +1,6 @@
+import { jobRepository } from '../../repositories/job.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
@@ -9,11 +9,11 @@ export async function handleAcmeRenewal(job: { data: { jobId: string; orgId: str
   const { jobId, orgId, email, domains } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
 
   if (domains.length === 0) {
     await logger.warn('No domains configured for ACME renewal');
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 } });
     return;
   }
 
@@ -47,13 +47,13 @@ export async function handleAcmeRenewal(job: { data: { jobId: string; orgId: str
     if (stderr) await logger.warn(stderr);
 
     await logger.info('ACME renewal completed');
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
   } catch (err: any) {
     await logger.error(`ACME renewal failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

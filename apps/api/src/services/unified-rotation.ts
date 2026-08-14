@@ -1,7 +1,7 @@
+import { serviceRepository } from '../repositories/service.js';
 import { rotatePlatformSecret, listPlatformSecrets, type PlatformSecretKey } from './platform-secrets.js';
 import { rotateResendApiKey, rotateProxmoxApiToken } from './external-secret-rotation.js';
 import { getSecretRotationService } from './secret-rotation.js';
-import { prisma } from '../lib/prisma.js';
 import type { JobLogger } from '../jobs/log.js';
 
 export type RotationStepId =
@@ -193,7 +193,7 @@ export async function buildRotationPlan(): Promise<RotationPlan> {
   }
 
   // playit.gg
-  const minecraftServices = await prisma.service.findMany({
+  const minecraftServices = await serviceRepository.findMany({
     where: {
       status: 'RUNNING',
       OR: [
@@ -301,7 +301,7 @@ async function executeStep(
       throw new Error('playit.gg secret value is required for rotation');
     }
 
-    const minecraftServices = await prisma.service.findMany({
+    const minecraftServices = await serviceRepository.findMany({
       where: {
         status: 'RUNNING',
         OR: [

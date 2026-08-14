@@ -6,12 +6,12 @@
  * Imports applications from the git repo back into APEX.
  */
 
+import { serviceRepository } from '../../repositories/service.js';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { getOpenBaoClient } from '../openbao.js';
 import { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript } from './common.js';
 
@@ -102,7 +102,7 @@ async function cleanupTempDir(dir: string): Promise<void> {
  * Export APEX applications from the DB VM and commit them to git.
  */
 export async function exportToGit(serviceId: string, options: GitSyncOptions): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const config = (service.config as Record<string, unknown>) || {};
@@ -196,7 +196,7 @@ export async function exportToGit(serviceId: string, options: GitSyncOptions): P
  * Import APEX applications from git into the DB VM.
  */
 export async function importFromGit(serviceId: string, options: GitSyncOptions): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const config = (service.config as Record<string, unknown>) || {};
@@ -249,7 +249,7 @@ export async function importFromGit(serviceId: string, options: GitSyncOptions):
  * Get git repository status for a service.
  */
 export async function gitStatus(serviceId: string): Promise<GitStatus> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const config = (service.config as Record<string, unknown>) || {};

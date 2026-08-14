@@ -1,3 +1,5 @@
+import { mfaMethodRepository } from '../repositories/mfaMethod.js';
+import { organizationRepository } from '../repositories/organization.js';
 import { TOTP, Secret } from 'otpauth';
 import QRCode from 'qrcode';
 import { prisma } from '../lib/prisma.js';
@@ -35,7 +37,7 @@ export async function enrollTotp(userId: string, name?: string): Promise<MfaEnro
   const uri = totp.toString();
   const qrCode = await QRCode.toDataURL(uri);
 
-  const method = await prisma.mfaMethod.create({
+  const method = await mfaMethodRepository.create({
     data: {
       userId,
       type: 'TOTP',
@@ -57,7 +59,7 @@ export async function enrollTotp(userId: string, name?: string): Promise<MfaEnro
  * Verify a TOTP code to confirm enrollment.
  */
 export async function verifyEnrollment(methodId: string, userId: string, code: string): Promise<boolean> {
-  const method = await prisma.mfaMethod.findFirst({
+  const method = await mfaMethodRepository.findFirst({
     where: { id: methodId, userId, type: 'TOTP', verified: false },
   });
 
@@ -77,7 +79,7 @@ export async function verifyEnrollment(methodId: string, userId: string, code: s
     return false;
   }
 
-  await prisma.mfaMethod.update({
+  await mfaMethodRepository.update({
     where: { id: methodId },
     data: { verified: true },
   });
@@ -90,7 +92,7 @@ export async function verifyEnrollment(methodId: string, userId: string, code: s
  * Checks all verified TOTP methods for the user and rejects replayed codes.
  */
 export async function validateTotp(userId: string, code: string): Promise<boolean> {
-  const methods = await prisma.mfaMethod.findMany({
+  const methods = await mfaMethodRepository.findMany({
     where: { userId, type: 'TOTP', verified: true },
   });
 
@@ -121,7 +123,7 @@ export async function validateTotp(userId: string, code: string): Promise<boolea
       return false;
     }
 
-    await prisma.mfaMethod.update({
+    await mfaMethodRepository.update({
       where: { id: method.id },
       data: { lastUsedAt: new Date(now), lastUsedCode: code },
     });
@@ -136,7 +138,7 @@ export async function validateTotp(userId: string, code: string): Promise<boolea
  * Check if user has MFA enabled (at least one verified method).
  */
 export async function hasMfaEnabled(userId: string): Promise<boolean> {
-  const count = await prisma.mfaMethod.count({
+  const count = await mfaMethodRepository.count({
     where: { userId, verified: true },
   });
   return count > 0;
@@ -146,7 +148,7 @@ export async function hasMfaEnabled(userId: string): Promise<boolean> {
  * List user's MFA methods (without secrets).
  */
 export async function listMfaMethods(userId: string) {
-  return prisma.mfaMethod.findMany({
+  return mfaMethodRepository.findMany({
     where: { userId },
     select: {
       id: true,
@@ -162,7 +164,7 @@ export async function listMfaMethods(userId: string) {
  * Remove an MFA method.
  */
 export async function removeMfaMethod(methodId: string, userId: string): Promise<void> {
-  const method = await prisma.mfaMethod.findFirst({
+  const method = await mfaMethodRepository.findFirst({
     where: { id: methodId, userId },
   });
 
@@ -170,14 +172,14 @@ export async function removeMfaMethod(methodId: string, userId: string): Promise
     throw new Error('MFA method not found');
   }
 
-  await prisma.mfaMethod.delete({ where: { id: methodId } });
+  await mfaMethodRepository.delete({ where: { id: methodId } });
 }
 
 /**
  * Check if org requires MFA for all members.
  */
 export async function isOrgMfaRequired(orgId: string): Promise<boolean> {
-  const org = await prisma.organization.findUnique({
+  const org = await organizationRepository.findUnique({
     where: { id: orgId },
     select: { settings: true },
   });

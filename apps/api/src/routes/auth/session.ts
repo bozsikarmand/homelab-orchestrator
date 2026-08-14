@@ -1,6 +1,10 @@
+import { orgMemberRepository } from '../../repositories/orgMember.js';
+import { sessionRepository } from '../../repositories/session.js';
+import { userRepository } from '../../repositories/user.js';
+import { userDashboardWidgetRepository } from '../../repositories/userDashboardWidget.js';
+import { userNotificationPreferenceRepository } from '../../repositories/userNotificationPreference.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
-import { prisma } from '../../lib/prisma.js';
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -47,7 +51,7 @@ sessionRouter.post('/refresh', async (req, res) => {
       return res.status(400).json({ error: 'Refresh token required' });
     }
 
-    const session = await prisma.session.findUnique({
+    const session = await sessionRepository.findUnique({
       where: { refreshToken: hashRefreshToken(refreshToken) },
       include: {
         user: {
@@ -65,7 +69,7 @@ sessionRouter.post('/refresh', async (req, res) => {
     }
 
     if (session.expiresAt < new Date()) {
-      await prisma.session.delete({ where: { id: session.id } });
+      await sessionRepository.delete({ where: { id: session.id } });
       return res.status(401).json({ error: 'Refresh token expired' });
     }
 
@@ -83,7 +87,7 @@ sessionRouter.post('/refresh', async (req, res) => {
     });
 
     const newRefreshToken = generateRefreshToken();
-    await prisma.session.update({
+    await sessionRepository.update({
       where: { id: session.id },
       data: {
         refreshToken: hashRefreshToken(newRefreshToken),
@@ -105,11 +109,11 @@ sessionRouter.post('/logout', authenticate, async (req, res) => {
     const refreshToken = req.body.refreshToken || req.cookies?.refreshToken;
 
     if (refreshToken) {
-      await prisma.session.deleteMany({
+      await sessionRepository.deleteMany({
         where: { refreshToken: hashRefreshToken(refreshToken), userId: req.user!.userId },
       });
     } else {
-      await prisma.session.deleteMany({
+      await sessionRepository.deleteMany({
         where: { userId: req.user!.userId },
       });
     }
@@ -131,7 +135,7 @@ sessionRouter.post('/logout', authenticate, async (req, res) => {
 // List current user's sessions
 sessionRouter.get('/sessions', authenticate, async (req, res) => {
   try {
-    const sessions = await prisma.session.findMany({
+    const sessions = await sessionRepository.findMany({
       where: { userId: req.user!.userId },
       orderBy: { createdAt: 'desc' },
       select: { id: true, userAgent: true, ipAddress: true, createdAt: true, expiresAt: true },
@@ -147,7 +151,7 @@ sessionRouter.get('/sessions', authenticate, async (req, res) => {
 // Revoke a session (must belong to current user)
 sessionRouter.delete('/sessions/:id', authenticate, async (req, res) => {
   try {
-    const session = await prisma.session.findFirst({
+    const session = await sessionRepository.findFirst({
       where: { id: req.params.id as string, userId: req.user!.userId },
     });
 
@@ -155,7 +159,7 @@ sessionRouter.delete('/sessions/:id', authenticate, async (req, res) => {
       return res.status(404).json({ error: 'Session not found' });
     }
 
-    await prisma.session.delete({ where: { id: session.id } });
+    await sessionRepository.delete({ where: { id: session.id } });
 
     await audit(getAuditContext(req), {
       action: 'LOGOUT',
@@ -174,7 +178,7 @@ sessionRouter.delete('/sessions/:id', authenticate, async (req, res) => {
 // Get current user
 sessionRouter.get('/me', authenticate, async (req, res) => {
   try {
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { id: req.user!.userId },
       select: {
         id: true,
@@ -213,7 +217,7 @@ sessionRouter.get('/me', authenticate, async (req, res) => {
 // Get current user's notification preferences
 sessionRouter.get('/me/notifications', authenticate, async (req, res) => {
   try {
-    const prefs = await prisma.userNotificationPreference.findUnique({
+    const prefs = await userNotificationPreferenceRepository.findUnique({
       where: { userId: req.user!.userId },
     });
 
@@ -247,7 +251,7 @@ sessionRouter.put('/me/notifications', authenticate, async (req, res) => {
       onJobFailure: typeof body.onJobFailure === 'boolean' ? body.onJobFailure : true,
     };
 
-    const prefs = await prisma.userNotificationPreference.upsert({
+    const prefs = await userNotificationPreferenceRepository.upsert({
       where: { userId: req.user!.userId },
       create: { userId: req.user!.userId, ...data },
       update: data,
@@ -268,7 +272,7 @@ sessionRouter.post('/switch-org', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'orgId is required' });
     }
 
-    const member = await prisma.orgMember.findUnique({
+    const member = await orgMemberRepository.findUnique({
       where: { orgId_userId: { orgId, userId: req.user!.userId } },
       include: { org: { select: { id: true, name: true, slug: true } } },
     });
@@ -320,10 +324,10 @@ const DEFAULT_WIDGETS = [
 sessionRouter.get('/me/dashboard-widgets', authenticate, async (req, res, next) => {
   try {
     const userId = req.user!.userId;
-    let widgets = await prisma.userDashboardWidget.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+    let widgets = await userDashboardWidgetRepository.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
     if (widgets.length === 0) {
-      await prisma.userDashboardWidget.createMany({ data: DEFAULT_WIDGETS.map((w) => ({ ...w, userId })) });
-      widgets = await prisma.userDashboardWidget.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+      await userDashboardWidgetRepository.createMany({ data: DEFAULT_WIDGETS.map((w) => ({ ...w, userId })) });
+      widgets = await userDashboardWidgetRepository.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
     }
     res.json({ widgets });
   } catch (err) {
@@ -337,13 +341,13 @@ sessionRouter.put('/me/dashboard-widgets', authenticate, async (req, res, next) 
     const userId = req.user!.userId;
     const body = req.body as { widgets: Array<{ type: string; visible: boolean; sortOrder: number }> };
     for (const w of body.widgets) {
-      await prisma.userDashboardWidget.upsert({
+      await userDashboardWidgetRepository.upsert({
         where: { userId_type: { userId, type: w.type } },
         create: { userId, type: w.type, visible: w.visible, sortOrder: w.sortOrder },
         update: { visible: w.visible, sortOrder: w.sortOrder },
       });
     }
-    const widgets = await prisma.userDashboardWidget.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
+    const widgets = await userDashboardWidgetRepository.findMany({ where: { userId }, orderBy: { sortOrder: 'asc' } });
     res.json({ widgets });
   } catch (err) {
     next(err);

@@ -1,5 +1,6 @@
+import { jobRepository } from '../../repositories/job.js';
+import { serviceTaskRepository } from '../../repositories/serviceTask.js';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { sshExecOnService } from '../../services/service-logs.js';
 
@@ -13,13 +14,13 @@ import { sshExecOnService } from '../../services/service-logs.js';
 export async function handleServiceTask(job: Job): Promise<void> {
   const { taskId } = job.data;
 
-  const task = await prisma.serviceTask.findUnique({
+  const task = await serviceTaskRepository.findUnique({
     where: { id: taskId },
     include: { service: true },
   });
   if (!task || !task.enabled) return;
 
-  const jobRow = await prisma.job.create({
+  const jobRow = await jobRepository.create({
     data: {
       type: 'SERVICE_TASK',
       orgId: task.service.orgId,
@@ -41,22 +42,22 @@ export async function handleServiceTask(job: Job): Promise<void> {
     const errOut = result.stderr.trim();
     if (errOut) await logger.warn(errOut.slice(0, 2000));
 
-    await prisma.serviceTask.update({
+    await serviceTaskRepository.update({
       where: { id: task.id },
       data: { lastRunAt: new Date(), lastStatus: 'SUCCESS' },
     });
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobRow.id },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
     await logger.info(`Task "${task.name}" completed`);
   } catch (err: any) {
     await logger.error(`Task "${task.name}" failed: ${err.message}`);
-    await prisma.serviceTask.update({
+    await serviceTaskRepository.update({
       where: { id: task.id },
       data: { lastRunAt: new Date(), lastStatus: 'FAILED' },
     });
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobRow.id },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

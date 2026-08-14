@@ -1,7 +1,8 @@
+import { jobRepository } from '../../repositories/job.js';
+import { securityScanRepository } from '../../repositories/securityScan.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
@@ -10,12 +11,12 @@ export async function handleSecurityScan(job: Job): Promise<void> {
   const { jobId, serviceId, orgId, target } = job.data as { jobId: string; serviceId?: string; orgId: string; target?: string };
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
 
   const scanTarget = target || '.';
   await logger.info(`Starting security scan: ${scanTarget}`);
 
-  const scan = await prisma.securityScan.create({
+  const scan = await securityScanRepository.create({
     data: {
       orgId,
       serviceId,
@@ -34,11 +35,11 @@ export async function handleSecurityScan(job: Job): Promise<void> {
     }
 
     if (!hasTrivy) {
-      await prisma.securityScan.update({
+      await securityScanRepository.update({
         where: { id: scan.id },
         data: { status: 'FAILED', completedAt: new Date() },
       });
-      await prisma.job.update({
+      await jobRepository.update({
         where: { id: jobId },
         data: { status: 'FAILED', completedAt: new Date(), error: 'Trivy not installed' },
       });
@@ -76,7 +77,7 @@ export async function handleSecurityScan(job: Job): Promise<void> {
 
     await logger.info(`Security scan completed: ${findings.length} findings`);
 
-    await prisma.securityScan.update({
+    await securityScanRepository.update({
       where: { id: scan.id },
       data: {
         status: 'COMPLETED',
@@ -86,17 +87,17 @@ export async function handleSecurityScan(job: Job): Promise<void> {
       },
     });
 
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
   } catch (err: any) {
     await logger.error(`Security scan failed: ${err.message}`);
-    await prisma.securityScan.update({
+    await securityScanRepository.update({
       where: { id: scan.id },
       data: { status: 'FAILED', completedAt: new Date() },
     });
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

@@ -1,10 +1,10 @@
+import { serverRepository } from '../../repositories/server.js';
 import { Job } from 'bullmq';
 import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import { stringify as stringifyYaml } from 'yaml';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { buildSshArgs, resolveProviderKeyPath } from '../../services/deploy/ssh.js';
 
@@ -29,7 +29,7 @@ export async function handleHardenServer(job: Job): Promise<void> {
   const { jobId, serverId, playbook = 'proxmox' } = job.data;
   const logger = new JobLogger(jobId);
 
-  const server = await prisma.server.findUnique({
+  const server = await serverRepository.findUnique({
     where: { id: serverId },
     include: { provider: true },
   });
@@ -39,7 +39,7 @@ export async function handleHardenServer(job: Job): Promise<void> {
   await logger.info(`Hardening server: ${server.name} (${server.ipAddress})`);
   await logger.progress(10);
 
-  await prisma.server.update({
+  await serverRepository.update({
     where: { id: serverId },
     data: { status: 'HARDENING' },
   });
@@ -113,7 +113,7 @@ export async function handleHardenServer(job: Job): Promise<void> {
 
   await logger.progress(80);
 
-  await prisma.server.update({
+  await serverRepository.update({
     where: { id: serverId },
     data: {
       status: 'READY',

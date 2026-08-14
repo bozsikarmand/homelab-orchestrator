@@ -1,6 +1,20 @@
+import { configDriftReportRepository } from '../../repositories/configDriftReport.js';
+import { gitBuildStatusRepository } from '../../repositories/gitBuildStatus.js';
+import { healthCheckResultRepository } from '../../repositories/healthCheckResult.js';
+import { jobRepository } from '../../repositories/job.js';
+import { orgMemberRepository } from '../../repositories/orgMember.js';
+import { serverRepository } from '../../repositories/server.js';
+import { serviceRepository } from '../../repositories/service.js';
+import { serviceCredentialVersionRepository } from '../../repositories/serviceCredentialVersion.js';
+import { serviceMemberRepository } from '../../repositories/serviceMember.js';
+import { serviceMeshPolicyRepository } from '../../repositories/serviceMeshPolicy.js';
+import { serviceSloRepository } from '../../repositories/serviceSlo.js';
+import { serviceTaskRepository } from '../../repositories/serviceTask.js';
+import { serviceVersionRepository } from '../../repositories/serviceVersion.js';
+import { tfStateSnapshotRepository } from '../../repositories/tfStateSnapshot.js';
+import { vulnerabilityReportRepository } from '../../repositories/vulnerabilityReport.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
 import { jobQueue } from '../../lib/queue.js';
 import { requireOrg, requireServiceAccess } from '../../middleware/rbac.js';
 import { AppError } from '../../middleware/error.js';
@@ -28,7 +42,7 @@ const deployServiceSchema = z.object({
 coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { orgId },
       select: { id: true, name: true, catalogSlug: true, status: true, dependsOn: true },
     });
@@ -72,7 +86,7 @@ function topoSort(services: Array<{ id: string; dependsOn: string[] }>, edges: {
 coreRouter.get('/:id/credentials/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const versions = await prisma.serviceCredentialVersion.findMany({
+    const versions = await serviceCredentialVersionRepository.findMany({
       where: { serviceId },
       orderBy: { createdAt: 'desc' },
       take: 20,
@@ -87,10 +101,10 @@ coreRouter.get('/:id/credentials/versions', requireServiceAccess('ADMIN'), async
 coreRouter.post('/:id/credentials/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { credentials: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { credentials: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const version = await prisma.serviceCredentialVersion.create({
+    const version = await serviceCredentialVersionRepository.create({
       data: {
         serviceId,
         value: service.credentials || '',
@@ -115,10 +129,10 @@ coreRouter.post('/:id/credentials/versions/:versionId/restore', requireServiceAc
   try {
     const serviceId = (req.params as Record<string, string>).id;
     const versionId = (req.params as Record<string, string>).versionId;
-    const version = await prisma.serviceCredentialVersion.findUnique({ where: { id: versionId } });
+    const version = await serviceCredentialVersionRepository.findUnique({ where: { id: versionId } });
     if (!version || version.serviceId !== serviceId) throw new AppError(404, 'Version not found', 'NOT_FOUND');
 
-    await prisma.service.update({ where: { id: serviceId }, data: { credentials: version.value } });
+    await serviceRepository.update({ where: { id: serviceId }, data: { credentials: version.value } });
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -137,7 +151,7 @@ coreRouter.post('/:id/credentials/versions/:versionId/restore', requireServiceAc
 coreRouter.get('/:id/builds', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const builds = await prisma.gitBuildStatus.findMany({
+    const builds = await gitBuildStatusRepository.findMany({
       where: { serviceId },
       orderBy: { startedAt: 'desc' },
       take: 20,
@@ -158,7 +172,7 @@ coreRouter.post('/:id/builds', requireServiceAccess('ADMIN'), async (req, res, n
       logUrl: z.string().url().optional(),
     }).parse(req.body);
 
-    const build = await prisma.gitBuildStatus.create({
+    const build = await gitBuildStatusRepository.create({
       data: { serviceId, ...body },
     });
 
@@ -190,7 +204,7 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
       data.completedAt = data.completedAt || new Date();
     }
 
-    const build = await prisma.gitBuildStatus.update({
+    const build = await gitBuildStatusRepository.update({
       where: { id: buildId },
       data,
     });
@@ -205,7 +219,7 @@ coreRouter.patch('/:id/builds/:buildId', requireServiceAccess('ADMIN'), async (r
 coreRouter.get('/:id/drift', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const reports = await prisma.configDriftReport.findMany({
+    const reports = await configDriftReportRepository.findMany({
       where: { serviceId },
       orderBy: { createdAt: 'desc' },
       take: 10,
@@ -219,10 +233,10 @@ coreRouter.get('/:id/drift', requireServiceAccess('VIEWER'), async (req, res, ne
 coreRouter.post('/:id/drift', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true, config: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true, config: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: service.orgId,
         type: 'SECURITY_SCAN',
@@ -244,11 +258,11 @@ coreRouter.post('/:id/drift', requireServiceAccess('ADMIN'), async (req, res, ne
 coreRouter.get('/:id/slo', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const slo = await prisma.serviceSlo.findUnique({ where: { serviceId } });
+    const slo = await serviceSloRepository.findUnique({ where: { serviceId } });
 
     const lookbackDays = slo?.lookbackDays ?? 30;
     const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
-    const results = await prisma.healthCheckResult.findMany({
+    const results = await healthCheckResultRepository.findMany({
       where: { targetId: serviceId, targetType: 'SERVICE', checkedAt: { gte: since } },
       select: { status: true, latencyMs: true, checkedAt: true },
     });
@@ -284,10 +298,10 @@ coreRouter.put('/:id/slo', requireServiceAccess('ADMIN'), async (req, res, next)
       lookbackDays: z.number().int().min(1).optional(),
     }).parse(req.body);
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const slo = await prisma.serviceSlo.upsert({
+    const slo = await serviceSloRepository.upsert({
       where: { serviceId },
       create: { serviceId, ...body },
       update: body,
@@ -310,7 +324,7 @@ coreRouter.put('/:id/slo', requireServiceAccess('ADMIN'), async (req, res, next)
 coreRouter.get('/:id/vulnerabilities', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const reports = await prisma.vulnerabilityReport.findMany({
+    const reports = await vulnerabilityReportRepository.findMany({
       where: { serviceId },
       orderBy: { createdAt: 'desc' },
       take: 10,
@@ -324,10 +338,10 @@ coreRouter.get('/:id/vulnerabilities', requireServiceAccess('VIEWER'), async (re
 coreRouter.post('/:id/vulnerabilities', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: service.orgId,
         type: 'SECURITY_SCAN',
@@ -349,7 +363,7 @@ coreRouter.post('/:id/vulnerabilities', requireServiceAccess('ADMIN'), async (re
 coreRouter.get('/:id/tf-state', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const snapshots = await prisma.tfStateSnapshot.findMany({
+    const snapshots = await tfStateSnapshotRepository.findMany({
       where: { serviceId },
       orderBy: { createdAt: 'desc' },
       take: 20,
@@ -364,10 +378,10 @@ coreRouter.get('/:id/tf-state', requireServiceAccess('VIEWER'), async (req, res,
 coreRouter.post('/:id/tf-state', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { tfStatePath: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { tfStatePath: true } });
     const stateJson = service?.tfStatePath ? JSON.stringify({ path: service.tfStatePath, note: 'snapshot' }) : '{}';
 
-    const snapshot = await prisma.tfStateSnapshot.create({
+    const snapshot = await tfStateSnapshotRepository.create({
       data: { serviceId, stateJson, locked: false },
     });
 
@@ -380,7 +394,7 @@ coreRouter.post('/:id/tf-state', requireServiceAccess('ADMIN'), async (req, res,
 coreRouter.post('/:id/tf-state/:snapshotId/lock', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const snapshotId = (req.params as Record<string, string>).snapshotId;
-    const snapshot = await prisma.tfStateSnapshot.update({
+    const snapshot = await tfStateSnapshotRepository.update({
       where: { id: snapshotId },
       data: { locked: true, lockedAt: new Date(), lockedById: req.user!.userId },
     });
@@ -393,7 +407,7 @@ coreRouter.post('/:id/tf-state/:snapshotId/lock', requireServiceAccess('ADMIN'),
 coreRouter.post('/:id/tf-state/:snapshotId/unlock', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const snapshotId = (req.params as Record<string, string>).snapshotId;
-    const snapshot = await prisma.tfStateSnapshot.update({
+    const snapshot = await tfStateSnapshotRepository.update({
       where: { id: snapshotId },
       data: { locked: false, lockedAt: null, lockedById: null },
     });
@@ -407,7 +421,7 @@ coreRouter.post('/:id/tf-state/:snapshotId/unlock', requireServiceAccess('ADMIN'
 coreRouter.get('/:id/mesh-policy', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const policy = await prisma.serviceMeshPolicy.findUnique({ where: { serviceId } });
+    const policy = await serviceMeshPolicyRepository.findUnique({ where: { serviceId } });
     res.json({ policy });
   } catch (err) {
     next(err);
@@ -417,7 +431,7 @@ coreRouter.get('/:id/mesh-policy', requireServiceAccess('VIEWER'), async (req, r
 coreRouter.put('/:id/mesh-policy', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const body = z.object({
@@ -426,7 +440,7 @@ coreRouter.put('/:id/mesh-policy', requireServiceAccess('ADMIN'), async (req, re
       allowedServices: z.array(z.string()).optional(),
     }).parse(req.body);
 
-    const policy = await prisma.serviceMeshPolicy.upsert({
+    const policy = await serviceMeshPolicyRepository.upsert({
       where: { serviceId },
       create: { orgId: service.orgId, serviceId, ...body },
       update: body,
@@ -455,7 +469,7 @@ coreRouter.patch('/:id/deployment', requireServiceAccess('ADMIN'), async (req, r
       canaryWeight: z.number().int().min(0).max(100).optional().nullable(),
     }).parse(req.body);
 
-    const service = await prisma.service.update({
+    const service = await serviceRepository.update({
       where: { id: serviceId },
       data: body,
       select: { id: true, deploymentMode: true, activeColor: true, canaryWeight: true },
@@ -477,12 +491,12 @@ coreRouter.patch('/:id/deployment', requireServiceAccess('ADMIN'), async (req, r
 coreRouter.post('/:id/switch-color', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { activeColor: true, deploymentMode: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { activeColor: true, deploymentMode: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.deploymentMode !== 'blue-green') throw new AppError(400, 'Service is not in blue-green mode', 'INVALID_STATUS');
 
     const newColor = service.activeColor === 'blue' ? 'green' : 'blue';
-    const updated = await prisma.service.update({
+    const updated = await serviceRepository.update({
       where: { id: serviceId },
       data: { activeColor: newColor },
       select: { id: true, activeColor: true },
@@ -510,7 +524,7 @@ coreRouter.patch('/:id/health-check', requireServiceAccess('ADMIN'), async (req,
       healthCheckPort: z.number().int().min(1).max(65535).optional().nullable(),
     }).parse(req.body);
 
-    const service = await prisma.service.update({
+    const service = await serviceRepository.update({
       where: { id: serviceId },
       data: {
         healthCheckPath: body.healthCheckPath,
@@ -536,12 +550,12 @@ coreRouter.patch('/:id/health-check', requireServiceAccess('ADMIN'), async (req,
 coreRouter.post('/:id/migrate', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true, serverId: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const body = z.object({ command: z.string().min(1).default('migrate') }).parse(req.body);
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: service.orgId,
         type: 'DB_MIGRATION',
@@ -578,7 +592,7 @@ coreRouter.patch('/:id/autoscale', requireServiceAccess('ADMIN'), async (req, re
       autoScaleMemoryThreshold: z.number().min(0).max(100).optional(),
     }).parse(req.body);
 
-    const service = await prisma.service.update({
+    const service = await serviceRepository.update({
       where: { id: serviceId },
       data: body,
       select: {
@@ -608,7 +622,7 @@ coreRouter.patch('/:id/autoscale', requireServiceAccess('ADMIN'), async (req, re
 coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { orgId },
       select: { id: true, name: true, status: true, dependsOn: true, catalogSlug: true },
     });
@@ -627,7 +641,7 @@ coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res
     const jobs: string[] = [];
     for (const serviceId of order) {
       const service = services.find((s) => s.id === serviceId);
-      const job = await prisma.job.create({
+      const job = await jobRepository.create({
         data: {
           orgId,
           type: 'DEPLOY_SERVICE',
@@ -655,7 +669,7 @@ coreRouter.post('/org/:orgId/deploy-chain', requireOrg('ADMIN'), async (req, res
 coreRouter.get('/:id/versions', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const versions = await prisma.serviceVersion.findMany({
+    const versions = await serviceVersionRepository.findMany({
       where: { serviceId },
       orderBy: { createdAt: 'desc' },
       take: 20,
@@ -671,10 +685,10 @@ coreRouter.get('/:id/versions', requireServiceAccess('VIEWER'), async (req, res,
 coreRouter.post('/:id/versions', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { config: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { config: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const version = await prisma.serviceVersion.create({
+    const version = await serviceVersionRepository.create({
       data: {
         serviceId,
         config: service.config as any,
@@ -702,19 +716,19 @@ coreRouter.post('/:id/rollback/:versionId', requireServiceAccess('ADMIN'), async
     const versionId = (req.params as Record<string, string>).versionId;
 
     const [service, version] = await Promise.all([
-      prisma.service.findUnique({ where: { id: serviceId } }),
-      prisma.serviceVersion.findFirst({ where: { id: versionId, serviceId } }),
+      serviceRepository.findUnique({ where: { id: serviceId } }),
+      serviceVersionRepository.findFirst({ where: { id: versionId, serviceId } }),
     ]);
 
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!version) throw new AppError(404, 'Version not found', 'NOT_FOUND');
 
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: serviceId },
       data: { config: version.config as any },
     });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: service.orgId,
         type: 'DEPLOY_SERVICE',
@@ -745,7 +759,7 @@ coreRouter.patch('/:id/tags', requireServiceAccess('ADMIN'), async (req, res, ne
     const schema = z.object({ tags: z.array(z.string().max(50)) });
     const { tags } = schema.parse(req.body);
 
-    const service = await prisma.service.update({
+    const service = await serviceRepository.update({
       where: { id: serviceId },
       data: { tags: tags.map((t) => t.trim().toLowerCase()).filter(Boolean) },
     });
@@ -775,7 +789,7 @@ coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
       where.tags = { has: String(req.query.tag).toLowerCase() };
     }
 
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where,
       include: {
         server: { select: { id: true, name: true, ipAddress: true } },
@@ -804,7 +818,7 @@ coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
 // Get single service
 coreRouter.get('/:id', requireServiceAccess('VIEWER'), async (req, res, next) => {
   try {
-    const service = await prisma.service.findUnique({
+    const service = await serviceRepository.findUnique({
       where: { id: (req.params as Record<string, string>).id },
       include: {
         server: true,
@@ -827,7 +841,7 @@ coreRouter.post('/', async (req, res, next) => {
   try {
     const data = deployServiceSchema.parse(req.body);
 
-    const member = await prisma.orgMember.findUnique({
+    const member = await orgMemberRepository.findUnique({
       where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
     });
 
@@ -835,7 +849,7 @@ coreRouter.post('/', async (req, res, next) => {
       throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
     }
 
-    const server = await prisma.server.findUnique({
+    const server = await serverRepository.findUnique({
       where: { id: data.serverId },
     });
 
@@ -847,7 +861,7 @@ coreRouter.post('/', async (req, res, next) => {
       throw new AppError(400, 'Server not ready for deployments', 'SERVER_NOT_READY');
     }
 
-    const existingDeploy = await prisma.service.findFirst({
+    const existingDeploy = await serviceRepository.findFirst({
       where: {
         orgId: data.orgId,
         catalogSlug: data.catalogSlug,
@@ -858,7 +872,7 @@ coreRouter.post('/', async (req, res, next) => {
       throw new AppError(409, 'A deployment for this service is already in progress', 'DEPLOY_IN_PROGRESS');
     }
 
-    const service = await prisma.service.create({
+    const service = await serviceRepository.create({
       data: {
         orgId: data.orgId,
         serverId: data.serverId,
@@ -869,7 +883,7 @@ coreRouter.post('/', async (req, res, next) => {
       },
     });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'DEPLOY_SERVICE',
         orgId: data.orgId,
@@ -888,7 +902,7 @@ coreRouter.post('/', async (req, res, next) => {
       config: data.config,
     }, { attempts: 1 });
 
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: service.id },
       data: { status: 'DEPLOYING' },
     });
@@ -910,7 +924,7 @@ coreRouter.post('/', async (req, res, next) => {
 coreRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({
+    const service = await serviceRepository.findUnique({
       where: { id: serviceId },
       select: { credentials: true, secretsBackend: true, catalogSlug: true },
     });
@@ -968,7 +982,7 @@ coreRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, next) 
   try {
     const serviceId = (req.params as Record<string, string>).id;
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) {
       throw new AppError(404, 'Service not found', 'NOT_FOUND');
     }
@@ -977,7 +991,7 @@ coreRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, next) 
       throw new AppError(400, 'Service is running. Stop it before destroying.', 'SERVICE_RUNNING');
     }
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'DESTROY_SERVICE',
         orgId: service.orgId,
@@ -993,7 +1007,7 @@ coreRouter.delete('/:id', requireServiceAccess('ADMIN'), async (req, res, next) 
       serviceId: service.id,
     }, { attempts: 1 });
 
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: service.id },
       data: { status: 'DESTROYING' },
     });
@@ -1015,11 +1029,11 @@ coreRouter.post('/:id/start', requireServiceAccess('MEMBER'), async (req, res, n
   try {
     const serviceId = (req.params as Record<string, string>).id;
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.status !== 'STOPPED') throw new AppError(400, 'Service is not stopped', 'INVALID_STATUS');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'START_SERVICE',
         orgId: service.orgId,
@@ -1044,11 +1058,11 @@ coreRouter.post('/:id/stop', requireServiceAccess('MEMBER'), async (req, res, ne
   try {
     const serviceId = (req.params as Record<string, string>).id;
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.status !== 'RUNNING') throw new AppError(400, 'Service is not running', 'INVALID_STATUS');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'STOP_SERVICE',
         orgId: service.orgId,
@@ -1073,11 +1087,11 @@ coreRouter.post('/:id/rotate-credentials', requireServiceAccess('ADMIN'), async 
   try {
     const serviceId = (req.params as Record<string, string>).id;
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.status !== 'RUNNING') throw new AppError(400, 'Service must be running', 'INVALID_STATUS');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'ROTATE_CREDENTIALS',
         orgId: service.orgId,
@@ -1106,10 +1120,10 @@ coreRouter.post('/:id/deploy', requireServiceAccess('ADMIN'), async (req, res, n
   try {
     const serviceId = (req.params as Record<string, string>).id;
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'DEPLOY_SERVICE',
         orgId: service.orgId,
@@ -1138,10 +1152,10 @@ coreRouter.post('/:id/restart', requireServiceAccess('MEMBER'), async (req, res,
   try {
     const serviceId = (req.params as Record<string, string>).id;
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'RESTART_SERVICE',
         orgId: service.orgId,
@@ -1172,7 +1186,7 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
   try {
     const { orgId, ids, action } = bulkActionSchema.parse(req.body);
 
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { id: { in: ids }, orgId },
     });
 
@@ -1199,7 +1213,7 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
 
     const results: { serviceId: string; jobId: string }[] = [];
     for (const service of services) {
-      const job = await prisma.job.create({
+      const job = await jobRepository.create({
         data: {
           type: prismaJobTypeMap[action],
           orgId,
@@ -1229,7 +1243,7 @@ coreRouter.post('/bulk-action', requireOrg('MEMBER'), async (req, res, next) => 
 coreRouter.get('/:id/members', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const members = await prisma.serviceMember.findMany({
+    const members = await serviceMemberRepository.findMany({
       where: { serviceId },
       include: { user: { select: { id: true, email: true, name: true } } },
       orderBy: { createdAt: 'desc' },
@@ -1247,7 +1261,7 @@ coreRouter.put('/:id/members', requireServiceAccess('ADMIN'), async (req, res, n
     const schema = z.object({ userId: z.string(), role: z.enum(['VIEWER', 'MEMBER', 'ADMIN']) });
     const { userId, role } = schema.parse(req.body);
 
-    const member = await prisma.serviceMember.upsert({
+    const member = await serviceMemberRepository.upsert({
       where: { serviceId_userId: { serviceId, userId } },
       create: { serviceId, userId, role },
       update: { role },
@@ -1272,7 +1286,7 @@ coreRouter.delete('/:id/members/:userId', requireServiceAccess('ADMIN'), async (
     const serviceId = (req.params as Record<string, string>).id;
     const userId = (req.params as Record<string, string>).userId;
 
-    await prisma.serviceMember.deleteMany({ where: { serviceId, userId } });
+    await serviceMemberRepository.deleteMany({ where: { serviceId, userId } });
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -1297,7 +1311,7 @@ coreRouter.patch('/:id/cost', requireServiceAccess('ADMIN'), async (req, res, ne
     });
     const { monthlyCost, costCurrency } = schema.parse(req.body);
 
-    const service = await prisma.service.update({
+    const service = await serviceRepository.update({
       where: { id: serviceId },
       data: { monthlyCost, costCurrency },
     });
@@ -1323,16 +1337,16 @@ coreRouter.patch('/:id/dependencies', requireServiceAccess('ADMIN'), async (req,
     const { dependsOn } = schema.parse(req.body);
 
     // Prevent self-dependency and ensure all IDs exist in the same org
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { orgId: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { orgId: true } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
 
     const ids = [...new Set(dependsOn)].filter((id) => id !== serviceId);
     if (ids.length > 0) {
-      const existing = await prisma.service.count({ where: { id: { in: ids }, orgId: service.orgId } });
+      const existing = await serviceRepository.count({ where: { id: { in: ids }, orgId: service.orgId } });
       if (existing !== ids.length) throw new AppError(400, 'One or more dependency IDs are invalid', 'INVALID_DEPENDENCIES');
     }
 
-    const updated = await prisma.service.update({
+    const updated = await serviceRepository.update({
       where: { id: serviceId },
       data: { dependsOn: ids },
     });
@@ -1357,7 +1371,7 @@ coreRouter.patch('/:id/maintenance', requireServiceAccess('ADMIN'), async (req, 
     const schema = z.object({ enabled: z.boolean() });
     const { enabled } = schema.parse(req.body);
 
-    const service = await prisma.service.update({
+    const service = await serviceRepository.update({
       where: { id: serviceId },
       data: { maintenanceMode: enabled },
     });
@@ -1387,7 +1401,7 @@ coreRouter.put('/:id/resources', requireServiceAccess('ADMIN'), async (req, res,
     });
     const config = schema.parse(req.body);
 
-    const service = await prisma.service.findUnique({
+    const service = await serviceRepository.findUnique({
       where: { id: serviceId },
       include: { server: { include: { provider: true } } },
     });
@@ -1420,7 +1434,7 @@ coreRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res, ne
   try {
     const serviceId = (req.params as Record<string, string>).id;
 
-    const service = await prisma.service.findUnique({
+    const service = await serviceRepository.findUnique({
       where: { id: serviceId },
       include: { server: { include: { provider: true } } },
     });
@@ -1450,7 +1464,7 @@ coreRouter.post('/:id/sync', requireServiceAccess('MEMBER'), async (req, res, ne
       },
     };
 
-    await prisma.service.update({ where: { id: serviceId }, data: updateData });
+    await serviceRepository.update({ where: { id: serviceId }, data: updateData });
 
     res.json({
       vmConfig: {
@@ -1474,7 +1488,7 @@ coreRouter.post('/:id/upload', requireServiceAccess('ADMIN'), upload.single('fil
     const file = req.file;
     if (!file) throw new AppError(400, 'No file uploaded', 'NO_FILE');
 
-    const service = await prisma.service.findUnique({
+    const service = await serviceRepository.findUnique({
       where: { id: serviceId },
       include: { server: { include: { provider: true } } },
     });
@@ -1672,7 +1686,7 @@ const taskUpdateSchema = taskSchema.partial();
 // GET /:id/tasks
 coreRouter.get('/:id/tasks', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
-    const tasks = await prisma.serviceTask.findMany({
+    const tasks = await serviceTaskRepository.findMany({
       where: { serviceId: (req.params as Record<string, string>).id },
       orderBy: { createdAt: 'asc' },
     });
@@ -1688,7 +1702,7 @@ coreRouter.post('/:id/tasks', requireServiceAccess('ADMIN'), async (req, res, ne
     const serviceId = (req.params as Record<string, string>).id;
     const data = taskSchema.parse(req.body);
 
-    const task = await prisma.serviceTask.create({
+    const task = await serviceTaskRepository.create({
       data: { serviceId, ...data },
     });
 
@@ -1716,12 +1730,12 @@ coreRouter.patch('/:id/tasks/:taskId', requireServiceAccess('ADMIN'), async (req
     const params = req.params as Record<string, string>;
     const data = taskUpdateSchema.parse(req.body);
 
-    const existing = await prisma.serviceTask.findUnique({ where: { id: params.taskId } });
+    const existing = await serviceTaskRepository.findUnique({ where: { id: params.taskId } });
     if (!existing || existing.serviceId !== params.id) {
       throw new AppError(404, 'Task not found', 'NOT_FOUND');
     }
 
-    const task = await prisma.serviceTask.update({
+    const task = await serviceTaskRepository.update({
       where: { id: existing.id },
       data,
     });
@@ -1751,14 +1765,14 @@ coreRouter.delete('/:id/tasks/:taskId', requireServiceAccess('ADMIN'), async (re
   try {
     const params = req.params as Record<string, string>;
 
-    const existing = await prisma.serviceTask.findUnique({ where: { id: params.taskId } });
+    const existing = await serviceTaskRepository.findUnique({ where: { id: params.taskId } });
     if (!existing || existing.serviceId !== params.id) {
       throw new AppError(404, 'Task not found', 'NOT_FOUND');
     }
 
     const { unregisterServiceTask } = await import('../../jobs/service-task-registry.js');
     await unregisterServiceTask(existing);
-    await prisma.serviceTask.delete({ where: { id: existing.id } });
+    await serviceTaskRepository.delete({ where: { id: existing.id } });
 
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
@@ -1778,7 +1792,7 @@ coreRouter.post('/:id/tasks/:taskId/run', requireServiceAccess('ADMIN'), async (
   try {
     const params = req.params as Record<string, string>;
 
-    const existing = await prisma.serviceTask.findUnique({ where: { id: params.taskId } });
+    const existing = await serviceTaskRepository.findUnique({ where: { id: params.taskId } });
     if (!existing || existing.serviceId !== params.id) {
       throw new AppError(404, 'Task not found', 'NOT_FOUND');
     }
@@ -1797,11 +1811,11 @@ coreRouter.post('/:id/tasks/:taskId/run', requireServiceAccess('ADMIN'), async (
 coreRouter.post('/:id/app/redeploy', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'DEPLOY_SERVICE',
         orgId: service.orgId,
@@ -1837,11 +1851,11 @@ coreRouter.post('/:id/app/redeploy', requireServiceAccess('ADMIN'), async (req, 
 coreRouter.post('/:id/app/rollback', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'DEPLOY_SERVICE',
         orgId: service.orgId,
@@ -1874,7 +1888,7 @@ coreRouter.post('/:id/app/rollback', requireServiceAccess('ADMIN'), async (req, 
 coreRouter.get('/:id/app/webhook', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
 
@@ -1884,7 +1898,7 @@ coreRouter.get('/:id/app/webhook', requireServiceAccess('ADMIN'), async (req, re
     if (!secret) {
       const crypto = await import('crypto');
       secret = crypto.randomBytes(24).toString('hex');
-      await prisma.service.update({
+      await serviceRepository.update({
         where: { id: service.id },
         data: { config: { ...config, webhook_secret: secret } as any },
       });
@@ -1900,14 +1914,14 @@ coreRouter.get('/:id/app/webhook', requireServiceAccess('ADMIN'), async (req, re
 coreRouter.post('/:id/app/webhook/regenerate', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
 
     const config = (service.config ?? {}) as Record<string, unknown>;
     const crypto = await import('crypto');
     const secret = crypto.randomBytes(24).toString('hex');
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: service.id },
       data: { config: { ...config, webhook_secret: secret } as any },
     });

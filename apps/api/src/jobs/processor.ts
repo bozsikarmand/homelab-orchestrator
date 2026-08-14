@@ -1,7 +1,12 @@
+import { backupRepository } from '../repositories/backup.js';
+import { backupScheduleRepository } from '../repositories/backupSchedule.js';
+import { jobRepository } from '../repositories/job.js';
+import { organizationRepository } from '../repositories/organization.js';
+import { serviceRepository } from '../repositories/service.js';
+import { serviceTaskRepository } from '../repositories/serviceTask.js';
 import { logger } from '../lib/logger.js';
 import { Worker, Job } from 'bullmq';
 import { redis } from '../lib/redis.js';
-import { prisma } from '../lib/prisma.js';
 import { emitJobStatus } from '../routes/events.js';
 import { sendJobStatusEmail, initializeEmail } from '../services/email.js';
 import { audit } from '../services/audit.js';
@@ -142,8 +147,8 @@ export function setupJobProcessor(): Worker {
       // Materialize a real Job record here so status tracking and JobLogger
       // writes work normally.
       if (jobId?.startsWith('sched-')) {
-        const org = await prisma.organization.findFirst();
-        const created = await prisma.job.create({
+        const org = await organizationRepository.findFirst();
+        const created = await jobRepository.create({
           data: {
             orgId: org?.id ?? '',
             type: job.name === 'backup-create' ? 'BACKUP_CREATE' : 'BACKUP_RESTORE',
@@ -167,7 +172,7 @@ export function setupJobProcessor(): Worker {
       });
 
       // Update job status to running (clear any error from previous attempt)
-      await prisma.job.update({
+      await jobRepository.update({
         where: { id: jobId },
         data: {
           status: 'RUNNING',
@@ -182,13 +187,13 @@ export function setupJobProcessor(): Worker {
         await handler(job);
 
         if (cancelled) {
-          await prisma.job.update({
+          await jobRepository.update({
             where: { id: jobId },
             data: { status: 'CANCELLED', completedAt: new Date() },
           });
           // Mark associated service as FAILED so it doesn't block future deploys
           if (job.data.serviceId) {
-            await prisma.service.updateMany({
+            await serviceRepository.updateMany({
               where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
               data: { status: 'ERROR' },
             });
@@ -199,7 +204,7 @@ export function setupJobProcessor(): Worker {
         }
 
         // Mark job as completed
-        await prisma.job.update({
+        await jobRepository.update({
           where: { id: jobId },
           data: {
             status: 'COMPLETED',
@@ -238,7 +243,7 @@ export function setupJobProcessor(): Worker {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
 
         // Mark job as failed
-        await prisma.job.update({
+        await jobRepository.update({
           where: { id: jobId },
           data: {
             status: 'FAILED',
@@ -249,7 +254,7 @@ export function setupJobProcessor(): Worker {
 
         // Mark associated service as ERROR so it doesn't block future deploys
         if (job.data.serviceId) {
-          await prisma.service.updateMany({
+          await serviceRepository.updateMany({
             where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
             data: { status: 'ERROR' },
           });
@@ -313,7 +318,7 @@ export function setupJobProcessor(): Worker {
   // Runs async (fire-and-forget) because setupJobProcessor is synchronous.
   (async () => {
     try {
-      const staleJobs = await prisma.job.updateMany({
+      const staleJobs = await jobRepository.updateMany({
         where: { status: 'RUNNING' },
         data: {
           status: 'FAILED',
@@ -324,7 +329,7 @@ export function setupJobProcessor(): Worker {
       if (staleJobs.count > 0) {
         logger.log(`Startup cleanup: marked ${staleJobs.count} stale RUNNING job(s) as FAILED`);
       }
-      const staleBackups = await prisma.backup.updateMany({
+      const staleBackups = await backupRepository.updateMany({
         where: { status: 'RUNNING' },
         data: { status: 'FAILED', error: 'Worker restarted during backup' },
       });
@@ -380,9 +385,9 @@ async function initializeBackupSchedules() {
   ];
 
   for (const def of defaults) {
-    const existing = await prisma.backupSchedule.findUnique({ where: { name: def.name } });
+    const existing = await backupScheduleRepository.findUnique({ where: { name: def.name } });
     if (!existing) {
-      await prisma.backupSchedule.create({
+      await backupScheduleRepository.create({
         data: {
           name: def.name,
           type: def.type,
@@ -395,7 +400,7 @@ async function initializeBackupSchedules() {
   }
 
   // Register repeatable jobs for enabled schedules
-  const schedules = await prisma.backupSchedule.findMany({ where: { enabled: true } });
+  const schedules = await backupScheduleRepository.findMany({ where: { enabled: true } });
 
   for (const schedule of schedules) {
     await jobQueue.add(
@@ -454,7 +459,7 @@ async function initializeBackupSchedules() {
 
   // --- Per-service scheduled tasks (user-defined cron) ---
   const { registerServiceTask } = await import('./service-task-registry.js');
-  const serviceTasks = await prisma.serviceTask.findMany({ where: { enabled: true } });
+  const serviceTasks = await serviceTaskRepository.findMany({ where: { enabled: true } });
   for (const task of serviceTasks) {
     await registerServiceTask(task);
   }

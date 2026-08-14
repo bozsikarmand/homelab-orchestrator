@@ -1,6 +1,6 @@
+import { dnsRecordRepository } from '../repositories/dnsRecord.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 
@@ -12,7 +12,7 @@ dnsRouter.get('/records/:orgId', requireOrg('VIEWER'), async (req, res, next) =>
   try {
     const orgId = (req.params as Record<string, string>).orgId;
     const zone = req.query.zone as string | undefined;
-    const records = await prisma.dnsRecord.findMany({
+    const records = await dnsRecordRepository.findMany({
       where: { orgId, ...(zone ? { zone } : {}) },
       orderBy: { createdAt: 'asc' },
     });
@@ -34,7 +34,7 @@ dnsRouter.post('/records/:orgId', requireOrg('ADMIN'), async (req, res, next) =>
       proxied: z.boolean().default(false),
     }).parse(req.body);
 
-    const record = await prisma.dnsRecord.create({ data: { orgId, ...body } });
+    const record = await dnsRecordRepository.create({ data: { orgId, ...body } });
     res.status(201).json({ record });
   } catch (err) {
     next(err);
@@ -53,7 +53,7 @@ dnsRouter.put('/records/:orgId/:id', requireOrg('ADMIN'), async (req, res, next)
       proxied: z.boolean().optional(),
     }).parse(req.body);
 
-    const record = await prisma.dnsRecord.update({ where: { id }, data: body });
+    const record = await dnsRecordRepository.update({ where: { id }, data: body });
     res.json({ record });
   } catch (err) {
     next(err);
@@ -62,7 +62,7 @@ dnsRouter.put('/records/:orgId/:id', requireOrg('ADMIN'), async (req, res, next)
 
 dnsRouter.delete('/records/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    await prisma.dnsRecord.delete({ where: { id: (req.params as Record<string, string>).id } });
+    await dnsRecordRepository.delete({ where: { id: (req.params as Record<string, string>).id } });
     res.json({ success: true });
   } catch (err) {
     next(err);

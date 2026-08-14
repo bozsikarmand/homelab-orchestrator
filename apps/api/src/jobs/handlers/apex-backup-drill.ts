@@ -1,10 +1,11 @@
+import { backupRepository } from '../../repositories/backup.js';
+import { serviceRepository } from '../../repositories/service.js';
 import { Job } from 'bullmq';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs/promises';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { BackupService } from '../../services/backup.js';
 
@@ -21,11 +22,11 @@ export async function handleApexBackupDrill(job: Job): Promise<void> {
   const logger = new JobLogger(jobId);
   const service = new BackupService();
 
-  const apexService = await prisma.service.findUnique({ where: { id: serviceId } });
+  const apexService = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!apexService || apexService.catalogSlug !== 'apex') throw new Error('Not an APEX service');
 
   // Latest completed expdp backup recorded for this service
-  const backup = await prisma.backup.findFirst({
+  const backup = await backupRepository.findFirst({
     where: {
       type: 'ORACLE_EXPDB',
       status: 'COMPLETED',

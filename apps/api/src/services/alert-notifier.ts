@@ -1,12 +1,14 @@
+import { maintenanceWindowRepository } from '../repositories/maintenanceWindow.js';
+import { organizationRepository } from '../repositories/organization.js';
+import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
 import type { Alert, AlertRule } from '../generated/prisma/client.js';
-import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
 import { dispatchWebhook } from './webhook-dispatcher.js';
 
 export async function isInMaintenanceWindow(orgId: string): Promise<boolean> {
   const now = new Date();
-  const windows = await prisma.maintenanceWindow.findMany({
+  const windows = await maintenanceWindowRepository.findMany({
     where: { orgId, enabled: true, endsAt: { gte: now } },
   });
 
@@ -86,7 +88,7 @@ function minutesFromMidnight(d: Date): number {
 }
 
 export async function isInQuietHours(): Promise<boolean> {
-  const org = await prisma.organization.findFirst({
+  const org = await organizationRepository.findFirst({
     select: { quietHoursEnabled: true, quietHoursStart: true, quietHoursEnd: true },
   });
   if (!org?.quietHoursEnabled || org.quietHoursStart == null || org.quietHoursEnd == null) return false;
@@ -99,7 +101,7 @@ export async function isInQuietHours(): Promise<boolean> {
 }
 
 export async function notifyAlert(alert: Alert, rule: AlertRule): Promise<void> {
-  const inMaintenance = await prisma.maintenanceWindow.findFirst({
+  const inMaintenance = await maintenanceWindowRepository.findFirst({
     where: { enabled: true, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } },
   });
   if (inMaintenance) {
@@ -155,7 +157,7 @@ async function sendAlertEmail(alert: Alert, event: 'fired' | 'resolved'): Promis
   const { isEmailEnabled, sendEmail } = await import('./email.js');
   if (!(await isEmailEnabled())) return;
 
-  const admins = await prisma.user.findMany({
+  const admins = await userRepository.findMany({
     where: { isPlatformAdmin: true },
     select: { email: true },
   });

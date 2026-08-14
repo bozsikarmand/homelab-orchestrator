@@ -1,7 +1,12 @@
+import { backupRepository } from '../repositories/backup.js';
+import { backupIntegrityReportRepository } from '../repositories/backupIntegrityReport.js';
+import { backupScheduleRepository } from '../repositories/backupSchedule.js';
+import { backupTargetRepository } from '../repositories/backupTarget.js';
+import { jobRepository } from '../repositories/job.js';
+import { organizationRepository } from '../repositories/organization.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
-import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { auditRequest } from '../services/audit.js';
 import { BackupService } from '../services/backup.js';
@@ -25,14 +30,14 @@ backupsRouter.get('/', async (req, res, next) => {
     if (status) where.status = status;
 
     const [backups, total] = await Promise.all([
-      prisma.backup.findMany({
+      backupRepository.findMany({
         where,
         orderBy: { createdAt: 'desc' },
         take: limit,
         skip: offset,
         include: { target: { select: { name: true, type: true } }, schedule: { select: { name: true } } },
       }),
-      prisma.backup.count({ where }),
+      backupRepository.count({ where }),
     ]);
 
     // Serialize BigInt
@@ -50,7 +55,7 @@ backupsRouter.get('/', async (req, res, next) => {
 // Get single backup
 backupsRouter.get('/:id', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findFirst({
+    const backup = await backupRepository.findFirst({
       where: { id: req.params.id as string, orgId: req.user!.orgId },
       include: { target: true, schedule: true },
     });
@@ -81,9 +86,9 @@ backupsRouter.post('/', async (req, res, next) => {
 
     const config = body.serviceId ? { serviceId: body.serviceId } : undefined;
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
-        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        orgId: req.user!.orgId || (await organizationRepository.findFirst())?.id || '',
         type: 'BACKUP_CREATE',
         triggeredById: req.user!.userId,
       },
@@ -110,10 +115,10 @@ backupsRouter.post('/', async (req, res, next) => {
 // Trigger restore
 backupsRouter.post('/:id/restore', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
+    const backup = await backupRepository.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: backup.orgId || req.user!.orgId || '',
         type: 'BACKUP_RESTORE',
@@ -147,14 +152,14 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
       action: z.enum(['delete', 'verify', 'drill']),
     }).parse(req.body);
 
-    const backups = await prisma.backup.findMany({ where: { id: { in: body.ids }, orgId: req.user!.orgId } });
+    const backups = await backupRepository.findMany({ where: { id: { in: body.ids }, orgId: req.user!.orgId } });
     if (backups.length === 0) return res.status(404).json({ error: 'No matching backups' });
 
     if (body.action === 'delete') {
       const deletable = backups.filter((b) => !b.lockedUntil || b.lockedUntil <= new Date());
       const locked = backups.filter((b) => b.lockedUntil && b.lockedUntil > new Date());
       if (deletable.length === 0) return res.status(423).json({ error: 'All selected backups are locked', locked: locked.map((b) => b.id) });
-      await prisma.backup.deleteMany({ where: { id: { in: deletable.map((b) => b.id) }, orgId: req.user!.orgId } });
+      await backupRepository.deleteMany({ where: { id: { in: deletable.map((b) => b.id) }, orgId: req.user!.orgId } });
       for (const backup of deletable) {
         await auditRequest(req, {
           action: 'BACKUP_DELETED',
@@ -174,7 +179,7 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
         const meta = backup.metadata as any;
         const snapshotId = meta?.resticSnapshotId;
         const valid = snapshotId ? snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId)) : false;
-        await prisma.backup.update({
+        await backupRepository.update({
           where: { id: backup.id },
           data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
         });
@@ -194,9 +199,9 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
       if (completed.length === 0) return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
       const jobs = [];
       for (const backup of completed) {
-        const job = await prisma.job.create({
+        const job = await jobRepository.create({
           data: {
-            orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+            orgId: req.user!.orgId || (await organizationRepository.findFirst())?.id || '',
             type: 'BACKUP_VERIFY',
             triggeredById: req.user!.userId,
           },
@@ -223,11 +228,11 @@ backupsRouter.post('/bulk-action', async (req, res, next) => {
 backupsRouter.patch('/:id/lock', async (req, res, next) => {
   try {
     const { lockedUntil } = z.object({ lockedUntil: z.string().datetime() }).parse(req.body);
-    const existing = await prisma.backup.findFirst({
+    const existing = await backupRepository.findFirst({
       where: { id: req.params.id as string, orgId: req.user!.orgId },
     });
     if (!existing) return res.status(404).json({ error: 'Backup not found' });
-    const backup = await prisma.backup.update({
+    const backup = await backupRepository.update({
       where: { id: existing.id },
       data: { lockedUntil: new Date(lockedUntil) },
     });
@@ -241,7 +246,7 @@ backupsRouter.patch('/:id/lock', async (req, res, next) => {
 backupsRouter.get('/integrity-reports', async (req, res, next) => {
   try {
     const orgId = req.query.orgId as string | undefined;
-    const reports = await prisma.backupIntegrityReport.findMany({
+    const reports = await backupIntegrityReportRepository.findMany({
       where: orgId ? { orgId } : {},
       orderBy: { createdAt: 'desc' },
       take: 20,
@@ -256,14 +261,14 @@ backupsRouter.get('/integrity-reports', async (req, res, next) => {
 backupsRouter.post('/integrity-reports', async (req, res, next) => {
   try {
     const { orgId, targetId } = z.object({ orgId: z.string(), targetId: z.string() }).parse(req.body);
-    const target = await prisma.backupTarget.findUnique({ where: { id: targetId } });
+    const target = await backupTargetRepository.findUnique({ where: { id: targetId } });
     if (!target) return res.status(404).json({ error: 'Backup target not found' });
 
-    const report = await prisma.backupIntegrityReport.create({
+    const report = await backupIntegrityReportRepository.create({
       data: { orgId, targetId, status: 'PENDING' },
     });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId,
         type: 'BACKUP_INTEGRITY_REPORT',
@@ -285,11 +290,11 @@ backupsRouter.post('/integrity-reports', async (req, res, next) => {
 
 backupsRouter.patch('/:id/unlock', async (req, res, next) => {
   try {
-    const existing = await prisma.backup.findFirst({
+    const existing = await backupRepository.findFirst({
       where: { id: req.params.id as string, orgId: req.user!.orgId },
     });
     if (!existing) return res.status(404).json({ error: 'Backup not found' });
-    const backup = await prisma.backup.update({
+    const backup = await backupRepository.update({
       where: { id: existing.id },
       data: { lockedUntil: null },
     });
@@ -302,7 +307,7 @@ backupsRouter.patch('/:id/unlock', async (req, res, next) => {
 // Delete a backup
 backupsRouter.delete('/:id', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findFirst({
+    const backup = await backupRepository.findFirst({
       where: { id: req.params.id as string, orgId: req.user!.orgId },
       include: { target: true },
     });
@@ -314,7 +319,7 @@ backupsRouter.delete('/:id', async (req, res, next) => {
     // Restic handles storage — backup record deletion is sufficient
     // The restic forget/prune in cleanup will handle orphaned data
 
-    await prisma.backup.delete({ where: { id: backup.id } });
+    await backupRepository.delete({ where: { id: backup.id } });
 
     await auditRequest(req, {
       action: 'BACKUP_DELETED',
@@ -334,9 +339,9 @@ backupsRouter.post('/key-rotation', async (req, res, next) => {
   try {
     const body = z.object({ newPassword: z.string().min(8) }).parse(req.body);
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
-        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        orgId: req.user!.orgId || (await organizationRepository.findFirst())?.id || '',
         type: 'BACKUP_KEY_ROTATION',
         triggeredById: req.user!.userId,
       },
@@ -362,7 +367,7 @@ backupsRouter.post('/key-rotation', async (req, res, next) => {
 // Verify backup checksum integrity
 backupsRouter.post('/:id/verify', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findFirst({
+    const backup = await backupRepository.findFirst({
       where: { id: req.params.id as string, orgId: req.user!.orgId },
       include: { target: true },
     });
@@ -380,7 +385,7 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
       const snapshots = await service.listSnapshots();
       const valid = snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId));
 
-      await prisma.backup.update({
+      await backupRepository.update({
         where: { id: backup.id },
         data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
       });
@@ -397,11 +402,11 @@ backupsRouter.post('/:id/verify', async (req, res, next) => {
 // Trigger a full restore drill (backup-verify job)
 backupsRouter.post('/:id/drill', async (req, res, next) => {
   try {
-    const backup = await prisma.backup.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
+    const backup = await backupRepository.findFirst({ where: { id: req.params.id as string, orgId: req.user!.orgId } });
     if (!backup) return res.status(404).json({ error: 'Backup not found' });
     if (backup.status !== 'COMPLETED') return res.status(400).json({ error: 'Only COMPLETED backups can be drilled' });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: backup.orgId || req.user!.orgId || '',
         type: 'BACKUP_VERIFY',
@@ -432,7 +437,7 @@ backupsRouter.post('/:id/drill', async (req, res, next) => {
 backupsRouter.get('/targets', async (req, res, next) => {
   try {
     const orgId = req.query.orgId as string | undefined;
-    const targets = await prisma.backupTarget.findMany({
+    const targets = await backupTargetRepository.findMany({
       where: orgId ? { orgId } : {},
       orderBy: { name: 'asc' },
       include: { replicationTarget: { select: { id: true, name: true } } },
@@ -446,7 +451,7 @@ backupsRouter.get('/targets', async (req, res, next) => {
 // Update replication target for a backup target
 backupsRouter.patch('/targets/:id/replication', async (req, res, next) => {
   try {
-    const target = await prisma.backupTarget.update({
+    const target = await backupTargetRepository.update({
       where: { id: req.params.id as string },
       data: { replicationTargetId: req.body.replicationTargetId || null },
       include: { replicationTarget: { select: { id: true, name: true } } },
@@ -460,16 +465,16 @@ backupsRouter.patch('/targets/:id/replication', async (req, res, next) => {
 // Trigger manual replication to secondary target
 backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
   try {
-    const target = await prisma.backupTarget.findUnique({
+    const target = await backupTargetRepository.findUnique({
       where: { id: req.params.id as string },
       include: { replicationTarget: true },
     });
     if (!target) return res.status(404).json({ error: 'Backup target not found' });
     if (!target.replicationTarget) return res.status(400).json({ error: 'No replication target configured' });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
-        orgId: req.user!.orgId || (await prisma.organization.findFirst())?.id || '',
+        orgId: req.user!.orgId || (await organizationRepository.findFirst())?.id || '',
         type: 'BACKUP_REPLICATION',
         triggeredById: req.user!.userId,
       },
@@ -499,7 +504,7 @@ backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
 backupsRouter.get('/schedules/list', async (req, res, next) => {
   try {
     const orgId = req.query.orgId as string | undefined;
-    const schedules = await prisma.backupSchedule.findMany({
+    const schedules = await backupScheduleRepository.findMany({
       where: orgId ? { target: { orgId } } : {},
       orderBy: { name: 'asc' },
       include: { target: { select: { name: true, type: true } } },
@@ -519,7 +524,7 @@ backupsRouter.put('/schedules/:id', async (req, res, next) => {
       enabled: z.boolean().optional(),
     }).parse(req.body);
 
-    const schedule = await prisma.backupSchedule.update({
+    const schedule = await backupScheduleRepository.update({
       where: { id: req.params.id as string },
       data: body,
     });
@@ -573,7 +578,7 @@ backupsRouter.post('/schedules', async (req, res, next) => {
       enabled: z.boolean().default(true),
     }).parse(req.body);
 
-    const schedule = await prisma.backupSchedule.create({
+    const schedule = await backupScheduleRepository.create({
       data: {
         name: body.name,
         type: body.type,
@@ -613,7 +618,7 @@ backupsRouter.post('/schedules', async (req, res, next) => {
 backupsRouter.delete('/schedules/:id', async (req, res, next) => {
   try {
     const id = req.params.id as string;
-    const schedule = await prisma.backupSchedule.findUnique({ where: { id } });
+    const schedule = await backupScheduleRepository.findUnique({ where: { id } });
     if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
 
     const repeatableJobs = await jobQueue.getRepeatableJobs();
@@ -623,7 +628,7 @@ backupsRouter.delete('/schedules/:id', async (req, res, next) => {
       }
     }
 
-    await prisma.backupSchedule.delete({ where: { id } });
+    await backupScheduleRepository.delete({ where: { id } });
 
     await auditRequest(req, {
       action: 'BACKUP_SCHEDULE_UPDATED',

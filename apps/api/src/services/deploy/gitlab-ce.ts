@@ -5,7 +5,7 @@
  * - Fetches the GitLab Runner token from OpenBao before Runner deploy.
  */
 
-import { prisma } from '../../lib/prisma.js';
+import { serviceRepository } from '../../repositories/service.js';
 import { getOpenBaoClient } from '../openbao.js';
 import type { JobLogger } from '../../jobs/log.js';
 
@@ -35,13 +35,13 @@ interface RunnerTokenResult {
  */
 async function findKeycloakService(orgId: string, preferredId?: string) {
   if (preferredId) {
-    const svc = await prisma.service.findUnique({
+    const svc = await serviceRepository.findUnique({
       where: { id: preferredId },
       select: { id: true, name: true, ipAddress: true, outputs: true, status: true },
     });
     if (svc) return svc;
   }
-  return prisma.service.findFirst({
+  return serviceRepository.findFirst({
     where: { orgId, catalogSlug: 'keycloak', status: 'RUNNING' },
     orderBy: { createdAt: 'desc' },
     select: { id: true, name: true, ipAddress: true, outputs: true, status: true },
@@ -53,13 +53,13 @@ async function findKeycloakService(orgId: string, preferredId?: string) {
  */
 async function findGitlabCeService(orgId: string, preferredId?: string) {
   if (preferredId) {
-    const svc = await prisma.service.findUnique({
+    const svc = await serviceRepository.findUnique({
       where: { id: preferredId },
       select: { id: true, name: true, ipAddress: true, outputs: true, status: true },
     });
     if (svc) return svc;
   }
-  return prisma.service.findFirst({
+  return serviceRepository.findFirst({
     where: { orgId, catalogSlug: 'gitlab-ce', status: 'RUNNING' },
     orderBy: { createdAt: 'desc' },
     select: { id: true, name: true, ipAddress: true, outputs: true, status: true },

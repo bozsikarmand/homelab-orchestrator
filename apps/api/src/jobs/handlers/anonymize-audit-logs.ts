@@ -1,5 +1,5 @@
+import { auditLogRepository } from '../../repositories/auditLog.js';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const DEFAULT_RETENTION_DAYS = 90;
@@ -17,7 +17,7 @@ export async function handleAnonymizeAuditLogs(job: Job): Promise<void> {
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
   await logger.info(`Anonymizing audit logs older than ${retentionDays} days (before ${cutoff.toISOString()})`);
 
-  const result = await prisma.auditLog.updateMany({
+  const result = await auditLogRepository.updateMany({
     where: {
       createdAt: { lt: cutoff },
       OR: [

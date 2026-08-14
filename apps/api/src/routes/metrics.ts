@@ -1,5 +1,9 @@
+import { backupRepository } from '../repositories/backup.js';
+import { healthCheckResultRepository } from '../repositories/healthCheckResult.js';
+import { jobRepository } from '../repositories/job.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
 import { Router, Request, Response, NextFunction } from 'express';
-import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 
 export const metricsRouter: Router = Router();
@@ -48,7 +52,7 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
     const lines: string[] = [];
 
     // --- Services ---
-    const services = await prisma.service.groupBy({
+    const services = await serviceRepository.groupBy({
       by: ['status'],
       _count: true,
     });
@@ -59,13 +63,13 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
     }
 
     // --- Servers ---
-    const serverCount = await prisma.server.count();
+    const serverCount = await serverRepository.count();
     lines.push('# HELP homelab_servers_total Number of registered servers');
     lines.push('# TYPE homelab_servers_total gauge');
     lines.push(`homelab_servers_total ${serverCount}`);
 
     // --- Jobs ---
-    const jobs = await prisma.job.groupBy({
+    const jobs = await jobRepository.groupBy({
       by: ['status'],
       _count: true,
     });
@@ -75,7 +79,7 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
       lines.push(`homelab_jobs_total{status="${j.status}"} ${j._count}`);
     }
 
-    const activeJobs = await prisma.job.count({
+    const activeJobs = await jobRepository.count({
       where: { status: 'RUNNING' },
     });
     lines.push('# HELP homelab_jobs_active Currently running jobs');
@@ -83,7 +87,7 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
     lines.push(`homelab_jobs_active ${activeJobs}`);
 
     // --- Backups ---
-    const backups = await prisma.backup.groupBy({
+    const backups = await backupRepository.groupBy({
       by: ['type', 'status'],
       _count: true,
     }).catch(() => []);
@@ -94,7 +98,7 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
         lines.push(`homelab_backups_total{type="${b.type}",status="${b.status}"} ${b._count}`);
       }
 
-      const lastBackup = await prisma.backup.findFirst({
+      const lastBackup = await backupRepository.findFirst({
         where: { status: 'COMPLETED' },
         orderBy: { completedAt: 'desc' },
         select: { completedAt: true },
@@ -115,7 +119,7 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
     lines.push(`homelab_api_info{version="1.0.0",node_version="${process.version}"} 1`);
 
     // --- Health check status per service/server ---
-    const latestHealth = await prisma.healthCheckResult.findMany({
+    const latestHealth = await healthCheckResultRepository.findMany({
       where: {},
       orderBy: { checkedAt: 'desc' },
       distinct: ['targetType', 'targetId'],

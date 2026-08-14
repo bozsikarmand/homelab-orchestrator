@@ -6,7 +6,7 @@
  * non-APEX services (APEX has its own aggregated pipeline in apex/logs.ts).
  */
 
-import { prisma } from '../lib/prisma.js';
+import { serviceRepository } from '../repositories/service.js';
 import { buildSshArgs, resolveProviderKeyPath, sshExec } from './deploy/ssh.js';
 
 export interface LogTarget {
@@ -21,7 +21,7 @@ const UNIT_DENYLIST = /^(systemd-|dbus|sshd|cron|NetworkManager|networkd|getty|q
 const TARGET_PATTERN = /^[a-zA-Z0-9_.:@-]+$/;
 
 async function loadService(serviceId: string) {
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
   });
@@ -55,7 +55,7 @@ export async function sshExecOnService(
  * List available log targets on the service VM or container host.
  */
 export async function listLogTargets(serviceId: string): Promise<LogTarget[]> {
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } }, containerHost: true },
   });
@@ -123,7 +123,7 @@ export async function getServiceLogs(
     throw new Error('Invalid log target name');
   }
 
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } }, containerHost: true },
   });

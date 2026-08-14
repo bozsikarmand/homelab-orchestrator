@@ -1,3 +1,6 @@
+import { passwordResetTokenRepository } from '../../repositories/passwordResetToken.js';
+import { sessionRepository } from '../../repositories/session.js';
+import { userRepository } from '../../repositories/user.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -68,14 +71,14 @@ bootstrapRouter.post('/register', async (req, res) => {
       });
     }
 
-    const userCount = await prisma.user.count();
+    const userCount = await userRepository.count();
     const isFirstUser = userCount === 0;
 
     if (!isFirstUser) {
       return res.status(403).json({ error: 'Registration is disabled. Ask an admin for an invite.' });
     }
 
-    const existingUser = await prisma.user.findUnique({
+    const existingUser = await userRepository.findUnique({
       where: { email: data.email },
     });
 
@@ -124,7 +127,7 @@ bootstrapRouter.post('/register', async (req, res) => {
 
     const refreshToken = generateRefreshToken();
 
-    await prisma.session.create({
+    await sessionRepository.create({
       data: {
         userId: result.user.id,
         refreshToken: hashRefreshToken(refreshToken),
@@ -186,7 +189,7 @@ bootstrapRouter.post('/login', async (req, res) => {
 
     const data = loginSchema.parse(req.body);
 
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { email: data.email },
       include: {
         orgMemberships: {
@@ -268,7 +271,7 @@ bootstrapRouter.post('/login', async (req, res) => {
 
     const refreshToken = generateRefreshToken();
 
-    await prisma.session.create({
+    await sessionRepository.create({
       data: {
         userId: user.id,
         refreshToken: hashRefreshToken(refreshToken),
@@ -352,7 +355,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
 
     const refreshToken = generateRefreshToken();
 
-    await prisma.session.create({
+    await sessionRepository.create({
       data: {
         userId: user.id,
         refreshToken: hashRefreshToken(refreshToken),
@@ -412,7 +415,7 @@ bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
   try {
     const { password } = z.object({ password: z.string().min(1) }).parse(req.body);
 
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { id: req.user!.userId },
       select: { password: true, email: true },
     });
@@ -483,7 +486,7 @@ bootstrapRouter.post('/change-password', authenticate, async (req, res) => {
 
     const { currentPassword, newPassword } = schema.parse(req.body);
 
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { id: req.user!.userId },
     });
 
@@ -505,12 +508,12 @@ bootstrapRouter.post('/change-password', authenticate, async (req, res) => {
     }
 
     const hashedPassword = await hashPassword(newPassword);
-    await prisma.user.update({
+    await userRepository.update({
       where: { id: user.id },
       data: { password: hashedPassword },
     });
 
-    await prisma.session.deleteMany({ where: { userId: user.id } });
+    await sessionRepository.deleteMany({ where: { userId: user.id } });
 
     await audit(getAuditContext(req), {
       action: 'PASSWORD_CHANGED',
@@ -532,7 +535,7 @@ bootstrapRouter.post('/change-password', authenticate, async (req, res) => {
 bootstrapRouter.post('/forgot-password', async (req, res) => {
   try {
     const { email } = z.object({ email: z.string().email() }).parse(req.body);
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await userRepository.findUnique({ where: { email } });
 
     if (!user || !user.password) {
       // Don't reveal whether email exists
@@ -542,7 +545,7 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
     const token = randomBytes(32).toString('hex');
     const tokenHash = createHash('sha256').update(token).digest('hex');
 
-    await prisma.passwordResetToken.create({
+    await passwordResetTokenRepository.create({
       data: {
         userId: user.id,
         tokenHash,
@@ -585,19 +588,19 @@ bootstrapRouter.post('/reset-password', async (req, res) => {
       expiresAt: { gt: new Date() },
     };
     if (data.email) {
-      const user = await prisma.user.findUnique({ where: { email: data.email } });
+      const user = await userRepository.findUnique({ where: { email: data.email } });
       if (!user) return res.status(400).json({ error: 'Invalid email or token' });
       where.userId = user.id;
     }
 
-    const resetToken = await prisma.passwordResetToken.findFirst({ where, include: { user: true } });
+    const resetToken = await passwordResetTokenRepository.findFirst({ where, include: { user: true } });
 
     if (!resetToken || !resetToken.user) return res.status(400).json({ error: 'Invalid or expired token' });
 
     const hashedPassword = await hashPassword(data.password);
     await prisma.$transaction([
-      prisma.user.update({ where: { id: resetToken.user.id }, data: { password: hashedPassword } }),
-      prisma.passwordResetToken.update({ where: { id: resetToken.id }, data: { usedAt: new Date() } }),
+      userRepository.update({ where: { id: resetToken.user.id }, data: { password: hashedPassword } }),
+      passwordResetTokenRepository.update({ where: { id: resetToken.id }, data: { usedAt: new Date() } }),
     ]);
 
     await audit(getAuditContext(req), {
@@ -620,7 +623,7 @@ bootstrapRouter.post('/reset-password', async (req, res) => {
 // Current user/org context — used by the CLI and other API consumers.
 bootstrapRouter.get('/me', authenticate, async (req, res, next) => {
   try {
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { id: req.user!.userId },
       select: {
         id: true,

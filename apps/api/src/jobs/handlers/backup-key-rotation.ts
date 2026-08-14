@@ -1,5 +1,5 @@
+import { jobRepository } from '../../repositories/job.js';
 import { spawn } from 'child_process';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
@@ -9,7 +9,7 @@ export async function handleBackupKeyRotation(job: { data: { jobId: string; newP
   const { jobId, newPassword } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
   await logger.info('Starting backup encryption key rotation');
 
   try {
@@ -40,13 +40,13 @@ export async function handleBackupKeyRotation(job: { data: { jobId: string; newP
 
     await logger.info('Backup encryption password rotated successfully');
 
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
   } catch (err: any) {
     await logger.error(`Backup key rotation failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

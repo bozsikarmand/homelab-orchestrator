@@ -1,3 +1,15 @@
+import { apiKeyRepository } from '../repositories/apiKey.js';
+import { auditLogRepository } from '../repositories/auditLog.js';
+import { inviteRepository } from '../repositories/invite.js';
+import { mfaMethodRepository } from '../repositories/mfaMethod.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { passwordResetTokenRepository } from '../repositories/passwordResetToken.js';
+import { serviceMemberRepository } from '../repositories/serviceMember.js';
+import { sessionRepository } from '../repositories/session.js';
+import { teamMemberRepository } from '../repositories/teamMember.js';
+import { userRepository } from '../repositories/user.js';
+import { userDashboardWidgetRepository } from '../repositories/userDashboardWidget.js';
+import { userNotificationPreferenceRepository } from '../repositories/userNotificationPreference.js';
 import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { prisma } from '../lib/prisma.js';
@@ -18,7 +30,7 @@ usersRouter.delete('/me', authenticate, async (req, res, next) => {
   try {
     const userId = req.user!.userId;
 
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { id: userId },
       include: {
         orgMemberships: {
@@ -43,27 +55,27 @@ usersRouter.delete('/me', authenticate, async (req, res, next) => {
 
     await prisma.$transaction([
       // Anonymise PII in existing audit logs before clearing user identity.
-      prisma.auditLog.updateMany({
+      auditLogRepository.updateMany({
         where: { userId },
         data: { userEmail: deletedEmail },
       }),
 
       // Invalidate all active sessions and issued credentials.
-      prisma.session.deleteMany({ where: { userId } }),
-      prisma.apiKey.deleteMany({ where: { userId } }),
-      prisma.mfaMethod.deleteMany({ where: { userId } }),
-      prisma.passwordResetToken.deleteMany({ where: { userId } }),
+      sessionRepository.deleteMany({ where: { userId } }),
+      apiKeyRepository.deleteMany({ where: { userId } }),
+      mfaMethodRepository.deleteMany({ where: { userId } }),
+      passwordResetTokenRepository.deleteMany({ where: { userId } }),
 
       // Remove user-level preferences and memberships.
-      prisma.userDashboardWidget.deleteMany({ where: { userId } }),
-      prisma.userNotificationPreference.deleteMany({ where: { userId } }),
-      prisma.serviceMember.deleteMany({ where: { userId } }),
-      prisma.teamMember.deleteMany({ where: { userId } }),
-      prisma.orgMember.deleteMany({ where: { userId } }),
-      prisma.invite.deleteMany({ where: { invitedById: userId } }),
+      userDashboardWidgetRepository.deleteMany({ where: { userId } }),
+      userNotificationPreferenceRepository.deleteMany({ where: { userId } }),
+      serviceMemberRepository.deleteMany({ where: { userId } }),
+      teamMemberRepository.deleteMany({ where: { userId } }),
+      orgMemberRepository.deleteMany({ where: { userId } }),
+      inviteRepository.deleteMany({ where: { invitedById: userId } }),
 
       // Pseudonymise the user record itself while keeping it for referential integrity.
-      prisma.user.update({
+      userRepository.update({
         where: { id: userId },
         data: {
           email: deletedEmail,

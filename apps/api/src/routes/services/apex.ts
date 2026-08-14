@@ -1,6 +1,10 @@
+import { backupRepository } from '../../repositories/backup.js';
+import { healthCheckResultRepository } from '../../repositories/healthCheckResult.js';
+import { jobRepository } from '../../repositories/job.js';
+import { serviceRepository } from '../../repositories/service.js';
+import { serviceLogRepository } from '../../repositories/serviceLog.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
 import { jobQueue } from '../../lib/queue.js';
 import { requireServiceAccess } from '../../middleware/rbac.js';
 import { AppError } from '../../middleware/error.js';
@@ -32,7 +36,7 @@ function isApexService(service: { catalogSlug: string }): boolean {
 apexRouter.get('/:id/apex/git/status', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -47,13 +51,13 @@ apexRouter.get('/:id/apex/git/status', requireServiceAccess('MEMBER'), async (re
 apexRouter.post('/:id/apex/git/export', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
     const data = gitExportSchema.parse(req.body);
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'APEX_GIT_SYNC',
         orgId: service.orgId,
@@ -88,13 +92,13 @@ apexRouter.post('/:id/apex/git/export', requireServiceAccess('ADMIN'), async (re
 apexRouter.post('/:id/apex/git/import', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
     const data = gitImportSchema.parse(req.body);
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'APEX_GIT_SYNC',
         orgId: service.orgId,
@@ -144,7 +148,7 @@ const workspaceSchema = z.object({
 apexRouter.get('/:id/apex/versions', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -159,13 +163,13 @@ apexRouter.get('/:id/apex/versions', requireServiceAccess('MEMBER'), async (req,
 apexRouter.post('/:id/apex/update', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
     const data = updateSchema.parse(req.body);
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'APEX_UPDATE',
         orgId: service.orgId,
@@ -199,7 +203,7 @@ apexRouter.post('/:id/apex/update', requireServiceAccess('ADMIN'), async (req, r
 apexRouter.get('/:id/apex/workspaces', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -214,13 +218,13 @@ apexRouter.get('/:id/apex/workspaces', requireServiceAccess('MEMBER'), async (re
 apexRouter.post('/:id/apex/workspaces', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
     const data = workspaceSchema.parse(req.body);
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'APEX_WORKSPACE',
         orgId: service.orgId,
@@ -256,11 +260,11 @@ apexRouter.delete('/:id/apex/workspaces/:name', requireServiceAccess('ADMIN'), a
   try {
     const serviceId = (req.params as Record<string, string>).id;
     const workspaceName = (req.params as Record<string, string>).name;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'APEX_WORKSPACE',
         orgId: service.orgId,
@@ -298,11 +302,11 @@ apexRouter.delete('/:id/apex/workspaces/:name', requireServiceAccess('ADMIN'), a
 apexRouter.get('/:id/apex/health', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const health = await prisma.healthCheckResult.findFirst({
+    const health = await healthCheckResultRepository.findFirst({
       where: { targetType: 'SERVICE', targetId: service.id, targetName: { endsWith: '(deep)' } },
       orderBy: { checkedAt: 'desc' },
     });
@@ -324,13 +328,13 @@ const logsQuerySchema = z.object({
 apexRouter.get('/:id/apex/logs', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
     const query = logsQuerySchema.parse(req.query);
 
-    const logs = await prisma.serviceLog.findMany({
+    const logs = await serviceLogRepository.findMany({
       where: {
         serviceId: service.id,
         ...(query.source ? { source: query.source } : {}),
@@ -356,7 +360,7 @@ const liveLogsQuerySchema = z.object({
 apexRouter.get('/:id/apex/logs/live', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -398,7 +402,7 @@ const emExpressSchema = z.object({
 apexRouter.get('/:id/apex/em-express', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -418,7 +422,7 @@ apexRouter.get('/:id/apex/em-express', requireServiceAccess('MEMBER'), async (re
 apexRouter.post('/:id/apex/em-express', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -448,7 +452,7 @@ apexRouter.post('/:id/apex/em-express', requireServiceAccess('ADMIN'), async (re
 apexRouter.get('/:id/apex/security', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -481,7 +485,7 @@ apexRouter.get('/:id/apex/security', requireServiceAccess('MEMBER'), async (req,
 apexRouter.post('/:id/apex/ssl/harden', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -511,7 +515,7 @@ const ssoConfigureSchema = z.object({
 apexRouter.post('/:id/apex/sso/keycloak', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -536,7 +540,7 @@ apexRouter.post('/:id/apex/sso/keycloak', requireServiceAccess('ADMIN'), async (
 apexRouter.delete('/:id/apex/sso/keycloak', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
@@ -568,13 +572,13 @@ const wafSchema = z.object({
 apexRouter.patch('/:id/apex/waf', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
     const data = wafSchema.parse(req.body);
     const currentConfig = (service.config as Record<string, unknown>) ?? {};
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: service.id },
       data: { config: { ...currentConfig, waf: data } },
     });
@@ -600,11 +604,11 @@ apexRouter.patch('/:id/apex/waf', requireServiceAccess('ADMIN'), async (req, res
 apexRouter.get('/:id/apex/backups', requireServiceAccess('MEMBER'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const rows = await prisma.backup.findMany({
+    const rows = await backupRepository.findMany({
       where: {
         type: { in: ['ORACLE_EXPDB', 'APEX_EXPORT'] },
         metadata: { path: ['serviceId'], equals: service.id },
@@ -633,11 +637,11 @@ apexRouter.get('/:id/apex/backups', requireServiceAccess('MEMBER'), async (req, 
 apexRouter.post('/:id/apex/backup/drill', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
     if (!isApexService(service)) throw new AppError(400, 'Not an APEX service', 'INVALID_SERVICE');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'APEX_BACKUP_DRILL',
         orgId: service.orgId,

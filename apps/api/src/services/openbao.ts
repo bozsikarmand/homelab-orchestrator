@@ -1,5 +1,6 @@
+import { serviceRepository } from '../repositories/service.js';
+import { systemConfigRepository } from '../repositories/systemConfig.js';
 import { getConfigService } from './config.js';
-import { prisma } from '../lib/prisma.js';
 import { decrypt } from './config.js';
 
 interface OpenBaoConfig {
@@ -438,7 +439,7 @@ export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
   // OpenBao itself creates a deadlock because the config stores the root token.
   // Read the raw row and only attempt local decryption; if it is Transit-encrypted,
   // fall back to auto-detection (which cannot use OpenBao either).
-  const raw = await prisma.systemConfig.findUnique({ where: { key: 'secrets.openbao' } });
+  const raw = await systemConfigRepository.findUnique({ where: { key: 'secrets.openbao' } });
   if (raw?.value) {
     let value = raw.value;
     if (value.startsWith('transit:')) {
@@ -479,7 +480,7 @@ export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
  * CF Access service token if configured.
  */
 async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
-  const service = await prisma.service.findFirst({
+  const service = await serviceRepository.findFirst({
     where: {
       catalogSlug: 'openbao',
       status: 'RUNNING',

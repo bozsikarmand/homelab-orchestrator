@@ -1,5 +1,6 @@
+import { jobRepository } from '../repositories/job.js';
+import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
-import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 
 export const webhooksRouter: Router = Router();
@@ -82,7 +83,7 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
       return;
     }
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service || service.catalogSlug !== 'app') {
       res.status(404).json({ error: 'App not found' });
       return;
@@ -107,7 +108,7 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
     const prEvent = extractPrEvent(req);
     const gitProvider = detectGitProvider(req);
     if (prEvent) {
-      const job = await prisma.job.create({
+      const job = await jobRepository.create({
         data: {
           type: 'DEPLOY_SERVICE',
           orgId: service.orgId,
@@ -148,7 +149,7 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
       return;
     }
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'DEPLOY_SERVICE',
         orgId: service.orgId,

@@ -1,10 +1,10 @@
+import { backupRepository } from '../../repositories/backup.js';
 import { Job } from 'bullmq';
 import * as path from 'path';
 import * as os from 'os';
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import { readFile } from 'fs/promises';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { BackupService } from '../../services/backup.js';
 
@@ -30,7 +30,7 @@ export async function handleBackupVerify(job: Job): Promise<void> {
   const logger = new JobLogger(jobId);
   const service = new BackupService();
 
-  const backup = await prisma.backup.findUnique({ where: { id: backupId } });
+  const backup = await backupRepository.findUnique({ where: { id: backupId } });
   if (!backup) throw new Error('Backup not found');
   if (backup.status !== 'COMPLETED') throw new Error(`Backup status is ${backup.status}, expected COMPLETED`);
 
@@ -115,7 +115,7 @@ export async function handleBackupVerify(job: Job): Promise<void> {
     await logger.error(error || 'Unknown error');
   }
 
-  await prisma.backup.update({
+  await backupRepository.update({
     where: { id: backupId },
     data: {
       verifiedAt: new Date(),

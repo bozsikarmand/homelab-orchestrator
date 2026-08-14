@@ -1,10 +1,11 @@
+import { backupRepository } from '../../repositories/backup.js';
+import { serviceRepository } from '../../repositories/service.js';
 import { Job } from 'bullmq';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs/promises';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { BackupService } from '../../services/backup.js';
 
@@ -15,7 +16,7 @@ export async function handleBackupRestore(job: Job): Promise<void> {
   const logger = new JobLogger(jobId);
   const service = new BackupService();
 
-  const backup = await prisma.backup.findUnique({ where: { id: backupId } });
+  const backup = await backupRepository.findUnique({ where: { id: backupId } });
   if (!backup) throw new Error('Backup not found');
   if (backup.status !== 'COMPLETED') throw new Error(`Backup status is ${backup.status}, expected COMPLETED`);
 
@@ -58,7 +59,7 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       if (!snapshotId) throw new Error('No restic snapshot ID in backup metadata');
 
       // Find the running game-server to restore into.
-      const target = await prisma.service.findFirst({
+      const target = await serviceRepository.findFirst({
         where: { catalogSlug: 'game-server', status: 'RUNNING', ipAddress: { not: null } },
         include: { server: { include: { provider: true } } },
       });
@@ -136,7 +137,7 @@ export async function handleBackupRestore(job: Job): Promise<void> {
       if (!job.data.confirmServiceId) throw new Error('confirmServiceId is required for APEX restore');
       if (!job.data.overwrite) throw new Error('overwrite: true is required for APEX restore');
 
-      const apexService = await prisma.service.findUnique({
+      const apexService = await serviceRepository.findUnique({
         where: { id: job.data.confirmServiceId },
         include: { server: { include: { provider: true } } },
       });

@@ -1,6 +1,8 @@
+import { jobRepository } from '../../repositories/job.js';
+import { serverRepository } from '../../repositories/server.js';
+import { vmSnapshotScheduleRepository } from '../../repositories/vmSnapshotSchedule.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
@@ -12,18 +14,18 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
   const { jobId, serverId, vmId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
 
-  const schedule = await prisma.vmSnapshotSchedule.findFirst({ where: { serverId, vmId, enabled: true } });
+  const schedule = await vmSnapshotScheduleRepository.findFirst({ where: { serverId, vmId, enabled: true } });
   if (!schedule) {
     await logger.warn('Snapshot schedule disabled or not found');
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Schedule not found' } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Schedule not found' } });
     return;
   }
 
-  const server = await prisma.server.findUnique({ where: { id: serverId }, include: { provider: true } });
+  const server = await serverRepository.findUnique({ where: { id: serverId }, include: { provider: true } });
   if (!server?.provider) {
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Provider not found' } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Provider not found' } });
     return;
   }
 
@@ -33,11 +35,11 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
 
   const validSnapshotName = (n: string) => /^[a-zA-Z0-9_-]+$/.test(n);
   if (!Number.isInteger(vmId) || vmId <= 0) {
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Invalid VM ID' } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Invalid VM ID' } });
     return;
   }
   if (!validSnapshotName(snapshotName)) {
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Invalid generated snapshot name' } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Invalid generated snapshot name' } });
     return;
   }
 
@@ -82,13 +84,13 @@ export async function handleVmSnapshot(job: { data: { jobId: string; serverId: s
       }
     }
 
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
   } catch (err: any) {
     await logger.error(`VM snapshot failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

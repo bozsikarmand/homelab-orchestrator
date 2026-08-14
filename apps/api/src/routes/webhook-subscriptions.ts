@@ -1,6 +1,6 @@
+import { webhookSubscriptionRepository } from '../repositories/webhookSubscription.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 
@@ -24,7 +24,7 @@ webhookSubscriptionsRouter.use(authenticate);
 webhookSubscriptionsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const subscriptions = await prisma.webhookSubscription.findMany({
+    const subscriptions = await webhookSubscriptionRepository.findMany({
       where: { orgId },
       orderBy: { createdAt: 'asc' },
     });
@@ -45,7 +45,7 @@ webhookSubscriptionsRouter.post('/:orgId', requireOrg('ADMIN'), async (req, res,
     }).parse(req.body);
 
     const secret = Array.from({ length: 32 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
-    const subscription = await prisma.webhookSubscription.create({
+    const subscription = await webhookSubscriptionRepository.create({
       data: { orgId, ...body, secret },
     });
 
@@ -65,7 +65,7 @@ webhookSubscriptionsRouter.put('/:orgId/:id', requireOrg('ADMIN'), async (req, r
       enabled: z.boolean().optional(),
     }).parse(req.body);
 
-    const subscription = await prisma.webhookSubscription.update({
+    const subscription = await webhookSubscriptionRepository.update({
       where: { id },
       data: body,
     });
@@ -78,7 +78,7 @@ webhookSubscriptionsRouter.put('/:orgId/:id', requireOrg('ADMIN'), async (req, r
 
 webhookSubscriptionsRouter.delete('/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    await prisma.webhookSubscription.delete({ where: { id: (req.params as Record<string, string>).id } });
+    await webhookSubscriptionRepository.delete({ where: { id: (req.params as Record<string, string>).id } });
     res.json({ success: true });
   } catch (err) {
     next(err);

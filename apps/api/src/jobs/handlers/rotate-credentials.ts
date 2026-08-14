@@ -1,5 +1,5 @@
+import { serviceRepository } from '../../repositories/service.js';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { getSecretRotationService } from '../../services/secret-rotation.js';
 import type { VmTarget } from '../../services/secret-rotation.js';
 import { JobLogger } from '../log.js';
@@ -94,7 +94,7 @@ export async function handleRotateCredentials(job: Job): Promise<void> {
     throw new Error('Database root rotation requires a serviceId');
   }
 
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   await logger.info(`Rotating database root credentials for service: ${service.name}`);

@@ -1,5 +1,11 @@
+import { alertRepository } from '../repositories/alert.js';
+import { alertRuleRepository } from '../repositories/alertRule.js';
+import { backupRepository } from '../repositories/backup.js';
+import { healthCheckResultRepository } from '../repositories/healthCheckResult.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
+import { serviceLogRepository } from '../repositories/serviceLog.js';
 import { logger } from '../lib/logger.js';
-import { prisma } from '../lib/prisma.js';
 import https from 'https';
 import http from 'http';
 import tls from 'tls';
@@ -133,7 +139,7 @@ export class MonitorService {
     const results: Array<Omit<HealthCheckResult, 'id'>> = [];
 
     // 1. Service health checks
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { status: 'RUNNING', maintenanceMode: false },
       select: {
         id: true, catalogSlug: true, name: true, ipAddress: true, vmId: true,
@@ -268,7 +274,7 @@ export class MonitorService {
     for (const service of apexServices) {
       try {
         const since = new Date(Date.now() - 15 * 60 * 1000);
-        const oraErrors = await prisma.serviceLog.count({
+        const oraErrors = await serviceLogRepository.count({
           where: {
             serviceId: service.id,
             source: 'oracle-alert',
@@ -295,7 +301,7 @@ export class MonitorService {
     }
 
     // 2. Server stats (Proxmox)
-    const servers = await prisma.server.findMany({
+    const servers = await serverRepository.findMany({
       where: { status: { in: ['READY', 'CONNECTED'] }, maintenanceMode: false },
       include: { provider: true },
     });
@@ -316,7 +322,7 @@ export class MonitorService {
           const memPct = stats.maxMem > 0 ? stats.mem / stats.maxMem : 0;
           const diskPct = stats.maxDisk > 0 ? stats.disk / stats.maxDisk : 0;
 
-          await prisma.server.update({
+          await serverRepository.update({
             where: { id: server.id },
             data: {
               cpuUsage: cpuPct,
@@ -393,7 +399,7 @@ export class MonitorService {
     // 4. Backup freshness
     const backupTypes = ['POSTGRES_DUMP', 'TF_STATE', 'OPENBAO_SNAPSHOT'] as const;
     for (const bt of backupTypes) {
-      const latest = await prisma.backup.findFirst({
+      const latest = await backupRepository.findFirst({
         where: { type: bt, status: 'COMPLETED' },
         orderBy: { completedAt: 'desc' },
         select: { completedAt: true },
@@ -470,7 +476,7 @@ export class MonitorService {
 
     // Persist results
     const saved = await Promise.all(
-      results.map((r) => prisma.healthCheckResult.create({ data: r as any })),
+      results.map((r) => healthCheckResultRepository.create({ data: r as any })),
     );
 
     return saved;
@@ -480,7 +486,7 @@ export class MonitorService {
    * Evaluate alert rules against latest health check results.
    */
   async evaluateAlerts(results: HealthCheckResult[]): Promise<void> {
-    const rules = await prisma.alertRule.findMany({ where: { enabled: true } });
+    const rules = await alertRuleRepository.findMany({ where: { enabled: true } });
 
     for (const rule of rules) {
       // Find the first matching result that actually carries the rule's
@@ -506,7 +512,7 @@ export class MonitorService {
       const triggered = this.evaluateCondition(value, rule.operator, rule.threshold);
 
       // Find existing firing alert
-      const existingAlert = await prisma.alert.findFirst({
+      const existingAlert = await alertRepository.findFirst({
         where: { ruleId: rule.id, status: 'FIRING' },
       });
 
@@ -519,7 +525,7 @@ export class MonitorService {
 
         // Fire new alert (or re-fire after cooldown)
         if (!existingAlert) {
-          const alert = await prisma.alert.create({
+          const alert = await alertRepository.create({
             data: {
               ruleId: rule.id,
               severity: rule.severity,
@@ -535,7 +541,7 @@ export class MonitorService {
         }
       } else if (existingAlert) {
         // Resolve
-        await prisma.alert.update({
+        await alertRepository.update({
           where: { id: existingAlert.id },
           data: { status: 'RESOLVED', resolvedAt: new Date() },
         });
@@ -596,7 +602,7 @@ export class MonitorService {
    * Seed default alert rules on first run.
    */
   async seedDefaultRules(): Promise<void> {
-    const count = await prisma.alertRule.count();
+    const count = await alertRuleRepository.count();
     if (count > 0) return;
 
     const defaults = [
@@ -610,7 +616,7 @@ export class MonitorService {
     ];
 
     for (const rule of defaults) {
-      await prisma.alertRule.create({ data: rule });
+      await alertRuleRepository.create({ data: rule });
     }
   }
 
@@ -629,9 +635,9 @@ export class MonitorService {
     ];
 
     for (const rule of apexRules) {
-      const existing = await prisma.alertRule.findFirst({ where: { name: rule.name } });
+      const existing = await alertRuleRepository.findFirst({ where: { name: rule.name } });
       if (!existing) {
-        await prisma.alertRule.create({ data: rule });
+        await alertRuleRepository.create({ data: rule });
       }
     }
   }
@@ -642,14 +648,14 @@ export class MonitorService {
    */
   async cleanup(): Promise<number> {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const { count } = await prisma.healthCheckResult.deleteMany({
+    const { count } = await healthCheckResultRepository.deleteMany({
       where: { checkedAt: { lt: cutoff } },
     });
 
     // apex-logs-collect inserts every 5 minutes per service — without
     // pruning the service_logs table grows unboundedly.
     const logCutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
-    const { count: logCount } = await prisma.serviceLog.deleteMany({
+    const { count: logCount } = await serviceLogRepository.deleteMany({
       where: { loggedAt: { lt: logCutoff } },
     });
     if (logCount > 0) {
@@ -658,7 +664,7 @@ export class MonitorService {
 
     // Also clean resolved alerts older than 30 days
     const alertCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    await prisma.alert.deleteMany({
+    await alertRepository.deleteMany({
       where: { status: 'RESOLVED', resolvedAt: { lt: alertCutoff } },
     });
 

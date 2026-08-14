@@ -1,5 +1,6 @@
+import { jobRepository } from '../repositories/job.js';
+import { jobLogRepository } from '../repositories/jobLog.js';
 import { Router } from 'express';
-import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
@@ -16,7 +17,7 @@ jobsRouter.get('/', async (req, res, next) => {
   try {
     const { status, type, serverId, serviceId, limit = '50' } = req.query;
 
-    const jobs = await prisma.job.findMany({
+    const jobs = await jobRepository.findMany({
       where: {
         orgId: req.user!.orgId,
         ...(status && { status: status as any }),
@@ -41,7 +42,7 @@ jobsRouter.get('/', async (req, res, next) => {
 // Get single job
 jobsRouter.get('/:id', async (req, res, next) => {
   try {
-    const job = await prisma.job.findUnique({
+    const job = await jobRepository.findUnique({
       where: { id: req.params.id },
       include: {
         server: true,
@@ -62,7 +63,7 @@ jobsRouter.get('/:id', async (req, res, next) => {
 // Get job logs
 jobsRouter.get('/:id/logs', async (req, res, next) => {
   try {
-    const job = await prisma.job.findUnique({
+    const job = await jobRepository.findUnique({
       where: { id: req.params.id },
       select: { id: true, orgId: true },
     });
@@ -71,7 +72,7 @@ jobsRouter.get('/:id/logs', async (req, res, next) => {
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
-    const logs = await prisma.jobLog.findMany({
+    const logs = await jobLogRepository.findMany({
       where: { jobId: job.id },
       orderBy: { createdAt: 'asc' },
       select: { level: true, message: true, createdAt: true },
@@ -86,7 +87,7 @@ jobsRouter.get('/:id/logs', async (req, res, next) => {
 // Cancel job
 jobsRouter.post('/:id/cancel', async (req, res, next) => {
   try {
-    const job = await prisma.job.findUnique({
+    const job = await jobRepository.findUnique({
       where: { id: req.params.id },
     });
 
@@ -98,7 +99,7 @@ jobsRouter.post('/:id/cancel', async (req, res, next) => {
       throw new AppError(400, 'Job cannot be cancelled', 'INVALID_STATUS');
     }
 
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: job.id },
       data: {
         status: 'CANCELLED',
@@ -115,7 +116,7 @@ jobsRouter.post('/:id/cancel', async (req, res, next) => {
 // Retry a completed/failed job
 jobsRouter.post('/:id/retry', async (req, res, next) => {
   try {
-    const job = await prisma.job.findUnique({
+    const job = await jobRepository.findUnique({
       where: { id: req.params.id },
       include: { server: true, service: true },
     });
@@ -129,7 +130,7 @@ jobsRouter.post('/:id/retry', async (req, res, next) => {
       throw new AppError(400, 'Job can only be retried when completed, failed or cancelled', 'INVALID_STATUS');
     }
 
-    const newJob = await prisma.job.create({
+    const newJob = await jobRepository.create({
       data: {
         orgId: job.orgId,
         type: job.type,

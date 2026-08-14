@@ -1,4 +1,3 @@
-import { prisma } from '../../lib/prisma.js';
 import { signPayload } from '../../services/webhook-dispatcher.js';
 import { JobLogger } from '../log.js';
 

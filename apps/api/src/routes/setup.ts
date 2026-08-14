@@ -1,3 +1,6 @@
+import { backupScheduleRepository } from '../repositories/backupSchedule.js';
+import { sessionRepository } from '../repositories/session.js';
+import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -344,12 +347,12 @@ setupRouter.post('/admin', async (req, res) => {
     const { name, email, password, orgName } = parsed.data;
 
     // Check existing admin
-    const existingAdmin = await prisma.user.findFirst({ where: { isPlatformAdmin: true } });
+    const existingAdmin = await userRepository.findFirst({ where: { isPlatformAdmin: true } });
     if (existingAdmin) {
       return res.status(400).json({ error: 'Admin user already exists' });
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { email } });
+    const existingUser = await userRepository.findUnique({ where: { email } });
     if (existingUser) {
       return res.status(400).json({ error: 'Email is already in use' });
     }
@@ -439,7 +442,7 @@ setupRouter.post('/admin', async (req, res) => {
       orgRole: 'OWNER',
     });
     const refreshToken = generateRefreshToken();
-    await prisma.session.create({
+    await sessionRepository.create({
       data: {
         userId: user.id,
         refreshToken: hashRefreshToken(refreshToken),
@@ -519,7 +522,7 @@ setupRouter.post('/backups', async (req, res) => {
     if (body.enabled) {
       // Enable all backup schedules with the configured retention
       const retention = body.retentionDays ?? 7;
-      await prisma.backupSchedule.updateMany({
+      await backupScheduleRepository.updateMany({
         data: {
           enabled: true,
           retentionDays: retention,
@@ -527,7 +530,7 @@ setupRouter.post('/backups', async (req, res) => {
       });
 
       // VM snapshots get longer retention (4x)
-      await prisma.backupSchedule.updateMany({
+      await backupScheduleRepository.updateMany({
         where: { type: 'VM_SNAPSHOT' },
         data: { retentionDays: Math.min(retention * 4, 90) },
       });

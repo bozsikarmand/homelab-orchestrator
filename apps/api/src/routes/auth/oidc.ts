@@ -1,3 +1,7 @@
+import { orgMemberRepository } from '../../repositories/orgMember.js';
+import { organizationRepository } from '../../repositories/organization.js';
+import { sessionRepository } from '../../repositories/session.js';
+import { userRepository } from '../../repositories/user.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { prisma } from '../../lib/prisma.js';
@@ -67,7 +71,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
     // Find or create user
     let provisioningAction: 'returning' | 'linked_existing' | 'new_user' = 'returning';
 
-    let user = await prisma.user.findFirst({
+    let user = await userRepository.findFirst({
       where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
       include: {
         orgMemberships: {
@@ -78,7 +82,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
 
     if (user && !user.oidcSubject) {
       provisioningAction = 'linked_existing';
-      await prisma.user.update({
+      await userRepository.update({
         where: { id: user.id },
         data: { oidcSubject: profile.sub, name: profile.name },
       });
@@ -86,7 +90,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
 
     if (!user) {
       provisioningAction = 'new_user';
-      const newUser = await prisma.user.create({
+      const newUser = await userRepository.create({
         data: {
           email: profile.email,
           name: profile.name,
@@ -96,9 +100,9 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
         },
       });
 
-      const defaultOrg = await prisma.organization.findFirst({ where: { slug: 'default' } });
+      const defaultOrg = await organizationRepository.findFirst({ where: { slug: 'default' } });
       if (defaultOrg) {
-        await prisma.orgMember.create({
+        await orgMemberRepository.create({
           data: { orgId: defaultOrg.id, userId: newUser.id, role: 'MEMBER' },
         }).catch(() => {});
       }
@@ -128,7 +132,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
     });
 
     const refreshToken = generateRefreshToken();
-    await prisma.session.create({
+    await sessionRepository.create({
       data: {
         userId: user.id,
         refreshToken: hashRefreshToken(refreshToken),

@@ -5,7 +5,7 @@
  * and the Oracle Database (minor version updates only).
  */
 
-import { prisma } from '../../lib/prisma.js';
+import { serviceRepository } from '../../repositories/service.js';
 import { resolveApexTargets, runOnDb, runOnWeb, uploadRuntimeScript, getApexPdbName } from './common.js';
 
 export interface ApexVersions {
@@ -35,7 +35,7 @@ export function extractVersion(stdout: string, pattern?: RegExp): string | null 
  * Get installed versions of APEX components.
  */
 export async function getInstalledVersions(serviceId: string): Promise<ApexVersions> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const targets = await resolveApexTargets(service);
@@ -73,7 +73,7 @@ export async function updateComponent(
   targetVersion: string,
   options?: { preBackup?: boolean },
 ): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const targets = await resolveApexTargets(service);
@@ -130,7 +130,7 @@ export async function updateComponent(
  * List APEX workspaces.
  */
 export async function listWorkspaces(serviceId: string): Promise<Array<{ name: string; id: number }>> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const targets = await resolveApexTargets(service);
@@ -156,7 +156,7 @@ export async function createWorkspace(
   workspaceName: string,
   options?: { devUsername?: string; devPassword?: string; devEmail?: string },
 ): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const targets = await resolveApexTargets(service);
@@ -177,7 +177,7 @@ export async function createWorkspace(
  * Delete an APEX workspace.
  */
 export async function deleteWorkspace(serviceId: string, workspaceName: string): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
 
   const targets = await resolveApexTargets(service);

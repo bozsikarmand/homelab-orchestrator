@@ -1,6 +1,7 @@
+import { jobRepository } from '../repositories/job.js';
+import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { authenticate } from '../middleware/auth.js';
 import { requirePlatformAdmin } from '../middleware/rbac.js';
@@ -21,7 +22,7 @@ const rotateGlobalSchema = z.object({
  */
 secretRotationRouter.get('/settings/secrets/rotation-targets', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const minecraftServices = await prisma.service.findMany({
+    const minecraftServices = await serviceRepository.findMany({
       where: {
         status: 'RUNNING',
         OR: [
@@ -68,7 +69,7 @@ secretRotationRouter.post('/settings/secrets/rotate', requirePlatformAdmin, asyn
     const jobs: Array<{ id: string; type: string }> = [];
 
     if (body.target === 'openbao-root' || body.target === 'all') {
-      const job = await prisma.job.create({
+      const job = await jobRepository.create({
         data: {
           type: 'ROTATE_CREDENTIALS',
           orgId: req.user!.orgId ?? '',
@@ -85,7 +86,7 @@ secretRotationRouter.post('/settings/secrets/rotate', requirePlatformAdmin, asyn
         throw new AppError(400, 'playit-global rotation requires newValue', 'INVALID_INPUT');
       }
 
-      const minecraftServices = await prisma.service.findMany({
+      const minecraftServices = await serviceRepository.findMany({
         where: {
           status: 'RUNNING',
           OR: [
@@ -108,7 +109,7 @@ secretRotationRouter.post('/settings/secrets/rotate', requirePlatformAdmin, asyn
           };
         });
 
-      const job = await prisma.job.create({
+      const job = await jobRepository.create({
         data: {
           type: 'ROTATE_CREDENTIALS',
           orgId: req.user!.orgId ?? '',

@@ -1,3 +1,7 @@
+import { organizationRepository } from '../repositories/organization.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
+import { systemConfigRepository } from '../repositories/systemConfig.js';
 import { logger } from '../lib/logger.js';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma.js';
@@ -111,7 +115,7 @@ export async function getLicenseStatus(): Promise<LicenseStatus> {
     daysRemaining: null,
   };
 
-  const config = await prisma.systemConfig.findUnique({
+  const config = await systemConfigRepository.findUnique({
     where: { key: 'license_key' },
   });
 
@@ -179,16 +183,16 @@ export async function activateLicense(key: string): Promise<LicenseStatus> {
   }
 
   // Store the key
-  await prisma.systemConfig.upsert({
+  await systemConfigRepository.upsert({
     where: { key: 'license_key' },
     update: { value: key },
     create: { key: 'license_key', value: key },
   });
 
   // Update the default org's plan to match
-  const orgs = await prisma.organization.findMany({ take: 1 });
+  const orgs = await organizationRepository.findMany({ take: 1 });
   if (orgs.length > 0) {
-    await prisma.organization.update({
+    await organizationRepository.update({
       where: { id: orgs[0].id },
       data: { plan: payload.plan },
     });
@@ -218,8 +222,8 @@ export async function checkPlanLimit(
   }
 
   const count = resource === 'servers'
-    ? await prisma.server.count({ where: { orgId } })
-    : await prisma.service.count({ where: { orgId } });
+    ? await serverRepository.count({ where: { orgId } })
+    : await serviceRepository.count({ where: { orgId } });
 
   return { allowed: count < max, limit: max, current: count };
 }

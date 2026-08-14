@@ -1,15 +1,16 @@
-import { prisma } from '../../lib/prisma.js';
+import { ctLogMonitorRepository } from '../../repositories/ctLogMonitor.js';
+import { jobRepository } from '../../repositories/job.js';
 import { JobLogger } from '../log.js';
 
 export async function handleCtLogCheck(job: { data: { jobId: string; monitorId: string } }): Promise<void> {
   const { jobId, monitorId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
 
-  const monitor = await prisma.ctLogMonitor.findUnique({ where: { id: monitorId } });
+  const monitor = await ctLogMonitorRepository.findUnique({ where: { id: monitorId } });
   if (!monitor) {
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Monitor not found' } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Monitor not found' } });
     return;
   }
 
@@ -28,19 +29,19 @@ export async function handleCtLogCheck(job: { data: { jobId: string; monitorId: 
       notAfter: entry.not_after,
     }));
 
-    await prisma.ctLogMonitor.update({
+    await ctLogMonitorRepository.update({
       where: { id: monitorId },
       data: { entries: entries as any, lastCheckedAt: new Date() },
     });
 
     await logger.info(`Found ${entries.length} certificates`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
   } catch (err: any) {
     await logger.error(`CT log check failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

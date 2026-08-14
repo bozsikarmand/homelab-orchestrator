@@ -1,7 +1,7 @@
+import { serviceRepository } from '../../repositories/service.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
 import { requireServiceAccess } from '../../middleware/rbac.js';
 import { AppError } from '../../middleware/error.js';
 import { auditRequest } from '../../services/audit.js';
@@ -26,7 +26,7 @@ import { getOnlinePlayers, teleportPlayerToWarp, bringEntitiesToPlayer, teleport
 export const gameRouter: Router = Router();
 
 async function loadGameServerForPlugins(serviceId: string): Promise<{ target: SshTarget; gameType?: string }> {
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
   });
@@ -330,7 +330,7 @@ async function proxyBluemap(
   res: import('express').Response,
 ): Promise<void> {
   const serviceId = (req.params as Record<string, string>).id;
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
   });
