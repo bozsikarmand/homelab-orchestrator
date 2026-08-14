@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# Read Postgres password from Docker secret if the env var is not already set.
+if [ -z "${POSTGRES_PASSWORD:-}" ] && [ -f /run/secrets/postgres_password ]; then
+  POSTGRES_PASSWORD=$(cat /run/secrets/postgres_password)
+  export POSTGRES_PASSWORD
+fi
+
 # Generate a self-signed TLS certificate for Postgres if one does not already
 # exist in PGDATA. Postgres enables SSL automatically when server.crt and
 # server.key are present in its data directory.

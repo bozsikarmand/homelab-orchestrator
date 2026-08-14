@@ -3,11 +3,15 @@ import { spawn } from 'child_process';
 import { JobLogger } from '../log.js';
 
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
-const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
-if (!RESTIC_PASSWORD) {
-  throw new Error(
-    'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
-  );
+
+function getResticPassword(): string {
+  const password = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+  if (!password) {
+    throw new Error(
+      'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+    );
+  }
+  return password;
 }
 
 export async function handleBackupKeyRotation(job: {
@@ -23,10 +27,10 @@ export async function handleBackupKeyRotation(job: {
   await logger.info('Starting backup encryption key rotation');
 
   try {
-    if (!RESTIC_PASSWORD) throw new Error('Current RESTIC_PASSWORD not configured');
+    const resticPassword = getResticPassword();
 
     const child = spawn('restic', ['key', 'passwd'], {
-      env: { ...process.env, RESTIC_REPOSITORY: RESTIC_REPO, RESTIC_PASSWORD },
+      env: { ...process.env, RESTIC_REPOSITORY: RESTIC_REPO, RESTIC_PASSWORD: resticPassword },
       timeout: 300000,
     });
 
