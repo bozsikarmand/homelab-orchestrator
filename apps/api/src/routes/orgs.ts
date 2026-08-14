@@ -11,6 +11,7 @@ import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { getConfigService } from '../services/config.js';
+import { getOpenBaoClient } from '../services/openbao.js';
 import { jobQueue } from '../lib/queue.js';
 import YAML from 'yaml';
 
@@ -831,5 +832,49 @@ orgsRouter.put('/:orgId/settings', authenticate, requireOrg('ADMIN'), async (req
     }
     console.error('Failed to update org settings:', error);
     res.status(500).json({ error: 'Failed to update org settings' });
+  }
+});
+
+// Permanently delete an organization and all of its data (GDPR right to erasure).
+orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+
+    const services = await prisma.service.findMany({
+      where: { orgId },
+      select: { id: true, catalogSlug: true },
+    });
+
+    const openBaoClient = await getOpenBaoClient();
+    if (openBaoClient) {
+      for (const service of services) {
+        try {
+          await openBaoClient.deleteServiceSecrets(service.catalogSlug, service.id);
+        } catch (secretError) {
+          console.error(
+            `Failed to delete OpenBao secrets for service ${service.id}:`,
+            secretError instanceof Error ? secretError.message : String(secretError),
+          );
+        }
+      }
+    }
+
+    await prisma.$transaction([
+      // Backup records are not cascade-deleted by Organization removal.
+      prisma.backup.deleteMany({ where: { orgId } }),
+      prisma.backupIntegrityReport.deleteMany({ where: { orgId } }),
+      prisma.organization.delete({ where: { id: orgId } }),
+    ]);
+
+    await auditRequest(req, {
+      action: 'ORG_DELETED',
+      resource: 'organization',
+      resourceId: orgId,
+      details: { serviceCount: services.length, secretsCleared: !!openBaoClient },
+    });
+
+    res.json({ message: 'Organization deleted', orgId });
+  } catch (err) {
+    next(err);
   }
 });
