@@ -142,7 +142,7 @@ async function authenticateBootstrap(token: string, req: Request, next: NextFunc
 
   req.user = { ...payload, isPlatformAdmin: user.isPlatformAdmin, authMode: 'bootstrap' };
   if (payload.orgId && payload.mfaVerified !== false) {
-    await assertMfaRequired(payload.orgId, payload.userId, req.path);
+    await assertMfaRequired(payload.orgId, payload.userId, req.path, payload.mfaVerified);
   }
   next();
 }
@@ -316,7 +316,7 @@ export async function requireMfa(req: Request, _res: Response, next: NextFunctio
     const orgId = req.user.orgId;
     if (!orgId) return next();
 
-    await assertMfaRequired(orgId, req.user.userId, req.path);
+    await assertMfaRequired(orgId, req.user.userId, req.path, req.user.mfaVerified);
 
     next();
   } catch (err) {
@@ -324,7 +324,12 @@ export async function requireMfa(req: Request, _res: Response, next: NextFunctio
   }
 }
 
-async function assertMfaRequired(orgId: string, userId: string, path: string) {
+async function assertMfaRequired(
+  orgId: string,
+  userId: string,
+  path: string,
+  mfaVerified?: boolean
+) {
   if (MFA_EXEMPT_PATHS.some((re) => re.test(path))) return;
 
   const [org, mfaCount] = await Promise.all([
@@ -332,10 +337,23 @@ async function assertMfaRequired(orgId: string, userId: string, path: string) {
     mfaMethodRepository.count({ where: { userId, verified: true } }),
   ]);
 
-  if (org?.requireMfa && mfaCount === 0) {
+  if (!org?.requireMfa) return;
+
+  if (mfaCount === 0) {
     throw new AppError(
       403,
       'Multi-factor authentication is required for this organization',
+      'MFA_REQUIRED'
+    );
+  }
+
+  // F-P2a-005: the access token must carry proof that MFA was completed in the
+  // current login flow. Tokens without the claim (Keycloak, API keys, legacy
+  // sessions) fall back to the presence of a verified MFA method.
+  if (mfaVerified === false) {
+    throw new AppError(
+      403,
+      'Multi-factor authentication verification required for this session',
       'MFA_REQUIRED'
     );
   }

@@ -281,6 +281,7 @@ bootstrapRouter.post('/login', async (req, res) => {
       email: user.email,
       orgId: defaultOrg?.org.id,
       orgRole: defaultOrg?.role,
+      mfaVerified: false,
     });
 
     const refreshToken = generateRefreshToken();
@@ -292,6 +293,7 @@ bootstrapRouter.post('/login', async (req, res) => {
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
+        mfaVerified: false,
       },
     });
 
@@ -370,6 +372,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
       email: user.email,
       orgId: defaultOrg?.org.id,
       orgRole: defaultOrg?.role,
+      mfaVerified: true,
     });
 
     const refreshToken = generateRefreshToken();
@@ -381,6 +384,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
+        mfaVerified: true,
       },
     });
 

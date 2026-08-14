@@ -85,6 +85,7 @@ sessionRouter.post('/refresh', async (req, res) => {
       email: session.user.email,
       orgId: defaultOrg?.org.id,
       orgRole: defaultOrg?.role,
+      mfaVerified: session.mfaVerified,
     });
 
     const newRefreshToken = generateRefreshToken();
@@ -287,6 +288,7 @@ sessionRouter.post('/switch-org', authenticate, async (req, res) => {
       email: req.user!.email,
       orgId: member.org.id,
       orgRole: member.role,
+      mfaVerified: req.user!.mfaVerified,
     });
 
     // Set access token cookie (refresh token stays the same)
