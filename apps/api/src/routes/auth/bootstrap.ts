@@ -12,7 +12,7 @@ import {
 import { authenticate } from '../../middleware/auth.js';
 import { audit, getAuditContext } from '../../services/audit.js';
 import { hasMfaEnabled } from '../../services/mfa.js';
-import { sendEmail } from '../../services/email.js';
+import { sendPasswordResetEmail } from '../../services/email.js';
 import { setAuthCookies, setMfaCookie, clearMfaCookie } from '../../utils/cookies.js';
 import { authRateLimit } from '../../middleware/rateLimit.js';
 import { AppError } from '../../middleware/error.js';
@@ -552,13 +552,11 @@ bootstrapRouter.post('/forgot-password', async (req, res) => {
     const appUrl = (process.env.ORCHESTRATOR_PUBLIC_URL || process.env.APP_URL || '').replace(/\/$/, '');
     const resetLink = appUrl ? `${appUrl}/reset-password?token=${token}` : '';
 
-    await sendEmail(
-      [user.email],
-      'Password reset request',
-      resetLink
-        ? `Click the following link to reset your password. This link expires in 15 minutes and can be used only once:\n\n${resetLink}\n\nIf you did not request this, you can safely ignore this email.`
-        : `Use this token to reset your password: ${token}\n\nThis token expires in 15 minutes and can be used only once.`,
-    );
+    if (!resetLink || !resetLink.startsWith('https://')) {
+      console.error('Password reset email skipped: ORCHESTRATOR_PUBLIC_URL must be an HTTPS URL');
+    } else {
+      await sendPasswordResetEmail(user.email, resetLink);
+    }
 
     res.json({ message: 'If the email exists, a reset link has been sent' });
   } catch (error) {

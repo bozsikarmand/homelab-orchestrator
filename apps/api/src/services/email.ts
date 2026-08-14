@@ -509,6 +509,57 @@ function buildEmailHtml(content: string): string {
 }
 
 /**
+ * Send a password reset email with a single-use HTTPS link.
+ * The raw reset token is never included in the message body.
+ */
+export async function sendPasswordResetEmail(email: string, resetUrl: string): Promise<void> {
+  const emailConfig = await getEmailConfig();
+  if (!emailConfig) {
+    console.log('Password reset email skipped: SMTP not configured');
+    return;
+  }
+
+  const transporter = createTransporter(emailConfig);
+  const subject = 'Password reset request';
+
+  const html = buildEmailHtml(`
+    <p>Hi there,</p>
+    <p>Click the button below to reset your password. This link expires in 15 minutes and can be used only once.</p>
+    <a href="${escapeHtml(resetUrl)}" class="cta-button">Reset Password</a>
+    <p style="margin-top: 20px; font-size: 13px; color: #6b7280;">
+      Or copy and paste this link into your browser:<br>
+      <span style="font-family: monospace;">${escapeHtml(resetUrl)}</span>
+    </p>
+    <p style="font-size: 13px; color: #6b7280;">If you did not request this, you can safely ignore this email.</p>
+  `);
+
+  const text = [
+    'Hi there,',
+    '',
+    'Click the following link to reset your password. This link expires in 15 minutes and can be used only once:',
+    '',
+    resetUrl,
+    '',
+    'If you did not request this, you can safely ignore this email.',
+    '',
+    'This is an automated message from Homelab Orchestrator.',
+  ].join('\n');
+
+  try {
+    await transporter.sendMail({
+      from: emailConfig.from,
+      to: email,
+      subject,
+      text,
+      html,
+    });
+    console.log(`Password reset email sent to ${email}`);
+  } catch (err) {
+    console.error('Failed to send password reset email:', err);
+  }
+}
+
+/**
  * Send a plain-text notification email to explicit recipients.
  * Used by alert notifications. No-op when email is not configured.
  */

@@ -87,7 +87,7 @@ export async function verifyEnrollment(methodId: string, userId: string, code: s
 
 /**
  * Validate a TOTP code during login.
- * Checks all verified TOTP methods for the user.
+ * Checks all verified TOTP methods for the user and rejects replayed codes.
  */
 export async function validateTotp(userId: string, code: string): Promise<boolean> {
   const methods = await prisma.mfaMethod.findMany({
@@ -107,9 +107,26 @@ export async function validateTotp(userId: string, code: string): Promise<boolea
     });
 
     const delta = totp.validate({ token: code, window: 1 });
-    if (delta !== null) {
-      return true;
+    if (delta === null) {
+      continue;
     }
+
+    // Replay protection: reject the same code within the same 30-second window.
+    const now = Date.now();
+    if (
+      method.lastUsedCode === code &&
+      method.lastUsedAt &&
+      now - method.lastUsedAt.getTime() < 30_000
+    ) {
+      return false;
+    }
+
+    await prisma.mfaMethod.update({
+      where: { id: method.id },
+      data: { lastUsedAt: new Date(now), lastUsedCode: code },
+    });
+
+    return true;
   }
 
   return false;
