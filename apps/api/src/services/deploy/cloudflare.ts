@@ -6,7 +6,11 @@
 import type { Service } from '../../generated/prisma/client.js';
 import type { ServiceDefinition } from '../catalog.js';
 import { getConfigService } from '../config.js';
-import { CloudflareClient, type CloudflareConfig } from '../cloudflare.js';
+import {
+  CloudflareClient,
+  getCloudflareConfigForOrg,
+  getCloudflareTokenForOrg,
+} from '../cloudflare.js';
 import { JobLogger } from '../../jobs/log.js';
 import { sshExec } from './ssh.js';
 import { getServicePort } from './utils.js';
@@ -24,11 +28,11 @@ export async function configureServiceDns(
   portOverride?: number
 ): Promise<void> {
   const configService = getConfigService();
-  const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
+  const cfConfig = await getCloudflareConfigForOrg(service.orgId);
 
   if (!cfConfig?.zoneId || !cfConfig?.tunnelId || !cfConfig?.accountId) return;
 
-  const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+  const cfToken = await getCloudflareTokenForOrg(service.orgId);
   if (!cfToken) return;
 
   const cf = new CloudflareClient(cfToken);
@@ -98,17 +102,17 @@ export async function configureServiceDns(
 export async function installCloudflared(
   sshArgs: string[],
   ipAddress: string,
-  logger: JobLogger
+  logger: JobLogger,
+  orgId: string
 ): Promise<void> {
-  const configService = getConfigService();
-  const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
+  const cfConfig = await getCloudflareConfigForOrg(orgId);
 
   await logger.info(
     `CF config check: tunnelId=${!!cfConfig?.tunnelId}, accountId=${!!cfConfig?.accountId}`
   );
   if (!cfConfig?.tunnelId || !cfConfig?.accountId) return;
 
-  const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+  const cfToken = await getCloudflareTokenForOrg(orgId);
   await logger.info(`CF API token: ${cfToken ? 'found' : 'missing'}`);
   if (!cfToken) return;
 
@@ -156,15 +160,15 @@ export async function installCloudflared(
  */
 export async function cleanupServiceDns(service: Service, logger: JobLogger): Promise<void> {
   const configService = getConfigService();
-  const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
+  const cfConfig = await getCloudflareConfigForOrg(service.orgId);
   if (!cfConfig?.zoneId || !cfConfig?.accountId) {
-    await logger.warn('CF cleanup skipped: cloudflare.config missing zoneId or accountId');
+    await logger.warn('CF cleanup skipped: cloudflare config missing zoneId or accountId');
     return;
   }
 
-  const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+  const cfToken = await getCloudflareTokenForOrg(service.orgId);
   if (!cfToken) {
-    await logger.warn('CF cleanup skipped: cloudflare.apiToken not set');
+    await logger.warn('CF cleanup skipped: cloudflare API token not set');
     return;
   }
 

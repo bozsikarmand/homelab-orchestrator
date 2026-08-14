@@ -1,4 +1,5 @@
 import { logger } from '../lib/logger.js';
+import { getConfigService } from './config.js';
 /**
  * Cloudflare API client.
  *
@@ -57,6 +58,34 @@ export interface CloudflareConfig {
   accessTokenId?: string;
   accessTokenName?: string;
   accessClientId?: string;
+}
+
+/** SystemConfig key for an org-scoped Cloudflare API token. */
+export function getCloudflareTokenKey(orgId: string): string {
+  return `cloudflare.apiToken.${orgId}`;
+}
+
+/** SystemConfig key for an org-scoped Cloudflare config (non-secret). */
+export function getCloudflareConfigKey(orgId: string): string {
+  return `cloudflare.config.${orgId}`;
+}
+
+/** Read an org-scoped Cloudflare API token, falling back to the legacy global key. */
+export async function getCloudflareTokenForOrg(orgId: string): Promise<string | null> {
+  const configService = getConfigService();
+  const token = await configService.getConfig<string>(getCloudflareTokenKey(orgId));
+  if (token) return token;
+  return configService.getConfig<string>('cloudflare.apiToken');
+}
+
+/** Read an org-scoped Cloudflare config, falling back to the legacy global config. */
+export async function getCloudflareConfigForOrg(
+  orgId: string
+): Promise<CloudflareConfig | null> {
+  const configService = getConfigService();
+  const config = await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId));
+  if (config) return config;
+  return configService.getConfig<CloudflareConfig>('cloudflare.config');
 }
 
 export class CloudflareClient {

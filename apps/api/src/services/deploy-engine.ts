@@ -609,7 +609,7 @@ export class DeployEngine {
 
             // Configure cloudflared tunnel
             try {
-              await installCloudflared(sshArgs, ipAddress, logger);
+              await installCloudflared(sshArgs, ipAddress, logger, service.orgId);
             } catch (err: any) {
               await logger.warn(`Cloudflared setup failed (non-critical): ${err.message}`);
             }

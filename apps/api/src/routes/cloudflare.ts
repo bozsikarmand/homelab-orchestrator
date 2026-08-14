@@ -1,9 +1,14 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
 import { requirePlatformAdmin } from '../middleware/auth.js';
 import { getConfigService } from '../services/config.js';
-import { CloudflareClient, type CloudflareConfig } from '../services/cloudflare.js';
+import {
+  CloudflareClient,
+  type CloudflareConfig,
+  getCloudflareConfigKey,
+  getCloudflareTokenKey,
+} from '../services/cloudflare.js';
 import { auditRequest } from '../services/audit.js';
 
 export const cloudflareRouter: Router = Router();
@@ -11,12 +16,21 @@ export const cloudflareRouter: Router = Router();
 // All CF routes require platform admin
 cloudflareRouter.use(authenticate, requirePlatformAdmin);
 
-/** Get CF client from stored token, or null. */
-async function getCfClient(): Promise<CloudflareClient | null> {
+/** Get CF client from stored token for the given org, or null. */
+async function getCfClientForOrg(orgId: string): Promise<CloudflareClient | null> {
   const configService = getConfigService();
-  const token = await configService.getConfig<string>('cloudflare.apiToken');
+  const token = await configService.getConfig<string>(getCloudflareTokenKey(orgId));
   if (!token) return null;
   return new CloudflareClient(token);
+}
+
+function requireOrgId(req: Request, res: Response): string | null {
+  const orgId = req.user?.orgId;
+  if (!orgId) {
+    res.status(400).json({ error: 'No organization context' });
+    return null;
+  }
+  return orgId;
 }
 
 // ---------------------------------------------------------------------------
@@ -24,10 +38,13 @@ async function getCfClient(): Promise<CloudflareClient | null> {
 // ---------------------------------------------------------------------------
 
 /** Get current CF connection status. */
-cloudflareRouter.get('/status', async (_req, res) => {
+cloudflareRouter.get('/status', async (req, res) => {
   try {
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
     const configService = getConfigService();
-    const cfConfig = await configService.getConfig<CloudflareConfig>('cloudflare.config');
+    const cfConfig = await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId));
     if (!cfConfig) {
       return res.json({ connected: false });
     }
@@ -49,13 +66,16 @@ cloudflareRouter.get('/status', async (_req, res) => {
 /** Connect with API token — verify and store. */
 cloudflareRouter.post('/connect', async (req, res) => {
   try {
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
     const { apiToken } = z.object({ apiToken: z.string().min(1) }).parse(req.body);
 
     const client = new CloudflareClient(apiToken);
     await client.verify();
 
     const configService = getConfigService();
-    await configService.setConfig('cloudflare.apiToken', apiToken, true);
+    await configService.setConfig(getCloudflareTokenKey(orgId), apiToken, true);
 
     const cfConfig: CloudflareConfig = {};
 
@@ -125,13 +145,13 @@ cloudflareRouter.post('/connect', async (req, res) => {
       }
     }
 
-    await configService.setConfig('cloudflare.config', cfConfig);
+    await configService.setConfig(getCloudflareConfigKey(orgId), cfConfig);
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
       resource: 'cloudflare',
       resourceId: 'connection',
-      details: { accountName: cfConfig.accountName },
+      details: { accountName: cfConfig.accountName, orgId },
     });
 
     res.json({
@@ -148,15 +168,18 @@ cloudflareRouter.post('/connect', async (req, res) => {
 /** Disconnect — remove stored token and config. */
 cloudflareRouter.post('/disconnect', async (req, res) => {
   try {
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
     const configService = getConfigService();
-    await configService.deleteConfig('cloudflare.apiToken');
-    await configService.deleteConfig('cloudflare.config');
+    await configService.deleteConfig(getCloudflareTokenKey(orgId));
+    await configService.deleteConfig(getCloudflareConfigKey(orgId));
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
       resource: 'cloudflare',
       resourceId: 'connection',
-      details: { action: 'disconnected' },
+      details: { action: 'disconnected', orgId },
     });
 
     res.json({ success: true });
@@ -169,9 +192,12 @@ cloudflareRouter.post('/disconnect', async (req, res) => {
 // Zones
 // ---------------------------------------------------------------------------
 
-cloudflareRouter.get('/zones', async (_req, res) => {
+cloudflareRouter.get('/zones', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
     const zones = await client.listZones();
     res.json(zones);
@@ -183,6 +209,9 @@ cloudflareRouter.get('/zones', async (_req, res) => {
 /** Select a zone — saves to config. */
 cloudflareRouter.post('/zones/select', async (req, res) => {
   try {
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
     const { zoneId, zoneName } = z
       .object({
         zoneId: z.string().min(1),
@@ -191,10 +220,11 @@ cloudflareRouter.post('/zones/select', async (req, res) => {
       .parse(req.body);
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     cfConfig.zoneId = zoneId;
     cfConfig.zoneName = zoneName;
-    await configService.setConfig('cloudflare.config', cfConfig);
+    await configService.setConfig(getCloudflareConfigKey(orgId), cfConfig);
 
     res.json({ success: true });
   } catch (error: any) {
@@ -206,13 +236,17 @@ cloudflareRouter.post('/zones/select', async (req, res) => {
 // Tunnels
 // ---------------------------------------------------------------------------
 
-cloudflareRouter.get('/tunnels', async (_req, res) => {
+cloudflareRouter.get('/tunnels', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.accountId) return res.status(400).json({ error: 'No account selected' });
 
     const tunnels = await client.listTunnels(cfConfig.accountId);
@@ -225,6 +259,9 @@ cloudflareRouter.get('/tunnels', async (_req, res) => {
 /** Select a tunnel — saves to config. */
 cloudflareRouter.post('/tunnels/select', async (req, res) => {
   try {
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
     const { tunnelId, tunnelName } = z
       .object({
         tunnelId: z.string().min(1),
@@ -233,10 +270,11 @@ cloudflareRouter.post('/tunnels/select', async (req, res) => {
       .parse(req.body);
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     cfConfig.tunnelId = tunnelId;
     cfConfig.tunnelName = tunnelName;
-    await configService.setConfig('cloudflare.config', cfConfig);
+    await configService.setConfig(getCloudflareConfigKey(orgId), cfConfig);
 
     res.json({ success: true });
   } catch (error: any) {
@@ -247,11 +285,15 @@ cloudflareRouter.post('/tunnels/select', async (req, res) => {
 /** Get tunnel token for cloudflared. */
 cloudflareRouter.get('/tunnels/:tunnelId/token', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.accountId) return res.status(400).json({ error: 'No account selected' });
 
     const tunnelId = (req.params as Record<string, string>).tunnelId;
@@ -266,13 +308,17 @@ cloudflareRouter.get('/tunnels/:tunnelId/token', async (req, res) => {
 // DNS Records
 // ---------------------------------------------------------------------------
 
-cloudflareRouter.get('/dns', async (_req, res) => {
+cloudflareRouter.get('/dns', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.zoneId) return res.status(400).json({ error: 'No zone selected' });
 
     const records = await client.listDnsRecords(cfConfig.zoneId);
@@ -285,11 +331,15 @@ cloudflareRouter.get('/dns', async (_req, res) => {
 /** Create CNAME record pointing to tunnel. */
 cloudflareRouter.post('/dns', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.zoneId || !cfConfig.tunnelId) {
       return res.status(400).json({ error: 'Zone and tunnel must be selected first' });
     }
@@ -319,13 +369,17 @@ cloudflareRouter.post('/dns', async (req, res) => {
 // ---------------------------------------------------------------------------
 
 /** Get current tunnel ingress rules. */
-cloudflareRouter.get('/tunnel-config', async (_req, res) => {
+cloudflareRouter.get('/tunnel-config', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.accountId || !cfConfig.tunnelId) {
       return res.status(400).json({ error: 'Account and tunnel must be selected' });
     }
@@ -340,11 +394,15 @@ cloudflareRouter.get('/tunnel-config', async (_req, res) => {
 /** Add an ingress rule to the selected tunnel. */
 cloudflareRouter.post('/tunnel-config/ingress', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.accountId || !cfConfig.tunnelId) {
       return res.status(400).json({ error: 'Account and tunnel must be selected' });
     }
@@ -379,11 +437,15 @@ cloudflareRouter.post('/tunnel-config/ingress', async (req, res) => {
 /** Remove an ingress rule by hostname. */
 cloudflareRouter.delete('/tunnel-config/ingress/:hostname', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.accountId || !cfConfig.tunnelId) {
       return res.status(400).json({ error: 'Account and tunnel must be selected' });
     }
@@ -402,13 +464,17 @@ cloudflareRouter.delete('/tunnel-config/ingress/:hostname', async (req, res) => 
 // ---------------------------------------------------------------------------
 
 /** List Access service tokens. */
-cloudflareRouter.get('/access-tokens', async (_req, res) => {
+cloudflareRouter.get('/access-tokens', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.accountId) return res.status(400).json({ error: 'No account selected' });
 
     const tokens = await client.listAccessServiceTokens(cfConfig.accountId);
@@ -421,11 +487,15 @@ cloudflareRouter.get('/access-tokens', async (_req, res) => {
 /** Create a new Access service token and auto-save to config. */
 cloudflareRouter.post('/access-tokens', async (req, res) => {
   try {
-    const client = await getCfClient();
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
+    const client = await getCfClientForOrg(orgId);
     if (!client) return res.status(400).json({ error: 'Cloudflare not connected' });
 
     const configService = getConfigService();
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     if (!cfConfig.accountId) return res.status(400).json({ error: 'No account selected' });
 
     const { name } = z
@@ -450,7 +520,7 @@ cloudflareRouter.post('/access-tokens', async (req, res) => {
     cfConfig.accessTokenId = token.id;
     cfConfig.accessTokenName = token.name;
     cfConfig.accessClientId = token.client_id;
-    await configService.setConfig('cloudflare.config', cfConfig);
+    await configService.setConfig(getCloudflareConfigKey(orgId), cfConfig);
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
@@ -474,6 +544,9 @@ cloudflareRouter.post('/access-tokens', async (req, res) => {
 /** Select an existing Access service token (user must provide secret manually). */
 cloudflareRouter.post('/access-tokens/select', async (req, res) => {
   try {
+    const orgId = requireOrgId(req, res);
+    if (!orgId) return;
+
     const { clientId, clientSecret } = z
       .object({
         clientId: z.string().min(1),
@@ -491,9 +564,10 @@ cloudflareRouter.post('/access-tokens/select', async (req, res) => {
       true
     );
 
-    const cfConfig = (await configService.getConfig<CloudflareConfig>('cloudflare.config')) || {};
+    const cfConfig =
+      (await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId))) || {};
     cfConfig.accessClientId = clientId;
-    await configService.setConfig('cloudflare.config', cfConfig);
+    await configService.setConfig(getCloudflareConfigKey(orgId), cfConfig);
 
     res.json({ success: true });
   } catch (error: any) {

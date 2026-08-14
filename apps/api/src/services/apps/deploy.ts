@@ -22,6 +22,10 @@ import { JobLogger } from '../../jobs/log.js';
 import { buildSshArgs, resolveProviderKeyPath, sshExec } from '../deploy/ssh.js';
 import { buildGitSshCommand } from '../apex/git.js';
 import { configureServiceDns, cleanupServiceDns } from '../deploy/cloudflare.js';
+import {
+  getCloudflareConfigForOrg,
+  getCloudflareTokenForOrg,
+} from '../cloudflare.js';
 import { getServiceDefinition } from '../catalog.js';
 import type { Service } from '../../generated/prisma/client.js';
 import { request as httpsRequest } from 'https';
@@ -612,13 +616,8 @@ export async function destroyPreview(
 
   // Remove DNS record + tunnel ingress for the preview hostname
   try {
-    const configService = getConfigService();
-    const cfConfig = await configService.getConfig<{
-      zoneId?: string;
-      accountId?: string;
-      tunnelId?: string;
-    }>('cloudflare.config');
-    const cfToken = await configService.getConfig<string>('cloudflare.apiToken');
+    const cfConfig = await getCloudflareConfigForOrg(service.orgId);
+    const cfToken = await getCloudflareTokenForOrg(service.orgId);
     if (cfConfig?.zoneId && cfConfig.accountId && cfToken) {
       const { CloudflareClient } = await import('../cloudflare.js');
       const cf = new CloudflareClient(cfToken);
