@@ -44,7 +44,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
     api.get<Record<string, any>>('/setup/prefill').then((data) => {
       if (data.domain && !domain) setDomain(data.domain);
     }).catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Storage pools
   const [storagePools, setStoragePools] = useState<{ id: string; type: string; availableGB: number; totalGB: number }[]>([]);
@@ -62,7 +62,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         if (pools.length > 0 && !storagePool) setStoragePool(pools[0].id);
       }).catch(() => {});
     }).catch(() => {});
-  }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [orgId]);
 
   // Service deploy options
   const [deployOpenBao, setDeployOpenBao] = useState(true);

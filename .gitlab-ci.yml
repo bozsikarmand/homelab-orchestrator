@@ -20,7 +20,8 @@ variables:
     policy: pull-push
 
 .node-setup: &node-setup
-  image: node:${NODE_VERSION}-alpine
+  # node:22-alpine
+  image: node:${NODE_VERSION}-alpine@sha256:76789712cd1ae89a1225eac9077010d68987a423588042dac30446f502f1858c
   tags:
     - homelab
     - podman
@@ -102,7 +103,8 @@ build-web:
 # ---------------------------------------------------------------------------
 .container-build: &container-build
   stage: container
-  image: docker:27
+  # docker:27
+  image: docker:27@sha256:f649ef046008ca7f926a2571c32b0ac22e5c59eb61b959617f9acc2a4c638cf5
   tags:
     - homelab
     - podman
@@ -152,7 +154,8 @@ dependency-audit:
 trivy-api:
   stage: security
   image:
-    name: ghcr.io/aquasecurity/trivy:latest
+    # ghcr.io/aquasecurity/trivy:latest
+    name: ghcr.io/aquasecurity/trivy:latest@sha256:ee940acbf1f58ebadb42d01434ce4609530bf1b52536afbd1eee66cd7123c5c9
     entrypoint: [""]
   tags:
     - homelab
@@ -169,7 +172,8 @@ trivy-api:
 trivy-web:
   stage: security
   image:
-    name: ghcr.io/aquasecurity/trivy:latest
+    # ghcr.io/aquasecurity/trivy:latest
+    name: ghcr.io/aquasecurity/trivy:latest@sha256:ee940acbf1f58ebadb42d01434ce4609530bf1b52536afbd1eee66cd7123c5c9
     entrypoint: [""]
   tags:
     - homelab
@@ -185,12 +189,13 @@ trivy-web:
 
 secret-scan:
   stage: security
-  image: docker:27
+  # docker:27
+  image: docker:27@sha256:f649ef046008ca7f926a2571c32b0ac22e5c59eb61b959617f9acc2a4c638cf5
   tags:
     - homelab
     - podman
   script:
-    - docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:latest filesystem /repo --only-verified
+    - docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:latest@sha256:b8acd9f7306d832b1f16e06003dac2283a737817954554111683ab7a56e9e539 filesystem /repo --only-verified
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "web"
@@ -198,13 +203,16 @@ secret-scan:
 
 e2e-tests:
   stage: test
-  image: mcr.microsoft.com/playwright:v1.52.0-noble
+  # mcr.microsoft.com/playwright:v1.52.0-noble
+  image: mcr.microsoft.com/playwright:v1.52.0-noble@sha256:891f067b28ce2b6ee763aca5ec49b16cede0c87eb35bf01c4f2d86d52cbf3af7
   tags:
     - homelab
     - podman
   services:
-    - postgres:16-alpine
-    - redis:7-alpine
+    # postgres:16-alpine
+    - postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
+    # redis:7-alpine
+    - redis:7-alpine@sha256:9702d01c1f10c3ea9f48211b4362e44f154ff02d063e6f7268eba804059f53bf
   variables:
     POSTGRES_USER: orchestrator
     POSTGRES_PASSWORD: testpassword

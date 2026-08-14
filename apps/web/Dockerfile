@@ -1,7 +1,8 @@
 # =============================================================================
 # Stage 1: Dependencies
 # =============================================================================
-FROM node:22-alpine AS deps
+# node:22-alpine
+FROM node:22-alpine@sha256:76789712cd1ae89a1225eac9077010d68987a423588042dac30446f502f1858c AS deps
 RUN corepack enable && corepack prepare pnpm@9 --activate
 WORKDIR /app
 
@@ -34,7 +35,8 @@ RUN BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%S)Z && \
 # =============================================================================
 # Stage 3: Runtime — nginx
 # =============================================================================
-FROM nginx:1.27-alpine
+# nginx:1.27-alpine
+FROM nginx:1.27-alpine@sha256:62223d644fa234c3a1cc785ee14242ec47a77364226f1c811d2f669f96dc2ac8
 RUN apk upgrade --no-cache && apk add --no-cache curl
 
 COPY --from=build /app/apps/web/dist/ /usr/share/nginx/html/

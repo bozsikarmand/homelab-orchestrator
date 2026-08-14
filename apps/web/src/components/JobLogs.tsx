@@ -13,6 +13,7 @@ const levelColors: Record<string, string> = {
 
 // Map bash ANSI SGR codes (the ones we emit from install scripts) to Tailwind classes.
 // Format we receive: ESC[<n>m or ESC[<n>;<n>m. ESC = \u001b = octal \033.
+// eslint-disable-next-line no-control-regex
 const ANSI_REGEX = /\u001b\[((?:\d+;?)*)m/g;
 const ANSI_TO_TW: Record<string, string> = {
   '0;30': 'text-gray-700', '0;31': 'text-red-500',  '0;32': 'text-green-500',
