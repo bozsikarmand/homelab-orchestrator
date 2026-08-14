@@ -1,15 +1,6 @@
 import { Command } from 'commander';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import { prisma } from '../lib/prisma.js';
-import { jobQueue } from '../lib/queue.js';
-import { BackupService } from '../../../../apps/api/src/services/backup.js';
+import { api } from '../lib/client.js';
 import type { BackupType } from '../../../../apps/api/src/generated/prisma/client.js';
-
-const execFileAsync = promisify(execFile);
-
-const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
-const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '';
 
 const VALID_BACKUP_TYPES: BackupType[] = [
   'POSTGRES_DUMP',
@@ -31,27 +22,32 @@ backupCommand
   .description('List recent backups')
   .option('-l, --limit <n>', 'Number of backups to show', '20')
   .action(async (options) => {
-    const backups = await prisma.backup.findMany({
-      take: parseInt(options.limit, 10),
-      orderBy: { createdAt: 'desc' },
-      include: { schedule: { select: { name: true } } },
-    });
+    const limit = parseInt(options.limit, 10);
+    const data = await api.get<{ backups: Array<{
+      id: string;
+      type: string;
+      status: string;
+      sizeBytes: string | null;
+      schedule?: { name: string } | null;
+      createdAt: string;
+    }>; total: number }>(`/backups?limit=${limit}`);
 
-    if (backups.length === 0) {
+    if (data.backups.length === 0) {
       console.log('No backups found.');
       return;
     }
 
     console.table(
-      backups.map((b) => ({
+      data.backups.map((b) => ({
         id: b.id.slice(0, 8),
         type: b.type,
         status: b.status,
         sizeMB: b.sizeBytes ? (Number(b.sizeBytes) / 1024 / 1024).toFixed(1) : '-',
         schedule: b.schedule?.name || '-',
-        createdAt: b.createdAt.toISOString(),
+        createdAt: b.createdAt,
       })),
     );
+    console.log(`Total: ${data.total}`);
   });
 
 backupCommand
@@ -65,99 +61,30 @@ backupCommand
       process.exit(1);
     }
 
-    const payload: Record<string, unknown> = { backupType: type };
+    const payload: { type: BackupType; serviceId?: string } = { type: type as BackupType };
     if (options.serviceId) payload.serviceId = options.serviceId;
 
-    const bullJob = await jobQueue.add('backup-create', {
-      jobId: `cli-backup-${Date.now()}`,
-      backupType: type,
-      config: payload,
-    });
-
-    console.log(`Backup job queued: ${bullJob.id}`);
+    const data = await api.post<{ success: boolean; jobId: string }>('/backups', payload);
+    console.log(`Backup job queued: ${data.jobId}`);
     console.log(`Type: ${type}`);
-    process.exit(0);
   });
 
 backupCommand
   .command('restore <id>')
   .description('Trigger a restore job for a completed backup')
   .action(async (id: string) => {
-    const backup = await prisma.backup.findFirst({
-      where: { id: { startsWith: id } },
-    });
-
-    if (!backup) {
-      console.error(`Backup not found: ${id}`);
-      process.exit(1);
-    }
-
-    if (backup.status !== 'COMPLETED') {
-      console.error(`Backup is ${backup.status}; only COMPLETED backups can be restored.`);
-      process.exit(1);
-    }
-
-    const bullJob = await jobQueue.add('backup-restore', {
-      jobId: `cli-restore-${Date.now()}`,
-      backupId: backup.id,
-    });
-
-    console.log(`Restore job queued: ${bullJob.id}`);
-    console.log(`Backup: ${backup.type} (${backup.id})`);
-    process.exit(0);
+    const data = await api.post<{ success: boolean; jobId: string }>(`/backups/${id}/restore`);
+    console.log(`Restore job queued: ${data.jobId}`);
+    console.log(`Backup: ${id}`);
   });
 
 backupCommand
   .command('verify <id>')
-  .description('Verify a restic backup snapshot (restic check --read-data-subset)')
-  .option('--sample <percent>', 'Percent of data to read (default: 10)', '10')
-  .action(async (id: string, options) => {
-    const backup = await prisma.backup.findFirst({
-      where: { id: { startsWith: id } },
-    });
-
-    if (!backup) {
-      console.error(`Backup not found: ${id}`);
-      process.exit(1);
-    }
-
-    if (backup.status !== 'COMPLETED') {
-      console.error(`Backup is ${backup.status}; only COMPLETED backups can be verified.`);
-      process.exit(1);
-    }
-
-    const meta = backup.metadata as Record<string, unknown> | null;
-    const snapshotId = meta?.resticSnapshotId;
-    if (!snapshotId || typeof snapshotId !== 'string') {
-      console.error('Backup has no restic snapshot ID');
-      process.exit(1);
-    }
-
-    const sample = parseInt(options.sample, 10);
-    console.log(`Verifying restic snapshot ${snapshotId} (reading ${sample}% of data)...`);
-
-    try {
-      const { stdout, stderr } = await execFileAsync(
-        'restic',
-        ['check', '--read-data-subset', `${sample}%`, snapshotId],
-        {
-          timeout: 3600000,
-          env: {
-            ...process.env,
-            RESTIC_REPOSITORY: RESTIC_REPO,
-            RESTIC_PASSWORD: RESTIC_PASSWORD,
-          },
-        },
-      );
-      console.log(stdout);
-      if (stderr) console.error(stderr);
-      console.log('Backup verification passed.');
-    } catch (err: any) {
-      console.error('Backup verification failed:', err.message);
-      if (err.stdout) console.log(err.stdout);
-      if (err.stderr) console.error(err.stderr);
-      process.exit(1);
-    }
+  .description('Verify a restic backup snapshot')
+  .action(async (id: string) => {
+    const data = await api.post<{ valid: boolean; snapshotId?: string }>(`/backups/${id}/verify`);
+    console.log(`Snapshot: ${data.snapshotId || '-'}`);
+    console.log(`Valid: ${data.valid}`);
   });
 
 backupCommand
@@ -172,56 +99,24 @@ backupCommand
     }
 
     const idList = ids.split(',').map((s) => s.trim()).filter(Boolean);
-    const backups = await prisma.backup.findMany({
-      where: { id: { startsWith: { in: idList } as any } },
-    });
-
-    if (backups.length === 0) {
-      console.error('No matching backups found');
+    if (idList.length === 0) {
+      console.error('No IDs provided');
       process.exit(1);
     }
 
-    if (backups.length !== idList.length) {
-      const found = new Set(backups.map((b) => b.id.slice(0, 8)));
-      const missing = idList.filter((id) => !found.has(id));
-      console.warn(`Some IDs were not found: ${missing.join(', ')}`);
-    }
+    const data = await api.post<{
+      success: boolean;
+      deleted?: number;
+      skipped?: string[];
+      results?: Array<{ id: string; valid: boolean; snapshotId?: string }>;
+    }>('/backups/bulk-action', { action, ids: idList });
 
-    const foundIds = backups.map((b) => b.id);
     if (action === 'delete') {
-      await prisma.backup.deleteMany({ where: { id: { in: foundIds } } });
-      console.log(`Deleted ${foundIds.length} backups`);
-    } else if (action === 'verify') {
-      const service = new BackupService();
-      const snapshots = await service.listSnapshots();
-      let validCount = 0;
-      for (const backup of backups) {
-        const meta = backup.metadata as Record<string, unknown> | null;
-        const snapshotId = meta?.resticSnapshotId;
-        const valid = snapshotId && typeof snapshotId === 'string'
-          ? snapshots.some((s: any) => s.short_id === snapshotId || s.id?.startsWith(snapshotId))
-          : false;
-        await prisma.backup.update({
-          where: { id: backup.id },
-          data: { verifiedAt: new Date(), metadata: { ...(meta || {}), lastVerification: { valid, at: new Date() } } },
-        });
-        if (valid) validCount++;
-        console.log(`${backup.id.slice(0, 8)}: ${valid ? 'valid' : 'invalid'}`);
+      console.log(`Deleted ${data.deleted ?? 0} backups`);
+      if (data.skipped && data.skipped.length > 0) {
+        console.log(`Skipped (locked): ${data.skipped.join(', ')}`);
       }
-      console.log(`Verified ${backups.length} backups, ${validCount} valid`);
-    } else if (action === 'drill') {
-      const completed = backups.filter((b) => b.status === 'COMPLETED');
-      if (completed.length === 0) {
-        console.error('No completed backups selected for drill');
-        process.exit(1);
-      }
-      for (const backup of completed) {
-        const bullJob = await jobQueue.add('backup-verify', {
-          jobId: `cli-drill-${Date.now()}-${backup.id.slice(0, 8)}`,
-          backupId: backup.id,
-        });
-        console.log(`Drill queued for ${backup.id.slice(0, 8)}: job ${bullJob.id}`);
-      }
+    } else {
+      console.table(data.results || []);
     }
-    process.exit(0);
   });

@@ -15,6 +15,7 @@ import { hasMfaEnabled } from '../../services/mfa.js';
 import { sendEmail } from '../../services/email.js';
 import { setAuthCookies, setMfaCookie, clearMfaCookie } from '../../utils/cookies.js';
 import { authRateLimit } from '../../middleware/rateLimit.js';
+import { AppError } from '../../middleware/error.js';
 
 export const bootstrapRouter: Router = Router();
 
@@ -614,5 +615,43 @@ bootstrapRouter.post('/reset-password', async (req, res) => {
     }
     console.error('Reset password failed:', error);
     res.status(500).json({ error: 'Failed to reset password' });
+  }
+});
+
+// Current user/org context — used by the CLI and other API consumers.
+bootstrapRouter.get('/me', authenticate, async (req, res, next) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        isPlatformAdmin: true,
+        orgMemberships: {
+          include: { org: { select: { id: true, name: true, slug: true } } },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new AppError(404, 'User not found', 'NOT_FOUND');
+    }
+
+    const currentOrg = user.orgMemberships.find((m) => m.orgId === req.user!.orgId)?.org
+      || user.orgMemberships[0]?.org;
+
+    res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        isPlatformAdmin: user.isPlatformAdmin,
+      },
+      orgs: user.orgMemberships.map((m) => m.org),
+      currentOrg,
+    });
+  } catch (error) {
+    next(error);
   }
 });
