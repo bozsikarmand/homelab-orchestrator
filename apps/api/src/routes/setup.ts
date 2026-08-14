@@ -10,6 +10,10 @@ import { getConfigService } from '../services/config.js';
 import { createProvider, isProviderSupported } from '../providers/registry.js';
 import { authenticate } from '../middleware/auth.js';
 import { requirePlatformAdmin } from '../middleware/auth.js';
+import {
+  getCloudflareConfigKey,
+  getCloudflareTokenKey,
+} from '../services/cloudflare.js';
 import { audit } from '../services/audit.js';
 import {
   generateAccessToken,
@@ -130,8 +134,11 @@ setupRouter.get('/prefill', async (_req, res) => {
 // Cloudflare connect (during setup — no auth required)
 // ---------------------------------------------------------------------------
 
-setupRouter.post('/cloudflare/connect', async (req, res) => {
+setupRouter.post('/cloudflare/connect', authenticate, async (req, res) => {
   try {
+    const orgId = req.user?.orgId;
+    if (!orgId) return res.status(400).json({ error: 'No organization context' });
+
     const { CloudflareClient } = await import('../services/cloudflare.js');
     const { apiToken } = z.object({ apiToken: z.string().min(1) }).parse(req.body);
 
@@ -139,7 +146,7 @@ setupRouter.post('/cloudflare/connect', async (req, res) => {
     await client.verify();
 
     const configService = getConfigService();
-    await configService.setConfig('cloudflare.apiToken', apiToken, true);
+    await configService.setConfig(getCloudflareTokenKey(orgId), apiToken, true);
 
     const cfConfig: Record<string, any> = {};
 
@@ -205,7 +212,7 @@ setupRouter.post('/cloudflare/connect', async (req, res) => {
       }
     }
 
-    await configService.setConfig('cloudflare.config', cfConfig);
+    await configService.setConfig(getCloudflareConfigKey(orgId), cfConfig);
     res.json({ connected: true, accountName: cfConfig.accountName });
   } catch (error: any) {
     res.status(400).json({ error: error.message || 'Failed to connect to Cloudflare' });
