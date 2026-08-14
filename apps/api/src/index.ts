@@ -52,6 +52,17 @@ import { redis } from './lib/redis.js';
 import { getOpenBaoClient } from './services/openbao.js';
 
 const app = express();
+
+// Trust the reverse proxy in production so req.ip reflects the client IP for
+// rate limiting and logging. The number of trusted hops is configurable via
+// TRUST_PROXY_HOPS; default is 1 (single reverse proxy / Traefik).
+const trustProxyHops = process.env.TRUST_PROXY_HOPS;
+if (trustProxyHops) {
+  app.set('trust proxy', parseInt(trustProxyHops, 10));
+} else if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 const server = createServer(app);
 
 // WebSocket server for real-time updates

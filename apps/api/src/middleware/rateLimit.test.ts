@@ -157,4 +157,29 @@ describe('rateLimit middleware', () => {
     expect(mockRes.status).toHaveBeenCalledWith(503);
     expect(mockRes.setHeader).toHaveBeenCalledWith('Retry-After', 60);
   });
+
+  it('should track separate limits per IP', async () => {
+    const limiter = rateLimit({
+      windowMs: 60000,
+      maxRequests: 2,
+    });
+
+    const reqA: Partial<Request> = { ...mockReq, ip: '1.2.3.4' };
+    const reqB: Partial<Request> = { ...mockReq, ip: '5.6.7.8' };
+
+    await limiter(reqA as Request, mockRes as Response, mockNext);
+    await limiter(reqA as Request, mockRes as Response, mockNext);
+    await limiter(reqA as Request, mockRes as Response, mockNext);
+
+    // Third request from A is blocked
+    expect(mockRes.status).toHaveBeenCalledWith(429);
+
+    mockRes.status = vi.fn().mockReturnThis();
+    mockRes.json = vi.fn();
+
+    // First request from B is allowed
+    await limiter(reqB as Request, mockRes as Response, mockNext);
+    expect(mockNext).toHaveBeenCalled();
+    expect(mockRes.status).not.toHaveBeenCalled();
+  });
 });
