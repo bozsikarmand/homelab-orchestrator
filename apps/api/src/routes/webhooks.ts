@@ -1,6 +1,7 @@
 import { jobRepository } from '../repositories/job.js';
 import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
+import { timingSafeEqual } from 'crypto';
 import { jobQueue } from '../lib/queue.js';
 
 export const webhooksRouter: Router = Router();
@@ -91,7 +92,11 @@ webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
 
     const config = (service.config ?? {}) as Record<string, unknown>;
     const expected = config.webhook_secret as string | undefined;
-    if (!expected || token !== expected) {
+    if (!expected || token.length !== expected.length) {
+      res.status(403).json({ error: 'Invalid webhook token' });
+      return;
+    }
+    if (!timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
       res.status(403).json({ error: 'Invalid webhook token' });
       return;
     }
