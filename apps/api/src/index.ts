@@ -43,6 +43,7 @@ import { dnsRouter } from './routes/dns.js';
 import { secretRotationRouter } from './routes/secret-rotation.js';
 import { platformSecretsRouter } from './routes/platform-secrets.js';
 import { unifiedSecretsRouter } from './routes/unified-secrets.js';
+import { docsRouter } from './routes/docs.js';
 import { errorHandler } from './middleware/error.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
 import { requestLogger, getRequestMetrics } from './middleware/requestLogger.js';
@@ -273,6 +274,9 @@ app.get('/health/ready', async (_req, res) => {
 app.get('/health', (_req, res) => {
   res.redirect(307, '/health/live');
 });
+
+// OpenAPI spec and Swagger UI (public)
+app.use('/api', docsRouter);
 
 // Setup routes (public — needed before auth)
 app.use('/api/setup', setupRouter);
