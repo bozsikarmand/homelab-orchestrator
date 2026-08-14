@@ -157,13 +157,15 @@ async function rotatePostgresPassword(newPassword: string): Promise<void> {
   if (!/^[a-zA-Z0-9_]+$/.test(user)) {
     throw new Error('Invalid PostgreSQL user name');
   }
-  // PostgreSQL does not support bind parameters for ALTER USER ... PASSWORD,
-  // so we reject dangerous characters and then apply defence-in-depth escaping.
+  // Reject characters that could still be mishandled by layers above PostgreSQL.
+  // The actual value is sent as a bound parameter, so SQL injection is not possible.
   if (newPassword.includes("'") || newPassword.includes('\\')) {
     throw new Error('PostgreSQL password cannot contain single quotes or backslashes');
   }
-  const escaped = newPassword.replace(/'/g, "''");
-  await prisma.$executeRawUnsafe(`ALTER USER "${user}" WITH PASSWORD '${escaped}'`);
+  await prisma.$executeRawUnsafe(
+    `ALTER ROLE "${user}" WITH PASSWORD $1`,
+    newPassword,
+  );
 }
 
 export interface RotationResult {
