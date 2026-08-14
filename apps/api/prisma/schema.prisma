@@ -250,6 +250,11 @@ model Session {
   userAgent String?
   ipAddress String?
 
+  // Whether this session was established after MFA verification. Access tokens
+  // issued from this session inherit the claim so org MFA requirements can
+  // verify the current login flow completed MFA (F-P2a-005).
+  mfaVerified Boolean @default(false)
+
   // OIDC session ID for backchannel logout (Keycloak, etc.)
   oidcSid String?
 
