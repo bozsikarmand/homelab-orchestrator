@@ -49,3 +49,4 @@ tmp/
 secrets/*
 !secrets/.gitkeep
 .terraform/
+audit/
