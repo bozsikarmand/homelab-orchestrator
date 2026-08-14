@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validatePostDeployCommand, validatePostDeploySaveAs } from './deploy/post-deploy-validation.js';
 
 /**
  * Zod schemas for service definition validation.
@@ -111,8 +112,26 @@ export const ServiceDefinitionSchema = z.object({
       z.discriminatedUnion('type', [
         z.object({
           type: z.literal('ssh'),
-          command: z.string(),
-          saveAs: z.string(),
+          command: z.string().superRefine((val, ctx) => {
+            try {
+              validatePostDeployCommand(val);
+            } catch (err) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: err instanceof Error ? err.message : 'Invalid postDeploy command',
+              });
+            }
+          }),
+          saveAs: z.string().superRefine((val, ctx) => {
+            try {
+              validatePostDeploySaveAs(val);
+            } catch (err) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: err instanceof Error ? err.message : 'Invalid postDeploy saveAs',
+              });
+            }
+          }),
         }),
         z.object({
           type: z.literal('wait'),
