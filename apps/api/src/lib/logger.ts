@@ -2,8 +2,30 @@ import pino from 'pino';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
+// Keys whose values must never be written to logs.
+const SENSITIVE_KEYS = [
+  'password',
+  'secret',
+  'token',
+  'apiKey',
+  'apiToken',
+  'authorization',
+  'cookie',
+  'refreshToken',
+  'accessToken',
+  'mfaToken',
+  'credentials',
+  'privateKey',
+  'creditCard',
+  'ssn',
+];
+
 const baseLogger = pino({
   level: process.env.LOG_LEVEL || (isProduction ? 'info' : 'debug'),
+  redact: {
+    paths: SENSITIVE_KEYS,
+    censor: '[REDACTED]',
+  },
   transport: isProduction
     ? undefined
     : {
