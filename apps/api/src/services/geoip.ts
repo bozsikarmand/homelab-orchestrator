@@ -37,6 +37,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { buildSshArgs, PROVIDER_KEY_PATH } from './deploy/ssh.js';
 import { getOpenBaoClient } from './openbao.js';
+import { getConfigService } from './config.js';
 
 const exec = promisify(execFile);
 
@@ -279,10 +280,15 @@ export class GeoipService {
       );
     }
 
+    const configService = getConfigService();
+    const cfgA = await configService.getConfig<string>('secrets.maxmindAccountId');
+    const cfgK = await configService.getConfig<string>('secrets.maxmindLicenseKey');
     const envA = process.env.MAXMIND_ACCOUNT_ID;
     const envK = process.env.MAXMIND_LICENSE_KEY;
-    if (envA && envK) {
-      return { accountId: envA, licenseKey: envK, source: 'env' };
+    const accountId = cfgA || envA;
+    const licenseKey = cfgK || envK;
+    if (accountId && licenseKey) {
+      return { accountId, licenseKey, source: cfgK ? 'system-config' : 'env' };
     }
     return null;
   }

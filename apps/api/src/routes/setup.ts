@@ -95,9 +95,10 @@ setupRouter.get('/status', async (_req, res) => {
 
 setupRouter.get('/prefill', async (_req, res) => {
   const prefill: Record<string, any> = {};
+  const configService = getConfigService();
 
-  // Proxmox API token from env (set by migrate script)
-  const pveToken = process.env.PVE_API_TOKEN;
+  // Proxmox API token from encrypted SystemConfig (migrated from .env)
+  const pveToken = await configService.getConfig<string>('secrets.pveApiToken');
   const pveEndpoint = process.env.PVE_ENDPOINT;
   if (pveToken && pveEndpoint) {
     // Split combined token (user@realm!tokenid=secret) into tokenId.
