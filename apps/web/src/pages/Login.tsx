@@ -225,6 +225,20 @@ export default function Login() {
               </div>
             </>
           )}
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+            <Link to="/privacy" className="hover:text-brand-500">
+              {t('legal.privacy', { defaultValue: 'Privacy Policy' })}
+            </Link>
+            <span>|</span>
+            <Link to="/terms" className="hover:text-brand-500">
+              {t('legal.terms', { defaultValue: 'Terms of Service' })}
+            </Link>
+            <span>|</span>
+            <Link to="/dpa" className="hover:text-brand-500">
+              {t('legal.dpa', { defaultValue: 'DPA' })}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -54,6 +54,101 @@ You may request access to, correction of, or deletion of your personal data by c
 For privacy questions, contact the administrator of this Homelab Orchestrator instance.
 `;
 
+const TERMS_OF_SERVICE = `# Homelab Orchestrator Terms of Service
+
+_Last updated: 2026-08-15_
+
+## 1. Acceptance of terms
+
+By accessing or using this Homelab Orchestrator instance, you agree to these Terms of Service. If you do not agree, do not use the service.
+
+## 2. Description of service
+
+Homelab Orchestrator is a self-hosted infrastructure management platform. The operator of this instance controls the deployment, configuration, and data processing.
+
+## 3. User accounts
+
+You must provide accurate information when creating an account. You are responsible for maintaining the confidentiality of your credentials and for all activities under your account.
+
+## 4. Acceptable use
+
+You agree not to use the platform to:
+- violate applicable laws or regulations;
+- attack, disrupt, or gain unauthorized access to systems;
+- store or process data you are not authorized to process.
+
+## 5. Data and infrastructure
+
+You retain ownership of your infrastructure configuration and data. The operator may restrict access or terminate accounts that violate these terms or threaten platform security.
+
+## 6. Disclaimers
+
+The service is provided "as is" without warranties of any kind. The operator is not liable for data loss, service interruption, or damages arising from your use of the platform, except where prohibited by law.
+
+## 7. Termination
+
+The operator may suspend or terminate access at any time for violations of these terms or operational necessity.
+
+## 8. Changes to terms
+
+The operator may update these terms. Continued use after changes constitutes acceptance.
+
+## 9. Contact
+
+For questions about these terms, contact the administrator of this Homelab Orchestrator instance.
+`;
+
+const DATA_PROCESSING_AGREEMENT = `# Homelab Orchestrator Data Processing Agreement
+
+_Last updated: 2026-08-15_
+
+This Data Processing Agreement ("DPA") supplements the Terms of Service and Privacy Policy for instances of Homelab Orchestrator that process personal data on behalf of users.
+
+## 1. Roles
+
+The operator of this Homelab Orchestrator instance acts as a data controller for platform account data. Where the operator processes personal data on your instructions for your infrastructure, the operator acts as a data processor.
+
+## 2. Data processing instructions
+
+Personal data is processed only to provide the infrastructure management services, including authentication, provisioning, monitoring, backups, audit logging, and notifications configured by you.
+
+## 3. Sub-processors
+
+The platform may use the sub-processors listed in the Privacy Policy. You consent to the use of these sub-processors when you use the corresponding integrations.
+
+## 4. Security measures
+
+The operator implements appropriate technical and organizational measures, including:
+- encrypted storage of credentials and secrets;
+- role-based access control;
+- audit logging of administrative actions;
+- regular security updates.
+
+## 5. Data subject rights
+
+The operator assists in responding to requests from data subjects to exercise their rights under applicable data protection law, including access, correction, deletion, and portability.
+
+## 6. Data retention and deletion
+
+Personal data is retained as described in the Privacy Policy. Upon account deletion or termination of services, personal data is deleted or anonymized, except where retention is required by law.
+
+## 7. Audit and compliance
+
+The operator maintains audit logs of processing activities and makes reasonable information available to demonstrate compliance with this DPA.
+
+## 8. Contact
+
+For questions about this DPA, contact the administrator of this Homelab Orchestrator instance.
+`;
+
 legalRouter.get('/privacy', (_req, res) => {
   res.json({ content: PRIVACY_POLICY });
+});
+
+legalRouter.get('/terms', (_req, res) => {
+  res.json({ content: TERMS_OF_SERVICE });
+});
+
+legalRouter.get('/dpa', (_req, res) => {
+  res.json({ content: DATA_PROCESSING_AGREEMENT });
 });
