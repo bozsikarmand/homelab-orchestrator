@@ -50,7 +50,11 @@ vi.mock('../../lib/logger.js', () => ({
 }));
 
 vi.mock('../../lib/prisma.js', () => ({
-  prisma: {},
+  prisma: {
+    user: {
+      findUniqueOrThrow: vi.fn(),
+    },
+  },
 }));
 
 vi.mock('../../services/config.js', () => ({
@@ -75,6 +79,7 @@ vi.mock('../../utils/jwt.js', () => ({
 
 import { verifyKeycloakToken, extractKeycloakProfile } from '../../utils/jwt.js';
 import { userRepository } from '../../repositories/user.js';
+import { prisma } from '../../lib/prisma.js';
 import request from 'supertest';
 import express from 'express';
 import { oidcRouter } from './oidc.js';
@@ -150,5 +155,36 @@ describe('oidcRouter /keycloak/exchange', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.user).toBeDefined();
+  });
+
+  it('does not link an existing local account by email alone', async () => {
+    mockVerifyKeycloakToken.mockImplementation(async (token: string) => {
+      if (token === 'valid-access-token') {
+        return { sub: 'subject-attacker', sid: 'session-1' };
+      }
+      return { sub: 'subject-attacker', nonce: 'matching-nonce' };
+    });
+
+    // The query is by oidcSubject, so no existing user is returned even though
+    // a local account with the same email exists.
+    mockUserRepo.findFirst.mockResolvedValue(null);
+    mockUserRepo.create.mockResolvedValue({ id: 'user-new', email: 'test@example.com' });
+    (prisma.user.findUniqueOrThrow as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 'user-new',
+      email: 'test@example.com',
+      name: 'New SSO User',
+      isActive: true,
+      orgMemberships: [{ org: { id: 'org-1', name: 'Default', slug: 'default' }, role: 'MEMBER' }],
+    });
+
+    const res = await request(app).post('/auth/oidc/keycloak/exchange').send({
+      token: 'valid-access-token',
+      idToken: 'valid-id-token',
+      nonce: 'matching-nonce',
+    });
+
+    expect(mockUserRepo.update).not.toHaveBeenCalled();
+    expect(mockUserRepo.create).toHaveBeenCalled();
+    expect(res.status).toBe(200);
   });
 });
