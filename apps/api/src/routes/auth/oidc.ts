@@ -51,7 +51,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
     }
 
     // Validate nonce from id_token if provided (replay protection)
-    if (idToken && nonce) {
+    if (idToken) {
       try {
         const idPayload = await verifyKeycloakToken(idToken, parsed.issuerUrl, parsed.clientId);
         if (idPayload.nonce !== nonce) {
@@ -59,6 +59,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
         }
       } catch (err) {
         console.warn('Nonce validation failed (id_token verification error):', err instanceof Error ? err.message : err);
+        return res.status(400).json({ error: 'Nonce validation failed' });
       }
     }
 

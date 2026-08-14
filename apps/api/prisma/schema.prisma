@@ -273,6 +273,10 @@ model MfaMethod {
 
   createdAt DateTime @default(now())
 
+  // Replay protection: track the last accepted TOTP code and its timestamp.
+  lastUsedAt  DateTime?
+  lastUsedCode String?
+
   @@index([userId])
   @@map("mfa_methods")
 }
