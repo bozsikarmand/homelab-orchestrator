@@ -42,7 +42,7 @@ export default function Members() {
     if (!currentOrg) return;
     setLoading(true);
     try {
-      const data = await api.get<Invite[]>(`/invites?orgId=${currentOrg.id}`);
+      const data = await api.get<Invite[]>(`/invites/${currentOrg.id}`);
       setInvites(data);
     } catch (err: any) {
       console.error('Failed to load invites:', err);
@@ -61,7 +61,7 @@ export default function Members() {
     setSending(true);
     setError('');
     try {
-      await api.post('/invites', { email: email.trim(), role, orgId: currentOrg.id });
+      await api.post(`/invites/${currentOrg.id}`, { email: email.trim(), role });
       setEmail('');
       setRole('MEMBER');
       setShowModal(false);
@@ -74,9 +74,9 @@ export default function Members() {
   }
 
   async function handleRevoke(inviteId: string) {
-    if (!confirm(t('members.revokeConfirm'))) return;
+    if (!currentOrg || !confirm(t('members.revokeConfirm'))) return;
     try {
-      await api.delete(`/invites/${inviteId}`);
+      await api.delete(`/invites/${currentOrg.id}/${inviteId}`);
       await loadInvites();
     } catch (err: any) {
       alert(err.message || 'Failed to revoke invite');

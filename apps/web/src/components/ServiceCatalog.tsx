@@ -651,7 +651,7 @@ export default function ServiceCatalog({
   });
 
   const deployMutation = useMutation({
-    mutationFn: (data: any) => api.post('/services', data),
+    mutationFn: (data: any) => api.post(`/services/org/${orgId}`, data),
     onSuccess: (res: any) => {
       toast.success(t('marketplace.deploymentStarted'));
       queryClient.invalidateQueries({ queryKey: ['services'] });

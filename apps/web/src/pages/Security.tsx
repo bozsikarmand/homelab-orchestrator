@@ -375,7 +375,8 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
 
   const { data } = useQuery({
     queryKey: ['api-keys', orgId],
-    queryFn: () => api.get<{ apiKeys: any[] }>('/api-keys'),
+    queryFn: () => api.get<{ apiKeys: any[] }>(`/api-keys/${orgId}`),
+    enabled: !!orgId,
   });
 
   const { data: scopesData } = useQuery({
@@ -384,7 +385,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => api.post<any>('/api-keys', data),
+    mutationFn: (data: any) => api.post<any>(`/api-keys/${orgId}`, data),
     onSuccess: (res) => {
       setCreatedKey(res.key);
       setCreating(false);
@@ -395,7 +396,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (keyId: string) => api.delete(`/api-keys/${keyId}`),
+    mutationFn: (keyId: string) => api.delete(`/api-keys/${orgId}/${keyId}`),
     onSuccess: () => {
       toast.success(t('security.apiKeyDeleted'));
       queryClient.invalidateQueries({ queryKey: ['api-keys'] });

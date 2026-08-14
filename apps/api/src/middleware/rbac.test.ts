@@ -74,6 +74,18 @@ describe('RBAC middleware', () => {
       expect(error.code).toBe('ORG_REQUIRED');
     });
 
+    it('rejects fallback to req.user.orgId when params.orgId is missing', async () => {
+      const req = createReq({ user: { userId: 'user-1', orgId: 'org-1' } });
+      const next = createNext();
+
+      await requireOrg('ADMIN')(req, createRes(), next);
+
+      expect(mockPrisma.orgMember.findUnique).not.toHaveBeenCalled();
+      const error = (next as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0] as AppError;
+      expect(error.statusCode).toBe(400);
+      expect(error.code).toBe('ORG_REQUIRED');
+    });
+
     it('allows platform admins to bypass', async () => {
       const req = createReq({
         user: { userId: 'admin-1', isPlatformAdmin: true },

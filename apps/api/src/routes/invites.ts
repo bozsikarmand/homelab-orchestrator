@@ -27,11 +27,11 @@ function asString(value: string | string[] | undefined): string | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// POST /invites — Create an invite (org admin/owner only)
+// POST /invites/:orgId — Create an invite (org admin/owner only)
 // ---------------------------------------------------------------------------
-inviteRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+inviteRouter.post('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    const orgId = asString(req.params.orgId) || req.user?.orgId;
+    const orgId = asString(req.params.orgId);
     const { email, role = 'MEMBER' } = req.body;
 
     if (!orgId) {
@@ -107,11 +107,11 @@ inviteRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res, next)
 });
 
 // ---------------------------------------------------------------------------
-// GET /invites — List invites for an org (admin/owner only)
+// GET /invites/:orgId — List invites for an org (admin/owner only)
 // ---------------------------------------------------------------------------
-inviteRouter.get('/', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+inviteRouter.get('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    const orgId = asString(req.params.orgId) || req.user?.orgId;
+    const orgId = asString(req.params.orgId);
     const invites = await inviteRepository.findMany({
       where: { orgId },
       orderBy: { createdAt: 'desc' },
@@ -233,12 +233,12 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
-// DELETE /invites/:id — Revoke an invite (admin/owner only)
+// DELETE /invites/:orgId/:id — Revoke an invite (admin/owner only)
 // ---------------------------------------------------------------------------
-inviteRouter.delete('/:id', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+inviteRouter.delete('/:orgId/:id', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const id = asString(req.params.id);
-    const orgId = asString(req.params.orgId) || req.user?.orgId;
+    const orgId = asString(req.params.orgId);
 
     if (!id) {
       throw new AppError(400, 'Invite ID is required', 'INVALID_INPUT');

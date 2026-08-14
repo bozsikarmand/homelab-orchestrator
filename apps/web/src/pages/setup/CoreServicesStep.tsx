@@ -124,8 +124,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
       const server = servers[0];
       if (!server) throw new Error('No server configured');
 
-      const res = await api.post<{ service: any; job: any }>('/services', {
-        orgId,
+      const res = await api.post<{ service: any; job: any }>(`/services/org/${orgId}`, {
         serverId: server.id,
         catalogSlug: slug,
         name:

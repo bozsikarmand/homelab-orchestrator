@@ -42,7 +42,9 @@ export function requirePlatformAdmin(req: Request, _res: Response, next: NextFun
 
 /**
  * Require org membership with minimum role.
- * Reads orgId from req.params.orgId or req.user.orgId (from JWT).
+ * Reads orgId only from req.params.orgId. Never falls back to req.user.orgId,
+ * because the JWT org claim is the user's default/current org and can be
+ * different from the organization owning the resource being accessed.
  */
 export function requireOrg(minRole: OrgRole = 'VIEWER') {
   return async (req: Request, _res: Response, next: NextFunction) => {
@@ -52,7 +54,7 @@ export function requireOrg(minRole: OrgRole = 'VIEWER') {
         return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
       }
 
-      const orgId = (req.params as Record<string, string>).orgId || req.user?.orgId;
+      const orgId = (req.params as Record<string, string>).orgId;
       if (!orgId) {
         return next(new AppError(400, 'Organization context required', 'ORG_REQUIRED'));
       }

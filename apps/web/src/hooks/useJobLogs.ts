@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 
 interface LogEntry {
   id: string;
@@ -18,6 +19,8 @@ interface UseJobLogsResult {
 }
 
 export function useJobLogs(jobId: string | null): UseJobLogsResult {
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.id;
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -27,7 +30,7 @@ export function useJobLogs(jobId: string | null): UseJobLogsResult {
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!jobId) return;
+    if (!jobId || !orgId) return;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -107,7 +110,7 @@ export function useJobLogs(jobId: string | null): UseJobLogsResult {
         // SSE stream ended — load logs from REST API if we got nothing
         if (!controller.signal.aborted) {
           api
-            .get<{ logs: LogEntry[] }>(`/jobs/${jobId}/logs`)
+            .get<{ logs: LogEntry[] }>(`/jobs/${orgId}/${jobId}/logs`)
             .then((data) => {
               if (data.logs?.length > 0) {
                 setLogs(data.logs);
@@ -122,7 +125,7 @@ export function useJobLogs(jobId: string | null): UseJobLogsResult {
         if (err.name !== 'AbortError') {
           // SSE failed — fall back to REST API
           api
-            .get<{ logs: LogEntry[] }>(`/jobs/${jobId}/logs`)
+            .get<{ logs: LogEntry[] }>(`/jobs/${orgId}/${jobId}/logs`)
             .then((data) => {
               if (data.logs?.length > 0) {
                 setLogs(data.logs);
