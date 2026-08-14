@@ -41,7 +41,6 @@ lint:
   script:
     - pnpm --filter @homelab/api lint
     - pnpm --filter @homelab/web lint
-  allow_failure: true
 
 typecheck:
   stage: validate
