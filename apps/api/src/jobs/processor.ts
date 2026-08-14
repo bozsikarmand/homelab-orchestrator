@@ -50,6 +50,7 @@ import { handleConfigDriftScan } from './handlers/config-drift-scan.js';
 import { handleAppRollback } from './handlers/app-rollback.js';
 import { handleAppPreview } from './handlers/app-preview.js';
 import { handleInstallTailscale } from './handlers/install-tailscale.js';
+import { handleAnonymizeAuditLogs } from './handlers/anonymize-audit-logs.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -92,6 +93,7 @@ const handlers: Record<string, JobHandler> = {
   'app-rollback': handleAppRollback,
   'app-preview': handleAppPreview,
   'install-tailscale': handleInstallTailscale,
+  'anonymize-audit-logs': handleAnonymizeAuditLogs,
 };
 
 // Track running jobs for cancellation
@@ -123,7 +125,7 @@ export function setupJobProcessor(): Worker {
       let { jobId, orgId } = job.data;
 
       // Pure system jobs (health-check, backup-cleanup) don't track status in DB
-      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip', 'apex-logs-collect', 'service-task'].includes(job.name);
+      const isSystemJob = ['health-check', 'backup-cleanup', 'refresh-geoip', 'apex-logs-collect', 'service-task', 'anonymize-audit-logs'].includes(job.name);
 
       if (isSystemJob) {
         try {
@@ -439,6 +441,14 @@ async function initializeBackupSchedules() {
   await jobQueue.add('apex-logs-collect', { jobId: 'apex-logs-collect' }, {
     repeat: { every: 5 * 60_000 },
     jobId: 'apex-logs-collect-loop',
+  });
+
+  // --- Audit log PII anonymization: daily at 03:00 UTC ---
+  // System job (no DB tracking). Strips userEmail/ipAddress/userAgent from
+  // audit rows older than AUDIT_LOG_RETENTION_DAYS (default 90).
+  await jobQueue.add('anonymize-audit-logs', { jobId: 'anonymize-audit-logs' }, {
+    repeat: { pattern: '0 3 * * *' },
+    jobId: 'anonymize-audit-logs-daily',
   });
 
   // --- Per-service scheduled tasks (user-defined cron) ---
