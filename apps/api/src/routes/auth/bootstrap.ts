@@ -13,7 +13,7 @@ import { authenticate } from '../../middleware/auth.js';
 import { audit, getAuditContext } from '../../services/audit.js';
 import { hasMfaEnabled } from '../../services/mfa.js';
 import { sendEmail } from '../../services/email.js';
-import { setAuthCookies } from '../../utils/cookies.js';
+import { setAuthCookies, setMfaCookie, clearMfaCookie } from '../../utils/cookies.js';
 import { authRateLimit } from '../../middleware/rateLimit.js';
 
 export const bootstrapRouter: Router = Router();
@@ -133,7 +133,8 @@ bootstrapRouter.post('/register', async (req, res) => {
     });
 
     setAuthCookies(res, accessToken, refreshToken);
-    res.status(201).json({
+    clearMfaCookie(res);
+    res.json({
       accessToken,
       refreshToken,
       user: {
@@ -242,16 +243,16 @@ bootstrapRouter.post('/login', async (req, res) => {
     // Check if MFA is required
     const mfaEnabled = await hasMfaEnabled(user.id);
     if (mfaEnabled) {
-      // Return a temporary token that requires MFA verification
+      // Set a short-lived, MFA-scoped cookie. The token is not exposed in the
+      // response body, and it can only be exchanged at /api/auth/mfa-verify.
       const mfaToken = generateAccessToken({
         userId: user.id,
         email: user.email,
+        mfaVerified: false,
       });
+      setMfaCookie(res, mfaToken);
 
-      return res.json({
-        mfaRequired: true,
-        mfaToken,
-      });
+      return res.json({ mfaRequired: true });
     }
 
     const defaultOrg = user.orgMemberships[0];

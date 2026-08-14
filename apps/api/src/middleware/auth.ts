@@ -61,12 +61,16 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   try {
     const authHeader = req.headers.authorization;
 
-    // Read token from Authorization header or httpOnly cookie
+    // Read token from Authorization header or httpOnly cookies
+    // The mfaToken cookie is scoped to /api/auth/mfa-verify and carries a
+    // pre-MFA token (F-P2a-005).
     let token: string | undefined;
     if (authHeader?.startsWith('Bearer ')) {
       token = authHeader.substring(7);
     } else if (req.cookies?.accessToken) {
       token = req.cookies.accessToken;
+    } else if (req.cookies?.mfaToken) {
+      token = req.cookies.mfaToken;
     }
 
     if (!token) {
@@ -108,8 +112,14 @@ async function authenticateBootstrap(token: string, req: Request, next: NextFunc
   if (!user || !user.isActive) {
     throw new AppError(401, 'User not found or inactive', 'UNAUTHORIZED');
   }
+
+  // F-P2a-005: pre-MFA tokens may only reach the MFA verification endpoint.
+  if (payload.mfaVerified === false && req.path !== '/api/auth/mfa-verify') {
+    throw new AppError(403, 'MFA verification required', 'MFA_REQUIRED');
+  }
+
   req.user = { ...payload, isPlatformAdmin: user.isPlatformAdmin, authMode: 'bootstrap' };
-  if (payload.orgId) {
+  if (payload.orgId && payload.mfaVerified !== false) {
     await assertMfaRequired(payload.orgId, payload.userId, req.path);
   }
   next();

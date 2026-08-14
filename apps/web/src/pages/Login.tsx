@@ -49,7 +49,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      await verifyMfa(mfaChallenge!.mfaToken, mfaCode);
+      await verifyMfa(mfaCode);
       navigate('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.mfaVerifyFailed'));
