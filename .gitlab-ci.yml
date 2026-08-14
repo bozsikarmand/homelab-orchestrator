@@ -137,6 +137,20 @@ container-web:
 # ---------------------------------------------------------------------------
 # Stage: security (weekly + manual)
 # ---------------------------------------------------------------------------
+sbom:
+  stage: security
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm run sbom
+  artifacts:
+    paths:
+      - sbom.json
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - pnpm-lock.yaml
+
 dependency-audit:
   stage: security
   <<: *node-setup
