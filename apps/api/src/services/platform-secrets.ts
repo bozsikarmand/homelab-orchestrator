@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { prisma } from '../lib/prisma.js';
-import { readEnvFile, updateEnvValue } from '../lib/env-writer.js';
 import { reEncryptAllLocalConfigs } from './config.js';
+import { getConfigService } from './config.js';
 
 export const PLATFORM_SECRET_KEYS = [
   'JWT_SECRET',
@@ -13,6 +13,15 @@ export const PLATFORM_SECRET_KEYS = [
 ] as const;
 
 export type PlatformSecretKey = (typeof PLATFORM_SECRET_KEYS)[number];
+
+const SECRET_CONFIG_KEY: Record<PlatformSecretKey, string> = {
+  JWT_SECRET: 'secrets.jwt',
+  CONFIG_ENCRYPTION_KEY: 'CONFIG_ENCRYPTION_KEY', // kept in env — bootstrap key for SystemConfig encryption
+  POSTGRES_PASSWORD: 'secrets.postgresPassword',
+  SMTP_PASS: 'smtp.pass',
+  PVE_API_TOKEN: 'secrets.pveApiToken',
+  MAXMIND_LICENSE_KEY: 'secrets.maxmindLicenseKey',
+};
 
 export interface PlatformSecretMetadata {
   key: PlatformSecretKey;
@@ -191,7 +200,16 @@ export async function rotatePlatformSecret(
     await reEncryptAllLocalConfigs(value);
   }
 
-  updateEnvValue(key, value);
+  if (key === 'CONFIG_ENCRYPTION_KEY') {
+    // The config encryption key is the bootstrap key used to encrypt/decrypt
+    // SystemConfig itself. It must remain available via the environment so the
+    // container can start before OpenBao Transit is reachable.
+    const { updateEnvValue } = await import('../lib/env-writer.js');
+    updateEnvValue(key, value);
+  } else {
+    const configService = getConfigService();
+    await configService.setConfig(SECRET_CONFIG_KEY[key], value, true);
+  }
 
   // If SMTP_PASS changes, invalidate the runtime email cache so the new value
   // is picked up as soon as possible (full restart is still recommended).
@@ -217,17 +235,25 @@ export interface PlatformSecretListItem {
   currentPrefix: string | null;
 }
 
-export function listPlatformSecrets(): PlatformSecretListItem[] {
-  const env = readEnvFile();
-  return getPlatformSecretMetadata().map((meta) => {
-    const value = env[meta.key] ?? process.env[meta.key];
-    return {
-      key: meta.key,
-      name: meta.name,
-      description: meta.description,
-      restartRequired: meta.restartRequired,
-      configured: !!value,
-      currentPrefix: value ? maskValue(value) : null,
-    };
-  });
+export async function listPlatformSecrets(): Promise<PlatformSecretListItem[]> {
+  const env = process.env;
+  const configService = getConfigService();
+  return Promise.all(
+    getPlatformSecretMetadata().map(async (meta) => {
+      let value: string | null | undefined;
+      if (meta.key === 'CONFIG_ENCRYPTION_KEY') {
+        value = env[meta.key];
+      } else {
+        value = await configService.getConfig<string>(SECRET_CONFIG_KEY[meta.key]);
+      }
+      return {
+        key: meta.key,
+        name: meta.name,
+        description: meta.description,
+        restartRequired: meta.restartRequired,
+        configured: !!value,
+        currentPrefix: value ? maskValue(value) : null,
+      };
+    })
+  );
 }

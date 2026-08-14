@@ -16,7 +16,7 @@ platformSecretsRouter.use(authenticate);
 // List platform secrets with metadata and masked current values
 platformSecretsRouter.get('/', requirePlatformAdmin, async (_req, res, next) => {
   try {
-    const secrets = listPlatformSecrets();
+    const secrets = await listPlatformSecrets();
     res.json({ secrets });
   } catch (err) {
     next(err);

@@ -148,7 +148,7 @@ function isConfigured(envKeys: string[]): boolean {
 }
 
 export async function buildRotationPlan(): Promise<RotationPlan> {
-  const platformSecrets = listPlatformSecrets();
+  const platformSecrets = await listPlatformSecrets();
   const platformMap = new Map(platformSecrets.map((s) => [s.key, s]));
   const steps: RotationStepInfo[] = [];
 
