@@ -7,7 +7,7 @@ import {
   getServiceDefinition,
   clearCatalogCache,
 } from '../services/catalog.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireResourceScope } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
@@ -15,6 +15,7 @@ import { auditRequest } from '../services/audit.js';
 export const catalogRouter: Router = Router();
 
 catalogRouter.use(authenticate);
+catalogRouter.use(requireResourceScope('catalog'));
 
 // List all available services
 catalogRouter.get('/', async (_req, res, next) => {

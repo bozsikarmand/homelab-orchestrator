@@ -1,7 +1,16 @@
 import { apiKeyRepository } from '../repositories/apiKey.js';
+import { redis } from '../lib/redis.js';
 import crypto from 'crypto';
 
 const KEY_PREFIX = 'ho_live_';
+
+// Brute-force protection: max 5 failed API-key validations per prefix per minute.
+const API_KEY_RATE_LIMIT_MAX = 5;
+const API_KEY_RATE_LIMIT_WINDOW_SECONDS = 60;
+
+function rateLimitKey(prefix: string): string {
+  return `apikey:failed:${prefix}`;
+}
 
 // Valid scopes for API keys
 export const VALID_SCOPES = [
@@ -88,18 +97,35 @@ export async function validateApiKey(key: string): Promise<{
 } | null> {
   if (!key.startsWith(KEY_PREFIX)) return null;
 
+  const keyPrefix = key.substring(0, KEY_PREFIX.length + 8);
+  const rateKey = rateLimitKey(keyPrefix);
+
+  const currentFailures = await redis.get(rateKey);
+  if (currentFailures && parseInt(currentFailures, 10) >= API_KEY_RATE_LIMIT_MAX) {
+    throw new ApiKeyRateLimitError('API key validation rate limit exceeded');
+  }
+
   const keyHash = hashApiKey(key);
 
   const apiKey = await apiKeyRepository.findUnique({
     where: { keyHash },
   });
 
-  if (!apiKey) return null;
+  if (!apiKey) {
+    await redis.incr(rateKey);
+    await redis.expire(rateKey, API_KEY_RATE_LIMIT_WINDOW_SECONDS);
+    return null;
+  }
 
   // Check expiry
   if (apiKey.expiresAt && apiKey.expiresAt < new Date()) {
+    await redis.incr(rateKey);
+    await redis.expire(rateKey, API_KEY_RATE_LIMIT_WINDOW_SECONDS);
     return null;
   }
+
+  // Clear failures on successful validation
+  await redis.del(rateKey);
 
   // Update last used
   await apiKeyRepository.update({
@@ -113,6 +139,8 @@ export async function validateApiKey(key: string): Promise<{
     scopes: apiKey.scopes,
   };
 }
+
+export class ApiKeyRateLimitError extends Error {}
 
 /**
  * List API keys for an org (without sensitive data).

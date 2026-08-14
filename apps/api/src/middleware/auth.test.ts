@@ -28,10 +28,13 @@ vi.mock('../repositories/orgMember.js', () => ({
   },
 }));
 
-vi.mock('../services/api-keys.js', () => ({
-  validateApiKey: vi.fn(),
-  hasScope: vi.fn(),
-}));
+vi.mock('../services/api-keys.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/api-keys.js')>();
+  return {
+    ...actual,
+    validateApiKey: vi.fn(),
+  };
+});
 
 vi.mock('../services/config.js', () => ({
   ConfigService: vi.fn().mockImplementation(() => ({
@@ -39,7 +42,7 @@ vi.mock('../services/config.js', () => ({
   })),
 }));
 
-import { authenticate, requireMfa } from './auth.js';
+import { authenticate, requireMfa, requireScope, requireResourceScope } from './auth.js';
 import { userRepository } from '../repositories/user.js';
 import { organizationRepository } from '../repositories/organization.js';
 import { mfaMethodRepository } from '../repositories/mfaMethod.js';
@@ -212,5 +215,101 @@ describe('authenticate + requireMfa (F-P2a-005)', () => {
     expect(mockOrgRepo.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'org-1' } })
     );
+  });
+});
+
+describe('requireScope', () => {
+  const runScope = (req: Partial<Request>, scope: string) => {
+    return new Promise<unknown>((resolve) => {
+      try {
+        requireScope(scope)(req as Request, {} as Response, (err) => resolve(err));
+      } catch (err) {
+        resolve(err);
+      }
+    });
+  };
+
+  it('rejects an API key without the required scope', async () => {
+    const req: Partial<Request> = {
+      user: {
+        userId: 'user-1',
+        email: 'test@example.com',
+        orgId: 'org-1',
+        isApiKey: true,
+        apiKeyScopes: ['servers:read'],
+      },
+    };
+    const err = await runScope(req, 'servers:write');
+    expect(err).toBeDefined();
+    expect((err as Error).message).toMatch(/Missing required scope/i);
+  });
+
+  it('allows an API key with a wildcard write scope for read operations', async () => {
+    const req: Partial<Request> = {
+      user: {
+        userId: 'user-1',
+        email: 'test@example.com',
+        orgId: 'org-1',
+        isApiKey: true,
+        apiKeyScopes: ['servers:write'],
+      },
+    };
+    const err = await runScope(req, 'servers:read');
+    expect(err).toBeUndefined();
+  });
+
+  it('rejects a JWT user whose org role is too low', async () => {
+    const req: Partial<Request> = {
+      user: {
+        userId: 'user-1',
+        email: 'test@example.com',
+        orgId: 'org-1',
+        orgRole: 'VIEWER',
+      },
+    };
+    const err = await runScope(req, 'services:write');
+    expect(err).toBeDefined();
+  });
+});
+
+describe('requireResourceScope', () => {
+  const runResourceScope = (req: Partial<Request>) => {
+    return new Promise<unknown>((resolve) => {
+      try {
+        requireResourceScope('servers')(req as Request, {} as Response, (err) => resolve(err));
+      } catch (err) {
+        resolve(err);
+      }
+    });
+  };
+
+  it('requires read scope for GET requests', async () => {
+    const req: Partial<Request> = {
+      method: 'GET',
+      user: {
+        userId: 'user-1',
+        email: 'test@example.com',
+        orgId: 'org-1',
+        isApiKey: true,
+        apiKeyScopes: ['servers:write'],
+      },
+    };
+    const err = await runResourceScope(req);
+    expect(err).toBeUndefined();
+  });
+
+  it('requires write scope for POST requests', async () => {
+    const req: Partial<Request> = {
+      method: 'POST',
+      user: {
+        userId: 'user-1',
+        email: 'test@example.com',
+        orgId: 'org-1',
+        isApiKey: true,
+        apiKeyScopes: ['servers:read'],
+      },
+    };
+    const err = await runResourceScope(req);
+    expect(err).toBeDefined();
   });
 });

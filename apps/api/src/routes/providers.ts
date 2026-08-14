@@ -3,12 +3,15 @@ import { providerRepository } from '../repositories/provider.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireResourceScope } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { auditRequest } from '../services/audit.js';
 import { createProvider, isProviderSupported } from '../providers/registry.js';
 
 export const providersRouter: Router = Router();
+
+providersRouter.use(authenticate);
+providersRouter.use(requireResourceScope('providers'));
 
 const createProviderSchema = z.object({
   orgId: z.string(),
@@ -20,7 +23,7 @@ const createProviderSchema = z.object({
 });
 
 // List providers for org
-providersRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, res) => {
+providersRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
 
@@ -45,7 +48,7 @@ providersRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, r
 });
 
 // Get provider details
-providersRouter.get('/:orgId/:providerId', authenticate, requireOrg('VIEWER'), async (req, res) => {
+providersRouter.get('/:orgId/:providerId', requireOrg('VIEWER'), async (req, res) => {
   try {
     const { providerId } = req.params as Record<string, string>;
 
@@ -72,7 +75,7 @@ providersRouter.get('/:orgId/:providerId', authenticate, requireOrg('VIEWER'), a
 });
 
 // Create provider
-providersRouter.post('/', authenticate, async (req, res) => {
+providersRouter.post('/', async (req, res) => {
   try {
     const data = createProviderSchema.parse(req.body);
 
@@ -119,7 +122,6 @@ providersRouter.post('/', authenticate, async (req, res) => {
 // Test provider connection
 providersRouter.post(
   '/:orgId/:providerId/test',
-  authenticate,
   requireOrg('ADMIN'),
   async (req, res) => {
     try {
@@ -166,7 +168,6 @@ providersRouter.post(
 // Get next available VM ID (Proxmox only)
 providersRouter.get(
   '/:orgId/:providerId/next-vmid',
-  authenticate,
   requireOrg('VIEWER'),
   async (req, res) => {
     try {
@@ -201,7 +202,6 @@ providersRouter.get(
 // List storage pools (Proxmox only)
 providersRouter.get(
   '/:orgId/:providerId/storage-pools',
-  authenticate,
   requireOrg('VIEWER'),
   async (req, res) => {
     try {
@@ -234,7 +234,7 @@ providersRouter.get(
 );
 
 // Update provider
-providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), async (req, res) => {
+providersRouter.put('/:orgId/:providerId', requireOrg('ADMIN'), async (req, res) => {
   try {
     const { providerId } = req.params as Record<string, string>;
     const { name, region, providerGroup, credentials } = req.body;
@@ -288,7 +288,6 @@ providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), as
 // Delete provider
 providersRouter.delete(
   '/:orgId/:providerId',
-  authenticate,
   requireOrg('ADMIN'),
   async (req, res) => {
     try {

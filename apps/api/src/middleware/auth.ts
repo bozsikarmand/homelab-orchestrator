@@ -9,7 +9,7 @@ import {
   extractKeycloakProfile,
   JwtPayload,
 } from '../utils/jwt.js';
-import { validateApiKey, hasScope } from '../services/api-keys.js';
+import { validateApiKey, hasScope, ApiKeyRateLimitError } from '../services/api-keys.js';
 import { AppError } from './error.js';
 import { enforceEnterprise } from './enterprise.js';
 import { ConfigService } from '../services/config.js';
@@ -225,7 +225,12 @@ async function authenticateKeycloak(
 }
 
 async function authenticateApiKey(key: string, req: Request, next: NextFunction) {
-  const result = await validateApiKey(key);
+  const result = await validateApiKey(key).catch((err) => {
+    if (err instanceof ApiKeyRateLimitError) {
+      throw new AppError(429, 'Too many failed API key attempts', 'RATE_LIMITED');
+    }
+    throw err;
+  });
 
   if (!result) {
     throw new AppError(401, 'Invalid or expired API key', 'INVALID_API_KEY');
@@ -296,6 +301,18 @@ export function requireScope(scope: string) {
       }
     }
     next();
+  };
+}
+
+/**
+ * Router-level scope enforcement for simple CRUD resources.
+ * Maps GET -> `${resource}:read`, everything else -> `${resource}:write`.
+ * Use after authenticate and before route handlers.
+ */
+export function requireResourceScope(resource: string) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    const scope = req.method === 'GET' ? `${resource}:read` : `${resource}:write`;
+    return requireScope(scope)(req, _res, next);
   };
 }
 
