@@ -1,5 +1,5 @@
+import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
-import { prisma } from '../lib/prisma.js';
 import { getConfigService } from '../services/config.js';
 import { getServiceDefinition } from '../services/catalog.js';
 
@@ -72,7 +72,7 @@ traefikRouter.get('/config', async (req, res, next) => {
       }
     }
 
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { status: 'RUNNING' },
       select: {
         id: true,

@@ -1,9 +1,9 @@
+import { serviceRepository } from '../../repositories/service.js';
 import { Job } from 'bullmq';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { sshExecOnService } from '../../services/service-logs.js';
 
@@ -29,7 +29,7 @@ export async function handleInstallTailscale(job: Job): Promise<void> {
     throw new Error('Missing required job data: serviceId, headscaleUrl, authKey');
   }
 
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
   });

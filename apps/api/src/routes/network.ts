@@ -1,7 +1,9 @@
+import { providerRepository } from '../repositories/provider.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
-import { prisma } from '../lib/prisma.js';
 
 export const networkRouter: Router = Router();
 networkRouter.use(authenticate);
@@ -11,9 +13,9 @@ networkRouter.get('/topology/:orgId', requireOrg('VIEWER'), async (req, res, nex
     const orgId = (req.params as Record<string, string>).orgId;
 
     const [providers, servers, services] = await Promise.all([
-      prisma.provider.findMany({ where: { orgId }, select: { id: true, name: true, type: true, region: true, providerGroup: true } }),
-      prisma.server.findMany({ where: { orgId }, select: { id: true, name: true, ipAddress: true, providerId: true, status: true } }),
-      prisma.service.findMany({ where: { orgId }, select: { id: true, name: true, catalogSlug: true, serverId: true, ipAddress: true, status: true, dependsOn: true } }),
+      providerRepository.findMany({ where: { orgId }, select: { id: true, name: true, type: true, region: true, providerGroup: true } }),
+      serverRepository.findMany({ where: { orgId }, select: { id: true, name: true, ipAddress: true, providerId: true, status: true } }),
+      serviceRepository.findMany({ where: { orgId }, select: { id: true, name: true, catalogSlug: true, serverId: true, ipAddress: true, status: true, dependsOn: true } }),
     ]);
 
     const nodes: { id: string; type: string; label: string; meta: Record<string, unknown> }[] = [];

@@ -1,6 +1,6 @@
+import { auditLogRepository } from '../repositories/auditLog.js';
 import { logger } from '../lib/logger.js';
 import { AuditAction, Prisma } from '../generated/prisma/client.js';
-import { prisma } from '../lib/prisma.js';
 import { Request } from 'express';
 
 interface AuditContext {
@@ -35,7 +35,7 @@ export async function audit(
   entry: AuditEntry
 ): Promise<void> {
   try {
-    await prisma.auditLog.create({
+    await auditLogRepository.create({
       data: {
         orgId: context.orgId,
         userId: context.userId,
@@ -88,13 +88,13 @@ export async function queryAuditLogs(filters: {
   }
 
   const [logs, total] = await Promise.all([
-    prisma.auditLog.findMany({
+    auditLogRepository.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: filters.limit || 50,
       skip: filters.offset || 0,
     }),
-    prisma.auditLog.count({ where }),
+    auditLogRepository.count({ where }),
   ]);
 
   return { logs, total };

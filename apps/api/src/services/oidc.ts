@@ -1,3 +1,7 @@
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { organizationRepository } from '../repositories/organization.js';
+import { sessionRepository } from '../repositories/session.js';
+import { userRepository } from '../repositories/user.js';
 import * as client from 'openid-client';
 import { prisma } from '../lib/prisma.js';
 import {
@@ -139,7 +143,7 @@ export async function handleCallback(
 
   // Find or create user
   let isNewUser = false;
-  let user = await prisma.user.findFirst({
+  let user = await userRepository.findFirst({
     where: {
       OR: [
         { oidcSubject: sub },
@@ -156,7 +160,7 @@ export async function handleCallback(
   if (!user) {
     // Auto-provision new user
     isNewUser = true;
-    user = await prisma.user.create({
+    user = await userRepository.create({
       data: {
         email,
         name: name || email,
@@ -171,7 +175,7 @@ export async function handleCallback(
     });
   } else if (!user.oidcSubject) {
     // Link existing user to OIDC subject
-    user = await prisma.user.update({
+    user = await userRepository.update({
       where: { id: user.id },
       data: { oidcSubject: sub },
       include: {
@@ -185,7 +189,7 @@ export async function handleCallback(
   // Ensure user is member of this org
   const existingMembership = user.orgMemberships.find((m) => m.orgId === orgId);
   if (!existingMembership) {
-    await prisma.orgMember.create({
+    await orgMemberRepository.create({
       data: {
         orgId,
         userId: user.id,
@@ -214,7 +218,7 @@ export async function handleCallback(
 
   const refreshToken = generateRefreshToken();
 
-  await prisma.session.create({
+  await sessionRepository.create({
     data: {
       userId: user.id,
       refreshToken: hashRefreshToken(refreshToken),
@@ -255,7 +259,7 @@ export async function handleCallback(
  * Get OIDC config from org settings.
  */
 async function getOrgOidcConfig(orgId: string): Promise<OidcProviderConfig | null> {
-  const org = await prisma.organization.findUnique({
+  const org = await organizationRepository.findUnique({
     where: { id: orgId },
     select: { settings: true },
   });

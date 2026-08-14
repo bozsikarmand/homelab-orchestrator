@@ -7,12 +7,12 @@
  * (`db_vm_ip` / `web_vm_ip`).
  */
 
+import { serviceRepository } from '../../repositories/service.js';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { Service } from '../../generated/prisma/client.js';
-import { prisma } from '../../lib/prisma.js';
 import { buildSshArgs, resolveProviderKeyPath, sshExec } from '../deploy/ssh.js';
 
 const execFileAsync = promisify(execFile);
@@ -86,7 +86,7 @@ export async function resolveApexTargets(service: Service): Promise<ApexTargets>
 
   // Lazy backfill: if service.ipAddress is null, persist the web VM IP.
   if (!service.ipAddress && webIp) {
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: service.id },
       data: { ipAddress: webIp },
     });
@@ -191,7 +191,7 @@ export async function uploadRuntimeScript(
  * operation happens to run for that service.)
  */
 export async function backfillApexIpAddresses(): Promise<number> {
-  const services = await prisma.service.findMany({
+  const services = await serviceRepository.findMany({
     where: { catalogSlug: 'apex', ipAddress: null },
   });
 
@@ -202,7 +202,7 @@ export async function backfillApexIpAddresses(): Promise<number> {
     const webIp = webIpRaw?.includes('/') ? webIpRaw.split('/')[0] : webIpRaw;
     if (!webIp) continue;
 
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: service.id },
       data: { ipAddress: webIp },
     });

@@ -1,6 +1,7 @@
+import { sessionRepository } from '../../repositories/session.js';
+import { userRepository } from '../../repositories/user.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
-import { prisma } from '../../lib/prisma.js';
 import { audit, getAuditContext } from '../../services/audit.js';
 
 export const backchannelRouter: Router = Router();
@@ -48,9 +49,9 @@ backchannelRouter.post('/logout', async (req, res) => {
       // No sid claim — we cannot target a specific session, but we can
       // invalidate all sessions for the subject as a fallback.
       if (payload.sub) {
-        const user = await prisma.user.findUnique({ where: { oidcSubject: payload.sub } });
+        const user = await userRepository.findUnique({ where: { oidcSubject: payload.sub } });
         if (user) {
-          const deleted = await prisma.session.deleteMany({ where: { userId: user.id } });
+          const deleted = await sessionRepository.deleteMany({ where: { userId: user.id } });
           await audit({ ...getAuditContext(req) }, {
             action: 'BACKCHANNEL_LOGOUT',
             resource: 'auth',
@@ -63,7 +64,7 @@ backchannelRouter.post('/logout', async (req, res) => {
     }
 
     // Delete all sessions with matching oidcSid
-    const deleted = await prisma.session.deleteMany({ where: { oidcSid: sid } });
+    const deleted = await sessionRepository.deleteMany({ where: { oidcSid: sid } });
 
     await audit({ ...getAuditContext(req) }, {
       action: 'BACKCHANNEL_LOGOUT',

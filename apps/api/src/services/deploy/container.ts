@@ -7,6 +7,8 @@
  * `podman compose up -d` on the host.
  */
 
+import { containerHostPortRepository } from '../../repositories/containerHostPort.js';
+import { serviceRepository } from '../../repositories/service.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { readFile } from 'fs/promises';
@@ -319,7 +321,7 @@ export async function deployContainer(
     health,
   };
 
-  await prisma.service.update({
+  await serviceRepository.update({
     where: { id: service.id },
     data: {
       containerHostId: containerHost.id,
@@ -365,7 +367,7 @@ export async function destroyContainer(
   }
 
   await logger.info('Freeing allocated container port...');
-  await prisma.containerHostPort.deleteMany({
+  await containerHostPortRepository.deleteMany({
     where: { containerHostId: containerHost.id, serviceId: service.id },
   });
 }

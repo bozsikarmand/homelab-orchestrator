@@ -1,5 +1,5 @@
+import { serverRepository } from '../../repositories/server.js';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { createProvider } from '../../providers/registry.js';
 import { JobLogger } from '../log.js';
 
@@ -7,7 +7,7 @@ export async function handleAdoptServer(job: Job): Promise<void> {
   const { jobId, serverId } = job.data;
   const logger = new JobLogger(jobId);
 
-  const server = await prisma.server.findUnique({
+  const server = await serverRepository.findUnique({
     where: { id: serverId },
     include: { provider: true },
   });
@@ -17,7 +17,7 @@ export async function handleAdoptServer(job: Job): Promise<void> {
   await logger.info(`Adopting server: ${server.name} (${server.ipAddress})`);
   await logger.progress(10);
 
-  await prisma.server.update({
+  await serverRepository.update({
     where: { id: serverId },
     data: { status: 'CONNECTING' },
   });
@@ -33,7 +33,7 @@ export async function handleAdoptServer(job: Job): Promise<void> {
 
   const connResult = await infra.testConnection();
   if (!connResult.success) {
-    await prisma.server.update({
+    await serverRepository.update({
       where: { id: serverId },
       data: { status: 'ERROR' },
     });
@@ -53,7 +53,7 @@ export async function handleAdoptServer(job: Job): Promise<void> {
       await logger.info(`Fetching stats for node: ${node.name}`);
       const stats = await infra.getNodeStats(node.id);
 
-      await prisma.server.update({
+      await serverRepository.update({
         where: { id: serverId },
         data: {
           cpuCores: stats.maxCpu,
@@ -73,7 +73,7 @@ export async function handleAdoptServer(job: Job): Promise<void> {
 
   infra.disconnect();
 
-  await prisma.server.update({
+  await serverRepository.update({
     where: { id: serverId },
     data: { status: 'READY' },
   });

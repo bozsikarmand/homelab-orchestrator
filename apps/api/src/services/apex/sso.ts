@@ -9,7 +9,7 @@
  * `automated: false` in that case. See docs/apex-service-expansion-plan.md.
  */
 
-import { prisma } from '../../lib/prisma.js';
+import { serviceRepository } from '../../repositories/service.js';
 import { getConfigService } from '../config.js';
 import { getOpenBaoClient } from '../openbao.js';
 import { resolveApexTargets, runOnDb, uploadRuntimeScript } from './common.js';
@@ -65,7 +65,7 @@ async function resolvePublicHost(service: { orgId: string; config: unknown }): P
  * client secret in OpenBao, and run the APEX-side configuration script.
  */
 export async function configureKeycloakSso(serviceId: string, options: { workspace: string }): Promise<ApexSsoState> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error(`Service not found: ${serviceId}`);
 
   const configService = getConfigService();
@@ -164,7 +164,7 @@ export async function configureKeycloakSso(serviceId: string, options: { workspa
     automated,
     configuredAt: new Date().toISOString(),
   };
-  await prisma.service.update({
+  await serviceRepository.update({
     where: { id: serviceId },
     data: { config: { ...currentConfig, apexSso: state } as any },
   });
@@ -177,7 +177,7 @@ export async function configureKeycloakSso(serviceId: string, options: { workspa
  * revert steps, remove the sso_* keys from OpenBao, and clear the state.
  */
 export async function removeKeycloakSso(serviceId: string): Promise<{ output: string }> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error(`Service not found: ${serviceId}`);
 
   const currentConfig = (service.config as Record<string, unknown>) ?? {};
@@ -223,7 +223,7 @@ export async function removeKeycloakSso(serviceId: string): Promise<{ output: st
   // 4. Clear the persisted state
   const nextConfig = { ...currentConfig };
   delete nextConfig.apexSso;
-  await prisma.service.update({ where: { id: serviceId }, data: { config: nextConfig as any } });
+  await serviceRepository.update({ where: { id: serviceId }, data: { config: nextConfig as any } });
 
   return { output: scriptResult.stdout.trim() };
 }

@@ -1,7 +1,8 @@
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { providerRepository } from '../repositories/provider.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { auditRequest } from '../services/audit.js';
@@ -23,7 +24,7 @@ providersRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, r
   try {
     const orgId = (req.params as Record<string, string>).orgId;
 
-    const providers = await prisma.provider.findMany({
+    const providers = await providerRepository.findMany({
       where: { orgId },
       include: {
         _count: { select: { servers: true } },
@@ -46,7 +47,7 @@ providersRouter.get('/:orgId/:providerId', authenticate, requireOrg('VIEWER'), a
   try {
     const { providerId } = req.params as Record<string, string>;
 
-    const provider = await prisma.provider.findUnique({
+    const provider = await providerRepository.findUnique({
       where: { id: providerId },
       include: {
         _count: { select: { servers: true } },
@@ -74,7 +75,7 @@ providersRouter.post('/', authenticate, async (req, res) => {
     const data = createProviderSchema.parse(req.body);
 
     // Check org access
-    const member = await prisma.orgMember.findUnique({
+    const member = await orgMemberRepository.findUnique({
       where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
     });
 
@@ -82,7 +83,7 @@ providersRouter.post('/', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Admin access required' });
     }
 
-    const provider = await prisma.provider.create({
+    const provider = await providerRepository.create({
       data: {
         orgId: data.orgId,
         type: data.type,
@@ -118,7 +119,7 @@ providersRouter.post('/:orgId/:providerId/test', authenticate, requireOrg('ADMIN
   try {
     const { providerId } = req.params as Record<string, string>;
 
-    const provider = await prisma.provider.findUnique({
+    const provider = await providerRepository.findUnique({
       where: { id: providerId },
     });
 
@@ -134,7 +135,7 @@ providersRouter.post('/:orgId/:providerId/test', authenticate, requireOrg('ADMIN
     const result = await infra.testConnection();
     infra.disconnect();
 
-    await prisma.provider.update({
+    await providerRepository.update({
       where: { id: providerId },
       data: { status: result.success ? 'CONNECTED' : 'ERROR' },
     });
@@ -158,7 +159,7 @@ providersRouter.get('/:orgId/:providerId/next-vmid', authenticate, requireOrg('V
   try {
     const { providerId } = req.params as Record<string, string>;
 
-    const provider = await prisma.provider.findUnique({
+    const provider = await providerRepository.findUnique({
       where: { id: providerId },
     });
 
@@ -188,7 +189,7 @@ providersRouter.get('/:orgId/:providerId/storage-pools', authenticate, requireOr
   try {
     const { providerId } = req.params as Record<string, string>;
 
-    const provider = await prisma.provider.findUnique({
+    const provider = await providerRepository.findUnique({
       where: { id: providerId },
     });
 
@@ -219,7 +220,7 @@ providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), as
     const { providerId } = req.params as Record<string, string>;
     const { name, region, providerGroup, credentials } = req.body;
 
-    const provider = await prisma.provider.findUnique({
+    const provider = await providerRepository.findUnique({
       where: { id: providerId },
     });
 
@@ -241,7 +242,7 @@ providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), as
       }
     }
 
-    const updated = await prisma.provider.update({
+    const updated = await providerRepository.update({
       where: { id: providerId },
       data: {
         ...(name && { name }),
@@ -270,7 +271,7 @@ providersRouter.delete('/:orgId/:providerId', authenticate, requireOrg('ADMIN'),
   try {
     const { providerId } = req.params as Record<string, string>;
 
-    const provider = await prisma.provider.findUnique({
+    const provider = await providerRepository.findUnique({
       where: { id: providerId },
       include: { _count: { select: { servers: true } } },
     });
@@ -283,7 +284,7 @@ providersRouter.delete('/:orgId/:providerId', authenticate, requireOrg('ADMIN'),
       return res.status(400).json({ error: 'Cannot delete provider with active servers' });
     }
 
-    await prisma.provider.delete({ where: { id: providerId } });
+    await providerRepository.delete({ where: { id: providerId } });
 
     await auditRequest(req, {
       action: 'PROVIDER_DELETED',

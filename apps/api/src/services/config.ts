@@ -1,5 +1,7 @@
+import { organizationRepository } from '../repositories/organization.js';
+import { systemConfigRepository } from '../repositories/systemConfig.js';
+import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
-import { prisma } from '../lib/prisma.js';
 import crypto from 'crypto';
 
 // =============================================================================
@@ -163,7 +165,7 @@ export function decrypt(encryptedText: string): string {
  * Throws if any Transit-encrypted rows exist — those must be rotated in OpenBao.
  */
 export async function reEncryptAllLocalConfigs(newKey: string): Promise<number> {
-  const transitCount = await prisma.systemConfig.count({
+  const transitCount = await systemConfigRepository.count({
     where: { encrypted: true, value: { startsWith: 'transit:' } },
   });
 
@@ -177,13 +179,13 @@ export async function reEncryptAllLocalConfigs(newKey: string): Promise<number> 
   const oldCipher = createLocalCipher(ENCRYPTION_KEY);
   const newCipher = createLocalCipher(newKey);
 
-  const rows = await prisma.systemConfig.findMany({ where: { encrypted: true } });
+  const rows = await systemConfigRepository.findMany({ where: { encrypted: true } });
   let rotated = 0;
 
   for (const row of rows) {
     const plaintext = oldCipher.decrypt(row.value);
     const reEncrypted = newCipher.encrypt(plaintext);
-    await prisma.systemConfig.update({
+    await systemConfigRepository.update({
       where: { id: row.id },
       data: { value: reEncrypted },
     });
@@ -206,7 +208,7 @@ export interface SetupStatus {
 
 export class ConfigService {
   async getConfig<T = unknown>(key: string): Promise<T | null> {
-    const config = await prisma.systemConfig.findUnique({ where: { key } });
+    const config = await systemConfigRepository.findUnique({ where: { key } });
     if (!config) return null;
 
     let value = config.value;
@@ -232,7 +234,7 @@ export class ConfigService {
       stringValue = await encryptAsync(stringValue);
     }
 
-    await prisma.systemConfig.upsert({
+    await systemConfigRepository.upsert({
       where: { key },
       update: { value: stringValue, encrypted },
       create: { key, value: stringValue, encrypted },
@@ -240,7 +242,7 @@ export class ConfigService {
   }
 
   async deleteConfig(key: string): Promise<void> {
-    await prisma.systemConfig.delete({ where: { key } }).catch(() => {});
+    await systemConfigRepository.delete({ where: { key } }).catch(() => {});
   }
 
   async isSetupComplete(): Promise<boolean> {
@@ -255,7 +257,7 @@ export class ConfigService {
     const providerConfigured = !!(await this.getConfig('setup.provider'));
     const emailConfigured = !!(await this.getConfig('smtp.host'));
 
-    const adminCount = await prisma.user.count({
+    const adminCount = await userRepository.count({
       where: { isPlatformAdmin: true },
     });
 
@@ -303,7 +305,7 @@ export class ConfigService {
   }
 
   async getAllConfig(): Promise<Record<string, unknown>> {
-    const configs = await prisma.systemConfig.findMany();
+    const configs = await systemConfigRepository.findMany();
     const result: Record<string, unknown> = {};
 
     for (const config of configs) {
@@ -325,7 +327,7 @@ export class ConfigService {
   // ---------------------------------------------------------------------------
 
   async getOrgSettings(orgId: string): Promise<Record<string, unknown>> {
-    const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } });
+    const org = await organizationRepository.findUnique({ where: { id: orgId }, select: { settings: true } });
     return (org?.settings as Record<string, unknown>) ?? {};
   }
 
@@ -337,13 +339,13 @@ export class ConfigService {
   async setOrgSetting(orgId: string, key: string, value: unknown): Promise<void> {
     const settings = await this.getOrgSettings(orgId);
     settings[key] = value;
-    await prisma.organization.update({ where: { id: orgId }, data: { settings: settings as object } });
+    await organizationRepository.update({ where: { id: orgId }, data: { settings: settings as object } });
   }
 
   async setOrgSettings(orgId: string, updates: Record<string, unknown>): Promise<void> {
     const settings = await this.getOrgSettings(orgId);
     Object.assign(settings, updates);
-    await prisma.organization.update({ where: { id: orgId }, data: { settings: settings as object } });
+    await organizationRepository.update({ where: { id: orgId }, data: { settings: settings as object } });
   }
 
   /**

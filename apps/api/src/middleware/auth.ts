@@ -1,9 +1,12 @@
+import { mfaMethodRepository } from '../repositories/mfaMethod.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { organizationRepository } from '../repositories/organization.js';
+import { userRepository } from '../repositories/user.js';
 import { Request, Response, NextFunction } from 'express';
 import { verifyBootstrapToken, verifyKeycloakToken, extractKeycloakProfile, JwtPayload } from '../utils/jwt.js';
 import { validateApiKey, hasScope } from '../services/api-keys.js';
 import { AppError } from './error.js';
 import { enforceEnterprise } from './enterprise.js';
-import { prisma } from '../lib/prisma.js';
 import { ConfigService } from '../services/config.js';
 export { enforceEnterprise as requireEnterprise };
 
@@ -105,7 +108,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
 async function authenticateBootstrap(token: string, req: Request, next: NextFunction) {
   const payload = verifyBootstrapToken(token);
-  const user = await prisma.user.findUnique({
+  const user = await userRepository.findUnique({
     where: { id: payload.userId },
     select: { isPlatformAdmin: true, isActive: true },
   });
@@ -141,14 +144,14 @@ async function authenticateKeycloak(
   }
 
   // Auto-provision or find user by OIDC subject
-  let user = await prisma.user.findFirst({
+  let user = await userRepository.findFirst({
     where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
     select: { id: true, email: true, isPlatformAdmin: true, isActive: true, oidcSubject: true },
   });
 
   if (user && !user.oidcSubject) {
     // Link existing user to Keycloak (first login after migration)
-    await prisma.user.update({
+    await userRepository.update({
       where: { id: user.id },
       data: { oidcSubject: profile.sub, name: profile.name },
     });
@@ -156,7 +159,7 @@ async function authenticateKeycloak(
 
   if (!user) {
     // Auto-provision new user from Keycloak
-    user = await prisma.user.create({
+    user = await userRepository.create({
       data: {
         email: profile.email,
         name: profile.name,
@@ -168,9 +171,9 @@ async function authenticateKeycloak(
     });
 
     // Auto-add to default org if exists
-    const defaultOrg = await prisma.organization.findFirst({ where: { slug: 'default' } });
+    const defaultOrg = await organizationRepository.findFirst({ where: { slug: 'default' } });
     if (defaultOrg) {
-      await prisma.orgMember.create({
+      await orgMemberRepository.create({
         data: { orgId: defaultOrg.id, userId: user.id, role: 'MEMBER' },
       }).catch(() => {}); // ignore if already exists
     }
@@ -181,7 +184,7 @@ async function authenticateKeycloak(
   }
 
   // Determine org context (from Keycloak groups or first membership)
-  const membership = await prisma.orgMember.findFirst({
+  const membership = await orgMemberRepository.findFirst({
     where: { userId: user.id },
     include: { org: true },
   });
@@ -207,7 +210,7 @@ async function authenticateApiKey(key: string, req: Request, next: NextFunction)
     throw new AppError(401, 'Invalid or expired API key', 'INVALID_API_KEY');
   }
 
-  const user = await prisma.user.findUnique({
+  const user = await userRepository.findUnique({
     where: { id: result.userId },
     select: { email: true, isActive: true, isPlatformAdmin: true },
   });
@@ -216,7 +219,7 @@ async function authenticateApiKey(key: string, req: Request, next: NextFunction)
     throw new AppError(401, 'User account disabled', 'ACCOUNT_DISABLED');
   }
 
-  const member = await prisma.orgMember.findUnique({
+  const member = await orgMemberRepository.findUnique({
     where: { orgId_userId: { orgId: result.orgId, userId: result.userId } },
   });
 
@@ -304,8 +307,8 @@ async function assertMfaRequired(orgId: string, userId: string, path: string) {
   if (MFA_EXEMPT_PATHS.some((re) => re.test(path))) return;
 
   const [org, mfaCount] = await Promise.all([
-    prisma.organization.findUnique({ where: { id: orgId }, select: { requireMfa: true } }),
-    prisma.mfaMethod.count({ where: { userId, verified: true } }),
+    organizationRepository.findUnique({ where: { id: orgId }, select: { requireMfa: true } }),
+    mfaMethodRepository.count({ where: { userId, verified: true } }),
   ]);
 
   if (org?.requireMfa && mfaCount === 0) {

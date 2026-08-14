@@ -1,6 +1,11 @@
+import { jobRepository } from '../repositories/job.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { providerRepository } from '../repositories/provider.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
+import { vmSnapshotScheduleRepository } from '../repositories/vmSnapshotSchedule.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg, requireServerAccess } from '../middleware/rbac.js';
@@ -26,7 +31,7 @@ serversRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) =>
   try {
     const orgId = (req.params as Record<string, string>).orgId;
 
-    const servers = await prisma.server.findMany({
+    const servers = await serverRepository.findMany({
       where: { orgId },
       include: {
         provider: { select: { id: true, name: true, type: true } },
@@ -45,7 +50,7 @@ serversRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) =>
 // Get single server
 serversRouter.get('/:id', requireServerAccess('VIEWER'), async (req, res, next) => {
   try {
-    const server = await prisma.server.findUnique({
+    const server = await serverRepository.findUnique({
       where: { id: (req.params as Record<string, string>).id },
       include: {
         provider: { select: { id: true, name: true, type: true } },
@@ -74,7 +79,7 @@ serversRouter.patch('/:id/cost', requireServerAccess('ADMIN'), async (req, res, 
     });
     const { costPerHour, costCurrency } = schema.parse(req.body);
 
-    const server = await prisma.server.update({
+    const server = await serverRepository.update({
       where: { id: serverId },
       data: { costPerHour, costCurrency },
     });
@@ -96,10 +101,10 @@ serversRouter.patch('/:id/cost', requireServerAccess('ADMIN'), async (req, res, 
 serversRouter.post('/:id/cleanup', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
     const serverId = (req.params as Record<string, string>).id;
-    const server = await prisma.server.findUnique({ where: { id: serverId } });
+    const server = await serverRepository.findUnique({ where: { id: serverId } });
     if (!server) throw new AppError(404, 'Server not found', 'NOT_FOUND');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: server.orgId,
         type: 'SERVER_DISK_CLEANUP',
@@ -127,7 +132,7 @@ serversRouter.post('/:id/cleanup', requireServerAccess('ADMIN'), async (req, res
 serversRouter.get('/:id/snapshot-schedules', requireServerAccess('VIEWER'), async (req, res, next) => {
   try {
     const serverId = (req.params as Record<string, string>).id;
-    const schedules = await prisma.vmSnapshotSchedule.findMany({ where: { serverId }, orderBy: { createdAt: 'desc' } });
+    const schedules = await vmSnapshotScheduleRepository.findMany({ where: { serverId }, orderBy: { createdAt: 'desc' } });
     res.json({ schedules });
   } catch (err) {
     next(err);
@@ -144,7 +149,7 @@ serversRouter.post('/:id/snapshot-schedules', requireServerAccess('ADMIN'), asyn
       retentionCount: z.number().int().min(1).default(3),
     }).parse(req.body);
 
-    const schedule = await prisma.vmSnapshotSchedule.create({ data: { serverId, ...body } });
+    const schedule = await vmSnapshotScheduleRepository.create({ data: { serverId, ...body } });
     res.status(201).json({ schedule });
   } catch (err) {
     next(err);
@@ -153,7 +158,7 @@ serversRouter.post('/:id/snapshot-schedules', requireServerAccess('ADMIN'), asyn
 
 serversRouter.delete('/:id/snapshot-schedules/:scheduleId', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
-    await prisma.vmSnapshotSchedule.delete({ where: { id: (req.params as Record<string, string>).scheduleId } });
+    await vmSnapshotScheduleRepository.delete({ where: { id: (req.params as Record<string, string>).scheduleId } });
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -164,10 +169,10 @@ serversRouter.delete('/:id/snapshot-schedules/:scheduleId', requireServerAccess(
 serversRouter.post('/:id/rotate-ssh-key', requireServerAccess('ADMIN'), async (req, res, next) => {
   try {
     const serverId = (req.params as Record<string, string>).id;
-    const server = await prisma.server.findUnique({ where: { id: serverId } });
+    const server = await serverRepository.findUnique({ where: { id: serverId } });
     if (!server) throw new AppError(404, 'Server not found', 'NOT_FOUND');
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: server.orgId,
         type: 'SERVER_SSH_KEY_ROTATION',
@@ -198,7 +203,7 @@ serversRouter.patch('/:id/maintenance', requireServerAccess('ADMIN'), async (req
     const schema = z.object({ enabled: z.boolean() });
     const { enabled } = schema.parse(req.body);
 
-    const server = await prisma.server.update({
+    const server = await serverRepository.update({
       where: { id: serverId },
       data: { maintenanceMode: enabled },
     });
@@ -219,7 +224,7 @@ serversRouter.patch('/:id/maintenance', requireServerAccess('ADMIN'), async (req
 // List VMs available on this server (for adoption)
 serversRouter.get('/:id/vms', requireServerAccess('VIEWER'), async (req, res, next) => {
   try {
-    const server = await prisma.server.findUnique({
+    const server = await serverRepository.findUnique({
       where: { id: (req.params as Record<string, string>).id },
       include: { provider: true },
     });
@@ -238,7 +243,7 @@ serversRouter.get('/:id/vms', requireServerAccess('VIEWER'), async (req, res, ne
 
       // Exclude VMs that are already adopted as services
       const adoptedVmIds = new Set(
-        (await prisma.service.findMany({
+        (await serviceRepository.findMany({
           where: { serverId: server.id, vmId: { not: null } },
           select: { vmId: true },
         }))
@@ -273,7 +278,7 @@ serversRouter.post('/', async (req, res, next) => {
     const data = createServerSchema.parse(req.body);
 
     // Verify org access
-    const member = await prisma.orgMember.findUnique({
+    const member = await orgMemberRepository.findUnique({
       where: { orgId_userId: { orgId: data.orgId, userId: req.user!.userId } },
     });
 
@@ -282,7 +287,7 @@ serversRouter.post('/', async (req, res, next) => {
     }
 
     // Verify provider belongs to org
-    const provider = await prisma.provider.findUnique({
+    const provider = await providerRepository.findUnique({
       where: { id: data.providerId },
     });
 
@@ -290,7 +295,7 @@ serversRouter.post('/', async (req, res, next) => {
       throw new AppError(400, 'Invalid provider', 'INVALID_PROVIDER');
     }
 
-    const server = await prisma.server.create({
+    const server = await serverRepository.create({
       data: {
         orgId: data.orgId,
         providerId: data.providerId,
@@ -320,7 +325,7 @@ serversRouter.delete('/:id', requireServerAccess('ADMIN'), async (req, res, next
   try {
     const serverId = (req.params as Record<string, string>).id;
 
-    const server = await prisma.server.findUnique({
+    const server = await serverRepository.findUnique({
       where: { id: serverId },
       include: { _count: { select: { services: true } } },
     });
@@ -333,7 +338,7 @@ serversRouter.delete('/:id', requireServerAccess('ADMIN'), async (req, res, next
       throw new AppError(400, 'Cannot delete server with active services', 'HAS_SERVICES');
     }
 
-    await prisma.server.delete({ where: { id: serverId } });
+    await serverRepository.delete({ where: { id: serverId } });
 
     await auditRequest(req, {
       action: 'SERVER_DELETED',
@@ -353,12 +358,12 @@ serversRouter.post('/:id/adopt', requireServerAccess('MEMBER'), async (req, res,
   try {
     const serverId = (req.params as Record<string, string>).id;
 
-    const server = await prisma.server.findUnique({ where: { id: serverId } });
+    const server = await serverRepository.findUnique({ where: { id: serverId } });
     if (!server) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
     }
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'ADOPT_SERVER',
         orgId: server.orgId,
@@ -373,7 +378,7 @@ serversRouter.post('/:id/adopt', requireServerAccess('MEMBER'), async (req, res,
       serverId: server.id,
     });
 
-    await prisma.server.update({
+    await serverRepository.update({
       where: { id: server.id },
       data: { status: 'CONNECTING' },
     });
@@ -395,7 +400,7 @@ serversRouter.post('/:id/harden', requireServerAccess('ADMIN'), async (req, res,
   try {
     const serverId = (req.params as Record<string, string>).id;
 
-    const server = await prisma.server.findUnique({ where: { id: serverId } });
+    const server = await serverRepository.findUnique({ where: { id: serverId } });
     if (!server) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
     }
@@ -404,7 +409,7 @@ serversRouter.post('/:id/harden', requireServerAccess('ADMIN'), async (req, res,
       throw new AppError(400, 'Server must be connected before hardening', 'INVALID_STATUS');
     }
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'HARDEN_SERVER',
         orgId: server.orgId,
@@ -420,7 +425,7 @@ serversRouter.post('/:id/harden', requireServerAccess('ADMIN'), async (req, res,
       playbook: req.body.playbook || 'proxmox',
     });
 
-    await prisma.server.update({
+    await serverRepository.update({
       where: { id: server.id },
       data: { status: 'HARDENING' },
     });
@@ -440,7 +445,7 @@ serversRouter.post('/:id/harden', requireServerAccess('ADMIN'), async (req, res,
 // Get server stats
 serversRouter.get('/:id/stats', requireServerAccess('VIEWER'), async (req, res, next) => {
   try {
-    const server = await prisma.server.findUnique({
+    const server = await serverRepository.findUnique({
       where: { id: (req.params as Record<string, string>).id },
       select: {
         cpuCores: true,

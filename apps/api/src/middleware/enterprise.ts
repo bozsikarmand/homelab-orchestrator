@@ -1,5 +1,6 @@
+import { mfaMethodRepository } from '../repositories/mfaMethod.js';
+import { organizationRepository } from '../repositories/organization.js';
 import { Request, Response, NextFunction } from 'express';
-import { prisma } from '../lib/prisma.js';
 import { AppError } from './error.js';
 
 /**
@@ -30,7 +31,7 @@ export function enforceEnterprise() {
         return next();
       }
 
-      const org = await prisma.organization.findUnique({
+      const org = await organizationRepository.findUnique({
         where: { id: orgId },
         select: { plan: true },
       });
@@ -45,7 +46,7 @@ export function enforceEnterprise() {
       }
 
       // 2. Enforce MFA
-      const mfaCount = await prisma.mfaMethod.count({
+      const mfaCount = await mfaMethodRepository.count({
         where: { userId, verified: true },
       });
 

@@ -1,4 +1,5 @@
-import { prisma } from '../lib/prisma.js';
+import { jobRepository } from '../repositories/job.js';
+import { jobLogRepository } from '../repositories/jobLog.js';
 import { emitJobLog, emitJobStatus } from '../routes/events.js';
 import type { LogLevel } from '../generated/prisma/client.js';
 
@@ -9,7 +10,7 @@ export class JobLogger {
   constructor(private jobId: string) {}
 
   async log(level: LogLevel, message: string, metadata?: Record<string, unknown>): Promise<void> {
-    const entry = await prisma.jobLog.create({
+    const entry = await jobLogRepository.create({
       data: {
         jobId: this.jobId,
         level,
@@ -46,7 +47,7 @@ export class JobLogger {
    * Update the job's progress and emit via SSE.
    */
   async progress(percent: number): Promise<void> {
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: this.jobId },
       data: { progress: Math.min(100, Math.max(0, Math.round(percent))) },
     });

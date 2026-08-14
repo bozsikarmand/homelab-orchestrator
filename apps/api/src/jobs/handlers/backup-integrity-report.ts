@@ -1,6 +1,8 @@
+import { backupIntegrityReportRepository } from '../../repositories/backupIntegrityReport.js';
+import { backupTargetRepository } from '../../repositories/backupTarget.js';
+import { jobRepository } from '../../repositories/job.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
@@ -9,13 +11,13 @@ export async function handleBackupIntegrityReport(job: { data: { jobId: string; 
   const { jobId, reportId, targetId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
-  await prisma.backupIntegrityReport.update({ where: { id: reportId }, data: { status: 'RUNNING' } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await backupIntegrityReportRepository.update({ where: { id: reportId }, data: { status: 'RUNNING' } });
 
-  const target = await prisma.backupTarget.findUnique({ where: { id: targetId } });
+  const target = await backupTargetRepository.findUnique({ where: { id: targetId } });
   if (!target) {
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' } });
-    await prisma.backupIntegrityReport.update({ where: { id: reportId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' } });
+    await backupIntegrityReportRepository.update({ where: { id: reportId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Target not found' } });
     return;
   }
 
@@ -45,21 +47,21 @@ export async function handleBackupIntegrityReport(job: { data: { jobId: string; 
     const errors = (stdout.match(/error:/gi) || []).length;
     const summary = { checkedSnapshots: 0, errors, durationMs };
 
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
-    await prisma.backupIntegrityReport.update({
+    await backupIntegrityReportRepository.update({
       where: { id: reportId },
       data: { status: errors > 0 ? 'FAILED' : 'COMPLETED', completedAt: new Date(), summary },
     });
   } catch (err: any) {
     await logger.error(`Integrity report failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });
-    await prisma.backupIntegrityReport.update({
+    await backupIntegrityReportRepository.update({
       where: { id: reportId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

@@ -1,6 +1,9 @@
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
+import { serviceMemberRepository } from '../repositories/serviceMember.js';
 import { Request, Response, NextFunction } from 'express';
 import { OrgRole, ServiceRole } from '../generated/prisma/client.js';
-import { prisma } from '../lib/prisma.js';
 import { AppError } from './error.js';
 
 const SERVICE_ROLE_HIERARCHY: Record<ServiceRole, number> = {
@@ -60,7 +63,7 @@ export function requireOrg(minRole: OrgRole = 'VIEWER') {
         return next();
       }
 
-      const member = await prisma.orgMember.findUnique({
+      const member = await orgMemberRepository.findUnique({
         where: { orgId_userId: { orgId, userId } },
       });
 
@@ -97,7 +100,7 @@ export function requireServerAccess(minRole: OrgRole = 'VIEWER') {
         return next(new AppError(400, 'Server ID required', 'MISSING_PARAM'));
       }
 
-      const server = await prisma.server.findUnique({
+      const server = await serverRepository.findUnique({
         where: { id: serverId },
         select: { orgId: true },
       });
@@ -112,7 +115,7 @@ export function requireServerAccess(minRole: OrgRole = 'VIEWER') {
         return next();
       }
 
-      const member = await prisma.orgMember.findUnique({
+      const member = await orgMemberRepository.findUnique({
         where: { orgId_userId: { orgId: server.orgId, userId } },
       });
 
@@ -148,7 +151,7 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
         return next(new AppError(400, 'Service ID required', 'MISSING_PARAM'));
       }
 
-      const service = await prisma.service.findUnique({
+      const service = await serviceRepository.findUnique({
         where: { id: serviceId },
         select: { orgId: true },
       });
@@ -163,7 +166,7 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
         return next();
       }
 
-      const member = await prisma.orgMember.findUnique({
+      const member = await orgMemberRepository.findUnique({
         where: { orgId_userId: { orgId: service.orgId, userId } },
       });
 
@@ -179,7 +182,7 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
 
       // For MEMBER/VIEWER org roles, check per-service membership
       if (member.role === 'MEMBER' || member.role === 'VIEWER') {
-        const serviceMember = await prisma.serviceMember.findUnique({
+        const serviceMember = await serviceMemberRepository.findUnique({
           where: { serviceId_userId: { serviceId, userId } },
         });
 

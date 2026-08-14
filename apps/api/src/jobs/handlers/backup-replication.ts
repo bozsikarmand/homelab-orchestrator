@@ -1,6 +1,7 @@
+import { backupTargetRepository } from '../../repositories/backupTarget.js';
+import { jobRepository } from '../../repositories/job.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
@@ -9,13 +10,13 @@ export async function handleBackupReplication(job: { data: { jobId: string; sour
   const { jobId, sourceTargetId, destinationTargetId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
   await logger.info(`Starting replication from ${sourceTargetId} to ${destinationTargetId}`);
 
   try {
     const [source, destination] = await Promise.all([
-      prisma.backupTarget.findUnique({ where: { id: sourceTargetId } }),
-      prisma.backupTarget.findUnique({ where: { id: destinationTargetId } }),
+      backupTargetRepository.findUnique({ where: { id: sourceTargetId } }),
+      backupTargetRepository.findUnique({ where: { id: destinationTargetId } }),
     ]);
 
     if (!source || !destination) throw new Error('Source or destination target not found');
@@ -50,13 +51,13 @@ export async function handleBackupReplication(job: { data: { jobId: string; sour
     await logger.info(stdout);
     await logger.info('Replication completed');
 
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
   } catch (err: any) {
     await logger.error(`Replication failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

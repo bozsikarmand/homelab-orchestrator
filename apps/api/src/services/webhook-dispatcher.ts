@@ -1,5 +1,5 @@
+import { webhookSubscriptionRepository } from '../repositories/webhookSubscription.js';
 import crypto from 'crypto';
-import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 
 export type WebhookEvent =
@@ -15,7 +15,7 @@ export type WebhookEvent =
   | 'job.failed';
 
 export async function dispatchWebhook(event: WebhookEvent, orgId: string, payload: Record<string, unknown>): Promise<void> {
-  const subscriptions = await prisma.webhookSubscription.findMany({
+  const subscriptions = await webhookSubscriptionRepository.findMany({
     where: { orgId, enabled: true, events: { has: event } },
   });
 

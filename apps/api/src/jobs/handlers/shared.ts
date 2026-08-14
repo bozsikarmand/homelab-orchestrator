@@ -1,3 +1,4 @@
+import { serviceRepository } from '../../repositories/service.js';
 import type { Job } from 'bullmq';
 import { prisma } from '../../lib/prisma.js';
 import type { ProviderType } from '../../generated/prisma/client.js';
@@ -16,7 +17,7 @@ export async function initServiceJob(job: Job) {
   const { jobId, serviceId } = job.data;
   const logger = new JobLogger(jobId);
 
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: {
       server: { include: { provider: true } },
@@ -50,7 +51,7 @@ export async function updateServiceStatus(
   const ip = status === 'RUNNING' ? await infra.getVMIP(vmId) : null;
   infra.disconnect();
 
-  await prisma.service.update({
+  await serviceRepository.update({
     where: { id: serviceId },
     data: {
       status,

@@ -1,7 +1,7 @@
+import { serviceRepository } from '../repositories/service.js';
 import { logger } from '../lib/logger.js';
 import { getOpenBaoClient } from './openbao.js';
 import { getConfigService } from './config.js';
-import { prisma } from '../lib/prisma.js';
 import { getOpenBaoDatabaseService } from './openbao-database.js';
 import { buildSshArgs, resolveProviderKeyPath, sshExec } from './deploy/ssh.js';
 
@@ -180,7 +180,7 @@ export class SecretRotationService {
    * Resolve the SSH jump host for a service's provider if configured.
    */
   async resolveJumpHost(serviceId: string): Promise<string | undefined> {
-    const service = await prisma.service.findUnique({
+    const service = await serviceRepository.findUnique({
       where: { id: serviceId },
       include: { server: { include: { provider: true } } },
     });

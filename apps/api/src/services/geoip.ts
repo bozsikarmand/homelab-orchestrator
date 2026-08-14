@@ -26,6 +26,7 @@
  *   GEOIP_WORKSPACE  (CENTRAL)
  */
 
+import { serviceRepository } from '../repositories/service.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { createHash } from 'crypto';
@@ -35,7 +36,6 @@ import { createInterface } from 'readline';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { buildSshArgs, PROVIDER_KEY_PATH } from './deploy/ssh.js';
-import { prisma } from '../lib/prisma.js';
 import { getOpenBaoClient } from './openbao.js';
 
 const exec = promisify(execFile);
@@ -209,7 +209,7 @@ export class GeoipService {
     logger: GeoipLogger,
   ): Promise<{ accountId: string; licenseKey: string; source: string } | null> {
     try {
-      const apex = await prisma.service.findFirst({
+      const apex = await serviceRepository.findFirst({
         where: { catalogSlug: 'apex' },
         orderBy: { createdAt: 'asc' },
         select: { id: true },

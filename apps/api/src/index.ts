@@ -1,3 +1,5 @@
+import { orgMemberRepository } from './repositories/orgMember.js';
+import { userRepository } from './repositories/user.js';
 import { logger } from './lib/logger.js';
 import 'dotenv/config';
 import express from 'express';
@@ -84,7 +86,7 @@ async function resolveWsUser(req: any): Promise<WsUser | null> {
   try {
     // Try bootstrap token first (HS256)
     const payload = verifyBootstrapToken(token);
-    const user = await prisma.user.findUnique({
+    const user = await userRepository.findUnique({
       where: { id: payload.userId },
       select: { isPlatformAdmin: true, isActive: true },
     });
@@ -98,12 +100,12 @@ async function resolveWsUser(req: any): Promise<WsUser | null> {
         const keycloakPayload = await verifyKeycloakToken(token, issuerUrl, clientId);
         const profile = extractKeycloakProfile(keycloakPayload);
         if (!profile.emailVerified) return null;
-        const user = await prisma.user.findFirst({
+        const user = await userRepository.findFirst({
           where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
           select: { id: true, email: true, isPlatformAdmin: true, isActive: true },
         });
         if (!user || !user.isActive) return null;
-        const membership = await prisma.orgMember.findFirst({
+        const membership = await orgMemberRepository.findFirst({
           where: { userId: user.id },
           select: { orgId: true, role: true },
         });

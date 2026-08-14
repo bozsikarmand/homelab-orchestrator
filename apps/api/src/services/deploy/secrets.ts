@@ -3,6 +3,7 @@
  * Handles Database Engine registration and OpenBao Agent installation.
  */
 
+import { serviceRepository } from '../../repositories/service.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { Service, Provider } from '../../generated/prisma/client.js';
@@ -10,7 +11,6 @@ import type { ServiceDefinition } from '../catalog.js';
 import type { EphemeralKeyPair } from '../ssh-keygen.js';
 import { getOpenBaoClient } from '../openbao.js';
 import { getOpenBaoDatabaseService } from '../openbao-database.js';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../../jobs/log.js';
 import { buildSshArgs, resolveProviderKeyPath } from './ssh.js';
 import * as path from 'path';
@@ -106,7 +106,7 @@ export async function installOpenBaoAgent(
   if (!health.healthy) return;
   const baoVersion = health.version || '2.5.1';
 
-  const openbaoService = await prisma.service.findFirst({
+  const openbaoService = await serviceRepository.findFirst({
     where: { catalogSlug: 'openbao', status: 'RUNNING' },
     select: { outputs: true, ipAddress: true },
   });

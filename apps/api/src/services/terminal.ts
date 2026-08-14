@@ -1,7 +1,7 @@
+import { serviceRepository } from '../repositories/service.js';
 import { Client as SSHClient } from 'ssh2';
 import { readFileSync } from 'fs';
 import type { WebSocket } from 'ws';
-import { prisma } from '../lib/prisma.js';
 
 const SSH_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
 
@@ -30,7 +30,7 @@ export async function createTerminalSession(
   user: TerminalUser,
   command?: string,
 ): Promise<void> {
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: { include: { provider: true } } },
   });

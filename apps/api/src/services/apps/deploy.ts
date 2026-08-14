@@ -10,12 +10,12 @@
  * computed public hostname after the first deploy.
  */
 
+import { serviceRepository } from '../../repositories/service.js';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { getOpenBaoClient } from '../openbao.js';
 import { getConfigService } from '../config.js';
 import { JobLogger } from '../../jobs/log.js';
@@ -69,14 +69,14 @@ async function git(args: string[], env?: Record<string, string>): Promise<string
 
 async function resolveDockerHost(service: Service, config: AppConfig): Promise<Service> {
   if (config.docker_host_service_id) {
-    const host = await prisma.service.findUnique({ where: { id: config.docker_host_service_id } });
+    const host = await serviceRepository.findUnique({ where: { id: config.docker_host_service_id } });
     if (!host || host.catalogSlug !== 'docker-host' || host.status !== 'RUNNING') {
       throw new Error('Selected Docker Host service is not running');
     }
     return host;
   }
 
-  const hosts = await prisma.service.findMany({
+  const hosts = await serviceRepository.findMany({
     where: { orgId: service.orgId, catalogSlug: 'docker-host', status: 'RUNNING' },
     orderBy: { createdAt: 'asc' },
   });
@@ -87,7 +87,7 @@ async function resolveDockerHost(service: Service, config: AppConfig): Promise<S
 }
 
 async function hostSsh(host: Service): Promise<{ sshArgs: string[]; target: string; ip: string }> {
-  const full = await prisma.service.findUnique({
+  const full = await serviceRepository.findUnique({
     where: { id: host.id },
     include: { server: { include: { provider: true } } },
   });
@@ -107,7 +107,7 @@ async function runOnHost(host: Service, command: string, timeout = 300000): Prom
 
 async function allocatePort(service: Service, host: Service): Promise<number> {
   const used = new Set<number>();
-  const apps = await prisma.service.findMany({
+  const apps = await serviceRepository.findMany({
     where: { orgId: service.orgId, catalogSlug: 'app' },
     select: { outputs: true },
   });
@@ -183,7 +183,7 @@ export interface DeployVariant {
 }
 
 export async function deployApp(serviceId: string, logger: JobLogger, variant?: DeployVariant): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const config = (service.config ?? {}) as AppConfig;
   const outputs = (service.outputs ?? {}) as AppOutputs;
@@ -295,7 +295,7 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
         jobId: variant?.jobId,
       };
       if (idx >= 0) previews[idx] = record; else previews.push(record);
-      await prisma.service.update({
+      await serviceRepository.update({
         where: { id: serviceId },
         data: { outputs: { ...outputs, previews } as any },
       });
@@ -309,7 +309,7 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
         image_tag: imageTag,
         previews: (outputs as any).previews,
       } as AppOutputs;
-      await prisma.service.update({
+      await serviceRepository.update({
         where: { id: serviceId },
         data: {
           ipAddress: host.ipAddress,
@@ -346,7 +346,7 @@ export async function deployApp(serviceId: string, logger: JobLogger, variant?: 
 // ---------------------------------------------------------------------------
 
 export async function rollbackApp(serviceId: string, logger: JobLogger): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const config = (service.config ?? {}) as AppConfig;
   const outputs = (service.outputs ?? {}) as AppOutputs;
@@ -356,7 +356,7 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
     throw new Error('App has not been deployed yet');
   }
 
-  const host = await prisma.service.findUnique({ where: { id: outputs.docker_host_id } });
+  const host = await serviceRepository.findUnique({ where: { id: outputs.docker_host_id } });
   if (!host) throw new Error('Docker Host service no longer exists');
 
   const prevSha = outputs.previous_sha;
@@ -386,7 +386,7 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
     previous_sha: outputs.commit_sha,
     image_tag: prevImage,
   };
-  await prisma.service.update({
+  await serviceRepository.update({
     where: { id: serviceId },
     data: { outputs: newOutputs as any },
   });
@@ -516,7 +516,7 @@ export async function postPreviewStatus(
 // ---------------------------------------------------------------------------
 
 export async function destroyPreview(serviceId: string, pr: string, logger: JobLogger): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const outputs = (service.outputs ?? {}) as AppOutputs & { previews?: any[] };
 
@@ -529,7 +529,7 @@ export async function destroyPreview(serviceId: string, pr: string, logger: JobL
 
   // Remove container + app dir on the host
   if (outputs.docker_host_id) {
-    const host = await prisma.service.findUnique({ where: { id: outputs.docker_host_id } });
+    const host = await serviceRepository.findUnique({ where: { id: outputs.docker_host_id } });
     if (host) {
       await runOnHost(host, `podman rm -f ${preview.container} 2>/dev/null || true`).catch((e) =>
         logger.warn(`Container removal failed: ${e.message}`),
@@ -564,7 +564,7 @@ export async function destroyPreview(serviceId: string, pr: string, logger: JobL
 
   // Drop from the previews array
   const next = previews.filter((p: any) => String(p.pr) !== String(pr));
-  await prisma.service.update({
+  await serviceRepository.update({
     where: { id: serviceId },
     data: { outputs: { ...outputs, previews: next } as any },
   });
@@ -577,7 +577,7 @@ export async function destroyPreview(serviceId: string, pr: string, logger: JobL
 // ---------------------------------------------------------------------------
 
 export async function destroyApp(serviceId: string, logger: JobLogger): Promise<void> {
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const outputs = (service.outputs ?? {}) as AppOutputs & { previews?: any[] };
 
@@ -591,7 +591,7 @@ export async function destroyApp(serviceId: string, logger: JobLogger): Promise<
   }
 
   if (outputs.docker_host_id && outputs.container_name) {
-    const host = await prisma.service.findUnique({ where: { id: outputs.docker_host_id } });
+    const host = await serviceRepository.findUnique({ where: { id: outputs.docker_host_id } });
     if (host) {
       const id8 = serviceId.slice(-8);
       await logger.info(`Removing container ${outputs.container_name} on ${host.name}...`);
@@ -618,7 +618,7 @@ export async function destroyApp(serviceId: string, logger: JobLogger): Promise<
   await fs.rm(path.join(APP_CACHE_ROOT, serviceId), { recursive: true, force: true }).catch(() => {});
 
   // Same contract as the terraform destroy flow: the service row is deleted
-  await prisma.service.delete({ where: { id: serviceId } });
+  await serviceRepository.delete({ where: { id: serviceId } });
 
   await logger.info('App destroyed');
 }

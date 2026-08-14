@@ -1,6 +1,7 @@
+import { jobRepository } from '../../repositories/job.js';
+import { serviceRepository } from '../../repositories/service.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 const execFileAsync = promisify(execFile);
@@ -12,15 +13,15 @@ export async function handleDbMigration(job: { data: { jobId: string; serviceId:
   const { jobId, serviceId, command } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
 
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: { server: true },
   });
 
   if (!service || !service.server?.ipAddress) {
-    await prisma.job.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Service or server IP not found' } });
+    await jobRepository.update({ where: { id: jobId }, data: { status: 'FAILED', completedAt: new Date(), error: 'Service or server IP not found' } });
     return;
   }
 
@@ -42,13 +43,13 @@ export async function handleDbMigration(job: { data: { jobId: string; serviceId:
     if (stderr) await logger.warn(stderr);
 
     await logger.info('Database migration completed');
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
   } catch (err: any) {
     await logger.error(`Database migration failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

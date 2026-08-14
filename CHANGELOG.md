@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Authorization tests for `requireOrg`, `requireServerAccess`, `requireServiceAccess`, and mutating routes per resource type (F-P5-001).
 - Centralized structured Pino logger with correlation IDs, replacing `console.log/error/warn` in the API (F-P6-003).
 - CycloneDX SBOM generation (`pnpm run sbom`) and GitLab CI job triggered on `pnpm-lock.yaml` changes (F-P4-002).
+- Repository layer (`src/repositories/`) introduced; all direct `prisma.<model>` calls migrated from routes, services, and job handlers to repository accessors (F-P1-004).
 - ESLint configuration and lint-blocking CI stage (F-P5-003, F-P1-002).
 - Liveness/readiness health probe endpoints (F-P6-001).
 - Exit strategy documentation (F-P8-005).

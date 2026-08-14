@@ -8,12 +8,13 @@
  *  4. Read outputs → update service record
  */
 
+import { containerHostRepository } from '../repositories/containerHost.js';
+import { serviceRepository } from '../repositories/service.js';
 import type { Service, Provider } from '../generated/prisma/client.js';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { prisma } from '../lib/prisma.js';
 import { TerraformRunner } from './terraform/runner.js';
 import { JobLogger } from '../jobs/log.js';
 import { generateEphemeralKeyPair, generateEphemeralKeyPairs, cleanupEphemeralKeyPair, type EphemeralKeyPair } from './ssh-keygen.js';
@@ -84,7 +85,7 @@ export class DeployEngine {
       if (!service.containerHostId) {
         throw new Error('Container host is required for container-mode deployment');
       }
-      const containerHost = await prisma.containerHost.findUnique({
+      const containerHost = await containerHostRepository.findUnique({
         where: { id: service.containerHostId },
       });
       if (!containerHost) {
@@ -108,7 +109,7 @@ export class DeployEngine {
     );
 
     // Save workspace path early so destroy can find terraform state if deploy fails midway
-    await prisma.service.update({
+    await serviceRepository.update({
       where: { id: service.id },
       data: { tfStatePath: workspacePath },
     });
@@ -158,7 +159,7 @@ export class DeployEngine {
       if (hasApexDep) {
         let apexServiceId = serviceConfig.apex_service_id as string | undefined;
         if (!apexServiceId) {
-          const apexService = await prisma.service.findFirst({
+          const apexService = await serviceRepository.findFirst({
             where: { orgId: service.orgId, catalogSlug: 'apex', status: 'RUNNING' },
             orderBy: { createdAt: 'desc' },
           });
@@ -334,7 +335,7 @@ export class DeployEngine {
           : Number(vmIdOutput)
         : null;
 
-      await prisma.service.update({
+      await serviceRepository.update({
         where: { id: service.id },
         data: {
           outputs: outputs as object,
@@ -348,7 +349,7 @@ export class DeployEngine {
       if (definition.slug === 'container-host' && ipAddress) {
         const portRangeStart = Number(tfvars['port_range_start'] ?? serviceConfig.port_range_start ?? 20000);
         const portRangeEnd = Number(tfvars['port_range_end'] ?? serviceConfig.port_range_end ?? 29999);
-        await prisma.containerHost.upsert({
+        await containerHostRepository.upsert({
           where: { serverId: service.serverId },
           update: {
             name: service.name,
@@ -432,14 +433,14 @@ export class DeployEngine {
 
         if (secretsBackend === 'local') {
           const encrypted = encrypt(JSON.stringify(allCreds));
-          await prisma.service.update({
+          await serviceRepository.update({
             where: { id: service.id },
             data: { credentials: encrypted },
           });
           await logger.info('Credentials stored (encrypted)');
         }
 
-        await prisma.service.update({
+        await serviceRepository.update({
           where: { id: service.id },
           data: { secretsBackend },
         });
@@ -705,7 +706,7 @@ export class DeployEngine {
         },
       };
 
-      await prisma.service.update({
+      await serviceRepository.update({
         where: { id: service.id },
         data: {
           vmId,
@@ -732,7 +733,7 @@ export class DeployEngine {
     // Container mode: stop + remove container and free port, then continue with DNS/DB cleanup.
     if (service.provisioningMode === 'container') {
       if (service.containerHostId) {
-        const containerHost = await prisma.containerHost.findUnique({
+        const containerHost = await containerHostRepository.findUnique({
           where: { id: service.containerHostId },
         });
         if (containerHost) {
@@ -898,7 +899,7 @@ export class DeployEngine {
     }
 
     // Clean up service record
-    await prisma.service.delete({ where: { id: service.id } });
+    await serviceRepository.delete({ where: { id: service.id } });
 
     await logger.info('Service destroyed');
     await logger.progress(100);

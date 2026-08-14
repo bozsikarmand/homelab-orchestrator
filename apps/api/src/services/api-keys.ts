@@ -1,5 +1,5 @@
+import { apiKeyRepository } from '../repositories/apiKey.js';
 import crypto from 'crypto';
-import { prisma } from '../lib/prisma.js';
 
 const KEY_PREFIX = 'ho_live_';
 
@@ -55,7 +55,7 @@ export async function createApiKey(
   const keyHash = hashApiKey(fullKey);
   const keyPrefix = fullKey.substring(0, KEY_PREFIX.length + 8); // ho_live_xxxxxxxx
 
-  const apiKey = await prisma.apiKey.create({
+  const apiKey = await apiKeyRepository.create({
     data: {
       orgId,
       userId,
@@ -90,7 +90,7 @@ export async function validateApiKey(key: string): Promise<{
 
   const keyHash = hashApiKey(key);
 
-  const apiKey = await prisma.apiKey.findUnique({
+  const apiKey = await apiKeyRepository.findUnique({
     where: { keyHash },
   });
 
@@ -102,7 +102,7 @@ export async function validateApiKey(key: string): Promise<{
   }
 
   // Update last used
-  await prisma.apiKey.update({
+  await apiKeyRepository.update({
     where: { id: apiKey.id },
     data: { lastUsedAt: new Date() },
   });
@@ -118,7 +118,7 @@ export async function validateApiKey(key: string): Promise<{
  * List API keys for an org (without sensitive data).
  */
 export async function listApiKeys(orgId: string) {
-  return prisma.apiKey.findMany({
+  return apiKeyRepository.findMany({
     where: { orgId },
     select: {
       id: true,
@@ -138,7 +138,7 @@ export async function listApiKeys(orgId: string) {
  * Delete an API key.
  */
 export async function deleteApiKey(keyId: string, orgId: string): Promise<void> {
-  const key = await prisma.apiKey.findFirst({
+  const key = await apiKeyRepository.findFirst({
     where: { id: keyId, orgId },
   });
 
@@ -146,7 +146,7 @@ export async function deleteApiKey(keyId: string, orgId: string): Promise<void> 
     throw new Error('API key not found');
   }
 
-  await prisma.apiKey.delete({ where: { id: keyId } });
+  await apiKeyRepository.delete({ where: { id: keyId } });
 }
 
 /**

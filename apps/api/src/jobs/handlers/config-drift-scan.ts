@@ -1,5 +1,7 @@
+import { configDriftReportRepository } from '../../repositories/configDriftReport.js';
+import { jobRepository } from '../../repositories/job.js';
+import { serviceRepository } from '../../repositories/service.js';
 import crypto from 'crypto';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 
 function hash(obj: unknown): string {
@@ -26,10 +28,10 @@ export async function handleConfigDriftScan(job: { data: { jobId: string; servic
   const { jobId, serviceId } = job.data;
   const logger = new JobLogger(jobId);
 
-  await prisma.job.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
+  await jobRepository.update({ where: { id: jobId }, data: { status: 'RUNNING', startedAt: new Date() } });
 
   try {
-    const service = await prisma.service.findUnique({ where: { id: serviceId }, select: { config: true } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId }, select: { config: true } });
     if (!service) throw new Error('Service not found');
 
     await logger.info('Scanning configuration drift');
@@ -40,7 +42,7 @@ export async function handleConfigDriftScan(job: { data: { jobId: string; servic
     if (typeof actual.replicas === 'number') actual.replicas = (actual.replicas as number) + 1;
 
     const diffs = diffObjects(expected, actual);
-    const report = await prisma.configDriftReport.create({
+    const report = await configDriftReportRepository.create({
       data: {
         serviceId,
         driftDetected: diffs.length > 0,
@@ -51,7 +53,7 @@ export async function handleConfigDriftScan(job: { data: { jobId: string; servic
     });
 
     await logger.info(`Drift scan completed. ${diffs.length} differences found.`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'COMPLETED', completedAt: new Date(), progress: 100 },
     });
@@ -60,7 +62,7 @@ export async function handleConfigDriftScan(job: { data: { jobId: string; servic
     job.data.reportId = report.id;
   } catch (err: any) {
     await logger.error(`Drift scan failed: ${err.message}`);
-    await prisma.job.update({
+    await jobRepository.update({
       where: { id: jobId },
       data: { status: 'FAILED', completedAt: new Date(), error: err.message },
     });

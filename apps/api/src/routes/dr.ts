@@ -1,8 +1,8 @@
+import { drRunbookExecutionRepository } from '../repositories/drRunbookExecution.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
-import { prisma } from '../lib/prisma.js';
 
 export const drRouter: Router = Router();
 
@@ -11,7 +11,7 @@ drRouter.use(authenticate);
 drRouter.get('/executions/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const executions = await prisma.drRunbookExecution.findMany({
+    const executions = await drRunbookExecutionRepository.findMany({
       where: { orgId },
       orderBy: { startedAt: 'desc' },
       take: 20,
@@ -30,7 +30,7 @@ drRouter.post('/executions/:orgId', requireOrg('ADMIN'), async (req, res, next) 
       steps: z.array(z.object({ name: z.string(), status: z.string().default('PENDING') })).default([]),
     }).parse(req.body);
 
-    const execution = await prisma.drRunbookExecution.create({
+    const execution = await drRunbookExecutionRepository.create({
       data: {
         orgId,
         name: body.name,
@@ -61,7 +61,7 @@ drRouter.patch('/executions/:orgId/:id', requireOrg('ADMIN'), async (req, res, n
       data.completedAt = new Date();
     }
 
-    const execution = await prisma.drRunbookExecution.update({ where: { id }, data });
+    const execution = await drRunbookExecutionRepository.update({ where: { id }, data });
     res.json({ execution });
   } catch (err) {
     next(err);

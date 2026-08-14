@@ -1,6 +1,8 @@
+import { inviteRepository } from '../repositories/invite.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
-import { prisma } from '../lib/prisma.js';
 import crypto from 'crypto';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
@@ -47,7 +49,7 @@ inviteRouter.post(
       const normalizedEmail = email.toLowerCase().trim();
 
       // Check for existing pending invite to same email
-      const existingInvite = await prisma.invite.findFirst({
+      const existingInvite = await inviteRepository.findFirst({
         where: { orgId, email: normalizedEmail, status: 'PENDING' },
       });
       if (existingInvite) {
@@ -55,7 +57,7 @@ inviteRouter.post(
       }
 
       const token = generateInviteToken();
-      const invite = await prisma.invite.create({
+      const invite = await inviteRepository.create({
         data: {
           email: normalizedEmail,
           orgId,
@@ -71,7 +73,7 @@ inviteRouter.post(
       });
 
       // Fetch inviter separately
-      const inviter = await prisma.user.findUnique({
+      const inviter = await userRepository.findUnique({
         where: { id: req.user!.userId },
         select: { name: true, email: true },
       });
@@ -116,14 +118,14 @@ inviteRouter.get(
   async (req, res, next) => {
     try {
       const orgId = asString(req.params.orgId) || req.user?.orgId;
-      const invites = await prisma.invite.findMany({
+      const invites = await inviteRepository.findMany({
         where: { orgId },
         orderBy: { createdAt: 'desc' },
       });
 
       // Fetch inviters separately
       const inviterIds = [...new Set(invites.map((i) => i.invitedById))];
-      const inviters = await prisma.user.findMany({
+      const inviters = await userRepository.findMany({
         where: { id: { in: inviterIds } },
         select: { id: true, name: true, email: true },
       });
@@ -146,7 +148,7 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
       throw new AppError(400, 'Token is required', 'INVALID_INPUT');
     }
 
-    const invite = await prisma.invite.findUnique({
+    const invite = await inviteRepository.findUnique({
       where: { token },
       include: { org: true },
     });
@@ -160,7 +162,7 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
     }
 
     if (invite.status === 'EXPIRED' || invite.expiresAt < new Date()) {
-      await prisma.invite.update({ where: { id: invite.id }, data: { status: 'EXPIRED' } });
+      await inviteRepository.update({ where: { id: invite.id }, data: { status: 'EXPIRED' } });
       throw new AppError(410, 'Invite has expired', 'INVITE_EXPIRED');
     }
 
@@ -189,7 +191,7 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
         const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
         const payload = await verifyKeycloakToken(accessToken, parsed.issuerUrl, parsed.clientId);
         const profile = await import('../utils/jwt.js').then((m) => m.extractKeycloakProfile(payload));
-        const user = await prisma.user.findFirst({ where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] } });
+        const user = await userRepository.findFirst({ where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] } });
         userId = user?.id;
       }
     }
@@ -199,19 +201,19 @@ inviteRouter.post('/accept/:token', async (req, res, next) => {
     }
 
     // Verify email matches invite
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await userRepository.findUnique({ where: { id: userId } });
     if (!user || user.email.toLowerCase() !== invite.email.toLowerCase()) {
       throw new AppError(403, 'Invite email does not match authenticated user', 'EMAIL_MISMATCH');
     }
 
     // Add user to org
-    await prisma.orgMember.upsert({
+    await orgMemberRepository.upsert({
       where: { orgId_userId: { orgId: invite.orgId, userId } },
       create: { orgId: invite.orgId, userId, role: invite.role },
       update: { role: invite.role },
     });
 
-    await prisma.invite.update({
+    await inviteRepository.update({
       where: { id: invite.id },
       data: { status: 'ACCEPTED', acceptedAt: new Date() },
     });
@@ -245,7 +247,7 @@ inviteRouter.delete(
         throw new AppError(400, 'Invite ID is required', 'INVALID_INPUT');
       }
 
-      const invite = await prisma.invite.findFirst({
+      const invite = await inviteRepository.findFirst({
         where: { id, orgId },
       });
 
@@ -257,7 +259,7 @@ inviteRouter.delete(
         throw new AppError(409, 'Only pending invites can be revoked', 'INVITE_NOT_PENDING');
       }
 
-      await prisma.invite.update({
+      await inviteRepository.update({
         where: { id },
         data: { status: 'EXPIRED' },
       });

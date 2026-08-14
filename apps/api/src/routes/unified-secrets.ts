@@ -1,3 +1,6 @@
+import { jobRepository } from '../repositories/job.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { organizationRepository } from '../repositories/organization.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
@@ -5,7 +8,6 @@ import { requirePlatformAdmin } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { jobQueue } from '../lib/queue.js';
-import { prisma } from '../lib/prisma.js';
 import { buildRotationPlan, type RotationStepId } from '../services/unified-rotation.js';
 
 export const unifiedSecretsRouter: Router = Router();
@@ -61,11 +63,11 @@ unifiedSecretsRouter.post('/rotate-all', requirePlatformAdmin, async (req, res, 
     }
 
     const orgId = req.user!.orgId
-      || (await prisma.orgMember.findFirst({
+      || (await orgMemberRepository.findFirst({
         where: { userId: req.user!.userId },
         select: { orgId: true },
       }))?.orgId
-      || (await prisma.organization.findFirst({
+      || (await organizationRepository.findFirst({
         select: { id: true },
       }))?.id
       || '';
@@ -73,7 +75,7 @@ unifiedSecretsRouter.post('/rotate-all', requirePlatformAdmin, async (req, res, 
       throw new AppError(400, 'No organization context found for user', 'INVALID_INPUT');
     }
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         type: 'ROTATE_ALL_SECRETS',
         orgId,

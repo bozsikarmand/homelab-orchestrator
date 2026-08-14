@@ -1,3 +1,4 @@
+import { providerRepository } from '../repositories/provider.js';
 import { updateEnvValue } from '../lib/env-writer.js';
 import { getConfigService } from './config.js';
 import { getOpenBaoClient } from './openbao.js';
@@ -232,13 +233,13 @@ export async function rotateProxmoxApiToken(): Promise<ExternalRotationResult> {
   try {
     const { prisma } = await import('../lib/prisma.js');
     const oldTokenId = `${parts.user}@${parts.realm}!${parts.tokenName}`;
-    const providers = await prisma.provider.findMany({
+    const providers = await providerRepository.findMany({
       where: { type: 'PROXMOX' },
     });
     for (const provider of providers) {
       const creds = (provider.credentials ?? {}) as Record<string, unknown>;
       if (creds.apiToken === currentToken || creds.tokenId === oldTokenId) {
-        await prisma.provider.update({
+        await providerRepository.update({
           where: { id: provider.id },
           data: {
             credentials: {

@@ -1,6 +1,8 @@
+import { jobRepository } from '../repositories/job.js';
+import { jobLogRepository } from '../repositories/jobLog.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
 import { logger } from '../lib/logger.js';
 import { Router, Request, Response } from 'express';
-import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 
 export const eventsRouter: Router = Router();
@@ -45,7 +47,7 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   const jobId = (req.params as Record<string, string>).jobId;
 
   // Verify job exists and user has access (org membership)
-  const job = await prisma.job.findUnique({
+  const job = await jobRepository.findUnique({
     where: { id: jobId },
   });
 
@@ -56,7 +58,7 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
 
   // Check org access
   if (!req.user!.isPlatformAdmin) {
-    const member = await prisma.orgMember.findUnique({
+    const member = await orgMemberRepository.findUnique({
       where: { orgId_userId: { orgId: job.orgId, userId: req.user!.userId } },
     });
     if (!member) {
@@ -75,7 +77,7 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   safeWrite(res, `event: connected\ndata: ${JSON.stringify({ jobId })}\n\n`);
 
   // Replay existing logs
-  const existingLogs = await prisma.jobLog.findMany({
+  const existingLogs = await jobLogRepository.findMany({
     where: { jobId },
     orderBy: { createdAt: 'asc' },
   });

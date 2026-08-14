@@ -1,10 +1,13 @@
+import { backupRepository } from '../repositories/backup.js';
+import { backupScheduleRepository } from '../repositories/backupSchedule.js';
+import { providerRepository } from '../repositories/provider.js';
+import { serviceRepository } from '../repositories/service.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
 import { readdir, stat, unlink } from 'fs/promises';
-import { prisma } from '../lib/prisma.js';
 import { createProvider } from '../providers/registry.js';
 import { JobLogger } from '../jobs/log.js';
 import type { BackupType } from '../generated/prisma/client.js';
@@ -316,7 +319,7 @@ export class BackupService {
    * SSH-based OpenBao backup (fallback when API raft snapshot unavailable).
    */
   private async sshBackupOpenBao(targetFile: string, logger: JobLogger): Promise<void> {
-    const openbaoService = await prisma.service.findFirst({
+    const openbaoService = await serviceRepository.findFirst({
       where: { catalogSlug: 'openbao', status: 'RUNNING' },
       include: { server: { include: { provider: true } } },
     });
@@ -374,7 +377,7 @@ export class BackupService {
     let vmIds: number[] = config?.vmIds ?? [];
 
     if (vmIds.length === 0) {
-      const services = await prisma.service.findMany({
+      const services = await serviceRepository.findMany({
         where: { status: 'RUNNING', vmId: { not: null } },
         select: { vmId: true },
       });
@@ -385,7 +388,7 @@ export class BackupService {
       throw new Error('No VMs to snapshot');
     }
 
-    const provider = await prisma.provider.findFirst({
+    const provider = await providerRepository.findFirst({
       where: { type: 'PROXMOX', status: 'CONNECTED' },
     });
 
@@ -422,7 +425,7 @@ export class BackupService {
   ): Promise<BackupResult> {
     const { serviceId, method = 'expdp', includeApexExport = true } = config;
 
-    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new Error('Service not found');
     if (service.catalogSlug !== 'apex') throw new Error('Service is not an APEX service');
 
@@ -524,7 +527,7 @@ export class BackupService {
     if (config?.serviceId) where.id = config.serviceId;
     else where.catalogSlug = 'game-server'; // Default: back up all game servers
 
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where,
       select: { id: true, name: true, ipAddress: true, catalogSlug: true, server: { select: { provider: { select: { credentials: true } } } } },
     });
@@ -744,7 +747,7 @@ export class BackupService {
    */
   async cleanupExpired(logger: JobLogger): Promise<number> {
     // Mark expired DB records
-    const expired = await prisma.backup.findMany({
+    const expired = await backupRepository.findMany({
       where: {
         status: 'COMPLETED',
         expiresAt: { lt: new Date() },
@@ -753,7 +756,7 @@ export class BackupService {
 
     let cleaned = 0;
     for (const backup of expired) {
-      await prisma.backup.update({
+      await backupRepository.update({
         where: { id: backup.id },
         data: { status: 'EXPIRED' },
       });
@@ -772,13 +775,13 @@ export class BackupService {
     }
 
     // Cleanup old VM snapshots
-    const vmSchedule = await prisma.backupSchedule.findFirst({
+    const vmSchedule = await backupScheduleRepository.findFirst({
       where: { type: 'VM_SNAPSHOT', enabled: true },
     });
 
     if (vmSchedule) {
       const cutoff = new Date(Date.now() - vmSchedule.retentionDays * 24 * 60 * 60 * 1000);
-      const oldVmBackups = await prisma.backup.findMany({
+      const oldVmBackups = await backupRepository.findMany({
         where: {
           type: 'VM_SNAPSHOT',
           status: 'COMPLETED',
@@ -789,7 +792,7 @@ export class BackupService {
       for (const backup of oldVmBackups) {
         const meta = backup.metadata as Record<string, unknown> | null;
         if (meta?.vmSnapshots) {
-          const provider = await prisma.provider.findFirst({
+          const provider = await providerRepository.findFirst({
             where: { type: 'PROXMOX', status: 'CONNECTED' },
           });
 
@@ -804,7 +807,7 @@ export class BackupService {
           }
         }
 
-        await prisma.backup.update({
+        await backupRepository.update({
           where: { id: backup.id },
           data: { status: 'EXPIRED' },
         });

@@ -1,5 +1,6 @@
+import { backupRepository } from '../../repositories/backup.js';
+import { backupScheduleRepository } from '../../repositories/backupSchedule.js';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { BackupService } from '../../services/backup.js';
 import type { BackupType } from '../../generated/prisma/client.js';
@@ -14,13 +15,13 @@ export async function handleBackupCreate(job: Job): Promise<void> {
   const service = new BackupService();
 
   const schedule = scheduleId
-    ? await prisma.backupSchedule.findUnique({ where: { id: scheduleId } })
+    ? await backupScheduleRepository.findUnique({ where: { id: scheduleId } })
     : null;
 
   const retentionDays = schedule?.retentionDays ?? 7;
   const expiresAt = new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000);
 
-  const backup = await prisma.backup.create({
+  const backup = await backupRepository.create({
     data: {
       type: backupType,
       status: 'RUNNING',
@@ -74,7 +75,7 @@ export async function handleBackupCreate(job: Job): Promise<void> {
       case 'VM_SNAPSHOT': {
         const config = schedule?.config as { vmIds?: number[] } | undefined;
         const vmResult = await service.backupVmSnapshots(logger, config);
-        await prisma.backup.update({
+        await backupRepository.update({
           where: { id: backup.id },
           data: {
             status: 'COMPLETED',
@@ -85,7 +86,7 @@ export async function handleBackupCreate(job: Job): Promise<void> {
         await logger.info(`VM snapshots created: ${vmResult.vmSnapshots.length}`);
         await logger.progress(100);
         if (schedule) {
-          await prisma.backupSchedule.update({
+          await backupScheduleRepository.update({
             where: { id: schedule.id },
             data: { lastRunAt: new Date() },
           });
@@ -99,7 +100,7 @@ export async function handleBackupCreate(job: Job): Promise<void> {
 
     await logger.progress(90);
 
-    await prisma.backup.update({
+    await backupRepository.update({
       where: { id: backup.id },
       data: {
         status: 'COMPLETED',
@@ -122,13 +123,13 @@ export async function handleBackupCreate(job: Job): Promise<void> {
     await logger.progress(100);
 
     if (schedule) {
-      await prisma.backupSchedule.update({
+      await backupScheduleRepository.update({
         where: { id: schedule.id },
         data: { lastRunAt: new Date() },
       });
     }
   } catch (err: any) {
-    await prisma.backup.update({
+    await backupRepository.update({
       where: { id: backup.id },
       data: {
         status: 'FAILED',

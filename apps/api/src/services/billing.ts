@@ -1,3 +1,6 @@
+import { organizationRepository } from '../repositories/organization.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
 import { logger } from '../lib/logger.js';
 import Stripe from 'stripe';
 import { prisma } from '../lib/prisma.js';
@@ -72,7 +75,7 @@ async function getOrCreateCustomer(orgId: string): Promise<string> {
     metadata: { orgId: org.id, orgSlug: org.slug },
   });
 
-  await prisma.organization.update({
+  await organizationRepository.update({
     where: { id: orgId },
     data: { stripeCustomerId: customer.id },
   });
@@ -136,7 +139,7 @@ export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
       const plan = session.metadata?.plan as OrgPlan | undefined;
 
       if (orgId && plan) {
-        await prisma.organization.update({
+        await organizationRepository.update({
           where: { id: orgId },
           data: {
             plan,
@@ -155,7 +158,7 @@ export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
         const status = subscription.status;
         if (status === 'active' || status === 'trialing') {
           const plan = (subscription.metadata?.plan as OrgPlan) || 'PRO';
-          await prisma.organization.update({
+          await organizationRepository.update({
             where: { id: orgId },
             data: { plan },
           });
@@ -169,7 +172,7 @@ export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
       const orgId = subscription.metadata?.orgId;
 
       if (orgId) {
-        await prisma.organization.update({
+        await organizationRepository.update({
           where: { id: orgId },
           data: {
             plan: 'FREE',
@@ -184,7 +187,7 @@ export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
       const invoice = event.data.object as Stripe.Invoice;
       const customerId = invoice.customer as string;
 
-      const org = await prisma.organization.findFirst({
+      const org = await organizationRepository.findFirst({
         where: { stripeCustomerId: customerId },
       });
 
@@ -209,7 +212,7 @@ export async function canAddServer(orgId: string): Promise<boolean> {
   const limits = PLAN_LIMITS[org.plan];
   if (limits.maxServers === -1) return true;
 
-  const count = await prisma.server.count({ where: { orgId } });
+  const count = await serverRepository.count({ where: { orgId } });
   return count < limits.maxServers;
 }
 
@@ -225,7 +228,7 @@ export async function canAddService(orgId: string): Promise<boolean> {
   const limits = PLAN_LIMITS[org.plan];
   if (limits.maxServices === -1) return true;
 
-  const count = await prisma.service.count({ where: { orgId } });
+  const count = await serviceRepository.count({ where: { orgId } });
   return count < limits.maxServices;
 }
 
@@ -251,8 +254,8 @@ export async function getPlanInfo(orgId: string) {
   });
 
   const limits = PLAN_LIMITS[org.plan];
-  const serverCount = await prisma.server.count({ where: { orgId } });
-  const serviceCount = await prisma.service.count({ where: { orgId } });
+  const serverCount = await serverRepository.count({ where: { orgId } });
+  const serviceCount = await serviceRepository.count({ where: { orgId } });
 
   return {
     plan: org.plan,

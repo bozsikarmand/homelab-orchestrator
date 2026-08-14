@@ -1,3 +1,4 @@
+import { organizationRepository } from '../repositories/organization.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -5,7 +6,6 @@ import crypto from 'crypto';
 import { getAuthorizationUrl, handleCallback, isOidcEnabled, clearOidcCache } from '../services/oidc.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
-import { prisma } from '../lib/prisma.js';
 import { audit, getAuditContext } from '../services/audit.js';
 import { setAuthCookies } from '../utils/cookies.js';
 
@@ -18,7 +18,7 @@ const pendingStates = new Map<string, { orgId: string; nonce: string; expiresAt:
 ssoRouter.get('/status/:orgSlug', async (req, res) => {
   try {
     const orgSlug = req.params.orgSlug as string;
-    const org = await prisma.organization.findUnique({
+    const org = await organizationRepository.findUnique({
       where: { slug: orgSlug },
       select: { id: true, name: true, settings: true },
     });
@@ -139,7 +139,7 @@ ssoRouter.put('/config', authenticate, requireOrg('ADMIN'), async (req, res) => 
 
     const data = schema.parse(req.body);
 
-    const org = await prisma.organization.findUnique({
+    const org = await organizationRepository.findUnique({
       where: { id: data.orgId },
       select: { settings: true },
     });
@@ -159,7 +159,7 @@ ssoRouter.put('/config', authenticate, requireOrg('ADMIN'), async (req, res) => 
       label: data.label,
     };
 
-    await prisma.organization.update({
+    await organizationRepository.update({
       where: { id: data.orgId },
       data: { settings },
     });
@@ -188,7 +188,7 @@ ssoRouter.delete('/config/:orgId', authenticate, requireOrg('ADMIN'), async (req
   try {
     const orgId = req.params.orgId as string;
 
-    const org = await prisma.organization.findUnique({
+    const org = await organizationRepository.findUnique({
       where: { id: orgId },
       select: { settings: true },
     });
@@ -200,7 +200,7 @@ ssoRouter.delete('/config/:orgId', authenticate, requireOrg('ADMIN'), async (req
     const settings = (org.settings as Record<string, any>) || {};
     delete settings.oidc;
 
-    await prisma.organization.update({
+    await organizationRepository.update({
       where: { id: orgId },
       data: { settings },
     });

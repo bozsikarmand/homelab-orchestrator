@@ -1,3 +1,15 @@
+import { alertRepository } from '../repositories/alert.js';
+import { alertRuleRepository } from '../repositories/alertRule.js';
+import { ctLogMonitorRepository } from '../repositories/ctLogMonitor.js';
+import { firewallRuleRepository } from '../repositories/firewallRule.js';
+import { healthCheckResultRepository } from '../repositories/healthCheckResult.js';
+import { incidentRepository } from '../repositories/incident.js';
+import { jobRepository } from '../repositories/job.js';
+import { maintenanceWindowRepository } from '../repositories/maintenanceWindow.js';
+import { organizationRepository } from '../repositories/organization.js';
+import { securityScanRepository } from '../repositories/securityScan.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import tls from 'tls';
@@ -38,7 +50,7 @@ monitoringRouter.get('/health', async (_req, res, next) => {
 monitoringRouter.get('/health/:targetType/:targetId', async (req, res, next) => {
   try {
     const limit = Math.min(Number(req.query.limit) || 100, 1000);
-    const results = await prisma.healthCheckResult.findMany({
+    const results = await healthCheckResultRepository.findMany({
       where: {
         targetType: req.params.targetType as any,
         targetId: req.params.targetId as string,
@@ -58,7 +70,7 @@ monitoringRouter.get('/resources', async (req, res, next) => {
     const hours = Math.min(Number(req.query.hours) || 24, 720);
     const since = new Date(Date.now() - hours * 60 * 60 * 1000);
 
-    const results = await prisma.healthCheckResult.findMany({
+    const results = await healthCheckResultRepository.findMany({
       where: {
         targetType: 'SERVER',
         checkedAt: { gte: since },
@@ -89,8 +101,8 @@ monitoringRouter.get('/resources', async (req, res, next) => {
 // SSL certificate expiry for public service endpoints
 monitoringRouter.get('/ssl', async (_req, res, next) => {
   try {
-    const orgs = await prisma.organization.findMany({ select: { id: true, domain: true } });
-    const services = await prisma.service.findMany({
+    const orgs = await organizationRepository.findMany({ select: { id: true, domain: true } });
+    const services = await serviceRepository.findMany({
       where: { status: 'RUNNING' },
       select: { id: true, name: true, catalogSlug: true, config: true, orgId: true },
     });
@@ -136,7 +148,7 @@ monitoringRouter.get('/ssl', async (_req, res, next) => {
 monitoringRouter.get('/security-scans/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const scans = await prisma.securityScan.findMany({
+    const scans = await securityScanRepository.findMany({
       where: { orgId },
       orderBy: { createdAt: 'desc' },
       take: 20,
@@ -157,7 +169,7 @@ monitoringRouter.post('/security-scan', requireOrg('ADMIN'), async (req, res, ne
       target: z.string().optional(),
     }).parse(req.body);
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId: body.orgId,
         type: 'SECURITY_SCAN',
@@ -203,8 +215,8 @@ monitoringRouter.get('/summary', async (_req, res, next) => {
     const backups = latest.filter((r) => r.targetType === 'BACKUP');
     const certs = latest.filter((r) => r.targetType === 'CERTIFICATE');
 
-    const firingAlerts = await prisma.alert.count({ where: { status: 'FIRING' } });
-    const acknowledgedAlerts = await prisma.alert.count({ where: { status: 'ACKNOWLEDGED' } });
+    const firingAlerts = await alertRepository.count({ where: { status: 'FIRING' } });
+    const acknowledgedAlerts = await alertRepository.count({ where: { status: 'ACKNOWLEDGED' } });
 
     const hasDown = latest.some((r) => r.status === 'DOWN');
     const hasDegraded = latest.some((r) => r.status === 'DEGRADED');
@@ -242,7 +254,7 @@ monitoringRouter.get('/alerts', async (req, res, next) => {
     const where: Record<string, unknown> = {};
     if (status) where.status = status;
 
-    const alerts = await prisma.alert.findMany({
+    const alerts = await alertRepository.findMany({
       where,
       orderBy: { firedAt: 'desc' },
       take: 100,
@@ -256,7 +268,7 @@ monitoringRouter.get('/alerts', async (req, res, next) => {
 
 monitoringRouter.post('/alerts/:id/acknowledge', requirePlatformAdmin, async (req, res, next) => {
   try {
-    const alert = await prisma.alert.update({
+    const alert = await alertRepository.update({
       where: { id: req.params.id as string },
       data: {
         status: 'ACKNOWLEDGED',
@@ -274,7 +286,7 @@ monitoringRouter.post('/alerts/:id/acknowledge', requirePlatformAdmin, async (re
 
 monitoringRouter.get('/rules', requirePlatformAdmin, async (_req, res, next) => {
   try {
-    const rules = await prisma.alertRule.findMany({ orderBy: { name: 'asc' } });
+    const rules = await alertRuleRepository.findMany({ orderBy: { name: 'asc' } });
     res.json({ rules });
   } catch (err) {
     next(err);
@@ -290,7 +302,7 @@ monitoringRouter.put('/rules/:id', requirePlatformAdmin, async (req, res, next) 
       channels: z.array(z.string()).optional(),
     }).parse(req.body);
 
-    const rule = await prisma.alertRule.update({
+    const rule = await alertRuleRepository.update({
       where: { id: req.params.id as string },
       data: body,
     });
@@ -314,7 +326,7 @@ monitoringRouter.post('/rules', requirePlatformAdmin, async (req, res, next) => 
       channels: z.array(z.string()).default(['in_app']),
     }).parse(req.body);
 
-    const rule = await prisma.alertRule.create({ data: body });
+    const rule = await alertRuleRepository.create({ data: body });
     res.status(201).json({ rule });
   } catch (err) {
     next(err);
@@ -323,7 +335,7 @@ monitoringRouter.post('/rules', requirePlatformAdmin, async (req, res, next) => 
 
 monitoringRouter.delete('/rules/:id', requirePlatformAdmin, async (req, res, next) => {
   try {
-    await prisma.alertRule.delete({ where: { id: req.params.id as string } });
+    await alertRuleRepository.delete({ where: { id: req.params.id as string } });
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -335,7 +347,7 @@ monitoringRouter.delete('/rules/:id', requirePlatformAdmin, async (req, res, nex
 monitoringRouter.get('/maintenance-windows/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const windows = await prisma.maintenanceWindow.findMany({
+    const windows = await maintenanceWindowRepository.findMany({
       where: { orgId },
       orderBy: { startsAt: 'asc' },
     });
@@ -355,7 +367,7 @@ monitoringRouter.post('/maintenance-windows/:orgId', requireOrg('ADMIN'), async 
       recurring: z.boolean().default(false),
     }).parse(req.body);
 
-    const window = await prisma.maintenanceWindow.create({
+    const window = await maintenanceWindowRepository.create({
       data: { orgId, ...body, startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt) },
     });
     res.status(201).json({ window });
@@ -379,7 +391,7 @@ monitoringRouter.put('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), asy
     if (body.startsAt) data.startsAt = new Date(body.startsAt);
     if (body.endsAt) data.endsAt = new Date(body.endsAt);
 
-    const window = await prisma.maintenanceWindow.update({ where: { id }, data });
+    const window = await maintenanceWindowRepository.update({ where: { id }, data });
     res.json({ window });
   } catch (err) {
     next(err);
@@ -388,7 +400,7 @@ monitoringRouter.put('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), asy
 
 monitoringRouter.delete('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    await prisma.maintenanceWindow.delete({ where: { id: (req.params as Record<string, string>).id } });
+    await maintenanceWindowRepository.delete({ where: { id: (req.params as Record<string, string>).id } });
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -400,7 +412,7 @@ monitoringRouter.delete('/maintenance-windows/:orgId/:id', requireOrg('ADMIN'), 
 monitoringRouter.get('/firewall-rules/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const rules = await prisma.firewallRule.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
+    const rules = await firewallRuleRepository.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
     res.json({ rules });
   } catch (err) {
     next(err);
@@ -420,7 +432,7 @@ monitoringRouter.post('/firewall-rules/:orgId', requireOrg('ADMIN'), async (req,
       action: z.enum(['ALLOW', 'DENY']),
     }).parse(req.body);
 
-    const rule = await prisma.firewallRule.create({ data: { orgId, ...body } });
+    const rule = await firewallRuleRepository.create({ data: { orgId, ...body } });
     res.status(201).json({ rule });
   } catch (err) {
     next(err);
@@ -441,7 +453,7 @@ monitoringRouter.put('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (r
       enabled: z.boolean().optional(),
     }).parse(req.body);
 
-    const rule = await prisma.firewallRule.update({ where: { id }, data: body });
+    const rule = await firewallRuleRepository.update({ where: { id }, data: body });
     res.json({ rule });
   } catch (err) {
     next(err);
@@ -450,7 +462,7 @@ monitoringRouter.put('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (r
 
 monitoringRouter.delete('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    await prisma.firewallRule.delete({ where: { id: (req.params as Record<string, string>).id } });
+    await firewallRuleRepository.delete({ where: { id: (req.params as Record<string, string>).id } });
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -461,7 +473,7 @@ monitoringRouter.delete('/firewall-rules/:orgId/:id', requireOrg('ADMIN'), async
 monitoringRouter.get('/ct-logs/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const monitors = await prisma.ctLogMonitor.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
+    const monitors = await ctLogMonitorRepository.findMany({ where: { orgId }, orderBy: { createdAt: 'asc' } });
     res.json({ monitors });
   } catch (err) {
     next(err);
@@ -473,12 +485,12 @@ monitoringRouter.post('/ct-logs/:orgId', requireOrg('ADMIN'), async (req, res, n
     const orgId = (req.params as Record<string, string>).orgId;
     const body = z.object({ domain: z.string().min(1) }).parse(req.body);
 
-    let monitor = await prisma.ctLogMonitor.findFirst({ where: { orgId, domain: body.domain } });
+    let monitor = await ctLogMonitorRepository.findFirst({ where: { orgId, domain: body.domain } });
     if (!monitor) {
-      monitor = await prisma.ctLogMonitor.create({ data: { orgId, domain: body.domain } });
+      monitor = await ctLogMonitorRepository.create({ data: { orgId, domain: body.domain } });
     }
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: { orgId, type: 'SECURITY_SCAN', triggeredById: req.user!.userId },
     });
     await jobQueue.add('ct-log-check', { jobId: job.id, monitorId: monitor.id }, { attempts: 1 });
@@ -493,7 +505,7 @@ monitoringRouter.post('/ct-logs/:orgId', requireOrg('ADMIN'), async (req, res, n
 monitoringRouter.get('/incidents/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const incidents = await prisma.incident.findMany({
+    const incidents = await incidentRepository.findMany({
       where: { orgId },
       orderBy: { startedAt: 'desc' },
     });
@@ -514,7 +526,7 @@ monitoringRouter.post('/incidents/:orgId', requireOrg('ADMIN'), async (req, res,
       postMortem: z.string().optional(),
     }).parse(req.body);
 
-    const incident = await prisma.incident.create({
+    const incident = await incidentRepository.create({
       data: {
         orgId,
         title: body.title,
@@ -548,7 +560,7 @@ monitoringRouter.put('/incidents/:orgId/:id', requireOrg('ADMIN'), async (req, r
       data.resolvedAt = new Date();
     }
 
-    const incident = await prisma.incident.update({ where: { id }, data });
+    const incident = await incidentRepository.update({ where: { id }, data });
     res.json({ incident });
   } catch (err) {
     next(err);
@@ -557,7 +569,7 @@ monitoringRouter.put('/incidents/:orgId/:id', requireOrg('ADMIN'), async (req, r
 
 monitoringRouter.delete('/incidents/:orgId/:id', requireOrg('ADMIN'), async (req, res, next) => {
   try {
-    await prisma.incident.delete({ where: { id: (req.params as Record<string, string>).id } });
+    await incidentRepository.delete({ where: { id: (req.params as Record<string, string>).id } });
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -571,14 +583,14 @@ monitoringRouter.get('/uptime/:orgId', requireOrg('VIEWER'), async (req, res, ne
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const [services, servers] = await Promise.all([
-      prisma.service.findMany({ where: { orgId }, select: { id: true, name: true } }),
-      prisma.server.findMany({ where: { orgId }, select: { id: true, name: true } }),
+      serviceRepository.findMany({ where: { orgId }, select: { id: true, name: true } }),
+      serverRepository.findMany({ where: { orgId }, select: { id: true, name: true } }),
     ]);
 
     const serviceIds = new Set(services.map((s) => s.id));
     const serverIds = new Set(servers.map((s) => s.id));
 
-    const results = await prisma.healthCheckResult.findMany({
+    const results = await healthCheckResultRepository.findMany({
       where: {
         checkedAt: { gte: since },
         OR: [

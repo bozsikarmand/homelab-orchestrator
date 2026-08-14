@@ -1,3 +1,14 @@
+import { backupRepository } from '../repositories/backup.js';
+import { backupIntegrityReportRepository } from '../repositories/backupIntegrityReport.js';
+import { jobRepository } from '../repositories/job.js';
+import { ldapDirectoryConfigRepository } from '../repositories/ldapDirectoryConfig.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { organizationRepository } from '../repositories/organization.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
+import { teamRepository } from '../repositories/team.js';
+import { teamQuotaRepository } from '../repositories/teamQuota.js';
+import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -23,7 +34,7 @@ export const orgsRouter: Router = Router();
 // List user's organizations
 orgsRouter.get('/', authenticate, async (req, res) => {
   try {
-    const memberships = await prisma.orgMember.findMany({
+    const memberships = await orgMemberRepository.findMany({
       where: { userId: req.user!.userId },
       include: {
         org: {
@@ -49,12 +60,12 @@ orgsRouter.get('/:orgId/costs', authenticate, requireOrg('VIEWER'), async (req, 
   try {
     const orgId = (req.params as Record<string, string>).orgId;
 
-    const servers = await prisma.server.findMany({
+    const servers = await serverRepository.findMany({
       where: { orgId },
       select: { id: true, name: true, costCurrency: true, costPerHour: true, status: true },
     });
 
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { orgId },
       select: { id: true, name: true, catalogSlug: true, costCurrency: true, monthlyCost: true, status: true },
     });
@@ -80,7 +91,7 @@ orgsRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, res) =
   try {
     const orgId = (req.params as Record<string, string>).orgId;
 
-    const org = await prisma.organization.findUnique({
+    const org = await organizationRepository.findUnique({
       where: { id: orgId },
       include: {
         _count: { select: { members: true, servers: true, services: true, jobs: true } },
@@ -108,7 +119,7 @@ orgsRouter.post('/', authenticate, async (req, res) => {
   try {
     const data = createOrgSchema.parse(req.body);
 
-    const existing = await prisma.organization.findUnique({
+    const existing = await organizationRepository.findUnique({
       where: { slug: data.slug },
     });
 
@@ -157,7 +168,7 @@ orgsRouter.patch('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) 
 
     const data = updateSchema.parse(req.body);
 
-    const org = await prisma.organization.update({
+    const org = await organizationRepository.update({
       where: { id: orgId },
       data,
     });
@@ -184,7 +195,7 @@ orgsRouter.get('/:orgId/members', authenticate, requireOrg('VIEWER'), async (req
   try {
     const orgId = (req.params as Record<string, string>).orgId;
 
-    const members = await prisma.orgMember.findMany({
+    const members = await orgMemberRepository.findMany({
       where: { orgId },
       include: {
         user: { select: { id: true, email: true, name: true, createdAt: true } },
@@ -210,19 +221,19 @@ orgsRouter.post('/:orgId/members', authenticate, requireOrg('ADMIN'), async (req
 
     const { email, role } = addMemberSchema.parse(req.body);
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await userRepository.findUnique({ where: { email } });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const existing = await prisma.orgMember.findUnique({
+    const existing = await orgMemberRepository.findUnique({
       where: { orgId_userId: { orgId, userId: user.id } },
     });
     if (existing) {
       return res.status(400).json({ error: 'User is already a member' });
     }
 
-    const member = await prisma.orgMember.create({
+    const member = await orgMemberRepository.create({
       data: { orgId, userId: user.id, role },
       include: {
         user: { select: { id: true, email: true, name: true } },
@@ -251,7 +262,7 @@ orgsRouter.delete('/:orgId/members/:memberId', authenticate, requireOrg('ADMIN')
   try {
     const { memberId } = req.params as Record<string, string>;
 
-    const member = await prisma.orgMember.findUnique({
+    const member = await orgMemberRepository.findUnique({
       where: { id: memberId },
       include: { user: { select: { email: true } } },
     });
@@ -264,7 +275,7 @@ orgsRouter.delete('/:orgId/members/:memberId', authenticate, requireOrg('ADMIN')
       return res.status(400).json({ error: 'Cannot remove the owner' });
     }
 
-    await prisma.orgMember.delete({ where: { id: memberId } });
+    await orgMemberRepository.delete({ where: { id: memberId } });
 
     await auditRequest(req, {
       action: 'ORG_MEMBER_REMOVED',
@@ -359,13 +370,13 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
     for (const def of definitions) {
       if (!def.name || !def.catalogSlug || !def.serverId) continue;
 
-      const existing = await prisma.service.findFirst({
+      const existing = await serviceRepository.findFirst({
         where: { orgId, name: def.name },
         select: { id: true, status: true },
       });
 
       if (existing) {
-        await prisma.service.update({
+        await serviceRepository.update({
           where: { id: existing.id },
           data: {
             catalogSlug: def.catalogSlug,
@@ -375,7 +386,7 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
         });
         results.push({ name: def.name, action: 'updated', serviceId: existing.id });
       } else {
-        const created = await prisma.service.create({
+        const created = await serviceRepository.create({
           data: {
             orgId,
             serverId: def.serverId,
@@ -411,7 +422,7 @@ orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async
     const orgId = (req.params as Record<string, string>).orgId;
     const { requireMfa } = z.object({ requireMfa: z.boolean() }).parse(req.body);
 
-    const org = await prisma.organization.update({
+    const org = await organizationRepository.update({
       where: { id: orgId },
       data: { requireMfa },
       select: { id: true, name: true, requireMfa: true },
@@ -434,7 +445,7 @@ orgsRouter.patch('/:orgId/require-mfa', authenticate, requireOrg('ADMIN'), async
 orgsRouter.get('/:orgId/teams', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const teams = await prisma.team.findMany({
+    const teams = await teamRepository.findMany({
       where: { orgId },
       include: { members: { include: { user: { select: { id: true, email: true, name: true } } } }, quota: true },
       orderBy: { createdAt: 'asc' },
@@ -449,7 +460,7 @@ orgsRouter.get('/:orgId/teams', authenticate, requireOrg('VIEWER'), async (req, 
 orgsRouter.get('/:orgId/teams/:teamId/quota', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const teamId = (req.params as Record<string, string>).teamId;
-    const quota = await prisma.teamQuota.findUnique({ where: { teamId } });
+    const quota = await teamQuotaRepository.findUnique({ where: { teamId } });
     res.json({ quota });
   } catch (err) {
     next(err);
@@ -466,7 +477,7 @@ orgsRouter.put('/:orgId/teams/:teamId/quota', authenticate, requireOrg('ADMIN'),
       maxServices: z.number().int().min(1).optional().nullable(),
     }).parse(req.body);
 
-    const quota = await prisma.teamQuota.upsert({
+    const quota = await teamQuotaRepository.upsert({
       where: { teamId },
       create: { teamId, ...body },
       update: body,
@@ -482,7 +493,7 @@ orgsRouter.put('/:orgId/teams/:teamId/quota', authenticate, requireOrg('ADMIN'),
 orgsRouter.get('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const config = await prisma.ldapDirectoryConfig.findUnique({ where: { orgId } });
+    const config = await ldapDirectoryConfigRepository.findUnique({ where: { orgId } });
     res.json({ config: config ? { ...config, bindPassword: undefined } : null });
   } catch (err) {
     next(err);
@@ -501,7 +512,7 @@ orgsRouter.put('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, re
       enabled: z.boolean().default(true),
     }).parse(req.body);
 
-    const config = await prisma.ldapDirectoryConfig.upsert({
+    const config = await ldapDirectoryConfigRepository.upsert({
       where: { orgId },
       create: { orgId, ...body },
       update: body,
@@ -516,10 +527,10 @@ orgsRouter.put('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, re
 orgsRouter.post('/:orgId/ldap/sync', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const config = await prisma.ldapDirectoryConfig.findUnique({ where: { orgId } });
+    const config = await ldapDirectoryConfigRepository.findUnique({ where: { orgId } });
     if (!config) return res.status(404).json({ error: 'LDAP not configured' });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: { orgId, type: 'LDAP_SYNC', triggeredById: req.user!.userId },
     });
     await jobQueue.add('ldap-sync', { jobId: job.id, orgId }, { attempts: 1 });
@@ -541,7 +552,7 @@ orgsRouter.patch('/:orgId/saml', authenticate, requireOrg('ADMIN'), async (req, 
       enforceSso: z.boolean().optional(),
     }).parse(req.body);
 
-    const org = await prisma.organization.update({
+    const org = await organizationRepository.update({
       where: { id: orgId },
       data: {
         samlEnabled: body.samlEnabled,
@@ -575,7 +586,7 @@ orgsRouter.patch('/:orgId/quiet-hours', authenticate, requireOrg('ADMIN'), async
       quietHoursEnd: z.number().int().min(0).max(1439).optional().nullable(),
     }).parse(req.body);
 
-    const org = await prisma.organization.update({
+    const org = await organizationRepository.update({
       where: { id: orgId },
       data: {
         quietHoursEnabled: body.quietHoursEnabled,
@@ -607,7 +618,7 @@ orgsRouter.patch('/:orgId/acme', authenticate, requireOrg('ADMIN'), async (req, 
       acmeEnabled: z.boolean().optional(),
     }).parse(req.body);
 
-    const org = await prisma.organization.update({
+    const org = await organizationRepository.update({
       where: { id: orgId },
       data: { acmeEmail, acmeEnabled },
       select: { id: true, name: true, acmeEmail: true, acmeEnabled: true },
@@ -630,16 +641,16 @@ orgsRouter.patch('/:orgId/acme', authenticate, requireOrg('ADMIN'), async (req, 
 orgsRouter.post('/:orgId/acme/renew', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const org = await prisma.organization.findUnique({ where: { id: orgId } });
+    const org = await organizationRepository.findUnique({ where: { id: orgId } });
     if (!org) throw new AppError(404, 'Organization not found', 'NOT_FOUND');
     if (!org.acmeEnabled || !org.acmeEmail) throw new AppError(400, 'ACME not configured', 'NOT_CONFIGURED');
 
-    const domains = await prisma.service.findMany({
+    const domains = await serviceRepository.findMany({
       where: { orgId, domain: { not: null } },
       select: { id: true, domain: true },
     });
 
-    const job = await prisma.job.create({
+    const job = await jobRepository.create({
       data: {
         orgId,
         type: 'ACME_RENEWAL',
@@ -676,7 +687,7 @@ orgsRouter.patch('/:orgId/budget', authenticate, requireOrg('ADMIN'), async (req
       budgetCurrency: z.string().min(1).max(3).optional(),
     }).parse(req.body);
 
-    const org = await prisma.organization.update({
+    const org = await organizationRepository.update({
       where: { id: orgId },
       data: {
         monthlyBudget: monthlyBudget !== undefined ? monthlyBudget : undefined,
@@ -702,7 +713,7 @@ orgsRouter.patch('/:orgId/budget', authenticate, requireOrg('ADMIN'), async (req
 orgsRouter.get('/:orgId/costs-by-tag', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { orgId, status: 'RUNNING' },
       select: { tags: true, monthlyCost: true, costCurrency: true },
     });
@@ -738,7 +749,7 @@ orgsRouter.get('/:orgId/cost-anomalies', authenticate, requireOrg('VIEWER'), asy
     const currentStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
     const previousStart = new Date(currentStart.getTime() - days * 24 * 60 * 60 * 1000);
 
-    const servers = await prisma.server.findMany({
+    const servers = await serverRepository.findMany({
       where: { orgId },
       select: { id: true, costPerHour: true, status: true, createdAt: true },
     });
@@ -773,18 +784,18 @@ orgsRouter.get('/:orgId/cost-anomalies', authenticate, requireOrg('VIEWER'), asy
 orgsRouter.get('/:orgId/budget', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
-    const org = await prisma.organization.findUnique({
+    const org = await organizationRepository.findUnique({
       where: { id: orgId },
       select: { monthlyBudget: true, budgetCurrency: true },
     });
     if (!org) throw new AppError(404, 'Organization not found', 'NOT_FOUND');
 
     const hoursInMonth = 730;
-    const servers = await prisma.server.findMany({
+    const servers = await serverRepository.findMany({
       where: { orgId },
       select: { costPerHour: true, costCurrency: true, status: true },
     });
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { orgId },
       select: { monthlyCost: true, costCurrency: true },
     });
@@ -841,7 +852,7 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
   try {
     const orgId = (req.params as Record<string, string>).orgId;
 
-    const services = await prisma.service.findMany({
+    const services = await serviceRepository.findMany({
       where: { orgId },
       select: { id: true, catalogSlug: true },
     });
@@ -862,9 +873,9 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
 
     await prisma.$transaction([
       // Backup records are not cascade-deleted by Organization removal.
-      prisma.backup.deleteMany({ where: { orgId } }),
-      prisma.backupIntegrityReport.deleteMany({ where: { orgId } }),
-      prisma.organization.delete({ where: { id: orgId } }),
+      backupRepository.deleteMany({ where: { orgId } }),
+      backupIntegrityReportRepository.deleteMany({ where: { orgId } }),
+      organizationRepository.delete({ where: { id: orgId } }),
     ]);
 
     await auditRequest(req, {

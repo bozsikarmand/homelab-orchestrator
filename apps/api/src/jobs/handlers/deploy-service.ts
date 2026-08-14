@@ -1,5 +1,5 @@
+import { serviceRepository } from '../../repositories/service.js';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { getServiceDefinition } from '../../services/catalog.js';
 import { getDeployEngine } from '../../services/deploy-engine.js';
 import { JobLogger } from '../log.js';
@@ -9,7 +9,7 @@ export async function handleDeployService(job: Job): Promise<void> {
   const { jobId, serviceId, catalogSlug: dataCatalogSlug } = job.data;
   const logger = new JobLogger(jobId);
 
-  const service = await prisma.service.findUnique({
+  const service = await serviceRepository.findUnique({
     where: { id: serviceId },
     include: {
       server: { include: { provider: true } },
@@ -25,7 +25,7 @@ export async function handleDeployService(job: Job): Promise<void> {
 
   // Check dependencies
   if (service.dependsOn.length > 0) {
-    const deps = await prisma.service.findMany({
+    const deps = await serviceRepository.findMany({
       where: { id: { in: service.dependsOn } },
       select: { id: true, name: true, status: true },
     });
@@ -56,7 +56,7 @@ export async function handleDeployService(job: Job): Promise<void> {
   }
 
   // Mark service as running after successful deploy
-  await prisma.service.update({
+  await serviceRepository.update({
     where: { id: serviceId },
     data: { status: 'RUNNING' },
   });

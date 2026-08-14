@@ -1,3 +1,4 @@
+import { jobRepository } from '../../repositories/job.js';
 import { Job } from 'bullmq';
 import { executeRotationPlan, type RotationStepId } from '../../services/unified-rotation.js';
 import { JobLogger } from '../log.js';
@@ -28,7 +29,7 @@ export async function handleRotateAllSecrets(job: Job): Promise<void> {
 
   // Persist partial or full result into the job record for the UI to read.
   const { prisma } = await import('../../lib/prisma.js');
-  await prisma.job.update({
+  await jobRepository.update({
     where: { id: jobId },
     data: { result: result as any },
   });

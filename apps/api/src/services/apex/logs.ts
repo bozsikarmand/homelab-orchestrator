@@ -1,3 +1,5 @@
+import { serviceRepository } from '../../repositories/service.js';
+import { serviceLogRepository } from '../../repositories/serviceLog.js';
 import { logger } from '../../lib/logger.js';
 /**
  * APEX log aggregation service.
@@ -6,7 +8,6 @@ import { logger } from '../../lib/logger.js';
  * them in the ServiceLog table for centralized viewing.
  */
 
-import { prisma } from '../../lib/prisma.js';
 import { resolveApexTargets, runOnDb, runOnWeb } from './common.js';
 
 const MAX_LOGS_PER_RUN = 500;
@@ -15,7 +16,7 @@ const MAX_LOGS_PER_RUN = 500;
  * Collect logs from all running APEX services.
  */
 export async function collectApexLogs(): Promise<{ collected: number }> {
-  const services = await prisma.service.findMany({
+  const services = await serviceRepository.findMany({
     where: { catalogSlug: 'apex', status: 'RUNNING' },
   });
 
@@ -26,7 +27,7 @@ export async function collectApexLogs(): Promise<{ collected: number }> {
       const targets = await resolveApexTargets(service);
 
       // Get last collected timestamp per source
-      const lastLogs = await prisma.serviceLog.groupBy({
+      const lastLogs = await serviceLogRepository.groupBy({
         by: ['source'],
         where: { serviceId: service.id },
         _max: { loggedAt: true },
@@ -126,7 +127,7 @@ export async function collectApexLogs(): Promise<{ collected: number }> {
       }
 
       if (entries.length > 0) {
-        await prisma.serviceLog.createMany({ data: entries });
+        await serviceLogRepository.createMany({ data: entries });
         totalCollected += entries.length;
       }
     } catch (err: any) {

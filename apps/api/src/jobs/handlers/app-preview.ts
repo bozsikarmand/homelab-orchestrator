@@ -1,5 +1,5 @@
+import { serviceRepository } from '../../repositories/service.js';
 import { Job } from 'bullmq';
-import { prisma } from '../../lib/prisma.js';
 import { JobLogger } from '../log.js';
 import { getConfigService } from '../../services/config.js';
 import { deployApp, destroyPreview, postPreviewStatus } from '../../services/apps/deploy.js';
@@ -19,7 +19,7 @@ export async function handleAppPreview(job: Job): Promise<void> {
   }
 
   const configService = getConfigService();
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
+  const service = await serviceRepository.findUnique({ where: { id: serviceId } });
   if (!service) throw new Error('Service not found');
   const orgDomain = await configService.getOrgDomain(service.orgId);
 
