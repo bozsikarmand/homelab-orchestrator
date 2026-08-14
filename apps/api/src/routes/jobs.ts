@@ -2,6 +2,7 @@ import { jobRepository } from '../repositories/job.js';
 import { jobLogRepository } from '../repositories/jobLog.js';
 import { Router } from 'express';
 import { jobQueue } from '../lib/queue.js';
+import { parsePagination } from '../lib/pagination.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
@@ -15,25 +16,32 @@ jobsRouter.use(requireOrg('VIEWER'));
 // List jobs
 jobsRouter.get('/', async (req, res, next) => {
   try {
-    const { status, type, serverId, serviceId, limit = '50' } = req.query;
+    const { status, type, serverId, serviceId } = req.query;
+    const { limit, offset } = parsePagination(req.query as { limit?: string; offset?: string });
 
-    const jobs = await jobRepository.findMany({
-      where: {
-        orgId: req.user!.orgId,
-        ...(status && { status: status as any }),
-        ...(type && { type: type as any }),
-        ...(serverId && { serverId: serverId as string }),
-        ...(serviceId && { serviceId: serviceId as string }),
-      },
-      include: {
-        server: { select: { id: true, name: true } },
-        service: { select: { id: true, name: true, catalogSlug: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: parseInt(limit as string, 10),
-    });
+    const where = {
+      orgId: req.user!.orgId,
+      ...(status && { status: status as any }),
+      ...(type && { type: type as any }),
+      ...(serverId && { serverId: serverId as string }),
+      ...(serviceId && { serviceId: serviceId as string }),
+    };
 
-    res.json({ jobs });
+    const [jobs, total] = await Promise.all([
+      jobRepository.findMany({
+        where,
+        include: {
+          server: { select: { id: true, name: true } },
+          service: { select: { id: true, name: true, catalogSlug: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        skip: offset,
+      }),
+      jobRepository.count({ where }),
+    ]);
+
+    res.json({ jobs, pagination: { limit, offset, total } });
   } catch (err) {
     next(err);
   }
