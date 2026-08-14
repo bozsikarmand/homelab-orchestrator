@@ -70,7 +70,9 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   jq \
   git \
   su-exec \
-  ansible
+  ansible \
+  ca-certificates \
+  openssl
 
 # Install OpenTofu (multi-arch) with checksum verification
 ARG TOFU_VERSION=1.11.5
