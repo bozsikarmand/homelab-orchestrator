@@ -78,7 +78,8 @@ bootstrapRouter.post('/register', async (req, res) => {
     });
 
     if (existingUser) {
-      return res.status(400).json({ error: 'Email already registered' });
+      // Return generic success to prevent user enumeration via registration.
+      return res.status(200).json({ message: 'Registration processed' });
     }
 
     const hashedPassword = await hashPassword(data.password);
@@ -215,11 +216,17 @@ bootstrapRouter.post('/login', async (req, res) => {
         details: { reason: 'Account disabled' },
         success: false,
       });
-      return res.status(401).json({ error: 'Account is disabled' });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     if (!user.password) {
-      return res.status(401).json({ error: 'Please use SSO to sign in' });
+      await audit({ ...auditContext, userId: user.id }, {
+        action: 'LOGIN_FAILED',
+        resource: 'auth',
+        details: { reason: 'No local password' },
+        success: false,
+      });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     if (!isValid) {
