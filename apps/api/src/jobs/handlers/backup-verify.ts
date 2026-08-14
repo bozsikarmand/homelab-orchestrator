@@ -30,8 +30,20 @@ export async function handleBackupVerify(job: Job): Promise<void> {
   const logger = new JobLogger(jobId);
   const service = new BackupService();
 
-  const backup = await backupRepository.findUnique({ where: { id: backupId } });
-  if (!backup) throw new Error('Backup not found');
+  let backup;
+  if (backupId) {
+    backup = await backupRepository.findUnique({ where: { id: backupId } });
+  } else {
+    // Scheduled verification: automatically select the most recent successful backup.
+    backup = await backupRepository.findFirst({
+      where: { status: 'COMPLETED' },
+      orderBy: { completedAt: 'desc' },
+    });
+    if (backup) {
+      await logger.info(`Scheduled verify selected backup ${backup.id} (${backup.type})`);
+    }
+  }
+  if (!backup) throw new Error(backupId ? 'Backup not found' : 'No completed backup available for scheduled verification');
   if (backup.status !== 'COMPLETED') throw new Error(`Backup status is ${backup.status}, expected COMPLETED`);
 
   const meta = backup.metadata as any;
