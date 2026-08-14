@@ -1,5 +1,4 @@
 import { mfaMethodRepository } from '../repositories/mfaMethod.js';
-import { organizationRepository } from '../repositories/organization.js';
 import { TOTP, Secret } from 'otpauth';
 import QRCode from 'qrcode';
 import { prisma } from '../lib/prisma.js';
@@ -175,16 +174,3 @@ export async function removeMfaMethod(methodId: string, userId: string): Promise
   await mfaMethodRepository.delete({ where: { id: methodId } });
 }
 
-/**
- * Check if org requires MFA for all members.
- */
-export async function isOrgMfaRequired(orgId: string): Promise<boolean> {
-  const org = await organizationRepository.findUnique({
-    where: { id: orgId },
-    select: { settings: true },
-  });
-
-  if (!org) return false;
-  const settings = org.settings as Record<string, any>;
-  return settings?.mfaRequired === true;
-}
