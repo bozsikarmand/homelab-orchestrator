@@ -33,6 +33,7 @@ import { drRouter } from './routes/dr.js';
 import { monitoringRouter } from './routes/monitoring.js';
 import { networkRouter } from './routes/network.js';
 import { metricsRouter } from './routes/metrics.js';
+import { legalRouter } from './routes/legal.js';
 import { cloudflareRouter } from './routes/cloudflare.js';
 import { dnsRouter } from './routes/dns.js';
 import { secretRotationRouter } from './routes/secret-rotation.js';
@@ -42,6 +43,8 @@ import { errorHandler } from './middleware/error.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
 import { requestLogger, getRequestMetrics } from './middleware/requestLogger.js';
 import { setupJobProcessor } from './jobs/processor.js';
+import { redis } from './lib/redis.js';
+import { getOpenBaoClient } from './services/openbao.js';
 
 const app = express();
 const server = createServer(app);
@@ -212,9 +215,54 @@ app.use('/api/webhooks/stripe', stripeWebhookRouter);
 
 app.use(express.json({ limit: '1mb' }));
 
-// Health check + metrics (public)
-app.get('/health', (_req, res) => {
+// Health checks (public)
+app.get('/health/live', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString(), metrics: getRequestMetrics() });
+});
+
+app.get('/health/ready', async (_req, res) => {
+  const checks: Record<string, boolean> = {};
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    checks.database = true;
+  } catch (err) {
+    checks.database = false;
+    console.error('Readiness check failed (database):', err instanceof Error ? err.message : err);
+  }
+
+  try {
+    await redis.ping();
+    checks.redis = true;
+  } catch (err) {
+    checks.redis = false;
+    console.error('Readiness check failed (redis):', err instanceof Error ? err.message : err);
+  }
+
+  try {
+    const openBaoClient = await getOpenBaoClient();
+    if (!openBaoClient) {
+      // OpenBao is not configured yet; treat as ready so the setup wizard can run.
+      checks.openbao = true;
+    } else {
+      const health = await openBaoClient.healthCheck();
+      checks.openbao = health.healthy;
+    }
+  } catch (err) {
+    checks.openbao = false;
+    console.error('Readiness check failed (openbao):', err instanceof Error ? err.message : err);
+  }
+
+  const healthy = checks.database && checks.redis && checks.openbao;
+  res.status(healthy ? 200 : 503).json({
+    status: healthy ? 'ok' : 'degraded',
+    checks,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Backwards-compatible alias
+app.get('/health', (_req, res) => {
+  res.redirect(307, '/health/live');
 });
 
 // Setup routes (public — needed before auth)
@@ -226,6 +274,9 @@ app.use('/api/traefik', traefikRouter);
 // Git webhooks (public — secured by per-app webhook tokens)
 app.use('/api/webhooks', webhooksRouter);
 app.use('/api/webhook-subscriptions', apiRateLimit, webhookSubscriptionsRouter);
+
+// Legal pages (public)
+app.use('/api/legal', legalRouter);
 
 // API routes
 app.use('/api/auth', authRateLimit, authRouter);
@@ -253,7 +304,7 @@ app.use('/api', apiRateLimit, secretRotationRouter);
 app.use('/api/settings/platform-secrets', apiRateLimit, platformSecretsRouter);
 app.use('/api/settings/unified-secrets', apiRateLimit, unifiedSecretsRouter);
 
-// Prometheus metrics (no auth, no rate limit — scraped by Prometheus)
+// Prometheus metrics (requires METRICS_TOKEN or authenticated session/API key)
 app.use('/metrics', metricsRouter);
 
 // Error handler
