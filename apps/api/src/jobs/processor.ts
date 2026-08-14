@@ -424,6 +424,16 @@ async function initializeBackupSchedules() {
     },
   );
 
+  // Daily backup verification — picks the most recent completed backup
+  await jobQueue.add(
+    'backup-verify',
+    { jobId: 'backup-verify-daily' },
+    {
+      repeat: { pattern: '0 2 * * *' },
+      jobId: 'backup-verify-daily',
+    },
+  );
+
   if (schedules.length > 0) {
     logger.log(`Backup scheduling: ${schedules.length} active schedule(s)`);
   }
