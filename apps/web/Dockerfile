@@ -23,14 +23,18 @@ COPY apps/web/ apps/web/
 
 # API URL defaults to /api (nginx proxies to API container)
 ARG VITE_API_URL=/api
+# Optional deterministic build timestamp (e.g. Git commit timestamp supplied by CI)
+ARG BUILD_TIME
 ENV VITE_API_URL=$VITE_API_URL
 
 RUN pnpm --filter @homelab/shared build
 RUN pnpm --filter @homelab/web build
 
-# Inject build timestamp into index.html so browsers always fetch fresh HTML
-RUN BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%S)Z && \
-    sed -i "s|</head>|  <meta name=\"build-time\" content=\"${BUILD_TIME}\" /></head>|" /app/apps/web/dist/index.html
+# Inject optional build timestamp into index.html so browsers always fetch fresh HTML.
+# When BUILD_TIME is omitted the meta tag is not added, keeping the layer reproducible.
+RUN if [ -n "$BUILD_TIME" ]; then \
+      sed -i "s|</head>|  <meta name=\"build-time\" content=\"${BUILD_TIME}\" /></head>|" /app/apps/web/dist/index.html; \
+    fi
 
 # =============================================================================
 # Stage 3: Runtime — nginx
