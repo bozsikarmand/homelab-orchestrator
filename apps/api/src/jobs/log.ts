@@ -2,12 +2,20 @@ import { jobRepository } from '../repositories/job.js';
 import { jobLogRepository } from '../repositories/jobLog.js';
 import { emitJobLog, emitJobStatus } from '../routes/events.js';
 import type { LogLevel } from '../generated/prisma/client.js';
+import { jobContext } from '../middleware/requestLogger.js';
 
 /**
  * Helper for job handlers to write logs that are persisted AND streamed via SSE.
  */
 export class JobLogger {
-  constructor(private jobId: string) {}
+  private correlationId?: string;
+
+  constructor(
+    private jobId: string,
+    correlationId?: string,
+  ) {
+    this.correlationId = correlationId ?? jobContext.getStore()?.correlationId;
+  }
 
   async log(level: LogLevel, message: string, metadata?: Record<string, unknown>): Promise<void> {
     const entry = await jobLogRepository.create({
@@ -15,7 +23,10 @@ export class JobLogger {
         jobId: this.jobId,
         level,
         message,
-        metadata: metadata as any ?? undefined,
+        metadata: {
+          ...(metadata ?? {}),
+          ...(this.correlationId ? { correlationId: this.correlationId } : {}),
+        } as any,
       },
     });
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { AsyncLocalStorage } from 'async_hooks';
 import { Request, Response, NextFunction } from 'express';
 import { logger } from '../lib/logger.js';
 
@@ -9,6 +10,20 @@ declare global {
     }
   }
 }
+
+/**
+ * Request context: carries the correlation ID through async call chains so
+ * that any code running inside an HTTP request can access it without
+ * threading req through every helper.
+ */
+export const reqContext = new AsyncLocalStorage<{ reqId: string }>();
+
+/**
+ * Job context: carries the correlation ID from the request that enqueued the
+ * job into the worker that processes it. JobLogger reads this when no explicit
+ * correlation ID is provided.
+ */
+export const jobContext = new AsyncLocalStorage<{ correlationId?: string }>();
 
 const SENSITIVE_PARAMS = new Set(['token', 'secret', 'password', 'apiKey', 'refreshToken', 'access_token']);
 
@@ -81,7 +96,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     }
   });
 
-  next();
+  reqContext.run({ reqId: req.id }, () => next());
 }
 
 function normalizeUrl(url: string): string {
