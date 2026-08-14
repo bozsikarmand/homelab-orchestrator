@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import crypto from 'crypto';
@@ -36,7 +37,7 @@ ssoRouter.get('/status/:orgSlug', async (req, res) => {
       oidcLabel: settings?.oidc?.label || 'Sign in with SSO',
     });
   } catch (error) {
-    console.error('SSO status check failed:', error);
+    logger.error('SSO status check failed:', error);
     res.status(500).json({ error: 'Failed to check SSO status' });
   }
 });
@@ -59,7 +60,7 @@ ssoRouter.get('/authorize/:orgId', async (req, res) => {
     const authUrl = await getAuthorizationUrl(orgId, state, nonce);
     res.redirect(authUrl);
   } catch (error) {
-    console.error('OIDC authorize failed:', error);
+    logger.error('OIDC authorize failed:', error);
     res.status(500).json({ error: 'Failed to initiate SSO login' });
   }
 });
@@ -115,7 +116,7 @@ ssoRouter.get('/callback', async (req, res) => {
     const appUrl = process.env.APP_URL || 'http://localhost:5173';
     res.redirect(`${appUrl}/auth/sso/complete`);
   } catch (error) {
-    console.error('OIDC callback failed:', error);
+    logger.error('OIDC callback failed:', error);
     const appUrl = process.env.APP_URL || 'http://localhost:5173';
     const errorMsg = error instanceof Error ? error.message : 'SSO login failed';
     res.redirect(`${appUrl}/login?sso_error=${encodeURIComponent(errorMsg)}`);
@@ -177,7 +178,7 @@ ssoRouter.put('/config', authenticate, requireOrg('ADMIN'), async (req, res) => 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Failed to update OIDC config:', error);
+    logger.error('Failed to update OIDC config:', error);
     res.status(500).json({ error: 'Failed to update OIDC configuration' });
   }
 });
@@ -208,7 +209,7 @@ ssoRouter.delete('/config/:orgId', authenticate, requireOrg('ADMIN'), async (req
 
     res.json({ message: 'OIDC configuration removed' });
   } catch (error) {
-    console.error('Failed to remove OIDC config:', error);
+    logger.error('Failed to remove OIDC config:', error);
     res.status(500).json({ error: 'Failed to remove OIDC configuration' });
   }
 });

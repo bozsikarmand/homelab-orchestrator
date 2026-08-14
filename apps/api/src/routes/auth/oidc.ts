@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { prisma } from '../../lib/prisma.js';
 import {
@@ -58,7 +59,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
           return res.status(400).json({ error: 'Nonce mismatch — possible token replay' });
         }
       } catch (err) {
-        console.warn('Nonce validation failed (id_token verification error):', err instanceof Error ? err.message : err);
+        logger.warn('Nonce validation failed (id_token verification error):', err instanceof Error ? err.message : err);
         return res.status(400).json({ error: 'Nonce validation failed' });
       }
     }
@@ -173,7 +174,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
       } : null,
     });
   } catch (error) {
-    console.error('Keycloak exchange failed:', error);
+    logger.error('Keycloak exchange failed:', error);
     res.status(401).json({ error: 'Invalid Keycloak token' });
   }
 });

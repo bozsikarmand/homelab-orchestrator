@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'fs/promises';
 import { join, dirname } from 'path';
@@ -18,7 +19,7 @@ describe('repo service catalog', () => {
       const serviceRaw = parseYaml(await readFile(join(SERVICES_DIR, entry.path, 'service.yaml'), 'utf-8'));
       const result = validateServiceDefinitionSafe(serviceRaw);
       if (!result.success) {
-        console.error(`${entry.slug}:`, result.errors);
+        logger.error(`${entry.slug}:`, result.errors);
       }
       expect(result.success, `service "${entry.slug}" failed schema validation`).toBe(true);
     }

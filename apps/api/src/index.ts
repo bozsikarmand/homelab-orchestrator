@@ -1,3 +1,4 @@
+import { logger } from './lib/logger.js';
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -116,7 +117,7 @@ async function resolveWsUser(req: any): Promise<WsUser | null> {
         };
       }
     } catch (err) {
-      console.error('WebSocket auth failed:', err instanceof Error ? err.message : err);
+      logger.error('WebSocket auth failed:', err instanceof Error ? err.message : err);
     }
     return null;
   }
@@ -228,7 +229,7 @@ app.get('/health/ready', async (_req, res) => {
     checks.database = true;
   } catch (err) {
     checks.database = false;
-    console.error('Readiness check failed (database):', err instanceof Error ? err.message : err);
+    logger.error('Readiness check failed (database):', err instanceof Error ? err.message : err);
   }
 
   try {
@@ -236,7 +237,7 @@ app.get('/health/ready', async (_req, res) => {
     checks.redis = true;
   } catch (err) {
     checks.redis = false;
-    console.error('Readiness check failed (redis):', err instanceof Error ? err.message : err);
+    logger.error('Readiness check failed (redis):', err instanceof Error ? err.message : err);
   }
 
   try {
@@ -250,7 +251,7 @@ app.get('/health/ready', async (_req, res) => {
     }
   } catch (err) {
     checks.openbao = false;
-    console.error('Readiness check failed (openbao):', err instanceof Error ? err.message : err);
+    logger.error('Readiness check failed (openbao):', err instanceof Error ? err.message : err);
   }
 
   const healthy = checks.database && checks.redis && checks.openbao;
@@ -327,10 +328,10 @@ let shuttingDown = false;
 function shutdown(signal: string): void {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`${signal} received — shutting down gracefully`);
+  logger.log(`${signal} received — shutting down gracefully`);
 
   const forceExit = setTimeout(() => {
-    console.error('Graceful shutdown timed out — forcing exit');
+    logger.error('Graceful shutdown timed out — forcing exit');
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS);
   forceExit.unref();
@@ -344,7 +345,7 @@ function shutdown(signal: string): void {
       const { prisma } = await import('./lib/prisma.js');
       await prisma.$disconnect();
     } catch (err) {
-      console.error('Shutdown error:', err);
+      logger.error('Shutdown error:', err);
     } finally {
       clearTimeout(forceExit);
       process.exit(0);
@@ -356,5 +357,5 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 server.listen(PORT, HOST, () => {
-  console.log(`Homelab Orchestrator API running at http://${HOST}:${PORT}`);
+  logger.log(`Homelab Orchestrator API running at http://${HOST}:${PORT}`);
 });

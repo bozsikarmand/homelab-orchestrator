@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
 import https from 'https';
 import http from 'http';
@@ -289,7 +290,7 @@ export class MonitorService {
         } as any);
       } catch (err: any) {
         // Best-effort — a counting hiccup must not fail the whole collection
-        console.error(`APEX alert-log check failed for service ${service.id}:`, err.message);
+        logger.error(`APEX alert-log check failed for service ${service.id}:`, err.message);
       }
     }
 
@@ -652,7 +653,7 @@ export class MonitorService {
       where: { loggedAt: { lt: logCutoff } },
     });
     if (logCount > 0) {
-      console.log(`Cleanup: pruned ${logCount} service log(s) older than 14 days`);
+      logger.log(`Cleanup: pruned ${logCount} service log(s) older than 14 days`);
     }
 
     // Also clean resolved alerts older than 30 days

@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import * as path from 'path';
@@ -38,7 +39,7 @@ orgsRouter.get('/', authenticate, async (req, res) => {
       role: m.role,
     })));
   } catch (error) {
-    console.error('Failed to list orgs:', error);
+    logger.error('Failed to list orgs:', error);
     res.status(500).json({ error: 'Failed to list organizations' });
   }
 });
@@ -69,7 +70,7 @@ orgsRouter.get('/:orgId/costs', authenticate, requireOrg('VIEWER'), async (req, 
       total: serverTotal + serviceTotal,
     });
   } catch (error) {
-    console.error('Failed to get cost report:', error);
+    logger.error('Failed to get cost report:', error);
     res.status(500).json({ error: 'Failed to get cost report' });
   }
 });
@@ -92,7 +93,7 @@ orgsRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, res) =
 
     res.json({ ...org, currentRole: req.orgMember!.role });
   } catch (error) {
-    console.error('Failed to get org:', error);
+    logger.error('Failed to get org:', error);
     res.status(500).json({ error: 'Failed to get organization' });
   }
 });
@@ -141,7 +142,7 @@ orgsRouter.post('/', authenticate, async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Failed to create org:', error);
+    logger.error('Failed to create org:', error);
     res.status(500).json({ error: 'Failed to create organization' });
   }
 });
@@ -173,7 +174,7 @@ orgsRouter.patch('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Failed to update org:', error);
+    logger.error('Failed to update org:', error);
     res.status(500).json({ error: 'Failed to update organization' });
   }
 });
@@ -193,7 +194,7 @@ orgsRouter.get('/:orgId/members', authenticate, requireOrg('VIEWER'), async (req
 
     res.json(members);
   } catch (error) {
-    console.error('Failed to list members:', error);
+    logger.error('Failed to list members:', error);
     res.status(500).json({ error: 'Failed to list members' });
   }
 });
@@ -240,7 +241,7 @@ orgsRouter.post('/:orgId/members', authenticate, requireOrg('ADMIN'), async (req
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Failed to add member:', error);
+    logger.error('Failed to add member:', error);
     res.status(500).json({ error: 'Failed to add member' });
   }
 });
@@ -274,7 +275,7 @@ orgsRouter.delete('/:orgId/members/:memberId', authenticate, requireOrg('ADMIN')
 
     res.json({ message: 'Member removed' });
   } catch (error) {
-    console.error('Failed to remove member:', error);
+    logger.error('Failed to remove member:', error);
     res.status(500).json({ error: 'Failed to remove member' });
   }
 });
@@ -291,7 +292,7 @@ orgsRouter.get('/:orgId/settings', authenticate, requireOrg('VIEWER'), async (re
     const settings = await configService.getOrgSettings(orgId);
     res.json(settings);
   } catch (error) {
-    console.error('Failed to get org settings:', error);
+    logger.error('Failed to get org settings:', error);
     res.status(500).json({ error: 'Failed to get org settings' });
   }
 });
@@ -399,7 +400,7 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
 
     res.json({ synced: results.length, results });
   } catch (error) {
-    console.error('GitOps sync failed:', error);
+    logger.error('GitOps sync failed:', error);
     res.status(500).json({ error: 'GitOps sync failed', message: error instanceof Error ? error.message : String(error) });
   }
 });
@@ -830,7 +831,7 @@ orgsRouter.put('/:orgId/settings', authenticate, requireOrg('ADMIN'), async (req
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Failed to update org settings:', error);
+    logger.error('Failed to update org settings:', error);
     res.status(500).json({ error: 'Failed to update org settings' });
   }
 });
@@ -851,7 +852,7 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
         try {
           await openBaoClient.deleteServiceSecrets(service.catalogSlug, service.id);
         } catch (secretError) {
-          console.error(
+          logger.error(
             `Failed to delete OpenBao secrets for service ${service.id}:`,
             secretError instanceof Error ? secretError.message : String(secretError),
           );

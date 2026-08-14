@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
@@ -370,7 +371,7 @@ async function proxyBluemap(
           upstreamJson['warps'] = warpsToMarkerSet(warps, world);
         }
       } catch (err: any) {
-        console.warn(`[bluemap-markers] warp injection failed for ${serviceId}/${world}:`, err?.message || err);
+        logger.warn(`[bluemap-markers] warp injection failed for ${serviceId}/${world}:`, err?.message || err);
       }
       res.setHeader('content-type', 'application/json');
       res.setHeader('cache-control', 'no-store');

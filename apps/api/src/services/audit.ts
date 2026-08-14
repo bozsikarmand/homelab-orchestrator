@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { AuditAction, Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { Request } from 'express';
@@ -50,7 +51,7 @@ export async function audit(
       },
     });
   } catch (error) {
-    console.error('Failed to create audit log:', error);
+    logger.error('Failed to create audit log:', error);
   }
 }
 

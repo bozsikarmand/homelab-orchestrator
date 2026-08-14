@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import argon2 from 'argon2';
@@ -67,7 +68,7 @@ setupRouter.get('/status', async (_req, res) => {
     const status = await configService.getSetupStatus();
     res.json(status);
   } catch (error) {
-    console.error('Failed to get setup status:', error);
+    logger.error('Failed to get setup status:', error);
     res.json({ isComplete: false, currentStep: 'welcome', completedSteps: [], providers: {}, hasAdmin: false });
   }
 });
@@ -195,7 +196,7 @@ setupRouter.post('/welcome', async (_req, res) => {
     const status = await configService.getSetupStatus();
     res.json({ success: true, status });
   } catch (error) {
-    console.error('Failed to complete welcome step:', error);
+    logger.error('Failed to complete welcome step:', error);
     res.status(500).json({ error: 'Failed to complete welcome step' });
   }
 });
@@ -221,7 +222,7 @@ setupRouter.post('/provider/test', async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    console.error('Failed to test provider:', error);
+    logger.error('Failed to test provider:', error);
     res.status(500).json({ success: false, error: 'Connection test failed' });
   }
 });
@@ -263,7 +264,7 @@ setupRouter.post('/provider', async (req, res) => {
     const status = await configService.getSetupStatus();
     res.json({ success: true, status });
   } catch (error) {
-    console.error('Failed to save provider:', error);
+    logger.error('Failed to save provider:', error);
     res.status(500).json({ error: 'Failed to save provider configuration' });
   }
 });
@@ -283,7 +284,7 @@ setupRouter.post('/email/test', async (req, res) => {
     const result = await configService.testSmtpConnection(parsed.data);
     res.json(result);
   } catch (error) {
-    console.error('Failed to test SMTP:', error);
+    logger.error('Failed to test SMTP:', error);
     res.status(500).json({ success: false, error: 'Connection test failed' });
   }
 });
@@ -318,7 +319,7 @@ setupRouter.post('/email', async (req, res) => {
     const status = await configService.getSetupStatus();
     res.json({ success: true, status });
   } catch (error) {
-    console.error('Failed to save SMTP:', error);
+    logger.error('Failed to save SMTP:', error);
     res.status(500).json({ error: 'Failed to save SMTP configuration' });
   }
 });
@@ -453,7 +454,7 @@ setupRouter.post('/admin', async (req, res) => {
     const status = await configService.getSetupStatus();
     res.json({ success: true, status });
   } catch (error) {
-    console.error('Failed to create admin:', error);
+    logger.error('Failed to create admin:', error);
     res.status(500).json({ error: 'Failed to create admin user' });
   }
 });
@@ -493,7 +494,7 @@ setupRouter.post('/security', async (req, res) => {
     const status = await configService.getSetupStatus();
     res.json({ success: true, status });
   } catch (error) {
-    console.error('Failed to save security settings:', error);
+    logger.error('Failed to save security settings:', error);
     res.status(500).json({ error: 'Failed to save security settings' });
   }
 });
@@ -536,7 +537,7 @@ setupRouter.post('/backups', async (req, res) => {
     const status = await configService.getSetupStatus();
     res.json({ success: true, status });
   } catch (error) {
-    console.error('Failed to configure backups:', error);
+    logger.error('Failed to configure backups:', error);
     res.status(500).json({ error: 'Failed to configure backups' });
   }
 });
@@ -572,7 +573,7 @@ setupRouter.post('/complete', async (_req, res) => {
     const finalStatus = await configService.getSetupStatus();
     res.json({ success: true, status: finalStatus });
   } catch (error) {
-    console.error('Failed to complete setup:', error);
+    logger.error('Failed to complete setup:', error);
     res.status(500).json({ error: 'Failed to complete setup' });
   }
 });
@@ -587,7 +588,7 @@ setupRouter.get('/config', authenticate, requirePlatformAdmin, async (_req, res)
     const config = await configService.getAllConfig();
     res.json(config);
   } catch (error) {
-    console.error('Failed to get config:', error);
+    logger.error('Failed to get config:', error);
     res.status(500).json({ error: 'Failed to get configuration' });
   }
 });

@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Worker, Job } from 'bullmq';
 import { redis } from '../lib/redis.js';
 import { prisma } from '../lib/prisma.js';
@@ -131,7 +132,7 @@ export function setupJobProcessor(): Worker {
         try {
           await handler(job);
         } catch (err) {
-          console.error(`System job ${job.name} failed:`, err instanceof Error ? err.message : err);
+          logger.error(`System job ${job.name} failed:`, err instanceof Error ? err.message : err);
         }
         return;
       }
@@ -298,11 +299,11 @@ export function setupJobProcessor(): Worker {
   );
 
   worker.on('completed', (job) => {
-    console.log(`Job ${job.name} completed: ${job.id}`);
+    logger.log(`Job ${job.name} completed: ${job.id}`);
   });
 
   worker.on('failed', (job, err) => {
-    console.error(`Job ${job?.name} failed: ${job?.id}`, err);
+    logger.error(`Job ${job?.name} failed: ${job?.id}`, err);
   });
 
   // Startup cleanup: if the worker was killed (orchestrator redeploy,
@@ -321,14 +322,14 @@ export function setupJobProcessor(): Worker {
         },
       });
       if (staleJobs.count > 0) {
-        console.log(`Startup cleanup: marked ${staleJobs.count} stale RUNNING job(s) as FAILED`);
+        logger.log(`Startup cleanup: marked ${staleJobs.count} stale RUNNING job(s) as FAILED`);
       }
       const staleBackups = await prisma.backup.updateMany({
         where: { status: 'RUNNING' },
         data: { status: 'FAILED', error: 'Worker restarted during backup' },
       });
       if (staleBackups.count > 0) {
-        console.log(`Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`);
+        logger.log(`Startup cleanup: marked ${staleBackups.count} stale RUNNING backup(s) as FAILED`);
       }
 
       // One-time backfill: apex services deployed before the deploy engine
@@ -337,18 +338,18 @@ export function setupJobProcessor(): Worker {
       const { backfillApexIpAddresses } = await import('../services/apex/common.js');
       const backfilled = await backfillApexIpAddresses();
       if (backfilled > 0) {
-        console.log(`Startup backfill: set ipAddress on ${backfilled} APEX service(s)`);
+        logger.log(`Startup backfill: set ipAddress on ${backfilled} APEX service(s)`);
       }
     } catch (err) {
-      console.error('Startup cleanup failed:', err);
+      logger.error('Startup cleanup failed:', err);
     }
   })();
 
-  console.log('Job processor started');
+  logger.log('Job processor started');
 
   // Initialize backup schedules
   initializeBackupSchedules().catch((err) =>
-    console.error('Failed to initialize backup schedules:', err),
+    logger.error('Failed to initialize backup schedules:', err),
   );
 
   return worker;
@@ -418,7 +419,7 @@ async function initializeBackupSchedules() {
   );
 
   if (schedules.length > 0) {
-    console.log(`Backup scheduling: ${schedules.length} active schedule(s)`);
+    logger.log(`Backup scheduling: ${schedules.length} active schedule(s)`);
   }
 
   // --- Health check repeatable job ---
@@ -458,7 +459,7 @@ async function initializeBackupSchedules() {
     await registerServiceTask(task);
   }
   if (serviceTasks.length > 0) {
-    console.log(`Service tasks: ${serviceTasks.length} active schedule(s)`);
+    logger.log(`Service tasks: ${serviceTasks.length} active schedule(s)`);
   }
 
   // Seed default alert rules

@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { AuditAction } from '../generated/prisma/client.js';
 import { authenticate } from '../middleware/auth.js';
@@ -35,7 +36,7 @@ auditRouter.get('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) =
 
     res.json({ logs, total });
   } catch (error) {
-    console.error('Failed to query audit logs:', error);
+    logger.error('Failed to query audit logs:', error);
     res.status(500).json({ error: 'Failed to query audit logs' });
   }
 });
@@ -54,7 +55,7 @@ auditRouter.get('/activity/:orgId', authenticate, requireOrg('VIEWER'), async (r
 
     res.json({ activity: logs });
   } catch (error) {
-    console.error('Failed to query activity feed:', error);
+    logger.error('Failed to query activity feed:', error);
     res.status(500).json({ error: 'Failed to query activity feed' });
   }
 });

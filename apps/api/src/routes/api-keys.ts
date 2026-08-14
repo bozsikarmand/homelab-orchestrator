@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
@@ -14,7 +15,7 @@ apiKeysRouter.get('/', authenticate, requireOrg('MEMBER'), async (req, res) => {
     const keys = await listApiKeys(orgId);
     res.json({ apiKeys: keys });
   } catch (error) {
-    console.error('Failed to list API keys:', error);
+    logger.error('Failed to list API keys:', error);
     res.status(500).json({ error: 'Failed to list API keys' });
   }
 });
@@ -50,7 +51,7 @@ apiKeysRouter.post('/', authenticate, requireOrg('ADMIN'), async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Failed to create API key:', error);
+    logger.error('Failed to create API key:', error);
     res.status(500).json({ error: 'Failed to create API key' });
   }
 });
@@ -71,7 +72,7 @@ apiKeysRouter.delete('/:keyId', authenticate, requireOrg('ADMIN'), async (req, r
 
     res.json({ message: 'API key deleted' });
   } catch (error) {
-    console.error('Failed to delete API key:', error);
+    logger.error('Failed to delete API key:', error);
     res.status(500).json({ error: 'Failed to delete API key' });
   }
 });

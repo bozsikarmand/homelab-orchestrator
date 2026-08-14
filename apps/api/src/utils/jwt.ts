@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 
@@ -17,7 +18,7 @@ if (INSECURE_DEFAULTS.includes(process.env.JWT_SECRET.toLowerCase()) || process.
   if (process.env.NODE_ENV === 'production') {
     throw new Error('JWT_SECRET is insecure — use a random string of at least 32 characters in production');
   }
-  console.warn('WARNING: JWT_SECRET is weak — use a random string of at least 32 characters');
+  logger.warn('WARNING: JWT_SECRET is weak — use a random string of at least 32 characters');
 }
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';

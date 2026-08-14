@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import nodemailer from 'nodemailer';
 import { prisma } from '../lib/prisma.js';
 import { getConfigService } from './config.js';
@@ -90,7 +91,7 @@ export function initializeEmail(): void {
   const from = process.env.SMTP_FROM || 'Homelab Orchestrator <noreply@homelab.local>';
 
   if (!host) {
-    console.log('Email notifications disabled: SMTP_HOST not configured');
+    logger.log('Email notifications disabled: SMTP_HOST not configured');
     return;
   }
 
@@ -103,7 +104,7 @@ export function initializeEmail(): void {
   };
   cachedAt = Date.now();
 
-  console.log(`Email notifications enabled via ${host}:${port}`);
+  logger.log(`Email notifications enabled via ${host}:${port}`);
 }
 
 export async function isEmailEnabled(): Promise<boolean> {
@@ -188,9 +189,9 @@ export async function sendServiceStatusEmail(
       html,
     });
 
-    console.log(`Service email sent to ${owner.user.email}: ${action}`);
+    logger.log(`Service email sent to ${owner.user.email}: ${action}`);
   } catch (err) {
-    console.error('Failed to send service email:', err);
+    logger.error('Failed to send service email:', err);
   }
 }
 
@@ -362,7 +363,7 @@ export async function sendJobStatusEmail(
           text: textBody,
           html: htmlBody,
         });
-        console.log(`Email notification sent to ${user.email} for job ${jobId}`);
+        logger.log(`Email notification sent to ${user.email} for job ${jobId}`);
       }
     }
 
@@ -370,21 +371,21 @@ export async function sendJobStatusEmail(
     if (prefs?.discord) {
       const color = status === 'COMPLETED' ? 0x22c55e : status === 'FAILED' ? 0xef4444 : 0x9ca3af;
       await sendDiscordNotification(prefs.discord, title, textBody, color).catch((err) =>
-        console.error('Discord notification failed:', err.message),
+        logger.error('Discord notification failed:', err.message),
       );
     }
 
     // Slack
     if (prefs?.slack) {
       await sendSlackNotification(prefs.slack, textBody).catch((err) =>
-        console.error('Slack notification failed:', err.message),
+        logger.error('Slack notification failed:', err.message),
       );
     }
 
     // Telegram
     if (prefs?.telegram) {
       await sendTelegramNotification(prefs.telegram, textBody).catch((err) =>
-        console.error('Telegram notification failed:', err.message),
+        logger.error('Telegram notification failed:', err.message),
       );
     }
 
@@ -392,11 +393,11 @@ export async function sendJobStatusEmail(
     if (prefs?.ntfy) {
       const tags = status === 'COMPLETED' ? ['white_check_mark'] : status === 'FAILED' ? ['x'] : ['grey_circle'];
       await sendNtfyNotification(prefs.ntfy, title, textBody, tags).catch((err) =>
-        console.error('ntfy notification failed:', err.message),
+        logger.error('ntfy notification failed:', err.message),
       );
     }
   } catch (err) {
-    console.error('Failed to send job status notification:', err);
+    logger.error('Failed to send job status notification:', err);
   }
 }
 
@@ -419,7 +420,7 @@ export async function sendInviteEmail(
 ): Promise<void> {
   const emailConfig = await getEmailConfig();
   if (!emailConfig) {
-    console.log('Invite email skipped: SMTP not configured');
+    logger.log('Invite email skipped: SMTP not configured');
     return;
   }
 
@@ -460,9 +461,9 @@ export async function sendInviteEmail(
       text,
       html,
     });
-    console.log(`Invite email sent to ${email} for org ${orgName}`);
+    logger.log(`Invite email sent to ${email} for org ${orgName}`);
   } catch (err) {
-    console.error('Failed to send invite email:', err);
+    logger.error('Failed to send invite email:', err);
   }
 }
 
@@ -515,7 +516,7 @@ function buildEmailHtml(content: string): string {
 export async function sendPasswordResetEmail(email: string, resetUrl: string): Promise<void> {
   const emailConfig = await getEmailConfig();
   if (!emailConfig) {
-    console.log('Password reset email skipped: SMTP not configured');
+    logger.log('Password reset email skipped: SMTP not configured');
     return;
   }
 
@@ -553,9 +554,9 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string): P
       text,
       html,
     });
-    console.log(`Password reset email sent to ${email}`);
+    logger.log(`Password reset email sent to ${email}`);
   } catch (err) {
-    console.error('Failed to send password reset email:', err);
+    logger.error('Failed to send password reset email:', err);
   }
 }
 

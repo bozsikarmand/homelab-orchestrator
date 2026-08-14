@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 /**
  * Cloudflare API client.
  *
@@ -89,7 +90,7 @@ export class CloudflareClient {
     const data = await res.json() as { success: boolean; result: { id: string; status: string }; errors?: Array<{ message: string }>; messages?: Array<{ message: string }> };
     if (!data.success) {
       const msg = data.errors?.[0]?.message || `CF verify failed (${res.status})`;
-      console.error('CF verify response:', JSON.stringify(data));
+      logger.error('CF verify response:', JSON.stringify(data));
       throw new Error(msg);
     }
     return { id: data.result.id, status: data.result.status };

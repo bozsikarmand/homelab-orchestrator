@@ -1,3 +1,4 @@
+import { logger } from '../../lib/logger.js';
 /**
  * APEX log aggregation service.
  *
@@ -129,7 +130,7 @@ export async function collectApexLogs(): Promise<{ collected: number }> {
         totalCollected += entries.length;
       }
     } catch (err: any) {
-      console.error(`Failed to collect logs for APEX service ${service.id}:`, err.message);
+      logger.error(`Failed to collect logs for APEX service ${service.id}:`, err.message);
     }
   }
 

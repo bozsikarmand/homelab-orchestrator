@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
@@ -35,7 +36,7 @@ providersRouter.get('/:orgId', authenticate, requireOrg('VIEWER'), async (req, r
       credentials: maskCredentials(p.credentials as Record<string, unknown>),
     })));
   } catch (error) {
-    console.error('Failed to list providers:', error);
+    logger.error('Failed to list providers:', error);
     res.status(500).json({ error: 'Failed to list providers' });
   }
 });
@@ -62,7 +63,7 @@ providersRouter.get('/:orgId/:providerId', authenticate, requireOrg('VIEWER'), a
       credentials: maskCredentials(provider.credentials as Record<string, unknown>),
     });
   } catch (error) {
-    console.error('Failed to get provider:', error);
+    logger.error('Failed to get provider:', error);
     res.status(500).json({ error: 'Failed to get provider' });
   }
 });
@@ -107,7 +108,7 @@ providersRouter.post('/', authenticate, async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: 'Validation failed', details: error.issues });
     }
-    console.error('Failed to create provider:', error);
+    logger.error('Failed to create provider:', error);
     res.status(500).json({ error: 'Failed to create provider' });
   }
 });
@@ -147,7 +148,7 @@ providersRouter.post('/:orgId/:providerId/test', authenticate, requireOrg('ADMIN
 
     res.json(result);
   } catch (error) {
-    console.error('Failed to test provider:', error);
+    logger.error('Failed to test provider:', error);
     res.status(500).json({ error: 'Failed to test provider connection' });
   }
 });
@@ -177,7 +178,7 @@ providersRouter.get('/:orgId/:providerId/next-vmid', authenticate, requireOrg('V
       infra.disconnect();
     }
   } catch (error) {
-    console.error('Failed to get next VM ID:', error);
+    logger.error('Failed to get next VM ID:', error);
     res.status(500).json({ error: 'Failed to get next VM ID' });
   }
 });
@@ -207,7 +208,7 @@ providersRouter.get('/:orgId/:providerId/storage-pools', authenticate, requireOr
       infra.disconnect();
     }
   } catch (error) {
-    console.error('Failed to list storage pools:', error);
+    logger.error('Failed to list storage pools:', error);
     res.status(500).json({ error: 'Failed to list storage pools' });
   }
 });
@@ -259,7 +260,7 @@ providersRouter.put('/:orgId/:providerId', authenticate, requireOrg('ADMIN'), as
 
     res.json(updated);
   } catch (error) {
-    console.error('Failed to update provider:', error);
+    logger.error('Failed to update provider:', error);
     res.status(500).json({ error: 'Failed to update provider' });
   }
 });
@@ -293,7 +294,7 @@ providersRouter.delete('/:orgId/:providerId', authenticate, requireOrg('ADMIN'),
 
     res.json({ message: 'Provider deleted' });
   } catch (error) {
-    console.error('Failed to delete provider:', error);
+    logger.error('Failed to delete provider:', error);
     res.status(500).json({ error: 'Failed to delete provider' });
   }
 });
