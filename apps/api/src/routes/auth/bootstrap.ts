@@ -18,14 +18,13 @@ import { audit, getAuditContext } from '../../services/audit.js';
 import { hasMfaEnabled } from '../../services/mfa.js';
 import { sendPasswordResetEmail } from '../../services/email.js';
 import { setAuthCookies, setMfaCookie, clearMfaCookie } from '../../utils/cookies.js';
-import { authRateLimit } from '../../middleware/rateLimit.js';
 import { AppError } from '../../middleware/error.js';
 
 export const bootstrapRouter: Router = Router();
 
-// Apply stricter rate limiting to all bootstrap auth endpoints.
-// /mode, /refresh, /me and /logout are skipped inside authRateLimit.
-bootstrapRouter.use(authRateLimit);
+// Rate limiting is applied at the /api/auth mount point in index.ts so all
+// bootstrap endpoints (register, login, mfa-verify, forgot-password,
+// reset-password) share a single per-IP limit without double-counting.
 
 import { checkPwnedPassword } from '../../utils/password-check.js';
 
