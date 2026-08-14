@@ -41,10 +41,17 @@ export async function handleBackupIntegrityReport(job: {
       ? String(targetConfig.path || '/data/backups/restic')
       : `s3:${targetConfig.endpoint}/${targetConfig.bucket}`;
 
+  const resticPassword = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+  if (!resticPassword) {
+    throw new Error(
+      'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+    );
+  }
+
   const env: Record<string, string> = {
     ...(process.env as Record<string, string>),
     RESTIC_REPOSITORY: repo,
-    RESTIC_PASSWORD: process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '',
+    RESTIC_PASSWORD: resticPassword,
   };
   if (target.type === 'S3') {
     env.AWS_ACCESS_KEY_ID = String(targetConfig.accessKeyId || '');

@@ -29,7 +29,12 @@ const TF_WORKSPACE_DIR =
   );
 
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
-const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY || '';
+const RESTIC_PASSWORD = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+if (!RESTIC_PASSWORD) {
+  throw new Error(
+    'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+  );
+}
 
 interface BackupResult {
   snapshotId: string;
