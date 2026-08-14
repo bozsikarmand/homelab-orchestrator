@@ -863,17 +863,21 @@ export class BackupService {
     // WAL archive cleanup (PITR retention)
     await this.cleanupWalArchive(logger);
 
-    // Prune restic (remove unreferenced data)
+    // Prune restic (remove unreferenced data). Derive the retention window
+    // from enabled backup schedules instead of using a hardcoded policy.
     try {
       await logger.info('Pruning restic repository...');
+      const schedules = await backupScheduleRepository.findMany({
+        where: { enabled: true },
+      });
+      const maxRetentionDays = Math.max(
+        ...schedules.map((s) => s.retentionDays),
+        7
+      );
       await restic([
         'forget',
-        '--keep-daily',
-        '7',
-        '--keep-weekly',
-        '4',
-        '--keep-monthly',
-        '6',
+        '--keep-within',
+        `${maxRetentionDays}d`,
         '--prune',
       ]);
     } catch (err: any) {
