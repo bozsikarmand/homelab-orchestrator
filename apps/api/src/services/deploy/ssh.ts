@@ -10,6 +10,7 @@ import { promisify } from 'util';
 import type { Provider } from '../../generated/prisma/client.js';
 import type { EphemeralKeyPair } from '../ssh-keygen.js';
 import { JobLogger } from '../../jobs/log.js';
+import { validatePostDeployCommand, validatePostDeploySaveAs } from './post-deploy-validation.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -110,6 +111,9 @@ export async function runPostDeploy(
     const sshStep = step as { type: 'ssh'; command: string; saveAs: string };
 
     try {
+      validatePostDeployCommand(sshStep.command);
+      validatePostDeploySaveAs(sshStep.saveAs);
+
       const { stdout } = await execFileAsync('ssh', [
         ...sshArgs,
         `deploy@${ip}`,
