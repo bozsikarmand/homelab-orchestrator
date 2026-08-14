@@ -21,7 +21,6 @@ backupsRouter.get('/', async (req, res, next) => {
   try {
     const type = req.query.type as string | undefined;
     const status = req.query.status as string | undefined;
-    const orgId = req.query.orgId as string | undefined;
     const limit = Math.min(Number(req.query.limit) || 50, 200);
     const offset = Number(req.query.offset) || 0;
 
@@ -498,9 +497,10 @@ backupsRouter.post('/:id/drill', async (req, res, next) => {
 
 backupsRouter.get('/targets', async (req, res, next) => {
   try {
-    const orgId = req.query.orgId as string | undefined;
+    // Always scope targets to the caller's organization; do not allow
+    // cross-org enumeration via query parameters.
     const targets = await backupTargetRepository.findMany({
-      where: orgId ? { orgId } : {},
+      where: { orgId: req.user!.orgId },
       orderBy: { name: 'asc' },
       include: { replicationTarget: { select: { id: true, name: true } } },
     });
@@ -570,9 +570,8 @@ backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
 // List schedules
 backupsRouter.get('/schedules/list', async (req, res, next) => {
   try {
-    const orgId = req.query.orgId as string | undefined;
     const schedules = await backupScheduleRepository.findMany({
-      where: orgId ? { target: { orgId } } : {},
+      where: { target: { orgId: req.user!.orgId } } ,
       orderBy: { name: 'asc' },
       include: { target: { select: { name: true, type: true } } },
     });
