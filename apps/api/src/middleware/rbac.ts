@@ -192,10 +192,6 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
         }
       }
 
-      if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
-        return next(new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN'));
-      }
-
       req.orgMember = { orgId: service.orgId, role: member.role };
       next();
     } catch (err) {
