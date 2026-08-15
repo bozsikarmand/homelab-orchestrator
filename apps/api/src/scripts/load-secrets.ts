@@ -14,6 +14,7 @@ loadSecretsIntoEnv()
     process.exit(0);
   })
   .catch((err) => {
+    // eslint-disable-next-line no-console -- script stderr before logger is available
     console.error('Failed to load platform secrets:', err instanceof Error ? err.message : err);
     process.exit(1);
   });
