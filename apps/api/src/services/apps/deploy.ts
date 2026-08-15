@@ -30,8 +30,80 @@ import { getServiceDefinition } from '../catalog.js';
 import type { Service } from '../../generated/prisma/client.js';
 import { request as httpsRequest } from 'https';
 import { request as httpRequest } from 'http';
+import { AppError } from '../../middleware/error.js';
 
 const execFileAsync = promisify(execFile);
+
+// ---------------------------------------------------------------------------
+// Input validation helpers (F-P2-002 / F-P2-016)
+// ---------------------------------------------------------------------------
+
+const SAFE_NAME_RE = /^[a-zA-Z0-9_-]+$/;
+
+function assertSafeName(value: string, field: string): void {
+  if (!SAFE_NAME_RE.test(value)) {
+    throw new AppError(400, `Invalid ${field}: contains unsafe characters`, 'INVALID_INPUT');
+  }
+}
+
+/**
+ * Validate an OCI image reference enough to prevent shell metacharacter
+ * injection while accepting registry/repo:tag and digest forms.
+ */
+export function validateImageRef(ref: string): void {
+  // Reject obvious shell metacharacters first.
+  if (/[;|&$`"'<>\r\n\s]/.test(ref)) {
+    throw new AppError(400, `Invalid image reference: shell metacharacters`, 'INVALID_IMAGE_REF');
+  }
+  // OCI-ish grammar: optional registry[:port]/, then path components, optional
+  // :tag or @digest. This is intentionally permissive to avoid breaking valid
+  // refs while still rejecting command-injection payloads.
+  const ociRe =
+    /^(?:(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*(?::[0-9]+)?)\/)?[a-z0-9]+(?:(?:[_.-]{0,1})[a-z0-9]+)*(?:\/[a-z0-9]+(?:(?:[_.-]{0,1})[a-z0-9]+)*)*(?::[\w][\w.-]{0,127})?(?:@[a-zA-Z0-9]+[-_=.a-zA-Z0-9]*:[a-zA-Z0-9=_-]+)?$/;
+  if (!ociRe.test(ref)) {
+    throw new AppError(400, `Invalid image reference: ${ref}`, 'INVALID_IMAGE_REF');
+  }
+}
+
+function validateHostAddress(ip: string): void {
+  if (!ip || /[;|&$`"'<>\r\n\s]/.test(ip)) {
+    throw new AppError(400, `Invalid host address: ${ip}`, 'INVALID_HOST_ADDRESS');
+  }
+}
+
+/**
+ * Parse user-supplied env_vars into validated KEY=VALUE pairs. Rejects keys
+ * that are not valid POSIX-like environment variable names and values that
+ * contain forbidden characters.
+ */
+export function parseEnvVars(envVars: string): string[] {
+  const lines = envVars.split(/\r?\n/).filter((line) => line.trim() !== '');
+  const out: string[] = [];
+  const keyRe = /^[A-Z_][A-Z0-9_]*$/;
+  for (const line of lines) {
+    const eq = line.indexOf('=');
+    if (eq === -1) {
+      throw new AppError(400, `Invalid env var line (missing =): ${line}`, 'INVALID_ENV_VAR');
+    }
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1);
+    if (!keyRe.test(key)) {
+      throw new AppError(400, `Invalid env var name: ${key}`, 'INVALID_ENV_VAR');
+    }
+    if (value.includes('\n') || value.includes('\0')) {
+      throw new AppError(400, `Invalid env var value for ${key}`, 'INVALID_ENV_VAR');
+    }
+    out.push(`${key}=${value}`);
+  }
+  return out;
+}
+
+function shellEscape(arg: string): string {
+  if (/^[a-zA-Z0-9_./:=@-]+$/.test(arg)) {
+    return arg;
+  }
+  return `'${arg.replace(/'/g, `'\\''`)}'`;
+}
 
 const APP_CACHE_ROOT = process.env.APP_GIT_CACHE || '/data/app-git';
 const APP_PORT_RANGE_START = 10000;
@@ -101,6 +173,7 @@ async function hostSsh(host: Service): Promise<{ sshArgs: string[]; target: stri
   });
   const ip = full!.ipAddress;
   if (!ip) throw new Error('Docker Host has no IP address');
+  validateHostAddress(ip);
   const keyPath = await resolveProviderKeyPath();
   const creds = (full!.server?.provider?.credentials ?? {}) as Record<string, unknown>;
   const jumpHost = creds.sshJumpHost as string | undefined;
@@ -115,6 +188,29 @@ async function runOnHost(
 ): Promise<{ stdout: string; stderr: string }> {
   const { sshArgs, target } = await hostSsh(host);
   return sshExec(sshArgs, target, command, { timeout });
+}
+
+/**
+ * Execute a remote command via SSH using an argument array. The executable
+ * and each argument are shell-escaped before being sent to the remote host,
+ * preventing command injection through user-controlled values (F-P2-002).
+ */
+async function runRemote(
+  host: Service,
+  executable: string,
+  args: string[],
+  options?: { timeout?: number; ignoreError?: boolean }
+): Promise<{ stdout: string; stderr: string }> {
+  const { sshArgs, target } = await hostSsh(host);
+  const remote = [executable, ...args].map(shellEscape).join(' ');
+  try {
+    return await sshExec(sshArgs, target, remote, { timeout: options?.timeout });
+  } catch (err) {
+    if (options?.ignoreError) {
+      return { stdout: '', stderr: err instanceof Error ? err.message : String(err) };
+    }
+    throw err;
+  }
 }
 
 async function allocatePort(service: Service, host: Service): Promise<number> {
@@ -176,13 +272,15 @@ async function getDeployKey(serviceId: string): Promise<string | null> {
 }
 
 async function pushEnvFile(host: Service, appDir: string, envVars: string): Promise<void> {
+  const lines = parseEnvVars(envVars);
+  assertSafeName(path.basename(appDir), 'app directory');
   const envPath = path.join(os.tmpdir(), `app-env-${Date.now()}`);
-  await fs.writeFile(envPath, envVars, { mode: 0o600 });
+  await fs.writeFile(envPath, lines.join('\n') + '\n', { mode: 0o600 });
   const { sshArgs, target } = await hostSsh(host);
   await execFileAsync('scp', [...sshArgs, envPath, `${target}:${appDir}/app.env`], {
     timeout: 60000,
   });
-  await runOnHost(host, `chmod 600 ${appDir}/app.env`);
+  await runRemote(host, 'chmod', ['600', `${appDir}/app.env`]);
   await fs.rm(envPath, { force: true }).catch(() => {});
 }
 
@@ -229,6 +327,8 @@ export async function deployApp(
   const host = await resolveDockerHost(service, config);
   const id8 = serviceId.slice(-8);
   const suffix = variant?.suffix ?? '';
+  assertSafeName(id8, 'service id suffix');
+  if (suffix) assertSafeName(suffix, 'preview suffix');
   const containerName = `app-${id8}${suffix}`;
   const appDir = `/opt/apps/${id8}${suffix}`;
   const isPreview = !!variant?.refspec;
@@ -243,8 +343,9 @@ export async function deployApp(
   try {
     if (imageRef) {
       // Pre-built image path — no git involved
+      validateImageRef(imageRef);
       await logger.info(`Pulling image ${imageRef}...`);
-      await runOnHost(host, `podman pull ${imageRef}`, 600000);
+      await runRemote(host, 'podman', ['pull', imageRef], { timeout: 600000 });
       imageTag = imageRef;
       commitSha = imageRef; // the image ref acts as the version marker
     } else {
@@ -269,9 +370,10 @@ export async function deployApp(
       await logger.info(`Commit: ${sha8}`);
 
       // Upload sources to the docker host
-      await runOnHost(host, `mkdir -p ${appDir}`);
+      await runRemote(host, 'mkdir', ['-p', appDir]);
       const { sshArgs, target } = await hostSsh(host);
       await logger.info('Uploading app sources...');
+      const sshCmd = ['ssh', ...sshArgs].map(shellEscape).join(' ');
       await execFileAsync(
         'rsync',
         [
@@ -279,9 +381,10 @@ export async function deployApp(
           '--delete',
           '--exclude',
           '.git',
+          '--protect-args',
           '-L', // follow symlinks — a checked-out preview branch shares the repo dir
           '-e',
-          `ssh ${sshArgs.join(' ')}`,
+          sshCmd,
           `${repoDir}/`,
           `${target}:${appDir}/`,
         ],
@@ -291,7 +394,7 @@ export async function deployApp(
       // Build on the host
       imageTag = `${containerName}:${sha8}`;
       await logger.info(`Building image ${imageTag}...`);
-      await runOnHost(host, `cd ${appDir} && podman build -t ${imageTag} .`, 1200000);
+      await runRemote(host, 'podman', ['build', '-t', imageTag, appDir], { timeout: 1200000 });
 
       // Return the shared repo cache to the main branch after preview builds
       if (isPreview) {
@@ -300,11 +403,11 @@ export async function deployApp(
     }
 
     // Env file (both paths)
-    await runOnHost(host, `mkdir -p ${appDir}`);
+    await runRemote(host, 'mkdir', ['-p', appDir]);
     if (config.env_vars?.trim()) {
-      await pushEnvFile(host, appDir, config.env_vars.trim() + '\n');
+      await pushEnvFile(host, appDir, config.env_vars.trim());
     } else {
-      await runOnHost(host, `rm -f ${appDir}/app.env`);
+      await runRemote(host, 'rm', ['-f', `${appDir}/app.env`]);
     }
 
     // 5. Port + hostname
@@ -317,12 +420,22 @@ export async function deployApp(
 
     // 6. Replace the running container
     await logger.info(`Starting container on port ${hostPort}...`);
-    const envFlag = config.env_vars?.trim() ? `--env-file ${appDir}/app.env` : '';
-    await runOnHost(host, `podman rm -f ${containerName} 2>/dev/null || true`);
-    await runOnHost(
-      host,
-      `podman run -d --name ${containerName} --restart unless-stopped -p ${hostPort}:${appPort} ${envFlag} ${imageTag}`
-    );
+    const runArgs = [
+      'run',
+      '-d',
+      '--name',
+      containerName,
+      '--restart',
+      'unless-stopped',
+      '-p',
+      `${hostPort}:${appPort}`,
+    ];
+    if (config.env_vars?.trim()) {
+      runArgs.push('--env-file', `${appDir}/app.env`);
+    }
+    runArgs.push(imageTag);
+    await runRemote(host, 'podman', ['rm', '-f', containerName], { ignoreError: true });
+    await runRemote(host, 'podman', runArgs);
 
     // 7. Persist state
     if (isPreview) {
@@ -413,6 +526,7 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
   const host = await serviceRepository.findUnique({ where: { id: outputs.docker_host_id } });
   if (!host) throw new Error('Docker Host service no longer exists');
 
+  assertSafeName(outputs.container_name, 'container name');
   const prevSha = outputs.previous_sha;
   const prevSha8 = prevSha.slice(0, 8);
   const prevImage = `${outputs.container_name}:${prevSha8}`;
@@ -420,11 +534,14 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
   await logger.info(`Rolling back to ${prevSha8}...`);
 
   // Fast path: the previous image is still on the host — just restart it
-  const imageCheck = await runOnHost(
-    host,
-    `podman image exists ${prevImage} && echo yes || echo no`
-  );
-  if (imageCheck.stdout.trim() !== 'yes') {
+  let imageExists = false;
+  try {
+    await runRemote(host, 'podman', ['image', 'exists', prevImage]);
+    imageExists = true;
+  } catch {
+    imageExists = false;
+  }
+  if (!imageExists) {
     throw new Error(
       `Previous image ${prevImage} no longer exists on the host — redeploy that commit instead`
     );
@@ -432,12 +549,22 @@ export async function rollbackApp(serviceId: string, logger: JobLogger): Promise
 
   const appPort = parseInt(config.app_port || '', 10);
   const id8 = serviceId.slice(-8);
-  const envFlag = config.env_vars?.trim() ? `--env-file /opt/apps/${id8}/app.env` : '';
-  await runOnHost(host, `podman rm -f ${outputs.container_name} 2>/dev/null || true`);
-  await runOnHost(
-    host,
-    `podman run -d --name ${outputs.container_name} --restart unless-stopped -p ${outputs.app_port_host}:${appPort} ${envFlag} ${prevImage}`
-  );
+  const runArgs = [
+    'run',
+    '-d',
+    '--name',
+    outputs.container_name,
+    '--restart',
+    'unless-stopped',
+    '-p',
+    `${outputs.app_port_host}:${appPort}`,
+  ];
+  if (config.env_vars?.trim()) {
+    runArgs.push('--env-file', `/opt/apps/${id8}/app.env`);
+  }
+  runArgs.push(prevImage);
+  await runRemote(host, 'podman', ['rm', '-f', outputs.container_name], { ignoreError: true });
+  await runRemote(host, 'podman', runArgs);
 
   const newOutputs: AppOutputs = {
     ...outputs,
@@ -605,11 +732,15 @@ export async function destroyPreview(
   if (outputs.docker_host_id) {
     const host = await serviceRepository.findUnique({ where: { id: outputs.docker_host_id } });
     if (host) {
-      await runOnHost(host, `podman rm -f ${preview.container} 2>/dev/null || true`).catch((e) =>
-        logger.warn(`Container removal failed: ${e.message}`)
+      assertSafeName(preview.container, 'preview container');
+      await runRemote(host, 'podman', ['rm', '-f', preview.container], { ignoreError: true }).catch(
+        (e) => logger.warn(`Container removal failed: ${e.message}`)
       );
       const id8 = serviceId.slice(-8);
-      await runOnHost(host, `rm -rf /opt/apps/${id8}-pr${pr}`).catch(() => {});
+      assertSafeName(pr, 'preview PR number');
+      await runRemote(host, 'rm', ['-rf', `/opt/apps/${id8}-pr${pr}`], { ignoreError: true }).catch(
+        () => {}
+      );
       await logger.info(`Removed preview container ${preview.container}`);
     }
   }
@@ -668,13 +799,18 @@ export async function destroyApp(serviceId: string, logger: JobLogger): Promise<
   if (outputs.docker_host_id && outputs.container_name) {
     const host = await serviceRepository.findUnique({ where: { id: outputs.docker_host_id } });
     if (host) {
+      assertSafeName(outputs.container_name, 'container name');
       const id8 = serviceId.slice(-8);
       await logger.info(`Removing container ${outputs.container_name} on ${host.name}...`);
-      await runOnHost(host, `podman rm -f ${outputs.container_name} 2>/dev/null || true`).catch(
-        (e) => logger.warn(`Container removal failed: ${e.message}`)
+      await runRemote(host, 'podman', ['rm', '-f', outputs.container_name], {
+        ignoreError: true,
+      }).catch((e) => logger.warn(`Container removal failed: ${e.message}`));
+      await runRemote(host, 'rm', ['-rf', `/opt/apps/${id8}`], { ignoreError: true }).catch(
+        () => {}
       );
-      await runOnHost(host, `rm -rf /opt/apps/${id8}`).catch(() => {});
-      await runOnHost(host, `podman image prune -f 2>/dev/null || true`).catch(() => {});
+      await runRemote(host, 'podman', ['image', 'prune', '-f'], { ignoreError: true }).catch(
+        () => {}
+      );
     }
   }
 
