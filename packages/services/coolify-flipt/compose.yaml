@@ -1,6 +1,6 @@
 services:
   flipt:
-    image: docker.flipt.io/flipt/flipt:latest
+    image: flipt/flipt@sha256:5ca2de7f408fb8435380c6fe26eb9a3faff0064a9ee9a5c67fe44a83d652a987
     volumes:
       - flipt-data:/var/opt/flipt
     environment:

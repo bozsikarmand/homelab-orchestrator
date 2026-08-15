@@ -1,6 +1,6 @@
 services:
   supertokens:
-    image: registry.supertokens.io/supertokens/supertokens-postgresql:latest
+    image: supertokens/supertokens-postgresql@sha256:b318fc292466ca960c88c6fd80bb85183510bd5d7a7bfea9da785219ad76ec9e
     depends_on:
       postgres:
         condition: service_healthy
