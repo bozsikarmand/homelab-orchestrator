@@ -116,7 +116,9 @@ services:
       - backups:/data/backups
       - apex_git:/data/apex-git
       - app_git:/data/app-git
-      - ${HOMELAB_CORE_PATH:-../homelab-core}:/homelab-core:ro,z
+      # F-P1-006: homelab-core is no longer bind-mounted from the host source tree.
+      # Terraform modules are expected to be baked into the image at /app/homelab-core
+      # (build-time COPY) or supplied via an externally managed read-only volume.
       - ${SSH_KEY_PATH:-~/.ssh/terraform-deploy}:/run/secrets/ssh_key:ro,z
       - ./packages/services:/app/packages/services:ro,z
       - ./packages/applications:/app/packages/applications:ro,z

@@ -54,7 +54,7 @@ locals {
 # ---------------------------------------------------------------------------
 
 module "cloud_init" {
-  source              = "file:///homelab-core/infrastructure/terraform/modules/cloud-init-base"
+  source              = "file:///app/homelab-core/infrastructure/terraform/modules/cloud-init-base"
   hostname            = "homelab-mongodb"
   ssh_authorized_keys = local.all_ssh_keys
   packages            = ["podman", "firewalld"]
@@ -68,7 +68,7 @@ module "cloud_init" {
 # ---------------------------------------------------------------------------
 
 module "mongodb_vm" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
   vm_name              = "homelab-mongodb"
   vm_id                = var.vm_id
@@ -93,7 +93,7 @@ module "mongodb_vm" {
 # ---------------------------------------------------------------------------
 
 module "provisioner_mongodb" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/provisioner-mongodb"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/provisioner-mongodb"
 
   vm_ip                    = local.ip_bare
   ssh_private_key_path     = var.ssh_private_key_path

@@ -297,7 +297,7 @@ export class DeployEngine {
 
       // Inject version from versions.json
       try {
-        const versionsPath = path.resolve('/homelab-core/../packages/services/versions.json');
+        const versionsPath = path.resolve('/app/packages/services/versions.json');
         const altPath = path.join(process.cwd(), 'packages/services/versions.json');
         let versions: Record<string, string> = {};
         try {

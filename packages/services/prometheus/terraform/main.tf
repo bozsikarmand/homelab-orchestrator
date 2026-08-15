@@ -76,7 +76,7 @@ locals {
 # ---------------------------------------------------------------------------
 
 module "cloud_init" {
-  source              = "file:///homelab-core/infrastructure/terraform/modules/cloud-init-base"
+  source              = "file:///app/homelab-core/infrastructure/terraform/modules/cloud-init-base"
   hostname            = "homelab-monitoring"
   ssh_authorized_keys = local.all_ssh_keys
   packages            = ["podman", "firewalld"]
@@ -90,7 +90,7 @@ module "cloud_init" {
 # ---------------------------------------------------------------------------
 
 module "monitoring_vm" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
   vm_name              = "homelab-monitoring"
   vm_id                = var.vm_id
@@ -115,7 +115,7 @@ module "monitoring_vm" {
 # ---------------------------------------------------------------------------
 
 module "provisioner_prometheus" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/provisioner-prometheus"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/provisioner-prometheus"
 
   vm_ip                    = local.ip_bare
   ssh_private_key_path     = var.ssh_private_key_path
