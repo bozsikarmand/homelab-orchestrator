@@ -188,7 +188,7 @@ locals {
 # ---------------------------------------------------------------------------
 
 module "cloud_init_gitlab_ce" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/cloud-init-base"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/cloud-init-base"
 
   hostname            = "homelab-gitlab-ce"
   ssh_authorized_keys = local.all_ssh_keys
@@ -210,7 +210,7 @@ module "cloud_init_gitlab_ce" {
 # ---------------------------------------------------------------------------
 
 module "gitlab_ce_vm" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
   vm_name              = "homelab-gitlab-ce"
   vm_id                = var.vm_id
@@ -235,7 +235,7 @@ module "gitlab_ce_vm" {
 # ---------------------------------------------------------------------------
 
 module "provisioner_gitlab_ce" {
-  source     = "file:///homelab-core/infrastructure/terraform/modules/provisioner-gitlab-ce"
+  source     = "file:///app/homelab-core/infrastructure/terraform/modules/provisioner-gitlab-ce"
   depends_on = [module.gitlab_ce_vm]
 
   ssh_host                 = module.gitlab_ce_vm.ip_address
@@ -274,7 +274,7 @@ module "provisioner_gitlab_ce" {
 
 module "tailscale_client" {
   count      = var.headscale_url != "" && var.headscale_auth_key != "" ? 1 : 0
-  source     = "file:///homelab-core/infrastructure/terraform/modules/provisioner-tailscale-client"
+  source     = "file:///app/homelab-core/infrastructure/terraform/modules/provisioner-tailscale-client"
   depends_on = [module.provisioner_gitlab_ce]
 
   ssh_host                 = module.gitlab_ce_vm.ip_address

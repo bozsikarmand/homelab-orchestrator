@@ -153,7 +153,7 @@ locals {
 # --- VM ---
 
 module "game_vm" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
   vm_name              = "homelab-game-${replace(var.game_type, "/[^a-z0-9]/", "-")}"
   vm_id                = var.vm_id

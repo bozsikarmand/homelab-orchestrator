@@ -93,7 +93,7 @@ locals {
 # ---------------------------------------------------------------------------
 
 module "cloud_init" {
-  source              = "file:///homelab-core/infrastructure/terraform/modules/cloud-init-base"
+  source              = "file:///app/homelab-core/infrastructure/terraform/modules/cloud-init-base"
   hostname            = "homelab-${var.service_name}"
   ssh_authorized_keys = local.all_ssh_keys
   packages            = ["podman", "podman-compose", "firewalld"]
@@ -118,7 +118,7 @@ module "cloud_init" {
 # ---------------------------------------------------------------------------
 
 module "service_vm" {
-  source = "file:///homelab-core/infrastructure/terraform/modules/proxmox-vm"
+  source = "file:///app/homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
   vm_name              = "homelab-${var.service_name}"
   vm_id                = var.vm_id

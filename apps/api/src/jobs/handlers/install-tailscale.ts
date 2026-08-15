@@ -10,7 +10,7 @@ import { sshExecOnService } from '../../services/service-logs.js';
 const execFileAsync = promisify(execFile);
 
 const SCRIPT_PATH =
-  '/homelab-core/infrastructure/terraform/modules/provisioner-tailscale-client/scripts/install-tailscale.sh';
+  '/app/infrastructure/terraform/modules/provisioner-tailscale-client/scripts/install-tailscale.sh';
 const REMOTE_SCRIPT_PATH = '/tmp/install-tailscale.sh';
 
 /**
