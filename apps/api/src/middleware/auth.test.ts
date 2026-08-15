@@ -36,6 +36,12 @@ vi.mock('../services/api-keys.js', async (importOriginal) => {
   };
 });
 
+vi.mock('../lib/cache.js', () => ({
+  cacheGet: vi.fn().mockResolvedValue(null),
+  cacheSet: vi.fn().mockResolvedValue(undefined),
+  cacheDel: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('../services/config.js', () => ({
   ConfigService: vi.fn().mockImplementation(() => ({
     getConfig: vi.fn().mockImplementation((key: string) => {

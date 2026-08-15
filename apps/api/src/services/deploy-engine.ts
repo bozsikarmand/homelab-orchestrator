@@ -967,7 +967,7 @@ export class DeployEngine {
         if (authConfig) {
           await configService.deleteConfig('auth.keycloak');
           const { invalidateAuthModeCache } = await import('../middleware/auth.js');
-          invalidateAuthModeCache();
+          await invalidateAuthModeCache();
           await logger.info('Keycloak auth disabled — reverted to bootstrap mode');
         }
       } catch (err: any) {

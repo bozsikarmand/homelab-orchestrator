@@ -114,7 +114,7 @@ export function cancelRunningJob(jobId: string): boolean {
 
 export function setupJobProcessor(): Worker {
   // Initialize email transport for notifications
-  initializeEmail();
+  initializeEmail().catch((err) => logger.error('Failed to initialize email:', err));
 
   const worker = new Worker(
     'orchestrator-jobs',

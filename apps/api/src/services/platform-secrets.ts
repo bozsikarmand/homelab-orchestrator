@@ -372,7 +372,7 @@ export async function rotatePlatformSecret(
   // is picked up as soon as possible (full restart is still recommended).
   if (key === 'SMTP_PASS') {
     const { invalidateEmailCache } = await import('./email.js');
-    invalidateEmailCache();
+    await invalidateEmailCache();
   }
 
   // Invalidate runtime caches for secrets that are read at module load.
