@@ -41,6 +41,45 @@ export function requirePlatformAdmin(req: Request, _res: Response, next: NextFun
 }
 
 /**
+ * Require org membership for the org currently selected by the caller
+ * (req.user.orgId). Use this for resources that are not addressed by a
+ * path parameter but are scoped to the user's active organization.
+ */
+export function requireCurrentOrg(minRole: OrgRole = 'VIEWER') {
+  return async (req: Request, _res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.userId;
+      const orgId = req.user?.orgId;
+      if (!userId || !orgId) {
+        return next(new AppError(400, 'Organization context required', 'ORG_REQUIRED'));
+      }
+
+      if (req.user?.isPlatformAdmin) {
+        req.orgMember = { orgId, role: 'OWNER' };
+        return next();
+      }
+
+      const member = await orgMemberRepository.findUnique({
+        where: { orgId_userId: { orgId, userId } },
+      });
+
+      if (!member) {
+        return next(new AppError(403, 'Not a member of this organization', 'FORBIDDEN'));
+      }
+
+      if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) {
+        return next(new AppError(403, `Requires ${minRole} role or higher`, 'FORBIDDEN'));
+      }
+
+      req.orgMember = { orgId, role: member.role };
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+/**
  * Require org membership with minimum role.
  * Reads orgId only from req.params.orgId. Never falls back to req.user.orgId,
  * because the JWT org claim is the user's default/current org and can be
