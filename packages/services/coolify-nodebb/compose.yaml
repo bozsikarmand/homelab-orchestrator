@@ -1,6 +1,6 @@
 services:
   nodebb:
-    image: ghcr.io/nodebb/nodebb:latest
+    image: ghcr.io/nodebb/nodebb@sha256:ae205c55f95238067c10e7e08256236055037deeb6563cb4419fe71ef1b2acb7
     environment:
       - SERVICE_FQDN_NODEBB_4567
     volumes:

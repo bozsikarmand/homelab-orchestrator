@@ -1,6 +1,6 @@
 services:
   mediawiki:
-    image: mediawiki:latest
+    image: mediawiki@sha256:3165f25ca3a94eacf49eb6f8bc1844b66235bcbffdb374854beec8aae150858f
     environment:
       - SERVICE_FQDN_MEDIAWIKI_80
     volumes:

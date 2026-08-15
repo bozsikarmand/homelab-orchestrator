@@ -1,6 +1,6 @@
 services:
   vvveb:
-    image: vvveb/vvvebcms:latest
+    image: vvveb/vvvebcms@sha256:ba2fff03f58b5914c81c9eb9924e1ab8e095f788244c2d4fb563c288ff096b8a
     volumes:
       - vvveb-data:/var/www/html
     environment:

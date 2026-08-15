@@ -1,6 +1,6 @@
 services:
   fizzy:
-    image: ghcr.io/basecamp/fizzy:main
+    image: ghcr.io/basecamp/fizzy@sha256:497c3cc9b51ab650010201a37cc3c89d40158ca8a4f2dbe8912493246cb8e8da
     environment:
       - SERVICE_FQDN_FIZZY_80
       - SECRET_KEY_BASE=$SERVICE_PASSWORD_FIZZY

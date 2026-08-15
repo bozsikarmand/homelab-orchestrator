@@ -1,6 +1,6 @@
 services:
   marimo:
-    image: ghcr.io/marimo-team/marimo:latest-sql
+    image: ghcr.io/marimo-team/marimo@sha256:7c61b6cbf81827821b1e8fc2acd15adc5c02529dd21153b7e83c9d3bb04f0546
     environment:
       - SERVICE_FQDN_MARIMO_8080
       - TOKEN_PASSWORD=$SERVICE_PASSWORD_MARIMO

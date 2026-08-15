@@ -1,6 +1,6 @@
 services:
   sessy:
-    image: ghcr.io/marckohlbrugge/sessy:main
+    image: ghcr.io/marckohlbrugge/sessy@sha256:8520f85c0d2467c9c60da7c79f463e3936a0b7985673db49d30604786690e108
     environment:
       - SERVICE_FQDN_SESSY_80
       - SECRET_KEY_BASE=$SERVICE_HEX_64_SESSYSECRET

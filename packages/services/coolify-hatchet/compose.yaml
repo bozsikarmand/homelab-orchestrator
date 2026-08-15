@@ -1,6 +1,6 @@
 services:
   hatchet-dashboard:
-    image: ghcr.io/hatchet-dev/hatchet/hatchet-dashboard:latest
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-dashboard@sha256:331d7ba0bcd99a5f89a3a08304729b0bcd764094eeca032f7f8fc29ec8f10107
     command: sh ./entrypoint.sh --config /hatchet/config
     environment:
       - DATABASE_URL=postgres://$SERVICE_USER_POSTGRES:$SERVICE_PASSWORD_POSTGRES@postgres:5432/$POSTGRES_DB
@@ -18,7 +18,7 @@ services:
       - hatchet-certs:/hatchet/certs
       - hatchet-config:/hatchet/config
   hatchet-engine:
-    image: ghcr.io/hatchet-dev/hatchet/hatchet-engine:latest
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-engine@sha256:865c9df43b51ad22d8b335fcdc22485986b2ff8f38e5c15c1177112f784af130
     command: /hatchet/hatchet-engine --config /hatchet/config
     restart: on-failure
     depends_on:
@@ -68,7 +68,7 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq/
   migration:
-    image: ghcr.io/hatchet-dev/hatchet/hatchet-migrate:latest
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-migrate@sha256:a3cef64fb984d99602fd06683840fb9adc6a8640ed552290dc48ee0e08c080fa
     command: /hatchet/hatchet-migrate
     restart: no
     exclude_from_hc: true
@@ -78,7 +78,7 @@ services:
       postgres:
         condition: service_healthy
   setup-config:
-    image: ghcr.io/hatchet-dev/hatchet/hatchet-admin:latest
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-admin@sha256:304df6e51e1a5881b7b9f2d8fcf6c6abe6d9839e4995e8bd0010e59f3bf3c7fb
     command: /hatchet/hatchet-admin quickstart --skip certs --generated-config-dir
       /hatchet/config --overwrite=false
     restart: no

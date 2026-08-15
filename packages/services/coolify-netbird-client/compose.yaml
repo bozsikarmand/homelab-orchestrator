@@ -1,6 +1,6 @@
 services:
   netbird-client:
-    image: netbirdio/netbird:latest
+    image: netbirdio/netbird@sha256:fcf1d37d1a9b8c65e2968193d8762896750cfb4e81b04862b1b464f4eede3b9e
     network_mode: host
     environment:
       - NB_SETUP_KEY=${NB_SETUP_KEY}

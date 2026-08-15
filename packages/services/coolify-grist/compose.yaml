@@ -1,6 +1,6 @@
 services:
   grist:
-    image: gristlabs/grist:latest
+    image: gristlabs/grist@sha256:26d87265e2ca3d7b9cdc8c303f46b72acdbbc53b8c7c558df0dd3cd4b01fcc4b
     environment:
       - SERVICE_FQDN_GRIST_8484
       - APP_HOME_URL=${SERVICE_FQDN_GRIST}

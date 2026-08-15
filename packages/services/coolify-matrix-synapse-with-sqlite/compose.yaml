@@ -1,6 +1,6 @@
 services:
   synapse:
-    image: matrixdotorg/synapse:latest
+    image: matrixdotorg/synapse@sha256:39f47bcea65c544ef3a6d58848ee98e2ea98387e9991df30474d25b54477a0af
     environment:
       - SERVICE_FQDN_SYNAPSE_8008
       - SYNAPSE_SERVER_NAME=${SYNAPSE_SERVER_NAME:?}

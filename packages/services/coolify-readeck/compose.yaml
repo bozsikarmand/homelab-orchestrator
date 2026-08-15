@@ -1,6 +1,6 @@
 services:
   readeck:
-    image: codeberg.org/readeck/readeck:latest
+    image: codeberg.org/readeck/readeck@sha256:6738c7fea3da8169f7da7bdb77a068c753c9edb538cdfc81226ace537727c7a3
     environment:
       - SERVICE_FQDN_READECK
       - READECK_USE_X_FORWARDED=${READECK_USE_X_FORWARDED:-true}

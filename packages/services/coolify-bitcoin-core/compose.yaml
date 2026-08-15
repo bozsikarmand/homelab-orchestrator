@@ -1,6 +1,6 @@
 services:
   bitcoin-core:
-    image: ruimarinho/bitcoin-core:latest
+    image: ruimarinho/bitcoin-core@sha256:1f93ce741760cd0360eba61a7a37432d88ca7680308e268b9d2b136779e0c32a
     environment:
       - BITCOIN_RPCUSER=${BITCOIN_RPCUSER:-bitcoinuser}
       - BITCOIN_RPCPASSWORD=${SERVICE_PASSWORD_PASSWORD64}

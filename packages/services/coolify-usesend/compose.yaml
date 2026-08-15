@@ -31,7 +31,7 @@ services:
       timeout: 10s
       retries: 20
   usesend:
-    image: usesend/usesend:latest
+    image: usesend/usesend@sha256:99eaddbf1abd0461b29a3af341b98330abe2bf7cb781b09610c04c056d25178f
     expose:
       - 3000
     environment:

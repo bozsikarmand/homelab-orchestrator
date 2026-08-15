@@ -1,6 +1,6 @@
 services:
   passbolt:
-    image: passbolt/passbolt:latest-ce
+    image: passbolt/passbolt@sha256:9f97ab2a854019737b4fc30a7fdb598f80a547769d4480a76e6f4b6d0bfbd431
     environment:
       - SERVICE_FQDN_PASSBOLT
       - APP_FULL_BASE_URL=${SERVICE_FQDN_PASSBOLT}

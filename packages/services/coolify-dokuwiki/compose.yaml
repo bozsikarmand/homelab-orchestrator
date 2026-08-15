@@ -1,6 +1,6 @@
 services:
   dokuwiki:
-    image: lscr.io/linuxserver/dokuwiki:latest
+    image: lscr.io/linuxserver/dokuwiki@sha256:69202cbdaf67e901d7ff79e547e0d3ed4438d2a1008c01ed139da876f448853f
     environment:
       - SERVICE_FQDN_DOKUWIKI
       - PUID=1000

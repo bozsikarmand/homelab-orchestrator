@@ -1,6 +1,6 @@
 services:
   runner:
-    image: myoung34/github-runner:latest
+    image: myoung34/github-runner@sha256:1bbf54c68ef06adfc9556eb2ae83faa3d0db3f8940b252387d60bde492db9a72
     environment:
       - REPO_URL=${REPO_URL}
       - RUNNER_NAME_PREFIX=${RUNNER_NAME_PREFIX:-coolify-runner}

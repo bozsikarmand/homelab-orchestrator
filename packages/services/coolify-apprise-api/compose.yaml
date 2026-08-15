@@ -1,6 +1,6 @@
 services:
   apprise-api:
-    image: linuxserver/apprise-api:latest
+    image: linuxserver/apprise-api@sha256:8f43836d4d793e48645c8a3b21c3711754e8f8bf682b83e76433389b573323f6
     environment:
       - SERVICE_FQDN_APPRISE_8000
       - PUID=1000

@@ -27,7 +27,7 @@ services:
       timeout: 10s
       retries: 15
   faraday:
-    image: faradaysec/faraday:latest
+    image: faradaysec/faraday@sha256:44338e335965f794b7217887e67933bbeb98e36457cb62d1d91a84a50e0720a8
     entrypoint: /entrypoint.sh
     environment:
       - SERVICE_FQDN_FARADAY_5985

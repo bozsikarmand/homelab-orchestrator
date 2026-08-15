@@ -1,6 +1,6 @@
 services:
   vert:
-    image: ghcr.io/vert-sh/vert:latest
+    image: ghcr.io/vert-sh/vert@sha256:6492f2a88e977e7ce82fd26f49028a17575fee8cac38604f585bc5773298cbc8
     environment:
       - SERVICE_FQDN_VERT_80
       - PUB_VERT_URL=${SERVICE_FQDN_VERT_80}

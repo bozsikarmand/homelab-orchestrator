@@ -16,7 +16,7 @@ services:
       timeout: 5s
       retries: 5
   windmill-server:
-    image: ghcr.io/windmill-labs/windmill:main
+    image: ghcr.io/windmill-labs/windmill@sha256:21b35e6daa90d594a1157815bb895554afa7449bce652ed4f05a4e64573d574c
     environment:
       - SERVICE_FQDN_WINDMILL_8000
       - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db/${POSTGRES_DB:-windmill-db}
@@ -37,7 +37,7 @@ services:
       timeout: 10s
       retries: 3
   windmill-worker-1:
-    image: ghcr.io/windmill-labs/windmill:main
+    image: ghcr.io/windmill-labs/windmill@sha256:21b35e6daa90d594a1157815bb895554afa7449bce652ed4f05a4e64573d574c
     environment:
       - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db/${POSTGRES_DB:-windmill-db}
       - MODE=worker
@@ -57,7 +57,7 @@ services:
       timeout: 10s
       retries: 3
   windmill-worker-2:
-    image: ghcr.io/windmill-labs/windmill:main
+    image: ghcr.io/windmill-labs/windmill@sha256:21b35e6daa90d594a1157815bb895554afa7449bce652ed4f05a4e64573d574c
     environment:
       - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db/${POSTGRES_DB:-windmill-db}
       - MODE=worker
@@ -77,7 +77,7 @@ services:
       timeout: 10s
       retries: 3
   windmill-worker-3:
-    image: ghcr.io/windmill-labs/windmill:main
+    image: ghcr.io/windmill-labs/windmill@sha256:21b35e6daa90d594a1157815bb895554afa7449bce652ed4f05a4e64573d574c
     environment:
       - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db/${POSTGRES_DB:-windmill-db}
       - MODE=worker
@@ -97,7 +97,7 @@ services:
       timeout: 10s
       retries: 3
   windmill-worker-native:
-    image: ghcr.io/windmill-labs/windmill:main
+    image: ghcr.io/windmill-labs/windmill@sha256:21b35e6daa90d594a1157815bb895554afa7449bce652ed4f05a4e64573d574c
     environment:
       - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db/${POSTGRES_DB:-windmill-db}
       - MODE=worker
@@ -117,7 +117,7 @@ services:
       timeout: 10s
       retries: 3
   lsp:
-    image: ghcr.io/windmill-labs/windmill-lsp:latest
+    image: ghcr.io/windmill-labs/windmill-lsp@sha256:4e76621383915a938b8d45a9fab4bf4b8769068a73c079fccbbbc23be8da092e
     volumes:
       - lsp-cache:/root/.cache
     healthcheck:

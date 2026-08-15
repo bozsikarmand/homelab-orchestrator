@@ -1,6 +1,6 @@
 services:
   docuseal:
-    image: docuseal/docuseal:latest
+    image: docuseal/docuseal@sha256:50ed54743542a86c7bb97bea06fbddae619cbd3273df9589af44cac318f0f774
     environment:
       - SERVICE_FQDN_DOCUSEAL_3000
       - HOST=${SERVICE_FQDN_DOCUSEAL}

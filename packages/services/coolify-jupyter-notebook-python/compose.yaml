@@ -1,6 +1,6 @@
 services:
   jupyter-notebook-python:
-    image: quay.io/jupyter/base-notebook:latest
+    image: quay.io/jupyter/base-notebook@sha256:e6f115af0bc688b884bec4e00523512deb808972e117797608fa1bf29931714a
     environment:
       - SERVICE_FQDN_JUPYTER_8888
     volumes:

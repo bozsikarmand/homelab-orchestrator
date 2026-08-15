@@ -1,6 +1,6 @@
 services:
   pgbackweb:
-    image: eduardolat/pgbackweb:latest
+    image: eduardolat/pgbackweb@sha256:56358e7adff53250ec0b43cf2764e723e45872fa2b92b9608fdddfeebaafbed7
     volumes:
       - pgbackweb_backups:/backups
     environment:

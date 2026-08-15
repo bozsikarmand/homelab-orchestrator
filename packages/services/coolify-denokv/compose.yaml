@@ -1,6 +1,6 @@
 services:
   denokv:
-    image: ghcr.io/denoland/denokv:latest
+    image: ghcr.io/denoland/denokv@sha256:27ffd3fd85da69e05cfa653415fbb46cdddc04f452095b3530a8474b7b9221cc
     environment:
       - ACCESS_TOKEN=${SERVICE_PASSWORD_DENOKV}
       - SERVICE_FQDN_DENOKV_4512

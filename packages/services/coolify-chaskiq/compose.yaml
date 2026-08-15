@@ -1,6 +1,6 @@
 services:
   chaskiq:
-    image: chaskiq/chaskiq:latest
+    image: chaskiq/chaskiq@sha256:8576e0870590376450330ccd7b97ca93620aadd1875e2efcac518bccc67758bd
     environment:
       - SERVICE_FQDN_CHASKIQ_3000
       - REDIS_URL=redis://redis:6379/
@@ -86,7 +86,7 @@ services:
       timeout: 20s
       retries: 15
   sidekiq:
-    image: chaskiq/chaskiq:latest
+    image: chaskiq/chaskiq@sha256:8576e0870590376450330ccd7b97ca93620aadd1875e2efcac518bccc67758bd
     environment:
       - REDIS_URL=redis://redis:6379/
       - DATABASE_URL=postgres://$SERVICE_USER_POSTGRES:$SERVICE_PASSWORD_POSTGRES@postgresql:5432/${POSTGRES_DB:-chaskiq}

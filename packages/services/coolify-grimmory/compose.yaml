@@ -1,6 +1,6 @@
 services:
   grimmory:
-    image: grimmory/grimmory:nightly-20260403-3a371f7
+    image: grimmory/grimmory@sha256:c6cebec300437686042b1062f0ab16d27a496501b6dc60b092d494c0058c49bf
     environment:
       - SERVICE_FQDN_GRIMMORY_80
       - USER_ID=${GRIMMORY_USER_ID:-0}

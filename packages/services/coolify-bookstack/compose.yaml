@@ -1,6 +1,6 @@
 services:
   bookstack:
-    image: lscr.io/linuxserver/bookstack:latest
+    image: lscr.io/linuxserver/bookstack@sha256:ea4b9c324b791d47a5c570485544b42a22c26c1cb9c612c3e305d46abad072bb
     environment:
       - SERVICE_FQDN_BOOKSTACK_80
       - APP_URL=${SERVICE_FQDN_BOOKSTACK}

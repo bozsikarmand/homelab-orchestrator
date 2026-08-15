@@ -1,6 +1,6 @@
 services:
   unleash:
-    image: unleashorg/unleash-server:latest
+    image: unleashorg/unleash-server@sha256:16f3ffb914880e7d0f23629a0c1b77aebea3aa619b0305f76eb50b3fb75998a9
     environment:
       - SERVICE_FQDN_UNLEASH_4242
       - UNLEASH_URL=${SERVICE_FQDN_UNLEASH}

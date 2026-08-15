@@ -1,6 +1,6 @@
 services:
   heyform:
-    image: heyform/community-edition:latest
+    image: heyform/community-edition@sha256:d74d6605ed8bd3dcf3681dbfe9e39d4c5a2d67de87fd2f3964bf9460aeede911
     volumes:
       - heyform-assets:/app/static/upload
     depends_on:
@@ -25,7 +25,7 @@ services:
       timeout: 5s
       retries: 3
   mongo:
-    image: percona/percona-server-mongodb:latest
+    image: percona/percona-server-mongodb@sha256:900e627b16e7fd91657bcc7d37cc541fa18370ba8848efc257bb34c033d0b3a4
     volumes:
       - heyform-mongo-data:/data/db
     healthcheck:
@@ -37,7 +37,7 @@ services:
       retries: 10
       start_period: 5s
   keydb:
-    image: eqalpha/keydb:latest
+    image: eqalpha/keydb@sha256:6537505c42355ca1f571276bddf83f5b750f760f07b2a185a676481791e388ac
     command: keydb-server --appendonly yes
     environment:
       - KEYDB_PASSWORD=${SERVICE_PASSWORD_KEYDB}

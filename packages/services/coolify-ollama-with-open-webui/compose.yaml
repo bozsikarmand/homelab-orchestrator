@@ -1,6 +1,6 @@
 services:
   ollama-api:
-    image: ollama/ollama:latest
+    image: ollama/ollama@sha256:77f1a2a54460f0380f2611e1464233d9b82cb6e58afc8f60abec0061049d2d82
     volumes:
       - ollama:/root/.ollama
     healthcheck:
@@ -12,7 +12,7 @@ services:
       timeout: 30s
       retries: 10
   open-webui:
-    image: ghcr.io/open-webui/open-webui:main
+    image: ghcr.io/open-webui/open-webui@sha256:6a773e5c3a246b65cbe74ce942b294292c0e5f81c138f703d111bc162f7d7c3d
     volumes:
       - open-webui:/app/backend/data
     depends_on:

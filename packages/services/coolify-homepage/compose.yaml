@@ -1,6 +1,6 @@
 services:
   homepage:
-    image: ghcr.io/gethomepage/homepage:latest
+    image: ghcr.io/gethomepage/homepage@sha256:638dacf5c844e908dc06c1fd57a2b5694f8efd91f91f152829ea0c2f547458f2
     environment:
       - SERVICE_FQDN_HOMEPAGE_3000
       - HOMEPAGE_VAR_BASE=${SERVICE_FQDN_HOMEPAGE}

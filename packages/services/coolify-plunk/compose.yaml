@@ -1,6 +1,6 @@
 services:
   plunk:
-    image: driaug/plunk:latest
+    image: driaug/plunk@sha256:85e7fc843327318741c92e744cf05856aa3f28ac9f01e4ed3fb0a2592524d0a2
     depends_on:
       postgresql:
         condition: service_healthy

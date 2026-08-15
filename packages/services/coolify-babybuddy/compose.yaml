@@ -1,6 +1,6 @@
 services:
   babybuddy:
-    image: lscr.io/linuxserver/babybuddy:latest
+    image: lscr.io/linuxserver/babybuddy@sha256:0d736d5d86792f9337e78f09a8167adecaa249ac2f52388e39bd6c18e6eee421
     environment:
       - SERVICE_FQDN_BABYBUDDY
       - PUID=1000

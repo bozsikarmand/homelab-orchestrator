@@ -1,6 +1,6 @@
 services:
   flowise:
-    image: flowiseai/flowise:latest
+    image: flowiseai/flowise@sha256:cf880b17b1290fbaebebc76c33954bde67b3775aff95feec72a1d060cc81e43d
     environment:
       - SERVICE_FQDN_FLOWISE_3001
       - DEBUG=${DEBUG:-false}

@@ -1,6 +1,6 @@
 services:
   calibre-web-automated:
-    image: crocodilestick/calibre-web-automated:latest
+    image: crocodilestick/calibre-web-automated@sha256:c31a738b6d5ec6982c050063dd3f063b6943eb1051fc81144789f840d9093a8d
     environment:
       - SERVICE_FQDN_CWA_8083
       - PUID=${PUID:-1000}
@@ -21,7 +21,7 @@ services:
       retries: 3
       start_period: 30s
   calibre-web-downloader:
-    image: ghcr.io/calibrain/calibre-web-automated-book-downloader:latest
+    image: ghcr.io/calibrain/calibre-web-automated-book-downloader@sha256:1a23ba495cc7a0284276aa510664dfd276854f7d5264acfa1e8e1015f9cc0b20
     environment:
       - SERVICE_FQDN_DOWNLOADER_8084
       - FLASK_PORT=${FLASK_PORT:-8084}

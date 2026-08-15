@@ -1,7 +1,7 @@
 services:
   librespeed:
     container_name: librespeed
-    image: ghcr.io/librespeed/speedtest:latest
+    image: ghcr.io/librespeed/speedtest@sha256:d312f6c16bfef419cd38a569112be6d680b5e95f40bf32f6a991a72f3b9fa1c4
     environment:
       - SERVICE_FQDN_LIBRESPEED_82
       - MODE=standalone

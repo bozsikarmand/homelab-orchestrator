@@ -1,6 +1,6 @@
 services:
   owncloud:
-    image: owncloud/server:latest
+    image: owncloud/server@sha256:efb57ba71ec3321c83661fd4e9976d120e80a0e1ead53ea5b7821d036e7af2b6
     depends_on:
       mariadb:
         condition: service_healthy

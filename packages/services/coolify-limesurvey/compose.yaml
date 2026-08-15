@@ -1,6 +1,6 @@
 services:
   limesurvey:
-    image: adamzammit/limesurvey:latest
+    image: adamzammit/limesurvey@sha256:6fcf3748638def39f92887bba79ef71ff6ffd436a9f523fc46a6ec166c978e08
     environment:
       - SERVICE_FQDN_LIMESURVEY_80
       - LIMESURVEY_DB_HOST=mariadb
