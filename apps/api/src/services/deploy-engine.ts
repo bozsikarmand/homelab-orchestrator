@@ -711,12 +711,23 @@ export class DeployEngine {
 
         if (totalPicks > 0) {
           try {
-            const { waitForServerReady, installPlugin, acceptBluemapDownloadIfPresent } =
-              await import('./game-plugins.js');
+            const {
+              waitForServerReady,
+              installPlugin,
+              acceptBluemapDownloadIfPresent,
+              parsePluginChecksums,
+            } = await import('./game-plugins.js');
             const target = {
               ip: ipAddress,
               jumpHost: creds.sshJumpHost ? String(creds.sshJumpHost) : undefined,
             };
+            // F-P2-010: allow pinning plugin checksums in service config.
+            const spigetChecksums = parsePluginChecksums(
+              serviceConfig.spiget_plugin_checksums as string | undefined
+            );
+            const modrinthChecksums = parsePluginChecksums(
+              serviceConfig.modrinth_project_checksums as string | undefined
+            );
             await logger.info(
               `Waiting for game-server to finish first boot before installing ${totalPicks} plugin(s)…`
             );
@@ -731,7 +742,10 @@ export class DeployEngine {
               let bluemapInstalled = false;
               for (const id of modrinthIds) {
                 try {
-                  const r = await installPlugin(target, 'modrinth', id, { gameType });
+                  const r = await installPlugin(target, 'modrinth', id, {
+                    gameType,
+                    sha256: modrinthChecksums.get(id.toLowerCase()),
+                  });
                   await logger.info(`Installed modrinth:${id} → ${r.filename} (${r.kind})`);
                   if (
                     id.toLowerCase() === 'bluemap' ||
@@ -745,7 +759,10 @@ export class DeployEngine {
               }
               for (const id of spigetIds) {
                 try {
-                  const r = await installPlugin(target, 'spiget', id, { gameType });
+                  const r = await installPlugin(target, 'spiget', id, {
+                    gameType,
+                    sha256: spigetChecksums.get(id.toLowerCase()),
+                  });
                   await logger.info(`Installed spiget:${id} → ${r.filename}`);
                   if (r.filename.toLowerCase().includes('bluemap')) {
                     bluemapInstalled = true;

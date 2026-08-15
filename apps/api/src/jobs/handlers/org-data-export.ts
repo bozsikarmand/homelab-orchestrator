@@ -13,6 +13,7 @@ import { jobRepository } from '../../repositories/job.js';
 import { logger } from '../../lib/logger.js';
 
 const EXPORTS_DIR = process.env.DATA_EXPORTS_DIR || '/data/exports';
+const EXPORT_RETENTION_DAYS = Number(process.env.EXPORT_RETENTION_DAYS) || 7;
 
 interface ExportData {
   exportedAt: string;
@@ -133,16 +134,20 @@ export async function handleOrgDataExport(job: Job): Promise<void> {
     await writeFile(archivePath, encrypted, { mode: 0o600 });
     await chmod(archivePath, 0o600);
 
+    const completedAt = new Date();
+    const expiresAt = new Date(completedAt.getTime() + EXPORT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+
     await jobRepository.update({
       where: { id: jobId },
       data: {
         status: 'COMPLETED',
-        completedAt: new Date(),
+        completedAt,
         progress: 100,
         result: {
           archivePath,
           encrypted: true,
           encryptionKey: key.toString('base64'),
+          expiresAt: expiresAt.toISOString(),
         },
       },
     });

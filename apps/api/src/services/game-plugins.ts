@@ -30,6 +30,30 @@ const SAFE_FILENAME_RE = /^[A-Za-z0-9._+\- ]+\.jar$/;
 export type PluginSource = 'spiget' | 'modrinth';
 export type PluginKind = 'plugin' | 'mod';
 
+const SHA256_RE = /^[a-f0-9]{64}$/i;
+
+/**
+ * Parse a comma-separated checksum map from service config, e.g.
+ *   "bluemap=abc123...,essentialsx=def456..."
+ * Returns a Map from plugin ID/slug to lower-case SHA-256 hex.
+ */
+export function parsePluginChecksums(input: string | undefined | null): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!input || typeof input !== 'string') return map;
+  for (const part of input.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const id = trimmed.slice(0, eq).trim().toLowerCase();
+    const hash = trimmed.slice(eq + 1).trim().toLowerCase();
+    if (id && SHA256_RE.test(hash)) {
+      map.set(id, hash);
+    }
+  }
+  return map;
+}
+
 export interface InstalledPlugin {
   filename: string;
   sizeBytes: number;
@@ -270,6 +294,12 @@ export async function installPlugin(
   id: string,
   options?: { gameType?: string; sha256?: string }
 ): Promise<{ filename: string; kind: PluginKind; mcVersion: string | null }> {
+  // F-P2-010: if a checksum is supplied, validate its format up front.
+  const expectedSha256 = options?.sha256?.toLowerCase();
+  if (expectedSha256 && !SHA256_RE.test(expectedSha256)) {
+    throw new Error('Invalid plugin SHA-256 checksum format');
+  }
+
   // Detect the running MC version up front so the Modrinth lookup can pick a
   // compatible release. Spiget doesn't expose version compat reliably so we
   // skip the check for that source — caller has been warned in the UI.
@@ -302,8 +332,8 @@ export async function installPlugin(
   // to relabel the entire tree on start; if our root-owned files have the
   // wrong SELinux label the relabel fails with EPERM and the container
   // exits 126 before it ever boots Paper.
-  const checksumVerify = options?.sha256
-    ? `echo '${options.sha256.toLowerCase()}  ${tmpPath}' | sha256sum -c - || ` +
+  const checksumVerify = expectedSha256
+    ? `echo '${expectedSha256}  ${tmpPath}' | sha256sum -c - || ` +
       `(rm -f '${tmpPath}'; echo 'SHA256 checksum mismatch — plugin download may have been tampered with' >&2; exit 1)`
     : '';
   const cmd = [

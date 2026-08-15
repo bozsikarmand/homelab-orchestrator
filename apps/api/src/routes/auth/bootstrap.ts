@@ -452,16 +452,16 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
 // destructive operations (destroy VM, delete backups, etc.). Returns 200
 // if the password matches, 401 if not. Does NOT issue a new token.
 //
-// The active auth mode determines the verification order:
-//   - Keycloak active: try Keycloak ROPC first, local argon2 as fallback
-//   - Bootstrap mode:  try local argon2 only
+// F-P2-008: when Keycloak SSO is active we no longer fall back to the
+// deprecated Resource-Owner Password Credentials grant. Destructive actions
+// must be re-authenticated through the IdP instead.
 bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
   try {
     const { password } = z.object({ password: z.string().min(1) }).parse(req.body);
 
     const user = await userRepository.findUnique({
       where: { id: req.user!.userId },
-      select: { password: true, email: true },
+      select: { password: true },
     });
 
     if (!user) {
@@ -469,43 +469,17 @@ bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
     }
 
     const { getAuthMode } = await import('../../middleware/auth.js');
-    const { mode, issuerUrl, clientId } = await getAuthMode();
+    const { mode } = await getAuthMode();
 
-    // Helper: verify against local argon2 hash
-    const tryLocal = async (): Promise<boolean> => {
-      if (!user.password) return false;
-      return verifyPassword(user.password, password);
-    };
-
-    // Helper: verify against Keycloak token endpoint (ROPC grant)
-    const tryKeycloak = async (): Promise<boolean> => {
-      if (mode !== 'keycloak' || !issuerUrl || !clientId) return false;
-      try {
-        const tokenUrl = `${issuerUrl}/protocol/openid-connect/token`;
-        const tokenRes = await fetch(tokenUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            grant_type: 'password',
-            client_id: clientId,
-            username: user.email,
-            password: password,
-          }),
-        });
-        return tokenRes.ok;
-      } catch (err: any) {
-        logger.warn('Keycloak ROPC verify error:', err.message);
-        return false;
-      }
-    };
-
-    // Try in order based on active auth mode
-    let verified = false;
+    // F-P2-008: refuse local password verification when SSO is required.
     if (mode === 'keycloak') {
-      verified = (await tryKeycloak()) || (await tryLocal());
-    } else {
-      verified = await tryLocal();
+      return res.status(400).json({
+        error: 'Password verification is not available in SSO mode. Re-authenticate via your identity provider.',
+        code: 'SSO_REAUTH_REQUIRED',
+      });
     }
+
+    const verified = user.password ? await verifyPassword(user.password, password) : false;
 
     if (verified) {
       return res.json({ valid: true });
