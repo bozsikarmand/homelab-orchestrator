@@ -1,6 +1,6 @@
 services:
   plex:
-    image: lscr.io/linuxserver/plex:latest
+    image: lscr.io/linuxserver/plex@sha256:d5ee6068a20ae57f95060038eaef292cdfd4285efb213ea4daaccdc184e45d1b
     environment:
       - SERVICE_FQDN_PLEX_32400
       - _APP_URL=$SERVICE_FQDN_PLEX

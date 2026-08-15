@@ -1,6 +1,6 @@
 services:
   linkding-plus:
-    image: sissbruecker/linkding:latest-plus
+    image: sissbruecker/linkding@sha256:45ab921bb772ea24cb05f36d35853f78c7141d932cdc5b30a39b626830908e27
     volumes:
       - linkding_data:/etc/linkding/data
     environment:

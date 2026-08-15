@@ -1,6 +1,6 @@
 services:
   onetimesecret:
-    image: onetimesecret/onetimesecret:latest
+    image: onetimesecret/onetimesecret@sha256:a1773ee0f9b826e1c417ede082535b6e3b5e0a0da79206272c68ee68d763ad0e
     environment:
       - SERVICE_FQDN_ONETIMESECRET_3000
       - AUTH_AUTOVERIFY=${AUTH_AUTOVERIFY:-true}

@@ -1,6 +1,6 @@
 services:
   transmission:
-    image: lscr.io/linuxserver/transmission:latest
+    image: lscr.io/linuxserver/transmission@sha256:81787bc706d3833d252e6d8b94545fea46bf2156f616320991a395619a477d2c
     environment:
       - SERVICE_FQDN_TRANSMISSION_9091
       - PUID=1000

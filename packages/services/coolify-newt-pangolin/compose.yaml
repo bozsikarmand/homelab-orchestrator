@@ -1,6 +1,6 @@
 services:
   newt:
-    image: fosrl/newt:latest
+    image: fosrl/newt@sha256:d69d047c816ca7721eae90d5f3cd3be53b615b3d498678be21488d666538ee5c
     environment:
       - PANGOLIN_ENDPOINT=${PANGOLIN_ENDPOINT:-https://pangolin.domain.tld}
       - NEWT_ID=${NEWT_ID:?}

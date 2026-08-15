@@ -1,6 +1,6 @@
 services:
   sequin:
-    image: sequin/sequin:latest
+    image: sequin/sequin@sha256:336759c1c632ebdc87939bcea70b26b46df6593e666088e1bf29058209437d3e
     environment:
       - SERVICE_FQDN_SEQUIN_7376
       - SERVER_HOST=${SERVICE_FQDN_SEQUIN}

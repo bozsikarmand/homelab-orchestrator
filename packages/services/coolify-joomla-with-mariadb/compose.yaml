@@ -1,6 +1,6 @@
 services:
   joomla:
-    image: joomla:latest
+    image: joomla@sha256:b2cb982ac6806572b6601323ec836371d583a44510ac03f45a729ecae1f14269
     volumes:
       - joomla_data:/var/www/html
     environment:

@@ -1,6 +1,6 @@
 services:
   teable:
-    image: ghcr.io/teableio/teable:latest
+    image: ghcr.io/teableio/teable@sha256:8155f0f51f4df83e38a4acfc1b17488fe249d495e14ad582b78aaf9786d4c12a
     volumes:
       - teable_data:/app/.assets:rw
     environment:
@@ -52,7 +52,7 @@ services:
       timeout: 20s
       retries: 10
   teable-db-migrate:
-    image: ghcr.io/teableio/teable-db-migrate:latest
+    image: ghcr.io/teableio/teable-db-migrate@sha256:f046bef9c10888af0fc3e78c92dda8d47fe8ffdc09b3fb77cc2c298253dd3e2d
     restart: no
     environment:
       - TZ=${TIMEZONE}

@@ -1,6 +1,6 @@
 services:
   classicpress:
-    image: classicpress/classicpress:latest
+    image: classicpress/classicpress@sha256:910e853858ae5bf6392a970681fc117c63dcec757f9db46a6f4d7379b1eb4bc2
     volumes:
       - classicpress-files:/var/www/html
     environment:

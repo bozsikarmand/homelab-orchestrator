@@ -1,6 +1,6 @@
 services:
   traccar:
-    image: traccar/traccar:latest
+    image: traccar/traccar@sha256:b7a19c3aa641dd775897173ac21ba6ca410a72047736d065fe63ab344f62eaac
     environment:
       - SERVICE_FQDN_TRACCAR_8082
       - SERVICE_FQDN_TRACCARAPI_5159

@@ -1,6 +1,6 @@
 services:
   easyappointments:
-    image: alextselegidis/easyappointments:latest
+    image: alextselegidis/easyappointments@sha256:4faa30476ad7687334875bd674162b98f07f8e09b922787a8a81f8cc83e0859c
     environment:
       - SERVICE_FQDN_EASYAPPOINTMENTS_80
       - BASE_URL=${SERVICE_FQDN_EASYAPPOINTMENTS}

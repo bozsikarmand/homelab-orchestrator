@@ -71,7 +71,7 @@ services:
       timeout: 20s
       retries: 10
   chrome:
-    image: ghcr.io/browserless/chrome:latest
+    image: ghcr.io/browserless/chrome@sha256:9f63ad4a1b8a1eaf66ad98f1d03d79864186db37b4149394b80a22a94a7ad8d4
     platform: linux/amd64
     environment:
       - HEALTH=true

@@ -1,6 +1,6 @@
 services:
   mixpost:
-    image: inovector/mixpost:latest
+    image: inovector/mixpost@sha256:60460addcafb65ed76e4676f718e0f2325c3a4800973cedad92634e27769f9d1
     environment:
       - SERVICE_FQDN_MIXPOST
       - APP_NAME=Mixpost

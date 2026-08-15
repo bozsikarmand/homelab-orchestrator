@@ -1,6 +1,6 @@
 services:
   open-archiver:
-    image: logiclabshq/open-archiver:latest
+    image: logiclabshq/open-archiver@sha256:3d756fa193421f832a59be18d16147b41442ecede45b95e844e82e774a77c549
     environment:
       - SERVICE_FQDN_OPENARCHIVER_3000
       - ENCRYPTION_KEY=${SERVICE_HEX_64_ENCRYPTIONKEY}

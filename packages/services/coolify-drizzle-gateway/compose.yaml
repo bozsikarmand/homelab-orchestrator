@@ -1,6 +1,6 @@
 services:
   drizzle-gateway:
-    image: ghcr.io/drizzle-team/gateway:latest
+    image: ghcr.io/drizzle-team/gateway@sha256:547b89d55127deb6c5b21ba9ed2397be07affc300da9d0ec6d7ed1290687b4dc
     environment:
       - SERVICE_FQDN_DRIZZLE_4983
       - STORE_PATH=/app

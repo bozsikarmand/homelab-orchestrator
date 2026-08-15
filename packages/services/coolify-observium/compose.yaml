@@ -1,6 +1,6 @@
 services:
   observium:
-    image: mbixtech/observium:latest
+    image: mbixtech/observium@sha256:d5bbb1b47a44567eb255601146821d75128c40588816d421e983a928ce97ffac
     platform: linux/amd64
     volumes:
       - observium_logs:/opt/observium/logs

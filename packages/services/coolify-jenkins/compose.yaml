@@ -1,6 +1,6 @@
 services:
   jenkins:
-    image: jenkins/jenkins:latest
+    image: jenkins/jenkins@sha256:1f820e76bd3fc25bc9c82ab3393c4c0953ef2288e7589f35875adb7703f33720
     environment:
       - SERVICE_FQDN_JENKINS_8080
     volumes:

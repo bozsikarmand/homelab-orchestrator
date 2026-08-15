@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+/* global console, process */
+/* eslint-disable no-console */
 /**
  * Verify that the service catalogue and core provisioning scripts do not use
  * floating container image tags or unpinned remote installers.
@@ -25,7 +27,7 @@ const FLOATING_TAG_RE = /:(latest|edge|nightly|main|master)\b/g;
 const FLOATING_VAR_RE = /:\$\{[A-Za-z0-9_]+:-(release|main|master|nightly|edge)\}/g;
 const CURL_PIPE_RE = /curl\s+[^|\n]*\|\s*(bash|sh|sudo\s+sh|sudo\s+bash)/i;
 const LATEST_DOWNLOAD_RE = /github\.com\/[^/]+\/[^/]+\/releases\/latest\/download\//i;
-const SHA_VERIFY_RE = /(sha256sum|shasum|sha512sum|\"sha256\":|sha256=)/i;
+const SHA_VERIFY_RE = /(sha256sum|shasum|sha512sum|"sha256":|sha256=)/i;
 
 async function findFiles(dir, pattern) {
   const results = [];
@@ -44,8 +46,18 @@ async function findFiles(dir, pattern) {
   return results;
 }
 
+async function loadAllowlist() {
+  try {
+    const raw = await fs.readFile(path.join(root, '.pinning-allowlist.json'), 'utf-8');
+    return new Set(JSON.parse(raw).map((entry) => entry.image));
+  } catch {
+    return new Set();
+  }
+}
+
 async function main() {
   const issues = [];
+  const allowed = await loadAllowlist();
 
   // ---------------------------------------------------------------------------
   // F-P4-001 — service catalogue image pinning
@@ -60,6 +72,8 @@ async function main() {
       const line = lines[i];
       if (!line.includes('image:')) continue;
       if (FLOATING_TAG_RE.test(line) || FLOATING_VAR_RE.test(line)) {
+        const imageExpr = line.match(/image:\s*["']?(.+?)["']?(?:\s|$)/)?.[1];
+        if (imageExpr && allowed.has(imageExpr)) continue;
         issues.push(`${path.relative(root, file)}:${i + 1}  ${line.trim()}`);
       }
     }

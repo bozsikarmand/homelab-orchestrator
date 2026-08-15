@@ -1,6 +1,6 @@
 services:
   qbit:
-    image: lscr.io/linuxserver/qbittorrent:latest
+    image: lscr.io/linuxserver/qbittorrent@sha256:6816d2b144b1eb97665f886e41e18a14d026ba78c9d0953fc68a1211ea819433
     environment:
       - WEBUI_PORT=${WEBUI_PORT:-8080}
       - PUID=1000
@@ -20,7 +20,7 @@ services:
       timeout: 20s
       retries: 10
   vuetorrent-backend:
-    image: ghcr.io/vuetorrent/vuetorrent-backend:latest
+    image: ghcr.io/vuetorrent/vuetorrent-backend@sha256:9e81304f91116961f07f0a85c5db5e2cbef2fcd6d86d3d5278f5508af41ed670
     environment:
       - SERVICE_FQDN_QBITORRENT_8080
       - PORT=${WEBUI_PORT:-8080}

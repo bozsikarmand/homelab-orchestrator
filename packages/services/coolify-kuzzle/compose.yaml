@@ -26,7 +26,7 @@ services:
     ulimits:
       nofile: 65536
   kuzzle:
-    image: kuzzleio/kuzzle:latest
+    image: kuzzleio/kuzzle@sha256:4b3bb28156ca7b142ba5c430aa639fa9094dd8013d082681f033b3adc049994e
     environment:
       - SERVICE_FQDN_KUZZLE_7512
       - kuzzle_services__storageEngine__client__node=http://elasticsearch:9200

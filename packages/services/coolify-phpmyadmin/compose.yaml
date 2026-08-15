@@ -1,6 +1,6 @@
 services:
   phpmyadmin:
-    image: lscr.io/linuxserver/phpmyadmin:latest
+    image: lscr.io/linuxserver/phpmyadmin@sha256:c6679f5360638a4dc8e9f3de2aafc66a8f6899edab35920da19f7791b34526b0
     environment:
       - SERVICE_FQDN_PHPMYADMIN
       - PUID=1000

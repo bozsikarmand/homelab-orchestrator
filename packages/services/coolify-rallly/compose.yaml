@@ -15,7 +15,7 @@ services:
       timeout: 10s
       retries: 15
   rallly:
-    image: lukevella/rallly:latest
+    image: lukevella/rallly@sha256:9cdba5b69a181e58b1bc62dd9c4e51696da65ffc877e1fe18589623ffc69ac2a
     platform: linux/amd64
     depends_on:
       rallly_db:

@@ -1,6 +1,6 @@
 services:
   libretranslate:
-    image: libretranslate/libretranslate:latest
+    image: libretranslate/libretranslate@sha256:bf63165d00b22fc26f2c42bdd6fe0275af6430656f2a554f20733eb61c80aa88
     environment:
       - SERVICE_FQDN_LIBRETRANSLATE_5000
       - LT_SSL=${LT_SSL:-true}

@@ -1,6 +1,6 @@
 services:
   zipline:
-    image: ghcr.io/diced/zipline:latest
+    image: ghcr.io/diced/zipline@sha256:bfd5b0f7b5b8b3ed058a81667c78a14a7f997115d8433bec273620ec81be51d4
     environment:
       - SERVICE_FQDN_ZIPLINE_3000
       - CORE_RETURN_HTTPS=${CORE_RETURN_HTTPS:-false}

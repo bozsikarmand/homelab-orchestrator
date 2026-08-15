@@ -1,6 +1,6 @@
 services:
   tailscale-client:
-    image: tailscale/tailscale:latest
+    image: tailscale/tailscale@sha256:321ce041508c19079b57a28b6666c8d81ab0b08accc0a2585b3ab663d557ac24
     hostname: ${TS_HOSTNAME:-coolify-ts}
     environment:
       - TS_HOSTNAME=${TS_HOSTNAME:-coolify-ts}

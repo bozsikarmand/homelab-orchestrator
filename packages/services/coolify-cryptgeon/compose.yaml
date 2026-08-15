@@ -1,6 +1,6 @@
 services:
   app:
-    image: cupcakearmy/cryptgeon:latest
+    image: cupcakearmy/cryptgeon@sha256:032b56c8a89bf175410d282948514802b52fb7f4b2d79ee01a43fb3ce9d6750c
     environment:
       - SERVICE_FQDN_CRYPTGEON_8000
       - SIZE_LIMIT=${SIZE_LIMIT:-4 MiB}

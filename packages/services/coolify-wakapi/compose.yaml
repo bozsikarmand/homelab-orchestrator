@@ -1,6 +1,6 @@
 services:
   wakapi:
-    image: ghcr.io/muety/wakapi:latest
+    image: ghcr.io/muety/wakapi@sha256:b2ed3753af47c5adef330243c2431b04940f2560b57b9dba6029fd851a8f64a9
     environment:
       - SERVICE_FQDN_WAKAPI_3000
       - TZ=${TIMEZONE:-Europe/Berlin}

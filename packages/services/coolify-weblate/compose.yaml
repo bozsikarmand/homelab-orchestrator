@@ -1,6 +1,6 @@
 services:
   weblate:
-    image: weblate/weblate:latest
+    image: weblate/weblate@sha256:44cd8cc84c41079fa9559d7f3cb7e9b80990f2b1ef975868423e322a507edc1b
     environment:
       - SERVICE_FQDN_WEBLATE_8080
       - WEBLATE_SITE_DOMAIN=$SERVICE_FQDN_WEBLATE

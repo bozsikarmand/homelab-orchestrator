@@ -1,6 +1,6 @@
 services:
   pocketbase:
-    image: ghcr.io/coollabsio/pocketbase:latest
+    image: ghcr.io/coollabsio/pocketbase@sha256:d97b76634af15bd84fef1f0350e8eea7c1bd17747c6b33dd033a437321940e63
     environment:
       - SERVICE_FQDN_POCKETBASE_8080
     volumes:

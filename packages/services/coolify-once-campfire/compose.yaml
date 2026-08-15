@@ -1,6 +1,6 @@
 services:
   campfire:
-    image: ghcr.io/basecamp/once-campfire:${TAG:-main}
+    image: ghcr.io/basecamp/once-campfire:${TAG:-main@sha256:3c7412f90632aa06c4d12ed7b6db20bae83372a15e6bda96b5fb02560858cdf1}
     restart: unless-stopped
     volumes:
       - campfire-storage:/rails/storage

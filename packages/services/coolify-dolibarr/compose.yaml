@@ -1,6 +1,6 @@
 services:
   dolibarr:
-    image: dolibarr/dolibarr:latest
+    image: dolibarr/dolibarr@sha256:9dbf09ca8fac0ee50d9abffcddcc920b9fab9e4ff2805e3a248ba1ce9f5be5f5
     environment:
       - SERVICE_FQDN_DOLIBARR_80
       - WWW_USER_ID=${WWW_USER_ID:-1000}

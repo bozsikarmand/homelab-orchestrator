@@ -1,6 +1,6 @@
 services:
   gowa:
-    image: aldinokemal2104/go-whatsapp-web-multidevice:latest
+    image: aldinokemal2104/go-whatsapp-web-multidevice@sha256:efc5054ec85c16f2147b767a3d6271520146b588326e63d49ab9c64c1c8548e2
     environment:
       - SERVICE_FQDN_GOWA_3000
       - SERVICE_USER_GOWA

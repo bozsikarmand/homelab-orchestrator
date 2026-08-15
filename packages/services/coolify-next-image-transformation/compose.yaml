@@ -1,6 +1,6 @@
 services:
   next-image-transformation:
-    image: ghcr.io/coollabsio/next-image-transformation:latest
+    image: ghcr.io/coollabsio/next-image-transformation@sha256:fd344a361f5110a8eb267583d27d70f5d4e84c1196826bf04fe44492a6dbe499
     environment:
       - SERVICE_FQDN_TRANSFORMATION_3000
       - NODE_ENV=production

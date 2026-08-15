@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 5
   joplin:
-    image: joplin/server:latest
+    image: joplin/server@sha256:0877bfba41a943017c42c58e90db9d8d548bfe699b5e410248b5b879371734f9
     platform: linux/amd64
     depends_on:
       postgres:

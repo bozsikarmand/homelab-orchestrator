@@ -11,7 +11,7 @@ services:
       timeout: 10s
       retries: 3
   paperless:
-    image: paperlessngx/paperless-ngx:latest
+    image: paperlessngx/paperless-ngx@sha256:65a4cabf0169ea7fbd90ab7bb28ba3f8b5909613635acda1a03ad606f34b456b
     depends_on:
       redis:
         condition: service_healthy

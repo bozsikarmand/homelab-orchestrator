@@ -1,6 +1,6 @@
 services:
   freescout:
-    image: tiredofit/freescout:latest
+    image: tiredofit/freescout@sha256:07734b3730a6858009ccbc03f71bb6655747a64001c67e888ad19efd051afad9
     volumes:
       - freescout-data:/data
       - freescout-logs:/www/logs
