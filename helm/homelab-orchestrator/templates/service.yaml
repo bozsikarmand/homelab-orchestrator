@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "homelab-orchestrator.fullname" . }}-api
+  labels:
+    app.kubernetes.io/component: api
+    {{- include "homelab-orchestrator.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.api.type }}
+  ports:
+    - port: {{ .Values.service.api.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/component: api
+    {{- include "homelab-orchestrator.selectorLabels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "homelab-orchestrator.fullname" . }}-web
+  labels:
+    app.kubernetes.io/component: web
+    {{- include "homelab-orchestrator.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.web.type }}
+  ports:
+    - port: {{ .Values.service.web.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/component: web
+    {{- include "homelab-orchestrator.selectorLabels" . | nindent 4 }}
