@@ -139,7 +139,10 @@ export async function writeProviderConfig(
     ];
     if (endpoint) lines.push(`  endpoint = ${JSON.stringify(endpoint)}`);
     if (apiToken) lines.push(`  api_token = ${JSON.stringify(apiToken)}`);
-    if (creds.insecureTls) lines.push('  insecure = true');
+    // F-P2-005: the insecure flag is ignored in production.
+    if (creds.insecureTls && process.env.NODE_ENV !== 'production') {
+      lines.push('  insecure = true');
+    }
     lines.push('  ssh {');
     lines.push(`    username    = ${JSON.stringify(creds.sshUsername || 'root')}`);
     lines.push(`    private_key = file(${JSON.stringify(sshKeyFile)})`);

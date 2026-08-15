@@ -50,8 +50,7 @@ import { errorHandler } from './middleware/error.js';
 import { apiRateLimit, authRateLimit } from './middleware/rateLimit.js';
 import { requestLogger, getRequestMetrics } from './middleware/requestLogger.js';
 import { setupJobProcessor } from './jobs/processor.js';
-import { redis } from './lib/redis.js';
-import { getOpenBaoClient } from './services/openbao.js';
+import { healthRouter } from './routes/health.js';
 
 const app = express();
 
@@ -257,51 +256,7 @@ app.use('/api/webhooks/stripe', stripeWebhookRouter);
 app.use(express.json({ limit: '1mb' }));
 
 // Health checks (public)
-app.get('/health/live', (_req, res) => {
-  // F-P6-001: keep the public liveness endpoint minimal. Detailed request
-  // metrics are available via /metrics (authenticated) for operators.
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-app.get('/health/ready', async (_req, res) => {
-  const checks: Record<string, boolean> = {};
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    checks.database = true;
-  } catch (err) {
-    checks.database = false;
-    logger.error('Readiness check failed (database):', err instanceof Error ? err.message : err);
-  }
-
-  try {
-    await redis.ping();
-    checks.redis = true;
-  } catch (err) {
-    checks.redis = false;
-    logger.error('Readiness check failed (redis):', err instanceof Error ? err.message : err);
-  }
-
-  try {
-    const openBaoClient = await getOpenBaoClient();
-    if (!openBaoClient) {
-      // OpenBao is not configured yet; treat as ready so the setup wizard can run.
-      checks.openbao = true;
-    } else {
-      const health = await openBaoClient.healthCheck();
-      checks.openbao = health.healthy;
-    }
-  } catch (err) {
-    checks.openbao = false;
-    logger.error('Readiness check failed (openbao):', err instanceof Error ? err.message : err);
-  }
-
-  const healthy = checks.database && checks.redis && checks.openbao;
-  res.status(healthy ? 200 : 503).json({
-    status: healthy ? 'ok' : 'degraded',
-    checks,
-    timestamp: new Date().toISOString(),
-  });
-});
+app.use('/health', healthRouter);
 
 // Backwards-compatible alias
 app.get('/health', (_req, res) => {

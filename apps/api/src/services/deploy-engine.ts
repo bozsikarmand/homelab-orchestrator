@@ -1047,7 +1047,9 @@ export class DeployEngine {
       return;
     }
 
-    const insecure = (creds as Record<string, unknown>).insecureTls === true;
+    // F-P2-005: insecure TLS is only allowed in non-production environments.
+    const isProduction = process.env.NODE_ENV === 'production';
+    const insecure = !isProduction && (creds as Record<string, unknown>).insecureTls === true;
 
     // Use undici fetch for insecure TLS (per-request, does NOT affect global fetch)
     const doFetch = async (url: string, opts: any) => {

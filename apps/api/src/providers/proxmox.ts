@@ -51,7 +51,8 @@ export class ProxmoxProvider implements InfraProvider {
       throw new Error('Proxmox provider requires tokenId + tokenSecret or apiToken');
     }
 
-    this.insecureTls = creds.insecureTls === true;
+    // F-P2-005: insecure TLS is only allowed in non-production environments.
+    this.insecureTls = process.env.NODE_ENV !== 'production' && creds.insecureTls === true;
   }
 
   disconnect(): void {

@@ -43,7 +43,11 @@ export class OpenBaoClient {
   private async fetch(url: string, options: RequestInit = {}): Promise<Response> {
     if (url.startsWith('https://')) {
       const undici = await import('undici');
-      const skipVerify = process.env.OPENBAO_SKIP_TLS_VERIFY === 'true';
+      // F-P2-005: insecure TLS is only allowed in non-production environments.
+      // In production the certificate must be valid; use OPENBAO_CA_CERT_PATH to
+      // trust a private CA if needed.
+      const isProduction = process.env.NODE_ENV === 'production';
+      const skipVerify = !isProduction && process.env.OPENBAO_SKIP_TLS_VERIFY === 'true';
       const caCertPath = process.env.OPENBAO_CA_CERT_PATH;
 
       let ca: string | undefined;
