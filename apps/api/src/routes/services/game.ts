@@ -75,14 +75,15 @@ gameRouter.get('/:id/plugins', requireServiceAccess('MEMBER'), async (req, res, 
 const installPluginSchema = z.object({
   source: z.enum(['spiget', 'modrinth']),
   id: z.string().min(1).max(200),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
 });
 
 gameRouter.post('/:id/plugins', requireServiceAccess('ADMIN'), async (req, res, next) => {
   try {
     const serviceId = (req.params as Record<string, string>).id;
-    const { source, id } = installPluginSchema.parse(req.body);
+    const { source, id, sha256 } = installPluginSchema.parse(req.body);
     const { target, gameType } = await loadGameServerForPlugins(serviceId);
-    const result = await installPlugin(target, source, id, { gameType });
+    const result = await installPlugin(target, source, id, { gameType, sha256 });
     await auditRequest(req, {
       action: 'SERVICE_UPDATED',
       resource: 'service',
