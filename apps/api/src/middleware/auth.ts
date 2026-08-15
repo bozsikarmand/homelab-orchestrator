@@ -147,7 +147,7 @@ async function authenticateBootstrap(token: string, req: Request, next: NextFunc
   next();
 }
 
-async function authenticateKeycloak(
+export async function authenticateKeycloak(
   token: string,
   issuerUrl: string,
   clientId: string,
@@ -162,19 +162,11 @@ async function authenticateKeycloak(
     throw new AppError(401, 'Email not verified in identity provider', 'EMAIL_NOT_VERIFIED');
   }
 
-  // Auto-provision or find user by OIDC subject
+  // Auto-provision or find user by OIDC subject only. Do NOT link by email.
   let user = await userRepository.findFirst({
-    where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
+    where: { oidcSubject: profile.sub },
     select: { id: true, email: true, isPlatformAdmin: true, isActive: true, oidcSubject: true },
   });
-
-  if (user && !user.oidcSubject) {
-    // Link existing user to Keycloak (first login after migration)
-    await userRepository.update({
-      where: { id: user.id },
-      data: { oidcSubject: profile.sub, name: profile.name },
-    });
-  }
 
   if (!user) {
     // Auto-provision new user from Keycloak
@@ -204,22 +196,34 @@ async function authenticateKeycloak(
     throw new AppError(401, 'User account disabled', 'ACCOUNT_DISABLED');
   }
 
-  // Determine org context (from Keycloak groups or first membership)
-  const membership = await orgMemberRepository.findFirst({
-    where: { userId: user.id },
-    include: { org: true },
-  });
+  // Determine org context. For Keycloak tokens we must not default to the
+  // user's first membership — that would let a member of org A access org B
+  // by swapping the org header/path. Use an explicit org_id token claim when
+  // present and validate membership; otherwise leave org context for the
+  // route-level requireOrg middleware to resolve from the request.
+  let orgId: string | undefined;
+  let orgRole: string | undefined;
+  const tokenOrgId = (keycloakPayload as any).org_id as string | undefined;
+  if (tokenOrgId) {
+    const membership = await orgMemberRepository.findUnique({
+      where: { orgId_userId: { orgId: tokenOrgId, userId: user.id } },
+    });
+    if (membership) {
+      orgId = membership.orgId;
+      orgRole = membership.role;
+    }
+  }
 
   req.user = {
     userId: user.id,
     email: user.email,
-    orgId: membership?.orgId,
-    orgRole: membership?.role,
+    orgId,
+    orgRole,
     isPlatformAdmin: user.isPlatformAdmin,
     authMode: 'keycloak',
   };
-  if (membership?.orgId) {
-    await assertMfaRequired(membership.orgId, user.id, req.path);
+  if (orgId) {
+    await assertMfaRequired(orgId, user.id, req.path);
   }
   next();
 }

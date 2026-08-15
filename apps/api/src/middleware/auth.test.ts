@@ -38,9 +38,23 @@ vi.mock('../services/api-keys.js', async (importOriginal) => {
 
 vi.mock('../services/config.js', () => ({
   ConfigService: vi.fn().mockImplementation(() => ({
-    getConfig: vi.fn().mockResolvedValue(null),
+    getConfig: vi.fn().mockImplementation((key: string) => {
+      if (key === 'auth.keycloak') {
+        return { issuerUrl: 'https://idp.example.com', clientId: 'client', enabled: true };
+      }
+      return null;
+    }),
   })),
 }));
+
+vi.mock('../utils/jwt.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/jwt.js')>();
+  return {
+    ...actual,
+    verifyKeycloakToken: vi.fn(),
+    extractKeycloakProfile: vi.fn(),
+  };
+});
 
 import { authenticate, requireMfa, requireScope, requireResourceScope } from './auth.js';
 import { userRepository } from '../repositories/user.js';
@@ -313,3 +327,5 @@ describe('requireResourceScope', () => {
     expect(err).toBeDefined();
   });
 });
+
+
