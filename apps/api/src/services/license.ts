@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma.js';
 import { OrgPlan } from '../generated/prisma/client.js';
 import { PLAN_LIMITS } from './billing.js';
+import { getConfigService } from './config.js';
 
 /**
  * Self-hosted license validation.
@@ -26,8 +27,9 @@ import { PLAN_LIMITS } from './billing.js';
  */
 
 const LICENSE_SECRET = process.env.LICENSE_SECRET || '';
+// F-P8-003: self-hosted license integrity depends on a shared secret.
 if (!LICENSE_SECRET && process.env.NODE_ENV === 'production') {
-  logger.warn('WARNING: LICENSE_SECRET not set — license validation disabled in production');
+  throw new Error('LICENSE_SECRET environment variable is required in production for self-hosted license validation');
 }
 const GRACE_PERIOD_DAYS = 30;
 
@@ -82,7 +84,14 @@ export function decodeLicenseKey(key: string): LicensePayload | null {
 
   const expectedSig = crypto.createHmac('sha256', LICENSE_SECRET).update(data).digest('base64url');
 
-  if (signature !== expectedSig) return null;
+  // F-P8-003: use timing-safe comparison to avoid leaking HMAC bytes.
+  try {
+    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
 
   try {
     const json = Buffer.from(data, 'base64url').toString('utf-8');
@@ -109,15 +118,16 @@ export async function getLicenseStatus(): Promise<LicenseStatus> {
     daysRemaining: null,
   };
 
-  const config = await systemConfigRepository.findUnique({
-    where: { key: 'license_key' },
-  });
+  // F-P8-003: read the license key via ConfigService so it is decrypted if
+  // stored with the encrypted flag.
+  const configService = getConfigService();
+  const storedKey = await configService.getConfig<string>('license_key');
 
-  if (!config) {
+  if (!storedKey) {
     return { ...defaultStatus, error: 'No license key configured' };
   }
 
-  const payload = decodeLicenseKey(config.value);
+  const payload = decodeLicenseKey(storedKey);
   if (!payload) {
     return { ...defaultStatus, error: 'Invalid license key' };
   }
@@ -176,12 +186,9 @@ export async function activateLicense(key: string): Promise<LicenseStatus> {
     };
   }
 
-  // Store the key
-  await systemConfigRepository.upsert({
-    where: { key: 'license_key' },
-    update: { value: key },
-    create: { key: 'license_key', value: key },
-  });
+  // F-P8-003: store the license key encrypted at rest.
+  const configService = getConfigService();
+  await configService.setConfig('license_key', key, true);
 
   // Update the default org's plan to match
   const orgs = await organizationRepository.findMany({ take: 1 });

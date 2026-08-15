@@ -1,5 +1,6 @@
 import { logger } from '../lib/logger.js';
 import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 
 export class AppError extends Error {
   constructor(
@@ -20,6 +21,17 @@ export function errorHandler(err: Error, _req: Request, res: Response, _next: Ne
       error: {
         message: err.message,
         code: err.code,
+      },
+    });
+  }
+
+  // Zod validation errors (F-P2-003, F-P2-018)
+  if (err instanceof z.ZodError) {
+    return res.status(400).json({
+      error: {
+        message: 'Validation failed',
+        code: 'VALIDATION_ERROR',
+        issues: err.issues,
       },
     });
   }

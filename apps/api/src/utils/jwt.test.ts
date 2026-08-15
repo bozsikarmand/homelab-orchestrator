@@ -4,6 +4,7 @@ import {
   verifyBootstrapToken,
   generateRefreshToken,
   getRefreshTokenExpiry,
+  isJwtSecretSecure,
 } from './jwt.js';
 import jwt from 'jsonwebtoken';
 
@@ -70,6 +71,24 @@ describe('JWT utilities', () => {
       const days = diff / (1000 * 60 * 60 * 24);
       expect(days).toBeGreaterThan(6.9);
       expect(days).toBeLessThan(7.1);
+    });
+  });
+
+  describe('isJwtSecretSecure (F-P2-015)', () => {
+    it('rejects short secrets', () => {
+      expect(isJwtSecretSecure('short')).toBe(false);
+    });
+
+    it('rejects insecure defaults', () => {
+      expect(isJwtSecretSecure('change-me-in-production')).toBe(false);
+    });
+
+    it('rejects low-entropy repeated-character secrets', () => {
+      expect(isJwtSecretSecure('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).toBe(false);
+    });
+
+    it('accepts a high-entropy random secret', () => {
+      expect(isJwtSecretSecure('Rw7pK9mQx2vL4nTbYc6gHj8fAe3uZi5s')).toBe(true);
     });
   });
 });
