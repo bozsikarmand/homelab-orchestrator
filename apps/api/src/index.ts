@@ -258,7 +258,9 @@ app.use(express.json({ limit: '1mb' }));
 
 // Health checks (public)
 app.get('/health/live', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString(), metrics: getRequestMetrics() });
+  // F-P6-001: keep the public liveness endpoint minimal. Detailed request
+  // metrics are available via /metrics (authenticated) for operators.
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
 app.get('/health/ready', async (_req, res) => {

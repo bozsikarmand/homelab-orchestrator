@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { buildTfEnv } from './terraform.js';
+import { buildTfEnv, writeProviderConfig } from './terraform.js';
 import type { Provider } from '../../generated/prisma/client.js';
+import * as fs from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 
 function makeProvider(type: string, credentials: Record<string, unknown>): Provider {
   return {
@@ -15,95 +18,39 @@ function makeProvider(type: string, credentials: Record<string, unknown>): Provi
   };
 }
 
-describe('buildTfEnv', () => {
+describe('buildTfEnv (F-P2-001)', () => {
   describe('PROXMOX provider', () => {
-    it('builds env with tokenId and tokenSecret', () => {
+    it('does not expose token or SSH private key in env', () => {
       const provider = makeProvider('PROXMOX', {
         endpoint: 'https://pve.example.com:8006',
         tokenId: 'root@pam!token',
         tokenSecret: 'abc123',
-      });
-
-      const env = buildTfEnv(provider);
-      expect(env.PROXMOX_VE_ENDPOINT).toBe('https://pve.example.com:8006');
-      expect(env.PROXMOX_VE_API_TOKEN).toBe('root@pam!token=abc123');
-      expect(env.PROXMOX_VE_SSH_AGENT).toBe('false');
-    });
-
-    it('builds env with apiToken (combined format)', () => {
-      const provider = makeProvider('PROXMOX', {
-        endpoint: 'https://pve.local:8006',
-        apiToken: 'root@pam!token=secret',
-      });
-
-      const env = buildTfEnv(provider);
-      expect(env.PROXMOX_VE_API_TOKEN).toBe('root@pam!token=secret');
-    });
-
-    it('includes SSH credentials when provided', () => {
-      const provider = makeProvider('PROXMOX', {
-        endpoint: 'https://pve.local:8006',
-        apiToken: 'root@pam!token=secret',
         sshUsername: 'root',
         sshPrivateKey: '-----BEGIN OPENSSH PRIVATE KEY-----',
-      });
-
-      const env = buildTfEnv(provider);
-      expect(env.PROXMOX_VE_SSH_USERNAME).toBe('root');
-      expect(env.PROXMOX_VE_SSH_PRIVATE_KEY).toBe('-----BEGIN OPENSSH PRIVATE KEY-----');
-    });
-
-    it('sets insecure flag when configured', () => {
-      const provider = makeProvider('PROXMOX', {
-        endpoint: 'https://pve.local:8006',
-        apiToken: 'test',
         insecureTls: true,
       });
 
       const env = buildTfEnv(provider);
-      expect(env.PROXMOX_VE_INSECURE).toBe('1');
-    });
-
-    it('does not set insecure flag when not configured', () => {
-      const provider = makeProvider('PROXMOX', {
-        endpoint: 'https://pve.local:8006',
-        apiToken: 'test',
-      });
-
-      const env = buildTfEnv(provider);
-      expect(env.PROXMOX_VE_INSECURE).toBeUndefined();
-    });
-
-    it('handles provider without any token', () => {
-      const provider = makeProvider('PROXMOX', {
-        endpoint: 'https://pve.local:8006',
-      });
-
-      const env = buildTfEnv(provider);
-      expect(env.PROXMOX_VE_ENDPOINT).toBe('https://pve.local:8006');
       expect(env.PROXMOX_VE_API_TOKEN).toBeUndefined();
+      expect(env.PROXMOX_VE_SSH_PRIVATE_KEY).toBeUndefined();
+      expect(env.PROXMOX_VE_SSH_USERNAME).toBeUndefined();
+      expect(env.PROXMOX_VE_INSECURE).toBeUndefined();
     });
   });
 
   describe('HETZNER provider', () => {
-    it('builds env with API token', () => {
+    it('does not expose API token in env', () => {
       const provider = makeProvider('HETZNER', {
         apiToken: 'hetzner-api-token-123',
       });
 
       const env = buildTfEnv(provider);
-      expect(env.HCLOUD_TOKEN).toBe('hetzner-api-token-123');
-    });
-
-    it('returns empty env when no token provided', () => {
-      const provider = makeProvider('HETZNER', {});
-      const env = buildTfEnv(provider);
-      expect(Object.keys(env)).toHaveLength(0);
+      expect(env.HCLOUD_TOKEN).toBeUndefined();
     });
   });
 
   describe('AWS provider', () => {
-    it('builds env with all credentials', () => {
+    it('points to a shared credentials file instead of exposing keys in env', () => {
       const provider = makeProvider('AWS', {
         accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
         secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
@@ -111,20 +58,19 @@ describe('buildTfEnv', () => {
       });
 
       const env = buildTfEnv(provider);
-      expect(env.AWS_ACCESS_KEY_ID).toBe('AKIAIOSFODNN7EXAMPLE');
-      expect(env.AWS_SECRET_ACCESS_KEY).toBe('wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY');
+      expect(env.AWS_ACCESS_KEY_ID).toBeUndefined();
+      expect(env.AWS_SECRET_ACCESS_KEY).toBeUndefined();
+      expect(env.AWS_SHARED_CREDENTIALS_FILE).toBe('./.aws-credentials');
       expect(env.AWS_DEFAULT_REGION).toBe('eu-central-1');
     });
 
-    it('builds partial env when only some credentials provided', () => {
+    it('returns empty env when AWS credentials are incomplete', () => {
       const provider = makeProvider('AWS', {
         accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
       });
 
       const env = buildTfEnv(provider);
-      expect(env.AWS_ACCESS_KEY_ID).toBe('AKIAIOSFODNN7EXAMPLE');
-      expect(env.AWS_SECRET_ACCESS_KEY).toBeUndefined();
-      expect(env.AWS_DEFAULT_REGION).toBeUndefined();
+      expect(Object.keys(env)).toHaveLength(0);
     });
   });
 
@@ -134,5 +80,53 @@ describe('buildTfEnv', () => {
       const env = buildTfEnv(provider);
       expect(Object.keys(env)).toHaveLength(0);
     });
+  });
+});
+
+describe('writeProviderConfig (F-P2-001)', () => {
+  it('writes Proxmox api_token into provider.tf instead of env', async () => {
+    const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-proxmox-'));
+    const provider = makeProvider('PROXMOX', {
+      endpoint: 'https://pve.example.com:8006',
+      tokenId: 'root@pam!token',
+      tokenSecret: 'abc123',
+    });
+
+    await writeProviderConfig(workspace, provider);
+    const providerTf = await fs.readFile(path.join(workspace, 'provider.tf'), 'utf-8');
+    expect(providerTf).toContain('api_token = "root@pam!token=abc123"');
+    expect(providerTf).toContain('endpoint = "https://pve.example.com:8006"');
+
+    await fs.rm(workspace, { recursive: true, force: true });
+  });
+
+  it('writes Hetzner token into provider.tf', async () => {
+    const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-hetzner-'));
+    const provider = makeProvider('HETZNER', { apiToken: 'hcloud-secret' });
+
+    await writeProviderConfig(workspace, provider);
+    const providerTf = await fs.readFile(path.join(workspace, 'provider.tf'), 'utf-8');
+    expect(providerTf).toContain('token = "hcloud-secret"');
+
+    await fs.rm(workspace, { recursive: true, force: true });
+  });
+
+  it('writes AWS shared credentials file with restricted permissions', async () => {
+    const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-aws-'));
+    const provider = makeProvider('AWS', {
+      accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+    });
+
+    await writeProviderConfig(workspace, provider);
+    const credsPath = path.join(workspace, '.aws-credentials');
+    const credsContent = await fs.readFile(credsPath, 'utf-8');
+    expect(credsContent).toContain('AKIAIOSFODNN7EXAMPLE');
+    expect(credsContent).toContain('wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY');
+    const stats = await fs.stat(credsPath);
+    // eslint-disable-next-line no-bitwise
+    expect(stats.mode & 0o777).toBe(0o600);
+
+    await fs.rm(workspace, { recursive: true, force: true });
   });
 });

@@ -35,7 +35,12 @@ import {
   runPostDeploy,
   PROVIDER_KEY_PATH,
 } from './deploy/ssh.js';
-import { buildTfEnv, buildTfVars, writeProviderConfig } from './deploy/terraform.js';
+import {
+  buildTfEnv,
+  buildTfVars,
+  writeProviderConfig,
+  cleanupProviderCredentials,
+} from './deploy/terraform.js';
 import { configureServiceDns, installCloudflared, cleanupServiceDns } from './deploy/cloudflare.js';
 
 const TF_BACKEND_SCHEMA_PREFIX = process.env.TF_BACKEND_PG_SCHEMA_PREFIX || 'tf_state';
@@ -361,6 +366,9 @@ export class DeployEngine {
         throw new Error(`Terraform apply failed: ${applyResult.error}`);
       }
       await logger.progress(70);
+
+      // F-P2-001: remove provider credential files as soon as terraform is done.
+      await cleanupProviderCredentials(workspacePath).catch(() => {});
 
       // 7. Read outputs
       const outputs = await runner.getOutput(workspacePath);
@@ -901,6 +909,8 @@ export class DeployEngine {
         for (const key of destroyKeys.values()) {
           await cleanupEphemeralKeyPair(key.privateKeyPath);
         }
+        // F-P2-001: remove provider credential files after destroy.
+        await cleanupProviderCredentials(service.tfStatePath).catch(() => {});
       }
     }
 

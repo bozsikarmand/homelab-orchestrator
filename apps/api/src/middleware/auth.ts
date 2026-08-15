@@ -298,6 +298,10 @@ export function requireScope(scope: string) {
       if (minRole && (ROLE_LEVEL[req.user.orgRole] || 0) < (ROLE_LEVEL[minRole] || 0)) {
         throw new AppError(403, `Insufficient permissions for: ${scope}`, 'INSUFFICIENT_SCOPE');
       }
+    } else {
+      // F-P2-011: tokens without org context (and not a scoped API key) must
+      // not silently bypass scope checks.
+      throw new AppError(403, `Organization context required for: ${scope}`, 'INSUFFICIENT_SCOPE');
     }
     next();
   };
