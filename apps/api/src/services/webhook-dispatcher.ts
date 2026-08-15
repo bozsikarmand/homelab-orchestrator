@@ -12,7 +12,9 @@ export type WebhookEvent =
   | 'server.connected'
   | 'server.disconnected'
   | 'job.completed'
-  | 'job.failed';
+  | 'job.failed'
+  | 'support.sla_warning'
+  | 'support.sla_breached';
 
 export async function dispatchWebhook(
   event: WebhookEvent,

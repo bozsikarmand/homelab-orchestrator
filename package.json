@@ -20,6 +20,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify:pinning": "node scripts/verify-pinning.mjs",
+    "bundle:budget": "node scripts/check-bundle-budget.mjs",
     "sbom": "cdxgen -o sbom.json",
     "check-licenses": "node scripts/check-licenses.mjs sbom.json"
   },

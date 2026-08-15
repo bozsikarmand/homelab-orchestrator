@@ -2,11 +2,15 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
-    orgMember: { findUnique: vi.fn() },
+    orgMember: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     service: { findMany: vi.fn() },
     backup: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
     backupIntegrityReport: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
-    organization: { delete: vi.fn().mockResolvedValue({ id: 'org-1' }) },
+    organization: {
+      delete: vi.fn().mockResolvedValue({ id: 'org-1' }),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+    },
     auditLog: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
   },
@@ -49,11 +53,19 @@ import { orgsRouter } from './orgs.js';
 import { errorHandler } from '../middleware/error.js';
 
 const mockPrisma = prisma as unknown as {
-  orgMember: { findUnique: ReturnType<typeof vi.fn> };
+  orgMember: {
+    findUnique: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+    count: ReturnType<typeof vi.fn>;
+  };
   service: { findMany: ReturnType<typeof vi.fn> };
   backup: { deleteMany: ReturnType<typeof vi.fn> };
   backupIntegrityReport: { deleteMany: ReturnType<typeof vi.fn> };
-  organization: { delete: ReturnType<typeof vi.fn> };
+  organization: {
+    delete: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+    findUnique: ReturnType<typeof vi.fn>;
+  };
   auditLog: { create: ReturnType<typeof vi.fn> };
 };
 
@@ -156,6 +168,32 @@ describe('Organizations', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('Validation failed');
+    });
+  });
+
+  describe('GET /orgs (F-P7-005)', () => {
+    it('lists organizations with pagination and limited fields', async () => {
+      mockPrisma.orgMember.findMany.mockResolvedValue([{ orgId: 'org-1', role: 'ADMIN' }]);
+      mockPrisma.orgMember.count.mockResolvedValue(1);
+      mockPrisma.organization.findMany.mockResolvedValue([
+        {
+          id: 'org-1',
+          name: 'Acme',
+          slug: 'acme',
+          plan: 'PRO',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          _count: { members: 2, servers: 3, services: 4 },
+        },
+      ]);
+
+      const res = await request(app).get('/orgs');
+
+      expect(res.status).toBe(200);
+      expect(res.body.orgs).toHaveLength(1);
+      expect(res.body.orgs[0].role).toBe('ADMIN');
+      expect(res.body.orgs[0]._count).toEqual({ members: 2, servers: 3, services: 4 });
+      expect(res.body.pagination).toEqual({ limit: 25, offset: 0, total: 1 });
     });
   });
 });

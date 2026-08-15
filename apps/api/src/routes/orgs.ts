@@ -35,23 +35,42 @@ export const orgsRouter: Router = Router();
 // List user's organizations
 orgsRouter.get('/', authenticate, async (req, res) => {
   try {
-    const memberships = await orgMemberRepository.findMany({
-      where: { userId: req.user!.userId },
-      include: {
-        org: {
-          include: {
-            _count: { select: { members: true, servers: true, services: true } },
-          },
-        },
-      },
-    });
+    const { limit, offset, take, skip } = parsePagination(req.query as Record<string, string>);
 
-    res.json(
-      memberships.map((m) => ({
-        ...m.org,
-        role: m.role,
-      }))
-    );
+    const [memberships, total] = await Promise.all([
+      orgMemberRepository.findMany({
+        where: { userId: req.user!.userId },
+        select: { role: true, orgId: true },
+        orderBy: { createdAt: 'desc' },
+        take,
+        skip,
+      }),
+      orgMemberRepository.count({ where: { userId: req.user!.userId } }),
+    ]);
+
+    const orgIds = memberships.map((m) => m.orgId);
+    const roleByOrgId = new Map(memberships.map((m) => [m.orgId, m.role]));
+
+    const orgs =
+      orgIds.length > 0
+        ? await organizationRepository.findMany({
+            where: { id: { in: orgIds } },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              plan: true,
+              createdAt: true,
+              updatedAt: true,
+              _count: { select: { members: true, servers: true, services: true } },
+            },
+          })
+        : [];
+
+    res.json({
+      orgs: orgs.map((org) => ({ ...org, role: roleByOrgId.get(org.id) })),
+      pagination: { limit, offset, total },
+    });
   } catch (error) {
     logger.error('Failed to list orgs:', error);
     res.status(500).json({ error: 'Failed to list organizations' });
