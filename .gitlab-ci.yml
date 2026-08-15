@@ -204,6 +204,24 @@ trivy-web:
   script:
     - trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
 
+sast:
+  stage: security
+  image: docker.io/returntocorp/semgrep:1.104.0@sha256:74935f447159a10cf36c6521fc30f1b3a0930c8083aa11b2852fa8c2a00c2871
+  tags:
+    - homelab
+    - podman
+  script:
+    - semgrep scan --config=auto --include='*.ts' --include='*.tsx' --include='*.js' --include='*.tf' --exclude='**/node_modules/**' --exclude='**/dist/**' --exclude='**/generated/**' --json --output=semgrep-findings.json .
+    - semgrep scan --config=auto --include='*.ts' --include='*.tsx' --include='*.js' --include='*.tf' --exclude='**/node_modules/**' --exclude='**/dist/**' --exclude='**/generated/**' .
+  artifacts:
+    when: always
+    paths:
+      - semgrep-findings.json
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
 secret-scan:
   stage: security
   # docker:27
