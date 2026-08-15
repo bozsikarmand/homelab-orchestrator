@@ -13,6 +13,15 @@ export const providersRouter: Router = Router();
 providersRouter.use(authenticate);
 providersRouter.use(requireResourceScope('providers'));
 
+// F-P8-007: optional provider region allow-list for data residency guarantees.
+// Example: "eu-central-1,eu-west-1,us-east-1"
+function getAllowedProviderRegions(): string[] {
+  return (process.env.ALLOWED_PROVIDER_REGIONS || '')
+    .split(',')
+    .map((r) => r.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 const createProviderSchema = z.object({
   orgId: z.string(),
   type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
@@ -20,7 +29,17 @@ const createProviderSchema = z.object({
   region: z.string().max(50).optional(),
   providerGroup: z.string().max(50).optional(),
   credentials: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
-});
+}).refine(
+  (data) => {
+    const allowed = getAllowedProviderRegions();
+    if (!data.region || allowed.length === 0) return true;
+    return allowed.includes(data.region.toLowerCase());
+  },
+  {
+    message: 'Provider region is not allowed by the platform residency policy',
+    path: ['region'],
+  }
+);
 
 // List providers for org
 providersRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res) => {
@@ -233,11 +252,21 @@ providersRouter.get(
   }
 );
 
+function isAllowedRegion(region: string | undefined): boolean {
+  const allowed = getAllowedProviderRegions();
+  if (!region || allowed.length === 0) return true;
+  return allowed.includes(region.toLowerCase());
+}
+
 // Update provider
 providersRouter.put('/:orgId/:providerId', requireOrg('ADMIN'), async (req, res) => {
   try {
     const { providerId } = req.params as Record<string, string>;
     const { name, region, providerGroup, credentials } = req.body;
+
+    if (!isAllowedRegion(region)) {
+      return res.status(400).json({ error: 'Provider region is not allowed by the platform residency policy' });
+    }
 
     const provider = await providerRepository.findUnique({
       where: { id: providerId },
