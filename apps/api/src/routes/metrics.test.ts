@@ -43,6 +43,7 @@ vi.mock('../middleware/auth.js', () => ({
 import request from 'supertest';
 import express from 'express';
 import { metricsRouter } from './metrics.js';
+import { requestLogger } from '../middleware/requestLogger.js';
 
 describe('metricsRouter', () => {
   const originalMetricsToken = process.env.METRICS_TOKEN;
@@ -117,5 +118,25 @@ describe('metricsRouter', () => {
 
     // Repository aggregate calls should not scale linearly with scrapes
     expect(serviceRepository.groupBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('includes Prometheus HTTP request counters and histogram (F-P6-006)', async () => {
+    process.env.METRICS_TOKEN = 'change-me-in-development';
+
+    const app = express();
+    app.use(requestLogger);
+    app.get('/test-metric', (_req, res, _next) => res.status(200).send('ok'));
+    await request(app).get('/test-metric');
+
+    const metricsApp = express();
+    metricsApp.use('/metrics', metricsRouter);
+
+    const res = await request(metricsApp)
+      .get('/metrics')
+      .set('Authorization', 'Bearer change-me-in-development');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('homelab_http_requests_total');
+    expect(res.text).toContain('homelab_http_request_duration_seconds_bucket');
+    expect(res.text).toContain('homelab_http_request_duration_seconds_sum');
   });
 });

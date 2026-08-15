@@ -1,43 +1,55 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-const mockRedisGet = vi.hoisted(() => vi.fn());
-const mockRedisSetex = vi.hoisted(() => vi.fn());
-const mockRedisDel = vi.hoisted(() => vi.fn());
-
 vi.mock('./redis.js', () => ({
   redis: {
-    get: mockRedisGet,
-    setex: mockRedisSetex,
-    del: mockRedisDel,
+    get: vi.fn(),
+    setex: vi.fn(),
+    del: vi.fn(),
+    scan: vi.fn(),
   },
 }));
 
-import { cacheGet, cacheSet, cacheDel } from './cache.js';
+import { redis } from './redis.js';
+import { cacheAside, cacheInvalidateTag } from './cache.js';
 
-describe('cache helpers', () => {
+describe('cache helpers (F-P7-006)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('returns parsed JSON from Redis', async () => {
-    mockRedisGet.mockResolvedValue(JSON.stringify({ value: 42 }));
-    const result = await cacheGet<{ value: number }>('key');
-    expect(result).toEqual({ value: 42 });
+  it('cacheAside calls the loader and stores the value when missing', async () => {
+    (redis.get as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    (redis.setex as unknown as ReturnType<typeof vi.fn>).mockResolvedValue('OK');
+
+    const loader = vi.fn().mockResolvedValue({ name: 'test' });
+    const result = await cacheAside('key:1', loader, { ttlSeconds: 120 });
+
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(redis.setex).toHaveBeenCalledWith('key:1', 120, JSON.stringify({ name: 'test' }));
+    expect(result).toEqual({ name: 'test' });
   });
 
-  it('returns null for missing keys', async () => {
-    mockRedisGet.mockResolvedValue(null);
-    const result = await cacheGet('key');
-    expect(result).toBeNull();
+  it('cacheAside returns cached value without calling loader', async () => {
+    (redis.get as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
+      JSON.stringify({ cached: true })
+    );
+
+    const loader = vi.fn();
+    const result = await cacheAside('key:1', loader);
+
+    expect(loader).not.toHaveBeenCalled();
+    expect(result).toEqual({ cached: true });
   });
 
-  it('stores JSON with TTL', async () => {
-    await cacheSet('key', { value: 42 }, 60);
-    expect(mockRedisSetex).toHaveBeenCalledWith('key', 60, JSON.stringify({ value: 42 }));
-  });
+  it('cacheInvalidateTag scans and deletes matching keys', async () => {
+    (redis.scan as unknown as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(['2', ['org:settings:1', 'org:settings:2']])
+      .mockResolvedValueOnce(['0', []]);
+    (redis.del as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(2);
 
-  it('deletes a key', async () => {
-    await cacheDel('key');
-    expect(mockRedisDel).toHaveBeenCalledWith('key');
+    const removed = await cacheInvalidateTag('org:settings');
+
+    expect(removed).toBe(2);
+    expect(redis.del).toHaveBeenCalledWith('org:settings:1', 'org:settings:2');
   });
 });
