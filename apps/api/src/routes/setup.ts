@@ -1,19 +1,16 @@
 import { backupScheduleRepository } from '../repositories/backupSchedule.js';
 import { sessionRepository } from '../repositories/session.js';
 import { userRepository } from '../repositories/user.js';
+import { createInitialSetup } from '../repositories/setup.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import argon2 from 'argon2';
-import { prisma } from '../lib/prisma.js';
 import { getConfigService } from '../services/config.js';
 import { createProvider, isProviderSupported } from '../providers/registry.js';
 import { authenticate } from '../middleware/auth.js';
 import { requirePlatformAdmin } from '../middleware/auth.js';
-import {
-  getCloudflareConfigKey,
-  getCloudflareTokenKey,
-} from '../services/cloudflare.js';
+import { getCloudflareConfigKey, getCloudflareTokenKey } from '../services/cloudflare.js';
 import { audit } from '../services/audit.js';
 import {
   generateAccessToken,
@@ -416,69 +413,19 @@ setupRouter.post('/admin', async (req, res) => {
       .replace(/^-|-$/g, '');
 
     // Create user + org + membership in transaction
-    const { user, org } = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          name,
-          email,
-          password: hashedPassword,
-          isPlatformAdmin: true,
-          isActive: true,
-        },
-      });
+    const providerConfig = await configService.getConfig<{
+      type: string;
+      name: string;
+      credentials: Record<string, unknown>;
+    }>('setup.provider');
 
-      const org = await tx.organization.create({
-        data: {
-          name: orgName,
-          slug: orgSlug,
-          plan: 'FREE',
-        },
-      });
-
-      await tx.orgMember.create({
-        data: {
-          orgId: org.id,
-          userId: user.id,
-          role: 'OWNER',
-        },
-      });
-
-      // Create provider from saved setup config
-      const providerConfig = await configService.getConfig<{
-        type: string;
-        name: string;
-        credentials: Record<string, unknown>;
-      }>('setup.provider');
-
-      if (providerConfig) {
-        const provider = await tx.provider.create({
-          data: {
-            orgId: org.id,
-            type: providerConfig.type as any,
-            name: providerConfig.name,
-            credentials: providerConfig.credentials as any,
-            status: 'CONNECTED',
-          },
-        });
-
-        // Auto-create server from provider (Proxmox host)
-        const creds = providerConfig.credentials as Record<string, any>;
-        const endpoint = (creds.endpoint as string) || '';
-        const hostname = endpoint.replace(/^https?:\/\//, '').replace(/:\d+\/?$/, '');
-
-        await tx.server.create({
-          data: {
-            orgId: org.id,
-            providerId: provider.id,
-            name: creds.defaultNode || providerConfig.name,
-            ipAddress: hostname,
-            sshUser: 'root',
-            status: 'CONNECTED',
-          },
-        });
-      }
-
-      return { user, org };
+    const { user, org } = await createInitialSetup({
+      name,
+      email,
+      password: hashedPassword,
+      orgName,
+      orgSlug,
+      providerConfig,
     });
 
     // Auto-login: generate session tokens + set cookies

@@ -21,6 +21,7 @@ vi.mock('../../repositories/session.js', () => ({
 vi.mock('../../repositories/user.js', () => ({
   userRepository: {
     findFirst: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
     create: vi.fn(),
   },
@@ -88,6 +89,7 @@ const mockVerifyKeycloakToken = verifyKeycloakToken as unknown as ReturnType<typ
 const mockExtractProfile = extractKeycloakProfile as unknown as ReturnType<typeof vi.fn>;
 const mockUserRepo = userRepository as unknown as {
   findFirst: ReturnType<typeof vi.fn>;
+  findUniqueOrThrow: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
 };
@@ -112,7 +114,7 @@ describe('oidcRouter /keycloak/exchange', () => {
 
   it('rejects an id_token whose nonce does not match the supplied nonce', async () => {
     mockVerifyKeycloakToken.mockImplementation(async (token: string) => {
-      if (token === 'valid-access-token') {
+      if (token === 'valid-token') {
         return { sub: 'subject-1', sid: 'session-1' };
       }
       // id_token
@@ -120,7 +122,7 @@ describe('oidcRouter /keycloak/exchange', () => {
     });
 
     const res = await request(app).post('/auth/oidc/keycloak/exchange').send({
-      token: 'valid-access-token',
+      token: 'valid-token',
       idToken: 'valid-id-token',
       nonce: 'attacker-nonce',
     });
@@ -132,7 +134,7 @@ describe('oidcRouter /keycloak/exchange', () => {
 
   it('accepts the exchange when id_token nonce matches', async () => {
     mockVerifyKeycloakToken.mockImplementation(async (token: string) => {
-      if (token === 'valid-access-token') {
+      if (token === 'valid-token') {
         return { sub: 'subject-1', sid: 'session-1' };
       }
       return { sub: 'subject-1', nonce: 'matching-nonce' };
@@ -148,7 +150,7 @@ describe('oidcRouter /keycloak/exchange', () => {
     });
 
     const res = await request(app).post('/auth/oidc/keycloak/exchange').send({
-      token: 'valid-access-token',
+      token: 'valid-token',
       idToken: 'valid-id-token',
       nonce: 'matching-nonce',
     });
@@ -159,7 +161,7 @@ describe('oidcRouter /keycloak/exchange', () => {
 
   it('does not link an existing local account by email alone', async () => {
     mockVerifyKeycloakToken.mockImplementation(async (token: string) => {
-      if (token === 'valid-access-token') {
+      if (token === 'valid-token') {
         return { sub: 'subject-attacker', sid: 'session-1' };
       }
       return { sub: 'subject-attacker', nonce: 'matching-nonce' };
@@ -169,7 +171,7 @@ describe('oidcRouter /keycloak/exchange', () => {
     // a local account with the same email exists.
     mockUserRepo.findFirst.mockResolvedValue(null);
     mockUserRepo.create.mockResolvedValue({ id: 'user-new', email: 'test@example.com' });
-    (prisma.user.findUniqueOrThrow as ReturnType<typeof vi.fn>).mockResolvedValue({
+    mockUserRepo.findUniqueOrThrow.mockResolvedValue({
       id: 'user-new',
       email: 'test@example.com',
       name: 'New SSO User',
@@ -178,7 +180,7 @@ describe('oidcRouter /keycloak/exchange', () => {
     });
 
     const res = await request(app).post('/auth/oidc/keycloak/exchange').send({
-      token: 'valid-access-token',
+      token: 'valid-token',
       idToken: 'valid-id-token',
       nonce: 'matching-nonce',
     });

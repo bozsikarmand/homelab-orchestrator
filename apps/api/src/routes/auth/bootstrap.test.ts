@@ -13,6 +13,7 @@ vi.mock('../../repositories/user.js', () => ({
     findUnique: vi.fn(),
     update: vi.fn().mockResolvedValue({}),
   },
+  resetPassword: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock('../../repositories/session.js', () => ({
@@ -44,7 +45,7 @@ vi.mock('../../utils/password.js', () => ({
 }));
 
 import { passwordResetTokenRepository } from '../../repositories/passwordResetToken.js';
-import { userRepository } from '../../repositories/user.js';
+import { userRepository, resetPassword } from '../../repositories/user.js';
 import { sendPasswordResetEmail } from '../../services/email.js';
 import { createHmac } from 'crypto';
 import request from 'supertest';
@@ -57,6 +58,7 @@ const mockResetRepo = passwordResetTokenRepository as unknown as {
 const mockUserRepo = userRepository as unknown as {
   findUnique: ReturnType<typeof vi.fn>;
 };
+const mockResetPassword = resetPassword as unknown as ReturnType<typeof vi.fn>;
 const mockSendEmail = sendPasswordResetEmail as unknown as ReturnType<typeof vi.fn>;
 
 function signResetToken(token: string): string {
@@ -108,7 +110,7 @@ describe('bootstrapRouter password reset', () => {
     });
 
     expect(res.status).toBe(200);
-    expect(mockUserRepo.update).toHaveBeenCalled();
+    expect(mockResetPassword).toHaveBeenCalledWith('user-1', 'reset-1', 'hashed-password');
   });
 
   it('sends a signed HTTPS reset link via email', async () => {

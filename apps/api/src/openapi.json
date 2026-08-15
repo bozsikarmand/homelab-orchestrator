@@ -15,6 +15,3730 @@
     }
   ],
   "paths": {
+    "/api/api-keys/{orgId}": {
+      "get": {
+        "summary": "GET /api/api-keys/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/api-keys/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/api-keys/{orgId}/{keyId}": {
+      "delete": {
+        "summary": "DELETE /api/api-keys/{orgId}/{keyId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/api-keys/scopes": {
+      "get": {
+        "summary": "GET /api/api-keys/scopes",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/audit/{orgId}": {
+      "get": {
+        "summary": "GET /api/audit/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/audit/activity/{orgId}": {
+      "get": {
+        "summary": "GET /api/audit/activity/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "summary": "POST /api/auth/change-password",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "summary": "POST /api/auth/forgot-password",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/keycloak/exchange": {
+      "post": {
+        "summary": "POST /api/auth/keycloak/exchange",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "POST /api/auth/login",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "POST /api/auth/logout",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "summary": "GET /api/auth/me",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/me/dashboard-widgets": {
+      "get": {
+        "summary": "GET /api/auth/me/dashboard-widgets",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/auth/me/dashboard-widgets",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/me/notifications": {
+      "get": {
+        "summary": "GET /api/auth/me/notifications",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/auth/me/notifications",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/mfa-verify": {
+      "post": {
+        "summary": "POST /api/auth/mfa-verify",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/mode": {
+      "get": {
+        "summary": "GET /api/auth/mode",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "summary": "POST /api/auth/refresh",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "POST /api/auth/register",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "summary": "POST /api/auth/reset-password",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "summary": "GET /api/auth/sessions",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/{id}": {
+      "delete": {
+        "summary": "DELETE /api/auth/sessions/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/switch-org": {
+      "post": {
+        "summary": "POST /api/auth/switch-org",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/auth/verify-password": {
+      "post": {
+        "summary": "POST /api/auth/verify-password",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/": {
+      "get": {
+        "summary": "GET /api/backups/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/backups/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/{id}": {
+      "get": {
+        "summary": "GET /api/backups/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/backups/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/{id}/drill": {
+      "post": {
+        "summary": "POST /api/backups/{id}/drill",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/{id}/lock": {
+      "patch": {
+        "summary": "PATCH /api/backups/{id}/lock",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/{id}/restore": {
+      "post": {
+        "summary": "POST /api/backups/{id}/restore",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/{id}/unlock": {
+      "patch": {
+        "summary": "PATCH /api/backups/{id}/unlock",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/{id}/verify": {
+      "post": {
+        "summary": "POST /api/backups/{id}/verify",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/bulk-action": {
+      "post": {
+        "summary": "POST /api/backups/bulk-action",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/integrity-reports": {
+      "get": {
+        "summary": "GET /api/backups/integrity-reports",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/backups/integrity-reports",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/key-rotation": {
+      "post": {
+        "summary": "POST /api/backups/key-rotation",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/schedules": {
+      "post": {
+        "summary": "POST /api/backups/schedules",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/schedules/{id}": {
+      "put": {
+        "summary": "PUT /api/backups/schedules/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/backups/schedules/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/schedules/list": {
+      "get": {
+        "summary": "GET /api/backups/schedules/list",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/targets": {
+      "get": {
+        "summary": "GET /api/backups/targets",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/replicate": {
+      "post": {
+        "summary": "POST /api/backups/targets/{id}/replicate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/replication": {
+      "patch": {
+        "summary": "PATCH /api/backups/targets/{id}/replication",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/": {
+      "post": {
+        "summary": "POST /api/billing/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/{orgId}/checkout": {
+      "post": {
+        "summary": "POST /api/billing/{orgId}/checkout",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/{orgId}/license": {
+      "get": {
+        "summary": "GET /api/billing/{orgId}/license",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/{orgId}/license/activate": {
+      "post": {
+        "summary": "POST /api/billing/{orgId}/license/activate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/{orgId}/limits/{resource}": {
+      "get": {
+        "summary": "GET /api/billing/{orgId}/limits/{resource}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/{orgId}/plan": {
+      "get": {
+        "summary": "GET /api/billing/{orgId}/plan",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/{orgId}/portal": {
+      "post": {
+        "summary": "POST /api/billing/{orgId}/portal",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/license/generate": {
+      "post": {
+        "summary": "POST /api/billing/license/generate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/plans": {
+      "get": {
+        "summary": "GET /api/billing/plans",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/catalog/": {
+      "get": {
+        "summary": "GET /api/catalog/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/catalog/{slug}": {
+      "get": {
+        "summary": "GET /api/catalog/{slug}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/catalog/applications": {
+      "get": {
+        "summary": "GET /api/catalog/applications",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/catalog/refresh": {
+      "post": {
+        "summary": "POST /api/catalog/refresh",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/catalog/templates/{orgId}": {
+      "get": {
+        "summary": "GET /api/catalog/templates/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/catalog/templates/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/catalog/templates/{orgId}/{id}": {
+      "put": {
+        "summary": "PUT /api/catalog/templates/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/catalog/templates/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/access-tokens": {
+      "get": {
+        "summary": "GET /api/cloudflare/access-tokens",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/cloudflare/access-tokens",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/access-tokens/select": {
+      "post": {
+        "summary": "POST /api/cloudflare/access-tokens/select",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/connect": {
+      "post": {
+        "summary": "POST /api/cloudflare/connect",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/disconnect": {
+      "post": {
+        "summary": "POST /api/cloudflare/disconnect",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/dns": {
+      "get": {
+        "summary": "GET /api/cloudflare/dns",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/cloudflare/dns",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/status": {
+      "get": {
+        "summary": "GET /api/cloudflare/status",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/tunnel-config": {
+      "get": {
+        "summary": "GET /api/cloudflare/tunnel-config",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/tunnel-config/ingress": {
+      "post": {
+        "summary": "POST /api/cloudflare/tunnel-config/ingress",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/tunnel-config/ingress/{hostname}": {
+      "delete": {
+        "summary": "DELETE /api/cloudflare/tunnel-config/ingress/{hostname}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/tunnels": {
+      "get": {
+        "summary": "GET /api/cloudflare/tunnels",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/tunnels/{tunnelId}/token": {
+      "get": {
+        "summary": "GET /api/cloudflare/tunnels/{tunnelId}/token",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/tunnels/select": {
+      "post": {
+        "summary": "POST /api/cloudflare/tunnels/select",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/zones": {
+      "get": {
+        "summary": "GET /api/cloudflare/zones",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/cloudflare/zones/select": {
+      "post": {
+        "summary": "POST /api/cloudflare/zones/select",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/dns/records/{orgId}": {
+      "get": {
+        "summary": "GET /api/dns/records/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/dns/records/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/dns/records/{orgId}/{id}": {
+      "put": {
+        "summary": "PUT /api/dns/records/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/dns/records/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "summary": "GET /api/docs",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/dr/executions/{orgId}": {
+      "get": {
+        "summary": "GET /api/dr/executions/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/dr/executions/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/dr/executions/{orgId}/{id}": {
+      "patch": {
+        "summary": "PATCH /api/dr/executions/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/events/jobs/{jobId}/logs": {
+      "get": {
+        "summary": "GET /api/events/jobs/{jobId}/logs",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/invites/{orgId}": {
+      "post": {
+        "summary": "POST /api/invites/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /api/invites/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/invites/{orgId}/{id}": {
+      "delete": {
+        "summary": "DELETE /api/invites/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/invites/accept/{token}": {
+      "post": {
+        "summary": "POST /api/invites/accept/{token}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/jobs/{orgId}": {
+      "get": {
+        "summary": "GET /api/jobs/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/jobs/{orgId}/{id}": {
+      "get": {
+        "summary": "GET /api/jobs/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/jobs/{orgId}/{id}/cancel": {
+      "post": {
+        "summary": "POST /api/jobs/{orgId}/{id}/cancel",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/jobs/{orgId}/{id}/logs": {
+      "get": {
+        "summary": "GET /api/jobs/{orgId}/{id}/logs",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/jobs/{orgId}/{id}/retry": {
+      "post": {
+        "summary": "POST /api/jobs/{orgId}/{id}/retry",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/legal/accessibility": {
+      "get": {
+        "summary": "GET /api/legal/accessibility",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/legal/dpa": {
+      "get": {
+        "summary": "GET /api/legal/dpa",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/legal/privacy": {
+      "get": {
+        "summary": "GET /api/legal/privacy",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/legal/terms": {
+      "get": {
+        "summary": "GET /api/legal/terms",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/mfa/": {
+      "get": {
+        "summary": "GET /api/mfa/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/mfa/{methodId}": {
+      "delete": {
+        "summary": "DELETE /api/mfa/{methodId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/mfa/totp/enroll": {
+      "post": {
+        "summary": "POST /api/mfa/totp/enroll",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/mfa/totp/validate": {
+      "post": {
+        "summary": "POST /api/mfa/totp/validate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/mfa/totp/verify": {
+      "post": {
+        "summary": "POST /api/mfa/totp/verify",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/alerts": {
+      "get": {
+        "summary": "GET /api/monitoring/alerts",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/alerts/{id}/acknowledge": {
+      "post": {
+        "summary": "POST /api/monitoring/alerts/{id}/acknowledge",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/ct-logs/{orgId}": {
+      "get": {
+        "summary": "GET /api/monitoring/ct-logs/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/monitoring/ct-logs/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/firewall-rules/{orgId}": {
+      "get": {
+        "summary": "GET /api/monitoring/firewall-rules/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/monitoring/firewall-rules/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/firewall-rules/{orgId}/{id}": {
+      "put": {
+        "summary": "PUT /api/monitoring/firewall-rules/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/monitoring/firewall-rules/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/health": {
+      "get": {
+        "summary": "GET /api/monitoring/health",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/health/{targetType}/{targetId}": {
+      "get": {
+        "summary": "GET /api/monitoring/health/{targetType}/{targetId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/incidents/{orgId}": {
+      "get": {
+        "summary": "GET /api/monitoring/incidents/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/monitoring/incidents/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/incidents/{orgId}/{id}": {
+      "put": {
+        "summary": "PUT /api/monitoring/incidents/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/monitoring/incidents/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/maintenance-windows/{orgId}": {
+      "get": {
+        "summary": "GET /api/monitoring/maintenance-windows/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/monitoring/maintenance-windows/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/maintenance-windows/{orgId}/{id}": {
+      "put": {
+        "summary": "PUT /api/monitoring/maintenance-windows/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/monitoring/maintenance-windows/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/resources": {
+      "get": {
+        "summary": "GET /api/monitoring/resources",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/rules": {
+      "get": {
+        "summary": "GET /api/monitoring/rules",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/monitoring/rules",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/rules/{id}": {
+      "put": {
+        "summary": "PUT /api/monitoring/rules/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/monitoring/rules/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/security-scan": {
+      "post": {
+        "summary": "POST /api/monitoring/security-scan",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/security-scans/{orgId}": {
+      "get": {
+        "summary": "GET /api/monitoring/security-scans/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/ssl": {
+      "get": {
+        "summary": "GET /api/monitoring/ssl",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/summary": {
+      "get": {
+        "summary": "GET /api/monitoring/summary",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/monitoring/uptime/{orgId}": {
+      "get": {
+        "summary": "GET /api/monitoring/uptime/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/network/topology/{orgId}": {
+      "get": {
+        "summary": "GET /api/network/topology/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "summary": "GET /api/openapi.json",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/": {
+      "get": {
+        "summary": "GET /api/orgs/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/orgs/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "patch": {
+        "summary": "PATCH /api/orgs/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/orgs/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/acme": {
+      "patch": {
+        "summary": "PATCH /api/orgs/{orgId}/acme",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/acme/renew": {
+      "post": {
+        "summary": "POST /api/orgs/{orgId}/acme/renew",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/budget": {
+      "patch": {
+        "summary": "PATCH /api/orgs/{orgId}/budget",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/budget",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/cost-anomalies": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/cost-anomalies",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/costs": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/costs",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/costs-by-tag": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/costs-by-tag",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/export": {
+      "post": {
+        "summary": "POST /api/orgs/{orgId}/export",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/export/{jobId}": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/export/{jobId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/export/{jobId}/download": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/export/{jobId}/download",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/gitops-sync": {
+      "post": {
+        "summary": "POST /api/orgs/{orgId}/gitops-sync",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/ldap": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/ldap",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/orgs/{orgId}/ldap",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/ldap/sync": {
+      "post": {
+        "summary": "POST /api/orgs/{orgId}/ldap/sync",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/members": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/members",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/orgs/{orgId}/members",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/members/{memberId}": {
+      "delete": {
+        "summary": "DELETE /api/orgs/{orgId}/members/{memberId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/quiet-hours": {
+      "patch": {
+        "summary": "PATCH /api/orgs/{orgId}/quiet-hours",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/require-mfa": {
+      "patch": {
+        "summary": "PATCH /api/orgs/{orgId}/require-mfa",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/saml": {
+      "patch": {
+        "summary": "PATCH /api/orgs/{orgId}/saml",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/settings": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/settings",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/orgs/{orgId}/settings",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/teams": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/teams",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/teams/{teamId}/quota": {
+      "get": {
+        "summary": "GET /api/orgs/{orgId}/teams/{teamId}/quota",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/orgs/{orgId}/teams/{teamId}/quota",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/providers/": {
+      "post": {
+        "summary": "POST /api/providers/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/providers/{orgId}": {
+      "get": {
+        "summary": "GET /api/providers/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/providers/{orgId}/{providerId}": {
+      "get": {
+        "summary": "GET /api/providers/{orgId}/{providerId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/providers/{orgId}/{providerId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/providers/{orgId}/{providerId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/providers/{orgId}/{providerId}/next-vmid": {
+      "get": {
+        "summary": "GET /api/providers/{orgId}/{providerId}/next-vmid",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/providers/{orgId}/{providerId}/storage-pools": {
+      "get": {
+        "summary": "GET /api/providers/{orgId}/{providerId}/storage-pools",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/providers/{orgId}/{providerId}/test": {
+      "post": {
+        "summary": "POST /api/providers/{orgId}/{providerId}/test",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/": {
+      "post": {
+        "summary": "POST /api/servers/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}": {
+      "get": {
+        "summary": "GET /api/servers/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/servers/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/adopt": {
+      "post": {
+        "summary": "POST /api/servers/{id}/adopt",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/cleanup": {
+      "post": {
+        "summary": "POST /api/servers/{id}/cleanup",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/cost": {
+      "patch": {
+        "summary": "PATCH /api/servers/{id}/cost",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/harden": {
+      "post": {
+        "summary": "POST /api/servers/{id}/harden",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/maintenance": {
+      "patch": {
+        "summary": "PATCH /api/servers/{id}/maintenance",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/rotate-ssh-key": {
+      "post": {
+        "summary": "POST /api/servers/{id}/rotate-ssh-key",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/snapshot-schedules": {
+      "get": {
+        "summary": "GET /api/servers/{id}/snapshot-schedules",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/servers/{id}/snapshot-schedules",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/snapshot-schedules/{scheduleId}": {
+      "delete": {
+        "summary": "DELETE /api/servers/{id}/snapshot-schedules/{scheduleId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/stats": {
+      "get": {
+        "summary": "GET /api/servers/{id}/stats",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/{id}/vms": {
+      "get": {
+        "summary": "GET /api/servers/{id}/vms",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/servers/org/{orgId}": {
+      "get": {
+        "summary": "GET /api/servers/org/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/": {
+      "get": {
+        "summary": "GET /api/services/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/services/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}": {
+      "get": {
+        "summary": "GET /api/services/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/services/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/backup/drill": {
+      "post": {
+        "summary": "POST /api/services/{id}/apex/backup/drill",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/backups": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/backups",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/em-express": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/em-express",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/apex/em-express",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/git/export": {
+      "post": {
+        "summary": "POST /api/services/{id}/apex/git/export",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/git/import": {
+      "post": {
+        "summary": "POST /api/services/{id}/apex/git/import",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/git/status": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/git/status",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/health": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/health",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/logs": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/logs",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/logs/live": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/logs/live",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/security": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/security",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/ssl/harden": {
+      "post": {
+        "summary": "POST /api/services/{id}/apex/ssl/harden",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/sso/keycloak": {
+      "post": {
+        "summary": "POST /api/services/{id}/apex/sso/keycloak",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/services/{id}/apex/sso/keycloak",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/update": {
+      "post": {
+        "summary": "POST /api/services/{id}/apex/update",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/versions": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/versions",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/waf": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/apex/waf",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/workspaces": {
+      "get": {
+        "summary": "GET /api/services/{id}/apex/workspaces",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/apex/workspaces",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/apex/workspaces/{name}": {
+      "delete": {
+        "summary": "DELETE /api/services/{id}/apex/workspaces/{name}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/autoscale": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/autoscale",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/bluemap": {
+      "get": {
+        "summary": "GET /api/services/{id}/bluemap",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/bluemap/*splat": {
+      "get": {
+        "summary": "GET /api/services/{id}/bluemap/*splat",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/bring-entity": {
+      "post": {
+        "summary": "POST /api/services/{id}/bring-entity",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/builds": {
+      "get": {
+        "summary": "GET /api/services/{id}/builds",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/builds",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/builds/{buildId}": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/builds/{buildId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/cost": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/cost",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/credentials": {
+      "get": {
+        "summary": "GET /api/services/{id}/credentials",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/credentials/versions": {
+      "get": {
+        "summary": "GET /api/services/{id}/credentials/versions",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/credentials/versions",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/credentials/versions/{versionId}/restore": {
+      "post": {
+        "summary": "POST /api/services/{id}/credentials/versions/{versionId}/restore",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/dependencies": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/dependencies",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/deploy": {
+      "post": {
+        "summary": "POST /api/services/{id}/deploy",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/deployment": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/deployment",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/drift": {
+      "get": {
+        "summary": "GET /api/services/{id}/drift",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/drift",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/give": {
+      "post": {
+        "summary": "POST /api/services/{id}/give",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/health-check": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/health-check",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/logs": {
+      "get": {
+        "summary": "GET /api/services/{id}/logs",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/logs/targets": {
+      "get": {
+        "summary": "GET /api/services/{id}/logs/targets",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/maintenance": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/maintenance",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/mesh-policy": {
+      "get": {
+        "summary": "GET /api/services/{id}/mesh-policy",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/services/{id}/mesh-policy",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/metrics": {
+      "get": {
+        "summary": "GET /api/services/{id}/metrics",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/migrate": {
+      "post": {
+        "summary": "POST /api/services/{id}/migrate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/players": {
+      "get": {
+        "summary": "GET /api/services/{id}/players",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/plugins": {
+      "get": {
+        "summary": "GET /api/services/{id}/plugins",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/plugins",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/services/{id}/plugins",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/plugins/{filename}": {
+      "delete": {
+        "summary": "DELETE /api/services/{id}/plugins/{filename}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/resources": {
+      "put": {
+        "summary": "PUT /api/services/{id}/resources",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/restart": {
+      "post": {
+        "summary": "POST /api/services/{id}/restart",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/rollback/{versionId}": {
+      "post": {
+        "summary": "POST /api/services/{id}/rollback/{versionId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/rotate-credentials": {
+      "post": {
+        "summary": "POST /api/services/{id}/rotate-credentials",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/slo": {
+      "get": {
+        "summary": "GET /api/services/{id}/slo",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/services/{id}/slo",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/start": {
+      "post": {
+        "summary": "POST /api/services/{id}/start",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/stop": {
+      "post": {
+        "summary": "POST /api/services/{id}/stop",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/switch-color": {
+      "post": {
+        "summary": "POST /api/services/{id}/switch-color",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/sync": {
+      "post": {
+        "summary": "POST /api/services/{id}/sync",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/tags": {
+      "patch": {
+        "summary": "PATCH /api/services/{id}/tags",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/teleport": {
+      "post": {
+        "summary": "POST /api/services/{id}/teleport",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/teleport-coords": {
+      "post": {
+        "summary": "POST /api/services/{id}/teleport-coords",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/tf-state": {
+      "get": {
+        "summary": "GET /api/services/{id}/tf-state",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/tf-state",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/tf-state/{snapshotId}/lock": {
+      "post": {
+        "summary": "POST /api/services/{id}/tf-state/{snapshotId}/lock",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/tf-state/{snapshotId}/unlock": {
+      "post": {
+        "summary": "POST /api/services/{id}/tf-state/{snapshotId}/unlock",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/upload": {
+      "post": {
+        "summary": "POST /api/services/{id}/upload",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/versions": {
+      "get": {
+        "summary": "GET /api/services/{id}/versions",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/versions",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/vulnerabilities": {
+      "get": {
+        "summary": "GET /api/services/{id}/vulnerabilities",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/vulnerabilities",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/warps": {
+      "get": {
+        "summary": "GET /api/services/{id}/warps",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/whitelist": {
+      "get": {
+        "summary": "GET /api/services/{id}/whitelist",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/{id}/whitelist",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/whitelist/{name}": {
+      "delete": {
+        "summary": "DELETE /api/services/{id}/whitelist/{name}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{id}/whitelist/toggle": {
+      "post": {
+        "summary": "POST /api/services/{id}/whitelist/toggle",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{taskId}": {
+      "patch": {
+        "summary": "PATCH /api/services/{taskId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/services/{taskId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{taskId}/run": {
+      "post": {
+        "summary": "POST /api/services/{taskId}/run",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/{userId}": {
+      "delete": {
+        "summary": "DELETE /api/services/{userId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}": {
+      "get": {
+        "summary": "GET /api/services/org/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/org/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}/bulk-action": {
+      "post": {
+        "summary": "POST /api/services/org/{orgId}/bulk-action",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}/deploy-chain": {
+      "post": {
+        "summary": "POST /api/services/org/{orgId}/deploy-chain",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}/graph": {
+      "get": {
+        "summary": "GET /api/services/org/{orgId}/graph",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/redeploy": {
+      "post": {
+        "summary": "POST /api/services/redeploy",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/rollback": {
+      "post": {
+        "summary": "POST /api/services/rollback",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/webhook": {
+      "get": {
+        "summary": "GET /api/services/webhook",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/webhook/regenerate": {
+      "post": {
+        "summary": "POST /api/services/webhook/regenerate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/": {
+      "get": {
+        "summary": "GET /api/settings/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/settings/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/auth": {
+      "get": {
+        "summary": "GET /api/settings/auth",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/settings/auth",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/settings/auth",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/config/{key}": {
+      "get": {
+        "summary": "GET /api/settings/config/{key}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/notifications": {
+      "get": {
+        "summary": "GET /api/settings/notifications",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/settings/notifications",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/notifications/test": {
+      "post": {
+        "summary": "POST /api/settings/notifications/test",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/notifications/webhooks": {
+      "get": {
+        "summary": "GET /api/settings/notifications/webhooks",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/settings/notifications/webhooks",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/platform-secrets/": {
+      "get": {
+        "summary": "GET /api/settings/platform-secrets/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/platform-secrets/{key}/rotate": {
+      "post": {
+        "summary": "POST /api/settings/platform-secrets/{key}/rotate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/restart-api": {
+      "post": {
+        "summary": "POST /api/settings/restart-api",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/secrets": {
+      "get": {
+        "summary": "GET /api/settings/secrets",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/settings/secrets",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/secrets/auto-detect": {
+      "post": {
+        "summary": "POST /api/settings/secrets/auto-detect",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/secrets/rotate": {
+      "post": {
+        "summary": "POST /api/settings/secrets/rotate",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/secrets/rotation-targets": {
+      "get": {
+        "summary": "GET /api/settings/secrets/rotation-targets",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/setup/status": {
+      "get": {
+        "summary": "GET /api/settings/setup/status",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/smtp": {
+      "get": {
+        "summary": "GET /api/settings/smtp",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/settings/smtp",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/unified-secrets/": {
+      "get": {
+        "summary": "GET /api/settings/unified-secrets/",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/settings/unified-secrets/rotate-all": {
+      "post": {
+        "summary": "POST /api/settings/unified-secrets/rotate-all",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/admin": {
+      "post": {
+        "summary": "POST /api/setup/admin",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/backups": {
+      "post": {
+        "summary": "POST /api/setup/backups",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/cloudflare/connect": {
+      "post": {
+        "summary": "POST /api/setup/cloudflare/connect",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/complete": {
+      "post": {
+        "summary": "POST /api/setup/complete",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/config": {
+      "get": {
+        "summary": "GET /api/setup/config",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/email": {
+      "post": {
+        "summary": "POST /api/setup/email",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/email/test": {
+      "post": {
+        "summary": "POST /api/setup/email/test",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/prefill": {
+      "get": {
+        "summary": "GET /api/setup/prefill",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/provider": {
+      "post": {
+        "summary": "POST /api/setup/provider",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/provider/test": {
+      "post": {
+        "summary": "POST /api/setup/provider/test",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/security": {
+      "post": {
+        "summary": "POST /api/setup/security",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/status": {
+      "get": {
+        "summary": "GET /api/setup/status",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/setup/welcome": {
+      "post": {
+        "summary": "POST /api/setup/welcome",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/sso/authorize/{orgId}": {
+      "get": {
+        "summary": "GET /api/sso/authorize/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/sso/callback": {
+      "get": {
+        "summary": "GET /api/sso/callback",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/sso/config": {
+      "put": {
+        "summary": "PUT /api/sso/config",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/sso/config/{orgId}": {
+      "delete": {
+        "summary": "DELETE /api/sso/config/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/sso/status/{orgSlug}": {
+      "get": {
+        "summary": "GET /api/sso/status/{orgSlug}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/support/{ticketId}": {
+      "get": {
+        "summary": "GET /api/support/{ticketId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/support/{ticketId}/comments": {
+      "post": {
+        "summary": "POST /api/support/{ticketId}/comments",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/support/{ticketId}/resolve": {
+      "post": {
+        "summary": "POST /api/support/{ticketId}/resolve",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/support/org/{orgId}": {
+      "get": {
+        "summary": "GET /api/support/org/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/support/org/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/traefik/config": {
+      "get": {
+        "summary": "GET /api/traefik/config",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/users/me": {
+      "delete": {
+        "summary": "DELETE /api/users/me",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/webhook-subscriptions/{orgId}": {
+      "get": {
+        "summary": "GET /api/webhook-subscriptions/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/webhook-subscriptions/{orgId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/webhook-subscriptions/{orgId}/{id}": {
+      "put": {
+        "summary": "PUT /api/webhook-subscriptions/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/webhook-subscriptions/{orgId}/{id}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/webhooks/git/{serviceId}": {
+      "post": {
+        "summary": "POST /api/webhooks/git/{serviceId}",
+        "tags": ["api"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Log in with email and password",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful"
+          },
+          "401": {
+            "description": "Invalid credentials"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Log out the current user",
+        "tags": ["Authentication"],
+        "responses": {
+          "200": {
+            "description": "Logout successful"
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Get current user profile",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current user profile"
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Register a new user (bootstrap mode)",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password", "name"],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 12,
+                    "writeOnly": true
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User registered successfully"
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/backups": {
+      "get": {
+        "summary": "List backups",
+        "tags": ["Backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of backups"
+          }
+        }
+      }
+    },
+    "/cloudflare/status": {
+      "get": {
+        "summary": "Get Cloudflare connection status",
+        "tags": ["Cloudflare"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connection status"
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "summary": "Liveness probe",
@@ -27,9 +3751,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": { "type": "string", "example": "ok" },
-                    "timestamp": { "type": "string", "format": "date-time" },
-                    "metrics": { "type": "object" }
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "metrics": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -50,16 +3782,28 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": { "type": "string", "example": "ok" },
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
                     "checks": {
                       "type": "object",
                       "properties": {
-                        "database": { "type": "boolean" },
-                        "redis": { "type": "boolean" },
-                        "openbao": { "type": "boolean" }
+                        "database": {
+                          "type": "boolean"
+                        },
+                        "redis": {
+                          "type": "boolean"
+                        },
+                        "openbao": {
+                          "type": "boolean"
+                        }
                       }
                     },
-                    "timestamp": { "type": "string", "format": "date-time" }
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
                   }
                 }
               }
@@ -71,74 +3815,30 @@
         }
       }
     },
-    "/auth/register": {
-      "post": {
-        "summary": "Register a new user (bootstrap mode)",
-        "tags": ["Authentication"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["email", "password", "name"],
-                "properties": {
-                  "email": { "type": "string", "format": "email" },
-                  "password": { "type": "string", "minLength": 12, "writeOnly": true },
-                  "name": { "type": "string" }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": { "description": "User registered successfully" },
-          "400": { "description": "Validation error" }
-        }
-      }
-    },
-    "/auth/login": {
-      "post": {
-        "summary": "Log in with email and password",
-        "tags": ["Authentication"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["email", "password"],
-                "properties": {
-                  "email": { "type": "string", "format": "email" },
-                  "password": { "type": "string", "writeOnly": true }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": { "description": "Login successful" },
-          "401": { "description": "Invalid credentials" }
-        }
-      }
-    },
-    "/auth/logout": {
-      "post": {
-        "summary": "Log out the current user",
-        "tags": ["Authentication"],
-        "responses": {
-          "200": { "description": "Logout successful" }
-        }
-      }
-    },
-    "/auth/me": {
+    "/jobs": {
       "get": {
-        "summary": "Get current user profile",
-        "tags": ["Authentication"],
-        "security": [{ "bearerAuth": [] }],
+        "summary": "List jobs",
+        "tags": ["Jobs"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Current user profile" },
-          "401": { "description": "Not authenticated" }
+          "200": {
+            "description": "List of jobs"
+          }
+        }
+      }
+    },
+    "/metrics/": {
+      "get": {
+        "summary": "GET /metrics/",
+        "tags": ["metrics"],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
         }
       }
     },
@@ -146,15 +3846,25 @@
       "get": {
         "summary": "List organisations for the current user",
         "tags": ["Organisations"],
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "List of organisations" }
+          "200": {
+            "description": "List of organisations"
+          }
         }
       },
       "post": {
         "summary": "Create a new organisation",
         "tags": ["Organisations"],
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -163,49 +3873,21 @@
                 "type": "object",
                 "required": ["name"],
                 "properties": {
-                  "name": { "type": "string" },
-                  "slug": { "type": "string" }
+                  "name": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "201": { "description": "Organisation created" }
-        }
-      }
-    },
-    "/services": {
-      "get": {
-        "summary": "List services in the current organisation",
-        "tags": ["Services"],
-        "security": [{ "bearerAuth": [] }],
-        "responses": {
-          "200": { "description": "List of services" }
-        }
-      },
-      "post": {
-        "summary": "Create or deploy a service",
-        "tags": ["Services"],
-        "security": [{ "bearerAuth": [] }],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["catalogSlug", "name"],
-                "properties": {
-                  "catalogSlug": { "type": "string" },
-                  "name": { "type": "string" },
-                  "config": { "type": "object" }
-                }
-              }
-            }
+          "201": {
+            "description": "Organisation created"
           }
-        },
-        "responses": {
-          "201": { "description": "Service created" }
         }
       }
     },
@@ -213,15 +3895,25 @@
       "get": {
         "summary": "List servers in the current organisation",
         "tags": ["Servers"],
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "List of servers" }
+          "200": {
+            "description": "List of servers"
+          }
         }
       },
       "post": {
         "summary": "Add a server",
         "tags": ["Servers"],
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -230,26 +3922,76 @@
                 "type": "object",
                 "required": ["name", "ipAddress"],
                 "properties": {
-                  "name": { "type": "string" },
-                  "ipAddress": { "type": "string" },
-                  "sshUser": { "type": "string" }
+                  "name": {
+                    "type": "string"
+                  },
+                  "ipAddress": {
+                    "type": "string"
+                  },
+                  "sshUser": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "201": { "description": "Server added" }
+          "201": {
+            "description": "Server added"
+          }
         }
       }
     },
-    "/jobs": {
+    "/services": {
       "get": {
-        "summary": "List jobs",
-        "tags": ["Jobs"],
-        "security": [{ "bearerAuth": [] }],
+        "summary": "List services in the current organisation",
+        "tags": ["Services"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "List of jobs" }
+          "200": {
+            "description": "List of services"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create or deploy a service",
+        "tags": ["Services"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["catalogSlug", "name"],
+                "properties": {
+                  "catalogSlug": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Service created"
+          }
         }
       }
     },
@@ -257,29 +3999,15 @@
       "get": {
         "summary": "Get platform settings",
         "tags": ["Settings"],
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Platform settings" }
-        }
-      }
-    },
-    "/backups": {
-      "get": {
-        "summary": "List backups",
-        "tags": ["Backups"],
-        "security": [{ "bearerAuth": [] }],
-        "responses": {
-          "200": { "description": "List of backups" }
-        }
-      }
-    },
-    "/cloudflare/status": {
-      "get": {
-        "summary": "Get Cloudflare connection status",
-        "tags": ["Cloudflare"],
-        "security": [{ "bearerAuth": [] }],
-        "responses": {
-          "200": { "description": "Connection status" }
+          "200": {
+            "description": "Platform settings"
+          }
         }
       }
     }

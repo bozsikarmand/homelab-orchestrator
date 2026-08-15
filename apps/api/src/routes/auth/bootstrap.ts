@@ -1,11 +1,11 @@
 import { passwordResetTokenRepository } from '../../repositories/passwordResetToken.js';
 import { sessionRepository } from '../../repositories/session.js';
-import { userRepository } from '../../repositories/user.js';
+import { userRepository, resetPassword } from '../../repositories/user.js';
+import { createBootstrapInstance } from '../../repositories/organization.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'crypto';
-import { prisma } from '../../lib/prisma.js';
 import { hashPassword, verifyPassword } from '../../utils/password.js';
 import {
   generateAccessToken,
@@ -111,32 +111,10 @@ bootstrapRouter.post('/register', async (req, res) => {
 
     const hashedPassword = await hashPassword(data.password);
 
-    const result = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          email: data.email,
-          password: hashedPassword,
-          name: data.name,
-          isPlatformAdmin: true,
-        },
-      });
-
-      const org = await tx.organization.create({
-        data: {
-          name: 'My Homelab',
-          slug: 'default',
-        },
-      });
-
-      await tx.orgMember.create({
-        data: {
-          orgId: org.id,
-          userId: user.id,
-          role: 'OWNER',
-        },
-      });
-
-      return { user, org };
+    const result = await createBootstrapInstance({
+      email: data.email,
+      password: hashedPassword,
+      name: data.name,
     });
 
     // Auto-login after registration
@@ -375,7 +353,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
     }
 
     // MFA verified — issue full session
-    const user = await prisma.user.findUniqueOrThrow({
+    const user = await userRepository.findUniqueOrThrow({
       where: { id: req.user!.userId },
       include: {
         orgMemberships: {
@@ -474,7 +452,8 @@ bootstrapRouter.post('/verify-password', authenticate, async (req, res) => {
     // F-P2-008: refuse local password verification when SSO is required.
     if (mode === 'keycloak') {
       return res.status(400).json({
-        error: 'Password verification is not available in SSO mode. Re-authenticate via your identity provider.',
+        error:
+          'Password verification is not available in SSO mode. Re-authenticate via your identity provider.',
         code: 'SSO_REAUTH_REQUIRED',
       });
     }
@@ -633,16 +612,7 @@ bootstrapRouter.post('/reset-password', async (req, res) => {
       return res.status(400).json({ error: 'Invalid or expired token' });
 
     const hashedPassword = await hashPassword(data.password);
-    await prisma.$transaction([
-      userRepository.update({
-        where: { id: resetToken.user.id },
-        data: { password: hashedPassword },
-      }),
-      passwordResetTokenRepository.update({
-        where: { id: resetToken.id },
-        data: { usedAt: new Date() },
-      }),
-    ]);
+    await resetPassword(resetToken.user.id, resetToken.id, hashedPassword);
 
     await audit(getAuditContext(req), {
       action: 'PASSWORD_CHANGED',

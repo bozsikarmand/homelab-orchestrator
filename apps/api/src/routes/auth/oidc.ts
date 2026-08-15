@@ -4,7 +4,6 @@ import { sessionRepository } from '../../repositories/session.js';
 import { userRepository } from '../../repositories/user.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
-import { prisma } from '../../lib/prisma.js';
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -110,7 +109,7 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
           .catch(() => {});
       }
 
-      user = await prisma.user.findUniqueOrThrow({
+      user = await userRepository.findUniqueOrThrow({
         where: { id: newUser.id },
         include: {
           orgMemberships: {
