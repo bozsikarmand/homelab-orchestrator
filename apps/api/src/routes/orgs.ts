@@ -980,3 +980,96 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
     next(err);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Organisation-wide data export (GDPR Article 20 data portability)
+// ---------------------------------------------------------------------------
+
+orgsRouter.post('/:orgId/export', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
+  try {
+    const orgId = (req.params as Record<string, string>).orgId;
+
+    const job = await jobRepository.create({
+      data: {
+        orgId,
+        type: 'ORG_DATA_EXPORT',
+        status: 'PENDING',
+        triggeredById: req.user!.userId,
+        payload: { requestedBy: req.user!.userId },
+      },
+    });
+
+    await jobQueue.add('org-data-export', {
+      orgId,
+      jobId: job.id,
+      correlationId: req.headers['x-correlation-id'] as string | undefined,
+    });
+
+    await auditRequest(req, {
+      action: 'ORG_EXPORT_REQUESTED',
+      resource: 'organization',
+      resourceId: orgId,
+      details: { jobId: job.id },
+    });
+
+    res.status(202).json({ jobId: job.id, status: 'PENDING' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+orgsRouter.get('/:orgId/export/:jobId', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const { orgId, jobId } = req.params as Record<string, string>;
+
+    const job = await jobRepository.findUnique({
+      where: { id: jobId },
+    });
+
+    if (!job || job.orgId !== orgId || job.type !== 'ORG_DATA_EXPORT') {
+      return next(new AppError(404, 'Export job not found', 'NOT_FOUND'));
+    }
+
+    res.json({
+      jobId: job.id,
+      status: job.status,
+      progress: job.progress,
+      result: job.result,
+      error: job.error,
+      createdAt: job.createdAt,
+      completedAt: job.completedAt,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+orgsRouter.get('/:orgId/export/:jobId/download', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+  try {
+    const { orgId, jobId } = req.params as Record<string, string>;
+
+    const job = await jobRepository.findUnique({
+      where: { id: jobId },
+    });
+
+    if (!job || job.orgId !== orgId || job.type !== 'ORG_DATA_EXPORT') {
+      return next(new AppError(404, 'Export job not found', 'NOT_FOUND'));
+    }
+
+    if (job.status !== 'COMPLETED') {
+      return next(new AppError(400, 'Export not ready', 'EXPORT_NOT_READY'));
+    }
+
+    const result = job.result as { archivePath?: string } | null;
+    if (!result?.archivePath) {
+      return next(new AppError(404, 'Export archive missing', 'ARCHIVE_MISSING'));
+    }
+
+    const filename = `${orgId}-${jobId}.json`;
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Type', 'application/json');
+    res.sendFile(path.resolve(result.archivePath));
+  } catch (err) {
+    next(err);
+  }
+});
