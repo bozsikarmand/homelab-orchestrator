@@ -15,9 +15,14 @@ import { prisma } from '../lib/prisma.js';
 import { AppError } from '../middleware/error.js';
 
 const ANONYMIZED_DOMAIN = 'anonymized.local';
+const EMAIL_REGEX = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 
 function anonymizedEmail(): string {
   return `deleted-user-${randomUUID()}@${ANONYMIZED_DOMAIN}`;
+}
+
+function redactPii(text: string): string {
+  return text.replace(EMAIL_REGEX, '[REDACTED]');
 }
 
 /**
@@ -51,6 +56,33 @@ export async function anonymizeUserAccount(userId: string): Promise<{
 
   const deletedEmail = anonymizedEmail();
 
+  // F-P3-006: support tickets and comments authored by the user retain PII in
+  // free-text fields. Redact email addresses and other identifiers before the
+  // user record is pseudonymised.
+  const supportTickets = await prisma.supportTicket.findMany({
+    where: { requesterId: userId },
+  });
+  const supportComments = await prisma.supportComment.findMany({
+    where: { authorId: userId },
+  });
+
+  const ticketUpdates = supportTickets.map((ticket) =>
+    prisma.supportTicket.update({
+      where: { id: ticket.id },
+      data: {
+        subject: redactPii(ticket.subject),
+        description: redactPii(ticket.description),
+      },
+    })
+  );
+
+  const commentUpdates = supportComments.map((comment) =>
+    prisma.supportComment.update({
+      where: { id: comment.id },
+      data: { body: redactPii(comment.body) },
+    })
+  );
+
   await prisma.$transaction([
     auditLogRepository.updateMany({
       where: { userId },
@@ -66,6 +98,8 @@ export async function anonymizeUserAccount(userId: string): Promise<{
     teamMemberRepository.deleteMany({ where: { userId } }),
     orgMemberRepository.deleteMany({ where: { userId } }),
     inviteRepository.deleteMany({ where: { invitedById: userId } }),
+    ...ticketUpdates,
+    ...commentUpdates,
     userRepository.update({
       where: { id: userId },
       data: {

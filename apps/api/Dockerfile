@@ -74,6 +74,15 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   ca-certificates \
   openssl
 
+# Install Cosign (multi-arch) for optional runtime image signature verification (F-P4-003)
+ARG COSIGN_VERSION=2.4.1
+RUN cd /tmp && \
+    ARCH=$(uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/') && \
+    COSIGN_BIN="cosign-linux-${ARCH}" && \
+    curl -fSL "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/${COSIGN_BIN}" -o /usr/local/bin/cosign && \
+    chmod +x /usr/local/bin/cosign && \
+    cosign version
+
 # Install OpenTofu (multi-arch) with checksum verification
 ARG TOFU_VERSION=1.11.5
 RUN cd /tmp && \

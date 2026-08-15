@@ -27,9 +27,22 @@ vi.mock('../repositories/user.js', () => ({
   },
 }));
 
+const mockSupportTicketFindMany = vi.fn();
+const mockSupportTicketUpdate = vi.fn();
+const mockSupportCommentFindMany = vi.fn();
+const mockSupportCommentUpdate = vi.fn();
+
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
     $transaction: vi.fn((ops: any[]) => Promise.all(ops)),
+    supportTicket: {
+      findMany: (...args: unknown[]) => mockSupportTicketFindMany(...args),
+      update: (...args: unknown[]) => mockSupportTicketUpdate(...args),
+    },
+    supportComment: {
+      findMany: (...args: unknown[]) => mockSupportCommentFindMany(...args),
+      update: (...args: unknown[]) => mockSupportCommentUpdate(...args),
+    },
   },
 }));
 
@@ -61,9 +74,48 @@ describe('anonymizeUserAccount', () => {
       orgMemberships: [{ role: 'MEMBER' }],
     });
     mockUserRepo.update.mockResolvedValue({});
+    mockSupportTicketFindMany.mockResolvedValue([]);
+    mockSupportCommentFindMany.mockResolvedValue([]);
 
     const result = await anonymizeUserAccount('user-1');
     expect(result.previousEmailDomain).toBe('example.com');
     expect(mockUserRepo.update).toHaveBeenCalled();
+  });
+
+  it('redacts PII from support tickets and comments (F-P3-006)', async () => {
+    mockUserRepo.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'member@example.com',
+      orgMemberships: [{ role: 'MEMBER' }],
+    });
+    mockUserRepo.update.mockResolvedValue({});
+    mockSupportTicketFindMany.mockResolvedValue([
+      {
+        id: 'ticket-1',
+        subject: 'Help for user@example.com',
+        description: 'Contact me at old@example.com please',
+      },
+    ]);
+    mockSupportCommentFindMany.mockResolvedValue([
+      { id: 'comment-1', body: 'Reached out to other@example.com' },
+    ]);
+
+    await anonymizeUserAccount('user-1');
+
+    expect(mockSupportTicketUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'ticket-1' },
+        data: expect.objectContaining({
+          subject: 'Help for [REDACTED]',
+          description: 'Contact me at [REDACTED] please',
+        }),
+      })
+    );
+    expect(mockSupportCommentUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'comment-1' },
+        data: expect.objectContaining({ body: 'Reached out to [REDACTED]' }),
+      })
+    );
   });
 });

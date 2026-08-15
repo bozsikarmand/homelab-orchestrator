@@ -27,6 +27,7 @@ import {
   getCloudflareTokenForOrg,
 } from '../cloudflare.js';
 import { getServiceDefinition } from '../catalog.js';
+import { verifyImageSignature } from './image-verification.js';
 import type { Service } from '../../generated/prisma/client.js';
 import { request as httpsRequest } from 'https';
 import { request as httpRequest } from 'http';
@@ -346,6 +347,10 @@ export async function deployApp(
       validateImageRef(imageRef);
       await logger.info(`Pulling image ${imageRef}...`);
       await runRemote(host, 'podman', ['pull', imageRef], { timeout: 600000 });
+      // F-P4-003: verify the image signature before running it. This is a
+      // no-op unless COSIGN_VERIFY=true and the certificate identity/issuer
+      // are configured.
+      await verifyImageSignature({ imageRef });
       imageTag = imageRef;
       commitSha = imageRef; // the image ref acts as the version marker
     } else {
