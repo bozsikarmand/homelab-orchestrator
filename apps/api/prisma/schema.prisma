@@ -63,9 +63,64 @@ model Organization {
   dnsRecords           DnsRecord[]
   ctLogMonitors        CtLogMonitor[]
   incidents            Incident[]
+  supportTickets       SupportTicket[]
 
   @@index([slug])
   @@map("organizations")
+}
+
+model SupportTicket {
+  id          String           @id @default(cuid())
+  orgId       String
+  requesterId String
+  subject     String
+  description String
+  status      SupportTicketStatus @default(OPEN)
+  priority    SupportTicketPriority @default(MEDIUM)
+  plan        OrgPlan
+  slaHours    Int
+  respondedAt DateTime?
+  resolvedAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  org       Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  requester User             @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  comments  SupportComment[]
+
+  @@index([orgId, status])
+  @@index([requesterId])
+  @@map("support_tickets")
+}
+
+model SupportComment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  authorId  String
+  isInternal Boolean @default(false)
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@map("support_comments")
+}
+
+enum SupportTicketStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+enum SupportTicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
 }
 
 enum OrgPlan {
@@ -196,6 +251,8 @@ model User {
   notificationPrefs   UserNotificationPreference?
   passwordResetTokens PasswordResetToken[]
   dashboardWidgets    UserDashboardWidget[]
+  supportTickets      SupportTicket[]
+  supportComments     SupportComment[]
 
   @@index([email])
   @@index([oidcSubject])
@@ -843,6 +900,11 @@ enum AuditAction {
   ALERT_FIRED
   ALERT_RESOLVED
   ALERT_ACKNOWLEDGED
+
+  // Support
+  SUPPORT_TICKET_CREATED
+  SUPPORT_COMMENT_CREATED
+  SUPPORT_TICKET_RESOLVED
 }
 
 // =============================================================================

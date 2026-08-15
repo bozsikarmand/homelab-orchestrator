@@ -19,16 +19,27 @@ function detectLanguage(): string {
   return 'en';
 }
 
+const detectedLang = detectLanguage();
+
 i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
     'hu-informal': { translation: huInformal },
     'hu-formal': { translation: huFormal },
   },
-  lng: detectLanguage(),
+  lng: detectedLang,
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });
+
+// Keep the html lang attribute in sync with the active i18n language for
+// screen readers and accessibility tooling.
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = detectedLang;
+  i18n.on('languageChanged', (lng) => {
+    document.documentElement.lang = lng;
+  });
+}
 
 export const LANGUAGES = [
   { code: 'en', label: 'English' },
