@@ -5,6 +5,7 @@ import {
   generateRefreshToken,
   getRefreshTokenExpiry,
   isJwtSecretSecure,
+  extractKeycloakProfile,
 } from './jwt.js';
 import jwt from 'jsonwebtoken';
 
@@ -89,6 +90,38 @@ describe('JWT utilities', () => {
 
     it('accepts a high-entropy random secret', () => {
       expect(isJwtSecretSecure('Rw7pK9mQx2vL4nTbYc6gHj8fAe3uZi5s')).toBe(true);
+    });
+  });
+
+  describe('extractKeycloakProfile (F-P2-019)', () => {
+    it('returns verified email when present', () => {
+      const profile = extractKeycloakProfile({
+        sub: 'sub-1',
+        email: 'user@example.com',
+        email_verified: true,
+        preferred_username: 'user',
+      } as any);
+      expect(profile.email).toBe('user@example.com');
+      expect(profile.emailVerified).toBe(true);
+    });
+
+    it('does not fall back to preferred_username for email', () => {
+      const profile = extractKeycloakProfile({
+        sub: 'sub-1',
+        preferred_username: 'user',
+        email_verified: true,
+      } as any);
+      expect(profile.email).toBe('');
+      expect(profile.emailVerified).toBe(false);
+    });
+
+    it('treats unverified email as not verified', () => {
+      const profile = extractKeycloakProfile({
+        sub: 'sub-1',
+        email: 'user@example.com',
+        email_verified: false,
+      } as any);
+      expect(profile.emailVerified).toBe(false);
     });
   });
 });

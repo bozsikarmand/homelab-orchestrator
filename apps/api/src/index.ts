@@ -112,7 +112,7 @@ async function resolveWsUser(req: any): Promise<WsUser | null> {
       if (mode === 'keycloak' && issuerUrl && clientId) {
         const keycloakPayload = await verifyKeycloakToken(token, issuerUrl, clientId);
         const profile = extractKeycloakProfile(keycloakPayload);
-        if (!profile.emailVerified) return null;
+        if (!profile.emailVerified || !profile.email) return null;
         const user = await userRepository.findFirst({
           where: { OR: [{ oidcSubject: profile.sub }, { email: profile.email }] },
           select: { id: true, email: true, isPlatformAdmin: true, isActive: true },

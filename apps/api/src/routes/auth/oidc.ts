@@ -45,6 +45,9 @@ oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
     if (!profile.emailVerified) {
       return res.status(403).json({ error: 'Email not verified in identity provider' });
     }
+    if (!profile.email) {
+      return res.status(403).json({ error: 'Email claim missing from identity provider' });
+    }
 
     // Email domain whitelist (if configured)
     const allowedDomains = process.env.ALLOWED_EMAIL_DOMAINS?.split(',')

@@ -167,6 +167,7 @@ export async function installOpenBaoAgent(
       const appRole = await bao.createVmAppRole({
         serviceId: service.id,
         vmRole: vm.role as 'db' | 'web' | 'proxy' | 'app',
+        vmIp: vm.ip,
       });
 
       const dbJumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;

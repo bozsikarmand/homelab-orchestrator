@@ -28,7 +28,7 @@ vi.mock('../repositories/service.js', () => ({
   },
 }));
 
-import { getOpenBaoClient } from './openbao.js';
+import { getOpenBaoClient, OpenBaoClient } from './openbao.js';
 import { encrypt } from './config.js';
 
 beforeEach(() => {
@@ -121,5 +121,74 @@ describe('getOpenBaoClient root-token handling (F-P2d-008)', () => {
     expect(client).toBeNull();
     expect(mockDeleteConfig).toHaveBeenCalledWith('secrets.openbao');
     expect(mockSetConfig).not.toHaveBeenCalled();
+  });
+});
+
+describe('OpenBaoClient policy scope (F-P2-013)', () => {
+  it('writes a policy scoped to only the orchestrator policy, not sys/policies/acl/+', async () => {
+    const requests: { path: string; body?: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, options: RequestInit) => {
+        const path = new URL(url).pathname;
+        if (path.endsWith('/auth/token/lookup-self')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: { policies: ['root'] } }),
+          });
+        }
+        if (path.endsWith('/auth/token/create')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ auth: { client_token: 'scoped-token' } }),
+          });
+        }
+        if (options.body) {
+          requests.push({ path, body: JSON.parse(options.body as string) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      })
+    );
+
+    const client = new OpenBaoClient({ url: 'http://openbao:8200', token: 'root' });
+    await client.ensureOrchestratorToken();
+
+    const policyRequest = requests.find((r) => r.path.endsWith('/sys/policies/acl/homelab-orchestrator'));
+    expect(policyRequest).toBeDefined();
+    const policy = (policyRequest!.body as { policy: string }).policy;
+    expect(policy).toContain('sys/policies/acl/homelab-orchestrator');
+    expect(policy).not.toContain('path "sys/policies/acl/+"');
+  });
+});
+
+describe('OpenBaoClient VM AppRole hardening (F-P2-020)', () => {
+  it('creates an AppRole with single-use SecretID and IP binding', async () => {
+    const requests: { path: string; body?: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, options: RequestInit) => {
+        const path = new URL(url).pathname;
+        if (options.body) {
+          requests.push({ path, body: JSON.parse(options.body as string) });
+        }
+        if (path.endsWith('/role-id')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { role_id: 'role-1' } }) });
+        }
+        if (path.endsWith('/secret-id')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { secret_id: 'secret-1' } }) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      })
+    );
+
+    const client = new OpenBaoClient({ url: 'http://openbao:8200', token: 'token' });
+    await client.createVmAppRole({ serviceId: 'svc-1', vmRole: 'app', vmIp: '10.0.0.5' });
+
+    const roleRequest = requests.find((r) => r.path.endsWith('/auth/approle/role/vm-app-svc-1'));
+    expect(roleRequest).toBeDefined();
+    const body = roleRequest!.body as Record<string, unknown>;
+    expect(body.secret_id_num_uses).toBe(1);
+    expect(body.secret_id_bound_cidrs).toEqual(['10.0.0.5/32']);
+    expect(body.token_bound_cidrs).toEqual(['10.0.0.5/32']);
   });
 });

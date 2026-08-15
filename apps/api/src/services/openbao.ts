@@ -211,7 +211,9 @@ path "auth/approle/role/+/role-id" {
 path "auth/approle/role/+/secret-id" {
   capabilities = ["create", "update"]
 }
-path "sys/policies/acl/+" {
+# F-P2-013: scope policy management to only the orchestrator's own policy;
+# never grant wildcard write access to sys/policies/acl/+.
+path "sys/policies/acl/homelab-orchestrator" {
   capabilities = ["create", "read", "update", "delete"]
 }
 `;
@@ -350,6 +352,7 @@ path "sys/policies/acl/+" {
   async createVmAppRole(params: {
     serviceId: string;
     vmRole: 'db' | 'web' | 'proxy' | 'app';
+    vmIp?: string;
   }): Promise<{ roleId: string; secretId: string }> {
     const roleName = `vm-${params.vmRole}-${params.serviceId}`;
     const policyName = `${roleName}-policy`;
@@ -381,15 +384,25 @@ path "sys/leases/renew" {
       body: { policy: policyHcl },
     });
 
+    // F-P2-020: bind the AppRole SecretID and token to the VM IP and allow
+    // the SecretID to be used only once. This limits credential replay if the
+    // VM role credentials are exfiltrated.
+    const roleBody: Record<string, unknown> = {
+      policies: [policyName],
+      token_ttl: '1h',
+      token_max_ttl: '4h',
+      secret_id_num_uses: 1,
+      token_num_uses: 0,
+    };
+    if (params.vmIp) {
+      const cidr = params.vmIp.includes('/') ? params.vmIp : `${params.vmIp}/32`;
+      roleBody.secret_id_bound_cidrs = [cidr];
+      roleBody.token_bound_cidrs = [cidr];
+    }
+
     await this.request(`auth/approle/role/${roleName}`, {
       method: 'POST',
-      body: {
-        policies: [policyName],
-        token_ttl: '1h',
-        token_max_ttl: '4h',
-        secret_id_num_uses: 0,
-        token_num_uses: 0,
-      },
+      body: roleBody,
     });
 
     const roleIdRes = await this.request<{ data: { role_id: string } }>(
