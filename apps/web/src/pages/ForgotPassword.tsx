@@ -96,10 +96,11 @@ export default function ForgotPassword() {
                 {t('auth.resetInstructions')}
               </p>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label htmlFor="forgot-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   {t('auth.email')}
                 </label>
                 <input
+                  id="forgot-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -132,10 +133,11 @@ export default function ForgotPassword() {
                     {t('auth.resetTokenSent')}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label htmlFor="forgot-token" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                       {t('auth.resetToken')}
                     </label>
                     <input
+                      id="forgot-token"
                       type="text"
                       value={token}
                       onChange={(e) => setToken(e.target.value)}
@@ -146,10 +148,11 @@ export default function ForgotPassword() {
                 </>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label htmlFor="forgot-password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   {t('auth.newPassword')}
                 </label>
                 <input
+                  id="forgot-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
