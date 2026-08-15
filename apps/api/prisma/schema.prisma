@@ -552,6 +552,7 @@ model Service {
   tasks                ServiceTask[]
   members              ServiceMember[]
   securityScans        SecurityScan[]
+  terminalSessions     TerminalSession[]
   versions             ServiceVersion[]
   gitBuildStatuses     GitBuildStatus[]
   credentialVersions   ServiceCredentialVersion[]
@@ -1202,6 +1203,24 @@ model ServiceTask {
 
   @@index([serviceId])
   @@map("service_tasks")
+}
+
+model TerminalSession {
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId    String
+
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+
+  // Append-only transcript of input/output events.
+  // Each entry: { t: ISO timestamp, dir: 'in' | 'out' | 'err', data: base64 }
+  transcript Json @default("[]")
+
+  @@index([serviceId, startedAt])
+  @@index([userId, startedAt])
+  @@map("terminal_sessions")
 }
 
 model ServiceVersion {

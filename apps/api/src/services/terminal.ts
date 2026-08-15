@@ -1,17 +1,33 @@
 import { serviceRepository } from '../repositories/service.js';
+import { terminalSessionRepository } from '../repositories/terminalSession.js';
+import { logger } from '../lib/logger.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { Client as SSHClient } from 'ssh2';
 import { readFileSync } from 'fs';
 import type { WebSocket } from 'ws';
 
 const SSH_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
 
+const MAX_CONCURRENT_SESSIONS_PER_USER = 2;
+const MAX_CONCURRENT_SESSIONS_PER_SERVICE = 5;
+
 interface TerminalSession {
   ssh: SSHClient;
   ws: WebSocket;
   serviceId: string;
+  userId: string;
+  sessionId: string;
 }
 
 const activeSessions = new Map<WebSocket, TerminalSession>();
+
+function countSessions(predicate: (s: TerminalSession) => boolean): number {
+  let count = 0;
+  for (const session of activeSessions.values()) {
+    if (predicate(session)) count++;
+  }
+  return count;
+}
 
 /**
  * Start an interactive SSH terminal session to a service VM.
@@ -57,6 +73,31 @@ export async function createTerminalSession(
     return;
   }
 
+  // Enforce concurrent session limits
+  const userSessions = countSessions((s) => s.userId === user.userId);
+  if (userSessions >= MAX_CONCURRENT_SESSIONS_PER_USER) {
+    ws.send(
+      JSON.stringify({
+        type: 'error',
+        message: `Maximum concurrent terminal sessions per user (${MAX_CONCURRENT_SESSIONS_PER_USER}) reached`,
+      })
+    );
+    ws.close();
+    return;
+  }
+
+  const serviceSessions = countSessions((s) => s.serviceId === serviceId);
+  if (serviceSessions >= MAX_CONCURRENT_SESSIONS_PER_SERVICE) {
+    ws.send(
+      JSON.stringify({
+        type: 'error',
+        message: `Maximum concurrent terminal sessions for this service (${MAX_CONCURRENT_SESSIONS_PER_SERVICE}) reached`,
+      })
+    );
+    ws.close();
+    return;
+  }
+
   const creds = service.server.provider.credentials as Record<string, unknown>;
   const jumpHost = creds.sshJumpHost as string | undefined;
 
@@ -70,7 +111,14 @@ export async function createTerminalSession(
   }
 
   const ssh = new SSHClient();
-  activeSessions.set(ws, { ssh, ws, serviceId });
+  const sessionRecord = await terminalSessionRepository.create({
+    data: {
+      serviceId,
+      userId: user.userId,
+    },
+  });
+  const sessionId = sessionRecord.id;
+  activeSessions.set(ws, { ssh, ws, serviceId, userId: user.userId, sessionId });
 
   const connectOpts: any = {
     host: service.ipAddress,
@@ -143,7 +191,7 @@ export async function createTerminalSession(
           return;
         }
 
-        bridgeStream(ws, stream);
+        bridgeStream(ws, stream, sessionId);
       });
     } else {
       // Open interactive shell
@@ -154,7 +202,7 @@ export async function createTerminalSession(
           return;
         }
 
-        bridgeStream(ws, stream);
+        bridgeStream(ws, stream, sessionId);
       });
     }
   });
@@ -164,15 +212,48 @@ export async function createTerminalSession(
     ws.close();
   });
 
-  ws.on('close', () => {
+  ws.on('close', async () => {
     ssh.end();
+    const session = activeSessions.get(ws);
     activeSessions.delete(ws);
+    if (session?.sessionId) {
+      try {
+        await terminalSessionRepository.update({
+          where: { id: session.sessionId },
+          data: { endedAt: new Date() },
+        });
+      } catch (err) {
+        logger.error('Failed to close terminal session record:', err);
+      }
+    }
   });
 }
 
 const TERMINAL_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes inactivity
 
-function bridgeStream(ws: WebSocket, stream: any) {
+interface TranscriptEntry {
+  t: string;
+  dir: 'in' | 'out' | 'err';
+  data: string;
+}
+
+async function appendTranscript(sessionId: string, entry: TranscriptEntry) {
+  try {
+    await terminalSessionRepository.update({
+      where: { id: sessionId },
+      data: {
+        transcript: {
+          push: entry as unknown as Prisma.InputJsonValue,
+        },
+      },
+    });
+  } catch (err) {
+    // Recording failure must not break the live session.
+    logger.error('Failed to append terminal transcript:', err);
+  }
+}
+
+function bridgeStream(ws: WebSocket, stream: any, sessionId?: string) {
   // Inactivity timeout
   let lastActivity = Date.now();
   const timeoutCheck = setInterval(() => {
@@ -189,18 +270,36 @@ function bridgeStream(ws: WebSocket, stream: any) {
   // SSH → WebSocket
   stream.on('data', (data: Buffer) => {
     lastActivity = Date.now();
+    const b64 = data.toString('base64');
     if (ws.readyState === ws.OPEN) {
-      ws.send(JSON.stringify({ type: 'data', data: data.toString('base64') }));
+      ws.send(JSON.stringify({ type: 'data', data: b64 }));
+    }
+    if (sessionId) {
+      appendTranscript(sessionId, { t: new Date().toISOString(), dir: 'out', data: b64 });
     }
   });
 
   stream.stderr?.on('data', (data: Buffer) => {
+    const b64 = data.toString('base64');
     if (ws.readyState === ws.OPEN) {
-      ws.send(JSON.stringify({ type: 'data', data: data.toString('base64') }));
+      ws.send(JSON.stringify({ type: 'data', data: b64 }));
+    }
+    if (sessionId) {
+      appendTranscript(sessionId, { t: new Date().toISOString(), dir: 'err', data: b64 });
     }
   });
 
-  stream.on('close', () => {
+  stream.on('close', async () => {
+    if (sessionId) {
+      try {
+        await terminalSessionRepository.update({
+          where: { id: sessionId },
+          data: { endedAt: new Date() },
+        });
+      } catch (err) {
+        logger.error('Failed to close terminal session record:', err);
+      }
+    }
     if (ws.readyState === ws.OPEN) {
       ws.send(JSON.stringify({ type: 'disconnected' }));
       ws.close();
@@ -213,7 +312,15 @@ function bridgeStream(ws: WebSocket, stream: any) {
       const parsed = JSON.parse(msg.toString());
       if (parsed.type === 'input') {
         lastActivity = Date.now();
-        stream.write(Buffer.from(parsed.data, 'base64'));
+        const data = Buffer.from(parsed.data, 'base64');
+        stream.write(data);
+        if (sessionId) {
+          appendTranscript(sessionId, {
+            t: new Date().toISOString(),
+            dir: 'in',
+            data: parsed.data,
+          });
+        }
       } else if (parsed.type === 'resize') {
         stream.setWindow(parsed.rows, parsed.cols, 0, 0);
       }
