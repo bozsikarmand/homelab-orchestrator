@@ -115,13 +115,10 @@ COPY packages/services/ packages/services/
 COPY infrastructure/ansible/playbooks/ infrastructure/ansible/playbooks/
 COPY infrastructure/ansible/templates/ infrastructure/ansible/templates/
 
-# F-P1-006: homelab-core Terraform modules must be baked into the image at
-# /app/homelab-core to avoid a runtime source-directory bind mount.
-# The build pipeline should place the sibling homelab-core repo under
-# infrastructure/terraform/modules (or adjust the path below) before build.
-# Example build command from the parent directory:
-#   docker build -f homelab-orchestrator/apps/api/Dockerfile -t orchestrator-api .
-# COPY --from=homelab-core-context infrastructure/terraform/modules/ homelab-core/infrastructure/terraform/modules/
+# F-P1-006: Bake homelab-core Terraform modules into the image so the runtime
+# no longer depends on a source-directory bind mount. The build context must
+# include a homelab-core/ directory with the modules (see scripts/build-api.sh).
+COPY homelab-core/infrastructure/terraform/modules/ homelab-core/infrastructure/terraform/modules/
 
 # Create non-root user
 RUN addgroup -g 1001 app && adduser -D -u 1001 -G app app
