@@ -11,19 +11,43 @@ import crypto from 'crypto';
 // --- Bootstrap mode (local JWT signing) ---
 const INSECURE_DEFAULTS = ['change-me-in-production', 'secret', 'jwt-secret', 'changeme'];
 
+/**
+ * Estimate Shannon entropy in bits per character. Rejects low-entropy secrets
+ * such as repeated characters (e.g. 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa').
+ */
+function shannonEntropy(value: string): number {
+  const len = value.length;
+  if (len === 0) return 0;
+  const counts = new Map<string, number>();
+  for (const ch of value) {
+    counts.set(ch, (counts.get(ch) || 0) + 1);
+  }
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const p = count / len;
+    entropy -= p * Math.log2(p);
+  }
+  return entropy;
+}
+
+export function isJwtSecretSecure(secret: string): boolean {
+  if (secret.length < 32) return false;
+  if (INSECURE_DEFAULTS.includes(secret.toLowerCase())) return false;
+  // F-P2-015: require at least 3.5 bits of entropy per character.
+  if (shannonEntropy(secret) < 3.5) return false;
+  return true;
+}
+
 if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is required');
 }
-if (
-  INSECURE_DEFAULTS.includes(process.env.JWT_SECRET.toLowerCase()) ||
-  process.env.JWT_SECRET.length < 32
-) {
+if (!isJwtSecretSecure(process.env.JWT_SECRET)) {
   if (process.env.NODE_ENV === 'production') {
     throw new Error(
-      'JWT_SECRET is insecure — use a random string of at least 32 characters in production'
+      'JWT_SECRET is insecure — use a high-entropy random string of at least 32 characters in production'
     );
   }
-  logger.warn('WARNING: JWT_SECRET is weak — use a random string of at least 32 characters');
+  logger.warn('WARNING: JWT_SECRET is weak — use a high-entropy random string of at least 32 characters');
 }
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';

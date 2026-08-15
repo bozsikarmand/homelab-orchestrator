@@ -1,9 +1,15 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-const { validateMock } = vi.hoisted(() => ({ validateMock: vi.fn() }));
+const { validateMock, mockSecretBase32 } = vi.hoisted(() => ({
+  validateMock: vi.fn(),
+  mockSecretBase32: 'JBSWY3DPEHPK3PXP',
+}));
 
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
+    user: {
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ email: 'user@example.com' }),
+    },
     mfaMethod: {
       findMany: vi.fn(),
       update: vi.fn(),
@@ -18,14 +24,23 @@ vi.mock('../lib/prisma.js', () => ({
 vi.mock('otpauth', () => ({
   TOTP: class {
     validate = validateMock;
+    toString = vi.fn().mockReturnValue('otpauth://totp/test');
   },
-  Secret: {
-    fromBase32: vi.fn().mockReturnValue({ base32: 'JBSWY3DPEHPK3PXP' }),
+  Secret: class {
+    base32 = mockSecretBase32;
+    static fromBase32 = vi.fn().mockReturnValue({ base32: mockSecretBase32 });
   },
 }));
 
-import { validateTotp } from './mfa.js';
+vi.mock('qrcode', () => ({
+  default: {
+    toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,xxx'),
+  },
+}));
+
+import { validateTotp, enrollTotp } from './mfa.js';
 import { mfaMethodRepository } from '../repositories/mfaMethod.js';
+import { prisma } from '../lib/prisma.js';
 
 const mockRepo = mfaMethodRepository as unknown as {
   findMany: ReturnType<typeof vi.fn>;
@@ -124,5 +139,20 @@ describe('validateTotp', () => {
 
     const result = await validateTotp('user-1', '000000');
     expect(result).toBe(false);
+  });
+
+  describe('enrollTotp (F-P2-006)', () => {
+    it('stores the TOTP secret encrypted', async () => {
+      const mockCreate = prisma.mfaMethod.create as unknown as ReturnType<typeof vi.fn>;
+      mockCreate.mockResolvedValue({ id: 'mfa-new', userId: 'user-1', secret: 'encrypted', verified: false });
+
+      await enrollTotp('user-1');
+
+      expect(mockCreate).toHaveBeenCalled();
+      const storedSecret = mockCreate.mock.calls[0][0].data.secret;
+      expect(storedSecret).not.toBe(mockSecretBase32);
+      expect(typeof storedSecret).toBe('string');
+      expect(storedSecret.length).toBeGreaterThan(mockSecretBase32.length);
+    });
   });
 });

@@ -34,6 +34,13 @@ vi.mock('../services/openbao.js', () => ({
   }),
 }));
 
+vi.mock('../services/config.js', () => ({
+  getConfigService: vi.fn(() => ({
+    setOrgSettings: vi.fn().mockResolvedValue(undefined),
+    getOrgSettings: vi.fn().mockResolvedValue({}),
+  })),
+}));
+
 import { prisma } from '../lib/prisma.js';
 import { getOpenBaoClient } from '../services/openbao.js';
 import request from 'supertest';
@@ -106,6 +113,28 @@ describe('Organizations', () => {
 
       expect(res.status).toBe(403);
       expect(mockPrisma.organization.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('PUT /orgs/:orgId/settings (F-P2-018)', () => {
+    it('rejects unknown settings keys', async () => {
+      mockPrisma.orgMember.findUnique.mockResolvedValue({ id: 'member-1', role: 'ADMIN' });
+
+      const res = await request(app).put('/orgs/org-1/settings').send({ foo: 'bar' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Validation failed');
+    });
+
+    it('accepts known settings keys', async () => {
+      mockPrisma.orgMember.findUnique.mockResolvedValue({ id: 'member-1', role: 'ADMIN' });
+
+      const res = await request(app).put('/orgs/org-1/settings').send({
+        domain: 'example.com',
+        defaultGateway: '10.0.0.1',
+      });
+
+      expect(res.status).toBe(200);
     });
   });
 });

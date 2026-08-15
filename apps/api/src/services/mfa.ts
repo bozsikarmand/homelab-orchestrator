@@ -2,6 +2,22 @@ import { mfaMethodRepository } from '../repositories/mfaMethod.js';
 import { TOTP, Secret } from 'otpauth';
 import QRCode from 'qrcode';
 import { prisma } from '../lib/prisma.js';
+import { encryptAsync, decryptAsync } from './config.js';
+import { logger } from '../lib/logger.js';
+
+/**
+ * Decrypt a stored TOTP secret. Falls back to the raw value for legacy plaintext
+ * secrets so existing rows remain usable during migration (F-P2-006).
+ */
+async function decryptTotpSecret(encryptedSecret: string): Promise<string> {
+  try {
+    return await decryptAsync(encryptedSecret);
+  } catch {
+    // Legacy plaintext secret; treat as-is.
+    logger.warn('MFA secret appears to be stored as plaintext; re-enrollment will encrypt it');
+    return encryptedSecret;
+  }
+}
 
 const ISSUER = process.env.MFA_ISSUER || 'Homelab Orchestrator';
 
@@ -36,11 +52,14 @@ export async function enrollTotp(userId: string, name?: string): Promise<MfaEnro
   const uri = totp.toString();
   const qrCode = await QRCode.toDataURL(uri);
 
+  // F-P2-006: encrypt the TOTP seed before persisting it.
+  const encryptedSecret = await encryptAsync(secret.base32);
+
   const method = await mfaMethodRepository.create({
     data: {
       userId,
       type: 'TOTP',
-      secret: secret.base32,
+      secret: encryptedSecret,
       verified: false,
       name: name || 'Authenticator',
     },
@@ -70,8 +89,11 @@ export async function verifyEnrollment(
     throw new Error('MFA method not found or already verified');
   }
 
+  // F-P2-006: decrypt the stored TOTP seed before validating a code.
+  const plaintextSecret = await decryptTotpSecret(method.secret);
+
   const totp = new TOTP({
-    secret: Secret.fromBase32(method.secret),
+    secret: Secret.fromBase32(plaintextSecret),
     algorithm: 'SHA1',
     digits: 6,
     period: 30,
@@ -104,8 +126,11 @@ export async function validateTotp(userId: string, code: string): Promise<boolea
   }
 
   for (const method of methods) {
+    // F-P2-006: decrypt the stored TOTP seed before validating a code.
+    const plaintextSecret = await decryptTotpSecret(method.secret);
+
     const totp = new TOTP({
-      secret: Secret.fromBase32(method.secret),
+      secret: Secret.fromBase32(plaintextSecret),
       algorithm: 'SHA1',
       digits: 6,
       period: 30,

@@ -326,16 +326,16 @@ orgsRouter.get('/:orgId/settings', authenticate, requireOrg('VIEWER'), async (re
   }
 });
 
-const orgSettingsSchema = z
-  .object({
-    domain: z.string().max(253).optional(),
-    defaultGateway: z.string().max(45).optional(),
-    subnetMask: z.string().max(5).optional(),
-    gitopsRepo: z.string().url().optional(),
-    gitopsBranch: z.string().max(100).optional(),
-    gitopsToken: z.string().max(500).optional(),
-  })
-  .passthrough();
+// F-P2-018: strict schema rejects unknown keys instead of silently passing
+// them through to deploy logic.
+const orgSettingsSchema = z.object({
+  domain: z.string().max(253).optional(),
+  defaultGateway: z.string().max(45).optional(),
+  subnetMask: z.string().max(5).optional(),
+  gitopsRepo: z.string().url().optional(),
+  gitopsBranch: z.string().max(100).optional(),
+  gitopsToken: z.string().max(500).optional(),
+}).strict();
 
 // Trigger GitOps sync from configured repo
 orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async (req, res) => {

@@ -32,7 +32,9 @@ declare global {
 }
 
 const AUTH_MODE_CACHE_KEY = 'cache:auth:mode';
-const AUTH_MODE_CACHE_TTL_SECONDS = 30;
+// F-P2-014: keep a short TTL so toggling Keycloak is reflected quickly even if
+// an invalidation path is missed. Settings/deploy-engine still invalidate explicitly.
+const AUTH_MODE_CACHE_TTL_SECONDS = 5;
 
 export async function getAuthMode(): Promise<{
   mode: 'bootstrap' | 'keycloak';

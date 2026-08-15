@@ -142,5 +142,17 @@ describe('Servers', () => {
       expect(res.body.error.code).toBe('PLAN_LIMIT_EXCEEDED');
       expect(mockPrisma.server.create).not.toHaveBeenCalled();
     });
+
+    it('F-P2-003: rejects malformed or command-injection ipAddress values', async () => {
+      const res = await request(app).post('/servers').send({
+        orgId: 'org-1',
+        providerId: 'provider-1',
+        name: 'Bad Server',
+        ipAddress: '1.2.3.4; cat /etc/passwd',
+      });
+
+      expect(res.status).toBe(400);
+      expect(mockPrisma.server.create).not.toHaveBeenCalled();
+    });
   });
 });
