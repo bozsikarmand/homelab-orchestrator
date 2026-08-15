@@ -160,13 +160,38 @@ sbom:
   <<: *pnpm-cache
   script:
     - pnpm run sbom
+    - pnpm run check-licenses
   artifacts:
     paths:
       - sbom.json
+      - sbom-licenses-summary.txt
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
       changes:
         - pnpm-lock.yaml
+
+# Attach the SBOM to every GitLab release on tagged builds (F-P4-006).
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: sbom
+      artifacts: true
+  script:
+    - echo "Creating release for $CI_COMMIT_TAG"
+  artifacts:
+    paths:
+      - sbom.json
+  release:
+    name: 'Release $CI_COMMIT_TAG'
+    tag_name: '$CI_COMMIT_TAG'
+    description: 'See CHANGELOG.md for details.'
+    assets:
+      links:
+        - name: 'SBOM (CycloneDX)'
+          url: '$CI_JOB_URL/artifacts/raw/sbom.json'
+  rules:
+    - if: $CI_COMMIT_TAG
 
 dependency-audit:
   stage: security
@@ -297,3 +322,27 @@ e2e-tests:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+migration-test:
+  stage: test
+  <<: *node-setup
+  <<: *pnpm-cache
+  services:
+    - postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
+  variables:
+    POSTGRES_USER: orchestrator
+    POSTGRES_PASSWORD: testpassword
+    POSTGRES_DB: homelab_test
+    DATABASE_URL: 'postgresql://orchestrator:testpassword@postgres:5432/homelab_test'
+  before_script:
+    - corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install --frozen-lockfile
+  script:
+    # F-P5-006: apply migrations to a throwaway DB and verify schema parity.
+    - pnpm --filter @homelab/api exec prisma generate
+    - pnpm --filter @homelab/api exec prisma migrate deploy
+    - pnpm --filter @homelab/api exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel apps/api/prisma/schema.prisma --exit-code
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"

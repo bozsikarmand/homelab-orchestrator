@@ -20,7 +20,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify:pinning": "node scripts/verify-pinning.mjs",
-    "sbom": "cdxgen -o sbom.json"
+    "sbom": "cdxgen -o sbom.json",
+    "check-licenses": "node scripts/check-licenses.mjs sbom.json"
   },
   "devDependencies": {
     "@cyclonedx/cdxgen": "^12.8.3",
