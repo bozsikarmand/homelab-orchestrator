@@ -1,0 +1,70 @@
+# =============================================================================
+# High-availability overlay for docker-compose.yml
+# =============================================================================
+#
+# This file turns the single-instance orchestrator stack into a horizontally
+# scalable topology. It removes fixed container names and adds an in-stack
+# nginx load balancer in front of the API and web services.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
+#
+# Requirements:
+#   - PostgreSQL and Redis must remain singletons in this topology (use an
+#     external managed HA Postgres/Redis for full availability).
+#   - API is stateless; job workers run inside each API replica.
+#   - The SSH key, Terraform workspaces, and backup volumes are shared across
+#     replicas via named volumes.
+#   - Run at least 2 API replicas and 2 web replicas for HA.
+
+services:
+  api:
+    # Remove the fixed container name so Compose can create multiple replicas.
+    container_name: !reset null
+    deploy:
+      replicas: ${API_REPLICAS:-2}
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+    # Replicas cannot bind the same host port; the load balancer fronts them.
+    ports: !reset []
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:3001/health/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  web:
+    container_name: !reset null
+    deploy:
+      replicas: ${WEB_REPLICAS:-2}
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+    ports: !reset []
+    healthcheck:
+      test: ['CMD', 'wget', '--quiet', '--tries=1', '--spider', 'http://localhost:80/health']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  lb:
+    image: nginx:alpine
+    container_name: homelab-lb
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    ports:
+      - '${LB_HTTP_PORT:-80}:80'
+      - '${LB_API_PORT:-3003}:3003'
+    volumes:
+      - ./nginx/ha-lb.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - internal
