@@ -463,10 +463,16 @@ export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
         const client = new OpenBaoClient(config);
         const scopedToken = await client.ensureOrchestratorToken();
         if (scopedToken) {
-          const scopedConfig = { ...config, token: scopedToken };
+          // F-P2d-008: never persist the root token. Persist only the
+          // orchestrator-scoped token, encrypted via Transit when available.
+          const scopedConfig: OpenBaoConfig = { url: config.url, token: scopedToken };
           await configService.setConfig('secrets.openbao', scopedConfig, true);
           return new OpenBaoClient(scopedConfig);
         }
+        // If we cannot mint a scoped token, do not keep the root token in
+        // SystemConfig. Re-read from the auto-detected service credentials
+        // on the next attempt instead.
+        await configService.deleteConfig('secrets.openbao');
         return client;
       }
     } catch {}
@@ -564,10 +570,12 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
       const scopedToken = await client.ensureOrchestratorToken();
       if (scopedToken) {
         config.token = scopedToken;
+        // Cache only the scoped token config, never the root token.
+        await configService.setConfig('secrets.openbao', config, true);
+        return new OpenBaoClient(config);
       }
-      // Cache the working config (scoped token, never root)
-      await configService.setConfig('secrets.openbao', config, true);
-      return new OpenBaoClient(config);
+      // Root token was used but could not be narrowed — do not cache it.
+      return client;
     }
   }
 

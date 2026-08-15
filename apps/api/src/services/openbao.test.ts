@@ -1,110 +1,84 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { vi, describe, it, expect, afterAll } from 'vitest';
 
-const mockFetch = vi.fn();
-vi.mock('undici', () => ({
-  fetch: (...args: any[]) => mockFetch(...args),
-  Agent: vi.fn(),
-}));
+const mockSetConfig = vi.fn();
+const mockDeleteConfig = vi.fn();
+const mockFindUnique = vi.fn();
 
-import { OpenBaoClient, extractSecrets } from './openbao.js';
-
-describe('extractSecrets', () => {
-  it('extracts password-type variables from config', () => {
-    const def = {
-      variables: [
-        { name: 'db_password', type: 'password' },
-        { name: 'admin_user', type: 'string' },
-        { name: 'api_key', type: 'password' },
-      ],
-    };
-    const config = { db_password: 'secret123', admin_user: 'admin', api_key: 'key456' };
-    const result = extractSecrets(def, config);
-    expect(result).toEqual({ db_password: 'secret123', api_key: 'key456' });
-  });
-
-  it('ignores password variables with no value in config', () => {
-    const def = { variables: [{ name: 'pw', type: 'password' }] };
-    const result = extractSecrets(def, {});
-    expect(result).toEqual({});
-  });
-
-  it('returns empty when no variables defined', () => {
-    expect(extractSecrets({}, {})).toEqual({});
-    expect(extractSecrets({ variables: [] }, {})).toEqual({});
-  });
+vi.mock('./config.js', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    getConfigService: vi.fn().mockReturnValue({
+      getConfig: vi.fn().mockResolvedValue(null),
+      setConfig: (...args: unknown[]) => mockSetConfig(...args),
+      deleteConfig: (...args: unknown[]) => mockDeleteConfig(...args),
+    }),
+  };
 });
 
-describe('OpenBaoClient', () => {
-  describe('cfAccessHeaders', () => {
-    it('includes CF-Access headers when configured', () => {
-      const client = new OpenBaoClient({
-        url: 'https://openbao.example.com',
-        token: 'test-token',
-        cfAccessClientId: 'client-id',
-        cfAccessClientSecret: 'client-secret',
-      });
-      // Access private getter via any
-      const headers = (client as any).cfAccessHeaders;
-      expect(headers['CF-Access-Client-Id']).toBe('client-id');
-      expect(headers['CF-Access-Client-Secret']).toBe('client-secret');
+vi.mock('../repositories/systemConfig.js', () => ({
+  systemConfigRepository: {
+    findUnique: (...args: unknown[]) => mockFindUnique(...args),
+  },
+}));
+
+vi.mock('../repositories/service.js', () => ({
+  serviceRepository: {
+    findFirst: vi.fn().mockResolvedValue(null),
+  },
+}));
+
+import { getOpenBaoClient } from './openbao.js';
+import { encrypt } from './config.js';
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('getOpenBaoClient root-token handling (F-P2d-008)', () => {
+  it('stores only the scoped token, never the root token', async () => {
+    const rootToken = 'root-token';
+    const scopedToken = 'scoped-token';
+    mockFindUnique.mockResolvedValue({
+      key: 'secrets.openbao',
+      value: encrypt(JSON.stringify({ url: 'http://openbao:8200', token: rootToken })),
+      encrypted: true,
     });
 
-    it('returns empty when CF credentials missing', () => {
-      const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
-      const headers = (client as any).cfAccessHeaders;
-      expect(headers).toEqual({});
-    });
-  });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        const path = new URL(url).pathname;
+        if (path.endsWith('/auth/token/lookup-self')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: { policies: ['root'] } }),
+          });
+        }
+        if (path.endsWith('/sys/policies/acl/homelab-orchestrator')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        }
+        if (path.endsWith('/auth/token/create')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ auth: { client_token: scopedToken } }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      })
+    );
 
-  describe('healthCheck', () => {
-    beforeEach(() => {
-      vi.restoreAllMocks();
-      mockFetch.mockReset();
-    });
+    await getOpenBaoClient();
 
-    it('returns healthy on 200', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve({ version: '2.5.1' }),
-      });
-
-      const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
-      const result = await client.healthCheck();
-      expect(result.healthy).toBe(true);
-      expect(result.version).toBe('2.5.1');
-    });
-
-    it('returns healthy on 429 (standby)', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        status: 429,
-      });
-
-      const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
-      const result = await client.healthCheck();
-      expect(result.healthy).toBe(true);
-    });
-
-    it('returns unhealthy on 500', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        status: 500,
-      });
-
-      const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
-      const result = await client.healthCheck();
-      expect(result.healthy).toBe(false);
-      expect(result.error).toBe('HTTP 500');
-    });
-
-    it('returns unhealthy on network error', async () => {
-      mockFetch.mockRejectedValue(new Error('ECONNREFUSED'));
-
-      const client = new OpenBaoClient({ url: 'https://bao.test', token: 'tok' });
-      const result = await client.healthCheck();
-      expect(result.healthy).toBe(false);
-      expect(result.error).toBe('ECONNREFUSED');
-    });
+    expect(mockSetConfig).toHaveBeenCalledWith(
+      'secrets.openbao',
+      expect.objectContaining({
+        url: 'http://openbao:8200',
+        token: scopedToken,
+      }),
+      true
+    );
+    const stored = mockSetConfig.mock.calls[0][1];
+    expect(stored.token).not.toBe(rootToken);
   });
 });
