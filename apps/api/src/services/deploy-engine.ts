@@ -46,6 +46,25 @@ import { deployContainer, destroyContainer } from './deploy/container.js';
 
 const execFileAsync = promisify(execFile);
 
+/**
+ * Inject blue-green / canary deployment strategy variables into Terraform vars.
+ * Exported for unit testing.
+ */
+export function applyDeploymentStrategy(
+  tfvars: Record<string, unknown>,
+  service: Pick<Service, 'deploymentMode' | 'activeColor' | 'canaryWeight'>
+): void {
+  if (service.deploymentMode && service.deploymentMode !== 'standard') {
+    tfvars['deployment_mode'] = service.deploymentMode;
+    if (service.activeColor) {
+      tfvars['active_color'] = service.activeColor;
+    }
+    if (service.deploymentMode === 'canary' && service.canaryWeight !== null) {
+      tfvars['canary_weight'] = service.canaryWeight;
+    }
+  }
+}
+
 export class DeployEngine {
   /**
    * Deploy a service.
@@ -318,6 +337,9 @@ export class DeployEngine {
       } catch {
         /* no version info */
       }
+
+      // F-P6-005: inject blue-green / canary deployment strategy into tfvars.
+      applyDeploymentStrategy(tfvars, service);
 
       // Write terraform.tfvars.json (JSON format prevents HCL/YAML injection
       // via user-controlled string values; F-P2c-001)
