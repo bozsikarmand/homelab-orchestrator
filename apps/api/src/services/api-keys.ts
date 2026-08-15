@@ -24,6 +24,8 @@ export const VALID_SCOPES = [
   'jobs:write',
   'catalog:read',
   'audit:read',
+  'support:read',
+  'support:write',
 ] as const;
 
 export type ApiKeyScope = (typeof VALID_SCOPES)[number];
