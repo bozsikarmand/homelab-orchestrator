@@ -117,7 +117,8 @@ setupRouter.get('/prefill', async (_req, res) => {
         endpoint: pveEndpoint,
         tokenId,
         tokenConfigured: true,
-        insecureTls: true,
+        // F-P2-005: never prefill insecure TLS in production.
+        insecureTls: process.env.NODE_ENV !== 'production',
       },
     };
   }

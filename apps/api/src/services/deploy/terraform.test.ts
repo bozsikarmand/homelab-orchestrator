@@ -111,6 +111,48 @@ describe('writeProviderConfig (F-P2-001)', () => {
     await fs.rm(workspace, { recursive: true, force: true });
   });
 
+  describe('insecure TLS flag (F-P2-005)', () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+
+    afterEach(() => {
+      process.env.NODE_ENV = originalNodeEnv;
+    });
+
+    it('omits insecure = true in production even when credentials request it', async () => {
+      process.env.NODE_ENV = 'production';
+      const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-proxmox-prod-'));
+      const provider = makeProvider('PROXMOX', {
+        endpoint: 'https://pve.example.com:8006',
+        tokenId: 'root@pam!token',
+        tokenSecret: 'abc123',
+        insecureTls: true,
+      });
+
+      await writeProviderConfig(workspace, provider);
+      const providerTf = await fs.readFile(path.join(workspace, 'provider.tf'), 'utf-8');
+      expect(providerTf).not.toContain('insecure = true');
+
+      await fs.rm(workspace, { recursive: true, force: true });
+    });
+
+    it('allows insecure = true in non-production environments', async () => {
+      delete process.env.NODE_ENV;
+      const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-proxmox-dev-'));
+      const provider = makeProvider('PROXMOX', {
+        endpoint: 'https://pve.example.com:8006',
+        tokenId: 'root@pam!token',
+        tokenSecret: 'abc123',
+        insecureTls: true,
+      });
+
+      await writeProviderConfig(workspace, provider);
+      const providerTf = await fs.readFile(path.join(workspace, 'provider.tf'), 'utf-8');
+      expect(providerTf).toContain('insecure = true');
+
+      await fs.rm(workspace, { recursive: true, force: true });
+    });
+  });
+
   it('writes AWS shared credentials file with restricted permissions', async () => {
     const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-aws-'));
     const provider = makeProvider('AWS', {

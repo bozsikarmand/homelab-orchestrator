@@ -4,6 +4,9 @@ import express from 'express';
 
 const mockPrismaQueryRaw = vi.hoisted(() => vi.fn().mockResolvedValue([{ '?column?': 1 }]));
 const mockRedisPing = vi.hoisted(() => vi.fn().mockResolvedValue('PONG'));
+const mockOpenBaoHealthCheck = vi.hoisted(() => vi.fn().mockResolvedValue({ healthy: true }));
+const mockGetOpenBaoClient = vi.hoisted(() => vi.fn().mockResolvedValue({ healthCheck: mockOpenBaoHealthCheck }));
+const mockIsSetupComplete = vi.hoisted(() => vi.fn().mockResolvedValue(false));
 
 vi.mock('./lib/prisma.js', () => ({
   prisma: {
@@ -17,39 +20,30 @@ vi.mock('./lib/redis.js', () => ({
   },
 }));
 
-import { prisma } from './lib/prisma.js';
-import { redis } from './lib/redis.js';
+vi.mock('./services/openbao.js', () => ({
+  getOpenBaoClient: mockGetOpenBaoClient,
+}));
+
+vi.mock('./services/config.js', () => ({
+  getConfigService: vi.fn(() => ({
+    isSetupComplete: mockIsSetupComplete,
+  })),
+}));
 
 describe('health endpoints', () => {
   let app: express.Express;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     mockPrismaQueryRaw.mockResolvedValue([{ '?column?': 1 }]);
     mockRedisPing.mockResolvedValue('PONG');
+    mockOpenBaoHealthCheck.mockResolvedValue({ healthy: true });
+    mockGetOpenBaoClient.mockResolvedValue({ healthCheck: mockOpenBaoHealthCheck });
+    mockIsSetupComplete.mockResolvedValue(false);
 
+    const { healthRouter } = await import('./routes/health.js');
     app = express();
-    app.get('/health/live', (_req, res) => {
-      res.json({ status: 'ok' });
-    });
-    app.get('/health/ready', async (_req, res) => {
-      const checks: Record<string, boolean> = {};
-      try {
-        await prisma.$queryRaw`SELECT 1`;
-        checks.database = true;
-      } catch {
-        checks.database = false;
-      }
-      try {
-        await redis.ping();
-        checks.redis = true;
-      } catch {
-        checks.redis = false;
-      }
-      checks.openbao = true;
-      const healthy = checks.database && checks.redis && checks.openbao;
-      res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', checks });
-    });
+    app.use('/health', healthRouter);
   });
 
   it('/health/live returns 200', async () => {
@@ -62,7 +56,7 @@ describe('health endpoints', () => {
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
-    expect(res.body.checks).toMatchObject({ database: true, redis: true });
+    expect(res.body.checks).toMatchObject({ database: true, redis: true, openbao: true });
   });
 
   it('/health/ready returns 503 when database is down', async () => {
@@ -70,5 +64,28 @@ describe('health endpoints', () => {
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(503);
     expect(res.body.checks.database).toBe(false);
+  });
+
+  it('F-P6-002: treats unconfigured OpenBao as ready before setup completes', async () => {
+    mockGetOpenBaoClient.mockResolvedValue(null);
+    mockIsSetupComplete.mockResolvedValue(false);
+    const res = await request(app).get('/health/ready');
+    expect(res.status).toBe(200);
+    expect(res.body.checks.openbao).toBe(true);
+  });
+
+  it('F-P6-002: returns 503 when OpenBao is unavailable after setup completes', async () => {
+    mockGetOpenBaoClient.mockResolvedValue(null);
+    mockIsSetupComplete.mockResolvedValue(true);
+    const res = await request(app).get('/health/ready');
+    expect(res.status).toBe(503);
+    expect(res.body.checks.openbao).toBe(false);
+  });
+
+  it('/health/ready returns 503 when OpenBao is unhealthy', async () => {
+    mockOpenBaoHealthCheck.mockResolvedValue({ healthy: false });
+    const res = await request(app).get('/health/ready');
+    expect(res.status).toBe(503);
+    expect(res.body.checks.openbao).toBe(false);
   });
 });
