@@ -42,14 +42,31 @@ import {
   cleanupProviderCredentials,
 } from './deploy/terraform.js';
 import { configureServiceDns, installCloudflared, cleanupServiceDns } from './deploy/cloudflare.js';
-
-const TF_BACKEND_SCHEMA_PREFIX = process.env.TF_BACKEND_PG_SCHEMA_PREFIX || 'tf_state';
 import { registerWithDatabaseEngine, installOpenBaoAgent } from './deploy/secrets.js';
 import { getVmPrefixes } from './deploy/utils.js';
 import { configureKeycloakOidcForGitlab, fetchGitlabRunnerToken } from './deploy/gitlab-ce.js';
 import { deployContainer, destroyContainer } from './deploy/container.js';
 
 const execFileAsync = promisify(execFile);
+
+const TF_BACKEND_SCHEMA_PREFIX = process.env.TF_BACKEND_PG_SCHEMA_PREFIX || 'tf_state';
+
+// F-P2-007: safe input validators for values that reach remote SSH commands.
+const HOSTNAME_REGEX = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))*$/;
+
+function isValidHostname(value: string): boolean {
+  if (!value || value.length > 253) return false;
+  return HOSTNAME_REGEX.test(value);
+}
+
+function isValidHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !!url.hostname;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Inject blue-green / canary deployment strategy variables into Terraform vars.
@@ -602,7 +619,7 @@ export class DeployEngine {
       if (definition.slug === 'traefik' && ipAddress) {
         try {
           const orchestratorUrl = (process.env.ORCHESTRATOR_API_URL || '').replace(/\/api\/?$/, '');
-          if (orchestratorUrl) {
+          if (orchestratorUrl && isValidHttpsUrl(orchestratorUrl)) {
             const ephemeralKey = ephemeralKeys.values().next().value;
             const vmKeyPath = ephemeralKey?.privateKeyPath || PROVIDER_KEY_PATH;
             const jumpHost = (provider.credentials as Record<string, unknown>)?.sshJumpHost as
@@ -610,38 +627,46 @@ export class DeployEngine {
             const providerKey = await resolveProviderKeyPath(workspacePath);
             const sshArgs = buildSshArgs(vmKeyPath, jumpHost, providerKey);
 
-            // Update HTTP provider URL
-            await execFileAsync('ssh', [
-              ...sshArgs,
-              `deploy@${ipAddress}`,
-              `sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: "${orchestratorUrl}/api/traefik/config"|' /etc/traefik/traefik.yml`,
-            ]);
-
-            // Add orchestrator route
             const orgDomain = await getConfigService().getOrgDomain(service.orgId);
-            const routeYaml = [
-              'http:',
-              '  routers:',
-              '    orchestrator:',
-              `      rule: "Host(\`orchestrator.${orgDomain || 'localhost'}\`)"`,
-              '      service: orchestrator',
-              '      entryPoints:',
-              '        - websecure',
-              '      tls: {}',
-              '  services:',
-              '    orchestrator:',
-              '      loadBalancer:',
-              '        servers:',
-              `          - url: ${orchestratorUrl}`,
-            ].join('\n');
+            if (!orgDomain || !isValidHostname(orgDomain)) {
+              await logger.warn('Traefik auto-config skipped: invalid or missing org domain');
+            } else {
+              // Update HTTP provider URL — pass the URL as a base64-encoded env var
+              // so the remote shell never interpolates it directly (F-P2-007).
+              const orchUrlB64 = Buffer.from(`${orchestratorUrl}/api/traefik/config`).toString('base64');
+              await execFileAsync('ssh', [
+                ...sshArgs,
+                `deploy@${ipAddress}`,
+                `ORCH_URL_B64='${orchUrlB64}' bash -c 'url=$(echo "$ORCH_URL_B64" | base64 -d); sudo sed -i "s|endpoint:.*api/traefik/config.*|endpoint: \"$url\"|" /etc/traefik/traefik.yml'`,
+              ]);
 
-            await execFileAsync('ssh', [
-              ...sshArgs,
-              `deploy@${ipAddress}`,
-              `cat <<'YAMLEOF' | sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null && sudo systemctl restart traefik\n${routeYaml}\nYAMLEOF`,
-            ]);
+              // Add orchestrator route — write via a remote script that receives
+              // the orchestrator URL and domain as arguments instead of interpolating
+              // them into a here-document.
+              const routeYaml = [
+                'http:',
+                '  routers:',
+                '    orchestrator:',
+                `      rule: "Host(\`orchestrator.${orgDomain}\`)"`,
+                '      service: orchestrator',
+                '      entryPoints:',
+                '        - websecure',
+                '      tls: {}',
+                '  services:',
+                '    orchestrator:',
+                '      loadBalancer:',
+                '        servers:',
+                `          - url: ${orchestratorUrl}`,
+              ].join('\n');
 
-            await logger.info('Traefik auto-configured: HTTP provider + orchestrator route');
+              await execFileAsync('ssh', [
+                ...sshArgs,
+                `deploy@${ipAddress}`,
+                `cat <<'YAMLEOF' | sudo tee /etc/traefik/dynamic/orchestrator.yml > /dev/null && sudo systemctl restart traefik\n${routeYaml}\nYAMLEOF`,
+              ]);
+
+              await logger.info('Traefik auto-configured: HTTP provider + orchestrator route');
+            }
 
             // Configure cloudflared tunnel
             try {

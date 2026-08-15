@@ -17,7 +17,9 @@ jobsRouter.use(requireResourceScope('jobs'));
 jobsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const { status, type, serverId, serviceId } = req.query;
-    const { limit, offset } = parsePagination(req.query as { limit?: string; offset?: string });
+    const { limit, offset, take, skip } = parsePagination(
+      req.query as { limit?: string; offset?: string }
+    );
     const orgId = (req.params as Record<string, string>).orgId;
 
     const where = {
@@ -36,8 +38,8 @@ jobsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
           service: { select: { id: true, name: true, catalogSlug: true } },
         },
         orderBy: { createdAt: 'desc' },
-        take: limit,
-        skip: offset,
+        take,
+        skip,
       }),
       jobRepository.count({ where }),
     ]);
