@@ -63,6 +63,15 @@ supply-chain-pinning:
     - node scripts/verify-pinning.mjs
   allow_failure: true
 
+openapi-sync:
+  stage: validate
+  image: node:${NODE_VERSION}-alpine@sha256:76789712cd1ae89a1225eac9077010d68987a423588042dac30446f502f1858c
+  tags:
+    - homelab
+    - podman
+  script:
+    - node scripts/check-openapi-sync.mjs
+
 # ---------------------------------------------------------------------------
 # Stage: test
 # ---------------------------------------------------------------------------

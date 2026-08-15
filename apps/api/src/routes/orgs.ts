@@ -1,11 +1,10 @@
-import { backupRepository } from '../repositories/backup.js';
-import { backupIntegrityReportRepository } from '../repositories/backupIntegrityReport.js';
 import { jobRepository } from '../repositories/job.js';
 import { ldapDirectoryConfigRepository } from '../repositories/ldapDirectoryConfig.js';
 import { orgMemberRepository } from '../repositories/orgMember.js';
 import {
   organizationRepository,
   createOrganizationWithOwner,
+  deleteOrganizationWithDependencies,
 } from '../repositories/organization.js';
 import { serverRepository } from '../repositories/server.js';
 import { serviceRepository } from '../repositories/service.js';
@@ -1014,12 +1013,7 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
       }
     }
 
-    await prisma.$transaction([
-      // Backup records are not cascade-deleted by Organization removal.
-      backupRepository.deleteMany({ where: { orgId } }),
-      backupIntegrityReportRepository.deleteMany({ where: { orgId } }),
-      organizationRepository.delete({ where: { id: orgId } }),
-    ]);
+    await deleteOrganizationWithDependencies(orgId);
 
     await auditRequest(req, {
       action: 'ORG_DELETED',
