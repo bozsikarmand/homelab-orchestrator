@@ -140,6 +140,8 @@ services:
       - SETUID
     security_opt:
       - no-new-privileges:true
+    # Graceful shutdown needs room for the longest BullMQ lockDuration (30m).
+    stop_grace_period: 40m
     healthcheck:
       test: ['CMD', 'curl', '-f', 'http://localhost:3001/health/ready']
       interval: 15s

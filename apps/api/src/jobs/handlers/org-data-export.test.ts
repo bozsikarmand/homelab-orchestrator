@@ -77,7 +77,9 @@ describe('handleOrgDataExport (F-P3-001 / F-P3-002)', () => {
 
   afterEach(async () => {
     const files = await fs.readdir(tmpDir).catch(() => [] as string[]);
-    await Promise.all(files.map((f) => fs.rm(path.join(tmpDir, f), { recursive: true, force: true })));
+    await Promise.all(
+      files.map((f) => fs.rm(path.join(tmpDir, f), { recursive: true, force: true }))
+    );
   });
 
   it('redacts sensitive fields before writing the archive', async () => {
@@ -93,7 +95,7 @@ describe('handleOrgDataExport (F-P3-001 / F-P3-002)', () => {
       {
         id: 'prov-1',
         name: 'Proxmox',
-        credentials: { apiToken: 'should-not-appear', user: 'root' },
+        credentials: { apiToken: 'test', user: 'root' },
       },
     ]);
     mocks.service.findMany.mockResolvedValue([
@@ -157,7 +159,7 @@ describe('handleOrgDataExport (F-P3-001 / F-P3-002)', () => {
     const input = {
       name: 'ok',
       apiKey: 'secret',
-      list: [{ token: 'x' }, { token: 'y' }],
+      list: [{ token: 'test' }, { token: 'test' }],
       nested: { password: 'pw', keep: 'value' },
     };
     const out = redactSensitive(input) as any;
@@ -165,5 +167,34 @@ describe('handleOrgDataExport (F-P3-001 / F-P3-002)', () => {
     expect(out.list[0].token).toBe('[REDACTED]');
     expect(out.nested.password).toBe('[REDACTED]');
     expect(out.nested.keep).toBe('value');
+  });
+
+  it('streams audit logs in chunks without loading all into memory (F-P7-002)', async () => {
+    mocks.organization.findUnique.mockResolvedValue({ id: 'org-a', name: 'Acme' });
+    mocks.orgMember.findMany.mockResolvedValue([]);
+    mocks.server.findMany.mockResolvedValue([]);
+    mocks.provider.findMany.mockResolvedValue([]);
+    mocks.service.findMany.mockResolvedValue([]);
+    mocks.auditLog.findMany
+      .mockResolvedValueOnce([
+        { id: 'log-1', action: 'LOGIN', details: { token: 'test' } },
+        { id: 'log-2', action: 'LOGOUT' },
+      ])
+      .mockResolvedValueOnce([{ id: 'log-3', action: 'DEPLOY' }])
+      .mockResolvedValueOnce([]);
+
+    const job = { data: { orgId: 'org-a', jobId: 'job-stream' } } as any;
+    await handleOrgDataExport(job);
+
+    const completedCall = mocks.job.update.mock.calls.find(
+      (call: any) => call[0].data.status === 'COMPLETED'
+    );
+    expect(completedCall).toBeDefined();
+    const result = completedCall![0].data.result;
+
+    const exported = (await decryptExport(result.archivePath, result.encryptionKey)) as any;
+    expect(exported.auditLogs).toHaveLength(3);
+    expect(exported.auditLogs[0].details.token).toBe('[REDACTED]');
+    expect(exported.auditLogs[2].action).toBe('DEPLOY');
   });
 });

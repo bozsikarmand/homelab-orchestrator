@@ -322,7 +322,14 @@ const jobWorker = setupJobProcessor();
 // Graceful shutdown. Node runs as PID 1 in the container, and the kernel
 // only delivers signals to PID 1 when a handler is installed — without
 // these, `podman stop` always falls back to SIGKILL after the timeout.
-const SHUTDOWN_TIMEOUT_MS = 8000;
+// The default is 35 minutes so that long-running deploy/backup jobs can
+// complete before the container is forcibly killed. The container runtime's
+// stop grace period must be at least this large (docker-compose.yml sets
+// stop_grace_period: 40m).
+const SHUTDOWN_TIMEOUT_MS = Math.max(
+  8000,
+  parseInt(process.env.SHUTDOWN_TIMEOUT_MS || '2100000', 10)
+);
 let shuttingDown = false;
 
 function shutdown(signal: string): void {

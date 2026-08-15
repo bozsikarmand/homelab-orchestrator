@@ -335,14 +335,17 @@ orgsRouter.get('/:orgId/settings', authenticate, requireOrg('VIEWER'), async (re
 
 // F-P2-018: strict schema rejects unknown keys instead of silently passing
 // them through to deploy logic.
-const orgSettingsSchema = z.object({
-  domain: z.string().max(253).optional(),
-  defaultGateway: z.string().max(45).optional(),
-  subnetMask: z.string().max(5).optional(),
-  gitopsRepo: z.string().url().optional(),
-  gitopsBranch: z.string().max(100).optional(),
-  gitopsToken: z.string().max(500).optional(),
-}).strict();
+const orgSettingsSchema = z
+  .object({
+    domain: z.string().max(253).optional(),
+    defaultGateway: z.string().max(45).optional(),
+    subnetMask: z.string().max(5).optional(),
+    gitopsRepo: z.string().url().optional(),
+    gitopsBranch: z.string().max(100).optional(),
+    gitopsToken: z.string().max(500).optional(),
+    auditLogRetentionDays: z.coerce.number().int().min(1).max(365).optional(),
+  })
+  .strict();
 
 // Trigger GitOps sync from configured repo
 orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async (req, res) => {
@@ -1051,58 +1054,68 @@ orgsRouter.post('/:orgId/export', authenticate, requireOrg('ADMIN'), async (req,
   }
 });
 
-orgsRouter.get('/:orgId/export/:jobId', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const { orgId, jobId } = req.params as Record<string, string>;
+orgsRouter.get(
+  '/:orgId/export/:jobId',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const { orgId, jobId } = req.params as Record<string, string>;
 
-    const job = await jobRepository.findUnique({
-      where: { id: jobId },
-    });
+      const job = await jobRepository.findUnique({
+        where: { id: jobId },
+      });
 
-    if (!job || job.orgId !== orgId || job.type !== 'ORG_DATA_EXPORT') {
-      return next(new AppError(404, 'Export job not found', 'NOT_FOUND'));
+      if (!job || job.orgId !== orgId || job.type !== 'ORG_DATA_EXPORT') {
+        return next(new AppError(404, 'Export job not found', 'NOT_FOUND'));
+      }
+
+      res.json({
+        jobId: job.id,
+        status: job.status,
+        progress: job.progress,
+        result: job.result,
+        error: job.error,
+        createdAt: job.createdAt,
+        completedAt: job.completedAt,
+      });
+    } catch (err) {
+      next(err);
     }
-
-    res.json({
-      jobId: job.id,
-      status: job.status,
-      progress: job.progress,
-      result: job.result,
-      error: job.error,
-      createdAt: job.createdAt,
-      completedAt: job.completedAt,
-    });
-  } catch (err) {
-    next(err);
   }
-});
+);
 
-orgsRouter.get('/:orgId/export/:jobId/download', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const { orgId, jobId } = req.params as Record<string, string>;
+orgsRouter.get(
+  '/:orgId/export/:jobId/download',
+  authenticate,
+  requireOrg('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const { orgId, jobId } = req.params as Record<string, string>;
 
-    const job = await jobRepository.findUnique({
-      where: { id: jobId },
-    });
+      const job = await jobRepository.findUnique({
+        where: { id: jobId },
+      });
 
-    if (!job || job.orgId !== orgId || job.type !== 'ORG_DATA_EXPORT') {
-      return next(new AppError(404, 'Export job not found', 'NOT_FOUND'));
+      if (!job || job.orgId !== orgId || job.type !== 'ORG_DATA_EXPORT') {
+        return next(new AppError(404, 'Export job not found', 'NOT_FOUND'));
+      }
+
+      if (job.status !== 'COMPLETED') {
+        return next(new AppError(400, 'Export not ready', 'EXPORT_NOT_READY'));
+      }
+
+      const result = job.result as { archivePath?: string } | null;
+      if (!result?.archivePath) {
+        return next(new AppError(404, 'Export archive missing', 'ARCHIVE_MISSING'));
+      }
+
+      const filename = `${orgId}-${jobId}.json.enc`;
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.sendFile(path.resolve(result.archivePath));
+    } catch (err) {
+      next(err);
     }
-
-    if (job.status !== 'COMPLETED') {
-      return next(new AppError(400, 'Export not ready', 'EXPORT_NOT_READY'));
-    }
-
-    const result = job.result as { archivePath?: string } | null;
-    if (!result?.archivePath) {
-      return next(new AppError(404, 'Export archive missing', 'ARCHIVE_MISSING'));
-    }
-
-    const filename = `${orgId}-${jobId}.json.enc`;
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.sendFile(path.resolve(result.archivePath));
-  } catch (err) {
-    next(err);
   }
-});
+);

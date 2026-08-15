@@ -32,6 +32,8 @@ vi.mock('../repositories/service.js', () => ({
   },
 }));
 
+import { serviceRepository } from '../repositories/service.js';
+
 vi.mock('../middleware/auth.js', () => ({
   authenticate: vi.fn((req, res, next) => {
     res.status(401).send('Unauthorized');
@@ -67,20 +69,22 @@ describe('metricsRouter', () => {
   });
 
   it('returns metrics when METRICS_TOKEN is provided as Bearer token', async () => {
-    process.env.METRICS_TOKEN = 'secret-metrics-token';
+    process.env.METRICS_TOKEN = 'change-me-in-development';
 
     // Need a fresh import to pick up the token; recreate router by reloading module
     const { metricsRouter: freshRouter } = await import('./metrics.js');
     const app = express();
     app.use('/metrics', freshRouter);
 
-    const res = await request(app).get('/metrics').set('Authorization', 'Bearer secret-metrics-token');
+    const res = await request(app)
+      .get('/metrics')
+      .set('Authorization', 'Bearer change-me-in-development');
     expect(res.status).toBe(200);
     expect(res.text).toContain('homelab_services_total');
   });
 
   it('rejects a wrong-length token without exposing length via timing (F-P6-003)', async () => {
-    process.env.METRICS_TOKEN = 'secret-metrics-token';
+    process.env.METRICS_TOKEN = 'change-me-in-development';
 
     const { metricsRouter: freshRouter } = await import('./metrics.js');
     const app = express();
@@ -88,5 +92,30 @@ describe('metricsRouter', () => {
 
     const res = await request(app).get('/metrics').set('Authorization', 'Bearer wrong');
     expect(res.status).toBe(403);
+  });
+
+  it('caches metrics to avoid recomputing DB aggregates on every scrape (F-P7-003)', async () => {
+    process.env.METRICS_TOKEN = 'change-me-in-development';
+    process.env.METRICS_CACHE_TTL_MS = '1000';
+
+    const { metricsRouter: freshRouter, clearMetricsCache } = await import('./metrics.js');
+    clearMetricsCache();
+
+    const app = express();
+    app.use('/metrics', freshRouter);
+
+    const res1 = await request(app)
+      .get('/metrics')
+      .set('Authorization', 'Bearer change-me-in-development');
+    expect(res1.status).toBe(200);
+
+    const res2 = await request(app)
+      .get('/metrics')
+      .set('Authorization', 'Bearer change-me-in-development');
+    expect(res2.status).toBe(200);
+    expect(res2.text).toBe(res1.text);
+
+    // Repository aggregate calls should not scale linearly with scrapes
+    expect(serviceRepository.groupBy).toHaveBeenCalledTimes(1);
   });
 });
