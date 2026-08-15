@@ -1,7 +1,8 @@
 import { Job } from 'bullmq';
-import { writeFile, mkdir } from 'fs/promises';
+import { writeFile, mkdir, chmod } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { organizationRepository } from '../../repositories/organization.js';
 import { serviceRepository } from '../../repositories/service.js';
 import { serverRepository } from '../../repositories/server.js';
@@ -21,6 +22,63 @@ interface ExportData {
   providers: unknown[];
   services: unknown[];
   auditLogs: unknown[];
+}
+
+const SENSITIVE_KEYS = new Set([
+  'credentials',
+  'password',
+  'passwordhash',
+  'bindpassword',
+  'apitoken',
+  'apikey',
+  'accesskeyid',
+  'secretaccesskey',
+  'privatekey',
+  'token',
+  'secret',
+  'clientsecret',
+  'webhooksecret',
+  'gitdeploykey',
+  'gitstatustoken',
+  'sshkey',
+  'otpsecret',
+]);
+
+function isSensitiveKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  return SENSITIVE_KEYS.has(lower) || lower.endsWith('password') || lower.endsWith('secret') || lower.endsWith('token') || lower.endsWith('key');
+}
+
+export function redactSensitive(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(redactSensitive);
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (isSensitiveKey(k)) {
+        out[k] = '[REDACTED]';
+      } else {
+        out[k] = redactSensitive(v);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+function generateExportKey(): Buffer {
+  return crypto.randomBytes(32);
+}
+
+function encryptExport(plaintext: Buffer, key: Buffer): Buffer {
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  // Format: iv (16) + authTag (16) + ciphertext
+  return Buffer.concat([iv, authTag, ciphertext]);
 }
 
 export async function handleOrgDataExport(job: Job): Promise<void> {
@@ -61,13 +119,19 @@ export async function handleOrgDataExport(job: Job): Promise<void> {
       auditLogs,
     };
 
+    const redacted = redactSensitive(exportData) as ExportData;
+    const plaintext = Buffer.from(JSON.stringify(redacted, null, 2), 'utf-8');
+    const key = generateExportKey();
+    const encrypted = encryptExport(plaintext, key);
+
     const orgDir = path.join(EXPORTS_DIR, orgId);
     if (!existsSync(orgDir)) {
       await mkdir(orgDir, { recursive: true });
     }
 
-    const archivePath = path.join(orgDir, `${jobId}.json`);
-    await writeFile(archivePath, JSON.stringify(exportData, null, 2));
+    const archivePath = path.join(orgDir, `${jobId}.json.enc`);
+    await writeFile(archivePath, encrypted, { mode: 0o600 });
+    await chmod(archivePath, 0o600);
 
     await jobRepository.update({
       where: { id: jobId },
@@ -75,7 +139,11 @@ export async function handleOrgDataExport(job: Job): Promise<void> {
         status: 'COMPLETED',
         completedAt: new Date(),
         progress: 100,
-        result: { archivePath },
+        result: {
+          archivePath,
+          encrypted: true,
+          encryptionKey: key.toString('base64'),
+        },
       },
     });
 

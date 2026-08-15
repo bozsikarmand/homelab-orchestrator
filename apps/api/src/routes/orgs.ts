@@ -1018,7 +1018,7 @@ orgsRouter.post('/:orgId/export', authenticate, requireOrg('ADMIN'), async (req,
   }
 });
 
-orgsRouter.get('/:orgId/export/:jobId', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+orgsRouter.get('/:orgId/export/:jobId', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const { orgId, jobId } = req.params as Record<string, string>;
 
@@ -1044,7 +1044,7 @@ orgsRouter.get('/:orgId/export/:jobId', authenticate, requireOrg('VIEWER'), asyn
   }
 });
 
-orgsRouter.get('/:orgId/export/:jobId/download', authenticate, requireOrg('VIEWER'), async (req, res, next) => {
+orgsRouter.get('/:orgId/export/:jobId/download', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const { orgId, jobId } = req.params as Record<string, string>;
 
@@ -1065,9 +1065,9 @@ orgsRouter.get('/:orgId/export/:jobId/download', authenticate, requireOrg('VIEWE
       return next(new AppError(404, 'Export archive missing', 'ARCHIVE_MISSING'));
     }
 
-    const filename = `${orgId}-${jobId}.json`;
+    const filename = `${orgId}-${jobId}.json.enc`;
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Type', 'application/octet-stream');
     res.sendFile(path.resolve(result.archivePath));
   } catch (err) {
     next(err);
