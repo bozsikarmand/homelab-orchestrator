@@ -308,6 +308,7 @@ export function printShellExports(keys: PlatformSecretKey[] = SYSTEMCONFIG_SECRE
     if (value === undefined) continue;
     // Single-quote escaping: replace ' with '\''
     const escaped = value.replace(/'/g, "'\\''");
+    // eslint-disable-next-line no-console -- intentional stdout for shell eval
     console.log(`export ${key}='${escaped}'`);
   }
 }

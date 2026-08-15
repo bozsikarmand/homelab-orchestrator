@@ -12,6 +12,8 @@
     "db:generate": "pnpm --filter @homelab/api exec prisma generate",
     "db:push": "pnpm --filter @homelab/api exec prisma db push",
     "db:migrate": "pnpm --filter @homelab/api exec prisma migrate dev",
+    "db:migrate:prod": "pnpm --filter @homelab/api exec prisma migrate deploy",
+    "db:migrate:status": "pnpm --filter @homelab/api exec prisma migrate status",
     "db:studio": "pnpm --filter @homelab/api exec prisma studio",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
