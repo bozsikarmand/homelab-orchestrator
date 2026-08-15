@@ -54,6 +54,7 @@ import { handleAppRollback } from './handlers/app-rollback.js';
 import { handleAppPreview } from './handlers/app-preview.js';
 import { handleInstallTailscale } from './handlers/install-tailscale.js';
 import { handleAnonymizeAuditLogs } from './handlers/anonymize-audit-logs.js';
+import { handleOrgDataExport } from './handlers/org-data-export.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -97,6 +98,7 @@ const handlers: Record<string, JobHandler> = {
   'app-preview': handleAppPreview,
   'install-tailscale': handleInstallTailscale,
   'anonymize-audit-logs': handleAnonymizeAuditLogs,
+  'org-data-export': handleOrgDataExport,
 };
 
 // Track running jobs for cancellation
