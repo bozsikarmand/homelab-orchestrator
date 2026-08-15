@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
-import { requirePlatformAdmin } from '../middleware/auth.js';
+import { requireCurrentOrg } from '../middleware/rbac.js';
 import { getConfigService } from '../services/config.js';
 import {
   CloudflareClient,
@@ -13,8 +13,8 @@ import { auditRequest } from '../services/audit.js';
 
 export const cloudflareRouter: Router = Router();
 
-// All CF routes require platform admin
-cloudflareRouter.use(authenticate, requirePlatformAdmin);
+// All CF routes require an org admin in the caller's active organization.
+cloudflareRouter.use(authenticate, requireCurrentOrg('ADMIN'));
 
 /** Get CF client from stored token for the given org, or null. */
 async function getCfClientForOrg(orgId: string): Promise<CloudflareClient | null> {
