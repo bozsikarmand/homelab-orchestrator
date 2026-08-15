@@ -136,5 +136,26 @@ describe('Organizations', () => {
 
       expect(res.status).toBe(200);
     });
+
+    it('accepts auditLogRetentionDays between 1 and 365 (F-P6-008)', async () => {
+      mockPrisma.orgMember.findUnique.mockResolvedValue({ id: 'member-1', role: 'ADMIN' });
+
+      const res = await request(app).put('/orgs/org-1/settings').send({
+        auditLogRetentionDays: 30,
+      });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects auditLogRetentionDays outside 1-365 (F-P6-008)', async () => {
+      mockPrisma.orgMember.findUnique.mockResolvedValue({ id: 'member-1', role: 'ADMIN' });
+
+      const res = await request(app).put('/orgs/org-1/settings').send({
+        auditLogRetentionDays: 400,
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Validation failed');
+    });
   });
 });

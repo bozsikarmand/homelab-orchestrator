@@ -54,9 +54,23 @@ function metricsAuth(req: Request, res: Response, next: NextFunction): void {
  */
 
 const startTime = Date.now();
+const METRICS_CACHE_TTL_MS = Number(process.env.METRICS_CACHE_TTL_MS) || 15_000;
+
+let cachedMetrics: { body: string; expiresAt: number } | null = null;
+
+export function clearMetricsCache(): void {
+  cachedMetrics = null;
+}
 
 metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
   try {
+    const now = Date.now();
+    if (cachedMetrics && cachedMetrics.expiresAt > now) {
+      res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+      res.send(cachedMetrics.body);
+      return;
+    }
+
     const lines: string[] = [];
 
     // --- Services ---
@@ -157,8 +171,11 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
       }
     }
 
+    const body = lines.join('\n') + '\n';
+    cachedMetrics = { body, expiresAt: Date.now() + METRICS_CACHE_TTL_MS };
+
     res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
-    res.send(lines.join('\n') + '\n');
+    res.send(body);
   } catch (err) {
     res.status(500).send('# Error generating metrics\n');
   }
