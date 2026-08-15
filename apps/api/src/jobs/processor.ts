@@ -393,6 +393,15 @@ export function setupJobProcessor(): Worker {
 /**
  * Seed default backup schedules and register BullMQ repeatable jobs.
  */
+// F-P3-009: read a default retention value from env, clamped to the global
+// maximum policy. Returns fallback if the env var is missing or invalid.
+function getEnvRetention(envVar: string, fallback: number): number {
+  const maxRetention = Number(process.env.MAX_BACKUP_RETENTION_DAYS) || 0;
+  const configured = Number(process.env[envVar]);
+  const value = Number.isFinite(configured) && configured > 0 ? configured : fallback;
+  return maxRetention > 0 ? Math.min(value, maxRetention) : value;
+}
+
 async function initializeBackupSchedules() {
   const { Queue } = await import('bullmq');
   const { jobQueue } = await import('../lib/queue.js');
@@ -413,19 +422,54 @@ async function initializeBackupSchedules() {
     cron: string;
     retention: number;
   }> = [
-    { name: 'postgres-daily', type: 'POSTGRES_DUMP', cron: '0 2 * * *', retention: 7 },
+    {
+      name: 'postgres-daily',
+      type: 'POSTGRES_DUMP',
+      cron: '0 2 * * *',
+      retention: getEnvRetention('BACKUP_RETENTION_POSTGRES_DAILY', 7),
+    },
     {
       name: 'postgres-basebackup-weekly',
       type: 'POSTGRES_BASEBACKUP',
       cron: '0 1 * * 0',
-      retention: 28,
+      retention: getEnvRetention('BACKUP_RETENTION_POSTGRES_BASEBACKUP', 28),
     },
-    { name: 'tfstate-daily', type: 'TF_STATE', cron: '0 2 * * *', retention: 7 },
-    { name: 'openbao-daily', type: 'OPENBAO_SNAPSHOT', cron: '0 3 * * *', retention: 7 },
-    { name: 'vm-snapshots-weekly', type: 'VM_SNAPSHOT', cron: '0 4 * * 0', retention: 28 },
-    { name: 'service-data-daily', type: 'SERVICE_DATA', cron: '0 4 * * *', retention: 14 },
-    { name: 'apex-export-daily', type: 'APEX_EXPORT', cron: '0 5 * * *', retention: 14 },
-    { name: 'oracle-expdp-weekly', type: 'ORACLE_EXPDB', cron: '0 6 * * 0', retention: 28 },
+    {
+      name: 'tfstate-daily',
+      type: 'TF_STATE',
+      cron: '0 2 * * *',
+      retention: getEnvRetention('BACKUP_RETENTION_TFSTATE_DAILY', 7),
+    },
+    {
+      name: 'openbao-daily',
+      type: 'OPENBAO_SNAPSHOT',
+      cron: '0 3 * * *',
+      retention: getEnvRetention('BACKUP_RETENTION_OPENBAO_DAILY', 7),
+    },
+    {
+      name: 'vm-snapshots-weekly',
+      type: 'VM_SNAPSHOT',
+      cron: '0 4 * * 0',
+      retention: getEnvRetention('BACKUP_RETENTION_VM_SNAPSHOTS', 28),
+    },
+    {
+      name: 'service-data-daily',
+      type: 'SERVICE_DATA',
+      cron: '0 4 * * *',
+      retention: getEnvRetention('BACKUP_RETENTION_SERVICE_DATA', 14),
+    },
+    {
+      name: 'apex-export-daily',
+      type: 'APEX_EXPORT',
+      cron: '0 5 * * *',
+      retention: getEnvRetention('BACKUP_RETENTION_APEX_EXPORT', 14),
+    },
+    {
+      name: 'oracle-expdp-weekly',
+      type: 'ORACLE_EXPDB',
+      cron: '0 6 * * 0',
+      retention: getEnvRetention('BACKUP_RETENTION_ORACLE_EXPDP', 28),
+    },
   ];
 
   for (const def of defaults) {

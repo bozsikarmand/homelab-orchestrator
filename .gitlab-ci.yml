@@ -224,13 +224,12 @@ sast:
     - homelab
     - podman
   script:
-    - semgrep scan --config=auto --include='*.ts' --include='*.tsx' --include='*.js' --include='*.tf' --exclude='**/node_modules/**' --exclude='**/dist/**' --exclude='**/generated/**' --json --output=semgrep-findings.json .
-    - semgrep scan --config=auto --include='*.ts' --include='*.tsx' --include='*.js' --include='*.tf' --exclude='**/node_modules/**' --exclude='**/dist/**' --exclude='**/generated/**' .
+    # F-P4-005: block main/MRs on Semgrep ERROR-severity findings.
+    - semgrep scan --config=auto --severity=ERROR --include='*.ts' --include='*.tsx' --include='*.js' --include='*.tf' --exclude='**/node_modules/**' --exclude='**/dist/**' --exclude='**/generated/**' --json --output=semgrep-findings.json .
   artifacts:
     when: always
     paths:
       - semgrep-findings.json
-  allow_failure: true
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -287,7 +286,7 @@ e2e-tests:
     - pnpm --filter @homelab/web exec vite preview --port 8080 --host 127.0.0.1 &
     - sleep 2
     # Run Playwright E2E tests
-    - cd apps/web && pnpm exec playwright test --reporter=junit > ../../e2e-results.xml 2>&1 || true
+    - cd apps/web && pnpm exec playwright test --reporter=junit > ../../e2e-results.xml 2>&1
   artifacts:
     when: always
     reports:
@@ -295,7 +294,6 @@ e2e-tests:
     paths:
       - apps/web/test-results/
     expire_in: 7 days
-  allow_failure: true
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
