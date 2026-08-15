@@ -17,6 +17,7 @@
     "db:studio": "pnpm --filter @homelab/api exec prisma studio",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "verify:pinning": "node scripts/verify-pinning.mjs",
     "sbom": "cdxgen -o sbom.json"
   },
   "devDependencies": {

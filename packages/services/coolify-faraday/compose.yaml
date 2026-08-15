@@ -1,6 +1,6 @@
 services:
   postgresql:
-    image: postgres:latest
+    image: postgres:16
     volumes:
       - faraday-db:/var/lib/postgresql/data
     environment:

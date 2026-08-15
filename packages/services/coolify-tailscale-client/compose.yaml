@@ -21,7 +21,7 @@ services:
       timeout: 5s
       retries: 5
   nginx:
-    image: nginx:latest
+    image: nginx:1.27
     depends_on:
       - tailscale-client
     network_mode: service:tailscale-client
