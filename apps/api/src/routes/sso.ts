@@ -12,6 +12,7 @@ import {
 } from '../services/oidc.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
+import { requireFeature } from '../middleware/feature.js';
 import { audit, getAuditContext } from '../services/audit.js';
 import { setAuthCookies } from '../utils/cookies.js';
 
@@ -29,19 +30,13 @@ function stateKey(state: string): string {
   return `oidc:state:${state}`;
 }
 
-async function storeOidcState(
-  state: string,
-  orgId: string,
-  nonce: string
-): Promise<void> {
+async function storeOidcState(state: string, orgId: string, nonce: string): Promise<void> {
   const signature = signOidcState(state, orgId);
   const payload = JSON.stringify({ orgId, nonce, signature });
   await redis.setex(stateKey(state), OIDC_STATE_TTL_SECONDS, payload);
 }
 
-async function loadOidcState(
-  state: string
-): Promise<{ orgId: string; nonce: string } | null> {
+async function loadOidcState(state: string): Promise<{ orgId: string; nonce: string } | null> {
   const raw = await redis.get(stateKey(state));
   if (!raw) return null;
   await redis.del(stateKey(state)); // single-use
@@ -164,94 +159,104 @@ ssoRouter.get('/callback', async (req, res) => {
 });
 
 // Configure OIDC for an org (admin only)
-ssoRouter.put('/config', authenticate, requireOrg('ADMIN'), async (req, res) => {
-  try {
-    const schema = z.object({
-      orgId: z.string(),
-      issuerUrl: z.string().url(),
-      clientId: z.string().min(1),
-      clientSecret: z.string().min(1),
-      redirectUri: z.string().url().optional(),
-      scopes: z.array(z.string()).optional(),
-      roleMapping: z.record(z.string(), z.string()).optional(),
-      label: z.string().optional(),
-    });
+ssoRouter.put(
+  '/config',
+  authenticate,
+  requireOrg('ADMIN'),
+  requireFeature('sso'),
+  async (req, res) => {
+    try {
+      const schema = z.object({
+        orgId: z.string(),
+        issuerUrl: z.string().url(),
+        clientId: z.string().min(1),
+        clientSecret: z.string().min(1),
+        redirectUri: z.string().url().optional(),
+        scopes: z.array(z.string()).optional(),
+        roleMapping: z.record(z.string(), z.string()).optional(),
+        label: z.string().optional(),
+      });
 
-    const data = schema.parse(req.body);
+      const data = schema.parse(req.body);
 
-    const org = await organizationRepository.findUnique({
-      where: { id: data.orgId },
-      select: { settings: true },
-    });
+      const org = await organizationRepository.findUnique({
+        where: { id: data.orgId },
+        select: { settings: true },
+      });
 
-    if (!org) {
-      return res.status(404).json({ error: 'Organization not found' });
+      if (!org) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+
+      const settings = (org.settings as Record<string, any>) || {};
+      settings.oidc = {
+        issuerUrl: data.issuerUrl,
+        clientId: data.clientId,
+        clientSecret: data.clientSecret,
+        redirectUri: data.redirectUri,
+        scopes: data.scopes,
+        roleMapping: data.roleMapping,
+        label: data.label,
+      };
+
+      await organizationRepository.update({
+        where: { id: data.orgId },
+        data: { settings },
+      });
+
+      clearOidcCache();
+
+      await audit(getAuditContext(req), {
+        action: 'ORG_UPDATED',
+        resource: 'organization',
+        resourceId: data.orgId,
+        details: { field: 'oidc', issuerUrl: data.issuerUrl },
+      });
+
+      res.json({ message: 'OIDC configuration updated' });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: 'Validation failed', details: error.issues });
+      }
+      logger.error('Failed to update OIDC config:', error);
+      res.status(500).json({ error: 'Failed to update OIDC configuration' });
     }
-
-    const settings = (org.settings as Record<string, any>) || {};
-    settings.oidc = {
-      issuerUrl: data.issuerUrl,
-      clientId: data.clientId,
-      clientSecret: data.clientSecret,
-      redirectUri: data.redirectUri,
-      scopes: data.scopes,
-      roleMapping: data.roleMapping,
-      label: data.label,
-    };
-
-    await organizationRepository.update({
-      where: { id: data.orgId },
-      data: { settings },
-    });
-
-    clearOidcCache();
-
-    await audit(getAuditContext(req), {
-      action: 'ORG_UPDATED',
-      resource: 'organization',
-      resourceId: data.orgId,
-      details: { field: 'oidc', issuerUrl: data.issuerUrl },
-    });
-
-    res.json({ message: 'OIDC configuration updated' });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ error: 'Validation failed', details: error.issues });
-    }
-    logger.error('Failed to update OIDC config:', error);
-    res.status(500).json({ error: 'Failed to update OIDC configuration' });
   }
-});
+);
 
 // Remove OIDC config
-ssoRouter.delete('/config/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) => {
-  try {
-    const orgId = req.params.orgId as string;
+ssoRouter.delete(
+  '/config/:orgId',
+  authenticate,
+  requireOrg('ADMIN'),
+  requireFeature('sso'),
+  async (req, res) => {
+    try {
+      const orgId = req.params.orgId as string;
 
-    const org = await organizationRepository.findUnique({
-      where: { id: orgId },
-      select: { settings: true },
-    });
+      const org = await organizationRepository.findUnique({
+        where: { id: orgId },
+        select: { settings: true },
+      });
 
-    if (!org) {
-      return res.status(404).json({ error: 'Organization not found' });
+      if (!org) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+
+      const settings = (org.settings as Record<string, any>) || {};
+      delete settings.oidc;
+
+      await organizationRepository.update({
+        where: { id: orgId },
+        data: { settings },
+      });
+
+      clearOidcCache();
+
+      res.json({ message: 'OIDC configuration removed' });
+    } catch (error) {
+      logger.error('Failed to remove OIDC config:', error);
+      res.status(500).json({ error: 'Failed to remove OIDC configuration' });
     }
-
-    const settings = (org.settings as Record<string, any>) || {};
-    delete settings.oidc;
-
-    await organizationRepository.update({
-      where: { id: orgId },
-      data: { settings },
-    });
-
-    clearOidcCache();
-
-    res.json({ message: 'OIDC configuration removed' });
-  } catch (error) {
-    logger.error('Failed to remove OIDC config:', error);
-    res.status(500).json({ error: 'Failed to remove OIDC configuration' });
   }
-});
-
-
+);

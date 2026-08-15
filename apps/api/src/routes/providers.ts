@@ -1,5 +1,6 @@
 import { orgMemberRepository } from '../repositories/orgMember.js';
 import { providerRepository } from '../repositories/provider.js';
+import { organizationRepository } from '../repositories/organization.js';
 import { logger } from '../lib/logger.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -7,6 +8,7 @@ import { authenticate, requireResourceScope } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { auditRequest } from '../services/audit.js';
 import { createProvider, isProviderSupported } from '../providers/registry.js';
+import { isBillingEnabled, PLAN_LIMITS } from '../services/billing.js';
 
 export const providersRouter: Router = Router();
 
@@ -22,24 +24,26 @@ function getAllowedProviderRegions(): string[] {
     .filter(Boolean);
 }
 
-const createProviderSchema = z.object({
-  orgId: z.string(),
-  type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
-  name: z.string().min(1).max(100),
-  region: z.string().max(50).optional(),
-  providerGroup: z.string().max(50).optional(),
-  credentials: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
-}).refine(
-  (data) => {
-    const allowed = getAllowedProviderRegions();
-    if (!data.region || allowed.length === 0) return true;
-    return allowed.includes(data.region.toLowerCase());
-  },
-  {
-    message: 'Provider region is not allowed by the platform residency policy',
-    path: ['region'],
-  }
-);
+const createProviderSchema = z
+  .object({
+    orgId: z.string(),
+    type: z.enum(['PROXMOX', 'HETZNER', 'DIGITALOCEAN', 'AWS', 'BARE_METAL']),
+    name: z.string().min(1).max(100),
+    region: z.string().max(50).optional(),
+    providerGroup: z.string().max(50).optional(),
+    credentials: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  })
+  .refine(
+    (data) => {
+      const allowed = getAllowedProviderRegions();
+      if (!data.region || allowed.length === 0) return true;
+      return allowed.includes(data.region.toLowerCase());
+    },
+    {
+      message: 'Provider region is not allowed by the platform residency policy',
+      path: ['region'],
+    }
+  );
 
 // List providers for org
 providersRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res) => {
@@ -107,6 +111,21 @@ providersRouter.post('/', async (req, res) => {
       return res.status(403).json({ error: 'Admin access required' });
     }
 
+    // Custom (non-Proxmox) providers require the custom_providers feature.
+    if (isBillingEnabled() && data.type !== 'PROXMOX') {
+      const org = await organizationRepository.findUnique({
+        where: { id: data.orgId },
+        select: { plan: true },
+      });
+      const allowedFeatures = org?.plan ? (PLAN_LIMITS[org.plan]?.features ?? []) : [];
+      if (!allowedFeatures.includes('custom_providers')) {
+        return res.status(403).json({
+          error: 'Custom cloud providers require an ENTERPRISE plan',
+          feature: 'custom_providers',
+        });
+      }
+    }
+
     const provider = await providerRepository.create({
       data: {
         orgId: data.orgId,
@@ -139,118 +158,104 @@ providersRouter.post('/', async (req, res) => {
 });
 
 // Test provider connection
-providersRouter.post(
-  '/:orgId/:providerId/test',
-  requireOrg('ADMIN'),
-  async (req, res) => {
-    try {
-      const { providerId } = req.params as Record<string, string>;
+providersRouter.post('/:orgId/:providerId/test', requireOrg('ADMIN'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
 
-      const provider = await providerRepository.findUnique({
-        where: { id: providerId },
-      });
+    const provider = await providerRepository.findUnique({
+      where: { id: providerId },
+    });
 
-      if (!provider) {
-        return res.status(404).json({ error: 'Provider not found' });
-      }
-
-      if (!isProviderSupported(provider.type)) {
-        return res
-          .status(400)
-          .json({ error: `Provider type ${provider.type} is not yet supported` });
-      }
-
-      const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
-      const result = await infra.testConnection();
-      infra.disconnect();
-
-      await providerRepository.update({
-        where: { id: providerId },
-        data: { status: result.success ? 'CONNECTED' : 'ERROR' },
-      });
-
-      await auditRequest(req, {
-        action: 'PROVIDER_TESTED',
-        resource: 'provider',
-        resourceId: providerId,
-        details: { success: result.success, message: result.message },
-      });
-
-      res.json(result);
-    } catch (error) {
-      logger.error('Failed to test provider:', error);
-      res.status(500).json({ error: 'Failed to test provider connection' });
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
     }
+
+    if (!isProviderSupported(provider.type)) {
+      return res.status(400).json({ error: `Provider type ${provider.type} is not yet supported` });
+    }
+
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+    const result = await infra.testConnection();
+    infra.disconnect();
+
+    await providerRepository.update({
+      where: { id: providerId },
+      data: { status: result.success ? 'CONNECTED' : 'ERROR' },
+    });
+
+    await auditRequest(req, {
+      action: 'PROVIDER_TESTED',
+      resource: 'provider',
+      resourceId: providerId,
+      details: { success: result.success, message: result.message },
+    });
+
+    res.json(result);
+  } catch (error) {
+    logger.error('Failed to test provider:', error);
+    res.status(500).json({ error: 'Failed to test provider connection' });
   }
-);
+});
 
 // Get next available VM ID (Proxmox only)
-providersRouter.get(
-  '/:orgId/:providerId/next-vmid',
-  requireOrg('VIEWER'),
-  async (req, res) => {
-    try {
-      const { providerId } = req.params as Record<string, string>;
+providersRouter.get('/:orgId/:providerId/next-vmid', requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
 
-      const provider = await providerRepository.findUnique({
-        where: { id: providerId },
-      });
+    const provider = await providerRepository.findUnique({
+      where: { id: providerId },
+    });
 
-      if (!provider) {
-        return res.status(404).json({ error: 'Provider not found' });
-      }
-
-      if (provider.type !== 'PROXMOX') {
-        return res.status(400).json({ error: 'Only Proxmox providers support VM ID allocation' });
-      }
-
-      const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
-      try {
-        const vmId = await (infra as any).getNextVmId();
-        res.json({ vmId });
-      } finally {
-        infra.disconnect();
-      }
-    } catch (error) {
-      logger.error('Failed to get next VM ID:', error);
-      res.status(500).json({ error: 'Failed to get next VM ID' });
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
     }
+
+    if (provider.type !== 'PROXMOX') {
+      return res.status(400).json({ error: 'Only Proxmox providers support VM ID allocation' });
+    }
+
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+    try {
+      const vmId = await (infra as any).getNextVmId();
+      res.json({ vmId });
+    } finally {
+      infra.disconnect();
+    }
+  } catch (error) {
+    logger.error('Failed to get next VM ID:', error);
+    res.status(500).json({ error: 'Failed to get next VM ID' });
   }
-);
+});
 
 // List storage pools (Proxmox only)
-providersRouter.get(
-  '/:orgId/:providerId/storage-pools',
-  requireOrg('VIEWER'),
-  async (req, res) => {
-    try {
-      const { providerId } = req.params as Record<string, string>;
+providersRouter.get('/:orgId/:providerId/storage-pools', requireOrg('VIEWER'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
 
-      const provider = await providerRepository.findUnique({
-        where: { id: providerId },
-      });
+    const provider = await providerRepository.findUnique({
+      where: { id: providerId },
+    });
 
-      if (!provider) {
-        return res.status(404).json({ error: 'Provider not found' });
-      }
-
-      if (provider.type !== 'PROXMOX') {
-        return res.status(400).json({ error: 'Only Proxmox providers support storage pools' });
-      }
-
-      const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
-      try {
-        const pools = await (infra as any).listStoragePools();
-        res.json({ pools });
-      } finally {
-        infra.disconnect();
-      }
-    } catch (error) {
-      logger.error('Failed to list storage pools:', error);
-      res.status(500).json({ error: 'Failed to list storage pools' });
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
     }
+
+    if (provider.type !== 'PROXMOX') {
+      return res.status(400).json({ error: 'Only Proxmox providers support storage pools' });
+    }
+
+    const infra = createProvider(provider.type, provider.credentials as Record<string, unknown>);
+    try {
+      const pools = await (infra as any).listStoragePools();
+      res.json({ pools });
+    } finally {
+      infra.disconnect();
+    }
+  } catch (error) {
+    logger.error('Failed to list storage pools:', error);
+    res.status(500).json({ error: 'Failed to list storage pools' });
   }
-);
+});
 
 function isAllowedRegion(region: string | undefined): boolean {
   const allowed = getAllowedProviderRegions();
@@ -265,7 +270,9 @@ providersRouter.put('/:orgId/:providerId', requireOrg('ADMIN'), async (req, res)
     const { name, region, providerGroup, credentials } = req.body;
 
     if (!isAllowedRegion(region)) {
-      return res.status(400).json({ error: 'Provider region is not allowed by the platform residency policy' });
+      return res
+        .status(400)
+        .json({ error: 'Provider region is not allowed by the platform residency policy' });
     }
 
     const provider = await providerRepository.findUnique({
@@ -315,42 +322,38 @@ providersRouter.put('/:orgId/:providerId', requireOrg('ADMIN'), async (req, res)
 });
 
 // Delete provider
-providersRouter.delete(
-  '/:orgId/:providerId',
-  requireOrg('ADMIN'),
-  async (req, res) => {
-    try {
-      const { providerId } = req.params as Record<string, string>;
+providersRouter.delete('/:orgId/:providerId', requireOrg('ADMIN'), async (req, res) => {
+  try {
+    const { providerId } = req.params as Record<string, string>;
 
-      const provider = await providerRepository.findUnique({
-        where: { id: providerId },
-        include: { _count: { select: { servers: true } } },
-      });
+    const provider = await providerRepository.findUnique({
+      where: { id: providerId },
+      include: { _count: { select: { servers: true } } },
+    });
 
-      if (!provider) {
-        return res.status(404).json({ error: 'Provider not found' });
-      }
-
-      if (provider._count.servers > 0) {
-        return res.status(400).json({ error: 'Cannot delete provider with active servers' });
-      }
-
-      await providerRepository.delete({ where: { id: providerId } });
-
-      await auditRequest(req, {
-        action: 'PROVIDER_DELETED',
-        resource: 'provider',
-        resourceId: providerId,
-        details: { name: provider.name, type: provider.type },
-      });
-
-      res.json({ message: 'Provider deleted' });
-    } catch (error) {
-      logger.error('Failed to delete provider:', error);
-      res.status(500).json({ error: 'Failed to delete provider' });
+    if (!provider) {
+      return res.status(404).json({ error: 'Provider not found' });
     }
+
+    if (provider._count.servers > 0) {
+      return res.status(400).json({ error: 'Cannot delete provider with active servers' });
+    }
+
+    await providerRepository.delete({ where: { id: providerId } });
+
+    await auditRequest(req, {
+      action: 'PROVIDER_DELETED',
+      resource: 'provider',
+      resourceId: providerId,
+      details: { name: provider.name, type: provider.type },
+    });
+
+    res.json({ message: 'Provider deleted' });
+  } catch (error) {
+    logger.error('Failed to delete provider:', error);
+    res.status(500).json({ error: 'Failed to delete provider' });
   }
-);
+});
 
 function maskCredentials(creds: Record<string, unknown>): Record<string, unknown> {
   const sensitivePatterns = ['token', 'secret', 'password', 'key', 'credential'];

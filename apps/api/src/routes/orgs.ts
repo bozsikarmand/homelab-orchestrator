@@ -3,7 +3,10 @@ import { backupIntegrityReportRepository } from '../repositories/backupIntegrity
 import { jobRepository } from '../repositories/job.js';
 import { ldapDirectoryConfigRepository } from '../repositories/ldapDirectoryConfig.js';
 import { orgMemberRepository } from '../repositories/orgMember.js';
-import { organizationRepository } from '../repositories/organization.js';
+import {
+  organizationRepository,
+  createOrganizationWithOwner,
+} from '../repositories/organization.js';
 import { serverRepository } from '../repositories/server.js';
 import { serviceRepository } from '../repositories/service.js';
 import { teamRepository } from '../repositories/team.js';
@@ -20,6 +23,7 @@ import { promisify } from 'util';
 import { prisma } from '../lib/prisma.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
+import { requireFeature } from '../middleware/feature.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { getConfigService, encrypt, decrypt } from '../services/config.js';
@@ -160,19 +164,7 @@ orgsRouter.post('/', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Slug already taken' });
     }
 
-    const org = await prisma.$transaction(async (tx) => {
-      const org = await tx.organization.create({ data });
-
-      await tx.orgMember.create({
-        data: {
-          orgId: org.id,
-          userId: req.user!.userId,
-          role: 'OWNER',
-        },
-      });
-
-      return org;
-    });
+    const org = await createOrganizationWithOwner(data, req.user!.userId);
 
     await auditRequest(req, {
       action: 'ORG_CREATED',
@@ -651,47 +643,53 @@ orgsRouter.post('/:orgId/ldap/sync', authenticate, requireOrg('ADMIN'), async (r
 });
 
 // Update SAML / SSO settings
-orgsRouter.patch('/:orgId/saml', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
-    const body = z
-      .object({
-        samlEnabled: z.boolean().optional(),
-        samlEntityId: z.string().optional().nullable(),
-        samlMetadataUrl: z.string().url().optional().nullable(),
-        enforceSso: z.boolean().optional(),
-      })
-      .parse(req.body);
+orgsRouter.patch(
+  '/:orgId/saml',
+  authenticate,
+  requireOrg('ADMIN'),
+  requireFeature('saml'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
+      const body = z
+        .object({
+          samlEnabled: z.boolean().optional(),
+          samlEntityId: z.string().optional().nullable(),
+          samlMetadataUrl: z.string().url().optional().nullable(),
+          enforceSso: z.boolean().optional(),
+        })
+        .parse(req.body);
 
-    const org = await organizationRepository.update({
-      where: { id: orgId },
-      data: {
-        samlEnabled: body.samlEnabled,
-        samlEntityId: body.samlEntityId === null ? null : body.samlEntityId,
-        samlMetadataUrl: body.samlMetadataUrl === null ? null : body.samlMetadataUrl,
-        enforceSso: body.enforceSso,
-      },
-      select: {
-        id: true,
-        samlEnabled: true,
-        samlEntityId: true,
-        samlMetadataUrl: true,
-        enforceSso: true,
-      },
-    });
+      const org = await organizationRepository.update({
+        where: { id: orgId },
+        data: {
+          samlEnabled: body.samlEnabled,
+          samlEntityId: body.samlEntityId === null ? null : body.samlEntityId,
+          samlMetadataUrl: body.samlMetadataUrl === null ? null : body.samlMetadataUrl,
+          enforceSso: body.enforceSso,
+        },
+        select: {
+          id: true,
+          samlEnabled: true,
+          samlEntityId: true,
+          samlMetadataUrl: true,
+          enforceSso: true,
+        },
+      });
 
-    await auditRequest(req, {
-      action: 'ORG_SETTINGS_UPDATED',
-      resource: 'organization',
-      resourceId: org.id,
-      details: { saml: body },
-    });
+      await auditRequest(req, {
+        action: 'ORG_SETTINGS_UPDATED',
+        resource: 'organization',
+        resourceId: org.id,
+        details: { saml: body },
+      });
 
-    res.json(org);
-  } catch (err) {
-    next(err);
+      res.json(org);
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 // Update notification quiet hours
 orgsRouter.patch(
@@ -1040,38 +1038,44 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
 // Organisation-wide data export (GDPR Article 20 data portability)
 // ---------------------------------------------------------------------------
 
-orgsRouter.post('/:orgId/export', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
-  try {
-    const orgId = (req.params as Record<string, string>).orgId;
+orgsRouter.post(
+  '/:orgId/export',
+  authenticate,
+  requireOrg('ADMIN'),
+  requireFeature('audit_export'),
+  async (req, res, next) => {
+    try {
+      const orgId = (req.params as Record<string, string>).orgId;
 
-    const job = await jobRepository.create({
-      data: {
+      const job = await jobRepository.create({
+        data: {
+          orgId,
+          type: 'ORG_DATA_EXPORT',
+          status: 'PENDING',
+          triggeredById: req.user!.userId,
+          payload: { requestedBy: req.user!.userId },
+        },
+      });
+
+      await jobQueue.add('org-data-export', {
         orgId,
-        type: 'ORG_DATA_EXPORT',
-        status: 'PENDING',
-        triggeredById: req.user!.userId,
-        payload: { requestedBy: req.user!.userId },
-      },
-    });
+        jobId: job.id,
+        correlationId: req.headers['x-correlation-id'] as string | undefined,
+      });
 
-    await jobQueue.add('org-data-export', {
-      orgId,
-      jobId: job.id,
-      correlationId: req.headers['x-correlation-id'] as string | undefined,
-    });
+      await auditRequest(req, {
+        action: 'ORG_EXPORT_REQUESTED',
+        resource: 'organization',
+        resourceId: orgId,
+        details: { jobId: job.id },
+      });
 
-    await auditRequest(req, {
-      action: 'ORG_EXPORT_REQUESTED',
-      resource: 'organization',
-      resourceId: orgId,
-      details: { jobId: job.id },
-    });
-
-    res.status(202).json({ jobId: job.id, status: 'PENDING' });
-  } catch (err) {
-    next(err);
+      res.status(202).json({ jobId: job.id, status: 'PENDING' });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 orgsRouter.get(
   '/:orgId/export/:jobId',
