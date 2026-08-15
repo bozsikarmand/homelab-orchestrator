@@ -1,30 +1,10 @@
 [
   {
-    "image": "nabo.codimd.dev/hackmdio/hackmd:latest",
-    "reason": "Private registry requires authentication; no public equivalent with a stable digest."
-  },
-  {
     "image": "ghcr.io/ente-io/server:latest",
-    "reason": "GHCR returns 403 for unauthenticated manifest inspection."
-  },
-  {
-    "image": "docker.flipt.io/flipt/flipt:latest",
-    "reason": "Registry enforces unauthenticated Docker Hub rate limits / requires authentication."
-  },
-  {
-    "image": "docker.getoutline.com/outlinewiki/outline:latest",
-    "reason": "Private registry requires authentication."
+    "reason": "GHCR returns 403 for all unauthenticated manifest inspection; no public Docker Hub equivalent found."
   },
   {
     "image": "ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}",
-    "reason": "The 'release' tag does not exist for the machine-learning image; pinning requires a concrete version tag."
-  },
-  {
-    "image": "tiredofit/osticket:latest",
-    "reason": "Docker Hub image is private or requires authentication for manifest inspection."
-  },
-  {
-    "image": "registry.supertokens.io/supertokens/supertokens-postgresql:latest",
-    "reason": "Registry enforces unauthenticated Docker Hub rate limits / requires authentication."
+    "reason": "The 'release' tag does not exist for the machine-learning image, and ghcr.io/immich-app is currently too slow/rate-limited to resolve a concrete version tag digest."
   }
 ]

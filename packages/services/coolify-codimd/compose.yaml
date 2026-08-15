@@ -1,6 +1,6 @@
 services:
   codimd:
-    image: nabo.codimd.dev/hackmdio/hackmd:latest
+    image: hackmdio/hackmd@sha256:fba91d815ced9e8ef32f4cf3070ebe0d3c6a3f73ab94c27b3a67230f7799f7af
     environment:
       - SERVICE_FQDN_CODIMD_3000
       - CMD_DOMAIN=${SERVICE_FQDN_CODIMD}

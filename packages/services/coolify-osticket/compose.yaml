@@ -1,6 +1,6 @@
 services:
   osticket:
-    image: tiredofit/osticket:latest
+    image: osticket/osticket@sha256:7f6d2f22fb033153bb5ba2a7e4e390aa9781da1de6fd3208054380edd1d95468
     environment:
       - SERVICE_FQDN_OSTICKET_80
       - APP_URL=${SERVICE_FQDN_OSTICKET}
