@@ -1,0 +1,128 @@
+replicaCount:
+  api: 2
+  web: 2
+
+image:
+  api:
+    repository: ghcr.io/bozsikarmand/homelab-orchestrator-api
+    pullPolicy: IfNotPresent
+    tag: ""
+  web:
+    repository: ghcr.io/bozsikarmand/homelab-orchestrator-web
+    pullPolicy: IfNotPresent
+    tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  api:
+    type: ClusterIP
+    port: 3001
+  web:
+    type: ClusterIP
+    port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: orchestrator.example.com
+      paths:
+        - path: /api
+          pathType: Prefix
+          service: api
+        - path: /
+          pathType: Prefix
+          service: web
+  tls: []
+
+resources:
+  api:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+  web:
+    limits:
+      cpu: 500m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# External database and cache are recommended for production.
+externalPostgres:
+  host: ""
+  port: 5432
+  user: orchestrator
+  database: homelab_orchestrator
+  sslMode: require
+  passwordSecret: ""
+  passwordSecretKey: postgres-password
+
+externalRedis:
+  host: ""
+  port: 6379
+  passwordSecret: ""
+  passwordSecretKey: redis-password
+
+# Optional in-cluster PostgreSQL and Redis. NOT for production HA.
+postgresql:
+  enabled: true
+  image: postgres:16-alpine
+  storage: 10Gi
+  user: orchestrator
+  database: homelab_orchestrator
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  storage: 5Gi
+
+config:
+  nodeEnv: production
+  apiHost: "0.0.0.0"
+  apiPort: "3001"
+  tfWorkspaceDir: /data/tf-workspaces
+  corsOrigin: ""
+  orchestratorApiUrl: ""
+  orchestratorPublicUrl: ""
+  traefikDomain: ""
+  pveEndpoint: ""
+  pveInsecureTls: "false"
+  smtpHost: ""
+  smtpPort: "587"
+  smtpUser: ""
+  smtpFrom: ""
+  openbaoTlsSkipVerify: "false"
+  openbaoCaCertPath: ""
+  resticRepository: ""
+  awsDefaultRegion: ""
+  walArchiveRetentionDays: "14"
+
+secrets:
+  # Name of an existing secret containing CONFIG_ENCRYPTION_KEY and passwords.
+  existingSecret: ""
+  configEncryptionKey: ""
+  postgresPassword: ""
+  redisPassword: ""
+
+# Volumes shared across API replicas.
+persistence:
+  tfWorkspaces:
+    enabled: true
+    size: 20Gi
+    storageClass: ""
+  backups:
+    enabled: true
+    size: 50Gi
+    storageClass: ""

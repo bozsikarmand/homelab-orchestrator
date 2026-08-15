@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "homelab-orchestrator.fullname" . }}-config
+  labels:
+    {{- include "homelab-orchestrator.labels" . | nindent 4 }}
+data:
+  NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  API_HOST: {{ .Values.config.apiHost | quote }}
+  API_PORT: {{ .Values.config.apiPort | quote }}
+  POSTGRES_USER: {{ .Values.externalPostgres.user | quote }}
+  POSTGRES_HOST: {{ .Values.externalPostgres.host | quote }}
+  POSTGRES_PORT: {{ .Values.externalPostgres.port | quote }}
+  POSTGRES_DB: {{ .Values.externalPostgres.database | quote }}
+  DATABASE_SSL_MODE: {{ .Values.externalPostgres.sslMode | quote }}
+  TF_WORKSPACE_DIR: {{ .Values.config.tfWorkspaceDir | quote }}
+  CORS_ORIGIN: {{ .Values.config.corsOrigin | quote }}
+  ORCHESTRATOR_API_URL: {{ .Values.config.orchestratorApiUrl | quote }}
+  ORCHESTRATOR_PUBLIC_URL: {{ .Values.config.orchestratorPublicUrl | quote }}
+  TRAEFIK_DOMAIN: {{ .Values.config.traefikDomain | quote }}
+  PVE_ENDPOINT: {{ .Values.config.pveEndpoint | quote }}
+  PVE_INSECURE_TLS: {{ .Values.config.pveInsecureTls | quote }}
+  SMTP_HOST: {{ .Values.config.smtpHost | quote }}
+  SMTP_PORT: {{ .Values.config.smtpPort | quote }}
+  SMTP_USER: {{ .Values.config.smtpUser | quote }}
+  SMTP_FROM: {{ .Values.config.smtpFrom | quote }}
+  OPENBAO_TLS_SKIP_VERIFY: {{ .Values.config.openbaoTlsSkipVerify | quote }}
+  OPENBAO_CA_CERT_PATH: {{ .Values.config.openbaoCaCertPath | quote }}
+  RESTIC_REPOSITORY: {{ .Values.config.resticRepository | quote }}
+  AWS_DEFAULT_REGION: {{ .Values.config.awsDefaultRegion | quote }}
+  WAL_ARCHIVE_RETENTION_DAYS: {{ .Values.config.walArchiveRetentionDays | quote }}
+  REDIS_HOST: {{ .Values.externalRedis.host | quote }}
+  REDIS_PORT: {{ .Values.externalRedis.port | quote }}
