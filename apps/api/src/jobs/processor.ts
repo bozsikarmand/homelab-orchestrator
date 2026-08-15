@@ -57,6 +57,7 @@ import { handleInstallTailscale } from './handlers/install-tailscale.js';
 import { handleAnonymizeAuditLogs } from './handlers/anonymize-audit-logs.js';
 import { handleOrgDataExport } from './handlers/org-data-export.js';
 import { handleExportCleanup } from './handlers/export-cleanup.js';
+import { handleSupportSlaMonitor } from './handlers/support-sla-monitor.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -103,6 +104,7 @@ const handlers: Record<string, JobHandler> = {
   'anonymize-audit-logs': handleAnonymizeAuditLogs,
   'org-data-export': handleOrgDataExport,
   'export-cleanup': handleExportCleanup,
+  'support-sla-monitor': handleSupportSlaMonitor,
 };
 
 // Track running jobs for cancellation
@@ -591,6 +593,16 @@ async function initializeBackupSchedules() {
     {
       repeat: { pattern: '0 3 * * *' },
       jobId: 'anonymize-audit-logs-daily',
+    }
+  );
+
+  // --- Support SLA monitoring: every 15 minutes (F-P8-006) ---
+  await jobQueue.add(
+    'support-sla-monitor',
+    { jobId: 'support-sla-monitor' },
+    {
+      repeat: { every: 15 * 60_000 },
+      jobId: 'support-sla-monitor-loop',
     }
   );
 

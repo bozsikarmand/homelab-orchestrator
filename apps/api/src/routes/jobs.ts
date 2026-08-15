@@ -1,5 +1,7 @@
 import { jobRepository } from '../repositories/job.js';
 import { jobLogRepository } from '../repositories/jobLog.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
 import { jobQueue } from '../lib/queue.js';
 import { parsePagination } from '../lib/pagination.js';
@@ -33,9 +35,19 @@ jobsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
     const [jobs, total] = await Promise.all([
       jobRepository.findMany({
         where,
-        include: {
-          server: { select: { id: true, name: true } },
-          service: { select: { id: true, name: true, catalogSlug: true } },
+        select: {
+          id: true,
+          orgId: true,
+          type: true,
+          status: true,
+          progress: true,
+          serverId: true,
+          serviceId: true,
+          createdAt: true,
+          updatedAt: true,
+          completedAt: true,
+          startedAt: true,
+          error: true,
         },
         orderBy: { createdAt: 'desc' },
         take,
@@ -44,7 +56,34 @@ jobsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
       jobRepository.count({ where }),
     ]);
 
-    res.json({ jobs, pagination: { limit, offset, total } });
+    const serverIds = [...new Set(jobs.map((j) => j.serverId).filter(Boolean))] as string[];
+    const serviceIds = [...new Set(jobs.map((j) => j.serviceId).filter(Boolean))] as string[];
+
+    const [servers, services] = await Promise.all([
+      serverIds.length > 0
+        ? serverRepository.findMany({
+            where: { id: { in: serverIds } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+      serviceIds.length > 0
+        ? serviceRepository.findMany({
+            where: { id: { in: serviceIds } },
+            select: { id: true, name: true, catalogSlug: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const serverById = new Map(servers.map((s) => [s.id, s]));
+    const serviceById = new Map(services.map((s) => [s.id, s]));
+
+    const jobsWithRelations = jobs.map((job) => ({
+      ...job,
+      server: job.serverId ? (serverById.get(job.serverId) ?? null) : null,
+      service: job.serviceId ? (serviceById.get(job.serviceId) ?? null) : null,
+    }));
+
+    res.json({ jobs: jobsWithRelations, pagination: { limit, offset, total } });
   } catch (err) {
     next(err);
   }
