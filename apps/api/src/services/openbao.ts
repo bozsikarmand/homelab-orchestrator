@@ -172,6 +172,9 @@ export class OpenBaoClient {
    *
    * This is the F-P2d-003 mitigation: the orchestrator panel should never hold
    * the OpenBao root token.
+   *
+   * Returns the new scoped token, `null` if the current token is already
+   * non-root, or throws if the current token is root but cannot be narrowed.
    */
   async ensureOrchestratorToken(): Promise<string | null> {
     let self: { data?: { policies?: string[] } };
@@ -209,22 +212,28 @@ path "sys/policies/acl/+" {
 }
 `;
 
-    await this.request(`sys/policies/acl/${policyName}`, {
-      method: 'PUT',
-      body: { policy: policyHcl },
-    });
+    try {
+      await this.request(`sys/policies/acl/${policyName}`, {
+        method: 'PUT',
+        body: { policy: policyHcl },
+      });
 
-    const tokenRes = await this.request<{ auth: { client_token: string } }>('auth/token/create', {
-      method: 'POST',
-      body: {
-        policies: [policyName],
-        display_name: 'homelab-orchestrator',
-        ttl: '8760h',
-        renewable: true,
-        no_default_policy: true,
-      },
-    });
-    return tokenRes.auth.client_token;
+      const tokenRes = await this.request<{ auth: { client_token: string } }>('auth/token/create', {
+        method: 'POST',
+        body: {
+          policies: [policyName],
+          display_name: 'homelab-orchestrator',
+          ttl: '8760h',
+          renewable: true,
+          no_default_policy: true,
+        },
+      });
+      return tokenRes.auth.client_token;
+    } catch (err) {
+      throw new Error(
+        `OpenBao root token cannot be narrowed to orchestrator scope: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
   }
 
   // --- Generic KV v2 helpers ---
@@ -461,7 +470,16 @@ export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
       const config = JSON.parse(value) as OpenBaoConfig;
       if (config?.url && config?.token) {
         const client = new OpenBaoClient(config);
-        const scopedToken = await client.ensureOrchestratorToken();
+        let scopedToken: string | null = null;
+        try {
+          scopedToken = await client.ensureOrchestratorToken();
+        } catch {
+          // F-P2-004: the panel must never run with the root token. If we
+          // cannot mint a scoped token, delete the cached root config and
+          // fail closed.
+          await configService.deleteConfig('secrets.openbao');
+          return null;
+        }
         if (scopedToken) {
           // F-P2d-008: never persist the root token. Persist only the
           // orchestrator-scoped token, encrypted via Transit when available.
@@ -469,10 +487,8 @@ export async function getOpenBaoClient(): Promise<OpenBaoClient | null> {
           await configService.setConfig('secrets.openbao', scopedConfig, true);
           return new OpenBaoClient(scopedConfig);
         }
-        // If we cannot mint a scoped token, do not keep the root token in
-        // SystemConfig. Re-read from the auto-detected service credentials
-        // on the next attempt instead.
-        await configService.deleteConfig('secrets.openbao');
+        // The existing token is already non-root (e.g. a previously scoped
+        // token). It is safe to keep using it.
         return client;
       }
     } catch {}
@@ -567,15 +583,25 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
     const health = await client.healthCheck();
 
     if (health.healthy) {
-      const scopedToken = await client.ensureOrchestratorToken();
-      if (scopedToken) {
-        config.token = scopedToken;
-        // Cache only the scoped token config, never the root token.
-        await configService.setConfig('secrets.openbao', config, true);
-        return new OpenBaoClient(config);
+      try {
+        const scopedToken = await client.ensureOrchestratorToken();
+        if (scopedToken) {
+          config.token = scopedToken;
+          // Cache only the scoped token config, never the root token.
+          await configService.setConfig('secrets.openbao', config, true);
+          return new OpenBaoClient(config);
+        }
+      } catch {
+        // F-P2-004: root token cannot be narrowed. Do not fall back to using
+        // the root token; fail closed so the operator must provision a scoped
+        // token manually.
+        return null;
       }
-      // Root token was used but could not be narrowed — do not cache it.
-      return client;
+      // If ensureOrchestratorToken returned null, the token was not root.
+      // That should not happen here because auto-detection started from the
+      // root token, but fail closed rather than silently using an unknown
+      // token.
+      return null;
     }
   }
 

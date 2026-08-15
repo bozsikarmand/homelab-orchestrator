@@ -5,6 +5,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { Client as SSHClient } from 'ssh2';
 import { readFileSync } from 'fs';
 import type { WebSocket } from 'ws';
+import { canAccessService } from '../middleware/rbac.js';
 
 const SSH_KEY_PATH = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
 
@@ -57,11 +58,12 @@ export async function createTerminalSession(
     return;
   }
 
-  const memberRoles = ['MEMBER', 'ADMIN', 'OWNER'];
-  if (
-    !user.isPlatformAdmin &&
-    (service.orgId !== user.orgId || !memberRoles.includes(user.orgRole || ''))
-  ) {
+  const allowed = await canAccessService(
+    { userId: user.userId, isPlatformAdmin: user.isPlatformAdmin },
+    serviceId,
+    'MEMBER'
+  );
+  if (!allowed) {
     ws.send(JSON.stringify({ type: 'error', message: 'Forbidden' }));
     ws.close();
     return;
