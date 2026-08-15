@@ -2,9 +2,31 @@ import { Router } from 'express';
 
 export const legalRouter: Router = Router();
 
+const DPO_NAME = process.env.PRIVACY_DPO_NAME || '';
+const DPO_EMAIL = process.env.PRIVACY_DPO_EMAIL || '';
+const ADMIN_EMAIL = process.env.PRIVACY_ADMIN_EMAIL || '';
+
+function contactSection(): string {
+  const lines: string[] = [];
+  if (DPO_NAME || DPO_EMAIL) {
+    lines.push(
+      `- **Data protection contact**: ${DPO_NAME || 'DPO'}${DPO_EMAIL ? ` <${DPO_EMAIL}>` : ''}`
+    );
+  }
+  if (ADMIN_EMAIL) {
+    lines.push(`- **Instance administrator**: <${ADMIN_EMAIL}>`);
+  }
+  if (lines.length === 0) {
+    lines.push(
+      'For privacy questions, contact the administrator of this Homelab Orchestrator instance.'
+    );
+  }
+  return lines.join('\n');
+}
+
 const PRIVACY_POLICY = `# Homelab Orchestrator Privacy Policy
 
-_Last updated: 2026-08-14_
+_Last updated: 2026-08-15_
 
 This privacy policy describes how **Homelab Orchestrator** processes personal data.
 
@@ -28,15 +50,24 @@ This privacy policy describes how **Homelab Orchestrator** processes personal da
 
 Processing is necessary to perform the service contract with you and to pursue our legitimate interests in securing and operating the platform.
 
+Where the instance uses optional analytics or marketing cookies, your consent is requested via the cookie banner. Essential cookies and local storage are used under the same contract/legitimate-interest basis required to operate the service.
+
 ## 4. Data retention
 
-- **Audit logs**: retained for 90 days.
+Retention periods are enforced by automated jobs that run on the instance:
+
+- **Audit logs**: retained for up to 90 days by default. The daily \`anonymize-audit-logs\` job strips personally identifiable fields (email, IP address, user agent) from older records. Organization admins may configure a shorter retention period; it is capped by the instance operator.
 - **Job logs**: retained for 30 days.
 - **Session/refresh tokens**: active until logout or expiry.
 - **Backup metadata**: retained according to the configured backup retention policy.
 - **Account data**: retained until the account is deleted.
+- **Data exports**: automatically deleted after 7 days by the \`export-cleanup\` job.
 
-## 5. Sub-processors
+## 5. Cookies and tracking
+
+The application stores a cookie consent record in the browser's local storage. Essential features (authentication state, language, theme) do not rely on third-party cookies. Optional analytics or marketing cookies, if enabled by the instance operator, are blocked until you grant consent through the cookie banner.
+
+## 6. Sub-processors
 
 We rely on the following sub-processors configured by the instance operator:
 
@@ -45,13 +76,13 @@ We rely on the following sub-processors configured by the instance operator:
 - **SMTP provider** (optional): email delivery.
 - **Infrastructure providers**: Proxmox, Hetzner, DigitalOcean, AWS, or bare-metal hosts where your services run.
 
-## 6. Your rights
+## 7. Your rights
 
 You may request access to, correction of, or deletion of your personal data by contacting the operator of this Homelab Orchestrator instance.
 
-## 7. Contact
+## 8. Contact
 
-For privacy questions, contact the administrator of this Homelab Orchestrator instance.
+${contactSection()}
 `;
 
 const TERMS_OF_SERVICE = `# Homelab Orchestrator Terms of Service
@@ -141,6 +172,28 @@ The operator maintains audit logs of processing activities and makes reasonable 
 For questions about this DPA, contact the administrator of this Homelab Orchestrator instance.
 `;
 
+const ACCESSIBILITY_STATEMENT = `# Homelab Orchestrator Accessibility Statement
+
+_Last updated: 2026-08-15_
+
+Homelab Orchestrator aims to conform to **WCAG 2.2 Level AA**. This statement applies to the web interface of this self-hosted instance.
+
+## 1. Measures we take
+
+- Automated accessibility scans with axe-core are run as part of the test suite for key public pages and components.
+- UI components use semantic HTML, ARIA landmarks, and keyboard-focusable controls.
+- Color contrast is checked against WCAG AA requirements.
+
+## 2. Known limitations
+
+- Some infrastructure diagrams and monitoring charts rely on canvas/SVG rendering and may require alternative text or data tables.
+- Third-party service configuration pages may embed external content outside our control.
+
+## 3. Feedback
+
+If you encounter an accessibility barrier, contact the administrator of this Homelab Orchestrator instance.
+`;
+
 legalRouter.get('/privacy', (_req, res) => {
   res.json({ content: PRIVACY_POLICY });
 });
@@ -151,4 +204,8 @@ legalRouter.get('/terms', (_req, res) => {
 
 legalRouter.get('/dpa', (_req, res) => {
   res.json({ content: DATA_PROCESSING_AGREEMENT });
+});
+
+legalRouter.get('/accessibility', (_req, res) => {
+  res.json({ content: ACCESSIBILITY_STATEMENT });
 });

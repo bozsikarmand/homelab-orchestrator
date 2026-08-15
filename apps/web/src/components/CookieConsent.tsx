@@ -2,39 +2,104 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-const CONSENT_KEY = 'homelab-cookie-consent';
+const CONSENT_KEY = 'homelab-cookie-consent-v2';
+const LEGACY_CONSENT_KEY = 'homelab-cookie-consent';
+const CONSENT_VERSION = '1';
+
+export interface ConsentRecord {
+  version: string;
+  timestamp: string;
+  essential: boolean;
+  analytics: boolean;
+  marketing: boolean;
+}
+
+function createRecord(essential: boolean, analytics: boolean, marketing: boolean): ConsentRecord {
+  return {
+    version: CONSENT_VERSION,
+    timestamp: new Date().toISOString(),
+    essential,
+    analytics,
+    marketing,
+  };
+}
+
+function readLegacyConsent(): ConsentRecord | null {
+  try {
+    const legacy = localStorage.getItem(LEGACY_CONSENT_KEY);
+    if (legacy === 'accepted') {
+      return createRecord(true, true, true);
+    }
+    if (legacy === 'declined') {
+      return createRecord(true, false, false);
+    }
+  } catch {
+    // localStorage may be unavailable; ignore.
+  }
+  return null;
+}
+
+function readConsent(): ConsentRecord | null {
+  try {
+    const stored = localStorage.getItem(CONSENT_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored) as Partial<ConsentRecord>;
+      if (parsed.version && parsed.timestamp) {
+        return createRecord(
+          parsed.essential ?? true,
+          parsed.analytics ?? false,
+          parsed.marketing ?? false
+        );
+      }
+    }
+  } catch {
+    // ignore parse/storage errors.
+  }
+  const legacy = readLegacyConsent();
+  if (legacy) {
+    saveConsent(legacy);
+  }
+  return legacy;
+}
+
+function saveConsent(record: ConsentRecord): void {
+  try {
+    localStorage.setItem(CONSENT_KEY, JSON.stringify(record));
+    localStorage.removeItem(LEGACY_CONSENT_KEY);
+  } catch {
+    // ignore storage errors.
+  }
+}
 
 export function useCookieConsent() {
-  const [decision, setDecision] = useState<'accepted' | 'declined' | null>(null);
+  const [consent, setConsent] = useState<ConsentRecord | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(CONSENT_KEY);
-      if (stored === 'accepted' || stored === 'declined') {
-        setDecision(stored);
-      }
-    } catch {
-      // localStorage may be unavailable; ignore.
-    }
+    setConsent(readConsent());
   }, []);
 
-  const choose = (value: 'accepted' | 'declined') => {
-    try {
-      localStorage.setItem(CONSENT_KEY, value);
-    } catch {
-      // ignore storage errors.
-    }
-    setDecision(value);
+  const update = (record: ConsentRecord) => {
+    saveConsent(record);
+    setConsent(record);
   };
 
-  return { decision, accept: () => choose('accepted'), decline: () => choose('declined') };
+  return {
+    consent,
+    acceptAll: () => update(createRecord(true, true, true)),
+    declineAll: () => update(createRecord(true, false, false)),
+    updateCategories: (categories: { analytics: boolean; marketing: boolean }) =>
+      update(createRecord(true, categories.analytics, categories.marketing)),
+  };
 }
 
 export function CookieConsent() {
   const { t } = useTranslation();
-  const { decision, accept, decline } = useCookieConsent();
+  const { consent, acceptAll, declineAll, updateCategories } = useCookieConsent();
+  const [showPreferences, setShowPreferences] = useState(false);
+  const [analytics, setAnalytics] = useState(false);
+  const [marketing, setMarketing] = useState(false);
 
-  if (decision) return null;
+  if (consent) return null;
 
   return (
     <div
@@ -49,23 +114,101 @@ export function CookieConsent() {
             {t('cookieConsent.privacyLink', { defaultValue: 'Learn more' })}
           </Link>
         </p>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
           <button
             type="button"
-            onClick={decline}
+            onClick={() => setShowPreferences((s) => !s)}
+            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+          >
+            {t('cookieConsent.manage', { defaultValue: 'Manage preferences' })}
+          </button>
+          <button
+            type="button"
+            onClick={declineAll}
             className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
           >
             {t('cookieConsent.decline')}
           </button>
           <button
             type="button"
-            onClick={accept}
+            onClick={acceptAll}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
           >
             {t('cookieConsent.accept')}
           </button>
         </div>
       </div>
+
+      {showPreferences && (
+        <fieldset className="mx-auto mt-4 max-w-7xl rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+          <legend className="text-sm font-medium text-gray-900 dark:text-gray-100">
+            {t('cookieConsent.preferencesTitle', { defaultValue: 'Cookie preferences' })}
+          </legend>
+          <div className="mt-2 space-y-3">
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked
+                disabled
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                  {t('cookieConsent.essentialLabel', { defaultValue: 'Essential' })}
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">
+                  {t('cookieConsent.essentialDescription', {
+                    defaultValue: 'Required for login, language, and theme.',
+                  })}
+                </p>
+              </div>
+            </label>
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={analytics}
+                onChange={(e) => setAnalytics(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                  {t('cookieConsent.analyticsLabel', { defaultValue: 'Analytics' })}
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">
+                  {t('cookieConsent.analyticsDescription', {
+                    defaultValue: 'Helps us improve the platform.',
+                  })}
+                </p>
+              </div>
+            </label>
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={marketing}
+                onChange={(e) => setMarketing(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                  {t('cookieConsent.marketingLabel', { defaultValue: 'Marketing' })}
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">
+                  {t('cookieConsent.marketingDescription', {
+                    defaultValue: 'Used for relevant updates and offers.',
+                  })}
+                </p>
+              </div>
+            </label>
+          </div>
+          <button
+            type="button"
+            onClick={() => updateCategories({ analytics, marketing })}
+            className="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          >
+            {t('cookieConsent.savePreferences', { defaultValue: 'Save preferences' })}
+          </button>
+        </fieldset>
+      )}
     </div>
   );
 }
