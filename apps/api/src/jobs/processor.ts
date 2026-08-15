@@ -120,228 +120,264 @@ export function cancelRunningJob(jobId: string): boolean {
   return false;
 }
 
-export function setupJobProcessor(): Worker {
+const SLOW_JOB_TYPES = new Set([
+  'deploy-service',
+  'destroy-service',
+  'start-service',
+  'stop-service',
+  'restart-service',
+  'backup-create',
+  'backup-restore',
+  'backup-replication',
+  'backup-verify',
+  'backup-restore-drill',
+  'adopt-server',
+  'harden-server',
+  'server-disk-cleanup',
+  'server-ssh-key-rotation',
+  'vm-snapshot',
+  'install-tailscale',
+  'db-migration',
+  'service-task',
+  'apex-git-sync',
+  'apex-update',
+  'apex-workspace',
+  'apex-logs-collect',
+  'apex-backup-drill',
+  'app-rollback',
+  'app-preview',
+  'rotate-all-secrets',
+]);
+
+async function runJob(job: Job): Promise<void> {
+  const handler = handlers[job.name];
+
+  if (!handler) {
+    throw new Error(`Unknown job type: ${job.name}`);
+  }
+
+  let { jobId, orgId } = job.data;
+
+  // Pure system jobs (health-check, backup-cleanup) don't track status in DB
+  const isSystemJob = [
+    'health-check',
+    'backup-cleanup',
+    'refresh-geoip',
+    'apex-logs-collect',
+    'service-task',
+    'anonymize-audit-logs',
+    'support-sla-monitor',
+  ].includes(job.name);
+
+  if (isSystemJob) {
+    try {
+      await jobContext.run({ correlationId: job.data?.correlationId }, () => handler(job));
+    } catch (err) {
+      logger.error(`System job ${job.name} failed:`, err instanceof Error ? err.message : err);
+    }
+    return;
+  }
+
+  // Scheduled backups are registered with a synthetic jobId (`sched-*`)
+  // because the BullMQ repeatable is set up once at schedule creation.
+  // Materialize a real Job record here so status tracking and JobLogger
+  // writes work normally.
+  if (jobId?.startsWith('sched-')) {
+    const org = await organizationRepository.findFirst();
+    const created = await jobRepository.create({
+      data: {
+        orgId: org?.id ?? '',
+        type: job.name === 'backup-create' ? 'BACKUP_CREATE' : 'BACKUP_RESTORE',
+        status: 'PENDING',
+        payload: job.data as object,
+      },
+    });
+    jobId = created.id;
+    job.data.jobId = created.id;
+    orgId = orgId ?? org?.id;
+  }
+
+  // Register for cancellation
+  let cancelled = false;
+  registerJobSignal(jobId);
+  runningJobs.set(jobId, {
+    cancel: () => {
+      cancelled = true;
+      abortJobSignal(jobId);
+    },
+  });
+
+  // Update job status to running (clear any error from previous attempt)
+  await jobRepository.update({
+    where: { id: jobId },
+    data: {
+      status: 'RUNNING',
+      startedAt: new Date(),
+      error: null,
+    },
+  });
+
+  emitJobStatus(jobId, 'RUNNING');
+
+  try {
+    await jobContext.run({ correlationId: job.data?.correlationId }, () => handler(job));
+
+    if (cancelled) {
+      await jobRepository.update({
+        where: { id: jobId },
+        data: { status: 'CANCELLED', completedAt: new Date() },
+      });
+      // Mark associated service as FAILED so it doesn't block future deploys
+      if (job.data.serviceId) {
+        await serviceRepository.updateMany({
+          where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
+          data: { status: 'ERROR' },
+        });
+      }
+      emitJobStatus(jobId, 'CANCELLED');
+      await sendJobStatusEmail(jobId, 'CANCELLED');
+      return;
+    }
+
+    // Mark job as completed
+    await jobRepository.update({
+      where: { id: jobId },
+      data: {
+        status: 'COMPLETED',
+        completedAt: new Date(),
+        progress: 100,
+      },
+    });
+
+    emitJobStatus(jobId, 'COMPLETED');
+
+    // Audit + email on success
+    await audit(
+      { orgId },
+      {
+        action: 'SERVICE_DEPLOYED',
+        resource: 'job',
+        resourceId: jobId,
+        details: { type: job.name, status: 'COMPLETED' },
+      }
+    );
+
+    await sendJobStatusEmail(jobId, 'COMPLETED');
+
+    // Dispatch event-driven webhooks
+    if (orgId) {
+      const eventPayload: Record<string, unknown> = {
+        jobId,
+        type: job.name,
+        serviceId: job.data.serviceId,
+        serverId: job.data.serverId,
+      };
+      await dispatchWebhook('job.completed', orgId, eventPayload);
+      if (job.name === 'deploy-service' && job.data.serviceId) {
+        await dispatchWebhook('service.deployed', orgId, { serviceId: job.data.serviceId });
+      }
+      if (job.name === 'destroy-service' && job.data.serviceId) {
+        await dispatchWebhook('service.destroyed', orgId, { serviceId: job.data.serviceId });
+      }
+      if (job.name === 'backup-create' && job.data.backupId) {
+        await dispatchWebhook('backup.completed', orgId, { backupId: job.data.backupId });
+      }
+    }
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+
+    // Mark job as failed
+    await jobRepository.update({
+      where: { id: jobId },
+      data: {
+        status: 'FAILED',
+        completedAt: new Date(),
+        error: errorMessage,
+      },
+    });
+
+    // Mark associated service as ERROR so it doesn't block future deploys
+    if (job.data.serviceId) {
+      await serviceRepository.updateMany({
+        where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
+        data: { status: 'ERROR' },
+      });
+    }
+
+    emitJobStatus(jobId, 'FAILED', { error: errorMessage });
+
+    // Audit + email on failure
+    await audit(
+      { orgId },
+      {
+        action: 'SERVICE_DEPLOYED',
+        resource: 'job',
+        resourceId: jobId,
+        details: { type: job.name, status: 'FAILED' },
+        error: errorMessage,
+        success: false,
+      }
+    );
+
+    await sendJobStatusEmail(jobId, 'FAILED', errorMessage);
+
+    // Dispatch event-driven webhooks
+    if (orgId) {
+      const eventPayload: Record<string, unknown> = {
+        jobId,
+        type: job.name,
+        serviceId: job.data.serviceId,
+        serverId: job.data.serverId,
+        error: errorMessage,
+      };
+      await dispatchWebhook('job.failed', orgId, eventPayload);
+      if (job.name === 'backup-create' && job.data.backupId) {
+        await dispatchWebhook('backup.failed', orgId, {
+          backupId: job.data.backupId,
+          error: errorMessage,
+        });
+      }
+    }
+
+    throw err;
+  } finally {
+    runningJobs.delete(jobId);
+    unregisterJobSignal(jobId);
+  }
+}
+
+export function setupJobProcessor(): { close: () => Promise<void> } {
   // Initialize email transport for notifications
   initializeEmail().catch((err) => logger.error('Failed to initialize email:', err));
 
-  const worker = new Worker(
-    'orchestrator-jobs',
-    async (job: Job) => {
-      const handler = handlers[job.name];
-
-      if (!handler) {
-        throw new Error(`Unknown job type: ${job.name}`);
-      }
-
-      let { jobId, orgId } = job.data;
-
-      // Pure system jobs (health-check, backup-cleanup) don't track status in DB
-      const isSystemJob = [
-        'health-check',
-        'backup-cleanup',
-        'refresh-geoip',
-        'apex-logs-collect',
-        'service-task',
-        'anonymize-audit-logs',
-      ].includes(job.name);
-
-      if (isSystemJob) {
-        try {
-          await jobContext.run({ correlationId: job.data?.correlationId }, () => handler(job));
-        } catch (err) {
-          logger.error(`System job ${job.name} failed:`, err instanceof Error ? err.message : err);
-        }
-        return;
-      }
-
-      // Scheduled backups are registered with a synthetic jobId (`sched-*`)
-      // because the BullMQ repeatable is set up once at schedule creation.
-      // Materialize a real Job record here so status tracking and JobLogger
-      // writes work normally.
-      if (jobId?.startsWith('sched-')) {
-        const org = await organizationRepository.findFirst();
-        const created = await jobRepository.create({
-          data: {
-            orgId: org?.id ?? '',
-            type: job.name === 'backup-create' ? 'BACKUP_CREATE' : 'BACKUP_RESTORE',
-            status: 'PENDING',
-            payload: job.data as object,
-          },
-        });
-        jobId = created.id;
-        job.data.jobId = created.id;
-        orgId = orgId ?? org?.id;
-      }
-
-      // Register for cancellation
-      let cancelled = false;
-      registerJobSignal(jobId);
-      runningJobs.set(jobId, {
-        cancel: () => {
-          cancelled = true;
-          abortJobSignal(jobId);
-        },
-      });
-
-      // Update job status to running (clear any error from previous attempt)
-      await jobRepository.update({
-        where: { id: jobId },
-        data: {
-          status: 'RUNNING',
-          startedAt: new Date(),
-          error: null,
-        },
-      });
-
-      emitJobStatus(jobId, 'RUNNING');
-
-      try {
-        await jobContext.run({ correlationId: job.data?.correlationId }, () => handler(job));
-
-        if (cancelled) {
-          await jobRepository.update({
-            where: { id: jobId },
-            data: { status: 'CANCELLED', completedAt: new Date() },
-          });
-          // Mark associated service as FAILED so it doesn't block future deploys
-          if (job.data.serviceId) {
-            await serviceRepository.updateMany({
-              where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
-              data: { status: 'ERROR' },
-            });
-          }
-          emitJobStatus(jobId, 'CANCELLED');
-          await sendJobStatusEmail(jobId, 'CANCELLED');
-          return;
-        }
-
-        // Mark job as completed
-        await jobRepository.update({
-          where: { id: jobId },
-          data: {
-            status: 'COMPLETED',
-            completedAt: new Date(),
-            progress: 100,
-          },
-        });
-
-        emitJobStatus(jobId, 'COMPLETED');
-
-        // Audit + email on success
-        await audit(
-          { orgId },
-          {
-            action: 'SERVICE_DEPLOYED',
-            resource: 'job',
-            resourceId: jobId,
-            details: { type: job.name, status: 'COMPLETED' },
-          }
-        );
-
-        await sendJobStatusEmail(jobId, 'COMPLETED');
-
-        // Dispatch event-driven webhooks
-        if (orgId) {
-          const eventPayload: Record<string, unknown> = {
-            jobId,
-            type: job.name,
-            serviceId: job.data.serviceId,
-            serverId: job.data.serverId,
-          };
-          await dispatchWebhook('job.completed', orgId, eventPayload);
-          if (job.name === 'deploy-service' && job.data.serviceId) {
-            await dispatchWebhook('service.deployed', orgId, { serviceId: job.data.serviceId });
-          }
-          if (job.name === 'destroy-service' && job.data.serviceId) {
-            await dispatchWebhook('service.destroyed', orgId, { serviceId: job.data.serviceId });
-          }
-          if (job.name === 'backup-create' && job.data.backupId) {
-            await dispatchWebhook('backup.completed', orgId, { backupId: job.data.backupId });
-          }
-        }
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-
-        // Mark job as failed
-        await jobRepository.update({
-          where: { id: jobId },
-          data: {
-            status: 'FAILED',
-            completedAt: new Date(),
-            error: errorMessage,
-          },
-        });
-
-        // Mark associated service as ERROR so it doesn't block future deploys
-        if (job.data.serviceId) {
-          await serviceRepository.updateMany({
-            where: { id: job.data.serviceId, status: { in: ['PENDING', 'DEPLOYING'] } },
-            data: { status: 'ERROR' },
-          });
-        }
-
-        emitJobStatus(jobId, 'FAILED', { error: errorMessage });
-
-        // Audit + email on failure
-        await audit(
-          { orgId },
-          {
-            action: 'SERVICE_DEPLOYED',
-            resource: 'job',
-            resourceId: jobId,
-            details: { type: job.name, status: 'FAILED' },
-            error: errorMessage,
-            success: false,
-          }
-        );
-
-        await sendJobStatusEmail(jobId, 'FAILED', errorMessage);
-
-        // Dispatch event-driven webhooks
-        if (orgId) {
-          const eventPayload: Record<string, unknown> = {
-            jobId,
-            type: job.name,
-            serviceId: job.data.serviceId,
-            serverId: job.data.serverId,
-            error: errorMessage,
-          };
-          await dispatchWebhook('job.failed', orgId, eventPayload);
-          if (job.name === 'backup-create' && job.data.backupId) {
-            await dispatchWebhook('backup.failed', orgId, {
-              backupId: job.data.backupId,
-              error: errorMessage,
-            });
-          }
-        }
-
-        throw err;
-      } finally {
-        runningJobs.delete(jobId);
-        unregisterJobSignal(jobId);
-      }
-    },
-    {
-      connection: redis,
-      concurrency: 5,
-      // Deploy and backup jobs can run 30+ minutes. BullMQ's default
-      // lockDuration is 30s — any job that doesn't heartbeat within that
-      // window is considered "stalled" and re-queued. Set a generous lock
-      // duration so long-running SSH/tar/terraform operations don't get
-      // incorrectly stalled. The stalledInterval controls how often the
-      // worker checks for stalled jobs in other workers.
-      lockDuration: 30 * 60 * 1000, // 30 minutes
-      stalledInterval: 60 * 1000, // check every 60s
-    }
-  );
-
-  worker.on('completed', (job) => {
-    logger.log(`Job ${job.name} completed: ${job.id}`);
+  // Fast queue: short, frequent jobs (health checks, scans, notifications).
+  // High concurrency, short lock duration because these should finish quickly.
+  const fastWorker = new Worker('orchestrator-jobs-fast', runJob, {
+    connection: redis,
+    concurrency: 8,
+    lockDuration: 5 * 60 * 1000, // 5 minutes
+    stalledInterval: 30 * 1000, // 30 seconds
   });
 
-  worker.on('failed', (job, err) => {
-    logger.error(`Job ${job?.name} failed: ${job?.id}`, err);
+  // Slow queue: long-running infrastructure operations (deploy, backup, etc.).
+  // Low concurrency, long lock duration so SSH/terraform ops don't stall.
+  const slowWorker = new Worker('orchestrator-jobs-slow', runJob, {
+    connection: redis,
+    concurrency: 2,
+    lockDuration: 30 * 60 * 1000, // 30 minutes
+    stalledInterval: 60 * 1000, // 60 seconds
   });
+
+  function attachWorkerLogging(worker: Worker) {
+    worker.on('completed', (job) => {
+      logger.log(`Job ${job.name} completed: ${job.id}`);
+    });
+    worker.on('failed', (job, err) => {
+      logger.error(`Job ${job?.name} failed: ${job?.id}`, err);
+    });
+  }
+  attachWorkerLogging(fastWorker);
+  attachWorkerLogging(slowWorker);
 
   // Startup cleanup: if the worker was killed (orchestrator redeploy,
   // crash, OOM), any jobs that were RUNNING at the time are now orphaned
@@ -391,7 +427,12 @@ export function setupJobProcessor(): Worker {
     logger.error('Failed to initialize backup schedules:', err)
   );
 
-  return worker;
+  return {
+    close: async () => {
+      await fastWorker.close();
+      await slowWorker.close();
+    },
+  };
 }
 
 /**
@@ -617,8 +658,10 @@ async function initializeBackupSchedules() {
   }
 
   // Seed default alert rules
-  const { MonitorService } = await import('../services/monitor.js');
-  const monitor = new MonitorService();
-  await monitor.seedDefaultRules();
-  await monitor.seedApexRules();
+  (async () => {
+    const { MonitorService } = await import('../services/monitor.js');
+    const monitor = new MonitorService();
+    await monitor.seedDefaultRules();
+    await monitor.seedApexRules();
+  })().catch((err) => logger.error('Failed to seed alert rules:', err));
 }

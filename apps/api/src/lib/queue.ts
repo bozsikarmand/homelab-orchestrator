@@ -2,42 +2,105 @@ import { Queue } from 'bullmq';
 import { redis } from './redis.js';
 import { reqContext } from '../middleware/requestLogger.js';
 
-const internalQueue = new Queue('orchestrator-jobs', {
-  connection: redis,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 1000,
-    },
-    removeOnComplete: {
-      count: 100,
-    },
-    removeOnFail: {
-      count: 50,
-    },
+const defaultJobOptions = {
+  attempts: 3,
+  backoff: {
+    type: 'exponential',
+    delay: 1000,
   },
+  removeOnComplete: {
+    count: 100,
+  },
+  removeOnFail: {
+    count: 50,
+  },
+};
+
+const fastQueue = new Queue('orchestrator-jobs-fast', {
+  connection: redis,
+  defaultJobOptions,
 });
 
-/**
- * Proxy around the BullMQ queue that automatically forwards the current
- * request correlation ID into the job payload. This lets job logs and worker
- * logs be traced back to the originating HTTP request without changing every
- * call site.
- */
-export const jobQueue = new Proxy(internalQueue, {
-  get(target, prop) {
-    const value = (target as any)[prop];
-    if (prop === 'add' && typeof value === 'function') {
-      return async (name: string, data?: Record<string, unknown>, opts?: unknown) => {
-        const ctx = reqContext.getStore();
-        const dataWithCorrelation = { ...(data || {}), correlationId: ctx?.reqId };
-        return value.call(target, name, dataWithCorrelation, opts);
-      };
-    }
-    if (typeof value === 'function') {
-      return value.bind(target);
-    }
-    return value;
-  },
+const slowQueue = new Queue('orchestrator-jobs-slow', {
+  connection: redis,
+  defaultJobOptions,
 });
+
+const SLOW_JOB_TYPES = new Set([
+  'deploy-service',
+  'destroy-service',
+  'start-service',
+  'stop-service',
+  'restart-service',
+  'backup-create',
+  'backup-restore',
+  'backup-replication',
+  'backup-verify',
+  'backup-restore-drill',
+  'adopt-server',
+  'harden-server',
+  'server-disk-cleanup',
+  'server-ssh-key-rotation',
+  'vm-snapshot',
+  'install-tailscale',
+  'db-migration',
+  'service-task',
+  'apex-git-sync',
+  'apex-update',
+  'apex-workspace',
+  'apex-logs-collect',
+  'apex-backup-drill',
+  'app-rollback',
+  'app-preview',
+  'rotate-all-secrets',
+]);
+
+function getQueue(name: string): Queue {
+  return SLOW_JOB_TYPES.has(name) ? slowQueue : fastQueue;
+}
+
+async function totalCount(fn: (q: Queue) => Promise<number>): Promise<number> {
+  const [fast, slow] = await Promise.all([fn(fastQueue), fn(slowQueue)]);
+  return fast + slow;
+}
+
+async function mergeArrays<T>(fn: (q: Queue) => Promise<T[]>): Promise<T[]> {
+  const [fast, slow] = await Promise.all([fn(fastQueue), fn(slowQueue)]);
+  return [...fast, ...slow];
+}
+
+/**
+ * Unified queue interface that routes jobs to a fast or slow BullMQ queue
+ * based on job type. Fast jobs (scans, health checks, notifications) get
+ * high concurrency and a short lock; slow jobs (deploy, backup) get low
+ * concurrency and a long lock so they don't starve quick work.
+ */
+export const jobQueue = {
+  add: async (name: string, data?: Record<string, unknown>, opts?: any) => {
+    const ctx = reqContext.getStore();
+    const dataWithCorrelation = { ...(data || {}), correlationId: ctx?.reqId };
+    return getQueue(name).add(name, dataWithCorrelation, opts);
+  },
+
+  getWaitingCount: () => totalCount((q) => q.getWaitingCount()),
+  getActiveCount: () => totalCount((q) => q.getActiveCount()),
+  getFailedCount: () => totalCount((q) => q.getFailedCount()),
+  getDelayedCount: () => totalCount((q) => q.getDelayedCount()),
+  getCompletedCount: () => totalCount((q) => q.getCompletedCount()),
+  getRepeatableJobs: () => mergeArrays((q) => q.getRepeatableJobs()),
+
+  removeRepeatable: async (name: string, opts: any, jobId?: string) => {
+    await Promise.all([
+      fastQueue.removeRepeatable(name, opts, jobId),
+      slowQueue.removeRepeatable(name, opts, jobId),
+    ]);
+  },
+
+  removeRepeatableByKey: async (key: string) => {
+    await Promise.all([fastQueue.removeRepeatableByKey(key), slowQueue.removeRepeatableByKey(key)]);
+  },
+
+  getJob: async (id: string) => {
+    return (await fastQueue.getJob(id)) || (await slowQueue.getJob(id));
+  },
+};
