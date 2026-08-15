@@ -30,7 +30,7 @@ services:
     volumes:
       - owncloud-data:/mnt/data
   mariadb:
-    image: mariadb:latest
+    image: mariadb:11.4
     environment:
       - MYSQL_ROOT_PASSWORD=${SERVICE_PASSWORD_MARIADBROOT}
       - MYSQL_USER=${SERVICE_USER_MARIADB}

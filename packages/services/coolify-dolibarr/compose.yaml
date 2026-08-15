@@ -28,7 +28,7 @@ services:
       timeout: 10s
       retries: 15
   mariadb:
-    image: mariadb:latest
+    image: mariadb:11.4
     environment:
       - MYSQL_DATABASE=${MYSQL_DATABASE:-dolibarr-db}
       - MYSQL_USER=${SERVICE_USER_MYSQL}

@@ -50,6 +50,19 @@ typecheck:
     - pnpm --filter @homelab/api exec tsc --noEmit
     - pnpm --filter @homelab/web exec tsc --noEmit
 
+# F-P4-001 / F-P4-002: enforce image and installer pinning.
+# Starting as advisory while the existing catalogue is being migrated to pinned
+# digests/version tags. Flip allow_failure to false once the list is clean.
+supply-chain-pinning:
+  stage: validate
+  image: node:${NODE_VERSION}-alpine@sha256:76789712cd1ae89a1225eac9077010d68987a423588042dac30446f502f1858c
+  tags:
+    - homelab
+    - podman
+  script:
+    - node scripts/verify-pinning.mjs
+  allow_failure: true
+
 # ---------------------------------------------------------------------------
 # Stage: test
 # ---------------------------------------------------------------------------

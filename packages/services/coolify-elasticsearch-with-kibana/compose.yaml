@@ -47,7 +47,7 @@ services:
       timeout: 10s
       retries: 120
   kibana-token-generator:
-    image: alpine:latest
+    image: alpine:3.21
     depends_on:
       elasticsearch:
         condition: service_healthy
