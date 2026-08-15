@@ -4,6 +4,14 @@ import crypto from 'crypto';
 
 const KEY_PREFIX = 'ho_live_';
 
+// F-P2-009: use a peppered HMAC instead of raw SHA-256 for API key hashes.
+// Fall back to CONFIG_ENCRYPTION_KEY for self-hosted deployments that do not
+// set a dedicated API_KEY_HASH_SECRET.
+const API_KEY_HASH_SECRET = process.env.API_KEY_HASH_SECRET || process.env.CONFIG_ENCRYPTION_KEY || '';
+if (!API_KEY_HASH_SECRET) {
+  throw new Error('API_KEY_HASH_SECRET or CONFIG_ENCRYPTION_KEY environment variable is required');
+}
+
 // Brute-force protection: max 5 failed API-key validations per prefix per minute.
 const API_KEY_RATE_LIMIT_MAX = 5;
 const API_KEY_RATE_LIMIT_WINDOW_SECONDS = 60;
@@ -109,9 +117,23 @@ export async function validateApiKey(key: string): Promise<{
 
   const keyHash = hashApiKey(key);
 
-  const apiKey = await apiKeyRepository.findUnique({
+  let apiKey = await apiKeyRepository.findUnique({
     where: { keyHash },
   });
+
+  // F-P2-009: transparent migration for keys stored with the legacy SHA-256 hash.
+  if (!apiKey) {
+    const legacyHash = hashApiKeyLegacy(key);
+    apiKey = await apiKeyRepository.findUnique({
+      where: { keyHash: legacyHash },
+    });
+    if (apiKey) {
+      await apiKeyRepository.update({
+        where: { id: apiKey.id },
+        data: { keyHash },
+      });
+    }
+  }
 
   if (!apiKey) {
     await redis.incr(rateKey);
@@ -194,5 +216,10 @@ export function hasScope(scopes: string[], required: string): boolean {
 }
 
 function hashApiKey(key: string): string {
+  return crypto.createHmac('sha256', API_KEY_HASH_SECRET).update(key).digest('hex');
+}
+
+/** Legacy SHA-256 hash used for transparent migration (F-P2-009). */
+function hashApiKeyLegacy(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex');
 }

@@ -18,15 +18,18 @@ vi.mock('../repositories/apiKey.js', () => ({
   apiKeyRepository: {
     findUnique: vi.fn(),
     update: vi.fn().mockResolvedValue({}),
+    create: vi.fn().mockResolvedValue({}),
   },
 }));
 
 import { apiKeyRepository } from '../repositories/apiKey.js';
-import { validateApiKey, ApiKeyRateLimitError } from './api-keys.js';
+import { validateApiKey, createApiKey, ApiKeyRateLimitError } from './api-keys.js';
+import crypto from 'crypto';
 
 const mockApiKeyRepo = apiKeyRepository as unknown as {
   findUnique: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
+  create: ReturnType<typeof vi.fn>;
 };
 
 describe('validateApiKey', () => {
@@ -71,5 +74,43 @@ describe('validateApiKey', () => {
 
     await expect(validateApiKey(validKey)).rejects.toBeInstanceOf(ApiKeyRateLimitError);
     expect(mockApiKeyRepo.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('stores keys with a peppered HMAC hash (F-P2-009)', async () => {
+    const secret = process.env.API_KEY_HASH_SECRET || process.env.CONFIG_ENCRYPTION_KEY || '';
+    mockApiKeyRepo.findUnique.mockResolvedValue(null);
+
+    const { key } = await createApiKey('org-1', 'user-1', 'test-key', ['servers:read']);
+
+    const expectedHash = crypto.createHmac('sha256', secret).update(key).digest('hex');
+    expect(mockApiKeyRepo.findUnique).not.toHaveBeenCalled();
+    expect(apiKeyRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ keyHash: expectedHash }),
+      })
+    );
+  });
+
+  it('migrates a legacy SHA-256 key hash on validation (F-P2-009)', async () => {
+    const legacyHash = crypto.createHash('sha256').update(validKey).digest('hex');
+    mockApiKeyRepo.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'legacy-key-1',
+        userId: 'user-1',
+        orgId: 'org-1',
+        scopes: ['servers:read'],
+        expiresAt: null,
+      });
+
+    const result = await validateApiKey(validKey);
+
+    expect(result).toEqual({ userId: 'user-1', orgId: 'org-1', scopes: ['servers:read'] });
+    expect(mockApiKeyRepo.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'legacy-key-1' },
+        data: expect.objectContaining({ keyHash: expect.any(String) }),
+      })
+    );
   });
 });

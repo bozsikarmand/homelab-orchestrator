@@ -52,15 +52,15 @@ coreRouter.get('/org/:orgId/graph', requireOrg('VIEWER'), async (req, res, next)
     const orgId = (req.params as Record<string, string>).orgId;
     // Cap graph result size to protect memory and response time; the frontend
     // can paginate or request follow-up pages if needed.
-    const { limit } = parsePagination(req.query as { limit?: string; offset?: string }, {
-      limit: 500,
+    const { limit, take } = parsePagination(req.query as { limit?: string; offset?: string }, {
+      defaultLimit: 500,
       maxLimit: 1000,
     });
     const services = await serviceRepository.findMany({
       where: { orgId },
       select: { id: true, name: true, catalogSlug: true, status: true, dependsOn: true },
       orderBy: { createdAt: 'desc' },
-      take: limit,
+      take,
     });
 
     const nodes = services.map((s) => ({
@@ -896,6 +896,7 @@ coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
     const { serverId } = req.query;
+    const { skip, take } = parsePagination(req.query as Record<string, unknown>);
 
     const where: Record<string, unknown> = { orgId };
     if (serverId) where.serverId = serverId;
@@ -903,19 +904,24 @@ coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
       where.tags = { has: String(req.query.tag).toLowerCase() };
     }
 
-    const services = await serviceRepository.findMany({
-      where,
-      include: {
-        server: { select: { id: true, name: true, ipAddress: true } },
-        jobs: {
-          where: { status: { in: ['PENDING', 'RUNNING'] } },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: { id: true, status: true, type: true },
+    const [services, total] = await Promise.all([
+      serviceRepository.findMany({
+        where,
+        include: {
+          server: { select: { id: true, name: true, ipAddress: true } },
+          jobs: {
+            where: { status: { in: ['PENDING', 'RUNNING'] } },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { id: true, status: true, type: true },
+          },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      }),
+      serviceRepository.count({ where }),
+    ]);
 
     const result = services.map((s) => ({
       ...s,
@@ -923,7 +929,7 @@ coreRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
       jobs: undefined,
     }));
 
-    res.json({ services: result });
+    res.json({ services: result, total });
   } catch (err) {
     next(err);
   }

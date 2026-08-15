@@ -23,6 +23,7 @@ import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { getConfigService, encrypt, decrypt } from '../services/config.js';
+import { parsePagination } from '../lib/pagination.js';
 import { getOpenBaoClient } from '../services/openbao.js';
 import { jobQueue } from '../lib/queue.js';
 import YAML from 'yaml';
@@ -207,16 +208,22 @@ orgsRouter.patch('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res) 
 orgsRouter.get('/:orgId/members', authenticate, requireOrg('VIEWER'), async (req, res) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
+    const { skip, take } = parsePagination(req.query as Record<string, unknown>);
 
-    const members = await orgMemberRepository.findMany({
-      where: { orgId },
-      include: {
-        user: { select: { id: true, email: true, name: true, createdAt: true } },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+    const [members, total] = await Promise.all([
+      orgMemberRepository.findMany({
+        where: { orgId },
+        include: {
+          user: { select: { id: true, email: true, name: true, createdAt: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+        skip,
+        take,
+      }),
+      orgMemberRepository.count({ where: { orgId } }),
+    ]);
 
-    res.json(members);
+    res.json({ members, total });
   } catch (error) {
     logger.error('Failed to list members:', error);
     res.status(500).json({ error: 'Failed to list members' });
@@ -350,11 +357,32 @@ orgsRouter.post('/:orgId/gitops-sync', authenticate, requireOrg('ADMIN'), async 
 
     if (!repoUrl) return res.status(400).json({ error: 'GitOps repository not configured' });
 
-    const cloneUrl = token ? repoUrl.replace('https://', `https://${token}@`) : repoUrl;
-    const cloneDir = path.join(os.tmpdir(), `gitops-${orgId}-${Date.now()}`);
+    // F-P2-012: validate the repository URL and avoid embedding the token in the
+    // clone URL. Use an HTTPS Authorization header instead.
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(repoUrl);
+    } catch {
+      return res.status(400).json({ error: 'Invalid GitOps repository URL' });
+    }
+    if (parsedUrl.protocol !== 'https:') {
+      return res.status(400).json({ error: 'GitOps repository must use HTTPS' });
+    }
 
-    await execFileAsync('git', ['clone', '--depth', '1', '--branch', branch, cloneUrl, cloneDir], {
+    const cloneDir = path.join(os.tmpdir(), `gitops-${orgId}-${Date.now()}`);
+    const gitArgs = ['clone', '--depth', '1', '--branch', branch];
+    gitArgs.push('-c', 'http.followRedirects=false');
+    if (token) {
+      gitArgs.push('-c', `http.extraHeader=Authorization: token ${token}`);
+    }
+    gitArgs.push(repoUrl, cloneDir);
+
+    await execFileAsync('git', gitArgs, {
       timeout: 120000,
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+      },
     });
 
     // Look for service definitions in homelab/services/*.yaml or services/*.yaml

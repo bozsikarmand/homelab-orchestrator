@@ -13,6 +13,7 @@ import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { createProvider } from '../providers/registry.js';
 import { checkPlanLimit } from '../services/license.js';
+import { parsePagination } from '../lib/pagination.js';
 
 export const serversRouter: Router = Router();
 
@@ -36,27 +37,33 @@ const createServerSchema = z.object({
 serversRouter.get('/org/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
   try {
     const orgId = (req.params as Record<string, string>).orgId;
+    const { skip, take } = parsePagination(req.query as Record<string, unknown>);
 
-    const servers = await serverRepository.findMany({
-      where: { orgId },
-      include: {
-        provider: { select: { id: true, name: true, type: true } },
-        containerHost: {
-          select: {
-            id: true,
-            name: true,
-            status: true,
-            ipAddress: true,
-            portRangeStart: true,
-            portRangeEnd: true,
+    const [servers, total] = await Promise.all([
+      serverRepository.findMany({
+        where: { orgId },
+        include: {
+          provider: { select: { id: true, name: true, type: true } },
+          containerHost: {
+            select: {
+              id: true,
+              name: true,
+              status: true,
+              ipAddress: true,
+              portRangeStart: true,
+              portRangeEnd: true,
+            },
           },
+          _count: { select: { services: true } },
         },
-        _count: { select: { services: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      }),
+      serverRepository.count({ where: { orgId } }),
+    ]);
 
-    res.json({ servers });
+    res.json({ servers, total });
   } catch (err) {
     next(err);
   }

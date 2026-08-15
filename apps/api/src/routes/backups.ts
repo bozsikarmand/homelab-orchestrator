@@ -10,6 +10,7 @@ import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
 import { jobQueue } from '../lib/queue.js';
 import { auditRequest } from '../services/audit.js';
 import { BackupService } from '../services/backup.js';
+import { parsePagination } from '../lib/pagination.js';
 
 export const backupsRouter: Router = Router();
 
@@ -21,8 +22,7 @@ backupsRouter.get('/', async (req, res, next) => {
   try {
     const type = req.query.type as string | undefined;
     const status = req.query.status as string | undefined;
-    const limit = Math.min(Number(req.query.limit) || 50, 200);
-    const offset = Number(req.query.offset) || 0;
+    const { skip, take } = parsePagination(req.query as Record<string, unknown>);
 
     const where: Record<string, unknown> = { orgId: req.user!.orgId };
     if (type) where.type = type;
@@ -32,8 +32,8 @@ backupsRouter.get('/', async (req, res, next) => {
       backupRepository.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: limit,
-        skip: offset,
+        take,
+        skip,
         include: {
           target: { select: { name: true, type: true } },
           schedule: { select: { name: true } },
