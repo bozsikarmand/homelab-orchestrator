@@ -158,6 +158,9 @@ export async function authenticateKeycloak(
   if (!profile.emailVerified) {
     throw new AppError(401, 'Email not verified in identity provider', 'EMAIL_NOT_VERIFIED');
   }
+  if (!profile.email) {
+    throw new AppError(401, 'Email claim missing from identity provider', 'EMAIL_MISSING');
+  }
 
   // Auto-provision or find user by OIDC subject only. Do NOT link by email.
   let user = await userRepository.findFirst({

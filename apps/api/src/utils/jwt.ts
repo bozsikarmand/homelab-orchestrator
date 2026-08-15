@@ -216,15 +216,18 @@ export function extractKeycloakProfile(payload: KeycloakTokenPayload): {
   emailVerified: boolean;
   roles: string[];
 } {
+  // F-P2-019: do not fall back to preferred_username for email. A verified
+  // email claim is required for auto-provisioning; callers must reject empty
+  // or unverified emails.
   return {
     sub: payload.sub,
-    email: payload.email || payload.preferred_username || '',
+    email: payload.email || '',
     name:
       payload.name ||
       `${payload.given_name || ''} ${payload.family_name || ''}`.trim() ||
       payload.preferred_username ||
       'Unknown',
-    emailVerified: payload.email_verified ?? false,
+    emailVerified: payload.email ? (payload.email_verified ?? false) : false,
     roles: payload.realm_access?.roles || [],
   };
 }
