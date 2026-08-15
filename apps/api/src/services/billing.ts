@@ -4,7 +4,24 @@ import { serviceRepository } from '../repositories/service.js';
 import { logger } from '../lib/logger.js';
 import Stripe from 'stripe';
 import { prisma } from '../lib/prisma.js';
+import { redis } from '../lib/redis.js';
 import { OrgPlan } from '../generated/prisma/client.js';
+
+// F-P8-008: keep processed Stripe event IDs for idempotency (30 days).
+const PROCESSED_EVENT_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+function processedEventKey(eventId: string): string {
+  return `stripe:processed:${eventId}`;
+}
+
+async function isEventProcessed(eventId: string): Promise<boolean> {
+  const existing = await redis.get(processedEventKey(eventId));
+  return existing === '1';
+}
+
+async function markEventProcessed(eventId: string): Promise<void> {
+  await redis.set(processedEventKey(eventId), '1', 'EX', PROCESSED_EVENT_TTL_SECONDS);
+}
 
 // Plan limits
 export const PLAN_LIMITS: Record<
@@ -145,6 +162,12 @@ export async function createPortalSession(orgId: string, returnUrl: string): Pro
  * Handle Stripe webhook events.
  */
 export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
+  // F-P8-008: idempotency / replay protection.
+  if (await isEventProcessed(event.id)) {
+    logger.info(`Stripe event ${event.id} already processed — skipping`);
+    return;
+  }
+
   switch (event.type) {
     case 'checkout.session.completed': {
       const session = event.data.object as Stripe.Checkout.Session;
@@ -211,6 +234,8 @@ export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
       break;
     }
   }
+
+  await markEventProcessed(event.id);
 }
 
 /**

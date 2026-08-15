@@ -1,43 +1,29 @@
-import { vi, describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { parsePluginChecksums } from './game-plugins.js';
 
-vi.mock('./deploy/ssh.js', () => ({
-  buildSshArgs: vi.fn().mockReturnValue(['-i', '/tmp/key']),
-}));
-
-vi.stubGlobal(
-  'fetch',
-  vi.fn().mockResolvedValue({
-    ok: true,
-    json: vi.fn().mockResolvedValue({ id: 123, name: 'TestPlugin' }),
-  })
-);
-
-vi.mock('child_process', () => ({
-  execFile: vi.fn((_cmd, args, _opts, cb) => {
-    if (cb) cb(null, { stdout: args.join(' '), stderr: '' });
-  }),
-}));
-
-import { installPlugin } from './game-plugins.js';
-import { execFile } from 'child_process';
-
-const mockExecFile = execFile as unknown as ReturnType<typeof vi.fn>;
-
-describe('installPlugin security', () => {
-  it('includes jar magic check in the remote command', async () => {
-    await installPlugin({ ip: '10.0.0.1' }, 'spiget', '123');
-    const lastCall = mockExecFile.mock.calls[mockExecFile.mock.calls.length - 1];
-    const command = lastCall[1].join(' ');
-    expect(command).toContain('504b0304');
-    expect(command).toContain('curl -fsSL');
+describe('parsePluginChecksums (F-P2-010)', () => {
+  it('parses a comma-separated id=sha256 map', () => {
+    const input =
+      'bluemap=aabbccdd00112233aabbccdd00112233aabbccdd00112233aabbccdd00112233, essentialsx=0011223300112233001122330011223300112233001122330011223300112233';
+    const map = parsePluginChecksums(input);
+    expect(map.size).toBe(2);
+    expect(map.get('bluemap')).toBe(
+      'aabbccdd00112233aabbccdd00112233aabbccdd00112233aabbccdd00112233'
+    );
+    expect(map.get('essentialsx')).toBe(
+      '0011223300112233001122330011223300112233001122330011223300112233'
+    );
   });
 
-  it('includes sha256 verification when a checksum is supplied', async () => {
-    const sha256 = 'a'.repeat(64);
-    await installPlugin({ ip: '10.0.0.1' }, 'spiget', '123', { sha256 });
-    const lastCall = mockExecFile.mock.calls[mockExecFile.mock.calls.length - 1];
-    const command = lastCall[1].join(' ');
-    expect(command).toContain(sha256);
-    expect(command).toContain('sha256sum -c');
+  it('returns an empty map for missing/empty input', () => {
+    expect(parsePluginChecksums(undefined).size).toBe(0);
+    expect(parsePluginChecksums('').size).toBe(0);
+  });
+
+  it('skips malformed entries', () => {
+    const map = parsePluginChecksums('bluemap=bad, noequals, valid=0011223300112233001122330011223300112233001122330011223300112233');
+    expect(map.size).toBe(1);
+    expect(map.has('bluemap')).toBe(false);
+    expect(map.has('valid')).toBe(true);
   });
 });

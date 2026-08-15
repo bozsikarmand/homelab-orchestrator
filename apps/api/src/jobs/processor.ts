@@ -55,6 +55,7 @@ import { handleAppPreview } from './handlers/app-preview.js';
 import { handleInstallTailscale } from './handlers/install-tailscale.js';
 import { handleAnonymizeAuditLogs } from './handlers/anonymize-audit-logs.js';
 import { handleOrgDataExport } from './handlers/org-data-export.js';
+import { handleExportCleanup } from './handlers/export-cleanup.js';
 
 type JobHandler = (job: Job) => Promise<void>;
 
@@ -99,6 +100,7 @@ const handlers: Record<string, JobHandler> = {
   'install-tailscale': handleInstallTailscale,
   'anonymize-audit-logs': handleAnonymizeAuditLogs,
   'org-data-export': handleOrgDataExport,
+  'export-cleanup': handleExportCleanup,
 };
 
 // Track running jobs for cancellation
@@ -462,6 +464,16 @@ async function initializeBackupSchedules() {
     {
       repeat: { pattern: '0 5 * * *' },
       jobId: 'backup-cleanup-daily',
+    }
+  );
+
+  // Data-export archive cleanup — always enabled (F-P3-003)
+  await jobQueue.add(
+    'export-cleanup',
+    { jobId: 'export-cleanup' },
+    {
+      repeat: { pattern: '0 6 * * *' },
+      jobId: 'export-cleanup-daily',
     }
   );
 
