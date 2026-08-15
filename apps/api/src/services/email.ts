@@ -3,6 +3,7 @@ import { orgMemberRepository } from '../repositories/orgMember.js';
 import { serviceRepository } from '../repositories/service.js';
 import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
+import { cacheGet, cacheSet, cacheDel } from '../lib/cache.js';
 import nodemailer from 'nodemailer';
 import { getConfigService } from './config.js';
 import { request as httpsRequest } from 'https';
@@ -16,71 +17,67 @@ interface EmailConfig {
   from: string;
 }
 
-let cachedConfig: EmailConfig | null = null;
-let cachedAt = 0;
-const CACHE_TTL_MS = 30_000; // 30 seconds
+const CACHE_KEY = 'cache:email:config';
+const CACHE_TTL_SECONDS = 30;
 
 /**
- * Read SMTP configuration from SystemConfig (with short in-memory cache).
+ * Read SMTP configuration from SystemConfig (with Redis shared cache).
  * Falls back to process.env for bootstrap compatibility.
  */
 async function getEmailConfig(): Promise<EmailConfig | null> {
-  const now = Date.now();
-  if (cachedConfig && now - cachedAt < CACHE_TTL_MS) {
-    return cachedConfig;
-  }
+  const cached = await cacheGet<EmailConfig>(CACHE_KEY);
+  if (cached) return cached;
 
   const configService = getConfigService();
   const host = await configService.getConfig<string>('smtp.host');
+
+  let config: EmailConfig | null = null;
 
   if (!host) {
     // Fallback to env vars for bootstrap / legacy compatibility
     const envHost = process.env.SMTP_HOST;
     if (!envHost) {
-      cachedConfig = null;
-      cachedAt = now;
+      await cacheSet(CACHE_KEY, null, CACHE_TTL_SECONDS);
       return null;
     }
     const port = parseInt(process.env.SMTP_PORT || '587', 10);
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
     const from = process.env.SMTP_FROM || 'Homelab Orchestrator <noreply@homelab.local>';
-    cachedConfig = {
+    config = {
       host: envHost,
       port,
       secure: port === 465,
       auth: user && pass ? { user, pass } : undefined,
       from,
     };
-    cachedAt = now;
-    return cachedConfig;
+  } else {
+    const port = parseInt((await configService.getConfig<string>('smtp.port')) || '587', 10);
+    const user = await configService.getConfig<string>('smtp.user');
+    const pass = await configService.getConfig<string>('smtp.pass');
+    const from =
+      (await configService.getConfig<string>('smtp.from')) ||
+      'Homelab Orchestrator <noreply@homelab.local>';
+
+    config = {
+      host,
+      port,
+      secure: port === 465,
+      auth: user && pass ? { user, pass } : undefined,
+      from,
+    };
   }
 
-  const port = parseInt((await configService.getConfig<string>('smtp.port')) || '587', 10);
-  const user = await configService.getConfig<string>('smtp.user');
-  const pass = await configService.getConfig<string>('smtp.pass');
-  const from =
-    (await configService.getConfig<string>('smtp.from')) ||
-    'Homelab Orchestrator <noreply@homelab.local>';
-
-  cachedConfig = {
-    host,
-    port,
-    secure: port === 465,
-    auth: user && pass ? { user, pass } : undefined,
-    from,
-  };
-  cachedAt = now;
-  return cachedConfig;
+  await cacheSet(CACHE_KEY, config, CACHE_TTL_SECONDS);
+  return config;
 }
 
 /**
- * Invalidate the in-memory SMTP config cache.
+ * Invalidate the shared SMTP config cache.
  * Call this after SMTP settings are updated.
  */
-export function invalidateEmailCache(): void {
-  cachedConfig = null;
-  cachedAt = 0;
+export async function invalidateEmailCache(): Promise<void> {
+  await cacheDel(CACHE_KEY);
 }
 
 /**
@@ -88,28 +85,19 @@ export function invalidateEmailCache(): void {
  * Kept for backward compatibility with existing startup code.
  * The actual runtime config comes from SystemConfig via getEmailConfig().
  */
-export function initializeEmail(): void {
-  const host = process.env.SMTP_HOST;
-  const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-  const from = process.env.SMTP_FROM || 'Homelab Orchestrator <noreply@homelab.local>';
 
-  if (!host) {
+
+/**
+ * Bootstrap initializer — primes the shared SMTP config cache from process.env.
+ * Runtime code should use getEmailConfig(), which also checks SystemConfig.
+ */
+export async function initializeEmail(): Promise<void> {
+  const config = await getEmailConfig();
+  if (!config) {
     logger.log('Email notifications disabled: SMTP_HOST not configured');
     return;
   }
-
-  cachedConfig = {
-    host,
-    port,
-    secure: port === 465,
-    auth: user && pass ? { user, pass } : undefined,
-    from,
-  };
-  cachedAt = Date.now();
-
-  logger.log(`Email notifications enabled via ${host}:${port}`);
+  logger.log(`Email notifications enabled via ${config.host}:${config.port}`);
 }
 
 export async function isEmailEnabled(): Promise<boolean> {

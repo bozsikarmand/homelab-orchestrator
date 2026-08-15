@@ -10,6 +10,7 @@ import {
   JwtPayload,
 } from '../utils/jwt.js';
 import { validateApiKey, hasScope, ApiKeyRateLimitError } from '../services/api-keys.js';
+import { cacheGet, cacheSet, cacheDel } from '../lib/cache.js';
 import { AppError } from './error.js';
 import { enforceEnterprise } from './enterprise.js';
 import { ConfigService } from '../services/config.js';
@@ -30,47 +31,41 @@ declare global {
   }
 }
 
-// Cache auth mode to avoid DB lookup on every request
-let authModeCache: {
-  mode: 'bootstrap' | 'keycloak';
-  issuerUrl?: string;
-  clientId?: string;
-  cachedAt: number;
-} | null = null;
-const AUTH_MODE_CACHE_TTL = 30_000; // 30 seconds
+const AUTH_MODE_CACHE_KEY = 'cache:auth:mode';
+const AUTH_MODE_CACHE_TTL_SECONDS = 30;
 
 export async function getAuthMode(): Promise<{
   mode: 'bootstrap' | 'keycloak';
   issuerUrl?: string;
   clientId?: string;
 }> {
-  if (authModeCache && Date.now() - authModeCache.cachedAt < AUTH_MODE_CACHE_TTL) {
-    return authModeCache;
-  }
+  const cached = await cacheGet<{ mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string }>(
+    AUTH_MODE_CACHE_KEY
+  );
+  if (cached) return cached;
 
   const configService = new ConfigService();
   const keycloakConfig = await configService.getConfig('auth.keycloak');
 
+  let result: { mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string };
   if (keycloakConfig) {
     const parsed = typeof keycloakConfig === 'string' ? JSON.parse(keycloakConfig) : keycloakConfig;
     if (parsed.issuerUrl && parsed.enabled) {
-      authModeCache = {
-        mode: 'keycloak',
-        issuerUrl: parsed.issuerUrl,
-        clientId: parsed.clientId,
-        cachedAt: Date.now(),
-      };
-      return authModeCache;
+      result = { mode: 'keycloak', issuerUrl: parsed.issuerUrl, clientId: parsed.clientId };
+    } else {
+      result = { mode: 'bootstrap' };
     }
+  } else {
+    result = { mode: 'bootstrap' };
   }
 
-  authModeCache = { mode: 'bootstrap', cachedAt: Date.now() };
-  return authModeCache;
+  await cacheSet(AUTH_MODE_CACHE_KEY, result, AUTH_MODE_CACHE_TTL_SECONDS);
+  return result;
 }
 
 /** Invalidate the auth mode cache (called after Keycloak deploy/config change). */
-export function invalidateAuthModeCache(): void {
-  authModeCache = null;
+export async function invalidateAuthModeCache(): Promise<void> {
+  await cacheDel(AUTH_MODE_CACHE_KEY);
 }
 
 /**

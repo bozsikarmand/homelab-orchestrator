@@ -243,7 +243,7 @@ settingsRouter.put('/auth', requirePlatformAdmin, async (req, res, next) => {
 
     // Invalidate auth mode cache
     const { invalidateAuthModeCache } = await import('../middleware/auth.js');
-    invalidateAuthModeCache();
+    await invalidateAuthModeCache();
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
@@ -264,7 +264,7 @@ settingsRouter.delete('/auth', requirePlatformAdmin, async (req, res, next) => {
     await configService.deleteConfig('auth.keycloak');
 
     const { invalidateAuthModeCache } = await import('../middleware/auth.js');
-    invalidateAuthModeCache();
+    await invalidateAuthModeCache();
 
     await auditRequest(req, {
       action: 'CONFIG_UPDATED',
@@ -340,7 +340,7 @@ settingsRouter.put('/smtp', requirePlatformAdmin, async (req, res, next) => {
 
     // Invalidate runtime email cache so new config is picked up immediately
     const { invalidateEmailCache } = await import('../services/email.js');
-    invalidateEmailCache();
+    await invalidateEmailCache();
 
     // 2. Store in OpenBao (optional, for external consumers)
     const client = await getOpenBaoClient();

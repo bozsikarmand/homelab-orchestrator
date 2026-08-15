@@ -93,7 +93,7 @@ export async function rotateResendApiKey(): Promise<ExternalRotationResult> {
     }
   }
 
-  invalidateEmailCache();
+  await invalidateEmailCache();
 
   // 4. Validate the new key.
   try {
