@@ -18,7 +18,11 @@ export async function handleBackupCreate(job: Job): Promise<void> {
     ? await backupScheduleRepository.findUnique({ where: { id: scheduleId } })
     : null;
 
-  const retentionDays = schedule?.retentionDays ?? 7;
+  // F-P3-009: apply a global maximum retention policy if configured.
+  const maxRetention = Number(process.env.MAX_BACKUP_RETENTION_DAYS) || 0;
+  const scheduleRetention = schedule?.retentionDays ?? 7;
+  const retentionDays =
+    maxRetention > 0 ? Math.min(scheduleRetention, maxRetention) : scheduleRetention;
   const expiresAt = new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000);
 
   const backup = await backupRepository.create({
