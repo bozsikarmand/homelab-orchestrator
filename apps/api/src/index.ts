@@ -10,6 +10,7 @@ import { createServer } from 'http';
 import { verifyBootstrapToken, verifyKeycloakToken, extractKeycloakProfile } from './utils/jwt.js';
 import { createTerminalSession } from './services/terminal.js';
 import { getAuthMode } from './middleware/auth.js';
+import { canAccessService } from './middleware/rbac.js';
 import { prisma } from './lib/prisma.js';
 
 import { authRouter } from './routes/auth/index.js';
@@ -156,10 +157,28 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
-    createTerminalSession(ws, serviceId, (req as any).user, command).catch((err) => {
-      ws.send(JSON.stringify({ type: 'error', message: err.message }));
-      ws.close();
-    });
+    const wsUser = (req as any).user as WsUser;
+    canAccessService(
+      { userId: wsUser.userId, isPlatformAdmin: wsUser.isPlatformAdmin },
+      serviceId,
+      'MEMBER'
+    )
+      .then((allowed) => {
+        if (!allowed) {
+          ws.send(JSON.stringify({ type: 'error', message: 'Forbidden' }));
+          ws.close();
+          return;
+        }
+        createTerminalSession(ws, serviceId, wsUser, command).catch((err) => {
+          ws.send(JSON.stringify({ type: 'error', message: err.message }));
+          ws.close();
+        });
+      })
+      .catch((err) => {
+        logger.error('Terminal access check failed:', err instanceof Error ? err.message : err);
+        ws.send(JSON.stringify({ type: 'error', message: 'Internal error' }));
+        ws.close();
+      });
   } else {
     // Default: broadcast channel
     ws.on('close', () => {

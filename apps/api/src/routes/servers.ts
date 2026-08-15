@@ -12,6 +12,7 @@ import { requireOrg, requireServerAccess } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { createProvider } from '../providers/registry.js';
+import { checkPlanLimit } from '../services/license.js';
 
 export const serversRouter: Router = Router();
 
@@ -331,6 +332,15 @@ serversRouter.post('/', async (req, res, next) => {
 
     if (!provider || provider.orgId !== data.orgId) {
       throw new AppError(400, 'Invalid provider', 'INVALID_PROVIDER');
+    }
+
+    const planCheck = await checkPlanLimit(data.orgId, 'servers');
+    if (!planCheck.allowed) {
+      throw new AppError(
+        403,
+        `Server limit reached for current plan (${planCheck.current}/${planCheck.limit})`,
+        'PLAN_LIMIT_EXCEEDED'
+      );
     }
 
     const server = await serverRepository.create({

@@ -31,6 +31,10 @@ vi.mock('../repositories/service.js', () => ({
 import { getOpenBaoClient } from './openbao.js';
 import { encrypt } from './config.js';
 
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
 afterAll(() => {
   vi.unstubAllGlobals();
 });
@@ -80,5 +84,42 @@ describe('getOpenBaoClient root-token handling (F-P2d-008)', () => {
     );
     const stored = mockSetConfig.mock.calls[0][1];
     expect(stored.token).not.toBe(rootToken);
+  });
+
+  it('fails closed when the root token cannot be narrowed (F-P2-004)', async () => {
+    const rootToken = 'root-token';
+    mockFindUnique.mockResolvedValue({
+      key: 'secrets.openbao',
+      value: encrypt(JSON.stringify({ url: 'http://openbao:8200', token: rootToken })),
+      encrypted: true,
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        const path = new URL(url).pathname;
+        if (path.endsWith('/auth/token/lookup-self')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: { policies: ['root'] } }),
+          });
+        }
+        if (path.endsWith('/sys/policies/acl/homelab-orchestrator')) {
+          // Simulate a policy write failure (e.g. insufficient rights)
+          return Promise.resolve({
+            ok: false,
+            status: 403,
+            text: () => Promise.resolve('permission denied'),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      })
+    );
+
+    const client = await getOpenBaoClient();
+
+    expect(client).toBeNull();
+    expect(mockDeleteConfig).toHaveBeenCalledWith('secrets.openbao');
+    expect(mockSetConfig).not.toHaveBeenCalled();
   });
 });

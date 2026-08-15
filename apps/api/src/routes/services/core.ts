@@ -21,6 +21,7 @@ import { auditRequest } from '../../services/audit.js';
 import { decrypt } from '../../services/config.js';
 import { getOpenBaoClient } from '../../services/openbao.js';
 import { createProvider } from '../../providers/registry.js';
+import { checkPlanLimit } from '../../services/license.js';
 import multer from 'multer';
 import { readFileSync, unlinkSync } from 'fs';
 import { Client as SSHClient } from 'ssh2';
@@ -969,6 +970,15 @@ coreRouter.post('/org/:orgId', requireOrg('MEMBER'), async (req, res, next) => {
 
     if (!server || server.orgId !== orgId) {
       throw new AppError(404, 'Server not found', 'NOT_FOUND');
+    }
+
+    const planCheck = await checkPlanLimit(orgId, 'services');
+    if (!planCheck.allowed) {
+      throw new AppError(
+        403,
+        `Service limit reached for current plan (${planCheck.current}/${planCheck.limit})`,
+        'PLAN_LIMIT_EXCEEDED'
+      );
     }
 
     if (server.status !== 'READY' && server.status !== 'CONNECTED') {

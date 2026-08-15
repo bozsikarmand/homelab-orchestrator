@@ -5,8 +5,10 @@ vi.mock('../lib/prisma.js', () => ({
     server: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
+      create: vi.fn(),
       update: vi.fn().mockResolvedValue({ id: 'server-1', costPerHour: 0.5, costCurrency: 'EUR' }),
     },
+    provider: { findUnique: vi.fn() },
     orgMember: { findUnique: vi.fn() },
     auditLog: { create: vi.fn().mockResolvedValue({}) },
   },
@@ -26,11 +28,16 @@ vi.mock('../middleware/auth.js', () => ({
   requireResourceScope: (_resource: string) => (_req: any, _res: any, next: any) => next(),
 }));
 
+vi.mock('../services/license.js', () => ({
+  checkPlanLimit: vi.fn().mockResolvedValue({ allowed: true, limit: 1, current: 0 }),
+}));
+
 vi.mock('../lib/queue.js', () => ({
   jobQueue: { add: vi.fn() },
 }));
 
 import { prisma } from '../lib/prisma.js';
+import { checkPlanLimit } from '../services/license.js';
 import request from 'supertest';
 import express from 'express';
 import { serversRouter } from './servers.js';
@@ -45,6 +52,7 @@ const mockPrisma = prisma as unknown as {
   orgMember: { findUnique: ReturnType<typeof vi.fn> };
   auditLog: { create: ReturnType<typeof vi.fn> };
 };
+const mockCheckPlanLimit = checkPlanLimit as unknown as ReturnType<typeof vi.fn>;
 
 describe('Servers', () => {
   const app = express();
@@ -96,6 +104,43 @@ describe('Servers', () => {
 
       expect(res.status).toBe(403);
       expect(mockPrisma.server.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('POST /servers (F-P8-002)', () => {
+    it('creates a server when plan limit allows', async () => {
+      mockPrisma.orgMember.findUnique.mockResolvedValue({ id: 'member-1', role: 'ADMIN' });
+      mockPrisma.provider.findUnique.mockResolvedValue({ id: 'provider-1', orgId: 'org-1' });
+      mockPrisma.server.create.mockResolvedValue({ id: 'server-1', orgId: 'org-1' });
+      mockCheckPlanLimit.mockResolvedValue({ allowed: true, limit: 1, current: 0 });
+
+      const res = await request(app).post('/servers').send({
+        orgId: 'org-1',
+        providerId: 'provider-1',
+        name: 'Test Server',
+        ipAddress: '10.0.0.1',
+      });
+
+      expect(res.status).toBe(201);
+      expect(mockCheckPlanLimit).toHaveBeenCalledWith('org-1', 'servers');
+      expect(mockPrisma.server.create).toHaveBeenCalled();
+    });
+
+    it('rejects creation when plan limit is exceeded', async () => {
+      mockPrisma.orgMember.findUnique.mockResolvedValue({ id: 'member-1', role: 'ADMIN' });
+      mockPrisma.provider.findUnique.mockResolvedValue({ id: 'provider-1', orgId: 'org-1' });
+      mockCheckPlanLimit.mockResolvedValue({ allowed: false, limit: 1, current: 1 });
+
+      const res = await request(app).post('/servers').send({
+        orgId: 'org-1',
+        providerId: 'provider-1',
+        name: 'Test Server',
+        ipAddress: '10.0.0.1',
+      });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('PLAN_LIMIT_EXCEEDED');
+      expect(mockPrisma.server.create).not.toHaveBeenCalled();
     });
   });
 });

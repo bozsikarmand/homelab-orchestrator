@@ -30,6 +30,11 @@ declare global {
   }
 }
 
+interface AccessUser {
+  userId: string;
+  isPlatformAdmin: boolean;
+}
+
 /**
  * Require platform admin privileges.
  */
@@ -249,4 +254,43 @@ export function requireServiceAccess(minRole: OrgRole = 'VIEWER') {
       next(err);
     }
   };
+}
+
+/**
+ * Standalone service access check for non-Express contexts (e.g. WebSocket
+ * terminal upgrade). Mirrors the logic in requireServiceAccess.
+ */
+export async function canAccessService(
+  user: AccessUser,
+  serviceId: string,
+  minRole: OrgRole = 'VIEWER'
+): Promise<boolean> {
+  const service = await serviceRepository.findUnique({
+    where: { id: serviceId },
+    select: { orgId: true },
+  });
+
+  if (!service) return false;
+
+  if (user.isPlatformAdmin) return true;
+
+  const member = await orgMemberRepository.findUnique({
+    where: { orgId_userId: { orgId: service.orgId, userId: user.userId } },
+  });
+
+  if (!member) return false;
+
+  if (ROLE_HIERARCHY[member.role] < ROLE_HIERARCHY[minRole]) return false;
+
+  // Org OWNER/ADMIN bypass per-service restrictions
+  if (['OWNER', 'ADMIN'].includes(member.role)) return true;
+
+  // For MEMBER/VIEWER org roles, check per-service membership
+  const serviceMember = await serviceMemberRepository.findUnique({
+    where: { serviceId_userId: { serviceId, userId: user.userId } },
+  });
+
+  if (!serviceMember) return false;
+
+  return SERVICE_ROLE_HIERARCHY[serviceMember.role] >= SERVICE_ROLE_HIERARCHY[minRole as ServiceRole];
 }
