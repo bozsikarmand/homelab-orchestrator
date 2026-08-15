@@ -13,6 +13,7 @@ import KeycloakCallback from './pages/KeycloakCallback';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import Dpa from './pages/Dpa';
+import Accessibility from './pages/Accessibility';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Servers = lazy(() => import('./pages/Servers'));
@@ -145,6 +146,7 @@ export default function App() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/dpa" element={<Dpa />} />
+        <Route path="/accessibility" element={<Accessibility />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
             <Route path="/" element={<Dashboard />} />

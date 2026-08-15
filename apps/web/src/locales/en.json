@@ -1308,8 +1308,18 @@
   },
   "cookieConsent": {
     "title": "Cookie consent",
-    "message": "We use local storage only for essential features such as authentication, language, and theme. No third-party tracking cookies are used.",
-    "accept": "Accept",
-    "decline": "Decline"
+    "message": "We use local storage only for essential features such as authentication, language, and theme. Optional analytics or marketing cookies are blocked until you consent.",
+    "accept": "Accept all",
+    "decline": "Decline optional",
+    "privacyLink": "Learn more",
+    "manage": "Manage preferences",
+    "preferencesTitle": "Cookie preferences",
+    "essentialLabel": "Essential",
+    "essentialDescription": "Required for login, language, and theme.",
+    "analyticsLabel": "Analytics",
+    "analyticsDescription": "Helps us improve the platform.",
+    "marketingLabel": "Marketing",
+    "marketingDescription": "Used for relevant updates and offers.",
+    "savePreferences": "Save preferences"
   }
 }
