@@ -29,6 +29,64 @@ services:
       timeout: 5s
       retries: 5
 
+  api:
+    image: node:22-alpine
+    container_name: homelab-api-dev
+    working_dir: /app
+    env_file:
+      - .env.dev
+    ports:
+      - '3001:3001'
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/apps/api/node_modules
+      - /app/apps/web/node_modules
+      - /app/packages/shared/node_modules
+    command:
+      - sh
+      - -c
+      - |
+        corepack enable && corepack prepare pnpm@9 --activate
+        pnpm install
+        pnpm --filter @homelab/api exec prisma generate
+        pnpm --filter @homelab/api dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001/health/live || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    image: node:22-alpine
+    container_name: homelab-web-dev
+    working_dir: /app
+    env_file:
+      - .env.dev
+    ports:
+      - '8080:8080'
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/apps/api/node_modules
+      - /app/apps/web/node_modules
+      - /app/packages/shared/node_modules
+    command:
+      - sh
+      - -c
+      - |
+        corepack enable && corepack prepare pnpm@9 --activate
+        pnpm install
+        pnpm --filter @homelab/web dev -- --host 0.0.0.0 --port 8080
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:

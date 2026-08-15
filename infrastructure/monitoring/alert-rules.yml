@@ -1,0 +1,52 @@
+# Example Prometheus alert rules for Homelab Orchestrator (F-P6-004).
+# These rules assume the orchestrator exposes a /metrics endpoint and the
+# platform scrapes it with Prometheus.
+
+groups:
+  - name: homelab-orchestrator
+    rules:
+      - alert: HomelabDependencyDown
+        expr: up{job=~"orchestrator-(postgres|redis|openbao)"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Orchestrator dependency {{ $labels.job }} is down'
+          description: 'Postgres, Redis, or OpenBao has been unreachable for more than 2 minutes.'
+
+      - alert: HomelabApiDown
+        expr: up{job="orchestrator-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Orchestrator API is down'
+          description: 'The orchestrator API /metrics endpoint has been unreachable for more than 1 minute.'
+
+      - alert: HomelabHighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{job="orchestrator-api",status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job="orchestrator-api"}[5m]))
+          ) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'High API error rate'
+          description: '5xx rate is above 1% over the last 5 minutes.'
+
+      - alert: HomelabBackupTooOld
+        expr: |
+          (
+            time() - homelab_backup_last_success_timestamp{job="orchestrator-api"}
+          ) > (
+            homelab_backup_interval_seconds{job="orchestrator-api"} + 3600
+          )
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Backup is older than expected'
+          description: 'The latest successful backup for {{ $labels.schedule }} is older than its interval plus grace period.'

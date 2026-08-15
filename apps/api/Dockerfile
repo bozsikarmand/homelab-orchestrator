@@ -60,19 +60,21 @@ RUN apk add --no-cache build-base python3 make g++ && \
 FROM node:22-alpine@sha256:76789712cd1ae89a1225eac9077010d68987a423588042dac30446f502f1858c AS production
 
 # Security patches + runtime dependencies
+# F-P4-007: pin runtime package versions for reproducible builds.
+# These versions match the node:22-alpine digest pinned above.
 RUN apk upgrade --no-cache && apk add --no-cache \
-  openssh-client \
-  rsync \
-  postgresql16-client \
-  restic \
-  curl \
-  unzip \
-  jq \
-  git \
-  su-exec \
-  ansible \
-  ca-certificates \
-  openssl
+  openssh-client-default=10.3_p1-r0 \
+  rsync=3.4.3-r1 \
+  postgresql16-client=16.15-r0 \
+  restic=0.18.1-r7 \
+  curl=8.21.0-r0 \
+  unzip=6.0-r16 \
+  jq=1.8.1-r0 \
+  git=2.54.0-r0 \
+  su-exec=0.3-r0 \
+  ansible=14.0.0-r0 \
+  ca-certificates=20260611-r0 \
+  openssl=3.5.7-r0
 
 # Install Cosign (multi-arch) for optional runtime image signature verification (F-P4-003)
 ARG COSIGN_VERSION=2.4.1

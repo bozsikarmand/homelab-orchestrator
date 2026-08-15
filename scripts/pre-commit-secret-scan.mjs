@@ -11,10 +11,11 @@
 import { execSync } from 'child_process';
 
 const SKIP_LINE_PATTERNS = [
-  // CI/E2E test secrets are intentionally non-sensitive placeholders.
-  /JWT_SECRET:\s*['"`](ci|e2e)-test-/,
-  /CONFIG_ENCRYPTION_KEY:\s*['"`](ci|e2e)-test-/,
-  /DATABASE_URL:\s*['"`]postgresql:\/\/[^:\s]+:testpassword@/,
+  // CI/E2E test secrets and documented dev placeholders are intentionally
+  // non-sensitive and checked into the repo as examples/templates.
+  /JWT_SECRET\s*[:=]\s*['"`]?(ci|e2e)-test-|change-me-in-development/,
+  /CONFIG_ENCRYPTION_KEY\s*[:=]\s*['"`]?(ci|e2e)-test-|change-me-in-development/,
+  /DATABASE_URL\s*[:=]\s*['"`]?postgresql:\/\/[^:\s]+:testpassword@/,
 ];
 
 const PATTERNS = [
