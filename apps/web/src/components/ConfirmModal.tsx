@@ -114,10 +114,11 @@ export function ConfirmModal({
 
         {requirePassword && (
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label htmlFor="confirm-password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               {t('confirm.passwordLabel', { defaultValue: 'Enter your password to confirm' })}
             </label>
             <input
+              id="confirm-password"
               type="password"
               value={password}
               onChange={(e) => {
