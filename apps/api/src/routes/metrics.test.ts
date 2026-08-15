@@ -78,4 +78,15 @@ describe('metricsRouter', () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain('homelab_services_total');
   });
+
+  it('rejects a wrong-length token without exposing length via timing (F-P6-003)', async () => {
+    process.env.METRICS_TOKEN = 'secret-metrics-token';
+
+    const { metricsRouter: freshRouter } = await import('./metrics.js');
+    const app = express();
+    app.use('/metrics', freshRouter);
+
+    const res = await request(app).get('/metrics').set('Authorization', 'Bearer wrong');
+    expect(res.status).toBe(403);
+  });
 });

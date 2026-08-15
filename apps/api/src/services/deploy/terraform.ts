@@ -83,65 +83,147 @@ async function getOrchestratorPublicKey(): Promise<string | null> {
   return cachedOrchestratorPubKey;
 }
 
+const AWS_CREDENTIALS_FILE = '.aws-credentials';
+
 /**
- * Write a provider.tf file to the workspace for Proxmox SSH access.
- * The bpg/proxmox provider needs SSH to upload cloud-init files to the node.
+ * Write provider credential files and provider.tf to the workspace.
+ *
+ * Credentials are written to files with 0o600 permissions and referenced from
+ * the provider configuration instead of being passed via process environment
+ * variables (F-P2-001). The caller is responsible for deleting these files
+ * after Terraform finishes.
  */
 export async function writeProviderConfig(
   workspacePath: string,
   provider: Provider
 ): Promise<void> {
-  if (provider.type !== 'PROXMOX') return;
-
   const creds = provider.credentials as Record<string, unknown>;
 
-  // Write SSH private key to file if provided in credentials (fallback for non-containerized)
-  if (creds.sshPrivateKey) {
-    const sshKeyPath = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
-    const mountedKeyExists = await fs
-      .access(sshKeyPath)
-      .then(() => true)
-      .catch(() => false);
-    if (!mountedKeyExists) {
-      const keyPath = path.join(workspacePath, '.proxmox-ssh-key');
-      const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
-      await fs.writeFile(keyPath, keyContent, { mode: 0o600 });
+  if (provider.type === 'PROXMOX') {
+    // Write SSH private key to file if provided in credentials (fallback for non-containerized)
+    let sshKeyFile = process.env.SSH_KEY_PATH || '/run/secrets/ssh_key';
+    if (creds.sshPrivateKey) {
+      const mountedKeyExists = await fs
+        .access(sshKeyFile)
+        .then(() => true)
+        .catch(() => false);
+      if (!mountedKeyExists) {
+        sshKeyFile = path.join(workspacePath, '.proxmox-ssh-key');
+        const keyContent = String(creds.sshPrivateKey).trimEnd() + '\n';
+        await fs.writeFile(sshKeyFile, keyContent, { mode: 0o600 });
+      }
     }
+
+    const nodeName = String(creds.node || 'pve');
+    const endpoint = String(creds.endpoint || '');
+    const sshHost = endpoint.replace(/^https?:\/\//, '').replace(/:\d+$/, '');
+
+    const apiToken =
+      creds.tokenId && creds.tokenSecret
+        ? `${creds.tokenId}=${creds.tokenSecret}`
+        : creds.apiToken
+          ? String(creds.apiToken)
+          : '';
+
+    const lines = [
+      'terraform {',
+      '  required_providers {',
+      '    proxmox = {',
+      '      source  = "bpg/proxmox"',
+      '      version = ">= 0.70.0"',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'provider "proxmox" {',
+    ];
+    if (endpoint) lines.push(`  endpoint = ${JSON.stringify(endpoint)}`);
+    if (apiToken) lines.push(`  api_token = ${JSON.stringify(apiToken)}`);
+    if (creds.insecureTls) lines.push('  insecure = true');
+    lines.push('  ssh {');
+    lines.push(`    username    = ${JSON.stringify(creds.sshUsername || 'root')}`);
+    lines.push(`    private_key = file(${JSON.stringify(sshKeyFile)})`);
+    lines.push('    agent       = false');
+    lines.push('    node {');
+    lines.push(`      name    = ${JSON.stringify(nodeName)}`);
+    lines.push(`      address = ${JSON.stringify(sshHost)}`);
+    lines.push('    }');
+    lines.push('  }');
+    lines.push('}');
+    lines.push('');
+
+    await fs.writeFile(path.join(workspacePath, 'provider.tf'), lines.join('\n'));
+    return;
   }
 
-  const nodeName = String(creds.node || 'pve');
-  const endpoint = String(creds.endpoint || '');
-  const sshHost = endpoint.replace(/^https?:\/\//, '').replace(/:\d+$/, '');
+  if (provider.type === 'HETZNER') {
+    const token = creds.apiToken ? String(creds.apiToken) : '';
+    const lines = [
+      'terraform {',
+      '  required_providers {',
+      '    hcloud = {',
+      '      source  = "hetznercloud/hcloud"',
+      '      version = ">= 1.48.0"',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'provider "hcloud" {',
+      token ? `  token = ${JSON.stringify(token)}` : '',
+      '}',
+      '',
+    ];
+    await fs.writeFile(path.join(workspacePath, 'provider.tf'), lines.join('\n'));
+    return;
+  }
 
-  const providerTf = [
-    'terraform {',
-    '  required_providers {',
-    '    proxmox = {',
-    '      source  = "bpg/proxmox"',
-    '      version = ">= 0.70.0"',
-    '    }',
-    '  }',
-    '}',
-    '',
-    'provider "proxmox" {',
-    '  ssh {',
-    '    username    = "root"',
-    `    private_key = file("${process.env.SSH_KEY_PATH || '/run/secrets/ssh_key'}")`,
-    '    agent       = false',
-    '    node {',
-    `      name    = "${nodeName}"`,
-    `      address = "${sshHost}"`,
-    '    }',
-    '  }',
-    '}',
-    '',
-  ].join('\n');
+  if (provider.type === 'AWS') {
+    const accessKeyId = creds.accessKeyId ? String(creds.accessKeyId) : '';
+    const secretAccessKey = creds.secretAccessKey ? String(creds.secretAccessKey) : '';
+    if (accessKeyId && secretAccessKey) {
+      const credsPath = path.join(workspacePath, AWS_CREDENTIALS_FILE);
+      await fs.writeFile(
+        credsPath,
+        `[default]\naws_access_key_id = ${accessKeyId}\naws_secret_access_key = ${secretAccessKey}\n`,
+        { mode: 0o600 }
+      );
+    }
 
-  await fs.writeFile(path.join(workspacePath, 'provider.tf'), providerTf);
+    const lines = [
+      'terraform {',
+      '  required_providers {',
+      '    aws = {',
+      '      source  = "hashicorp/aws"',
+      '      version = ">= 5.0"',
+      '    }',
+      '  }',
+      '}',
+      '',
+    ];
+    await fs.writeFile(path.join(workspacePath, 'provider.tf'), lines.join('\n'));
+  }
+}
+
+/**
+ * Delete provider credential files created by writeProviderConfig.
+ */
+export async function cleanupProviderCredentials(workspacePath: string): Promise<void> {
+  const files = ['provider.tf', AWS_CREDENTIALS_FILE, '.proxmox-ssh-key'];
+  for (const file of files) {
+    const filePath = path.join(workspacePath, file);
+    await fs.rm(filePath, { force: true }).catch(() => {});
+  }
 }
 
 /**
  * Build provider-specific environment variables for Terraform.
+ *
+ * Secrets are intentionally NOT placed in environment variables because they
+ * are visible in /proc/<pid>/environ to any process running as the same UID
+ * (F-P2-001). Instead, writeProviderConfig() writes credential files and the
+ * provider blocks reference those files. This function only returns:
+ *  - file-path env vars that point to credential files (not secrets themselves)
+ *  - non-sensitive configuration such as regions
  */
 export function buildTfEnv(provider: Provider): Record<string, string> {
   const creds = provider.credentials as Record<string, unknown>;
@@ -149,31 +231,26 @@ export function buildTfEnv(provider: Provider): Record<string, string> {
 
   switch (provider.type) {
     case 'PROXMOX': {
-      if (creds.endpoint) env.PROXMOX_VE_ENDPOINT = String(creds.endpoint);
-
-      if (creds.tokenId && creds.tokenSecret) {
-        env.PROXMOX_VE_API_TOKEN = `${creds.tokenId}=${creds.tokenSecret}`;
-      } else if (creds.apiToken) {
-        env.PROXMOX_VE_API_TOKEN = String(creds.apiToken);
-      }
-
-      if (creds.sshUsername) env.PROXMOX_VE_SSH_USERNAME = String(creds.sshUsername);
-      if (creds.sshPrivateKey) env.PROXMOX_VE_SSH_PRIVATE_KEY = String(creds.sshPrivateKey);
-      env.PROXMOX_VE_SSH_AGENT = 'false';
-
-      if (creds.insecureTls) env.PROXMOX_VE_INSECURE = '1';
+      // Credentials are in provider.tf (api_token, endpoint, ssh key file).
+      // Nothing secret should be exported here.
+      if (creds.region) env.PROXMOX_VE_ZONE = String(creds.region);
       break;
     }
 
-    case 'HETZNER':
-      if (creds.apiToken) env.HCLOUD_TOKEN = String(creds.apiToken);
+    case 'HETZNER': {
+      // Token is written into provider.tf by writeProviderConfig.
       break;
+    }
 
-    case 'AWS':
-      if (creds.accessKeyId) env.AWS_ACCESS_KEY_ID = String(creds.accessKeyId);
-      if (creds.secretAccessKey) env.AWS_SECRET_ACCESS_KEY = String(creds.secretAccessKey);
+    case 'AWS': {
+      if (creds.accessKeyId && creds.secretAccessKey) {
+        // Terraform/AWS provider reads shared credentials file when this env
+        // var points to it. The env var itself is only a path, not a secret.
+        env.AWS_SHARED_CREDENTIALS_FILE = `./${AWS_CREDENTIALS_FILE}`;
+      }
       if (creds.region) env.AWS_DEFAULT_REGION = String(creds.region);
       break;
+    }
   }
 
   return env;

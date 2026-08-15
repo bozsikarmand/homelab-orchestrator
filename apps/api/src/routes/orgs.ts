@@ -22,7 +22,7 @@ import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
-import { getConfigService } from '../services/config.js';
+import { getConfigService, encrypt, decrypt } from '../services/config.js';
 import { getOpenBaoClient } from '../services/openbao.js';
 import { jobQueue } from '../lib/queue.js';
 import YAML from 'yaml';
@@ -566,10 +566,15 @@ orgsRouter.put('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, re
       })
       .parse(req.body);
 
+    const encryptedBody = {
+      ...body,
+      bindPassword: encrypt(body.bindPassword),
+    };
+
     const config = await ldapDirectoryConfigRepository.upsert({
       where: { orgId },
-      create: { orgId, ...body },
-      update: body,
+      create: { orgId, ...encryptedBody },
+      update: encryptedBody,
     });
 
     res.json({ config: { ...config, bindPassword: undefined } });

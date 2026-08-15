@@ -290,6 +290,20 @@ describe('requireScope', () => {
     const err = await runScope(req, 'services:write');
     expect(err).toBeDefined();
   });
+
+  it('rejects a JWT user without org context (F-P2-011)', async () => {
+    const req: Partial<Request> = {
+      user: {
+        userId: 'user-1',
+        email: 'test@example.com',
+        orgId: 'org-1',
+        // orgRole intentionally missing
+      },
+    };
+    const err = await runScope(req, 'servers:read');
+    expect(err).toBeDefined();
+    expect((err as Error).message).toMatch(/organization context required/i);
+  });
 });
 
 describe('requireResourceScope', () => {

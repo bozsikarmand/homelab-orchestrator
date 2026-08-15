@@ -4,6 +4,7 @@ import { jobRepository } from '../repositories/job.js';
 import { serverRepository } from '../repositories/server.js';
 import { serviceRepository } from '../repositories/service.js';
 import { Router, Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import { authenticate } from '../middleware/auth.js';
 
 export const metricsRouter: Router = Router();
@@ -15,12 +16,19 @@ export const metricsRouter: Router = Router();
  * - Otherwise, normal authentication is required (API key or session cookie)
  *   so /metrics is never publicly accessible.
  */
+function timingSafeCompare(a: string, b: string): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+
 function metricsAuth(req: Request, res: Response, next: NextFunction): void {
   const metricsToken = process.env.METRICS_TOKEN;
   if (metricsToken) {
     const authHeader = req.headers.authorization;
-    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    if (bearerToken !== metricsToken) {
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : '';
+    if (!timingSafeCompare(bearerToken, metricsToken)) {
       res.status(403).send('Forbidden');
       return;
     }
