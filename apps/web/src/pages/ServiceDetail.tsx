@@ -1768,12 +1768,9 @@ export default function ServiceDetail() {
     });
   };
 
-  if (isLoading) return <CardSkeleton />;
-
-  const service = data?.service;
-  if (!service) return <p className="text-gray-500 dark:text-gray-400">{t('services.notFound')}</p>;
-
   useEffect(() => {
+    const service = data?.service;
+    if (!service) return;
     setServiceCostForm({
       monthlyCost: String(service.monthlyCost || 0),
       costCurrency: service.costCurrency || 'EUR',
@@ -1799,21 +1796,12 @@ export default function ServiceDetail() {
       ingressEnabled: meshPolicyData?.policy?.ingressEnabled ?? true,
       allowedServices: meshPolicyData?.policy?.allowedServices ?? [],
     });
-  }, [
-    service.monthlyCost,
-    service.costCurrency,
-    service.autoScaleEnabled,
-    service.autoScaleMinReplicas,
-    service.autoScaleMaxReplicas,
-    service.autoScaleCpuThreshold,
-    service.autoScaleMemoryThreshold,
-    service.healthCheckPath,
-    service.healthCheckPort,
-    service.deploymentMode,
-    service.activeColor,
-    service.canaryWeight,
-    meshPolicyData?.policy,
-  ]);
+  }, [data?.service, meshPolicyData?.policy]);
+
+  if (isLoading) return <CardSkeleton />;
+
+  const service = data?.service;
+  if (!service) return <p className="text-gray-500 dark:text-gray-400">{t('services.notFound')}</p>;
 
   const outputs = service.outputs as Record<string, any> | null;
 
