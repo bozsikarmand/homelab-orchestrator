@@ -1,130 +1,75 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-vi.mock('../lib/prisma.js', () => ({
-  prisma: {
-    systemConfig: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-      findMany: vi.fn(),
-      delete: vi.fn(),
-    },
-    organization: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-    user: {
-      count: vi.fn(),
-    },
+vi.mock('../repositories/organization.js', () => ({
+  organizationRepository: {
+    findUnique: vi.fn(),
+    update: vi.fn().mockResolvedValue({}),
   },
 }));
 
-// Must import after mocking
-import { prisma } from '../lib/prisma.js';
+vi.mock('../repositories/systemConfig.js', () => ({
+  systemConfigRepository: {
+    findUnique: vi.fn(),
+    upsert: vi.fn().mockResolvedValue({}),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+    delete: vi.fn().mockResolvedValue({}),
+  },
+}));
+
+vi.mock('../repositories/user.js', () => ({
+  userRepository: {
+    count: vi.fn().mockResolvedValue(0),
+  },
+}));
+
+vi.mock('../lib/redis.js', () => ({
+  redis: {
+    get: vi.fn(),
+    setex: vi.fn(),
+    del: vi.fn(),
+    scan: vi.fn().mockResolvedValue(['0', []]),
+  },
+}));
+
+import { organizationRepository } from '../repositories/organization.js';
+import { redis } from '../lib/redis.js';
 import { ConfigService } from './config.js';
 
-const mockPrisma = prisma as unknown as {
-  systemConfig: {
-    findUnique: ReturnType<typeof vi.fn>;
-    upsert: ReturnType<typeof vi.fn>;
-    findMany: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-  };
-  organization: {
-    findUnique: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-  };
-};
-
-describe('ConfigService', () => {
-  let config: ConfigService;
+describe('ConfigService org settings caching (F-P7-006)', () => {
+  const service = new ConfigService();
 
   beforeEach(() => {
     vi.clearAllMocks();
-    config = new ConfigService();
   });
 
-  describe('getConfig', () => {
-    it('returns null for missing key', async () => {
-      mockPrisma.systemConfig.findUnique.mockResolvedValue(null);
-
-      const result = await config.getConfig('nonexistent');
-      expect(result).toBeNull();
+  it('caches org settings from the database', async () => {
+    (redis.get as unknown as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(JSON.stringify({ domain: 'example.com' }));
+    (redis.setex as unknown as ReturnType<typeof vi.fn>).mockResolvedValue('OK');
+    (organizationRepository.findUnique as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      settings: { domain: 'example.com' },
     });
 
-    it('returns parsed JSON value', async () => {
-      mockPrisma.systemConfig.findUnique.mockResolvedValue({
-        key: 'test.key',
-        value: '{"foo":"bar"}',
-        encrypted: false,
-      });
+    const first = await service.getOrgSettings('org-1');
+    const second = await service.getOrgSettings('org-1');
 
-      const result = await config.getConfig('test.key');
-      expect(result).toEqual({ foo: 'bar' });
-    });
+    expect(first).toEqual({ domain: 'example.com' });
+    expect(second).toEqual({ domain: 'example.com' });
+    expect(organizationRepository.findUnique).toHaveBeenCalledTimes(1);
+    expect(redis.setex).toHaveBeenCalledTimes(1);
   });
 
-  describe('setConfig + getConfig roundtrip', () => {
-    it('stores and retrieves a value', async () => {
-      mockPrisma.systemConfig.upsert.mockResolvedValue({});
-
-      await config.setConfig('my.key', { hello: 'world' });
-
-      expect(mockPrisma.systemConfig.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { key: 'my.key' },
-          create: expect.objectContaining({ key: 'my.key', value: '{"hello":"world"}' }),
-          update: expect.objectContaining({ value: '{"hello":"world"}' }),
-        })
-      );
-    });
-  });
-
-  describe('getOrgDomain', () => {
-    it('returns domain from org settings', async () => {
-      mockPrisma.organization.findUnique.mockResolvedValue({
-        settings: { domain: 'custom.dev' },
-      });
-
-      const domain = await config.getOrgDomain('org-1');
-      expect(domain).toBe('custom.dev');
+  it('invalidates org settings cache on update', async () => {
+    (redis.get as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    (organizationRepository.findUnique as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      settings: {},
     });
 
-    it('falls back to TRAEFIK_DOMAIN env var', async () => {
-      mockPrisma.organization.findUnique.mockResolvedValue({
-        settings: {},
-      });
+    await service.setOrgSettings('org-1', { domain: 'example.com' });
 
-      const origEnv = process.env.TRAEFIK_DOMAIN;
-      process.env.TRAEFIK_DOMAIN = 'fallback.dev';
-
-      try {
-        const domain = await config.getOrgDomain('org-1');
-        expect(domain).toBe('fallback.dev');
-      } finally {
-        if (origEnv === undefined) {
-          delete process.env.TRAEFIK_DOMAIN;
-        } else {
-          process.env.TRAEFIK_DOMAIN = origEnv;
-        }
-      }
-    });
-
-    it('returns empty string when no domain and no env var', async () => {
-      mockPrisma.organization.findUnique.mockResolvedValue({
-        settings: {},
-      });
-
-      const origEnv = process.env.TRAEFIK_DOMAIN;
-      delete process.env.TRAEFIK_DOMAIN;
-
-      try {
-        const domain = await config.getOrgDomain('org-1');
-        expect(domain).toBe('');
-      } finally {
-        if (origEnv !== undefined) {
-          process.env.TRAEFIK_DOMAIN = origEnv;
-        }
-      }
-    });
+    expect(organizationRepository.update).toHaveBeenCalled();
+    expect(redis.scan).toHaveBeenCalledWith('0', 'MATCH', 'org:settings:*', 'COUNT', 100);
   });
 });

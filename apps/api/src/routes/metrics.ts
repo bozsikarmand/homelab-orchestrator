@@ -4,6 +4,7 @@ import { jobRepository } from '../repositories/job.js';
 import { serverRepository } from '../repositories/server.js';
 import { serviceRepository } from '../repositories/service.js';
 import { Router, Request, Response, NextFunction } from 'express';
+import { getRequestMetrics } from '../middleware/requestLogger.js';
 import crypto from 'crypto';
 import { authenticate } from '../middleware/auth.js';
 
@@ -138,6 +139,26 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
       );
     }
 
+    // --- HTTP request metrics (F-P6-006) ---
+    const requestMetrics = getRequestMetrics();
+    lines.push('# HELP homelab_http_requests_total Total HTTP requests');
+    lines.push('# TYPE homelab_http_requests_total counter');
+    for (const [method, count] of Object.entries(requestMetrics.byMethod)) {
+      lines.push(`homelab_http_requests_total{method="${method}"} ${count}`);
+    }
+
+    lines.push('# HELP homelab_http_request_duration_seconds HTTP request duration');
+    lines.push('# TYPE homelab_http_request_duration_seconds histogram');
+    for (const bucket of requestMetrics.durationBucketDefs) {
+      const count = requestMetrics.durationBuckets[String(bucket)] || 0;
+      lines.push(`homelab_http_request_duration_seconds_bucket{le="${bucket}"} ${count}`);
+    }
+    lines.push(
+      `homelab_http_request_duration_seconds_bucket{le="+Inf"} ${requestMetrics.durationBuckets['+Inf'] || 0}`
+    );
+    lines.push(`homelab_http_request_duration_seconds_sum ${requestMetrics.durationSumSeconds}`);
+    lines.push(`homelab_http_request_duration_seconds_count ${requestMetrics.durationCount}`);
+
     // --- API info ---
     const uptimeSeconds = Math.floor((Date.now() - startTime) / 1000);
     lines.push('# HELP homelab_api_uptime_seconds API uptime in seconds');
@@ -176,7 +197,7 @@ metricsRouter.get('/', metricsAuth, async (_req: Request, res: Response) => {
 
     res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
     res.send(body);
-  } catch (err) {
+  } catch (_err) {
     res.status(500).send('# Error generating metrics\n');
   }
 });

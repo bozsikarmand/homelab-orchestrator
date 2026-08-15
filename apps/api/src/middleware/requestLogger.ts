@@ -54,6 +54,12 @@ const endpointCounts: Record<string, number> = {};
 const recentDurations: number[] = [];
 const MAX_RECENT_DURATIONS = 100;
 
+// Prometheus histogram buckets in seconds
+const DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+const durationBucketCounts: Record<string, number> = {};
+let durationSumSeconds = 0;
+let durationCount = 0;
+
 /**
  * Request logging middleware — emits structured logs and keeps rolling counters.
  * Attaches a correlation ID to every request and returns it in the X-Request-Id header.
@@ -81,6 +87,17 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     if (recentDurations.length > MAX_RECENT_DURATIONS) {
       recentDurations.shift();
     }
+
+    const durationSeconds = roundedDuration / 1000;
+    durationSumSeconds += durationSeconds;
+    durationCount++;
+    for (const bucket of DURATION_BUCKETS) {
+      if (durationSeconds <= bucket) {
+        const key = String(bucket);
+        durationBucketCounts[key] = (durationBucketCounts[key] || 0) + 1;
+      }
+    }
+    durationBucketCounts['+Inf'] = (durationBucketCounts['+Inf'] || 0) + 1;
 
     const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
     const payload = {
@@ -130,6 +147,10 @@ export function getRequestMetrics() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
       .map(([endpoint, count]) => ({ endpoint, count })),
+    durationBuckets: { ...durationBucketCounts },
+    durationSumSeconds,
+    durationCount,
+    durationBucketDefs: [...DURATION_BUCKETS],
   };
 }
 
@@ -137,7 +158,10 @@ export function resetMetrics() {
   totalRequests = 0;
   totalErrors = 0;
   recentDurations.length = 0;
+  durationSumSeconds = 0;
+  durationCount = 0;
   Object.keys(statusCounts).forEach((key) => delete statusCounts[Number(key)]);
   Object.keys(methodCounts).forEach((key) => delete methodCounts[key]);
   Object.keys(endpointCounts).forEach((key) => delete endpointCounts[key]);
+  Object.keys(durationBucketCounts).forEach((key) => delete durationBucketCounts[key]);
 }

@@ -2,6 +2,7 @@ import { organizationRepository } from '../repositories/organization.js';
 import { systemConfigRepository } from '../repositories/systemConfig.js';
 import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
+import { cacheAside, cacheInvalidateTag } from '../lib/cache.js';
 import crypto from 'crypto';
 
 // =============================================================================
@@ -330,11 +331,17 @@ export class ConfigService {
   // ---------------------------------------------------------------------------
 
   async getOrgSettings(orgId: string): Promise<Record<string, unknown>> {
-    const org = await organizationRepository.findUnique({
-      where: { id: orgId },
-      select: { settings: true },
-    });
-    return (org?.settings as Record<string, unknown>) ?? {};
+    return cacheAside(
+      `org:settings:${orgId}`,
+      async () => {
+        const org = await organizationRepository.findUnique({
+          where: { id: orgId },
+          select: { settings: true },
+        });
+        return (org?.settings as Record<string, unknown>) ?? {};
+      },
+      { ttlSeconds: 60, tags: ['org:settings'] }
+    );
   }
 
   async getOrgSetting<T = unknown>(orgId: string, key: string): Promise<T | null> {
@@ -358,6 +365,7 @@ export class ConfigService {
       where: { id: orgId },
       data: { settings: settings as object },
     });
+    await cacheInvalidateTag('org:settings');
   }
 
   /**

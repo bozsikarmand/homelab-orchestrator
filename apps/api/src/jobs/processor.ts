@@ -32,6 +32,7 @@ import { handleBackupCreate } from './handlers/backup-create.js';
 import { handleBackupRestore } from './handlers/backup-restore.js';
 import { handleBackupCleanup } from './handlers/backup-cleanup.js';
 import { handleBackupVerify } from './handlers/backup-verify.js';
+import { handleBackupRestoreDrill } from './handlers/backup-restore-drill.js';
 import { handleBackupKeyRotation } from './handlers/backup-key-rotation.js';
 import { handleBackupReplication } from './handlers/backup-replication.js';
 import { handleBackupIntegrityReport } from './handlers/backup-integrity-report.js';
@@ -77,6 +78,7 @@ const handlers: Record<string, JobHandler> = {
   'backup-restore': handleBackupRestore,
   'backup-cleanup': handleBackupCleanup,
   'backup-verify': handleBackupVerify,
+  'backup-restore-drill': handleBackupRestoreDrill,
   'backup-key-rotation': handleBackupKeyRotation,
   'backup-replication': handleBackupReplication,
   'backup-integrity-report': handleBackupIntegrityReport,
@@ -528,6 +530,17 @@ async function initializeBackupSchedules() {
     {
       repeat: { pattern: '0 2 * * *' },
       jobId: 'backup-verify-daily',
+    }
+  );
+
+  // Weekly restore drill — restores the latest Postgres dump to an isolated
+  // container and runs a smoke test (F-P6-005).
+  await jobQueue.add(
+    'backup-restore-drill',
+    { jobId: 'backup-restore-drill-weekly' },
+    {
+      repeat: { pattern: '0 4 * * 0' },
+      jobId: 'backup-restore-drill-weekly',
     }
   );
 
