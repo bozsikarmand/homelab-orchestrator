@@ -1,10 +1,6 @@
 [
   {
     "image": "ghcr.io/ente-io/server:latest",
-    "reason": "GHCR returns 403 for all unauthenticated manifest inspection; no public Docker Hub equivalent found."
-  },
-  {
-    "image": "ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}",
-    "reason": "The 'release' tag does not exist for the machine-learning image, and ghcr.io/immich-app is currently too slow/rate-limited to resolve a concrete version tag digest."
+    "reason": "GHCR returns 403 for all unauthenticated manifest inspection; no public Docker Hub or GitLab equivalent found."
   }
 ]
