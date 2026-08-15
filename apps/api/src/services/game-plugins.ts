@@ -268,7 +268,7 @@ export async function installPlugin(
   target: SshTarget,
   source: PluginSource,
   id: string,
-  options?: { gameType?: string }
+  options?: { gameType?: string; sha256?: string }
 ): Promise<{ filename: string; kind: PluginKind; mcVersion: string | null }> {
   // Detect the running MC version up front so the Modrinth lookup can pick a
   // compatible release. Spiget doesn't expose version compat reliably so we
@@ -302,6 +302,10 @@ export async function installPlugin(
   // to relabel the entire tree on start; if our root-owned files have the
   // wrong SELinux label the relabel fails with EPERM and the container
   // exits 126 before it ever boots Paper.
+  const checksumVerify = options?.sha256
+    ? `echo '${options.sha256.toLowerCase()}  ${tmpPath}' | sha256sum -c - || ` +
+      `(rm -f '${tmpPath}'; echo 'SHA256 checksum mismatch — plugin download may have been tampered with' >&2; exit 1)`
+    : '';
   const cmd = [
     `sudo mkdir -p ${targetDir}`,
     `sudo chown --reference=${DATA_DIR} ${targetDir}`,
@@ -311,11 +315,12 @@ export async function installPlugin(
     // valid jar. Anything else (HTML, JSON, redirect page) is rejected.
     `head -c 4 '${tmpPath}' | od -An -tx1 | tr -d ' \\n' | grep -qx '504b0304' || ` +
       `(rm -f '${tmpPath}'; echo 'downloaded file is not a valid jar (probably an HTML redirect page — try the other source)' >&2; exit 1)`,
+    checksumVerify,
     `sudo mv '${tmpPath}' '${finalPath}'`,
     `sudo chown --reference=${DATA_DIR} '${finalPath}'`,
     `command -v chcon >/dev/null && sudo chcon --reference=${DATA_DIR} '${finalPath}' 2>/dev/null || true`,
     `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
-  ].join(' && ');
+  ].filter(Boolean).join(' && ');
 
   await sshCommand(target, cmd, 600000);
   return { filename: meta.filename, kind: meta.kind, mcVersion };
