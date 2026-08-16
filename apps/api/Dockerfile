@@ -118,6 +118,7 @@ COPY --from=build /app/apps/api/dist/ apps/api/dist/
 COPY --from=build /app/apps/api/prisma/ apps/api/prisma/
 COPY apps/api/prisma.config.mjs apps/api/
 COPY --from=build /app/packages/shared/dist/ packages/shared/dist/
+COPY apps/api/src/openapi.json apps/api/dist/openapi.json
 
 # Copy service catalog + terraform modules (needed at runtime)
 COPY packages/services/ packages/services/
