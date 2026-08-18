@@ -1,0 +1,421 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Deploy the full homelab stack from the bootstrap VM.
+# This script expects to run as the deploy user on the bootstrap VM,
+# with /home/deploy/.env sourced and SSH keys available.
+
+export LC_ALL=C
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+TERRAFORM_DIR="$REPO_ROOT/infrastructure/terraform"
+PROJECTS_DIR="$(cd "$REPO_ROOT/.." && pwd)"
+
+# ---------------------------------------------------------------------------
+# Defaults
+# ---------------------------------------------------------------------------
+PROXMOX_NODE="${PROXMOX_NODE:-tir}"
+STORAGE_POOL="${STORAGE_POOL:-vm}"
+FILE_STORAGE_POOL="${FILE_STORAGE_POOL:-local}"
+NETWORK_BRIDGE="${NETWORK_BRIDGE:-vmbr1}"
+GATEWAY="${GATEWAY:-192.168.100.1}"
+DOMAIN="${DOMAIN:-armands.dev}"
+ORCHESTRATOR_PUBLIC_URL="${ORCHESTRATOR_PUBLIC_URL:-https://orchestrator.${DOMAIN}}"
+KEYCLOAK_HOSTNAME="${KEYCLOAK_HOSTNAME:-auth.${DOMAIN}}"
+VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"
+VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD:-$(openssl rand -base64 24)}"
+VPN_DOMAIN="vpn.${DOMAIN}"
+
+OPENBAO_IP="192.168.100.101"
+ORCHESTRATOR_IP="192.168.100.150"
+KEYCLOAK_IP="192.168.100.102"
+TRAEFIK_IP="192.168.100.103"
+
+OPENBAO_URL="https://${OPENBAO_IP}:8200"
+ORCHESTRATOR_API_URL="http://${ORCHESTRATOR_IP}:3003"
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+log_info() { echo "[INFO]  $*"; }
+log_warn() { echo "[WARN]  $*" >&2; }
+log_error() { echo "[ERROR] $*" >&2; }
+
+run_on() {
+  local host="$1"
+  shift
+  ssh -i /home/deploy/.ssh/id_rsa \
+      -o IdentitiesOnly=yes \
+      -o StrictHostKeyChecking=accept-new \
+      -o UserKnownHostsFile=/dev/null \
+      -o ServerAliveInterval=30 \
+      -o ServerAliveCountMax=3 \
+      "deploy@${host}" "$@"
+}
+
+scp_to() {
+  local host="$1"
+  local src="$2"
+  local dst="$3"
+  scp -i /home/deploy/.ssh/id_rsa \
+      -o IdentitiesOnly=yes \
+      -o StrictHostKeyChecking=accept-new \
+      -o UserKnownHostsFile=/dev/null \
+      -o ServerAliveInterval=30 \
+      -o ServerAliveCountMax=3 \
+      -r "$src" "deploy@${host}:${dst}"
+}
+
+wait_for_ssh() {
+  local host="$1"
+  log_info "Waiting for SSH on ${host}..."
+  for i in {1..60}; do
+    if run_on "$host" 'echo ok' >/dev/null 2>&1; then
+      log_info "SSH ready on ${host}"
+      return 0
+    fi
+    sleep 5
+  done
+  log_error "SSH not ready on ${host}"
+  return 1
+}
+
+update_workspace_env() {
+  local ws="$1"
+  local env_file="$TERRAFORM_DIR/workspaces/${ws}/.env"
+  log_info "Updating workspace env: ${ws}"
+  cat > "$env_file" <<EOF
+export PM_API_URL="${PM_API_URL}"
+export PM_API_TOKEN_ID="${PM_API_TOKEN_ID}"
+export PM_API_TOKEN_SECRET="${PM_API_TOKEN_SECRET}"
+
+export TF_VAR_proxmox_api_url="${PM_API_URL}"
+export TF_VAR_proxmox_api_token_id="${PM_API_TOKEN_ID}"
+export TF_VAR_proxmox_api_token_secret="${PM_API_TOKEN_SECRET}"
+export TF_VAR_proxmox_node="${PROXMOX_NODE}"
+export TF_VAR_storage_pool="${STORAGE_POOL}"
+
+export TF_VAR_ssh_private_key_path="/home/deploy/.ssh/id_rsa"
+export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
+
+export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
+EOF
+  chmod 600 "$env_file"
+}
+
+# ---------------------------------------------------------------------------
+# Load bootstrap environment
+# ---------------------------------------------------------------------------
+if [[ -f /home/deploy/.env ]]; then
+  # shellcheck source=/dev/null
+  source /home/deploy/.env
+fi
+
+if [[ -z "${PM_API_TOKEN_SECRET:-}" ]]; then
+  log_error "PM_API_TOKEN_SECRET is not set. Exiting."
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 1. OpenBao
+# ---------------------------------------------------------------------------
+log_info "=== Deploying OpenBao ==="
+cd "$TERRAFORM_DIR/workspaces/openbao"
+update_workspace_env openbao
+terraform init -input=false
+terraform apply -auto-approve
+
+wait_for_ssh "$OPENBAO_IP"
+
+log_info "Waiting for OpenBao to become ready..."
+for i in {1..60}; do
+  if run_on "$OPENBAO_IP" "curl -fsS --cacert /opt/openbao/certs/openbao.crt '${OPENBAO_URL}/v1/sys/health' >/dev/null 2>&1"; then
+    log_info "OpenBao is healthy"
+    break
+  fi
+  sleep 5
+  if [[ $i -eq 60 ]]; then
+    log_error "OpenBao did not become healthy"
+    exit 1
+  fi
+done
+
+# ---------------------------------------------------------------------------
+# 2. Platform secrets in OpenBao
+# ---------------------------------------------------------------------------
+log_info "=== Generating and storing platform secrets in OpenBao ==="
+ROOT_TOKEN=$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')
+OPENBAO_CA="/tmp/openbao-ca.crt"
+run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' > "$OPENBAO_CA"
+chmod 600 "$OPENBAO_CA"
+
+JWT_SECRET=$(openssl rand -base64 32)
+CONFIG_ENCRYPTION_KEY=$(openssl rand -base64 32)
+API_KEY_HASH_SECRET=$(openssl rand -base64 32)
+LICENSE_SECRET=$(openssl rand -base64 32)
+POSTGRES_PASSWORD=$(openssl rand -base64 32)
+REDIS_PASSWORD=$(openssl rand -base64 32)
+SMTP_PASS=""
+MAXMIND_LICENSE_KEY=""
+
+put_kv() {
+  local key="$1"
+  local value="$2"
+  curl -fsS --cacert "$OPENBAO_CA" \
+    -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -X POST \
+    --data "{\"data\":{\"value\":\"${value}\"}}" \
+    "${OPENBAO_URL}/v1/secret/data/orchestrator/platform/${key}" >/dev/null 2>&1
+}
+
+put_kv jwt_secret "$JWT_SECRET"
+put_kv config_encryption_key "$CONFIG_ENCRYPTION_KEY"
+put_kv api_key_hash_secret "$API_KEY_HASH_SECRET"
+put_kv license_secret "$LICENSE_SECRET"
+put_kv postgres_password "$POSTGRES_PASSWORD"
+put_kv redis_password "$REDIS_PASSWORD"
+put_kv smtp_pass "$SMTP_PASS"
+put_kv maxmind_license_key "$MAXMIND_LICENSE_KEY"
+put_kv vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
+put_kv vpn_wg_easy_ui_password "$VPN_WG_EASY_UI_PASSWORD"
+
+# Copy OpenBao AppRole credentials for the orchestrator
+ROLE_ID=$(run_on "$OPENBAO_IP" 'jq -r .role_id /home/deploy/.openbao/approle-credentials.json')
+SECRET_ID=$(run_on "$OPENBAO_IP" 'jq -r .secret_id /home/deploy/.openbao/approle-credentials.json')
+
+# ---------------------------------------------------------------------------
+# 3. Orchestrator
+# ---------------------------------------------------------------------------
+log_info "=== Deploying Orchestrator ==="
+cd "$TERRAFORM_DIR/workspaces/orchestrator"
+update_workspace_env orchestrator
+terraform init -input=false
+terraform apply -auto-approve
+
+wait_for_ssh "$ORCHESTRATOR_IP"
+
+log_info "Ensuring rsync is installed on orchestrator VM..."
+run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
+
+# Copy the orchestrator repository and homelab-core to the orchestrator VM.
+log_info "Copying orchestrator repository to orchestrator VM..."
+rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
+  --exclude='.git' \
+  --exclude='node_modules' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  --exclude='.env' \
+  /home/deploy/Projects/homelab-orchestrator/ "deploy@${ORCHESTRATOR_IP}:/home/deploy/Projects/homelab-orchestrator/"
+
+log_info "Copying homelab-core repository to orchestrator VM..."
+rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
+  --exclude='.git' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  /home/deploy/Projects/homelab-core/ "deploy@${ORCHESTRATOR_IP}:/home/deploy/Projects/homelab-core/"
+
+# Prepare secrets on orchestrator
+ORCHESTRATOR_REPO="/home/deploy/Projects/homelab-orchestrator"
+run_on "$ORCHESTRATOR_IP" "mkdir -p ${ORCHESTRATOR_REPO}/secrets"
+
+log_info "Copying OpenBao role_id to orchestrator..."
+printf '%s' "$ROLE_ID" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao_role_id"
+log_info "Copying OpenBao secret_id to orchestrator..."
+printf '%s' "$SECRET_ID" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id"
+log_info "Copying postgres password to orchestrator..."
+printf '%s' "$POSTGRES_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/postgres_password"
+log_info "Copying redis password to orchestrator..."
+printf '%s' "$REDIS_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/redis_password"
+log_info "Copying OpenBao CA certificate to orchestrator..."
+run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
+
+log_info "Setting secrets permissions..."
+run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/*"
+
+# Write orchestrator .env
+log_info "Writing orchestrator .env..."
+run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
+POSTGRES_USER=orchestrator
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+POSTGRES_DB=homelab_orchestrator
+DATABASE_SSL_MODE=disable
+CONFIG_ENCRYPTION_KEY=
+JWT_SECRET=
+LICENSE_SECRET=
+API_KEY_HASH_SECRET=
+REDIS_PASSWORD=
+OPENBAO_URL=${OPENBAO_URL}
+OPENBAO_ROLE_ID=
+OPENBAO_SECRET_ID=
+OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
+NODE_EXTRA_CA_CERTS=/run/secrets/openbao-ca.crt
+ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
+ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
+TRAEFIK_DOMAIN=${DOMAIN}
+WEB_PORT=8082
+HOMELAB_CORE_PATH=/home/deploy/Projects/homelab-core
+SSH_KEY_PATH=/run/secrets/ssh_key
+PVE_ENDPOINT=${PM_API_URL}
+PVE_INSECURE_TLS=true
+PROJECTS_ROOT=/home/deploy/Projects
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_FROM=
+EOF
+
+run_on "$ORCHESTRATOR_IP" "chmod 640 ${ORCHESTRATOR_REPO}/.env"
+
+# Write docker-compose.override.yml
+log_info "Writing docker-compose.override.yml on orchestrator..."
+run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
+services:
+  api:
+    env_file:
+      - .env
+    secrets:
+      - postgres_password
+      - redis_password
+      - openbao_role_id
+      - openbao_secret_id
+      - openbao_ca_cert
+    volumes:
+      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z
+  web:
+    env_file:
+      - .env
+
+secrets:
+  openbao_ca_cert:
+    file: ./secrets/openbao-ca.crt
+  openbao_role_id:
+    file: ./secrets/openbao_role_id
+  openbao_secret_id:
+    file: ./secrets/openbao_secret_id
+EOF
+
+# The API Dockerfile bakes homelab-core Terraform modules into the image.
+# Copy the sibling homelab-core directory into the build context.
+log_info "Preparing homelab-core in orchestrator build context..."
+run_on "$ORCHESTRATOR_IP" "rm -rf ${ORCHESTRATOR_REPO}/homelab-core && cp -r /home/deploy/Projects/homelab-core ${ORCHESTRATOR_REPO}/homelab-core"
+
+# Build and start orchestrator stack
+log_info "Removing old orchestrator API images..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest 2>/dev/null || true"
+log_info "Building orchestrator API image (this may take several minutes)..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
+log_info "Stopping old orchestrator containers..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api 2>/dev/null || true"
+log_info "Removing old orchestrator containers..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api 2>/dev/null || true"
+log_info "Starting orchestrator containers..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose up -d --force-recreate api web"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest 2>/dev/null || true"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api 2>/dev/null || true"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api 2>/dev/null || true"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose up -d --force-recreate api web"
+
+log_info "Waiting for orchestrator API to become healthy..."
+for i in {1..60}; do
+  if run_on "$ORCHESTRATOR_IP" "curl -fsS http://localhost:3003/health/ready >/dev/null 2>&1"; then
+    log_info "Orchestrator API is healthy"
+    break
+  fi
+  sleep 5
+  if [[ $i -eq 60 ]]; then
+    log_error "Orchestrator API did not become healthy"
+    exit 1
+  fi
+done
+
+# ---------------------------------------------------------------------------
+# 4. Keycloak
+# ---------------------------------------------------------------------------
+log_info "=== Deploying Keycloak ==="
+cd "$TERRAFORM_DIR/workspaces/keycloak"
+update_workspace_env keycloak
+export TF_VAR_keycloak_hostname="${KEYCLOAK_HOSTNAME}"
+terraform init -input=false
+terraform apply -auto-approve
+
+wait_for_ssh "$KEYCLOAK_IP"
+
+log_info "Waiting for Keycloak to become healthy..."
+for i in {1..60}; do
+  if run_on "$KEYCLOAK_IP" "curl -fsS http://localhost:9000/health >/dev/null 2>&1 || curl -fsS http://localhost:8080/health >/dev/null 2>&1"; then
+    log_info "Keycloak is healthy"
+    break
+  fi
+  sleep 5
+  if [[ $i -eq 60 ]]; then
+    log_error "Keycloak did not become healthy"
+    exit 1
+  fi
+done
+
+# Store Keycloak secrets in OpenBao
+log_info "=== Storing Keycloak secrets in OpenBao ==="
+KEYCLOAK_ADMIN_PASSWORD=$(terraform output -raw admin_password 2>/dev/null || echo "")
+KEYCLOAK_DB_PASSWORD=$(terraform output -raw db_password 2>/dev/null || echo "")
+if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" && -n "$KEYCLOAK_DB_PASSWORD" ]]; then
+  curl -fsS --cacert "$OPENBAO_CA" \
+    -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -X POST \
+    --data "{\"data\":{\"value\":\"${KEYCLOAK_ADMIN_PASSWORD}\"}}" \
+    "${OPENBAO_URL}/v1/secret/data/services/keycloak/bootstrap/admin_password" >/dev/null 2>&1
+  curl -fsS --cacert "$OPENBAO_CA" \
+    -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -X POST \
+    --data "{\"data\":{\"value\":\"${KEYCLOAK_DB_PASSWORD}\"}}" \
+    "${OPENBAO_URL}/v1/secret/data/services/keycloak/bootstrap/db_password" >/dev/null 2>&1
+  log_info "Keycloak secrets stored in OpenBao"
+else
+  log_warn "Could not retrieve Keycloak generated passwords from Terraform outputs"
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Traefik
+# ---------------------------------------------------------------------------
+log_info "=== Deploying Traefik ==="
+cd "$TERRAFORM_DIR/workspaces/traefik"
+update_workspace_env traefik
+export TF_VAR_vpn_wstunnel_domain="${VPN_DOMAIN}"
+export TF_VAR_vpn_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
+export TF_VAR_vpn_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
+terraform init -input=false
+terraform apply -auto-approve
+
+wait_for_ssh "$TRAEFIK_IP"
+
+log_info "Waiting for cloudflared to register..."
+for i in {1..60}; do
+  if run_on "$TRAEFIK_IP" "journalctl -u cloudflared --since '2 minutes ago' --no-pager 2>/dev/null | grep -q 'Registered tunnel connection'"; then
+    log_info "Cloudflare Tunnel connected"
+    break
+  fi
+  sleep 5
+  if [[ $i -eq 60 ]]; then
+    log_warn "Cloudflare Tunnel connection not confirmed; check Traefik VM manually"
+  fi
+done
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+log_info "=== Deployment complete ==="
+echo ""
+echo "OpenBao:      https://${OPENBAO_IP}:8200"
+echo "Orchestrator: ${ORCHESTRATOR_PUBLIC_URL} (internal: ${ORCHESTRATOR_API_URL})"
+echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_IP}:8443)"
+echo "Traefik:      https://${TRAEFIK_IP}:8080/dashboard/"
+echo "VPN:          wss://${VPN_DOMAIN}"
+echo "VPN prefix:   ${VPN_WSTUNNEL_PREFIX}"
+echo "wg-easy UI password: ${VPN_WG_EASY_UI_PASSWORD}"
+echo ""
+echo "Generated secrets are stored in OpenBao KV."

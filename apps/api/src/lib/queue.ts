@@ -42,7 +42,6 @@ const SLOW_JOB_TYPES = new Set([
   'server-disk-cleanup',
   'server-ssh-key-rotation',
   'vm-snapshot',
-  'install-tailscale',
   'db-migration',
   'service-task',
   'apex-git-sync',

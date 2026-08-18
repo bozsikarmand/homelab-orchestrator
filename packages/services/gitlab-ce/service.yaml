@@ -146,24 +146,6 @@ variables:
     label: 'Restic AWS Secret Access Key'
     description: 'AWS secret access key for Restic S3 backend'
 
-  - name: headscale_url
-    type: string
-    required: false
-    label: 'Headscale URL'
-    description: 'Headscale server URL for Tailscale client registration (optional)'
-
-  - name: headscale_auth_key
-    type: password
-    required: false
-    label: 'Headscale Auth Key'
-    description: 'Headscale pre-auth key for Tailscale client registration (optional)'
-
-  - name: tailscale_tags
-    type: string
-    default: 'tag:homelab'
-    label: 'Tailscale Tags'
-    description: 'Comma-separated Tailscale tags'
-
   - name: operator_ssh_public_key
     type: textarea
     required: false
@@ -191,9 +173,6 @@ terraform:
     restic_password: restic_password
     restic_aws_access_key_id: restic_aws_access_key_id
     restic_aws_secret_access_key: restic_aws_secret_access_key
-    headscale_url: headscale_url
-    headscale_auth_key: headscale_auth_key
-    tailscale_tags: tailscale_tags
     operator_ssh_public_key: operator_ssh_public_key
   outputs:
     - name: vm_ip

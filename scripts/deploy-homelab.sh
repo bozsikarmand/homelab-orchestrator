@@ -1,0 +1,569 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-command homelab deploy.
+# Run this from a machine that can reach the Proxmox API and SSH to VMs.
+# It creates a bootstrap VM, deploys the full stack from there, then deletes
+# the bootstrap VM. Sensitive data is never printed.
+
+export LC_ALL=C
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+BOOTSTRAP_DIR="$REPO_ROOT/infrastructure/terraform/bootstrap"
+SECRETS_DIR="/tmp/opencode"
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+log_info() { echo "[INFO]  $*"; }
+log_warn() { echo "[WARN]  $*" >&2; }
+log_error() { echo "[ERROR] $*" >&2; }
+
+bootstrap_ssh() {
+  ssh -i "$SSH_PRIVATE_KEY" \
+      -o IdentitiesOnly=yes \
+      -o StrictHostKeyChecking=accept-new \
+      -o UserKnownHostsFile=/dev/null \
+      -o ForwardAgent=yes \
+      -o ServerAliveInterval=30 \
+      -o ServerAliveCountMax=3 \
+      -o ProxyCommand="ssh -i ${BASTION_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -W %h:%p root@192.168.1.156" \
+      "deploy@${BOOTSTRAP_IP}" "$@"
+}
+
+bootstrap_rsync() {
+  rsync -az -e "ssh -i ${SSH_PRIVATE_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ProxyCommand=\"ssh -i ${BASTION_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -W %h:%p root@192.168.1.156\"" "$@"
+}
+
+# ---------------------------------------------------------------------------
+# Cloudflare API helpers
+# ---------------------------------------------------------------------------
+CF_API_BASE="https://api.cloudflare.com/client/v4"
+
+cf_get() {
+  local path="$1"
+  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}${path}"
+}
+
+cf_post() {
+  local path="$1"
+  local body="$2"
+  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X POST "${CF_API_BASE}${path}" -d "$body"
+}
+
+cf_put() {
+  local path="$1"
+  local body="$2"
+  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X PUT "${CF_API_BASE}${path}" -d "$body"
+}
+
+cf_patch() {
+  local path="$1"
+  local body="$2"
+  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X PATCH "${CF_API_BASE}${path}" -d "$body"
+}
+
+get_account_id() {
+  cf_get "/accounts" | jq -r '.result[0].id'
+}
+
+get_zone_id() {
+  local domain="$1"
+  cf_get "/zones?name=${domain}" | jq -r '.result[0].id'
+}
+
+get_or_create_tunnel() {
+  local account_id="$1"
+  local tunnel_name="$2"
+  local tunnel_id=""
+
+  # Try to find an existing tunnel by name.
+  local list_resp
+  list_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel?name=${tunnel_name}" 2>&1 || true)
+  if echo "$list_resp" | jq -e '.success' >/dev/null 2>&1; then
+    tunnel_id=$(echo "$list_resp" | jq -r '.result[0].id // empty')
+  else
+    log_warn "Could not list existing Cloudflare tunnels: ${list_resp}"
+  fi
+
+  # Create the tunnel if it does not exist.
+  if [[ -z "$tunnel_id" || "$tunnel_id" == "null" ]]; then
+    local create_resp
+    create_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X POST "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel" -d "{\"name\":\"${tunnel_name}\",\"config_src\":\"cloudflare\"}" 2>&1 || true)
+    if ! echo "$create_resp" | jq -e '.success' >/dev/null 2>&1; then
+      log_error "Failed to create Cloudflare tunnel"
+      log_error "Response: ${create_resp}"
+      log_error "Your API token needs 'Cloudflare Tunnel:Edit' at account level."
+      exit 1
+    fi
+    tunnel_id=$(echo "$create_resp" | jq -r '.result.id // empty')
+  fi
+
+  if [[ -z "$tunnel_id" || "$tunnel_id" == "null" ]]; then
+    log_error "Could not determine Cloudflare tunnel ID"
+    exit 1
+  fi
+
+  # The create response no longer includes the token; fetch it separately.
+  local token_resp
+  token_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel/${tunnel_id}/token" 2>&1 || true)
+  if ! echo "$token_resp" | jq -e '.success' >/dev/null 2>&1; then
+    log_error "Failed to retrieve Cloudflare tunnel token"
+    log_error "Response: ${token_resp}"
+    log_error "Your API token needs 'Cloudflare Tunnel:Edit' or 'Cloudflare One Connector: cloudflared Write' at account level."
+    exit 1
+  fi
+  local tunnel_token
+  tunnel_token=$(echo "$token_resp" | jq -r '.result // empty')
+
+  jq -n --arg id "$tunnel_id" --arg token "$tunnel_token" '{result:{id:$id,token:$token}}'
+}
+
+upsert_dns_cname() {
+  local zone_id="$1"
+  local name="$2"
+  local target="$3"
+  local existing_id
+  existing_id=$(cf_get "/zones/${zone_id}/dns_records?name=${name}" | jq -r '.result[0].id // empty')
+  local payload
+  payload=$(jq -n --arg name "$name" --arg target "$target" '{type:"CNAME",name:$name,content:$target,ttl:1,proxied:true}')
+  if [[ -n "$existing_id" ]]; then
+    cf_patch "/zones/${zone_id}/dns_records/${existing_id}" "$payload" >/dev/null
+    log_info "Updated DNS record: ${name}"
+  else
+    cf_post "/zones/${zone_id}/dns_records" "$payload" >/dev/null
+    log_info "Created DNS record: ${name}"
+  fi
+}
+
+configure_tunnel_routes() {
+  local account_id="$1"
+  local tunnel_id="$2"
+  local domain="$3"
+  local payload
+  payload=$(jq -n \
+    --arg orch "orchestrator.${domain}" \
+    --arg auth "auth.${domain}" \
+    --arg vpn "vpn.${domain}" \
+    '{config:{ingress:[{hostname:$vpn,service:"http://127.0.0.1:8080"},{hostname:$orch,service:"http://localhost:80"},{hostname:$auth,service:"http://192.168.100.102:8080"},{service:"http_status:404"}]}}')
+  cf_put "/accounts/${account_id}/cfd_tunnel/${tunnel_id}/configurations" "$payload" >/dev/null
+}
+
+# ---------------------------------------------------------------------------
+# Detect terraform/tofu
+# ---------------------------------------------------------------------------
+TERRAFORM_BIN="$(command -v terraform 2>/dev/null || command -v tofu 2>/dev/null || echo "")"
+if [[ -z "$TERRAFORM_BIN" ]]; then
+  log_error "Neither terraform nor tofu found in PATH"
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Prompt for configuration and secrets
+# ---------------------------------------------------------------------------
+mkdir -p "$SECRETS_DIR"
+chmod 700 "$SECRETS_DIR"
+
+log_info "Please enter the required configuration. Secrets are not printed."
+echo ""
+
+read -rp "Base domain [armands.dev]: " DOMAIN
+if [[ -z "$DOMAIN" ]]; then
+  DOMAIN="armands.dev"
+fi
+
+read -rp "Cloudflare Tunnel name [homelab]: " TUNNEL_NAME
+if [[ -z "$TUNNEL_NAME" ]]; then
+  TUNNEL_NAME="homelab"
+fi
+
+read -rsp "Cloudflare API Token (must have Account: Access: Apps and Policies Write, Account: Cloudflare Tunnel:Edit or Cloudflare One Connector: cloudflared Write, Zone: DNS:Edit, Zone: Zone:Edit): " CF_API_TOKEN
+echo
+if [[ -z "$CF_API_TOKEN" ]]; then
+  log_error "Cloudflare API token is required"
+  exit 1
+fi
+
+read -rp "Cloudflare Access allowed email [you@example.com]: " CF_ACCESS_EMAIL
+if [[ -z "$CF_ACCESS_EMAIL" ]]; then
+  log_error "Cloudflare Access allowed email is required"
+  exit 1
+fi
+
+read -rp "Proxmox API Token ID [deploy@pve!TerraformDeploy]: " PM_API_TOKEN_ID
+if [[ -z "$PM_API_TOKEN_ID" ]]; then
+  PM_API_TOKEN_ID="deploy@pve!TerraformDeploy"
+fi
+
+read -rsp "Proxmox API Token Secret: " PM_API_TOKEN_SECRET
+echo
+if [[ -z "$PM_API_TOKEN_SECRET" ]]; then
+  log_error "Proxmox token secret is required"
+  exit 1
+fi
+
+PM_API_URL="https://192.168.1.156:8006/api2/json"
+
+read -rp "Proxmox node name [tir]: " PM_NODE
+if [[ -z "$PM_NODE" ]]; then
+  PM_NODE="tir"
+fi
+
+list_storage_pools() {
+  curl -fsSk \
+    -H "Authorization: PVEAPIToken=${PM_API_TOKEN_ID}=${PM_API_TOKEN_SECRET}" \
+    "${PM_API_URL}/nodes/${PM_NODE}/storage" 2>/dev/null | \
+    jq -r '.data[] | select(.content | contains("images")) | .storage' || true
+}
+
+STORAGE_POOLS=()
+mapfile -t STORAGE_POOLS < <(list_storage_pools)
+
+if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
+  echo ""
+  echo "Available Proxmox storage pools for VM disks:"
+  for i in "${!STORAGE_POOLS[@]}"; do
+    echo "  $((i+1)). ${STORAGE_POOLS[$i]}"
+  done
+  echo ""
+  read -rp "Select storage pool by number (or type a name) [1]: " STORAGE_SELECTION
+  if [[ -z "$STORAGE_SELECTION" ]]; then
+    STORAGE_SELECTION="1"
+  fi
+  if [[ "$STORAGE_SELECTION" =~ ^[0-9]+$ && "$STORAGE_SELECTION" -ge 1 && "$STORAGE_SELECTION" -le ${#STORAGE_POOLS[@]} ]]; then
+    STORAGE_POOL="${STORAGE_POOLS[$((STORAGE_SELECTION-1))]}"
+  else
+    STORAGE_POOL="$STORAGE_SELECTION"
+  fi
+else
+  log_warn "Could not list storage pools from Proxmox; falling back to manual input"
+  read -rp "Proxmox storage pool for VM disks [local-lvm]: " STORAGE_POOL
+  if [[ -z "$STORAGE_POOL" ]]; then
+    STORAGE_POOL="local-lvm"
+  fi
+fi
+
+read -rp "Proxmox file storage pool for cloud-init snippets [local]: " FILE_STORAGE_POOL
+if [[ -z "$FILE_STORAGE_POOL" ]]; then
+  FILE_STORAGE_POOL="local"
+fi
+
+log_info "Using Proxmox node '${PM_NODE}' with storage pool '${STORAGE_POOL}' (file storage: '${FILE_STORAGE_POOL}')"
+
+# ---------------------------------------------------------------------------
+# Cloudflare tunnel and DNS setup
+# ---------------------------------------------------------------------------
+log_info "Configuring Cloudflare tunnel and DNS for ${DOMAIN}..."
+
+CF_ZONE_ID=$(get_zone_id "$DOMAIN")
+if [[ -z "$CF_ZONE_ID" || "$CF_ZONE_ID" == "null" ]]; then
+  log_error "Could not find Cloudflare zone for ${DOMAIN}"
+  exit 1
+fi
+
+CF_ACCOUNT_ID=$(cf_get "/zones/${CF_ZONE_ID}" | jq -r '.result.account.id // empty')
+if [[ -z "$CF_ACCOUNT_ID" || "$CF_ACCOUNT_ID" == "null" ]]; then
+  log_error "Could not determine Cloudflare account ID from zone ${DOMAIN}"
+  exit 1
+fi
+
+# Verify Cloudflare Access permissions early.
+check_cf_access_permissions() {
+  local account_id="$1"
+  local resp
+  resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/access/apps" 2>&1 || true)
+  if ! echo "$resp" | jq -e '.success' >/dev/null 2>&1; then
+    log_error "Cloudflare Access API permission check failed."
+    log_error "Response: ${resp}"
+    log_error ""
+    log_error "Your API token needs the 'Access: Apps and Policies Write' permission at ACCOUNT level."
+    log_error "Zone-level Access permissions are not sufficient."
+    log_error ""
+    log_error "Alternatively, create these Access applications manually in Zero Trust > Access > Applications:"
+    log_error "  - orchestrator.${DOMAIN}  (allow your email)"
+    log_error "  - auth.${DOMAIN}          (allow your email)"
+    exit 1
+  fi
+}
+check_cf_access_permissions "$CF_ACCOUNT_ID"
+
+check_cf_tunnel_permissions() {
+  local account_id="$1"
+  local resp
+  resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel" 2>&1 || true)
+  if ! echo "$resp" | jq -e '.success' >/dev/null 2>&1; then
+    log_error "Cloudflare Tunnel API permission check failed."
+    log_error "Response: ${resp}"
+    log_error ""
+    log_error "Your API token needs 'Cloudflare Tunnel:Edit' or 'Cloudflare One Connector: cloudflared Write' at ACCOUNT level."
+    log_error "Zone-level Tunnel permissions are not sufficient."
+    exit 1
+  fi
+}
+check_cf_tunnel_permissions "$CF_ACCOUNT_ID"
+
+TUNNEL_JSON=$(get_or_create_tunnel "$CF_ACCOUNT_ID" "$TUNNEL_NAME")
+TUNNEL_ID=$(echo "$TUNNEL_JSON" | jq -r '.result.id')
+CF_TUNNEL_TOKEN=$(echo "$TUNNEL_JSON" | jq -r '.result.token')
+
+if [[ -z "$TUNNEL_ID" || "$TUNNEL_ID" == "null" || -z "$CF_TUNNEL_TOKEN" || "$CF_TUNNEL_TOKEN" == "null" ]]; then
+  log_error "Failed to create or retrieve Cloudflare tunnel"
+  log_error "Tunnel API response: ${TUNNEL_JSON:-<empty>}"
+  log_error "Check that your API token has 'Cloudflare Tunnel:Edit' or 'Cloudflare One Connector: cloudflared Write' at account level."
+  exit 1
+fi
+
+configure_tunnel_routes "$CF_ACCOUNT_ID" "$TUNNEL_ID" "$DOMAIN"
+log_info "Cloudflare tunnel routes configured"
+
+upsert_dns_cname "$CF_ZONE_ID" "orchestrator.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "auth.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "vpn.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+
+create_access_app() {
+  local account_id="$1"
+  local name="$2"
+  local hostname="$3"
+  local email="$4"
+  local decision="${5:-allow}"
+  local payload
+  if [[ "$decision" == "bypass" ]]; then
+    payload=$(jq -n \
+      --arg name "$name" \
+      --arg hostname "$hostname" \
+      '{
+        type: "self_hosted",
+        name: $name,
+        domain: $hostname,
+        destinations: [{type:"public", uri:$hostname}],
+        session_duration: "24h",
+        policies: [{
+          name: "Bypass",
+          decision: "bypass",
+          include: [{everyone:{}}]
+        }]
+      }')
+  else
+    payload=$(jq -n \
+      --arg name "$name" \
+      --arg hostname "$hostname" \
+      --arg email "$email" \
+      '{
+        type: "self_hosted",
+        name: $name,
+        domain: $hostname,
+        destinations: [{type:"public", uri:$hostname}],
+        session_duration: "24h",
+        policies: [{
+          name: "Allow admin",
+          decision: "allow",
+          include: [{email:{email:$email}}]
+        }]
+      }')
+  fi
+  # Check if an Access app for this hostname already exists.
+  local list_resp existing_id
+  list_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/access/apps" 2>&1 || true)
+  if echo "$list_resp" | jq -e '.success' >/dev/null 2>&1; then
+    existing_id=$(echo "$list_resp" | jq -r --arg hostname "$hostname" '.result[] | select(.domain == $hostname) | .id' | head -n1)
+    if [[ -n "$existing_id" && "$existing_id" != "null" ]]; then
+      log_info "Cloudflare Access app already exists: ${hostname}"
+      return
+    fi
+  fi
+
+  local resp
+  resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X POST "${CF_API_BASE}/accounts/${account_id}/access/apps" -d "$payload" 2>&1 || true)
+  if ! echo "$resp" | jq -e '.success' >/dev/null 2>&1; then
+    log_error "Failed to create Cloudflare Access app: ${hostname}"
+    log_error "Response: ${resp}"
+    log_error "Check that your API token has 'Access: Apps and Policies Write' at account level."
+    exit 1
+  fi
+  log_info "Created Cloudflare Access app: ${hostname} (${decision})"
+}
+
+log_info "Creating Cloudflare Access applications..."
+create_access_app "$CF_ACCOUNT_ID" "Homelab Orchestrator" "orchestrator.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab Auth" "auth.${DOMAIN}" "$CF_ACCESS_EMAIL"
+
+# Generate VPN secrets
+VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"
+VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD:-$(openssl rand -base64 24)}"
+printf '%s' "$VPN_WSTUNNEL_PREFIX" > "$SECRETS_DIR/vpn_wstunnel_prefix.txt"
+printf '%s' "$VPN_WG_EASY_UI_PASSWORD" > "$SECRETS_DIR/vpn_wg_easy_ui_password.txt"
+
+# Persist tunnel token for the deploy
+printf '%s' "$CF_TUNNEL_TOKEN" > "$SECRETS_DIR/cf_tunnel_token.txt"
+printf '%s' "$PM_API_TOKEN_ID" > "$SECRETS_DIR/proxmox_token_id.txt"
+printf '%s' "$PM_API_TOKEN_SECRET" > "$SECRETS_DIR/proxmox_token_secret.txt"
+chmod 600 "$SECRETS_DIR"/*.txt
+
+# ---------------------------------------------------------------------------
+# SSH keys
+# ---------------------------------------------------------------------------
+SSH_PRIVATE_KEY="${SSH_PRIVATE_KEY:-$HOME/.ssh/terraform-deploy}"
+SSH_PUBLIC_KEY="${SSH_PUBLIC_KEY:-$HOME/.ssh/terraform-deploy.pub}"
+BASTION_KEY="${BASTION_KEY:-$HOME/.ssh/homeserver}"
+
+if [[ ! -f "$SSH_PRIVATE_KEY" ]]; then
+  log_error "SSH private key not found: ${SSH_PRIVATE_KEY}"
+  exit 1
+fi
+if [[ ! -f "$BASTION_KEY" ]]; then
+  log_error "Bastion SSH key not found: ${BASTION_KEY}"
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# SSH agent for Terraform provider
+# ---------------------------------------------------------------------------
+log_info "Starting SSH agent..."
+eval "$(ssh-agent -s)" >/dev/null
+ssh-add "$BASTION_KEY" >/dev/null 2>&1 || true
+ssh-add "$SSH_PRIVATE_KEY" >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------------------
+# Prepare bootstrap workspace
+# ---------------------------------------------------------------------------
+log_info "Preparing bootstrap workspace..."
+cat > "$BOOTSTRAP_DIR/.env.bootstrap" <<EOF
+export PM_API_URL="${PM_API_URL}"
+export PM_API_TOKEN_ID="${PM_API_TOKEN_ID}"
+export PM_API_TOKEN_SECRET="${PM_API_TOKEN_SECRET}"
+
+export TF_VAR_proxmox_api_url="${PM_API_URL}"
+export TF_VAR_proxmox_api_token_id="${PM_API_TOKEN_ID}"
+export TF_VAR_proxmox_api_token_secret="${PM_API_TOKEN_SECRET}"
+export TF_VAR_proxmox_node="${PM_NODE}"
+export TF_VAR_storage_pool="${STORAGE_POOL}"
+export TF_VAR_file_storage_pool="${FILE_STORAGE_POOL}"
+
+export TF_VAR_cloudflare_tunnel_token="${CF_TUNNEL_TOKEN}"
+
+export TF_VAR_ssh_private_key_path="/home/deploy/.ssh/id_rsa"
+export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
+EOF
+chmod 600 "$BOOTSTRAP_DIR/.env.bootstrap"
+
+export PM_API_URL
+export PM_API_TOKEN_ID
+export PM_API_TOKEN_SECRET
+export TF_VAR_proxmox_api_url="$PM_API_URL"
+export TF_VAR_proxmox_api_token_id="$PM_API_TOKEN_ID"
+export TF_VAR_proxmox_api_token_secret="$PM_API_TOKEN_SECRET"
+export TF_VAR_proxmox_node="$PM_NODE"
+export TF_VAR_storage_pool="$STORAGE_POOL"
+export TF_VAR_file_storage_pool="$FILE_STORAGE_POOL"
+export TF_VAR_cloudflare_tunnel_token="$CF_TUNNEL_TOKEN"
+export TF_VAR_ssh_private_key_path="$SSH_PRIVATE_KEY"
+export TF_VAR_ssh_public_key_path="$SSH_PUBLIC_KEY"
+export TF_VAR_ssh_jump_host="192.168.1.156"
+export TF_VAR_ssh_bastion_user="root"
+export TF_VAR_ssh_bastion_key_path="$BASTION_KEY"
+
+# ---------------------------------------------------------------------------
+# Create bootstrap VM
+# ---------------------------------------------------------------------------
+log_info "Creating bootstrap VM..."
+cd "$BOOTSTRAP_DIR"
+$TERRAFORM_BIN init -input=false
+$TERRAFORM_BIN apply -auto-approve
+
+BOOTSTRAP_IP="$($TERRAFORM_BIN output -raw vm_ip 2>/dev/null || echo "192.168.100.199")"
+log_info "Bootstrap VM IP: ${BOOTSTRAP_IP}"
+
+# Wait for SSH on bootstrap
+log_info "Waiting for bootstrap SSH..."
+for i in {1..60}; do
+  if bootstrap_ssh 'echo ok' >/dev/null 2>&1; then
+    log_info "Bootstrap SSH ready"
+    break
+  fi
+  sleep 5
+  if [[ $i -eq 60 ]]; then
+    log_error "Bootstrap SSH not ready"
+    exit 1
+  fi
+done
+
+# ---------------------------------------------------------------------------
+# Copy repository and extra keys to bootstrap
+# ---------------------------------------------------------------------------
+log_info "Copying repository to bootstrap VM..."
+
+log_info "Ensuring rsync is installed on bootstrap VM..."
+bootstrap_ssh 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
+
+log_info "Preparing directories on bootstrap VM..."
+bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
+
+bootstrap_rsync --delete \
+  --exclude='.git' \
+  --exclude='node_modules' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  --exclude='.env' \
+  "$REPO_ROOT/" "deploy@${BOOTSTRAP_IP}:/home/deploy/Projects/homelab-orchestrator/"
+
+bootstrap_rsync --delete \
+  --exclude='.git' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  "$REPO_ROOT/../homelab-core/" "deploy@${BOOTSTRAP_IP}:/home/deploy/Projects/homelab-core/"
+
+bootstrap_rsync "$SSH_PRIVATE_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/id_rsa"
+bootstrap_rsync "$SSH_PUBLIC_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/id_rsa.pub"
+bootstrap_rsync "$BASTION_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/homeserver"
+bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/*'
+
+# Install Terraform from the official HashiCorp releases page on the bootstrap VM.
+log_info "Installing Terraform from official HashiCorp releases..."
+bootstrap_ssh 'set -euo pipefail; sudo dnf install -y unzip; ARCH=$(uname -m); case "$ARCH" in x86_64) TF_ARCH=linux_amd64;; aarch64) TF_ARCH=linux_arm64;; *) echo "Unsupported architecture: $ARCH"; exit 1;; esac; VERSION=$(curl -fsS https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r .current_version); curl -fsS "https://releases.hashicorp.com/terraform/${VERSION}/terraform_${VERSION}_${TF_ARCH}.zip" -o /tmp/terraform.zip; sudo unzip -o /tmp/terraform.zip -d /usr/local/bin; sudo chmod +x /usr/local/bin/terraform; rm -f /tmp/terraform.zip; terraform -version'
+
+# Write the bootstrap environment file directly (more reliable than relying on the Terraform provisioner).
+log_info "Writing bootstrap environment file..."
+cat <<EOF | bootstrap_ssh 'cat > /home/deploy/.env && chmod 600 /home/deploy/.env'
+export PM_API_URL="${PM_API_URL}"
+export PM_API_TOKEN_ID="${PM_API_TOKEN_ID}"
+export PM_API_TOKEN_SECRET="${PM_API_TOKEN_SECRET}"
+export TF_VAR_proxmox_api_url="${PM_API_URL}"
+export TF_VAR_proxmox_api_token_id="${PM_API_TOKEN_ID}"
+export TF_VAR_proxmox_api_token_secret="${PM_API_TOKEN_SECRET}"
+export TF_VAR_proxmox_node="${PM_NODE}"
+export TF_VAR_storage_pool="${STORAGE_POOL}"
+export TF_VAR_file_storage_pool="${FILE_STORAGE_POOL}"
+export TF_VAR_cloudflare_tunnel_token="${CF_TUNNEL_TOKEN}"
+export TF_VAR_ssh_private_key_path="/home/deploy/.ssh/id_rsa"
+export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
+EOF
+
+# ---------------------------------------------------------------------------
+# Run deploy from bootstrap
+# ---------------------------------------------------------------------------
+log_info "Running deploy from bootstrap VM..."
+bootstrap_ssh -t "DOMAIN=${DOMAIN} ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN} KEYCLOAK_HOSTNAME=auth.${DOMAIN} PROXMOX_NODE=${PM_NODE} STORAGE_POOL=${STORAGE_POOL} FILE_STORAGE_POOL=${FILE_STORAGE_POOL} VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX} VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
+
+# ---------------------------------------------------------------------------
+# Copy state files back before destroying bootstrap
+# ---------------------------------------------------------------------------
+log_info "Copying Terraform state files back..."
+bootstrap_ssh 'mkdir -p /home/deploy/state-backup && cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* /home/deploy/state-backup/ 2>/dev/null || true'
+mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
+bootstrap_rsync "deploy@${BOOTSTRAP_IP}:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/"
+
+# ---------------------------------------------------------------------------
+# Destroy bootstrap VM
+# ---------------------------------------------------------------------------
+log_info "Destroying bootstrap VM..."
+cd "$BOOTSTRAP_DIR"
+$TERRAFORM_BIN destroy -auto-approve
+
+log_info "=== Homelab deploy finished ==="
+log_info "Orchestrator: https://orchestrator.${DOMAIN}"
+log_info "Auth (Keycloak): https://auth.${DOMAIN}"
+log_info "VPN (WireGuard over wstunnel): wss://vpn.${DOMAIN}"
+log_info "VPN path prefix: ${VPN_WSTUNNEL_PREFIX}"
+log_info "wg-easy UI password: ${VPN_WG_EASY_UI_PASSWORD}"
+log_info "Workspace states copied to: infrastructure/terraform/workspaces-state-backup/"

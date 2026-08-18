@@ -1,0 +1,214 @@
+# Keycloak Service - Terraform workspace
+#
+# Self-contained workspace for bootstrapping Keycloak before the orchestrator
+# DeployEngine is available. Provider credentials come from .env.
+
+# ---------------------------------------------------------------------------
+# Service-specific variables
+# ---------------------------------------------------------------------------
+
+variable "vm_id" {
+  description = "VM ID for Keycloak"
+  type        = number
+  default     = null
+}
+
+variable "ip_address" {
+  description = "IP address for Keycloak VM (CIDR format)"
+  type        = string
+  default     = ""
+}
+
+variable "gateway" {
+  description = "Network gateway IP"
+  type        = string
+  default     = ""
+}
+
+variable "keycloak_admin_user" {
+  description = "Admin username"
+  type        = string
+  default     = "admin"
+}
+
+variable "keycloak_admin_password" {
+  description = "Admin password"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "keycloak_hostname" {
+  description = "Public hostname"
+  type        = string
+  default     = "keycloak.armands.dev"
+}
+
+variable "keycloak_db_vendor" {
+  description = "Database vendor"
+  type        = string
+  default     = "postgres"
+}
+
+variable "keycloak_db_password" {
+  description = "Database password"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "keycloak_enable_metrics" {
+  description = "Enable metrics"
+  type        = bool
+  default     = true
+}
+
+variable "keycloak_java_opts" {
+  description = "JVM options"
+  type        = string
+  default     = "-Xms512m -Xmx1024m"
+}
+
+variable "keycloak_realm" {
+  description = "Keycloak realm name"
+  type        = string
+  default     = "homelab"
+}
+
+variable "keycloak_orchestrator_client_id" {
+  description = "OIDC client ID for the orchestrator"
+  type        = string
+  default     = "homelab-orchestrator"
+}
+
+variable "operator_ssh_public_key" {
+  description = "Operator SSH public key for debug access"
+  type        = string
+  default     = ""
+}
+
+variable "orchestrator_api_url" {
+  description = "Orchestrator API URL for internal endpoints (Traefik HTTP provider)"
+  type        = string
+  default     = ""
+}
+
+variable "orchestrator_public_url" {
+  description = "Orchestrator public URL for OAuth redirect URIs"
+  type        = string
+  default     = "https://orchestrator.armands.dev"
+}
+
+variable "software_version" {
+  description = "Keycloak version"
+  type        = string
+  default     = "26.0.0"
+}
+
+locals {
+  public_base = replace(
+    coalesce(
+      var.orchestrator_public_url != "" ? var.orchestrator_public_url : null,
+      var.orchestrator_api_url != "" ? var.orchestrator_api_url : null,
+      "",
+    ),
+    "/\\/api\\/?$/",
+    "",
+  )
+}
+
+# ---------------------------------------------------------------------------
+# Modules
+# ---------------------------------------------------------------------------
+
+module "cloud_init_keycloak" {
+  source = "../../../../../homelab-core/infrastructure/terraform/modules/cloud-init-keycloak"
+
+  hostname            = "homelab-keycloak"
+  username            = "deploy"
+  ssh_authorized_keys = var.ssh_public_keys
+}
+
+module "keycloak_vm" {
+  source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
+
+  vm_name              = "homelab-keycloak"
+  vm_id                = var.vm_id
+  target_node          = var.proxmox_node
+  storage_pool         = var.storage_pool
+  ip_address           = var.ip_address
+  gateway              = var.gateway
+  cloud_init_ssh_keys  = var.ssh_public_keys
+  cloud_init_user_data = module.cloud_init_keycloak.user_data
+  cpu_cores            = 2
+  memory_mb            = 4096
+  disk_size            = "40G"
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_user     = var.ssh_bastion_user
+  ssh_bastion_key_path = var.ssh_bastion_key_path
+  network_bridge       = var.network_bridge
+}
+
+module "provisioner_keycloak" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-keycloak"
+  depends_on = [module.keycloak_vm]
+
+  ssh_host                 = module.keycloak_vm.ip_address
+  ssh_private_key_path     = var.ssh_private_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
+  domain                   = var.keycloak_hostname
+  admin_user               = var.keycloak_admin_user
+  admin_password           = var.keycloak_admin_password
+  db_password              = var.keycloak_db_password
+  keycloak_version         = var.software_version
+  realm_name               = var.keycloak_realm
+  client_id                = var.keycloak_orchestrator_client_id
+  orchestrator_url         = local.public_base
+  client_redirect_uris = compact([
+    local.public_base != "" ? "${local.public_base}/auth/callback" : "",
+    "http://localhost:8080/auth/callback",
+  ])
+}
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
+
+output "vm_ip" {
+  value = module.keycloak_vm.ip_address
+}
+
+output "vm_id" {
+  value = module.keycloak_vm.vm_id
+}
+
+locals {
+  keycloak_base_url = var.keycloak_hostname != "" ? "https://${var.keycloak_hostname}" : "https://${module.keycloak_vm.ip_address}:8443"
+}
+
+output "admin_url" {
+  value = "${local.keycloak_base_url}/admin"
+}
+
+output "realm_url" {
+  value = "${local.keycloak_base_url}/realms/${var.keycloak_realm}"
+}
+
+output "keycloak_url" {
+  value = local.keycloak_base_url
+}
+
+output "admin_password" {
+  description = "Keycloak admin password"
+  value       = module.provisioner_keycloak.admin_password
+  sensitive   = true
+}
+
+output "db_password" {
+  description = "Keycloak database password"
+  value       = module.provisioner_keycloak.db_password
+  sensitive   = true
+}

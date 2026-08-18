@@ -29,6 +29,73 @@ read_secret() {
 read_secret POSTGRES_PASSWORD /run/secrets/postgres_password
 read_secret REDIS_PASSWORD /run/secrets/redis_password
 
+# -----------------------------------------------------------------------------
+# F-P2d-006: load high-sensitivity platform secrets from OpenBao KV v2.
+#
+# The API container authenticates with a scoped AppRole. The AppRole credentials
+# themselves are mounted as Docker secrets (or supplied via environment). All
+# other platform secrets are read from OpenBao at startup and exported into the
+# environment so the app sees them without storing them in the .env file.
+# -----------------------------------------------------------------------------
+
+load_openbao_secrets() {
+  [ -n "${OPENBAO_URL:-}" ] || return 0
+  [ -n "${OPENBAO_ROLE_ID:-}" ] || [ -f /run/secrets/openbao_role_id ] || return 0
+  [ -n "${OPENBAO_SECRET_ID:-}" ] || [ -f /run/secrets/openbao_secret_id ] || return 0
+
+  local role_id secret_id bao_token
+  role_id="${OPENBAO_ROLE_ID:-$(cat /run/secrets/openbao_role_id)}"
+  secret_id="${OPENBAO_SECRET_ID:-$(cat /run/secrets/openbao_secret_id)}"
+
+  local ca_arg=""
+  local ca_cert_path="${OPENBAO_CA_CERT_PATH:-/run/secrets/openbao-ca.crt}"
+  if [ -f "$ca_cert_path" ]; then
+    ca_arg="--cacert $ca_cert_path"
+  fi
+
+  bao_token=$(curl -fsS $ca_arg --request POST \
+    --data "{\"role_id\":\"$role_id\",\"secret_id\":\"$secret_id\"}" \
+    "${OPENBAO_URL%/}/v1/auth/approle/login" 2>/dev/null | jq -r '.auth.client_token // empty')
+
+  if [ -z "$bao_token" ]; then
+    echo "WARNING: OpenBao AppRole login failed; relying on env fallbacks" >&2
+    return 0
+  fi
+
+  fetch_kv_value() {
+    local key="$1"
+    curl -fsS $ca_arg -H "X-Vault-Token: $bao_token" \
+      "${OPENBAO_URL%/}/v1/secret/data/orchestrator/platform/${key}" 2>/dev/null | \
+      jq -r '.data.data.value // empty'
+  }
+
+  set_from_openbao() {
+    local kv_key="$1"
+    local env_key="$2"
+    eval "local current_value=\${${env_key}:-}"
+    if [ -z "$current_value" ]; then
+      local value
+      value=$(fetch_kv_value "$kv_key")
+      if [ -n "$value" ]; then
+        export "$env_key=$value"
+      fi
+    fi
+  }
+
+  set_from_openbao jwt_secret JWT_SECRET
+  set_from_openbao config_encryption_key CONFIG_ENCRYPTION_KEY
+  set_from_openbao license_secret LICENSE_SECRET
+  set_from_openbao api_key_hash_secret API_KEY_HASH_SECRET
+  set_from_openbao smtp_pass SMTP_PASS
+  set_from_openbao maxmind_license_key MAXMIND_LICENSE_KEY
+  # Database credentials can also be sourced from OpenBao when the Docker
+  # secrets are not mounted (e.g. during local development or rotation).
+  set_from_openbao postgres_password POSTGRES_PASSWORD
+  set_from_openbao redis_password REDIS_PASSWORD
+}
+
+load_openbao_secrets
+
 # Append sslmode to an existing DATABASE_URL unless the operator already set one.
 # Default: require TLS in production, disable elsewhere so local dev/tests keep working.
 # When a Postgres CA certificate is mounted, prefer verify-ca over plain require.
