@@ -1,0 +1,68 @@
+variable "proxmox_node" {
+  description = "Proxmox node name"
+  type        = string
+}
+
+variable "storage_pool" {
+  description = "Proxmox storage pool for VM disks"
+  type        = string
+  default     = "local-lvm"
+}
+
+variable "ssh_public_keys" {
+  description = "SSH public keys for VM access"
+  type        = list(string)
+  default     = []
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key for provisioners"
+  type        = string
+  default     = ""
+}
+
+variable "ssh_jump_host" {
+  description = "SSH bastion/jump host IP or hostname"
+  type        = string
+  default     = null
+}
+
+variable "ssh_bastion_user" {
+  description = "SSH user for the bastion/jump host"
+  type        = string
+  default     = "root"
+}
+
+variable "ssh_bastion_key_path" {
+  description = "Path to SSH private key for the bastion/jump host"
+  type        = string
+  default     = null
+}
+
+variable "network_bridge" {
+  description = "Proxmox network bridge for the VM"
+  type        = string
+  default     = "vmbr1"
+}
+
+variable "proxmox_api_url" {
+  description = "Proxmox API endpoint"
+  type        = string
+}
+
+variable "proxmox_api_token_id" {
+  description = "Proxmox API token ID"
+  type        = string
+}
+
+variable "proxmox_api_token_secret" {
+  description = "Proxmox API token secret"
+  type        = string
+  sensitive   = true
+}
+
+variable "proxmox_insecure" {
+  description = "Skip Proxmox TLS verification"
+  type        = bool
+  default     = true
+}

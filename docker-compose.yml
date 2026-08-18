@@ -88,7 +88,9 @@ services:
       POSTGRES_PORT: '5432'
       POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
       DATABASE_SSL_MODE: ${DATABASE_SSL_MODE:-require}
-      CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:?Set CONFIG_ENCRYPTION_KEY in .env}
+      # Config encryption key is normally fetched from OpenBao at startup.
+      # Keeping the env var as an optional override for emergency bootstrap.
+      CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:-}
       TF_WORKSPACE_DIR: /data/tf-workspaces
       CORS_ORIGIN: ${CORS_ORIGIN:-}
       ORCHESTRATOR_API_URL: ${ORCHESTRATOR_API_URL:-}

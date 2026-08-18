@@ -80,25 +80,6 @@ variable "software_version" {
   default     = ""
 }
 
-variable "headscale_url" {
-  description = "Headscale server URL for Tailscale client registration"
-  type        = string
-  default     = ""
-}
-
-variable "headscale_auth_key" {
-  description = "Headscale pre-auth key for Tailscale client registration"
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
-variable "tailscale_tags" {
-  description = "Comma-separated Tailscale tags for this node"
-  type        = string
-  default     = "tag:homelab"
-}
-
 locals {
   ip_bare      = replace(var.ip_address, "/\\/\\d+$/", "")
   all_ssh_keys = compact(concat(var.ssh_public_keys, var.operator_ssh_public_key != "" ? [var.operator_ssh_public_key] : []))
@@ -167,26 +148,6 @@ module "provisioner_gitlab_runner" {
   runner_tags          = var.runner_tags
   docker_default_image = var.docker_default_image
   runner_version       = var.software_version
-}
-
-# ---------------------------------------------------------------------------
-# Tailscale client (optional)
-# ---------------------------------------------------------------------------
-
-module "tailscale_client" {
-  count      = var.headscale_url != "" && var.headscale_auth_key != "" ? 1 : 0
-  source     = "file:///app/homelab-core/infrastructure/terraform/modules/provisioner-tailscale-client"
-  depends_on = [module.provisioner_gitlab_runner]
-
-  ssh_host                 = module.gitlab_runner_vm.ip_address
-  ssh_private_key_path     = var.ssh_private_key_path
-  bastion_host             = var.ssh_jump_host
-  bastion_user             = var.ssh_bastion_user
-  bastion_private_key_path = var.ssh_bastion_key_path
-
-  headscale_url = var.headscale_url
-  auth_key      = var.headscale_auth_key
-  tags          = split(",", var.tailscale_tags)
 }
 
 # ---------------------------------------------------------------------------

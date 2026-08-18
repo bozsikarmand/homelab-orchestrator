@@ -59,24 +59,6 @@ variables:
     label: 'Default Docker Image'
     description: 'Default image for CI jobs'
 
-  - name: headscale_url
-    type: string
-    required: false
-    label: 'Headscale URL'
-    description: 'Headscale server URL for Tailscale client registration (optional)'
-
-  - name: headscale_auth_key
-    type: password
-    required: false
-    label: 'Headscale Auth Key'
-    description: 'Headscale pre-auth key for Tailscale client registration (optional)'
-
-  - name: tailscale_tags
-    type: string
-    default: 'tag:homelab'
-    label: 'Tailscale Tags'
-    description: 'Comma-separated Tailscale tags'
-
   - name: operator_ssh_public_key
     type: textarea
     required: false
@@ -93,9 +75,6 @@ terraform:
     runner_description: runner_description
     runner_tags: runner_tags
     docker_default_image: docker_default_image
-    headscale_url: headscale_url
-    headscale_auth_key: headscale_auth_key
-    tailscale_tags: tailscale_tags
     operator_ssh_public_key: operator_ssh_public_key
   outputs:
     - name: vm_ip

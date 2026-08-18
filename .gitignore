@@ -20,6 +20,16 @@ packages/*/src/**/*.js
 .env
 .env.local
 .env.*.local
+infrastructure/terraform/bootstrap/.env
+infrastructure/terraform/bootstrap/.env.bootstrap
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+*.tfvars
+crash.log
 
 # IDE
 .idea/

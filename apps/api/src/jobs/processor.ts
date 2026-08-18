@@ -53,7 +53,6 @@ import { handleVulnerabilityScan } from './handlers/vulnerability-scan.js';
 import { handleConfigDriftScan } from './handlers/config-drift-scan.js';
 import { handleAppRollback } from './handlers/app-rollback.js';
 import { handleAppPreview } from './handlers/app-preview.js';
-import { handleInstallTailscale } from './handlers/install-tailscale.js';
 import { handleAnonymizeAuditLogs } from './handlers/anonymize-audit-logs.js';
 import { handleOrgDataExport } from './handlers/org-data-export.js';
 import { handleExportCleanup } from './handlers/export-cleanup.js';
@@ -100,7 +99,6 @@ const handlers: Record<string, JobHandler> = {
   'db-migration': handleDbMigration,
   'app-rollback': handleAppRollback,
   'app-preview': handleAppPreview,
-  'install-tailscale': handleInstallTailscale,
   'anonymize-audit-logs': handleAnonymizeAuditLogs,
   'org-data-export': handleOrgDataExport,
   'export-cleanup': handleExportCleanup,
@@ -136,7 +134,6 @@ const SLOW_JOB_TYPES = new Set([
   'server-disk-cleanup',
   'server-ssh-key-rotation',
   'vm-snapshot',
-  'install-tailscale',
   'db-migration',
   'service-task',
   'apex-git-sync',
