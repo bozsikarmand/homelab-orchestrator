@@ -123,6 +123,8 @@ fi
 log_info "=== Deploying OpenBao ==="
 cd "$TERRAFORM_DIR/workspaces/openbao"
 update_workspace_env openbao
+export TF_VAR_ip_address="${OPENBAO_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
 terraform init -input=false
 terraform apply -auto-approve
 
@@ -191,6 +193,8 @@ SECRET_ID=$(run_on "$OPENBAO_IP" 'jq -r .secret_id /home/deploy/.openbao/approle
 log_info "=== Deploying Orchestrator ==="
 cd "$TERRAFORM_DIR/workspaces/orchestrator"
 update_workspace_env orchestrator
+export TF_VAR_ip_address="${ORCHESTRATOR_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
 terraform init -input=false
 terraform apply -auto-approve
 
@@ -338,6 +342,8 @@ done
 log_info "=== Deploying Keycloak ==="
 cd "$TERRAFORM_DIR/workspaces/keycloak"
 update_workspace_env keycloak
+export TF_VAR_ip_address="${KEYCLOAK_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_keycloak_hostname="${KEYCLOAK_HOSTNAME}"
 terraform init -input=false
 terraform apply -auto-approve
@@ -385,6 +391,8 @@ fi
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
 update_workspace_env traefik
+export TF_VAR_ip_address="${TRAEFIK_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_vpn_wstunnel_domain="${VPN_DOMAIN}"
 export TF_VAR_vpn_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
 export TF_VAR_vpn_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
