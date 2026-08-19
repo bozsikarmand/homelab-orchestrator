@@ -338,13 +338,13 @@ run_on "$ORCHESTRATOR_IP" "rm -rf ${ORCHESTRATOR_REPO}/homelab-core && cp -r /ho
 log_info "Removing old orchestrator API images..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest 2>/dev/null || true"
 log_info "Building orchestrator API image (this may take several minutes)..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
 log_info "Stopping old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api 2>/dev/null || true"
 log_info "Removing old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api 2>/dev/null || true"
 log_info "Starting orchestrator containers..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose up -d --force-recreate api web"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate api web"
 
 log_info "Waiting for orchestrator API to become healthy..."
 for i in {1..60}; do

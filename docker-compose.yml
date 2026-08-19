@@ -67,7 +67,6 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-      format: docker
     container_name: homelab-api
     restart: unless-stopped
     depends_on:
@@ -88,9 +87,7 @@ services:
       POSTGRES_PORT: '5432'
       POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
       DATABASE_SSL_MODE: ${DATABASE_SSL_MODE:-require}
-      # Config encryption key is normally fetched from OpenBao at startup.
-      # Keeping the env var as an optional override for emergency bootstrap.
-      CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:-}
+      # Config encryption key is fetched from OpenBao at startup unless set in .env.
       TF_WORKSPACE_DIR: /data/tf-workspaces
       CORS_ORIGIN: ${CORS_ORIGIN:-}
       ORCHESTRATOR_API_URL: ${ORCHESTRATOR_API_URL:-}
@@ -159,7 +156,6 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-      format: docker
     container_name: homelab-web
     restart: unless-stopped
     depends_on:

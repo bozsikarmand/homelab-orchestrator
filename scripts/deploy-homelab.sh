@@ -28,12 +28,12 @@ bootstrap_ssh() {
       -o ForwardAgent=yes \
       -o ServerAliveInterval=30 \
       -o ServerAliveCountMax=3 \
-      -o ProxyCommand="ssh -i ${BASTION_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -W %h:%p root@192.168.1.156" \
+      -J root@192.168.1.156 \
       "deploy@${BOOTSTRAP_IP}" "$@"
 }
 
 bootstrap_rsync() {
-  rsync -az -e "ssh -i ${SSH_PRIVATE_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ProxyCommand=\"ssh -i ${BASTION_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -W %h:%p root@192.168.1.156\"" "$@"
+  rsync -az -e "ssh -i ${SSH_PRIVATE_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -J root@192.168.1.156" "$@"
 }
 
 # ---------------------------------------------------------------------------
