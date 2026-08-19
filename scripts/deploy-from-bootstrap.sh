@@ -267,12 +267,13 @@ POSTGRES_USER=orchestrator
 POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 POSTGRES_DB=homelab_orchestrator
+POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 DATABASE_SSL_MODE=disable
 CONFIG_ENCRYPTION_KEY=
 JWT_SECRET=
 LICENSE_SECRET=
 API_KEY_HASH_SECRET=
-REDIS_PASSWORD=
+REDIS_PASSWORD=${REDIS_PASSWORD}
 OPENBAO_URL=${OPENBAO_URL}
 OPENBAO_ROLE_ID=
 OPENBAO_SECRET_ID=
@@ -305,6 +306,12 @@ run_on "$ORCHESTRATOR_IP" "sudo mkdir -p /etc/containers/registries.conf.d && pr
 log_info "Writing docker-compose.override.yml on orchestrator..."
 run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
 services:
+  postgres:
+    env_file:
+      - .env
+  redis:
+    env_file:
+      - .env
   api:
     env_file:
       - .env
