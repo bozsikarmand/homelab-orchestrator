@@ -73,12 +73,27 @@ wait_for_ssh() {
   for i in {1..60}; do
     if run_on "$host" 'echo ok' >/dev/null 2>&1; then
       log_info "SSH ready on ${host}"
+      break
+    fi
+    sleep 5
+    if [[ $i -eq 60 ]]; then
+      log_error "SSH not ready on ${host}"
+      return 1
+    fi
+  done
+
+  log_info "Waiting for cloud-init to finish on ${host}..."
+  for i in {1..120}; do
+    if run_on "$host" 'test -f /var/lib/cloud/instance/boot-finished' >/dev/null 2>&1; then
+      log_info "Cloud-init finished on ${host}"
       return 0
     fi
     sleep 5
+    if [[ $i -eq 120 ]]; then
+      log_error "Cloud-init did not finish on ${host}"
+      return 1
+    fi
   done
-  log_error "SSH not ready on ${host}"
-  return 1
 }
 
 update_workspace_env() {
