@@ -162,5 +162,5 @@ output "vm_id" {
 }
 
 output "dashboard_url" {
-  value = "https://${module.traefik_vm.ip_address}:8080/dashboard/"
+  value = "http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${module.traefik_vm.ip_address})"
 }
