@@ -426,29 +426,50 @@ eval "$(ssh-agent -s)" >/dev/null
 ssh-add "$BASTION_KEY" >/dev/null || true
 ssh-add "$SSH_PRIVATE_KEY" >/dev/null || true
 
-# GitHub clone through the forwarded agent also needs a key. If the key is
-# passphrase-protected, ssh-add will prompt for it now.
-read -rp "GitHub SSH private key path [~/.ssh/id_ed25519]: " GITHUB_KEY
-if [[ -z "$GITHUB_KEY" ]]; then
-  GITHUB_KEY="$HOME/.ssh/id_ed25519"
+# Clone source: the repo is mirrored to GitHub and GitLab. Pick whichever
+# account has your SSH key registered.
+read -rp "Clone repositories from github or gitlab? [github]: " CLONE_SOURCE
+if [[ -z "$CLONE_SOURCE" ]]; then
+  CLONE_SOURCE="github"
 fi
-if [[ ! -f "$GITHUB_KEY" ]]; then
-  log_error "GitHub SSH private key not found: ${GITHUB_KEY}"
-  log_error "Make sure the key is registered at https://github.com/settings/keys"
-  exit 1
-fi
-if ! ssh-add "$GITHUB_KEY" >/dev/null; then
-  log_error "Failed to add GitHub SSH key to agent: ${GITHUB_KEY}"
+CLONE_SOURCE=$(echo "$CLONE_SOURCE" | tr '[:upper:]' '[:lower:]')
+
+if [[ "$CLONE_SOURCE" == "github" ]]; then
+  GIT_HOST="github.com"
+  ORCH_URL="git@github.com:bozsikarmand/homelab-orchestrator.git"
+  CORE_URL="git@github.com:bozsikarmand/homelab-core.git"
+elif [[ "$CLONE_SOURCE" == "gitlab" ]]; then
+  GIT_HOST="gitlab.com"
+  ORCH_URL="git@gitlab.com:homelab3964716/homelab-orchestrator.git"
+  CORE_URL="git@gitlab.com:homelab3964716/homelab-core.git"
+else
+  log_error "Unknown clone source: ${CLONE_SOURCE}. Use 'github' or 'gitlab'."
   exit 1
 fi
 
-log_info "Verifying GitHub SSH access..."
-if ! ssh -T git@github.com >/dev/null 2>&1; then
-  log_error "Cannot authenticate to GitHub with the provided key."
-  log_error "Check that ${GITHUB_KEY} is registered in your GitHub account and has repo access."
+# The chosen Git host clone also needs an SSH key. If the key is
+# passphrase-protected, ssh-add will prompt for it now.
+read -rp "SSH private key path for ${CLONE_SOURCE} [~/.ssh/id_ed25519]: " REPO_KEY
+if [[ -z "$REPO_KEY" ]]; then
+  REPO_KEY="$HOME/.ssh/id_ed25519"
+fi
+if [[ ! -f "$REPO_KEY" ]]; then
+  log_error "SSH private key not found: ${REPO_KEY}"
+  log_error "Make sure the key is registered for ${CLONE_SOURCE}."
   exit 1
 fi
-log_info "GitHub SSH access OK"
+if ! ssh-add "$REPO_KEY" >/dev/null; then
+  log_error "Failed to add SSH key to agent: ${REPO_KEY}"
+  exit 1
+fi
+
+log_info "Verifying ${CLONE_SOURCE} SSH access..."
+if ! ssh -T "git@${GIT_HOST}" >/dev/null 2>&1; then
+  log_error "Cannot authenticate to ${CLONE_SOURCE} with the provided key."
+  log_error "Check that ${REPO_KEY} is registered in your ${CLONE_SOURCE} account and has repo access."
+  exit 1
+fi
+log_info "${CLONE_SOURCE} SSH access OK"
 
 # ---------------------------------------------------------------------------
 # Prepare bootstrap workspace
@@ -525,18 +546,18 @@ bootstrap_ssh 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 log_info "Preparing directories on bootstrap VM..."
 bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
 
-# Clone the repositories from GitHub using the forwarded SSH agent.
+# Clone the repositories using the forwarded SSH agent.
 # This is more reliable than rsyncing from the local machine.
 log_info "Cloning repositories on bootstrap VM..."
-bootstrap_ssh 'bash -s' <<'CLONEEOF'
+bootstrap_ssh 'bash -s' <<CLONEEOF
 set -euo pipefail
 sudo dnf install -y git 2>/dev/null || true
 mkdir -p /home/deploy/Projects
 cd /home/deploy/Projects
 rm -rf homelab-orchestrator homelab-core
 export GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'
-git clone git@github.com:bozsikarmand/homelab-orchestrator.git
-git clone git@github.com:bozsikarmand/homelab-core.git
+git clone ${ORCH_URL}
+git clone ${CORE_URL}
 CLONEEOF
 
 bootstrap_rsync "$SSH_PRIVATE_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/id_rsa"
