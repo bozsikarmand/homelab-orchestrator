@@ -21,19 +21,11 @@ log_warn() { echo "[WARN]  $*" >&2; }
 log_error() { echo "[ERROR] $*" >&2; }
 
 bootstrap_ssh() {
-  ssh -i "$SSH_PRIVATE_KEY" \
-      -o IdentitiesOnly=yes \
-      -o StrictHostKeyChecking=accept-new \
-      -o UserKnownHostsFile=/dev/null \
-      -o ForwardAgent=yes \
-      -o ServerAliveInterval=30 \
-      -o ServerAliveCountMax=3 \
-      -J root@192.168.1.156 \
-      "deploy@${BOOTSTRAP_IP}" "$@"
+  ssh -F "$SSH_CONFIG" bootstrap "$@"
 }
 
 bootstrap_rsync() {
-  rsync -az -e "ssh -i ${SSH_PRIVATE_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -J root@192.168.1.156" "$@"
+  rsync -az -e "ssh -F ${SSH_CONFIG}" "$@"
 }
 
 # ---------------------------------------------------------------------------
@@ -535,6 +527,31 @@ $TERRAFORM_BIN apply -auto-approve
 BOOTSTRAP_IP="$($TERRAFORM_BIN output -raw vm_ip 2>/dev/null || echo "192.168.100.199")"
 log_info "Bootstrap VM IP: ${BOOTSTRAP_IP}"
 
+# Write a dedicated SSH config to avoid quoting issues with ProxyCommand/ProxyJump.
+SSH_CONFIG="$SECRETS_DIR/ssh_config"
+cat > "$SSH_CONFIG" <<EOF
+Host proxmox
+    HostName 192.168.1.156
+    User root
+    IdentityFile ${BASTION_KEY}
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile /dev/null
+
+Host bootstrap
+    HostName ${BOOTSTRAP_IP}
+    User deploy
+    IdentityFile ${SSH_PRIVATE_KEY}
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile /dev/null
+    ProxyJump proxmox
+    ForwardAgent yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+EOF
+chmod 600 "$SSH_CONFIG"
+
 # Wait for SSH on bootstrap
 log_info "Waiting for bootstrap SSH..."
 SSH_READY=false
@@ -571,7 +588,7 @@ bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
 # forwarded SSH agent for the private key, but IdentitiesOnly + IdentityFile
 # forces ssh to use only the intended key (avoiding MaxAuthTries issues when
 # the agent contains multiple keys).
-bootstrap_rsync "$REPO_PUB_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/repo-key.pub"
+bootstrap_rsync "$REPO_PUB_KEY" "bootstrap:/home/deploy/.ssh/repo-key.pub"
 
 # Clone the repositories using the forwarded SSH agent.
 # This is more reliable than rsyncing from the local machine.
@@ -587,9 +604,9 @@ git clone ${ORCH_URL}
 git clone ${CORE_URL}
 CLONEEOF
 
-bootstrap_rsync "$SSH_PRIVATE_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/id_rsa"
-bootstrap_rsync "$SSH_PUBLIC_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/id_rsa.pub"
-bootstrap_rsync "$BASTION_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/homeserver"
+bootstrap_rsync "$SSH_PRIVATE_KEY" "bootstrap:/home/deploy/.ssh/id_rsa"
+bootstrap_rsync "$SSH_PUBLIC_KEY" "bootstrap:/home/deploy/.ssh/id_rsa.pub"
+bootstrap_rsync "$BASTION_KEY" "bootstrap:/home/deploy/.ssh/homeserver"
 bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/*'
 
 # Install Terraform from the official HashiCorp releases page on the bootstrap VM.
@@ -625,7 +642,7 @@ bootstrap_ssh -t "DOMAIN=${DOMAIN} ORCHESTRATOR_PUBLIC_URL=https://orchestrator.
 log_info "Copying Terraform state files back..."
 bootstrap_ssh 'mkdir -p /home/deploy/state-backup && cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* /home/deploy/state-backup/ 2>/dev/null || true'
 mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
-bootstrap_rsync "deploy@${BOOTSTRAP_IP}:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/"
+bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/"
 
 # ---------------------------------------------------------------------------
 # Destroy bootstrap VM
