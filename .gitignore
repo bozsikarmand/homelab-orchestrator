@@ -31,6 +31,7 @@ infrastructure/terraform/bootstrap/.env.bootstrap
 *.tfvars
 crash.log
 # But keep workspace defaults (static config + public SSH keys)
+!infrastructure/terraform/bootstrap/terraform.tfvars
 !infrastructure/terraform/workspaces/*/terraform.tfvars
 
 # IDE
