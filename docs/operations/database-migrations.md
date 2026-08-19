@@ -38,10 +38,10 @@ Review the generated migration SQL before committing it.
 
 ## Rollback strategy
 
-Prisma Migrate does not generate automatic down-migrations. Every migration committed to `apps/api/prisma/migrations/` must be paired with a manually-written rollback script in `apps/api/prisma/migrations/down/`. Naming convention:
+Prisma Migrate does not generate automatic down-migrations. Every migration committed to `apps/api/prisma/migrations/` must be paired with a manually-written rollback script in `apps/api/prisma/migrations_rollback/`. Naming convention:
 
 ```
-apps/api/prisma/migrations/down/<migration_name>_rollback.sql
+apps/api/prisma/migrations_rollback/<migration_name>_rollback.sql
 ```
 
 Example for migration `20260814231650_add_session_mfa_verified`:
