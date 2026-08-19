@@ -291,6 +291,11 @@ EOF
 
 run_on "$ORCHESTRATOR_IP" "chmod 640 ${ORCHESTRATOR_REPO}/.env"
 
+# Podman on RHEL/Oracle Linux enforces short-name resolution and cannot prompt
+# without a TTY. Point unqualified image names to docker.io.
+log_info "Configuring Podman short-name resolution on orchestrator..."
+run_on "$ORCHESTRATOR_IP" "sudo mkdir -p /etc/containers/registries.conf.d && printf '%s\n' 'unqualified-search-registries = [\"docker.io\"]' | sudo tee /etc/containers/registries.conf.d/99-homelab.conf >/dev/null"
+
 # Write docker-compose.override.yml
 log_info "Writing docker-compose.override.yml on orchestrator..."
 run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
