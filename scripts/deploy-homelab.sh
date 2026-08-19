@@ -27,6 +27,27 @@ log_info() { echo "[INFO]  $*"; }
 log_warn() { echo "[WARN]  $*" >&2; }
 log_error() { echo "[ERROR] $*" >&2; }
 
+# Prompt the user on /dev/tty so prompts remain visible even when stdout and
+# stderr are being logged to a file. Fall back to stdin/stdout if no tty.
+prompt_input() {
+  local var_name="$1"
+  local message="$2"
+  local secret="${3:-false}"
+  local out_target="/dev/tty"
+  local in_source="/dev/tty"
+  if [[ ! -c "$out_target" ]]; then
+    out_target="/dev/stderr"
+    in_source="/dev/stdin"
+  fi
+  printf '%s' "$message" > "$out_target"
+  if [[ "$secret" == "true" ]]; then
+    IFS= read -rs "$var_name" < "$in_source"
+  else
+    IFS= read -r "$var_name" < "$in_source"
+  fi
+  printf '\n' > "$out_target"
+}
+
 bootstrap_ssh() {
   ssh -F "$SSH_CONFIG" bootstrap "$@"
 }
@@ -174,36 +195,34 @@ chmod 700 "$SECRETS_DIR"
 log_info "Please enter the required configuration. Secrets are not printed."
 echo ""
 
-read -rp "Base domain [armands.dev]: " DOMAIN
+prompt_input DOMAIN "Base domain [armands.dev]: "
 if [[ -z "$DOMAIN" ]]; then
   DOMAIN="armands.dev"
 fi
 
-read -rp "Cloudflare Tunnel name [homelab]: " TUNNEL_NAME
+prompt_input TUNNEL_NAME "Cloudflare Tunnel name [homelab]: "
 if [[ -z "$TUNNEL_NAME" ]]; then
   TUNNEL_NAME="homelab"
 fi
 
-read -rsp "Cloudflare API Token (must have Account: Access: Apps and Policies Write, Account: Cloudflare Tunnel:Edit or Cloudflare One Connector: cloudflared Write, Zone: DNS:Edit, Zone: Zone:Edit): " CF_API_TOKEN
-echo
+prompt_input CF_API_TOKEN "Cloudflare API Token (must have Account: Access: Apps and Policies Write, Account: Cloudflare Tunnel:Edit or Cloudflare One Connector: cloudflared Write, Zone: DNS:Edit, Zone: Zone:Edit): " true
 if [[ -z "$CF_API_TOKEN" ]]; then
   log_error "Cloudflare API token is required"
   exit 1
 fi
 
-read -rp "Cloudflare Access allowed email [you@example.com]: " CF_ACCESS_EMAIL
+prompt_input CF_ACCESS_EMAIL "Cloudflare Access allowed email [you@example.com]: "
 if [[ -z "$CF_ACCESS_EMAIL" ]]; then
   log_error "Cloudflare Access allowed email is required"
   exit 1
 fi
 
-read -rp "Proxmox API Token ID [deploy@pve!TerraformDeploy]: " PM_API_TOKEN_ID
+prompt_input PM_API_TOKEN_ID "Proxmox API Token ID [deploy@pve!TerraformDeploy]: "
 if [[ -z "$PM_API_TOKEN_ID" ]]; then
   PM_API_TOKEN_ID="deploy@pve!TerraformDeploy"
 fi
 
-read -rsp "Proxmox API Token Secret: " PM_API_TOKEN_SECRET
-echo
+prompt_input PM_API_TOKEN_SECRET "Proxmox API Token Secret: " true
 if [[ -z "$PM_API_TOKEN_SECRET" ]]; then
   log_error "Proxmox token secret is required"
   exit 1
@@ -211,7 +230,7 @@ fi
 
 PM_API_URL="https://192.168.1.156:8006/api2/json"
 
-read -rp "Proxmox node name [tir]: " PM_NODE
+prompt_input PM_NODE "Proxmox node name [tir]: "
 if [[ -z "$PM_NODE" ]]; then
   PM_NODE="tir"
 fi
@@ -233,7 +252,7 @@ if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
     echo "  $((i+1)). ${STORAGE_POOLS[$i]}"
   done
   echo ""
-  read -rp "Select storage pool by number (or type a name) [1]: " STORAGE_SELECTION
+  prompt_input STORAGE_SELECTION "Select storage pool by number (or type a name) [1]: "
   if [[ -z "$STORAGE_SELECTION" ]]; then
     STORAGE_SELECTION="1"
   fi
@@ -244,13 +263,13 @@ if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
   fi
 else
   log_warn "Could not list storage pools from Proxmox; falling back to manual input"
-  read -rp "Proxmox storage pool for VM disks [local-lvm]: " STORAGE_POOL
+  prompt_input STORAGE_POOL "Proxmox storage pool for VM disks [local-lvm]: "
   if [[ -z "$STORAGE_POOL" ]]; then
     STORAGE_POOL="local-lvm"
   fi
 fi
 
-read -rp "Proxmox file storage pool for cloud-init snippets [local]: " FILE_STORAGE_POOL
+prompt_input FILE_STORAGE_POOL "Proxmox file storage pool for cloud-init snippets [local]: "
 if [[ -z "$FILE_STORAGE_POOL" ]]; then
   FILE_STORAGE_POOL="local"
 fi
@@ -434,7 +453,7 @@ ssh-add "$SSH_PRIVATE_KEY" >/dev/null || true
 
 # Clone source: the repo is mirrored to GitHub and GitLab. Pick whichever
 # account has your SSH key registered.
-read -rp "Clone repositories from github or gitlab? [github]: " CLONE_SOURCE
+prompt_input CLONE_SOURCE "Clone repositories from github or gitlab? [github]: "
 if [[ -z "$CLONE_SOURCE" ]]; then
   CLONE_SOURCE="github"
 fi
@@ -455,7 +474,7 @@ fi
 
 # The chosen Git host clone also needs an SSH key. If the key is
 # passphrase-protected, ssh-add will prompt for it now.
-read -rp "SSH private key path for ${CLONE_SOURCE} [~/.ssh/id_ed25519]: " REPO_KEY
+prompt_input REPO_KEY "SSH private key path for ${CLONE_SOURCE} [~/.ssh/id_ed25519]: "
 if [[ -z "$REPO_KEY" ]]; then
   REPO_KEY="$HOME/.ssh/id_ed25519"
 fi
