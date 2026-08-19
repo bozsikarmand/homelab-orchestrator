@@ -137,6 +137,11 @@ upsert_dns_cname() {
   fi
 }
 
+# Internal service IPs (must match workspace terraform.tfvars)
+ORCHESTRATOR_IP="192.168.100.150"
+KEYCLOAK_IP="192.168.100.102"
+TRAEFIK_IP="192.168.100.103"
+
 configure_tunnel_routes() {
   local account_id="$1"
   local tunnel_id="$2"
@@ -146,7 +151,9 @@ configure_tunnel_routes() {
     --arg orch "orchestrator.${domain}" \
     --arg auth "auth.${domain}" \
     --arg vpn "vpn.${domain}" \
-    '{config:{ingress:[{hostname:$vpn,service:"http://127.0.0.1:8080"},{hostname:$orch,service:"http://localhost:80"},{hostname:$auth,service:"http://192.168.100.102:8080"},{service:"http_status:404"}]}}')
+    --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
+    --arg auth_service "http://${KEYCLOAK_IP}:8080" \
+    '{config:{ingress:[{hostname:$vpn,service:"http://127.0.0.1:8080"},{hostname:$orch,service:$orch_service},{hostname:$auth,service:$auth_service},{service:"http_status:404"}]}}')
   cf_put "/accounts/${account_id}/cfd_tunnel/${tunnel_id}/configurations" "$payload" >/dev/null
 }
 

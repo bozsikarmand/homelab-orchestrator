@@ -140,6 +140,8 @@ cd "$TERRAFORM_DIR/workspaces/openbao"
 update_workspace_env openbao
 export TF_VAR_ip_address="${OPENBAO_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
 terraform apply -auto-approve
 
@@ -210,6 +212,8 @@ cd "$TERRAFORM_DIR/workspaces/orchestrator"
 update_workspace_env orchestrator
 export TF_VAR_ip_address="${ORCHESTRATOR_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
 terraform apply -auto-approve
 
@@ -279,10 +283,11 @@ ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
 TRAEFIK_DOMAIN=${DOMAIN}
 WEB_PORT=8082
 HOMELAB_CORE_PATH=/home/deploy/Projects/homelab-core
-SSH_KEY_PATH=/run/secrets/ssh_key
+SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
 PVE_ENDPOINT=${PM_API_URL}
 PVE_INSECURE_TLS=true
 PROJECTS_ROOT=/home/deploy/Projects
+HOMELAB_CORE_PATH=/app/homelab-core
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
@@ -340,11 +345,6 @@ log_info "Removing old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api 2>/dev/null || true"
 log_info "Starting orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose up -d --force-recreate api web"
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest 2>/dev/null || true"
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api 2>/dev/null || true"
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api 2>/dev/null || true"
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose up -d --force-recreate api web"
 
 log_info "Waiting for orchestrator API to become healthy..."
 for i in {1..60}; do
@@ -368,6 +368,8 @@ update_workspace_env keycloak
 export TF_VAR_ip_address="${KEYCLOAK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_keycloak_hostname="${KEYCLOAK_HOSTNAME}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
 terraform apply -auto-approve
 
@@ -375,7 +377,7 @@ wait_for_ssh "$KEYCLOAK_IP"
 
 log_info "Waiting for Keycloak to become healthy..."
 for i in {1..60}; do
-  if run_on "$KEYCLOAK_IP" "curl -fsS http://localhost:9000/health >/dev/null 2>&1 || curl -fsS http://localhost:8080/health >/dev/null 2>&1"; then
+  if run_on "$KEYCLOAK_IP" "curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1"; then
     log_info "Keycloak is healthy"
     break
   fi
@@ -416,9 +418,13 @@ cd "$TERRAFORM_DIR/workspaces/traefik"
 update_workspace_env traefik
 export TF_VAR_ip_address="${TRAEFIK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_vpn_wstunnel_domain="${VPN_DOMAIN}"
 export TF_VAR_vpn_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
 export TF_VAR_vpn_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
+export TF_VAR_traefik_enable_cloudflare=true
+export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
 terraform init -input=false
 terraform apply -auto-approve
 
@@ -444,7 +450,7 @@ echo ""
 echo "OpenBao:      https://${OPENBAO_IP}:8200"
 echo "Orchestrator: ${ORCHESTRATOR_PUBLIC_URL} (internal: ${ORCHESTRATOR_API_URL})"
 echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_IP}:8443)"
-echo "Traefik:      https://${TRAEFIK_IP}:8080/dashboard/"
+echo "Traefik:      http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${TRAEFIK_IP})"
 echo "VPN:          wss://${VPN_DOMAIN}"
 echo "VPN prefix:   ${VPN_WSTUNNEL_PREFIX}"
 echo "wg-easy UI password: ${VPN_WG_EASY_UI_PASSWORD}"
