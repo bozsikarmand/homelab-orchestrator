@@ -18,7 +18,7 @@ SECRETS_DIR="/tmp/opencode"
 mkdir -p "$SECRETS_DIR"
 LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee -a "$LOG_FILE") 2>&1
-log_info "Deploy log: ${LOG_FILE}"
+echo "[INFO]  Deploy log: ${LOG_FILE}"
 
 # ---------------------------------------------------------------------------
 # Helpers
