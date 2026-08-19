@@ -357,57 +357,39 @@ log_info "Starting database and cache containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d postgres redis"
 
 log_info "Waiting for Postgres to become healthy..."
-for i in {1..60}; do
-  if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose exec -T postgres pg_isready -U orchestrator >/dev/null 2>&1"; then
-    log_info "Postgres is ready"
-    break
-  fi
-  sleep 2
-  if [[ $i -eq 60 ]]; then
-    log_error "Postgres did not become ready"
-    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
-    exit 1
-  fi
-done
+if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do if podman compose exec -T postgres pg_isready -U orchestrator >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
+  log_info "Postgres is ready"
+else
+  log_error "Postgres did not become ready"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
+  exit 1
+fi
 
 log_info "Waiting for Redis to become healthy..."
-for i in {1..60}; do
-  if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose exec -T redis redis-cli -a ${REDIS_PASSWORD} ping >/dev/null 2>&1"; then
-    log_info "Redis is ready"
-    break
-  fi
-  sleep 2
-  if [[ $i -eq 60 ]]; then
-    log_error "Redis did not become ready"
-    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 redis" || true
-    exit 1
-  fi
-done
+if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do REDIS_PASSWORD=\$(cat secrets/redis_password); if podman compose exec -T redis redis-cli -a \"\$REDIS_PASSWORD\" ping >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
+  log_info "Redis is ready"
+else
+  log_error "Redis did not become ready"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 redis" || true
+  exit 1
+fi
 
 log_info "Starting API and web containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --no-deps api web"
 
 log_info "Waiting for orchestrator API to become healthy..."
-for i in {1..60}; do
-  if run_on "$ORCHESTRATOR_IP" "curl -fsS http://localhost:3003/health/live >/dev/null 2>&1"; then
-    log_info "Orchestrator API is healthy"
-    break
-  fi
-  sleep 5
-  if [[ $i -eq 10 || $i -eq 30 || $i -eq 50 ]]; then
-    log_info "Still waiting for orchestrator API health... ($((i*5))s elapsed)"
-  fi
-  if [[ $i -eq 60 ]]; then
-    log_error "Orchestrator API did not become healthy"
-    log_info "Container status:"
-    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose ps" || true
-    log_info "API logs:"
-    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 50 api" || true
-    log_info "Postgres logs:"
-    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
-    exit 1
-  fi
-done
+if run_on "$ORCHESTRATOR_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:3003/health/live >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+  log_info "Orchestrator API is healthy"
+else
+  log_error "Orchestrator API did not become healthy"
+  log_info "Container status:"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose ps" || true
+  log_info "API logs:"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 50 api" || true
+  log_info "Postgres logs:"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
+  exit 1
+fi
 
 # ---------------------------------------------------------------------------
 # 4. Keycloak
@@ -426,17 +408,12 @@ terraform apply -auto-approve
 wait_for_ssh "$KEYCLOAK_IP"
 
 log_info "Waiting for Keycloak to become healthy..."
-for i in {1..60}; do
-  if run_on "$KEYCLOAK_IP" "curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1"; then
-    log_info "Keycloak is healthy"
-    break
-  fi
-  sleep 5
-  if [[ $i -eq 60 ]]; then
-    log_error "Keycloak did not become healthy"
-    exit 1
-  fi
-done
+if run_on "$KEYCLOAK_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+  log_info "Keycloak is healthy"
+else
+  log_error "Keycloak did not become healthy"
+  exit 1
+fi
 
 # Store Keycloak secrets in OpenBao
 log_info "=== Storing Keycloak secrets in OpenBao ==="
