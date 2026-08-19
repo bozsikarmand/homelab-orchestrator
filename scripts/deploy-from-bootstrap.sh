@@ -340,21 +340,30 @@ run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/ho
 log_info "Building orchestrator API image (this may take several minutes)..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
 log_info "Stopping old orchestrator containers..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api 2>/dev/null || true"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
 log_info "Removing old orchestrator containers..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api 2>/dev/null || true"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
 log_info "Starting orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate api web"
 
 log_info "Waiting for orchestrator API to become healthy..."
 for i in {1..60}; do
-  if run_on "$ORCHESTRATOR_IP" "curl -fsS http://localhost:3003/health/ready >/dev/null 2>&1"; then
+  if run_on "$ORCHESTRATOR_IP" "curl -fsS http://localhost:3003/health/live >/dev/null 2>&1"; then
     log_info "Orchestrator API is healthy"
     break
   fi
   sleep 5
+  if [[ $i -eq 10 || $i -eq 30 || $i -eq 50 ]]; then
+    log_info "Still waiting for orchestrator API health... ($((i*5))s elapsed)"
+  fi
   if [[ $i -eq 60 ]]; then
     log_error "Orchestrator API did not become healthy"
+    log_info "Container status:"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose ps" || true
+    log_info "API logs:"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 50 api" || true
+    log_info "Postgres logs:"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
     exit 1
   fi
 done
