@@ -432,11 +432,23 @@ read -rp "GitHub SSH private key path [~/.ssh/id_ed25519]: " GITHUB_KEY
 if [[ -z "$GITHUB_KEY" ]]; then
   GITHUB_KEY="$HOME/.ssh/id_ed25519"
 fi
-if [[ -f "$GITHUB_KEY" ]]; then
-  ssh-add "$GITHUB_KEY" >/dev/null || true
-else
-  log_warn "GitHub key not found at ${GITHUB_KEY}; clone may fail if your default key is not loaded"
+if [[ ! -f "$GITHUB_KEY" ]]; then
+  log_error "GitHub SSH private key not found: ${GITHUB_KEY}"
+  log_error "Make sure the key is registered at https://github.com/settings/keys"
+  exit 1
 fi
+if ! ssh-add "$GITHUB_KEY" >/dev/null; then
+  log_error "Failed to add GitHub SSH key to agent: ${GITHUB_KEY}"
+  exit 1
+fi
+
+log_info "Verifying GitHub SSH access..."
+if ! ssh -T git@github.com >/dev/null 2>&1; then
+  log_error "Cannot authenticate to GitHub with the provided key."
+  log_error "Check that ${GITHUB_KEY} is registered in your GitHub account and has repo access."
+  exit 1
+fi
+log_info "GitHub SSH access OK"
 
 # ---------------------------------------------------------------------------
 # Prepare bootstrap workspace
@@ -522,7 +534,7 @@ sudo dnf install -y git 2>/dev/null || true
 mkdir -p /home/deploy/Projects
 cd /home/deploy/Projects
 rm -rf homelab-orchestrator homelab-core
-export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'
+export GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'
 git clone git@github.com:bozsikarmand/homelab-orchestrator.git
 git clone git@github.com:bozsikarmand/homelab-core.git
 CLONEEOF
