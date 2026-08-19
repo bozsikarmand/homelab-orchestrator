@@ -343,8 +343,42 @@ log_info "Stopping old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
 log_info "Removing old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
-log_info "Starting orchestrator containers..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate api web"
+
+# Start dependencies first to avoid podman-compose waiting silently on
+# depends_on conditions. Then start API and web.
+log_info "Starting database and cache containers..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d postgres redis"
+
+log_info "Waiting for Postgres to become healthy..."
+for i in {1..60}; do
+  if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose exec -T postgres pg_isready -U orchestrator >/dev/null 2>&1"; then
+    log_info "Postgres is ready"
+    break
+  fi
+  sleep 2
+  if [[ $i -eq 60 ]]; then
+    log_error "Postgres did not become ready"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
+    exit 1
+  fi
+done
+
+log_info "Waiting for Redis to become healthy..."
+for i in {1..60}; do
+  if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose exec -T redis redis-cli -a ${REDIS_PASSWORD} ping >/dev/null 2>&1"; then
+    log_info "Redis is ready"
+    break
+  fi
+  sleep 2
+  if [[ $i -eq 60 ]]; then
+    log_error "Redis did not become ready"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 redis" || true
+    exit 1
+  fi
+done
+
+log_info "Starting API and web containers..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --no-deps api web"
 
 log_info "Waiting for orchestrator API to become healthy..."
 for i in {1..60}; do
