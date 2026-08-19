@@ -13,6 +13,13 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BOOTSTRAP_DIR="$REPO_ROOT/infrastructure/terraform/bootstrap"
 SECRETS_DIR="/tmp/opencode"
 
+# Log everything to a file for post-run analysis. Secrets typed by the user
+# are not echoed, so they will not appear in the log.
+mkdir -p "$SECRETS_DIR"
+LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+log_info "Deploy log: ${LOG_FILE}"
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -658,3 +665,4 @@ log_info "VPN (WireGuard over wstunnel): wss://vpn.${DOMAIN}"
 log_info "VPN path prefix: ${VPN_WSTUNNEL_PREFIX}"
 log_info "wg-easy UI password: ${VPN_WG_EASY_UI_PASSWORD}"
 log_info "Workspace states copied to: infrastructure/terraform/workspaces-state-backup/"
+log_info "Deploy log saved to: ${LOG_FILE}"
