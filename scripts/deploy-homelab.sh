@@ -417,12 +417,26 @@ if [[ ! -f "$BASTION_KEY" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# SSH agent for Terraform provider
+# SSH agent for Terraform provider and GitHub clone
 # ---------------------------------------------------------------------------
-log_info "Starting SSH agent..."
+log_info "Starting a dedicated SSH agent for this deploy..."
+# A dedicated agent avoids Proxmox auth issues caused by too many keys in an
+# existing agent (MaxAuthTries). It also keeps the forwarded agent clean.
 eval "$(ssh-agent -s)" >/dev/null
-ssh-add "$BASTION_KEY" >/dev/null 2>&1 || true
-ssh-add "$SSH_PRIVATE_KEY" >/dev/null 2>&1 || true
+ssh-add "$BASTION_KEY" >/dev/null || true
+ssh-add "$SSH_PRIVATE_KEY" >/dev/null || true
+
+# GitHub clone through the forwarded agent also needs a key. If the key is
+# passphrase-protected, ssh-add will prompt for it now.
+read -rp "GitHub SSH private key path [~/.ssh/id_ed25519]: " GITHUB_KEY
+if [[ -z "$GITHUB_KEY" ]]; then
+  GITHUB_KEY="$HOME/.ssh/id_ed25519"
+fi
+if [[ -f "$GITHUB_KEY" ]]; then
+  ssh-add "$GITHUB_KEY" >/dev/null || true
+else
+  log_warn "GitHub key not found at ${GITHUB_KEY}; clone may fail if your default key is not loaded"
+fi
 
 # ---------------------------------------------------------------------------
 # Prepare bootstrap workspace
@@ -499,19 +513,19 @@ bootstrap_ssh 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 log_info "Preparing directories on bootstrap VM..."
 bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
 
-bootstrap_rsync --delete \
-  --exclude='.git' \
-  --exclude='node_modules' \
-  --exclude='.terraform' \
-  --exclude='*.tfstate*' \
-  --exclude='.env' \
-  "$REPO_ROOT/" "deploy@${BOOTSTRAP_IP}:/home/deploy/Projects/homelab-orchestrator/"
-
-bootstrap_rsync --delete \
-  --exclude='.git' \
-  --exclude='.terraform' \
-  --exclude='*.tfstate*' \
-  "$REPO_ROOT/../homelab-core/" "deploy@${BOOTSTRAP_IP}:/home/deploy/Projects/homelab-core/"
+# Clone the repositories from GitHub using the forwarded SSH agent.
+# This is more reliable than rsyncing from the local machine.
+log_info "Cloning repositories on bootstrap VM..."
+bootstrap_ssh 'bash -s' <<'CLONEEOF'
+set -euo pipefail
+sudo dnf install -y git 2>/dev/null || true
+mkdir -p /home/deploy/Projects
+cd /home/deploy/Projects
+rm -rf homelab-orchestrator homelab-core
+export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'
+git clone git@github.com:bozsikarmand/homelab-orchestrator.git
+git clone git@github.com:bozsikarmand/homelab-core.git
+CLONEEOF
 
 bootstrap_rsync "$SSH_PRIVATE_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/id_rsa"
 bootstrap_rsync "$SSH_PUBLIC_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/id_rsa.pub"
