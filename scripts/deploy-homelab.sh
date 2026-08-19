@@ -13,13 +13,6 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BOOTSTRAP_DIR="$REPO_ROOT/infrastructure/terraform/bootstrap"
 SECRETS_DIR="/tmp/opencode"
 
-# Log everything to a file for post-run analysis. Secrets typed by the user
-# are not echoed, so they will not appear in the log.
-mkdir -p "$SECRETS_DIR"
-LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
-exec > >(tee -a "$LOG_FILE") 2>&1
-echo "[INFO]  Deploy log: ${LOG_FILE}"
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -55,6 +48,16 @@ bootstrap_ssh() {
 bootstrap_rsync() {
   rsync -az -e "ssh -F ${SSH_CONFIG}" "$@"
 }
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+# Log everything to a file for post-run analysis. Secrets typed by the user
+# are not echoed, so they will not appear in the log.
+mkdir -p "$SECRETS_DIR"
+LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+log_info "Deploy log: ${LOG_FILE}"
 
 # ---------------------------------------------------------------------------
 # Cloudflare API helpers
