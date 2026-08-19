@@ -537,14 +537,21 @@ log_info "Bootstrap VM IP: ${BOOTSTRAP_IP}"
 
 # Wait for SSH on bootstrap
 log_info "Waiting for bootstrap SSH..."
-for i in {1..60}; do
+SSH_READY=false
+for i in {1..120}; do
   if bootstrap_ssh 'echo ok' >/dev/null 2>&1; then
     log_info "Bootstrap SSH ready"
+    SSH_READY=true
     break
   fi
   sleep 5
-  if [[ $i -eq 60 ]]; then
-    log_error "Bootstrap SSH not ready"
+  if [[ $i -eq 30 || $i -eq 60 || $i -eq 90 ]]; then
+    log_info "Still waiting for bootstrap SSH... ($((i*5))s elapsed)"
+  fi
+  if [[ $i -eq 120 ]]; then
+    log_error "Bootstrap SSH not ready after 10 minutes"
+    log_info "Diagnostic output from SSH attempt:"
+    bootstrap_ssh 'echo ok' 2>&1 || true
     exit 1
   fi
 done
