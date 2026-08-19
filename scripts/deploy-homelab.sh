@@ -463,8 +463,15 @@ if ! ssh-add "$REPO_KEY" >/dev/null; then
   exit 1
 fi
 
+REPO_PUB_KEY="${REPO_KEY}.pub"
+if [[ ! -f "$REPO_PUB_KEY" ]]; then
+  log_error "Public key not found: ${REPO_PUB_KEY}"
+  log_error "Make sure the .pub pair exists for ${REPO_KEY}."
+  exit 1
+fi
+
 log_info "Verifying ${CLONE_SOURCE} SSH access..."
-if ! ssh -T "git@${GIT_HOST}" >/dev/null 2>&1; then
+if ! ssh -o IdentitiesOnly=yes -i "$REPO_KEY" -T "git@${GIT_HOST}" >/dev/null 2>&1; then
   log_error "Cannot authenticate to ${CLONE_SOURCE} with the provided key."
   log_error "Check that ${REPO_KEY} is registered in your ${CLONE_SOURCE} account and has repo access."
   exit 1
@@ -546,6 +553,12 @@ bootstrap_ssh 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 log_info "Preparing directories on bootstrap VM..."
 bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
 
+# Copy only the public key to the bootstrap VM. Git clone will use the
+# forwarded SSH agent for the private key, but IdentitiesOnly + IdentityFile
+# forces ssh to use only the intended key (avoiding MaxAuthTries issues when
+# the agent contains multiple keys).
+bootstrap_rsync "$REPO_PUB_KEY" "deploy@${BOOTSTRAP_IP}:/home/deploy/.ssh/repo-key.pub"
+
 # Clone the repositories using the forwarded SSH agent.
 # This is more reliable than rsyncing from the local machine.
 log_info "Cloning repositories on bootstrap VM..."
@@ -555,7 +568,7 @@ sudo dnf install -y git 2>/dev/null || true
 mkdir -p /home/deploy/Projects
 cd /home/deploy/Projects
 rm -rf homelab-orchestrator homelab-core
-export GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'
+export GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityFile=/home/deploy/.ssh/repo-key.pub -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'
 git clone ${ORCH_URL}
 git clone ${CORE_URL}
 CLONEEOF
