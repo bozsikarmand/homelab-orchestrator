@@ -566,6 +566,8 @@ Host proxmox
     IdentitiesOnly yes
     StrictHostKeyChecking accept-new
     UserKnownHostsFile /dev/null
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
 
 Host bootstrap
     HostName ${BOOTSTRAP_IP}
