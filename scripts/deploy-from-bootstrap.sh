@@ -203,6 +203,9 @@ wait_for_ssh "$ORCHESTRATOR_IP"
 log_info "Ensuring rsync is installed on orchestrator VM..."
 run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 
+log_info "Preparing directories on orchestrator VM..."
+run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects'
+
 # Copy the orchestrator repository and homelab-core to the orchestrator VM.
 log_info "Copying orchestrator repository to orchestrator VM..."
 rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
