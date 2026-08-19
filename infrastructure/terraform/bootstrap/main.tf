@@ -60,6 +60,7 @@ module "vm" {
   ssh_bastion_key_path = var.ssh_bastion_key_path
   network_bridge       = var.network_bridge
   startup_order        = 1
+  tags                 = ["homelab", "bootstrap", "terraform"]
 }
 
 resource "null_resource" "provision_bootstrap" {

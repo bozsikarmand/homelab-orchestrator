@@ -81,6 +81,7 @@ module "orchestrator_vm" {
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
   startup_order        = 10
+  tags                 = ["homelab", "base-infra", "orchestrator", "terraform"]
 }
 
 # ---------------------------------------------------------------------------

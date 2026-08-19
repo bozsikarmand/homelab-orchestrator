@@ -130,6 +130,7 @@ module "traefik_vm" {
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
+  tags                 = ["homelab", "base-infra", "traefik", "terraform"]
 }
 
 module "provisioner_proxy" {

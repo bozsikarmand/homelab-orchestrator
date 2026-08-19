@@ -130,6 +130,7 @@ module "openbao_vm" {
   ssh_bastion_user     = var.ssh_bastion_user
   ssh_bastion_key_path = var.ssh_bastion_key_path
   network_bridge       = var.network_bridge
+  tags                 = ["homelab", "base-infra", "openbao", "terraform"]
 }
 
 module "provisioner_openbao" {
