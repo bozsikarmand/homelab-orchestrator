@@ -30,6 +30,8 @@ infrastructure/terraform/bootstrap/.env.bootstrap
 .terraform.lock.hcl
 *.tfvars
 crash.log
+# But keep workspace defaults (static config + public SSH keys)
+!infrastructure/terraform/workspaces/*/terraform.tfvars
 
 # IDE
 .idea/
