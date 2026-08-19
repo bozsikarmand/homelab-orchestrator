@@ -148,7 +148,7 @@ module "provisioner_openbao" {
   admin_password         = var.openbao_admin_password
   kv_mount_path          = var.openbao_kv_mount_path
   enable_database_engine = var.openbao_enable_database_engine
-  enable_audit_log       = var.openbao_enable_audit_log
+  enable_audit_log       = false
   shamir_shares          = var.openbao_shamir_shares
   shamir_threshold       = var.openbao_shamir_threshold
   openbao_version        = var.software_version
