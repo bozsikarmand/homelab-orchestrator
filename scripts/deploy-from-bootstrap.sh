@@ -6,6 +6,11 @@ set -euo pipefail
 # with /home/deploy/.env sourced and SSH keys available.
 
 export LC_ALL=C
+# Disable coloured output from Terraform, Podman and other CLI tools inside
+# the bootstrap VM so the captured log stays plain text.
+export NO_COLOR=1
+export TF_CLI_ARGS="-no-color"
+export TERM=dumb
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -51,7 +56,7 @@ run_on() {
       -o UserKnownHostsFile=/dev/null \
       -o ServerAliveInterval=30 \
       -o ServerAliveCountMax=3 \
-      "deploy@${host}" "$@"
+      "deploy@${host}" "export NO_COLOR=1 TF_CLI_ARGS='-no-color' TERM=dumb; $*"
 }
 
 scp_to() {

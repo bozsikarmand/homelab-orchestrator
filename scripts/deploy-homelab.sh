@@ -7,6 +7,12 @@ set -euo pipefail
 # the bootstrap VM. Sensitive data is never printed.
 
 export LC_ALL=C
+# Disable coloured output from Terraform, Podman and other tools that respect
+# the NO_COLOR / TERM conventions. Residual ANSI escape sequences are stripped
+# from the log file below.
+export NO_COLOR=1
+export TF_CLI_ARGS="-no-color"
+export TERM=dumb
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -19,6 +25,12 @@ SECRETS_DIR="/tmp/opencode"
 log_info() { echo "[INFO]  $*"; }
 log_warn() { echo "[WARN]  $*" >&2; }
 log_error() { echo "[ERROR] $*" >&2; }
+
+# Strip ANSI colour / cursor escape sequences and carriage returns so the
+# deploy log file stays plain text and readable.
+strip_ansi() {
+  sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r//g'
+}
 
 # Prompt the user on /dev/tty so prompts remain visible even when stdout and
 # stderr are being logged to a file. Fall back to stdin/stdout if no tty.
@@ -56,7 +68,7 @@ bootstrap_rsync() {
 # are not echoed, so they will not appear in the log.
 mkdir -p "$SECRETS_DIR"
 LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
-exec > >(tee -a "$LOG_FILE") 2>&1
+exec > >(strip_ansi | tee -a "$LOG_FILE") 2>&1
 log_info "Deploy log: ${LOG_FILE}"
 
 # ---------------------------------------------------------------------------
