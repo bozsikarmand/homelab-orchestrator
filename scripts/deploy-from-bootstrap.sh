@@ -258,7 +258,7 @@ log_info "Copying OpenBao CA certificate to orchestrator..."
 run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
 
 log_info "Setting secrets permissions..."
-run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/*"
+run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/openbao_role_id ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password && chmod 644 ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
 
 # Write orchestrator .env
 log_info "Writing orchestrator .env..."
@@ -269,26 +269,24 @@ POSTGRES_PORT=5432
 POSTGRES_DB=homelab_orchestrator
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 DATABASE_SSL_MODE=disable
-CONFIG_ENCRYPTION_KEY=
-JWT_SECRET=
-LICENSE_SECRET=
-API_KEY_HASH_SECRET=
+CONFIG_ENCRYPTION_KEY=${CONFIG_ENCRYPTION_KEY}
+JWT_SECRET=${JWT_SECRET}
+LICENSE_SECRET=${LICENSE_SECRET}
+API_KEY_HASH_SECRET=${API_KEY_HASH_SECRET}
 REDIS_PASSWORD=${REDIS_PASSWORD}
 OPENBAO_URL=${OPENBAO_URL}
-OPENBAO_ROLE_ID=
-OPENBAO_SECRET_ID=
+OPENBAO_ROLE_ID=${ROLE_ID}
+OPENBAO_SECRET_ID=${SECRET_ID}
 OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
-NODE_EXTRA_CA_CERTS=/run/secrets/openbao-ca.crt
 ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
 ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
 TRAEFIK_DOMAIN=${DOMAIN}
 WEB_PORT=8082
-HOMELAB_CORE_PATH=/home/deploy/Projects/homelab-core
+HOMELAB_CORE_PATH=/app/homelab-core
 SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
 PVE_ENDPOINT=${PM_API_URL}
 PVE_INSECURE_TLS=true
 PROJECTS_ROOT=/home/deploy/Projects
-HOMELAB_CORE_PATH=/app/homelab-core
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
