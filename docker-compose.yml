@@ -13,7 +13,6 @@ services:
     image: postgres:16-alpine
     container_name: homelab-db
     restart: unless-stopped
-    entrypoint: ['/usr/local/bin/postgres-entrypoint.sh']
     # WAL archiving for PITR — base backups come from the weekly
     # POSTGRES_BASEBACKUP job; restore runbook: docs/operations/pitr.md
     command: >
@@ -23,7 +22,6 @@ services:
       -c archive_timeout=300
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
-      # Prefer the Docker secret; env var is kept as a legacy override.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
       POSTGRES_CA_DIR: /var/lib/postgresql/ca
@@ -31,7 +29,6 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - pg_wal_archive:/wal-archive
       - postgres_certs:/var/lib/postgresql/ca
-      - ./scripts/postgres-entrypoint.sh:/usr/local/bin/postgres-entrypoint.sh:ro
     secrets:
       - postgres_password
     healthcheck:
@@ -46,13 +43,13 @@ services:
     image: redis:7-alpine
     container_name: homelab-redis
     restart: unless-stopped
-    entrypoint: ['/usr/local/bin/redis-entrypoint.sh']
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:-}
     environment:
-      # Prefer the Docker secret; env var is kept as a legacy override.
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     volumes:
       - redis_data:/data
-      - ./scripts/redis-entrypoint.sh:/usr/local/bin/redis-entrypoint.sh:ro
     secrets:
       - redis_password
     healthcheck:
