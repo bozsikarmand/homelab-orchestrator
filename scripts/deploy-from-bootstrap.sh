@@ -32,6 +32,10 @@ VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"
 VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD:-$(openssl rand -base64 24)}"
 VPN_DOMAIN="vpn.${DOMAIN}"
 
+SECRETS_BACKEND="${SECRETS_BACKEND:-openbao}"
+INFISICAL_API_URL="${INFISICAL_API_URL:-https://app.infisical.com}"
+INFISICAL_ENVIRONMENT="${INFISICAL_ENVIRONMENT:-prod}"
+
 OPENBAO_IP="192.168.100.101"
 ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
@@ -194,16 +198,70 @@ put_kv() {
     "${OPENBAO_URL}/v1/secret/data/orchestrator/platform/${key}" >/dev/null 2>&1
 }
 
-put_kv jwt_secret "$JWT_SECRET"
-put_kv config_encryption_key "$CONFIG_ENCRYPTION_KEY"
-put_kv api_key_hash_secret "$API_KEY_HASH_SECRET"
-put_kv license_secret "$LICENSE_SECRET"
-put_kv postgres_password "$POSTGRES_PASSWORD"
-put_kv redis_password "$REDIS_PASSWORD"
-put_kv smtp_pass "$SMTP_PASS"
-put_kv maxmind_license_key "$MAXMIND_LICENSE_KEY"
-put_kv vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
-put_kv vpn_wg_easy_ui_password "$VPN_WG_EASY_UI_PASSWORD"
+to_backend_name() {
+  echo "$1" | tr '[:upper:]_' '[:lower:]-'
+}
+
+put_infisical_kv() {
+  local key="$1"
+  local value="$2"
+  local name
+  name=$(to_backend_name "$key")
+  local payload
+  payload=$(jq -n \
+    --arg wid "$INFISICAL_PROJECT_ID" \
+    --arg env "$INFISICAL_ENVIRONMENT" \
+    --arg name "$name" \
+    --arg value "$value" \
+    '{workspaceId:$wid,environment:$env,secretPath:"/",secretName:$name,secretValue:$value}')
+  curl -fsS -H "Authorization: Bearer ${INFISICAL_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -X POST \
+    --data "$payload" \
+    "${INFISICAL_API_URL%/}/api/v3/secrets/raw" >/dev/null 2>&1
+}
+
+put_bws_secret() {
+  local key="$1"
+  local value="$2"
+  local name
+  name=$(to_backend_name "$key")
+  local project_ids_json payload
+  project_ids_json=$(jq -n --arg p "$BWS_PROJECT_ID" 'if $p == "" then [] else [$p] end')
+  payload=$(jq -n \
+    --arg key "$name" \
+    --arg value "$value" \
+    --arg note "homelab-orchestrator bootstrap" \
+    --argjson projectIds "$project_ids_json" \
+    --arg orgId "$BWS_ORGANIZATION_ID" \
+    '{key:$key,value:$value,note:$note,projectIds:$projectIds,organizationId:$orgId}')
+  curl -fsS -H "Authorization: Bearer ${BWS_ACCESS_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -X POST \
+    --data "$payload" \
+    "${BWS_API_URL%/}/api/v1/secrets" >/dev/null 2>&1
+}
+
+store_secret() {
+  local key="$1"
+  local value="$2"
+  case "$SECRETS_BACKEND" in
+    infisical) put_infisical_kv "$key" "$value" ;;
+    bitwarden) put_bws_secret "$key" "$value" ;;
+    *)         store_secret "$key" "$value" ;;
+  esac
+}
+
+store_secret jwt_secret "$JWT_SECRET"
+store_secret config_encryption_key "$CONFIG_ENCRYPTION_KEY"
+store_secret api_key_hash_secret "$API_KEY_HASH_SECRET"
+store_secret license_secret "$LICENSE_SECRET"
+store_secret postgres_password "$POSTGRES_PASSWORD"
+store_secret redis_password "$REDIS_PASSWORD"
+store_secret smtp_pass "$SMTP_PASS"
+store_secret maxmind_license_key "$MAXMIND_LICENSE_KEY"
+store_secret vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
+store_secret vpn_wg_easy_ui_password "$VPN_WG_EASY_UI_PASSWORD"
 
 # Bootstrap credentials for setup-orchestrator.sh (optional one-click config)
 ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
@@ -212,12 +270,12 @@ ORCHESTRATOR_ORG_NAME="${ORCHESTRATOR_ORG_NAME:-Homelab}"
 ORCHESTRATOR_ADMIN_PASSWORD="${ORCHESTRATOR_ADMIN_PASSWORD:-$(openssl rand -base64 24)}"
 ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
 
-put_kv proxmox_token_id "$PM_API_TOKEN_ID"
-put_kv proxmox_token_secret "$PM_API_TOKEN_SECRET"
-put_kv cloudflare_api_token "${CF_API_TOKEN:-}"
-put_kv orchestrator_admin_password "$ORCHESTRATOR_ADMIN_PASSWORD"
-put_kv orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
-put_kv orchestrator_org_name "$ORCHESTRATOR_ORG_NAME"
+store_secret proxmox_token_id "$PM_API_TOKEN_ID"
+store_secret proxmox_token_secret "$PM_API_TOKEN_SECRET"
+store_secret cloudflare_api_token "${CF_API_TOKEN:-}"
+store_secret orchestrator_admin_password "$ORCHESTRATOR_ADMIN_PASSWORD"
+store_secret orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
+store_secret orchestrator_org_name "$ORCHESTRATOR_ORG_NAME"
 
 # Copy OpenBao AppRole credentials for the orchestrator
 ROLE_ID=$(run_on "$OPENBAO_IP" 'jq -r .role_id /home/deploy/.openbao/approle-credentials.json')
@@ -310,6 +368,16 @@ SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
 SMTP_FROM=
+SECRETS_BACKEND=${SECRETS_BACKEND}
+INFISICAL_API_URL=${INFISICAL_API_URL}
+INFISICAL_TOKEN=${INFISICAL_TOKEN:-}
+INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
+INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT}
+INFISICAL_CA_CERT_PATH=${INFISICAL_CA_CERT_PATH:-}
+BWS_API_URL=${BWS_API_URL:-https://api.bitwarden.com}
+BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
+BWS_ORGANIZATION_ID=${BWS_ORGANIZATION_ID:-}
+BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
 EOF
 
 run_on "$ORCHESTRATOR_IP" "chmod 640 ${ORCHESTRATOR_REPO}/.env"
@@ -493,16 +561,40 @@ if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="
   setup_args=(
     --api-url "$ORCHESTRATOR_API_URL"
-    --from-openbao
-    --openbao-url "$OPENBAO_URL"
-    --openbao-token "$ROOT_TOKEN"
-    --openbao-ca-cert "$OPENBAO_CA"
+    --from-backend
+    --backend "$SECRETS_BACKEND"
     --admin-name "$ORCHESTRATOR_ADMIN_NAME"
     --admin-email "$ORCHESTRATOR_ADMIN_EMAIL"
     --org-name "$ORCHESTRATOR_ORG_NAME"
     --pve-endpoint "$PM_API_URL"
     --pve-insecure true
   )
+  case "$SECRETS_BACKEND" in
+    openbao)
+      setup_args+=(
+        --openbao-url "$OPENBAO_URL"
+        --openbao-token "$ROOT_TOKEN"
+        --openbao-ca-cert "$OPENBAO_CA"
+      )
+      ;;
+    infisical)
+      setup_args+=(
+        --infisical-api-url "$INFISICAL_API_URL"
+        --infisical-token "$INFISICAL_TOKEN"
+        --infisical-project-id "$INFISICAL_PROJECT_ID"
+        --infisical-environment "$INFISICAL_ENVIRONMENT"
+      )
+      [[ -n "${INFISICAL_CA_CERT_PATH:-}" ]] && setup_args+=(--infisical-ca-cert "$INFISICAL_CA_CERT_PATH")
+      ;;
+    bitwarden)
+      setup_args+=(
+        --bws-api-url "$BWS_API_URL"
+        --bws-access-token "$BWS_ACCESS_TOKEN"
+      )
+      [[ -n "${BWS_ORGANIZATION_ID:-}" ]] && setup_args+=(--bws-organization-id "$BWS_ORGANIZATION_ID")
+      [[ -n "${BWS_PROJECT_ID:-}" ]] && setup_args+=(--bws-project-id "$BWS_PROJECT_ID")
+      ;;
+  esac
   [[ "$ORCHESTRATOR_ENABLE_BACKUPS" == "true" ]] && setup_args+=(--enable-backups)
   bash "$REPO_ROOT/scripts/setup-orchestrator.sh" "${setup_args[@]}"
   log_info "Orchestrator auto-configuration finished"

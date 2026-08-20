@@ -1,3 +1,0 @@
--- Rollback for 20260815030000_add_org_data_export_job_type
--- PostgreSQL does not support removing enum values directly.
--- Rebuild the enum without ORG_DATA_EXPORT if required.
