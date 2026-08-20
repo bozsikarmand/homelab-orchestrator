@@ -142,41 +142,39 @@ if [[ -z "${PM_API_TOKEN_SECRET:-}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 1. OpenBao
+# 1. OpenBao (conditional)
 # ---------------------------------------------------------------------------
-log_info "=== Deploying OpenBao ==="
-cd "$TERRAFORM_DIR/workspaces/openbao"
-update_workspace_env openbao
-export TF_VAR_ip_address="${OPENBAO_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-terraform init -input=false
-terraform apply -auto-approve
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  log_info "=== Deploying OpenBao ==="
+  cd "$TERRAFORM_DIR/workspaces/openbao"
+  update_workspace_env openbao
+  export TF_VAR_ip_address="${OPENBAO_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  terraform init -input=false
+  terraform apply -auto-approve
 
-wait_for_ssh "$OPENBAO_IP"
+  wait_for_ssh "$OPENBAO_IP"
 
-log_info "Waiting for OpenBao to become ready..."
-for i in {1..60}; do
-  if run_on "$OPENBAO_IP" "curl -fsS --cacert /opt/openbao/certs/openbao.crt '${OPENBAO_URL}/v1/sys/health' >/dev/null 2>&1"; then
-    log_info "OpenBao is healthy"
-    break
-  fi
-  sleep 5
-  if [[ $i -eq 60 ]]; then
-    log_error "OpenBao did not become healthy"
-    exit 1
-  fi
-done
+  log_info "Waiting for OpenBao to become ready..."
+  for i in {1..60}; do
+    if run_on "$OPENBAO_IP" "curl -fsS --cacert /opt/openbao/certs/openbao.crt '${OPENBAO_URL}/v1/sys/health' >/dev/null 2>&1"; then
+      log_info "OpenBao is healthy"
+      break
+    fi
+    sleep 5
+    if [[ $i -eq 60 ]]; then
+      log_error "OpenBao did not become healthy"
+      exit 1
+    fi
+  done
+fi
 
 # ---------------------------------------------------------------------------
-# 2. Platform secrets in OpenBao
+# 2. Platform secrets
 # ---------------------------------------------------------------------------
-log_info "=== Generating and storing platform secrets in OpenBao ==="
-ROOT_TOKEN=$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')
-OPENBAO_CA="/tmp/openbao-ca.crt"
-run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' > "$OPENBAO_CA"
-chmod 600 "$OPENBAO_CA"
+log_info "=== Generating and storing platform secrets in ${SECRETS_BACKEND} ==="
 
 JWT_SECRET=$(openssl rand -base64 32)
 CONFIG_ENCRYPTION_KEY=$(openssl rand -base64 32)
@@ -186,6 +184,13 @@ POSTGRES_PASSWORD=$(openssl rand -base64 32)
 REDIS_PASSWORD=$(openssl rand -base64 32)
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
+
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  ROOT_TOKEN=$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')
+  OPENBAO_CA="/tmp/openbao-ca.crt"
+  run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' > "$OPENBAO_CA"
+  chmod 600 "$OPENBAO_CA"
+fi
 
 put_kv() {
   local key="$1"
@@ -248,7 +253,7 @@ store_secret() {
   case "$SECRETS_BACKEND" in
     infisical) put_infisical_kv "$key" "$value" ;;
     bitwarden) put_bws_secret "$key" "$value" ;;
-    *)         store_secret "$key" "$value" ;;
+    *)         put_kv "$key" "$value" ;;
   esac
 }
 
@@ -278,8 +283,12 @@ store_secret orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
 store_secret orchestrator_org_name "$ORCHESTRATOR_ORG_NAME"
 
 # Copy OpenBao AppRole credentials for the orchestrator
-ROLE_ID=$(run_on "$OPENBAO_IP" 'jq -r .role_id /home/deploy/.openbao/approle-credentials.json')
-SECRET_ID=$(run_on "$OPENBAO_IP" 'jq -r .secret_id /home/deploy/.openbao/approle-credentials.json')
+ROLE_ID=""
+SECRET_ID=""
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  ROLE_ID=$(run_on "$OPENBAO_IP" 'jq -r .role_id /home/deploy/.openbao/approle-credentials.json')
+  SECRET_ID=$(run_on "$OPENBAO_IP" 'jq -r .secret_id /home/deploy/.openbao/approle-credentials.json')
+fi
 
 # ---------------------------------------------------------------------------
 # 3. Orchestrator
@@ -323,23 +332,29 @@ rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHos
 ORCHESTRATOR_REPO="/home/deploy/Projects/homelab-orchestrator"
 run_on "$ORCHESTRATOR_IP" "mkdir -p ${ORCHESTRATOR_REPO}/secrets"
 
-log_info "Copying OpenBao role_id to orchestrator..."
-printf '%s' "$ROLE_ID" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao_role_id"
-log_info "Copying OpenBao secret_id to orchestrator..."
-printf '%s' "$SECRET_ID" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id"
 log_info "Copying postgres password to orchestrator..."
 printf '%s' "$POSTGRES_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/postgres_password"
 log_info "Copying redis password to orchestrator..."
 printf '%s' "$REDIS_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/redis_password"
-log_info "Copying OpenBao CA certificate to orchestrator..."
-run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
 
-log_info "Setting secrets permissions..."
-run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/openbao_role_id ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password && chmod 644 ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  log_info "Copying OpenBao role_id to orchestrator..."
+  printf '%s' "$ROLE_ID" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao_role_id"
+  log_info "Copying OpenBao secret_id to orchestrator..."
+  printf '%s' "$SECRET_ID" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id"
+  log_info "Copying OpenBao CA certificate to orchestrator..."
+  run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
+  log_info "Setting secrets permissions..."
+  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/openbao_role_id ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password && chmod 644 ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
+else
+  log_info "Setting secrets permissions..."
+  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password"
+fi
 
 # Write orchestrator .env
 log_info "Writing orchestrator .env..."
-run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
 POSTGRES_USER=orchestrator
 POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
@@ -379,6 +394,44 @@ BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
 BWS_ORGANIZATION_ID=${BWS_ORGANIZATION_ID:-}
 BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
 EOF
+else
+  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
+POSTGRES_USER=orchestrator
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+POSTGRES_DB=homelab_orchestrator
+POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+DATABASE_SSL_MODE=disable
+CONFIG_ENCRYPTION_KEY=${CONFIG_ENCRYPTION_KEY}
+JWT_SECRET=${JWT_SECRET}
+LICENSE_SECRET=${LICENSE_SECRET}
+API_KEY_HASH_SECRET=${API_KEY_HASH_SECRET}
+REDIS_PASSWORD=${REDIS_PASSWORD}
+ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
+ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
+TRAEFIK_DOMAIN=${DOMAIN}
+WEB_PORT=8082
+HOMELAB_CORE_PATH=/app/homelab-core
+SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
+PVE_ENDPOINT=${PM_API_URL}
+PVE_INSECURE_TLS=true
+PROJECTS_ROOT=/home/deploy/Projects
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_FROM=
+SECRETS_BACKEND=${SECRETS_BACKEND}
+INFISICAL_API_URL=${INFISICAL_API_URL}
+INFISICAL_TOKEN=${INFISICAL_TOKEN:-}
+INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
+INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT}
+INFISICAL_CA_CERT_PATH=${INFISICAL_CA_CERT_PATH:-}
+BWS_API_URL=${BWS_API_URL:-https://api.bitwarden.com}
+BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
+BWS_ORGANIZATION_ID=${BWS_ORGANIZATION_ID:-}
+BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
+EOF
+fi
 
 run_on "$ORCHESTRATOR_IP" "chmod 640 ${ORCHESTRATOR_REPO}/.env"
 
@@ -389,7 +442,8 @@ run_on "$ORCHESTRATOR_IP" "sudo mkdir -p /etc/containers/registries.conf.d && pr
 
 # Write docker-compose.override.yml
 log_info "Writing docker-compose.override.yml on orchestrator..."
-run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
 services:
   postgres:
     env_file:
@@ -420,6 +474,26 @@ secrets:
   openbao_secret_id:
     file: ./secrets/openbao_secret_id
 EOF
+else
+  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
+services:
+  postgres:
+    env_file:
+      - .env
+  redis:
+    env_file:
+      - .env
+  api:
+    env_file:
+      - .env
+    secrets:
+      - postgres_password
+      - redis_password
+  web:
+    env_file:
+      - .env
+EOF
+fi
 
 # The API Dockerfile bakes homelab-core Terraform modules into the image.
 # Copy the sibling homelab-core directory into the build context.
@@ -500,24 +574,14 @@ else
   exit 1
 fi
 
-# Store Keycloak secrets in OpenBao
-log_info "=== Storing Keycloak secrets in OpenBao ==="
+# Store Keycloak secrets in the configured backend
+log_info "=== Storing Keycloak secrets in ${SECRETS_BACKEND} ==="
 KEYCLOAK_ADMIN_PASSWORD=$(terraform output -raw admin_password 2>/dev/null || echo "")
 KEYCLOAK_DB_PASSWORD=$(terraform output -raw db_password 2>/dev/null || echo "")
 if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" && -n "$KEYCLOAK_DB_PASSWORD" ]]; then
-  curl -fsS --cacert "$OPENBAO_CA" \
-    -H "X-Vault-Token: ${ROOT_TOKEN}" \
-    -H "Content-Type: application/json" \
-    -X POST \
-    --data "{\"data\":{\"value\":\"${KEYCLOAK_ADMIN_PASSWORD}\"}}" \
-    "${OPENBAO_URL}/v1/secret/data/services/keycloak/bootstrap/admin_password" >/dev/null 2>&1
-  curl -fsS --cacert "$OPENBAO_CA" \
-    -H "X-Vault-Token: ${ROOT_TOKEN}" \
-    -H "Content-Type: application/json" \
-    -X POST \
-    --data "{\"data\":{\"value\":\"${KEYCLOAK_DB_PASSWORD}\"}}" \
-    "${OPENBAO_URL}/v1/secret/data/services/keycloak/bootstrap/db_password" >/dev/null 2>&1
-  log_info "Keycloak secrets stored in OpenBao"
+  store_secret keycloak_admin_password "$KEYCLOAK_ADMIN_PASSWORD"
+  store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
+  log_info "Keycloak secrets stored in ${SECRETS_BACKEND}"
 else
   log_warn "Could not retrieve Keycloak generated passwords from Terraform outputs"
 fi
@@ -613,7 +677,7 @@ echo "VPN:          wss://${VPN_DOMAIN}"
 echo "VPN prefix:   ${VPN_WSTUNNEL_PREFIX}"
 echo "wg-easy UI password: ${VPN_WG_EASY_UI_PASSWORD}"
 echo ""
-echo "Generated secrets are stored in OpenBao KV."
+echo "Generated secrets are stored in ${SECRETS_BACKEND}."
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   echo ""
   echo "Orchestrator admin:  ${ORCHESTRATOR_ADMIN_EMAIL}"

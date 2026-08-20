@@ -61,8 +61,8 @@ vi.mock('./deploy/cloudflare.js', () => ({
 }));
 
 vi.mock('./deploy/secrets.js', () => ({
-  registerWithDatabaseEngine: vi.fn().mockResolvedValue(undefined),
-  installOpenBaoAgent: vi.fn().mockResolvedValue(undefined),
+  registerDynamicDatabase: vi.fn().mockResolvedValue(undefined),
+  installSecretsAgent: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('./deploy/utils.js', () => ({
