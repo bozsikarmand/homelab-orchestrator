@@ -5,7 +5,9 @@ import express from 'express';
 const mockPrismaQueryRaw = vi.hoisted(() => vi.fn().mockResolvedValue([{ '?column?': 1 }]));
 const mockRedisPing = vi.hoisted(() => vi.fn().mockResolvedValue('PONG'));
 const mockOpenBaoHealthCheck = vi.hoisted(() => vi.fn().mockResolvedValue({ healthy: true }));
-const mockGetOpenBaoClient = vi.hoisted(() => vi.fn().mockResolvedValue({ healthCheck: mockOpenBaoHealthCheck }));
+const mockGetOpenBaoClient = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ healthCheck: mockOpenBaoHealthCheck })
+);
 const mockIsSetupComplete = vi.hoisted(() => vi.fn().mockResolvedValue(false));
 
 vi.mock('./lib/prisma.js', () => ({
@@ -56,7 +58,7 @@ describe('health endpoints', () => {
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
-    expect(res.body.checks).toMatchObject({ database: true, redis: true, openbao: true });
+    expect(res.body.checks).toMatchObject({ database: true, redis: true, secretsManager: true });
   });
 
   it('/health/ready returns 503 when database is down', async () => {
@@ -66,26 +68,26 @@ describe('health endpoints', () => {
     expect(res.body.checks.database).toBe(false);
   });
 
-  it('F-P6-002: treats unconfigured OpenBao as ready before setup completes', async () => {
+  it('F-P6-002: treats unconfigured secrets manager as ready before setup completes', async () => {
     mockGetOpenBaoClient.mockResolvedValue(null);
     mockIsSetupComplete.mockResolvedValue(false);
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(200);
-    expect(res.body.checks.openbao).toBe(true);
+    expect(res.body.checks.secretsManager).toBe(true);
   });
 
-  it('F-P6-002: returns 503 when OpenBao is unavailable after setup completes', async () => {
+  it('F-P6-002: returns 503 when secrets manager is unavailable after setup completes', async () => {
     mockGetOpenBaoClient.mockResolvedValue(null);
     mockIsSetupComplete.mockResolvedValue(true);
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(503);
-    expect(res.body.checks.openbao).toBe(false);
+    expect(res.body.checks.secretsManager).toBe(false);
   });
 
-  it('/health/ready returns 503 when OpenBao is unhealthy', async () => {
+  it('/health/ready returns 503 when secrets manager is unhealthy', async () => {
     mockOpenBaoHealthCheck.mockResolvedValue({ healthy: false });
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(503);
-    expect(res.body.checks.openbao).toBe(false);
+    expect(res.body.checks.secretsManager).toBe(false);
   });
 });

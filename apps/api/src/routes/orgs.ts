@@ -27,7 +27,7 @@ import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
 import { getConfigService, encrypt, decrypt } from '../services/config.js';
 import { parsePagination } from '../lib/pagination.js';
-import { getOpenBaoClient } from '../services/openbao.js';
+import { getSecretsManager } from '../services/secrets-manager.js';
 import { jobQueue } from '../lib/queue.js';
 import YAML from 'yaml';
 
@@ -999,14 +999,14 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
       select: { id: true, catalogSlug: true },
     });
 
-    const openBaoClient = await getOpenBaoClient();
-    if (openBaoClient) {
+    const secretsMgr = await getSecretsManager();
+    if (secretsMgr) {
       for (const service of services) {
         try {
-          await openBaoClient.deleteServiceSecrets(service.catalogSlug, service.id);
+          await secretsMgr.deleteServiceSecrets(service.catalogSlug, service.id);
         } catch (secretError) {
           logger.error(
-            `Failed to delete OpenBao secrets for service ${service.id}:`,
+            `Failed to delete ${secretsMgr.backend} secrets for service ${service.id}:`,
             secretError instanceof Error ? secretError.message : String(secretError)
           );
         }
@@ -1019,7 +1019,7 @@ orgsRouter.delete('/:orgId', authenticate, requireOrg('OWNER'), async (req, res,
       action: 'ORG_DELETED',
       resource: 'organization',
       resourceId: orgId,
-      details: { serviceCount: services.length, secretsCleared: !!openBaoClient },
+      details: { serviceCount: services.length, secretsCleared: !!secretsMgr },
     });
 
     res.json({ message: 'Organization deleted', orgId });

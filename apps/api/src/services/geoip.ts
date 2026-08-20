@@ -36,7 +36,7 @@ import { createInterface } from 'readline';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { buildSshArgs, PROVIDER_KEY_PATH } from './deploy/ssh.js';
-import { getOpenBaoClient } from './openbao.js';
+import { getSecretsManager } from './secrets-manager.js';
 import { getConfigService } from './config.js';
 
 const exec = promisify(execFile);
@@ -260,23 +260,23 @@ export class GeoipService {
         select: { id: true },
       });
       if (apex) {
-        const bao = await getOpenBaoClient();
-        if (bao) {
-          const secrets = await bao.readServiceSecrets('apex', apex.id);
+        const secretsMgr = await getSecretsManager();
+        if (secretsMgr) {
+          const secrets = await secretsMgr.readServiceSecrets('apex', apex.id);
           const a = secrets?.maxmind_account_id;
           const k = secrets?.maxmind_license_key;
           if (a && k) {
             return {
               accountId: String(a),
               licenseKey: String(k),
-              source: `openbao(apex:${apex.id})`,
+              source: `${secretsMgr.backend}(apex:${apex.id})`,
             };
           }
         }
       }
     } catch (err) {
       await logger.warn?.(
-        `OpenBao lookup failed, falling back to env: ${err instanceof Error ? err.message : err}`
+        `Secrets manager lookup failed, falling back to env: ${err instanceof Error ? err.message : err}`
       );
     }
 

@@ -6,7 +6,7 @@
  */
 
 import { serviceRepository } from '../../repositories/service.js';
-import { getOpenBaoClient } from '../openbao.js';
+import { getSecretsManager } from '../secrets-manager.js';
 import type { JobLogger } from '../../jobs/log.js';
 
 interface KeycloakClientOptions {
@@ -224,23 +224,23 @@ export async function configureKeycloakOidcForGitlab(
 
   await logger.info(`Using Keycloak service: ${keycloakService.name} (${keycloakService.id})`);
 
-  const bao = await getOpenBaoClient();
-  if (!bao) {
-    await logger.warn('OpenBao not available; skipping OIDC configuration');
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr) {
+    await logger.warn('Secrets manager not available; skipping OIDC configuration');
     return null;
   }
 
-  // Read Keycloak admin credentials from OpenBao
-  const keycloakSecrets = await bao.readServiceSecrets('keycloak', keycloakService.id);
+  // Read Keycloak admin credentials from the secrets manager
+  const keycloakSecrets = await secretsMgr.readServiceSecrets('keycloak', keycloakService.id);
   if (!keycloakSecrets) {
-    await logger.warn('No Keycloak secrets found in OpenBao; skipping OIDC configuration');
+    await logger.warn('No Keycloak secrets found; skipping OIDC configuration');
     return null;
   }
 
   const adminUser = keycloakSecrets.admin_user ?? keycloakSecrets.keycloak_admin_user ?? 'admin';
   const adminPassword = keycloakSecrets.admin_password ?? keycloakSecrets.keycloak_admin_password;
   if (!adminPassword) {
-    await logger.warn('Keycloak admin password not found in OpenBao; skipping OIDC configuration');
+    await logger.warn('Keycloak admin password not found; skipping OIDC configuration');
     return null;
   }
 
@@ -259,15 +259,15 @@ export async function configureKeycloakOidcForGitlab(
       redirectUris
     );
 
-    // Store the client secret in OpenBao for the GitLab CE service
-    const existing = (await bao.readServiceSecrets('gitlab-ce', serviceId)) ?? {};
-    await bao.writeServiceSecrets('gitlab-ce', serviceId, {
+    // Store the client secret in the secrets manager for the GitLab CE service
+    const existing = (await secretsMgr.readServiceSecrets('gitlab-ce', serviceId)) ?? {};
+    await secretsMgr.writeServiceSecrets('gitlab-ce', serviceId, {
       ...existing,
       keycloak_client_secret: clientSecret,
       keycloak_issuer_url: `${baseUrl}/realms/${keycloakRealm}`,
     });
 
-    await logger.info('Keycloak OIDC client configured and secret stored in OpenBao');
+    await logger.info(`Keycloak OIDC client configured and secret stored in ${secretsMgr.backend}`);
     return clientSecret;
   } catch (err: any) {
     await logger.warn(`Failed to configure Keycloak OIDC: ${err.message}`);
@@ -291,15 +291,15 @@ export async function fetchGitlabRunnerToken(
 
   await logger.info(`Using GitLab CE service: ${gitlabService.name} (${gitlabService.id})`);
 
-  const bao = await getOpenBaoClient();
-  if (!bao) {
-    await logger.warn('OpenBao not available; cannot fetch runner token');
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr) {
+    await logger.warn('Secrets manager not available; cannot fetch runner token');
     return null;
   }
 
-  const secrets = await bao.readServiceSecrets('gitlab-ce', gitlabService.id);
+  const secrets = await secretsMgr.readServiceSecrets('gitlab-ce', gitlabService.id);
   if (!secrets || !secrets.runner_token) {
-    await logger.warn('No runner_token found in OpenBao for GitLab CE service');
+    await logger.warn('No runner_token found for GitLab CE service');
     return null;
   }
 
