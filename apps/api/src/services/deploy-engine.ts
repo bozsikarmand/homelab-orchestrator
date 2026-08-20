@@ -26,7 +26,6 @@ import {
 import { encrypt, getConfigService } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
 import { createProvider } from '../providers/registry.js';
-import { getOpenBaoClient } from './openbao.js';
 import { getSecretsManager } from './secrets-manager.js';
 
 // Extracted modules
@@ -43,7 +42,7 @@ import {
   cleanupProviderCredentials,
 } from './deploy/terraform.js';
 import { configureServiceDns, installCloudflared, cleanupServiceDns } from './deploy/cloudflare.js';
-import { registerWithDatabaseEngine, installOpenBaoAgent } from './deploy/secrets.js';
+import { registerDynamicDatabase, installSecretsAgent } from './deploy/secrets.js';
 import { getVmPrefixes } from './deploy/utils.js';
 import { configureKeycloakOidcForGitlab, fetchGitlabRunnerToken } from './deploy/gitlab-ce.js';
 import { deployContainer, destroyContainer } from './deploy/container.js';
@@ -542,14 +541,16 @@ export class DeployEngine {
         });
       }
 
-      // 11. Register with OpenBao Database Engine (Oracle DB services)
-      await registerWithDatabaseEngine(service, definition, tfvars, outputs, logger);
+      // 11. Register with dynamic database credentials backend (Oracle DB services)
+      await registerDynamicDatabase(service, definition, tfvars, outputs, logger);
 
-      // 12. Install OpenBao Agent on VMs
+      // 12. Install secrets backend agent on VMs
       try {
-        await installOpenBaoAgent(service, outputs, ephemeralKeys, provider, logger, definition);
+        await installSecretsAgent(service, outputs, ephemeralKeys, provider, logger, definition);
       } catch (err: any) {
-        await logger.warn(`OpenBao Agent installation failed (non-critical): ${err.message}`);
+        await logger.warn(
+          `Secrets backend agent installation failed (non-critical): ${err.message}`
+        );
       }
 
       // 13. Auto-configure OpenBao after deploy (save root token for orchestrator use)
@@ -1000,26 +1001,23 @@ export class DeployEngine {
       }
     }
 
-    // Clean up OpenBao AppRoles
+    // Clean up secrets backend VM agents (AppRoles, identities, etc.)
     try {
-      const bao = await getOpenBaoClient();
-      if (bao) {
-        for (const role of ['db', 'web', 'proxy', 'app']) {
-          await bao.deleteVmAppRole(service.id, role);
-        }
-        await logger.info('VM AppRoles removed from OpenBao');
+      const secretsMgr = await getSecretsManager();
+      if (secretsMgr?.capabilities.agentTemplates) {
+        await secretsMgr.cleanupAgent(service.id);
+        await logger.info(`VM agents cleaned up from ${secretsMgr.backend}`);
       }
     } catch (err: any) {
-      await logger.warn(`Failed to clean up AppRoles: ${err.message}`);
+      await logger.warn(`Failed to clean up VM agents: ${err.message}`);
     }
 
-    // Clean up OpenBao Database Engine registrations
+    // Clean up dynamic database registrations
     try {
-      const { getOpenBaoDatabaseService } = await import('./openbao-database.js');
-      const dbService = await getOpenBaoDatabaseService();
-      if (dbService) {
-        await dbService.unregisterService(service.id);
-        await logger.info('Database Engine registrations removed from OpenBao');
+      const secretsMgr = await getSecretsManager();
+      if (secretsMgr?.capabilities.databaseEngine) {
+        await secretsMgr.unregisterDatabase(service.id);
+        await logger.info(`Database Engine registrations removed from ${secretsMgr.backend}`);
       }
     } catch (err: any) {
       await logger.warn(`Failed to clean up Database Engine: ${err.message}`);
