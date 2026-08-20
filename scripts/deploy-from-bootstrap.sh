@@ -160,7 +160,7 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   terraform init -input=false
-  terraform apply -auto-approve
+  terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 
   wait_for_ssh "$OPENBAO_IP"
 
@@ -308,7 +308,7 @@ export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
-terraform apply -auto-approve
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 
 wait_for_ssh "$ORCHESTRATOR_IP"
 
@@ -569,7 +569,7 @@ export TF_VAR_keycloak_hostname="${KEYCLOAK_HOSTNAME}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
-terraform apply -auto-approve
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 
 wait_for_ssh "$KEYCLOAK_IP"
 
@@ -609,7 +609,7 @@ export TF_VAR_vpn_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
 export TF_VAR_traefik_enable_cloudflare=true
 export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
 terraform init -input=false
-terraform apply -auto-approve
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 
 wait_for_ssh "$TRAEFIK_IP"
 

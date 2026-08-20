@@ -612,6 +612,12 @@ PUBLIC_KEYS_JSON=$(
 )
 printf '%s' "$PUBLIC_KEYS_JSON" > "$SECRETS_DIR/ssh_public_keys.json"
 
+# Terraform/tfvars precedence is higher than TF_VAR_* env vars, so use a
+# -var-file to force the generated public key onto the bootstrap/workspace VMs.
+cat > "$SECRETS_DIR/ssh_public_keys.tfvars" <<EOF
+ssh_public_keys = ${PUBLIC_KEYS_JSON}
+EOF
+
 SSH_PRIVATE_KEY="$DEPLOY_KEY_PREFIX"
 SSH_PUBLIC_KEY="${DEPLOY_KEY_PREFIX}.pub"
 
@@ -762,7 +768,7 @@ export TF_VAR_ssh_bastion_key_path="$BASTION_KEY"
 log_info "Creating bootstrap VM..."
 cd "$BOOTSTRAP_DIR"
 $TERRAFORM_BIN init -input=false
-$TERRAFORM_BIN apply -auto-approve
+$TERRAFORM_BIN apply -auto-approve -var-file="$SECRETS_DIR/ssh_public_keys.tfvars"
 
 BOOTSTRAP_IP="$($TERRAFORM_BIN output -raw vm_ip 2>/dev/null || echo "192.168.100.199")"
 log_info "Bootstrap VM IP: ${BOOTSTRAP_IP}"
@@ -852,6 +858,7 @@ CLONEEOF
 bootstrap_rsync "$SSH_PRIVATE_KEY" "bootstrap:/home/deploy/.ssh/id_rsa"
 bootstrap_rsync "$SSH_PUBLIC_KEY" "bootstrap:/home/deploy/.ssh/id_rsa.pub"
 bootstrap_rsync "$SECRETS_DIR/ssh_public_keys.json" "bootstrap:/home/deploy/.ssh/ssh_public_keys.json"
+bootstrap_rsync "$SECRETS_DIR/ssh_public_keys.tfvars" "bootstrap:/home/deploy/.ssh/ssh_public_keys.tfvars"
 bootstrap_rsync "$BASTION_KEY" "bootstrap:/home/deploy/.ssh/homeserver"
 bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/* && chmod 644 /home/deploy/.ssh/id_rsa.pub /home/deploy/.ssh/ssh_public_keys.json'
 
@@ -949,10 +956,10 @@ bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructur
 # ---------------------------------------------------------------------------
 log_info "Destroying bootstrap VM..."
 cd "$BOOTSTRAP_DIR"
-$TERRAFORM_BIN destroy -auto-approve
+$TERRAFORM_BIN destroy -auto-approve -var-file="$SECRETS_DIR/ssh_public_keys.tfvars"
 
 log_info "Removing temporary deploy key files..."
-rm -f "$SECRETS_DIR/homelab-deploy" "$SECRETS_DIR/homelab-deploy.pub" "$SECRETS_DIR/ssh_public_keys.json"
+rm -f "$SECRETS_DIR/homelab-deploy" "$SECRETS_DIR/homelab-deploy.pub" "$SECRETS_DIR/ssh_public_keys.json" "$SECRETS_DIR/ssh_public_keys.tfvars"
 
 log_info "Removing temporary bastion key from Proxmox..."
 ssh -o StrictHostKeyChecking=accept-new \
