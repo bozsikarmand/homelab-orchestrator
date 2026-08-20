@@ -205,6 +205,20 @@ put_kv maxmind_license_key "$MAXMIND_LICENSE_KEY"
 put_kv vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
 put_kv vpn_wg_easy_ui_password "$VPN_WG_EASY_UI_PASSWORD"
 
+# Bootstrap credentials for setup-orchestrator.sh (optional one-click config)
+ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
+ORCHESTRATOR_ADMIN_EMAIL="${ORCHESTRATOR_ADMIN_EMAIL:-admin@${DOMAIN}}"
+ORCHESTRATOR_ORG_NAME="${ORCHESTRATOR_ORG_NAME:-Homelab}"
+ORCHESTRATOR_ADMIN_PASSWORD="${ORCHESTRATOR_ADMIN_PASSWORD:-$(openssl rand -base64 24)}"
+ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
+
+put_kv proxmox_token_id "$PM_API_TOKEN_ID"
+put_kv proxmox_token_secret "$PM_API_TOKEN_SECRET"
+put_kv cloudflare_api_token "${CF_API_TOKEN:-}"
+put_kv orchestrator_admin_password "$ORCHESTRATOR_ADMIN_PASSWORD"
+put_kv orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
+put_kv orchestrator_org_name "$ORCHESTRATOR_ORG_NAME"
+
 # Copy OpenBao AppRole credentials for the orchestrator
 ROLE_ID=$(run_on "$OPENBAO_IP" 'jq -r .role_id /home/deploy/.openbao/approle-credentials.json')
 SECRET_ID=$(run_on "$OPENBAO_IP" 'jq -r .secret_id /home/deploy/.openbao/approle-credentials.json')
@@ -473,6 +487,28 @@ for i in {1..60}; do
 done
 
 # ---------------------------------------------------------------------------
+# 6. Optional orchestrator auto-configuration
+# ---------------------------------------------------------------------------
+if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
+  log_info "=== Auto-configuring orchestrator via API ==="
+  setup_args=(
+    --api-url "$ORCHESTRATOR_API_URL"
+    --from-openbao
+    --openbao-url "$OPENBAO_URL"
+    --openbao-token "$ROOT_TOKEN"
+    --openbao-ca-cert "$OPENBAO_CA"
+    --admin-name "$ORCHESTRATOR_ADMIN_NAME"
+    --admin-email "$ORCHESTRATOR_ADMIN_EMAIL"
+    --org-name "$ORCHESTRATOR_ORG_NAME"
+    --pve-endpoint "$PM_API_URL"
+    --pve-insecure true
+  )
+  [[ "$ORCHESTRATOR_ENABLE_BACKUPS" == "true" ]] && setup_args+=(--enable-backups)
+  bash "$REPO_ROOT/scripts/setup-orchestrator.sh" "${setup_args[@]}"
+  log_info "Orchestrator auto-configuration finished"
+fi
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 log_info "=== Deployment complete ==="
@@ -486,3 +522,8 @@ echo "VPN prefix:   ${VPN_WSTUNNEL_PREFIX}"
 echo "wg-easy UI password: ${VPN_WG_EASY_UI_PASSWORD}"
 echo ""
 echo "Generated secrets are stored in OpenBao KV."
+if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
+  echo ""
+  echo "Orchestrator admin:  ${ORCHESTRATOR_ADMIN_EMAIL}"
+  echo "Admin password:      ${ORCHESTRATOR_ADMIN_PASSWORD}"
+fi
