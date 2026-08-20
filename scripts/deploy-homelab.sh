@@ -579,10 +579,41 @@ if [[ ! -f "$SSH_PRIVATE_KEY" ]]; then
   log_error "SSH private key not found: ${SSH_PRIVATE_KEY}"
   exit 1
 fi
+if [[ ! -f "$SSH_PUBLIC_KEY" ]]; then
+  log_error "SSH public key not found: ${SSH_PUBLIC_KEY}"
+  exit 1
+fi
 if [[ ! -f "$BASTION_KEY" ]]; then
   log_error "Bastion SSH key not found: ${BASTION_KEY}"
   exit 1
 fi
+
+# ---------------------------------------------------------------------------
+# Temporary unencrypted deploy key
+# ---------------------------------------------------------------------------
+# Terraform's file provisioner and the bootstrap scripts need a private key
+# that is not passphrase-protected. Generate a throw-away key pair for this
+# deploy, authorize it alongside the user's normal key, and delete it at the
+# end. The user's original key stays untouched.
+ORIGINAL_SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+ORIGINAL_SSH_PUBLIC_KEY="$SSH_PUBLIC_KEY"
+DEPLOY_KEY_PREFIX="$SECRETS_DIR/homelab-deploy"
+
+log_info "Generating a temporary unencrypted deploy key pair..."
+rm -f "${DEPLOY_KEY_PREFIX}" "${DEPLOY_KEY_PREFIX}.pub"
+ssh-keygen -t ed25519 -N "" -C "homelab-deploy-temp" -f "$DEPLOY_KEY_PREFIX" >/dev/null
+chmod 600 "${DEPLOY_KEY_PREFIX}"
+
+PUBLIC_KEYS_JSON=$(
+  jq -n \
+    --arg generated "$(tr -d '\n' < "${DEPLOY_KEY_PREFIX}.pub")" \
+    --arg original "$(tr -d '\n' < "$ORIGINAL_SSH_PUBLIC_KEY")" \
+    '[$generated, $original]'
+)
+printf '%s' "$PUBLIC_KEYS_JSON" > "$SECRETS_DIR/ssh_public_keys.json"
+
+SSH_PRIVATE_KEY="$DEPLOY_KEY_PREFIX"
+SSH_PUBLIC_KEY="${DEPLOY_KEY_PREFIX}.pub"
 
 # ---------------------------------------------------------------------------
 # SSH agent for Terraform provider and GitHub clone
@@ -666,6 +697,7 @@ export TF_VAR_cloudflare_tunnel_token="${CF_TUNNEL_TOKEN}"
 
 export TF_VAR_ssh_private_key_path="/home/deploy/.ssh/id_rsa"
 export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
+export TF_VAR_ssh_public_keys='${PUBLIC_KEYS_JSON}'
 EOF
 chmod 600 "$BOOTSTRAP_DIR/.env.bootstrap"
 
@@ -681,6 +713,7 @@ export TF_VAR_file_storage_pool="$FILE_STORAGE_POOL"
 export TF_VAR_cloudflare_tunnel_token="$CF_TUNNEL_TOKEN"
 export TF_VAR_ssh_private_key_path="$SSH_PRIVATE_KEY"
 export TF_VAR_ssh_public_key_path="$SSH_PUBLIC_KEY"
+export TF_VAR_ssh_public_keys="$PUBLIC_KEYS_JSON"
 export TF_VAR_ssh_jump_host="192.168.1.156"
 export TF_VAR_ssh_bastion_user="root"
 export TF_VAR_ssh_bastion_key_path="$BASTION_KEY"
@@ -780,8 +813,9 @@ CLONEEOF
 
 bootstrap_rsync "$SSH_PRIVATE_KEY" "bootstrap:/home/deploy/.ssh/id_rsa"
 bootstrap_rsync "$SSH_PUBLIC_KEY" "bootstrap:/home/deploy/.ssh/id_rsa.pub"
+bootstrap_rsync "$SECRETS_DIR/ssh_public_keys.json" "bootstrap:/home/deploy/.ssh/ssh_public_keys.json"
 bootstrap_rsync "$BASTION_KEY" "bootstrap:/home/deploy/.ssh/homeserver"
-bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/*'
+bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/* && chmod 644 /home/deploy/.ssh/id_rsa.pub /home/deploy/.ssh/ssh_public_keys.json'
 
 # Install Terraform from the official HashiCorp releases page on the bootstrap VM.
 log_info "Installing Terraform from official HashiCorp releases..."
@@ -824,6 +858,7 @@ export TF_VAR_file_storage_pool="${FILE_STORAGE_POOL}"
 export TF_VAR_cloudflare_tunnel_token="${CF_TUNNEL_TOKEN}"
 export TF_VAR_ssh_private_key_path="/home/deploy/.ssh/id_rsa"
 export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
+export TF_VAR_ssh_public_keys='${PUBLIC_KEYS_JSON}'
 export SECRETS_BACKEND="${SECRETS_BACKEND}"
 export INFISICAL_API_URL="${INFISICAL_API_URL:-}"
 export INFISICAL_TOKEN="${INFISICAL_TOKEN:-}"
@@ -877,6 +912,9 @@ bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructur
 log_info "Destroying bootstrap VM..."
 cd "$BOOTSTRAP_DIR"
 $TERRAFORM_BIN destroy -auto-approve
+
+log_info "Removing temporary deploy key files..."
+rm -f "$SECRETS_DIR/homelab-deploy" "$SECRETS_DIR/homelab-deploy.pub" "$SECRETS_DIR/ssh_public_keys.json"
 
 log_info "=== Homelab deploy finished ==="
 log_info "Orchestrator: https://orchestrator.${DOMAIN}"
