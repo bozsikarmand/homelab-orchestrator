@@ -31,6 +31,11 @@ async function getTransitClient(): Promise<{
   encrypt: (plaintext: string) => Promise<string>;
   decrypt: (ciphertext: string) => Promise<string>;
 } | null> {
+  // Transit encryption is an OpenBao-specific capability. When another secrets
+  // backend is selected, fall back to local AES-256-GCM for SystemConfig.
+  const backend = process.env.SECRETS_BACKEND || 'openbao';
+  if (backend !== 'openbao') return null;
+
   try {
     const { getOpenBaoClient } = await import('./openbao.js');
     const bao = await getOpenBaoClient();

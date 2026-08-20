@@ -13,8 +13,20 @@ export interface SecretsManagerHealth {
   healthy: boolean;
 }
 
+export interface SecretsManagerCapabilities {
+  /** Supports dynamic database credentials (e.g. OpenBao Database Engine). */
+  databaseEngine: boolean;
+  /** Supports installing an on-VM agent that renders secret templates to files. */
+  agentTemplates: boolean;
+  /** Supports a managed encryption service for SystemConfig values. */
+  transitEncryption: boolean;
+  /** Supports creation/revocation of service or root tokens. */
+  tokenRotation: boolean;
+}
+
 export interface SecretsManager {
   readonly backend: string;
+  readonly capabilities: SecretsManagerCapabilities;
   healthCheck(): Promise<SecretsManagerHealth>;
   readServiceSecrets(
     serviceSlug: string,
@@ -34,6 +46,12 @@ export interface SecretsManager {
 
 class OpenBaoSecretsManager implements SecretsManager {
   readonly backend = 'openbao';
+  readonly capabilities: SecretsManagerCapabilities = {
+    databaseEngine: true,
+    agentTemplates: true,
+    transitEncryption: true,
+    tokenRotation: true,
+  };
   constructor(private client: OpenBaoClient) {}
 
   healthCheck(): Promise<SecretsManagerHealth> {
@@ -75,6 +93,12 @@ interface InfisicalListResponse {
 
 class InfisicalSecretsManager implements SecretsManager {
   readonly backend = 'infisical';
+  readonly capabilities: SecretsManagerCapabilities = {
+    databaseEngine: false,
+    agentTemplates: false,
+    transitEncryption: false,
+    tokenRotation: false,
+  };
   private baseUrl: string;
   private token: string;
   private projectId: string;
@@ -239,6 +263,12 @@ interface BwsListResponse {
 
 class BitwardenSecretsManager implements SecretsManager {
   readonly backend = 'bitwarden';
+  readonly capabilities: SecretsManagerCapabilities = {
+    databaseEngine: false,
+    agentTemplates: false,
+    transitEncryption: false,
+    tokenRotation: false,
+  };
   private baseUrl: string;
   private accessToken: string;
   private organizationId?: string;
