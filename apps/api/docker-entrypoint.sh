@@ -94,7 +94,22 @@ load_openbao_secrets() {
   set_from_openbao redis_password REDIS_PASSWORD
 }
 
-load_openbao_secrets
+load_backend_secrets() {
+  # Use the generic Node.js loader for Infisical/Bitwarden. For OpenBao (or when
+  # no backend is configured) keep the proven shell-based loader.
+  case "${SECRETS_BACKEND:-openbao}" in
+    infisical|bitwarden)
+      if [ -f /app/apps/api/dist/scripts/load-backend-secrets.js ]; then
+        eval "$(node /app/apps/api/dist/scripts/load-backend-secrets.js 2>/dev/null || true)" || true
+      fi
+      ;;
+    *)
+      load_openbao_secrets
+      ;;
+  esac
+}
+
+load_backend_secrets
 
 # Append sslmode to an existing DATABASE_URL unless the operator already set one.
 # Default: require TLS in production, disable elsewhere so local dev/tests keep working.
