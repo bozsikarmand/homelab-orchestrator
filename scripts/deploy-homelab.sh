@@ -369,11 +369,14 @@ fi
 
 # Backend-specific configuration (secrets are written to /home/deploy/.env on bootstrap)
 INFISICAL_API_URL="https://app.infisical.com"
+INFISICAL_TOKEN=""
+INFISICAL_PROJECT_ID=""
 INFISICAL_ENVIRONMENT="prod"
 INFISICAL_CA_CERT_PATH=""
 INFISICAL_AGENT_CLIENT_ID=""
 INFISICAL_AGENT_CLIENT_SECRET=""
 BWS_API_URL="https://api.bitwarden.com"
+BWS_ACCESS_TOKEN=""
 BWS_ORGANIZATION_ID=""
 BWS_PROJECT_ID=""
 
