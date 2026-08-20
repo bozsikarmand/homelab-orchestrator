@@ -622,8 +622,46 @@ log_info "Starting a dedicated SSH agent for this deploy..."
 # A dedicated agent avoids Proxmox auth issues caused by too many keys in an
 # existing agent (MaxAuthTries). It also keeps the forwarded agent clean.
 eval "$(ssh-agent -s)" >/dev/null
-ssh-add "$BASTION_KEY" >/dev/null || true
-ssh-add "$SSH_PRIVATE_KEY" >/dev/null || true
+if ! ssh-add "$BASTION_KEY" >/dev/null; then
+  log_error "Failed to add bastion key to SSH agent: ${BASTION_KEY}"
+  log_error "If the key is passphrase-protected, enter the passphrase when prompted."
+  exit 1
+fi
+ssh-add "$SSH_PRIVATE_KEY" >/dev/null
+
+# ---------------------------------------------------------------------------
+# Temporary unencrypted bastion key
+# ---------------------------------------------------------------------------
+# The Proxmox jump host key is also passphrase-protected, and Terraform's
+# SSH communicator cannot use agent-forwarding for the bastion. Generate a
+# throw-away key pair, add its public key to root@Proxmox using the original
+# agent-loaded key, then use the temporary private key for the rest of the
+# deploy. The original bastion key is never modified.
+PM_HOST="${PM_API_URL#https://}"
+PM_HOST="${PM_HOST%%:*}"
+PM_HOST="${PM_HOST%%/*}"
+ORIGINAL_BASTION_KEY="$BASTION_KEY"
+BASTION_KEY_PREFIX="$SECRETS_DIR/homelab-bastion"
+
+log_info "Generating a temporary unencrypted bastion key pair..."
+rm -f "${BASTION_KEY_PREFIX}" "${BASTION_KEY_PREFIX}.pub"
+ssh-keygen -t ed25519 -N "" -C "homelab-bastion-temp" -f "$BASTION_KEY_PREFIX" >/dev/null
+chmod 600 "${BASTION_KEY_PREFIX}"
+
+log_info "Adding temporary bastion key to Proxmox root authorized_keys..."
+if ! ssh -o BatchMode=yes \
+          -o StrictHostKeyChecking=accept-new \
+          -o UserKnownHostsFile=/dev/null \
+          -o IdentitiesOnly=no \
+          "root@${PM_HOST}" \
+          "mkdir -p /root/.ssh && chmod 700 /root/.ssh && cat >> /root/.ssh/authorized_keys" \
+          < "${BASTION_KEY_PREFIX}.pub"; then
+  log_error "Failed to add temporary bastion key to Proxmox (${PM_HOST})."
+  log_error "Make sure the original bastion key (${ORIGINAL_BASTION_KEY}) is loaded in ssh-agent."
+  exit 1
+fi
+
+BASTION_KEY="$BASTION_KEY_PREFIX"
 
 # Clone source: the repo is mirrored to GitHub and GitLab. Pick whichever
 # account has your SSH key registered.
@@ -714,7 +752,7 @@ export TF_VAR_cloudflare_tunnel_token="$CF_TUNNEL_TOKEN"
 export TF_VAR_ssh_private_key_path="$SSH_PRIVATE_KEY"
 export TF_VAR_ssh_public_key_path="$SSH_PUBLIC_KEY"
 export TF_VAR_ssh_public_keys="$PUBLIC_KEYS_JSON"
-export TF_VAR_ssh_jump_host="192.168.1.156"
+export TF_VAR_ssh_jump_host="${PM_HOST}"
 export TF_VAR_ssh_bastion_user="root"
 export TF_VAR_ssh_bastion_key_path="$BASTION_KEY"
 
@@ -733,7 +771,7 @@ log_info "Bootstrap VM IP: ${BOOTSTRAP_IP}"
 SSH_CONFIG="$SECRETS_DIR/ssh_config"
 cat > "$SSH_CONFIG" <<EOF
 Host proxmox
-    HostName 192.168.1.156
+    HostName ${PM_HOST}
     User root
     IdentityFile ${BASTION_KEY}
     IdentitiesOnly yes
@@ -915,6 +953,15 @@ $TERRAFORM_BIN destroy -auto-approve
 
 log_info "Removing temporary deploy key files..."
 rm -f "$SECRETS_DIR/homelab-deploy" "$SECRETS_DIR/homelab-deploy.pub" "$SECRETS_DIR/ssh_public_keys.json"
+
+log_info "Removing temporary bastion key from Proxmox..."
+ssh -o StrictHostKeyChecking=accept-new \
+    -o UserKnownHostsFile=/dev/null \
+    -o IdentitiesOnly=yes \
+    -i "$BASTION_KEY_PREFIX" \
+    "root@${PM_HOST}" \
+    "sed -i '/homelab-bastion-temp$/d' /root/.ssh/authorized_keys" >/dev/null 2>&1 || true
+rm -f "$BASTION_KEY_PREFIX" "$BASTION_KEY_PREFIX.pub"
 
 log_info "=== Homelab deploy finished ==="
 log_info "Orchestrator: https://orchestrator.${DOMAIN}"
