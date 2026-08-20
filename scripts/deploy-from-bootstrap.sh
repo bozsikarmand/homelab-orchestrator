@@ -122,6 +122,7 @@ export TF_VAR_storage_pool="${STORAGE_POOL}"
 
 export TF_VAR_ssh_private_key_path="/home/deploy/.ssh/id_rsa"
 export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
+export TF_VAR_ssh_public_keys='${TF_VAR_ssh_public_keys:-}'
 
 export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
 EOF
@@ -139,6 +140,12 @@ fi
 if [[ -z "${PM_API_TOKEN_SECRET:-}" ]]; then
   log_error "PM_API_TOKEN_SECRET is not set. Exiting."
   exit 1
+fi
+
+# Ensure workspace VMs authorize the temporary deploy public key as well as
+# the user's normal public key. The JSON list is written by deploy-homelab.sh.
+if [[ -z "${TF_VAR_ssh_public_keys:-}" && -f /home/deploy/.ssh/ssh_public_keys.json ]]; then
+  export TF_VAR_ssh_public_keys="$(cat /home/deploy/.ssh/ssh_public_keys.json)"
 fi
 
 # ---------------------------------------------------------------------------
