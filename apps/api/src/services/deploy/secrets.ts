@@ -10,6 +10,7 @@ import type { Service, Provider } from '../../generated/prisma/client.js';
 import type { ServiceDefinition } from '../catalog.js';
 import type { EphemeralKeyPair } from '../ssh-keygen.js';
 import { getOpenBaoClient } from '../openbao.js';
+import { getSecretsManager } from '../secrets-manager.js';
 import { getOpenBaoDatabaseService } from '../openbao-database.js';
 import { JobLogger } from '../../jobs/log.js';
 import { buildSshArgs, resolveProviderKeyPath } from './ssh.js';
@@ -31,6 +32,14 @@ export async function registerWithDatabaseEngine(
 ): Promise<void> {
   const hasOracleDb = (definition.variables ?? []).some((v) => v.name === 'oracle_sys_password');
   if (!hasOracleDb) return;
+
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr?.capabilities.databaseEngine) {
+    await logger.info(
+      `Secrets backend ${secretsMgr?.backend ?? 'none'} does not support dynamic database credentials — skipping DB registration`
+    );
+    return;
+  }
 
   const dbService = await getOpenBaoDatabaseService();
   if (!dbService) {
@@ -103,6 +112,14 @@ export async function installOpenBaoAgent(
   logger: JobLogger,
   serviceDefinition?: ServiceDefinition
 ): Promise<void> {
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr?.capabilities.agentTemplates) {
+    await logger.info(
+      `Secrets backend ${secretsMgr?.backend ?? 'none'} does not support on-VM agent templates — skipping agent install`
+    );
+    return;
+  }
+
   const bao = await getOpenBaoClient();
   if (!bao) return;
 
