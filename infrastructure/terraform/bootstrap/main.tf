@@ -33,6 +33,7 @@ module "cloud_init" {
   runcmd = [
     "loginctl enable-linger deploy",
     "mkdir -p /home/deploy/Projects /home/deploy/.ssh",
+    "chown -R deploy:deploy /home/deploy/Projects /home/deploy/.ssh",
   ]
 }
 
