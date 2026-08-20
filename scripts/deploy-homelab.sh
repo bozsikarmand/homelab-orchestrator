@@ -292,6 +292,66 @@ fi
 log_info "Using Proxmox node '${PM_NODE}' with storage pool '${STORAGE_POOL}' (file storage: '${FILE_STORAGE_POOL}')"
 
 # ---------------------------------------------------------------------------
+# Secrets backend selection
+# ---------------------------------------------------------------------------
+log_info "Select the secrets backend for platform and service secrets."
+echo "  1. openbao   (self-hosted, full feature parity - default)"
+echo "  2. infisical (cloud or self-hosted; supports agent + dynamic DB secrets)"
+echo "  3. bitwarden (cloud; service secrets only, no agent/dynamic DB)"
+echo ""
+prompt_input SECRETS_BACKEND "Secrets backend [openbao]: "
+if [[ -z "$SECRETS_BACKEND" ]]; then
+  SECRETS_BACKEND="openbao"
+fi
+SECRETS_BACKEND=$(echo "$SECRETS_BACKEND" | tr '[:upper:]' '[:lower:]')
+if [[ "$SECRETS_BACKEND" != "openbao" && "$SECRETS_BACKEND" != "infisical" && "$SECRETS_BACKEND" != "bitwarden" ]]; then
+  log_error "Unsupported secrets backend: ${SECRETS_BACKEND}. Use openbao, infisical, or bitwarden."
+  exit 1
+fi
+
+# Backend-specific configuration (secrets are written to /home/deploy/.env on bootstrap)
+INFISICAL_API_URL="https://app.infisical.com"
+INFISICAL_ENVIRONMENT="prod"
+INFISICAL_CA_CERT_PATH=""
+INFISICAL_AGENT_CLIENT_ID=""
+INFISICAL_AGENT_CLIENT_SECRET=""
+BWS_API_URL="https://api.bitwarden.com"
+BWS_ORGANIZATION_ID=""
+BWS_PROJECT_ID=""
+
+if [[ "$SECRETS_BACKEND" == "infisical" ]]; then
+  prompt_input INFISICAL_API_URL "Infisical API URL [https://app.infisical.com]: "
+  [[ -z "$INFISICAL_API_URL" ]] && INFISICAL_API_URL="https://app.infisical.com"
+  prompt_input INFISICAL_TOKEN "Infisical API token (service token or identity token): " true
+  if [[ -z "$INFISICAL_TOKEN" ]]; then
+    log_error "Infisical API token is required"
+    exit 1
+  fi
+  prompt_input INFISICAL_PROJECT_ID "Infisical project ID: "
+  if [[ -z "$INFISICAL_PROJECT_ID" ]]; then
+    log_error "Infisical project ID is required"
+    exit 1
+  fi
+  prompt_input INFISICAL_ENVIRONMENT "Infisical environment slug [prod]: "
+  [[ -z "$INFISICAL_ENVIRONMENT" ]] && INFISICAL_ENVIRONMENT="prod"
+  prompt_input INFISICAL_CA_CERT_PATH "Path to Infisical self-hosted CA certificate (optional): "
+  prompt_input INFISICAL_AGENT_CLIENT_ID "Infisical Agent universal-auth client ID (optional, auto-created if empty): "
+  prompt_input INFISICAL_AGENT_CLIENT_SECRET "Infisical Agent universal-auth client secret (optional): " true
+elif [[ "$SECRETS_BACKEND" == "bitwarden" ]]; then
+  prompt_input BWS_API_URL "Bitwarden API URL [https://api.bitwarden.com]: "
+  [[ -z "$BWS_API_URL" ]] && BWS_API_URL="https://api.bitwarden.com"
+  prompt_input BWS_ACCESS_TOKEN "Bitwarden Secrets Manager access token: " true
+  if [[ -z "$BWS_ACCESS_TOKEN" ]]; then
+    log_error "Bitwarden access token is required"
+    exit 1
+  fi
+  prompt_input BWS_ORGANIZATION_ID "Bitwarden organization ID (optional): "
+  prompt_input BWS_PROJECT_ID "Bitwarden project ID (optional): "
+fi
+
+log_info "Using secrets backend: ${SECRETS_BACKEND}"
+
+# ---------------------------------------------------------------------------
 # Cloudflare tunnel and DNS setup
 # ---------------------------------------------------------------------------
 log_info "Configuring Cloudflare tunnel and DNS for ${DOMAIN}..."
@@ -656,6 +716,13 @@ bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/*'
 log_info "Installing Terraform from official HashiCorp releases..."
 bootstrap_ssh 'set -euo pipefail; sudo dnf install -y unzip; ARCH=$(uname -m); case "$ARCH" in x86_64) TF_ARCH=linux_amd64;; aarch64) TF_ARCH=linux_arm64;; *) echo "Unsupported architecture: $ARCH"; exit 1;; esac; VERSION=$(curl -fsS https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r .current_version); curl -fsS "https://releases.hashicorp.com/terraform/${VERSION}/terraform_${VERSION}_${TF_ARCH}.zip" -o /tmp/terraform.zip; sudo unzip -o /tmp/terraform.zip -d /usr/local/bin; sudo chmod +x /usr/local/bin/terraform; rm -f /tmp/terraform.zip; terraform -version'
 
+# Copy Infisical CA certificate to bootstrap if provided
+if [[ "$SECRETS_BACKEND" == "infisical" && -n "$INFISICAL_CA_CERT_PATH" && -f "$INFISICAL_CA_CERT_PATH" ]]; then
+  log_info "Copying Infisical CA certificate to bootstrap VM..."
+  bootstrap_rsync "$INFISICAL_CA_CERT_PATH" "bootstrap:/home/deploy/.ssh/infisical-ca.crt"
+  INFISICAL_CA_CERT_PATH="/home/deploy/.ssh/infisical-ca.crt"
+fi
+
 # Write the bootstrap environment file directly (more reliable than relying on the Terraform provisioner).
 log_info "Writing bootstrap environment file..."
 cat <<EOF | bootstrap_ssh 'cat > /home/deploy/.env && chmod 600 /home/deploy/.env'
@@ -671,13 +738,25 @@ export TF_VAR_file_storage_pool="${FILE_STORAGE_POOL}"
 export TF_VAR_cloudflare_tunnel_token="${CF_TUNNEL_TOKEN}"
 export TF_VAR_ssh_private_key_path="/home/deploy/.ssh/id_rsa"
 export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
+export SECRETS_BACKEND="${SECRETS_BACKEND}"
+export INFISICAL_API_URL="${INFISICAL_API_URL:-}"
+export INFISICAL_TOKEN="${INFISICAL_TOKEN:-}"
+export INFISICAL_PROJECT_ID="${INFISICAL_PROJECT_ID:-}"
+export INFISICAL_ENVIRONMENT="${INFISICAL_ENVIRONMENT:-}"
+export INFISICAL_CA_CERT_PATH="${INFISICAL_CA_CERT_PATH:-}"
+export INFISICAL_AGENT_CLIENT_ID="${INFISICAL_AGENT_CLIENT_ID:-}"
+export INFISICAL_AGENT_CLIENT_SECRET="${INFISICAL_AGENT_CLIENT_SECRET:-}"
+export BWS_API_URL="${BWS_API_URL:-}"
+export BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-}"
+export BWS_ORGANIZATION_ID="${BWS_ORGANIZATION_ID:-}"
+export BWS_PROJECT_ID="${BWS_PROJECT_ID:-}"
 EOF
 
 # ---------------------------------------------------------------------------
 # Run deploy from bootstrap
 # ---------------------------------------------------------------------------
 log_info "Running deploy from bootstrap VM..."
-bootstrap_ssh -t "DOMAIN=${DOMAIN} ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN} KEYCLOAK_HOSTNAME=auth.${DOMAIN} PROXMOX_NODE=${PM_NODE} STORAGE_POOL=${STORAGE_POOL} FILE_STORAGE_POOL=${FILE_STORAGE_POOL} VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX} VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
+bootstrap_ssh -t "SECRETS_BACKEND=\"${SECRETS_BACKEND}\" INFISICAL_API_URL=\"${INFISICAL_API_URL}\" INFISICAL_ENVIRONMENT=\"${INFISICAL_ENVIRONMENT}\" INFISICAL_PROJECT_ID=\"${INFISICAL_PROJECT_ID}\" BWS_API_URL=\"${BWS_API_URL}\" BWS_ORGANIZATION_ID=\"${BWS_ORGANIZATION_ID}\" BWS_PROJECT_ID=\"${BWS_PROJECT_ID}\" DOMAIN=${DOMAIN} ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN} KEYCLOAK_HOSTNAME=auth.${DOMAIN} PROXMOX_NODE=${PM_NODE} STORAGE_POOL=${STORAGE_POOL} FILE_STORAGE_POOL=${FILE_STORAGE_POOL} VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX} VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
 
 # ---------------------------------------------------------------------------
 # Copy state files back before destroying bootstrap
