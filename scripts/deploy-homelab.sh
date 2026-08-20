@@ -82,10 +82,10 @@ prompt_input() {
   printf '%s' "$message" > "$out_target"
   if [[ "$secret" == "true" ]]; then
     IFS= read -rs "$var_name" < "$in_source"
+    printf '\n' > "$out_target"
   else
     IFS= read -r "$var_name" < "$in_source"
   fi
-  printf '\n' > "$out_target"
 }
 
 bootstrap_ssh() {
@@ -277,10 +277,8 @@ if [[ -z "$TUNNEL_NAME" ]]; then
   TUNNEL_NAME="homelab"
 fi
 
-prompt_input CF_API_TOKEN \
-  "Cloudflare API Token (must have Account: Access: Apps and Policies Write, " \
-  "Account: Cloudflare Tunnel:Edit or Cloudflare One Connector: cloudflared Write, " \
-  "Zone: DNS:Edit, Zone: Zone:Edit): " true
+CF_API_TOKEN_PROMPT="Cloudflare API Token (must have Account: Access: Apps and Policies Write, Account: Cloudflare Tunnel:Edit or Cloudflare One Connector: cloudflared Write, Zone: DNS:Edit, Zone: Zone:Edit): "
+prompt_input CF_API_TOKEN "$CF_API_TOKEN_PROMPT" true
 if [[ -z "$CF_API_TOKEN" ]]; then
   log_error "Cloudflare API token is required"
   exit 1
@@ -321,12 +319,10 @@ STORAGE_POOLS=()
 mapfile -t STORAGE_POOLS < <(list_storage_pools)
 
 if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
-  echo ""
   echo "Available Proxmox storage pools for VM disks:"
   for i in "${!STORAGE_POOLS[@]}"; do
     echo "  $((i+1)). ${STORAGE_POOLS[$i]}"
   done
-  echo ""
   prompt_input STORAGE_SELECTION "Select storage pool by number (or type a name) [1]: "
   if [[ -z "$STORAGE_SELECTION" ]]; then
     STORAGE_SELECTION="1"
@@ -358,7 +354,6 @@ log_info "Select the secrets backend for platform and service secrets."
 echo "  1. openbao   (self-hosted, full feature parity - default)"
 echo "  2. infisical (cloud or self-hosted; supports agent + dynamic DB secrets)"
 echo "  3. bitwarden (cloud; service secrets only, no agent/dynamic DB)"
-echo ""
 prompt_input SECRETS_BACKEND "Secrets backend [openbao]: "
 if [[ -z "$SECRETS_BACKEND" ]]; then
   SECRETS_BACKEND="openbao"
