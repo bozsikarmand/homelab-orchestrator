@@ -105,7 +105,9 @@ mkdir -p "$SECRETS_DIR"
 chmod 700 "$SECRETS_DIR"
 LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
 exec 3>>"$LOG_FILE"
-exec > >(strip_ansi | tee -a "$LOG_FILE") 2>&1
+# Force line-buffered output so tools like terraform don't appear as a single
+# jumbled block, while keeping ANSI escapes stripped from the log file.
+exec > >(stdbuf -oL sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r//g; s/\t/    /g' | stdbuf -oL tee -a "$LOG_FILE") 2>&1
 log_info "Deploy log: ${LOG_FILE}"
 
 # ---------------------------------------------------------------------------
@@ -264,7 +266,6 @@ mkdir -p "$SECRETS_DIR"
 chmod 700 "$SECRETS_DIR"
 
 log_info "Please enter the required configuration. Secrets are not printed."
-echo ""
 
 prompt_input DOMAIN "Base domain [armands.dev]: "
 if [[ -z "$DOMAIN" ]]; then
