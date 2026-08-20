@@ -29,6 +29,14 @@ ENABLE_BACKUPS=false
 BACKUP_RETENTION=7
 GLOBAL_SSH_KEY_FILE=""
 
+# OpenBao integration: read secrets from KV v2 instead of CLI arguments
+FROM_OPENBAO=false
+OPENBAO_URL="${OPENBAO_URL:-https://192.168.100.101:8200}"
+OPENBAO_TOKEN="${OPENBAO_TOKEN:-}"
+OPENBAO_CA_CERT="${OPENBAO_CA_CERT:-}"
+OPENBAO_MOUNT="${OPENBAO_MOUNT:-secret}"
+OPENBAO_PATH="${OPENBAO_PATH:-orchestrator/platform}"
+
 usage() {
   cat << 'EOF'
 Usage: setup-orchestrator.sh [OPTIONS]
@@ -50,6 +58,21 @@ Optional:
   --backup-retention DAYS       Backup retention in days (default: 7)
   --ssh-key-file PATH           Path to global SSH deploy key to store in orchestrator
   --admin-password-stdin        Read admin password from stdin instead of CLI
+
+OpenBao:
+  --from-openbao                Read secret values from OpenBao KV v2
+  --openbao-url URL             OpenBao URL (default: https://192.168.100.101:8200)
+  --openbao-token TOKEN         OpenBao token (env: OPENBAO_TOKEN)
+  --openbao-ca-cert PATH        OpenBao CA certificate for TLS verify
+  --openbao-mount MOUNT         KV mount (default: secret)
+  --openbao-path PATH           KV path prefix (default: orchestrator/platform)
+
+  When --from-openbao is used, the following keys are read from
+  ${OPENBAO_MOUNT}/data/${OPENBAO_PATH}/<key>:
+    proxmox_token_id, proxmox_token_secret, cloudflare_api_token,
+    orchestrator_admin_password, orchestrator_admin_email, orchestrator_org_name
+  CLI arguments always take precedence if explicitly provided.
+
   -h, --help                    Show this help
 EOF
 }
@@ -70,6 +93,12 @@ while [[ $# -gt 0 ]]; do
     --enable-backups)          ENABLE_BACKUPS=true; shift ;;
     --backup-retention)        BACKUP_RETENTION="$2"; shift 2 ;;
     --ssh-key-file)            GLOBAL_SSH_KEY_FILE="$2"; shift 2 ;;
+    --from-openbao)            FROM_OPENBAO=true; shift ;;
+    --openbao-url)             OPENBAO_URL="$2"; shift 2 ;;
+    --openbao-token)           OPENBAO_TOKEN="$2"; shift 2 ;;
+    --openbao-ca-cert)         OPENBAO_CA_CERT="$2"; shift 2 ;;
+    --openbao-mount)           OPENBAO_MOUNT="$2"; shift 2 ;;
+    --openbao-path)            OPENBAO_PATH="$2"; shift 2 ;;
     -h|--help)                 usage; exit 0 ;;
     *)
       echo "Unknown option: $1" >&2
@@ -81,6 +110,39 @@ done
 
 if [[ "$ADMIN_PASSWORD_STDIN" == true ]]; then
   IFS= read -rs ADMIN_PASSWORD
+fi
+
+# ---------------------------------------------------------------------------
+# OpenBao secret loading
+# ---------------------------------------------------------------------------
+if [[ "$FROM_OPENBAO" == true ]]; then
+  if [[ -z "$OPENBAO_TOKEN" ]]; then
+    echo "ERROR: --openbao-token (or OPENBAO_TOKEN env) is required with --from-openbao" >&2
+    exit 1
+  fi
+  if ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+    echo "ERROR: curl and jq are required" >&2
+    exit 1
+  fi
+
+  echo "[INFO] Reading secrets from OpenBao (${OPENBAO_URL})..."
+
+  fetch_kv() {
+    local key="$1"
+    local url="${OPENBAO_URL%/}/v1/${OPENBAO_MOUNT}/data/${OPENBAO_PATH}/${key}"
+    local ca_arg=""
+    if [[ -n "$OPENBAO_CA_CERT" && -f "$OPENBAO_CA_CERT" ]]; then
+      ca_arg="--cacert $OPENBAO_CA_CERT"
+    fi
+    curl -fsS $ca_arg -H "X-Vault-Token: ${OPENBAO_TOKEN}" "$url" 2>/dev/null | jq -r '.data.data.value // empty'
+  }
+
+  [[ -z "$PVE_TOKEN_ID" ]]      && PVE_TOKEN_ID=$(fetch_kv proxmox_token_id)
+  [[ -z "$PVE_TOKEN_SECRET" ]]  && PVE_TOKEN_SECRET=$(fetch_kv proxmox_token_secret)
+  [[ -z "$CF_API_TOKEN" ]]      && CF_API_TOKEN=$(fetch_kv cloudflare_api_token)
+  [[ -z "$ADMIN_PASSWORD" ]]    && ADMIN_PASSWORD=$(fetch_kv orchestrator_admin_password)
+  [[ -z "$ADMIN_EMAIL" ]]       && ADMIN_EMAIL=$(fetch_kv orchestrator_admin_email)
+  [[ -z "$ORG_NAME" ]]          && ORG_NAME=$(fetch_kv orchestrator_org_name)
 fi
 
 # ---------------------------------------------------------------------------
