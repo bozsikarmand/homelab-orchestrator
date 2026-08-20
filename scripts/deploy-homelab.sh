@@ -20,16 +20,51 @@ BOOTSTRAP_DIR="$REPO_ROOT/infrastructure/terraform/bootstrap"
 SECRETS_DIR="/tmp/opencode"
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Terminal colours (kept out of the log file)
 # ---------------------------------------------------------------------------
-log_info() { echo "[INFO]  $*"; }
-log_warn() { echo "[WARN]  $*" >&2; }
-log_error() { echo "[ERROR] $*" >&2; }
+C_RESET='\033[0m'
+C_GREEN='\033[0;32m'
+C_YELLOW='\033[0;33m'
+C_RED='\033[0;31m'
 
 # Strip ANSI colour / cursor escape sequences and carriage returns so the
 # deploy log file stays plain text and readable.
 strip_ansi() {
   sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r//g'
+}
+
+# Logging helpers. Plain text is written to fd 3 (the log file). When a
+# controlling terminal is available, a coloured copy is printed to /dev/tty
+# so the live terminal output is easy to read. Child command output still
+# flows through the stdout/stderr tee pipeline and is logged stripped.
+log_info() {
+  local plain="[INFO]  $*"
+  echo "$plain" >&3
+  if [[ -c /dev/tty ]]; then
+    printf '%b%s%b\n' "$C_GREEN" "$plain" "$C_RESET" > /dev/tty
+  else
+    echo "$plain"
+  fi
+}
+
+log_warn() {
+  local plain="[WARN]  $*"
+  echo "$plain" >&3
+  if [[ -c /dev/tty ]]; then
+    printf '%b%s%b\n' "$C_YELLOW" "$plain" "$C_RESET" > /dev/tty
+  else
+    echo "$plain" >&2
+  fi
+}
+
+log_error() {
+  local plain="[ERROR] $*"
+  echo "$plain" >&3
+  if [[ -c /dev/tty ]]; then
+    printf '%b%s%b\n' "$C_RED" "$plain" "$C_RESET" > /dev/tty
+  else
+    echo "$plain" >&2
+  fi
 }
 
 # Prompt the user on /dev/tty so prompts remain visible even when stdout and
@@ -67,7 +102,9 @@ bootstrap_rsync() {
 # Log everything to a file for post-run analysis. Secrets typed by the user
 # are not echoed, so they will not appear in the log.
 mkdir -p "$SECRETS_DIR"
+chmod 700 "$SECRETS_DIR"
 LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
+exec 3>>"$LOG_FILE"
 exec > >(strip_ansi | tee -a "$LOG_FILE") 2>&1
 log_info "Deploy log: ${LOG_FILE}"
 
@@ -115,7 +152,10 @@ get_or_create_tunnel() {
 
   # Try to find an existing tunnel by name.
   local list_resp
-  list_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel?name=${tunnel_name}" 2>&1 || true)
+  list_resp=$(curl -sS \
+    -H "Authorization: Bearer ${CF_API_TOKEN}" \
+    -H "Content-Type: application/json" \
+    "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel?name=${tunnel_name}" 2>&1 || true)
   if echo "$list_resp" | jq -e '.success' >/dev/null 2>&1; then
     tunnel_id=$(echo "$list_resp" | jq -r '.result[0].id // empty')
   else
@@ -125,7 +165,11 @@ get_or_create_tunnel() {
   # Create the tunnel if it does not exist.
   if [[ -z "$tunnel_id" || "$tunnel_id" == "null" ]]; then
     local create_resp
-    create_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X POST "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel" -d "{\"name\":\"${tunnel_name}\",\"config_src\":\"cloudflare\"}" 2>&1 || true)
+    create_resp=$(curl -sS \
+      -H "Authorization: Bearer ${CF_API_TOKEN}" \
+      -H "Content-Type: application/json" \
+      -X POST "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel" \
+      -d "{\"name\":\"${tunnel_name}\",\"config_src\":\"cloudflare\"}" 2>&1 || true)
     if ! echo "$create_resp" | jq -e '.success' >/dev/null 2>&1; then
       log_error "Failed to create Cloudflare tunnel"
       log_error "Response: ${create_resp}"
@@ -142,7 +186,10 @@ get_or_create_tunnel() {
 
   # The create response no longer includes the token; fetch it separately.
   local token_resp
-  token_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel/${tunnel_id}/token" 2>&1 || true)
+  token_resp=$(curl -sS \
+    -H "Authorization: Bearer ${CF_API_TOKEN}" \
+    -H "Content-Type: application/json" \
+    "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel/${tunnel_id}/token" 2>&1 || true)
   if ! echo "$token_resp" | jq -e '.success' >/dev/null 2>&1; then
     log_error "Failed to retrieve Cloudflare tunnel token"
     log_error "Response: ${token_resp}"
@@ -188,7 +235,16 @@ configure_tunnel_routes() {
     --arg vpn "vpn.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
-    '{config:{ingress:[{hostname:$vpn,service:"http://127.0.0.1:8080"},{hostname:$orch,service:$orch_service},{hostname:$auth,service:$auth_service},{service:"http_status:404"}]}}')
+    '{
+      config: {
+        ingress: [
+          {hostname: $vpn, service: "http://127.0.0.1:8080"},
+          {hostname: $orch, service: $orch_service},
+          {hostname: $auth, service: $auth_service},
+          {service: "http_status:404"}
+        ]
+      }
+    }')
   cf_put "/accounts/${account_id}/cfd_tunnel/${tunnel_id}/configurations" "$payload" >/dev/null
 }
 
@@ -220,7 +276,10 @@ if [[ -z "$TUNNEL_NAME" ]]; then
   TUNNEL_NAME="homelab"
 fi
 
-prompt_input CF_API_TOKEN "Cloudflare API Token (must have Account: Access: Apps and Policies Write, Account: Cloudflare Tunnel:Edit or Cloudflare One Connector: cloudflared Write, Zone: DNS:Edit, Zone: Zone:Edit): " true
+prompt_input CF_API_TOKEN \
+  "Cloudflare API Token (must have Account: Access: Apps and Policies Write, " \
+  "Account: Cloudflare Tunnel:Edit or Cloudflare One Connector: cloudflared Write, " \
+  "Zone: DNS:Edit, Zone: Zone:Edit): " true
 if [[ -z "$CF_API_TOKEN" ]]; then
   log_error "Cloudflare API token is required"
   exit 1
@@ -372,7 +431,10 @@ fi
 check_cf_access_permissions() {
   local account_id="$1"
   local resp
-  resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/access/apps" 2>&1 || true)
+  resp=$(curl -sS \
+    -H "Authorization: Bearer ${CF_API_TOKEN}" \
+    -H "Content-Type: application/json" \
+    "${CF_API_BASE}/accounts/${account_id}/access/apps" 2>&1 || true)
   if ! echo "$resp" | jq -e '.success' >/dev/null 2>&1; then
     log_error "Cloudflare Access API permission check failed."
     log_error "Response: ${resp}"
@@ -391,7 +453,10 @@ check_cf_access_permissions "$CF_ACCOUNT_ID"
 check_cf_tunnel_permissions() {
   local account_id="$1"
   local resp
-  resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel" 2>&1 || true)
+  resp=$(curl -sS \
+    -H "Authorization: Bearer ${CF_API_TOKEN}" \
+    -H "Content-Type: application/json" \
+    "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel" 2>&1 || true)
   if ! echo "$resp" | jq -e '.success' >/dev/null 2>&1; then
     log_error "Cloudflare Tunnel API permission check failed."
     log_error "Response: ${resp}"
@@ -464,7 +529,10 @@ create_access_app() {
   fi
   # Check if an Access app for this hostname already exists.
   local list_resp existing_id
-  list_resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}/accounts/${account_id}/access/apps" 2>&1 || true)
+  list_resp=$(curl -sS \
+    -H "Authorization: Bearer ${CF_API_TOKEN}" \
+    -H "Content-Type: application/json" \
+    "${CF_API_BASE}/accounts/${account_id}/access/apps" 2>&1 || true)
   if echo "$list_resp" | jq -e '.success' >/dev/null 2>&1; then
     existing_id=$(echo "$list_resp" | jq -r --arg hostname "$hostname" '.result[] | select(.domain == $hostname) | .id' | head -n1)
     if [[ -n "$existing_id" && "$existing_id" != "null" ]]; then
@@ -474,7 +542,11 @@ create_access_app() {
   fi
 
   local resp
-  resp=$(curl -sS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X POST "${CF_API_BASE}/accounts/${account_id}/access/apps" -d "$payload" 2>&1 || true)
+  resp=$(curl -sS \
+    -H "Authorization: Bearer ${CF_API_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -X POST "${CF_API_BASE}/accounts/${account_id}/access/apps" \
+    -d "$payload" 2>&1 || true)
   if ! echo "$resp" | jq -e '.success' >/dev/null 2>&1; then
     log_error "Failed to create Cloudflare Access app: ${hostname}"
     log_error "Response: ${resp}"
@@ -702,7 +774,10 @@ sudo dnf install -y git 2>/dev/null || true
 mkdir -p /home/deploy/Projects
 cd /home/deploy/Projects
 rm -rf homelab-orchestrator homelab-core
-export GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityFile=/home/deploy/.ssh/repo-key.pub -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'
+export GIT_SSH_COMMAND="ssh -o IdentitiesOnly=yes \
+  -o IdentityFile=/home/deploy/.ssh/repo-key.pub \
+  -o StrictHostKeyChecking=accept-new \
+  -o UserKnownHostsFile=/dev/null"
 git clone ${ORCH_URL}
 git clone ${CORE_URL}
 CLONEEOF
@@ -714,7 +789,22 @@ bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/*'
 
 # Install Terraform from the official HashiCorp releases page on the bootstrap VM.
 log_info "Installing Terraform from official HashiCorp releases..."
-bootstrap_ssh 'set -euo pipefail; sudo dnf install -y unzip; ARCH=$(uname -m); case "$ARCH" in x86_64) TF_ARCH=linux_amd64;; aarch64) TF_ARCH=linux_arm64;; *) echo "Unsupported architecture: $ARCH"; exit 1;; esac; VERSION=$(curl -fsS https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r .current_version); curl -fsS "https://releases.hashicorp.com/terraform/${VERSION}/terraform_${VERSION}_${TF_ARCH}.zip" -o /tmp/terraform.zip; sudo unzip -o /tmp/terraform.zip -d /usr/local/bin; sudo chmod +x /usr/local/bin/terraform; rm -f /tmp/terraform.zip; terraform -version'
+bootstrap_ssh 'bash -s' <<TERRAFORMEOF
+set -euo pipefail
+sudo dnf install -y unzip
+ARCH=\$(uname -m)
+case "\$ARCH" in
+  x86_64) TF_ARCH=linux_amd64 ;;
+  aarch64) TF_ARCH=linux_arm64 ;;
+  *) echo "Unsupported architecture: \$ARCH"; exit 1 ;;
+esac
+VERSION=\$(curl -fsS https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r .current_version)
+curl -fsS "https://releases.hashicorp.com/terraform/\${VERSION}/terraform_\${VERSION}_\${TF_ARCH}.zip" -o /tmp/terraform.zip
+sudo unzip -o /tmp/terraform.zip -d /usr/local/bin
+sudo chmod +x /usr/local/bin/terraform
+rm -f /tmp/terraform.zip
+terraform -version
+TERRAFORMEOF
 
 # Copy Infisical CA certificate to bootstrap if provided
 if [[ "$SECRETS_BACKEND" == "infisical" && -n "$INFISICAL_CA_CERT_PATH" && -f "$INFISICAL_CA_CERT_PATH" ]]; then
@@ -756,13 +846,32 @@ EOF
 # Run deploy from bootstrap
 # ---------------------------------------------------------------------------
 log_info "Running deploy from bootstrap VM..."
-bootstrap_ssh -t "SECRETS_BACKEND=\"${SECRETS_BACKEND}\" INFISICAL_API_URL=\"${INFISICAL_API_URL}\" INFISICAL_ENVIRONMENT=\"${INFISICAL_ENVIRONMENT}\" INFISICAL_PROJECT_ID=\"${INFISICAL_PROJECT_ID}\" BWS_API_URL=\"${BWS_API_URL}\" BWS_ORGANIZATION_ID=\"${BWS_ORGANIZATION_ID}\" BWS_PROJECT_ID=\"${BWS_PROJECT_ID}\" DOMAIN=${DOMAIN} ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN} KEYCLOAK_HOSTNAME=auth.${DOMAIN} PROXMOX_NODE=${PM_NODE} STORAGE_POOL=${STORAGE_POOL} FILE_STORAGE_POOL=${FILE_STORAGE_POOL} VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX} VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
+DEPLOY_ENV=(
+  "SECRETS_BACKEND=\"${SECRETS_BACKEND}\""
+  "INFISICAL_API_URL=\"${INFISICAL_API_URL}\""
+  "INFISICAL_ENVIRONMENT=\"${INFISICAL_ENVIRONMENT}\""
+  "INFISICAL_PROJECT_ID=\"${INFISICAL_PROJECT_ID}\""
+  "BWS_API_URL=\"${BWS_API_URL}\""
+  "BWS_ORGANIZATION_ID=\"${BWS_ORGANIZATION_ID}\""
+  "BWS_PROJECT_ID=\"${BWS_PROJECT_ID}\""
+  "DOMAIN=${DOMAIN}"
+  "ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN}"
+  "KEYCLOAK_HOSTNAME=auth.${DOMAIN}"
+  "PROXMOX_NODE=${PM_NODE}"
+  "STORAGE_POOL=${STORAGE_POOL}"
+  "FILE_STORAGE_POOL=${FILE_STORAGE_POOL}"
+  "VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX}"
+  "VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD}"
+)
+bootstrap_ssh -t "${DEPLOY_ENV[*]} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
 
 # ---------------------------------------------------------------------------
 # Copy state files back before destroying bootstrap
 # ---------------------------------------------------------------------------
 log_info "Copying Terraform state files back..."
-bootstrap_ssh 'mkdir -p /home/deploy/state-backup && cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* /home/deploy/state-backup/ 2>/dev/null || true'
+bootstrap_ssh 'mkdir -p /home/deploy/state-backup && \
+  cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* \
+     /home/deploy/state-backup/ 2>/dev/null || true'
 mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
 bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/"
 
