@@ -11,7 +11,7 @@
 
 import { serviceRepository } from '../../repositories/service.js';
 import { getConfigService } from '../config.js';
-import { getOpenBaoClient } from '../openbao.js';
+import { getSecretsManager } from '../secrets-manager.js';
 import { resolveApexTargets, runOnDb, uploadRuntimeScript } from './common.js';
 
 interface KcAuthConfig {
@@ -147,11 +147,11 @@ export async function configureKeycloakSso(
   const clientSecret = secretData.value;
   if (!clientSecret) throw new Error('Keycloak returned an empty client secret');
 
-  // 4. Store in OpenBao (merge — writeServiceSecrets replaces the whole doc)
-  const bao = await getOpenBaoClient();
-  if (!bao) throw new Error('OpenBao client not available');
-  const existing = (await bao.readServiceSecrets('apex', serviceId)) ?? {};
-  await bao.writeServiceSecrets('apex', serviceId, {
+  // 4. Store in the secrets manager (merge — writeServiceSecrets replaces the whole doc)
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr) throw new Error('Secrets manager not available');
+  const existing = (await secretsMgr.readServiceSecrets('apex', serviceId)) ?? {};
+  await secretsMgr.writeServiceSecrets('apex', serviceId, {
     ...existing,
     sso_client_id: clientId,
     sso_client_secret: clientSecret,
@@ -229,14 +229,14 @@ export async function removeKeycloakSso(serviceId: string): Promise<{ output: st
     { timeout: 60000 }
   );
 
-  // 3. Remove sso_* keys from OpenBao (merge-write)
-  const bao = await getOpenBaoClient();
-  if (!bao) throw new Error('OpenBao client not available');
-  const existing = (await bao.readServiceSecrets('apex', serviceId)) ?? {};
+  // 3. Remove sso_* keys from the secrets manager (merge-write)
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr) throw new Error('Secrets manager not available');
+  const existing = (await secretsMgr.readServiceSecrets('apex', serviceId)) ?? {};
   delete existing.sso_client_id;
   delete existing.sso_client_secret;
   delete existing.sso_discovery_url;
-  await bao.writeServiceSecrets('apex', serviceId, existing);
+  await secretsMgr.writeServiceSecrets('apex', serviceId, existing);
 
   // 4. Clear the persisted state
   const nextConfig = { ...currentConfig };

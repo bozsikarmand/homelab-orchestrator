@@ -19,7 +19,7 @@ import { requireOrg, requireServiceAccess } from '../../middleware/rbac.js';
 import { AppError } from '../../middleware/error.js';
 import { auditRequest } from '../../services/audit.js';
 import { decrypt } from '../../services/config.js';
-import { getOpenBaoClient } from '../../services/openbao.js';
+import { getSecretsManager } from '../../services/secrets-manager.js';
 import { createProvider } from '../../providers/registry.js';
 import { checkPlanLimit } from '../../services/license.js';
 import multer from 'multer';
@@ -1077,12 +1077,12 @@ coreRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, re
     if (isOpenBaoService && service.credentials) {
       credentials = JSON.parse(decrypt(service.credentials));
     } else {
-      const bao = await getOpenBaoClient();
-      if (!bao) {
-        res.json({ credentials: null, backend: 'openbao', error: 'OpenBao not configured' });
+      const secretsMgr = await getSecretsManager();
+      if (!secretsMgr) {
+        res.json({ credentials: null, backend: 'none', error: 'Secrets manager not configured' });
         return;
       }
-      const secrets = await bao.readServiceSecrets(service.catalogSlug, serviceId);
+      const secrets = await secretsMgr.readServiceSecrets(service.catalogSlug, serviceId);
       if (secrets) {
         const configSecrets: Record<string, string> = {};
         const postDeploySecrets: Record<string, any> = {};
@@ -1103,7 +1103,10 @@ coreRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, re
     }
 
     if (!credentials) {
-      res.json({ credentials: null, backend: isOpenBaoService ? 'local' : 'openbao' });
+      res.json({
+        credentials: null,
+        backend: isOpenBaoService ? 'local' : service.secretsBackend || 'none',
+      });
       return;
     }
 

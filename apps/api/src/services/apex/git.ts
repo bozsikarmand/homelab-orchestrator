@@ -12,7 +12,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { getOpenBaoClient } from '../openbao.js';
+import { getSecretsManager } from '../secrets-manager.js';
 import { resolveApexTargets, runOnDb, scpToDb, uploadRuntimeScript } from './common.js';
 
 const execFileAsync = promisify(execFile);
@@ -173,11 +173,11 @@ export async function exportToGit(serviceId: string, options: GitSyncOptions): P
 
   // Push if remote configured
   if (repoUrl) {
-    const secrets = await getOpenBaoClient();
+    const secretsMgr = await getSecretsManager();
     let deployKeyPath: string | null = null;
     try {
-      if (secrets) {
-        const svcSecrets = await secrets.readServiceSecrets('apex', serviceId);
+      if (secretsMgr) {
+        const svcSecrets = await secretsMgr.readServiceSecrets('apex', serviceId);
         const keyContent = svcSecrets?.git_deploy_key;
         if (keyContent) {
           deployKeyPath = await writeDeployKeyTemp(keyContent);

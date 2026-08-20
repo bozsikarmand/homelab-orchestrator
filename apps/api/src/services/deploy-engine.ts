@@ -27,6 +27,7 @@ import { encrypt, getConfigService } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
 import { createProvider } from '../providers/registry.js';
 import { getOpenBaoClient } from './openbao.js';
+import { getSecretsManager } from './secrets-manager.js';
 
 // Extracted modules
 import {
@@ -230,28 +231,30 @@ export class DeployEngine {
           }
         }
 
-        // Fetch workspace_password from OpenBao if we have an apex service
+        // Fetch workspace_password from the secrets manager if we have an apex service
         if (apexServiceId && !serviceConfig.db_password) {
           try {
-            const bao = await getOpenBaoClient();
-            if (bao) {
-              const secrets = await bao.readServiceSecrets('apex', apexServiceId);
+            const secretsMgr = await getSecretsManager();
+            if (secretsMgr) {
+              const secrets = await secretsMgr.readServiceSecrets('apex', apexServiceId);
               if (secrets && secrets.workspace_password) {
                 serviceConfig.db_password = secrets.workspace_password;
                 await logger.info(
-                  'Fetched CENTRAL schema password (workspace_password) from OpenBao'
+                  `Fetched CENTRAL schema password (workspace_password) from ${secretsMgr.backend}`
                 );
               } else if (secrets && secrets.db_password) {
                 serviceConfig.db_password = secrets.db_password;
-                await logger.info('Fetched CENTRAL schema password (db_password) from OpenBao');
+                await logger.info(
+                  `Fetched CENTRAL schema password (db_password) from ${secretsMgr.backend}`
+                );
               } else {
                 await logger.warn(
-                  'No workspace_password or db_password found in OpenBao for the selected APEX service'
+                  'No workspace_password or db_password found for the selected APEX service'
                 );
               }
             }
           } catch (err: any) {
-            await logger.warn(`Failed to fetch password from OpenBao: ${err.message}`);
+            await logger.warn(`Failed to fetch password from secrets manager: ${err.message}`);
           }
         }
       }
@@ -507,18 +510,18 @@ export class DeployEngine {
           ...(Object.keys(generatedPasswords).length > 0 ? { _passwords: generatedPasswords } : {}),
         };
 
-        // Try OpenBao first, fall back to local encrypted storage
+        // Try the configured secrets manager first, fall back to local encrypted storage
         let secretsBackend = 'local';
         try {
-          const bao = await getOpenBaoClient();
-          if (bao) {
-            await bao.writeServiceSecrets(
+          const secretsMgr = await getSecretsManager();
+          if (secretsMgr) {
+            await secretsMgr.writeServiceSecrets(
               service.catalogSlug,
               service.id,
               allCreds as Record<string, string>
             );
-            secretsBackend = 'openbao';
-            await logger.info('Credentials stored in OpenBao');
+            secretsBackend = secretsMgr.backend;
+            await logger.info(`Credentials stored in ${secretsMgr.backend}`);
           }
         } catch {
           // Fall back to local
@@ -633,7 +636,9 @@ export class DeployEngine {
             } else {
               // Update HTTP provider URL — pass the URL as a base64-encoded env var
               // so the remote shell never interpolates it directly (F-P2-007).
-              const orchUrlB64 = Buffer.from(`${orchestratorUrl}/api/traefik/config`).toString('base64');
+              const orchUrlB64 = Buffer.from(`${orchestratorUrl}/api/traefik/config`).toString(
+                'base64'
+              );
               await execFileAsync('ssh', [
                 ...sshArgs,
                 `deploy@${ipAddress}`,
@@ -1020,16 +1025,16 @@ export class DeployEngine {
       await logger.warn(`Failed to clean up Database Engine: ${err.message}`);
     }
 
-    // Clean up OpenBao KV secrets
-    if (service.secretsBackend === 'openbao') {
+    // Clean up KV secrets stored in the configured secrets manager
+    if (service.secretsBackend && service.secretsBackend !== 'local') {
       try {
-        const bao = await getOpenBaoClient();
-        if (bao) {
-          await bao.deleteServiceSecrets(service.catalogSlug, service.id);
-          await logger.info('KV secrets removed from OpenBao');
+        const secretsMgr = await getSecretsManager();
+        if (secretsMgr) {
+          await secretsMgr.deleteServiceSecrets(service.catalogSlug, service.id);
+          await logger.info(`KV secrets removed from ${secretsMgr.backend}`);
         }
       } catch (err: any) {
-        await logger.warn(`Failed to clean up OpenBao secrets: ${err.message}`);
+        await logger.warn(`Failed to clean up secrets: ${err.message}`);
       }
     }
 

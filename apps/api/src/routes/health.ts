@@ -1,7 +1,7 @@
 import { Router, type IRouter } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
-import { getOpenBaoClient } from '../services/openbao.js';
+import { getSecretsManager } from '../services/secrets-manager.js';
 import { getConfigService } from '../services/config.js';
 import { logger } from '../lib/logger.js';
 
@@ -32,27 +32,32 @@ router.get('/ready', async (_req, res) => {
   }
 
   try {
-    const openBaoClient = await getOpenBaoClient();
+    const secretsMgr = await getSecretsManager();
     const setupComplete = await getConfigService().isSetupComplete();
-    if (!openBaoClient && !setupComplete) {
-      // OpenBao is not configured yet and setup has not finished; treat as ready
+    if (!secretsMgr && !setupComplete) {
+      // Secrets manager is not configured yet and setup has not finished; treat as ready
       // so the setup wizard can run.
-      checks.openbao = true;
-    } else if (!openBaoClient) {
-      // Setup is complete but OpenBao is unavailable — the orchestrator cannot
-      // decrypt secrets, so it must not be considered ready.
-      checks.openbao = false;
-      logger.error('Readiness check failed (openbao): setup is complete but OpenBao client is not available');
+      checks.secretsManager = true;
+    } else if (!secretsMgr) {
+      // Setup is complete but the secrets manager is unavailable — the orchestrator cannot
+      // retrieve secrets, so it must not be considered ready.
+      checks.secretsManager = false;
+      logger.error(
+        'Readiness check failed (secrets manager): setup is complete but no secrets manager is available'
+      );
     } else {
-      const health = await openBaoClient.healthCheck();
-      checks.openbao = health.healthy;
+      const health = await secretsMgr.healthCheck();
+      checks.secretsManager = health.healthy;
     }
   } catch (err) {
-    checks.openbao = false;
-    logger.error('Readiness check failed (openbao):', err instanceof Error ? err.message : err);
+    checks.secretsManager = false;
+    logger.error(
+      'Readiness check failed (secrets manager):',
+      err instanceof Error ? err.message : err
+    );
   }
 
-  const healthy = checks.database && checks.redis && checks.openbao;
+  const healthy = checks.database && checks.redis && checks.secretsManager;
   res.status(healthy ? 200 : 503).json({
     status: healthy ? 'ok' : 'degraded',
     checks,

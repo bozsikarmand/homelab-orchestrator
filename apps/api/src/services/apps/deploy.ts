@@ -16,16 +16,13 @@ import * as path from 'path';
 import * as os from 'os';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { getOpenBaoClient } from '../openbao.js';
+import { getSecretsManager } from '../secrets-manager.js';
 import { getConfigService } from '../config.js';
 import { JobLogger } from '../../jobs/log.js';
 import { buildSshArgs, resolveProviderKeyPath, sshExec } from '../deploy/ssh.js';
 import { buildGitSshCommand } from '../apex/git.js';
 import { configureServiceDns, cleanupServiceDns } from '../deploy/cloudflare.js';
-import {
-  getCloudflareConfigForOrg,
-  getCloudflareTokenForOrg,
-} from '../cloudflare.js';
+import { getCloudflareConfigForOrg, getCloudflareTokenForOrg } from '../cloudflare.js';
 import { getServiceDefinition } from '../catalog.js';
 import { verifyImageSignature } from './image-verification.js';
 import type { Service } from '../../generated/prisma/client.js';
@@ -266,9 +263,9 @@ async function writeDeployKeyTemp(keyContent: string): Promise<string> {
 }
 
 async function getDeployKey(serviceId: string): Promise<string | null> {
-  const bao = await getOpenBaoClient();
-  if (!bao) return null;
-  const secrets = await bao.readServiceSecrets('app', serviceId);
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr) return null;
+  const secrets = await secretsMgr.readServiceSecrets('app', serviceId);
   return secrets?.git_deploy_key ?? null;
 }
 
@@ -825,9 +822,9 @@ export async function destroyApp(serviceId: string, logger: JobLogger): Promise<
     await logger.warn(`CF cleanup failed (non-critical): ${err.message}`);
   }
 
-  const bao = await getOpenBaoClient();
-  if (bao) {
-    await bao.deleteServiceSecrets('app', serviceId).catch(() => {});
+  const secretsMgr = await getSecretsManager();
+  if (secretsMgr) {
+    await secretsMgr.deleteServiceSecrets('app', serviceId).catch(() => {});
   }
 
   // Local repo cache
