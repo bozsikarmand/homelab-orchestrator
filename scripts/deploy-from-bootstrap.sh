@@ -155,6 +155,8 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   log_info "=== Deploying OpenBao ==="
   cd "$TERRAFORM_DIR/workspaces/openbao"
   update_workspace_env openbao
+  # shellcheck source=/dev/null
+  source .env
   export TF_VAR_ip_address="${OPENBAO_IP}/24"
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
@@ -202,11 +204,13 @@ fi
 put_kv() {
   local key="$1"
   local value="$2"
+  local payload
+  payload=$(jq -n --arg value "$value" '{data:{value:$value}}')
   curl -fsS --cacert "$OPENBAO_CA" \
     -H "X-Vault-Token: ${ROOT_TOKEN}" \
     -H "Content-Type: application/json" \
     -X POST \
-    --data "{\"data\":{\"value\":\"${value}\"}}" \
+    --data "$payload" \
     "${OPENBAO_URL}/v1/secret/data/orchestrator/platform/${key}" >/dev/null 2>&1
 }
 
@@ -303,6 +307,8 @@ fi
 log_info "=== Deploying Orchestrator ==="
 cd "$TERRAFORM_DIR/workspaces/orchestrator"
 update_workspace_env orchestrator
+# shellcheck source=/dev/null
+source .env
 export TF_VAR_ip_address="${ORCHESTRATOR_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
@@ -316,7 +322,7 @@ log_info "Ensuring rsync is installed on orchestrator VM..."
 run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 
 log_info "Preparing directories on orchestrator VM..."
-run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects'
+run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects && chown -R deploy:deploy /home/deploy/Projects'
 
 # Copy the orchestrator repository and homelab-core to the orchestrator VM.
 log_info "Copying orchestrator repository to orchestrator VM..."
@@ -509,7 +515,7 @@ run_on "$ORCHESTRATOR_IP" "rm -rf ${ORCHESTRATOR_REPO}/homelab-core && cp -r /ho
 
 # Build and start orchestrator stack
 log_info "Removing old orchestrator API images..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest 2>/dev/null || true"
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest localhost/homelab-orchestrator_web:latest 2>/dev/null || true"
 log_info "Building orchestrator API image (this may take several minutes)..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
 log_info "Stopping old orchestrator containers..."
@@ -540,8 +546,8 @@ else
   exit 1
 fi
 
-log_info "Starting API and web containers..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --no-deps api web"
+log_info "Starting API container..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate --no-deps api"
 
 log_info "Waiting for orchestrator API to become healthy..."
 if run_on "$ORCHESTRATOR_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:3003/health/live >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
@@ -557,12 +563,17 @@ else
   exit 1
 fi
 
+log_info "Starting web container..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate --no-deps web"
+
 # ---------------------------------------------------------------------------
 # 4. Keycloak
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Keycloak ==="
 cd "$TERRAFORM_DIR/workspaces/keycloak"
 update_workspace_env keycloak
+# shellcheck source=/dev/null
+source .env
 export TF_VAR_ip_address="${KEYCLOAK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_keycloak_hostname="${KEYCLOAK_HOSTNAME}"
@@ -599,6 +610,8 @@ fi
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
 update_workspace_env traefik
+# shellcheck source=/dev/null
+source .env
 export TF_VAR_ip_address="${TRAEFIK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"

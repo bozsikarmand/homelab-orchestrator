@@ -121,7 +121,7 @@ services:
       - ${PROJECTS_ROOT:-/home/abozsik/Projects}:/projects:ro,z
       - pg_wal_archive:/wal-archive:ro,z
       - postgres_certs:/run/secrets/postgres-ca:ro,z
-      - ./.env:/opt/orchestrator/.env:ro,z
+      - ./.env:/opt/orchestrator/.env:z
     secrets:
       - postgres_password
       - redis_password

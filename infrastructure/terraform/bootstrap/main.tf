@@ -102,7 +102,7 @@ resource "null_resource" "provision_bootstrap" {
       "chmod 600 /home/deploy/.ssh/id_rsa",
       "chmod 644 /home/deploy/.ssh/id_rsa.pub",
       "chmod 600 /home/deploy/.env",
-      "echo 'source /home/deploy/.env' >> /home/deploy/.bashrc",
+      "grep -q 'source /home/deploy/.env' /home/deploy/.bashrc || echo 'source /home/deploy/.env' >> /home/deploy/.bashrc",
       "sudo dnf install -y dnf-plugins-core",
       "sudo dnf config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo",
       "sudo dnf install -y terraform",
