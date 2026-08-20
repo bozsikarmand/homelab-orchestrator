@@ -143,6 +143,8 @@ module "keycloak_vm" {
   cpu_cores            = 2
   memory_mb            = 4096
   disk_size            = "40G"
+  cloud_image_datastore = var.cloud_image_datastore
+  cloud_init_datastore  = var.cloud_init_datastore
   ssh_private_key_path = var.ssh_private_key_path
   ssh_jump_host        = var.ssh_jump_host
   ssh_bastion_user     = var.ssh_bastion_user

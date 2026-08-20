@@ -45,6 +45,18 @@ variable "network_bridge" {
   default     = "vmbr1"
 }
 
+variable "cloud_image_datastore" {
+  description = "Proxmox storage pool for cloud images"
+  type        = string
+  default     = "local"
+}
+
+variable "cloud_init_datastore" {
+  description = "Proxmox storage pool for cloud-init snippets"
+  type        = string
+  default     = "local"
+}
+
 variable "proxmox_api_url" {
   description = "Proxmox API endpoint"
   type        = string

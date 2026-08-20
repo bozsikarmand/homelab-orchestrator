@@ -301,7 +301,10 @@ if [[ -z "$PM_API_TOKEN_SECRET" ]]; then
   exit 1
 fi
 
-PM_API_URL="https://192.168.1.156:8006/api2/json"
+prompt_input PM_API_URL "Proxmox API URL [https://192.168.1.156:8006/api2/json]: "
+if [[ -z "$PM_API_URL" ]]; then
+  PM_API_URL="https://192.168.1.156:8006/api2/json"
+fi
 
 prompt_input PM_NODE "Proxmox node name [tir]: "
 if [[ -z "$PM_NODE" ]]; then
@@ -405,6 +408,11 @@ elif [[ "$SECRETS_BACKEND" == "bitwarden" ]]; then
 fi
 
 log_info "Using secrets backend: ${SECRETS_BACKEND}"
+
+prompt_input AUTO_CONFIGURE_ORCHESTRATOR "Auto-configure orchestrator via API after deploy? [0/1] [0]: "
+if [[ -z "$AUTO_CONFIGURE_ORCHESTRATOR" ]]; then
+  AUTO_CONFIGURE_ORCHESTRATOR="0"
+fi
 
 # ---------------------------------------------------------------------------
 # Cloudflare tunnel and DNS setup
@@ -706,13 +714,6 @@ if ! ssh-add "$REPO_KEY" >/dev/null; then
   exit 1
 fi
 
-REPO_PUB_KEY="${REPO_KEY}.pub"
-if [[ ! -f "$REPO_PUB_KEY" ]]; then
-  log_error "Public key not found: ${REPO_PUB_KEY}"
-  log_error "Make sure the .pub pair exists for ${REPO_KEY}."
-  exit 1
-fi
-
 log_info "Verifying ${CLONE_SOURCE} SSH access..."
 if ! ssh -o IdentitiesOnly=yes -i "$REPO_KEY" -T "git@${GIT_HOST}" >/dev/null 2>&1; then
   log_error "Cannot authenticate to ${CLONE_SOURCE} with the provided key."
@@ -770,7 +771,7 @@ cd "$BOOTSTRAP_DIR"
 $TERRAFORM_BIN init -input=false
 $TERRAFORM_BIN apply -auto-approve -var-file="$SECRETS_DIR/ssh_public_keys.tfvars"
 
-BOOTSTRAP_IP="$($TERRAFORM_BIN output -raw vm_ip 2>/dev/null || echo "192.168.100.199")"
+BOOTSTRAP_IP="$($TERRAFORM_BIN output -raw bootstrap_vm_ip 2>/dev/null || echo "192.168.100.199")"
 log_info "Bootstrap VM IP: ${BOOTSTRAP_IP}"
 
 # Write a dedicated SSH config to avoid quoting issues with ProxyCommand/ProxyJump.
@@ -832,14 +833,10 @@ bootstrap_ssh 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 log_info "Preparing directories on bootstrap VM..."
 bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
 
-# Copy only the public key to the bootstrap VM. Git clone will use the
-# forwarded SSH agent for the private key, but IdentitiesOnly + IdentityFile
-# forces ssh to use only the intended key (avoiding MaxAuthTries issues when
-# the agent contains multiple keys).
-bootstrap_rsync "$REPO_PUB_KEY" "bootstrap:/home/deploy/.ssh/repo-key.pub"
-
-# Clone the repositories using the forwarded SSH agent.
-# This is more reliable than rsyncing from the local machine.
+# Clone the repositories using the forwarded SSH agent. The local machine's
+# agent already holds the selected repo key, and ForwardAgent is enabled for
+# the bootstrap host, so git on the bootstrap VM can authenticate without
+# copying the private key.
 log_info "Cloning repositories on bootstrap VM..."
 bootstrap_ssh 'bash -s' <<CLONEEOF
 set -euo pipefail
@@ -847,9 +844,7 @@ sudo dnf install -y git 2>/dev/null || true
 mkdir -p /home/deploy/Projects
 cd /home/deploy/Projects
 rm -rf homelab-orchestrator homelab-core
-export GIT_SSH_COMMAND="ssh -o IdentitiesOnly=yes \
-  -o IdentityFile=/home/deploy/.ssh/repo-key.pub \
-  -o StrictHostKeyChecking=accept-new \
+export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile=/dev/null"
 git clone ${ORCH_URL}
 git clone ${CORE_URL}
@@ -916,6 +911,7 @@ export BWS_API_URL="${BWS_API_URL:-}"
 export BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-}"
 export BWS_ORGANIZATION_ID="${BWS_ORGANIZATION_ID:-}"
 export BWS_PROJECT_ID="${BWS_PROJECT_ID:-}"
+export CF_API_TOKEN="${CF_API_TOKEN}"
 EOF
 
 # ---------------------------------------------------------------------------
@@ -938,6 +934,8 @@ DEPLOY_ENV=(
   "FILE_STORAGE_POOL=${FILE_STORAGE_POOL}"
   "VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX}"
   "VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD}"
+  "CF_API_TOKEN=${CF_API_TOKEN}"
+  "AUTO_CONFIGURE_ORCHESTRATOR=${AUTO_CONFIGURE_ORCHESTRATOR}"
 )
 bootstrap_ssh -t "${DEPLOY_ENV[*]} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
 
