@@ -57,6 +57,12 @@ variable "cloud_init_datastore" {
   default     = "local"
 }
 
+variable "domain" {
+  description = "Base domain for the homelab (e.g. armands.dev)"
+  type        = string
+  default     = ""
+}
+
 variable "proxmox_api_url" {
   description = "Proxmox API endpoint"
   type        = string
