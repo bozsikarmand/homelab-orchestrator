@@ -607,7 +607,46 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Edge (Cloudflare Tunnel)
+# 5. VPN
+# ---------------------------------------------------------------------------
+log_info "=== Deploying VPN ==="
+cd "$TERRAFORM_DIR/workspaces/vpn"
+update_workspace_env vpn
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_domain="${DOMAIN}"
+export TF_VAR_ip_address="${VPN_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_wstunnel_domain="${VPN_DOMAIN}"
+export TF_VAR_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
+export TF_VAR_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
+terraform init -input=false
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+
+wait_for_ssh "$VPN_IP"
+
+# ---------------------------------------------------------------------------
+# 6. Traefik
+# ---------------------------------------------------------------------------
+log_info "=== Deploying Traefik ==="
+cd "$TERRAFORM_DIR/workspaces/traefik"
+update_workspace_env traefik
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_domain="${DOMAIN}"
+export TF_VAR_ip_address="${TRAEFIK_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+terraform init -input=false
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+
+wait_for_ssh "$TRAEFIK_IP"
+
+# ---------------------------------------------------------------------------
+# 7. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Cloudflare Edge ==="
 cd "$TERRAFORM_DIR/workspaces/edge"
@@ -637,46 +676,7 @@ for i in {1..60}; do
 done
 
 # ---------------------------------------------------------------------------
-# 6. VPN
-# ---------------------------------------------------------------------------
-log_info "=== Deploying VPN ==="
-cd "$TERRAFORM_DIR/workspaces/vpn"
-update_workspace_env vpn
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_domain="${DOMAIN}"
-export TF_VAR_ip_address="${VPN_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_wstunnel_domain="${VPN_DOMAIN}"
-export TF_VAR_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
-export TF_VAR_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
-
-wait_for_ssh "$VPN_IP"
-
-# ---------------------------------------------------------------------------
-# 7. Traefik
-# ---------------------------------------------------------------------------
-log_info "=== Deploying Traefik ==="
-cd "$TERRAFORM_DIR/workspaces/traefik"
-update_workspace_env traefik
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_domain="${DOMAIN}"
-export TF_VAR_ip_address="${TRAEFIK_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
-
-wait_for_ssh "$TRAEFIK_IP"
-
-# ---------------------------------------------------------------------------
-# 6. Optional orchestrator auto-configuration
+# 8. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="
