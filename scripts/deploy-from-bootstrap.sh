@@ -568,6 +568,9 @@ fi
 log_info "Starting web container..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate --no-deps web"
 
+log_info "Opening orchestrator web port ${WEB_PORT} in firewall..."
+run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
+
 # ---------------------------------------------------------------------------
 # 4. Keycloak
 # ---------------------------------------------------------------------------
