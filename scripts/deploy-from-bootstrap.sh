@@ -40,6 +40,7 @@ OPENBAO_IP="192.168.100.101"
 ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
+VPN_IP="192.168.100.104"
 
 OPENBAO_URL="https://${OPENBAO_IP}:8200"
 ORCHESTRATOR_API_URL="http://${ORCHESTRATOR_IP}:3003"
@@ -607,6 +608,25 @@ fi
 # ---------------------------------------------------------------------------
 # 5. Traefik
 # ---------------------------------------------------------------------------
+log_info "=== Deploying VPN ==="
+cd "$TERRAFORM_DIR/workspaces/vpn"
+update_workspace_env vpn
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_domain="${DOMAIN}"
+export TF_VAR_ip_address="${VPN_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_wstunnel_domain="${VPN_DOMAIN}"
+export TF_VAR_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
+export TF_VAR_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
+terraform init -input=false
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+
+wait_for_ssh "$VPN_IP"
+
+# ---------------------------------------------------------------------------
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
 update_workspace_env traefik
@@ -617,9 +637,6 @@ export TF_VAR_ip_address="${TRAEFIK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_vpn_wstunnel_domain="${VPN_DOMAIN}"
-export TF_VAR_vpn_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
-export TF_VAR_vpn_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
 export TF_VAR_traefik_enable_cloudflare=true
 export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
 terraform init -input=false
@@ -694,7 +711,7 @@ echo "OpenBao:      https://${OPENBAO_IP}:8200"
 echo "Orchestrator: ${ORCHESTRATOR_PUBLIC_URL} (internal: ${ORCHESTRATOR_API_URL})"
 echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_IP}:8443)"
 echo "Traefik:      http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${TRAEFIK_IP})"
-echo "VPN:          wss://${VPN_DOMAIN}"
+echo "VPN:          wss://${VPN_DOMAIN} (VM: ${VPN_IP})"
 echo ""
 echo "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
