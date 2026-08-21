@@ -61,7 +61,7 @@ module "edge_vm" {
   cloud_init_user_data  = module.cloud_init_edge.user_data
   cpu_cores             = 1
   memory_mb             = 1024
-  disk_size             = "10G"
+  disk_size             = "40G"
   network_bridge        = var.network_bridge
   cloud_image_datastore = var.cloud_image_datastore
   cloud_init_datastore  = var.cloud_init_datastore
