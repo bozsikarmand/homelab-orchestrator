@@ -41,6 +41,7 @@ ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
 VPN_IP="192.168.100.104"
+EDGE_IP="192.168.100.105"
 
 OPENBAO_URL="https://${OPENBAO_IP}:8200"
 ORCHESTRATOR_API_URL="http://${ORCHESTRATOR_IP}:3003"
@@ -606,7 +607,37 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Traefik
+# 5. Edge (Cloudflare Tunnel)
+# ---------------------------------------------------------------------------
+log_info "=== Deploying Cloudflare Edge ==="
+cd "$TERRAFORM_DIR/workspaces/edge"
+update_workspace_env edge
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_ip_address="${EDGE_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
+terraform init -input=false
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+
+wait_for_ssh "$EDGE_IP"
+
+log_info "Waiting for cloudflared to register..."
+for i in {1..60}; do
+  if run_on "$EDGE_IP" "journalctl -u cloudflared --since '2 minutes ago' --no-pager 2>/dev/null | grep -q 'Registered tunnel connection'"; then
+    log_info "Cloudflare Tunnel connected"
+    break
+  fi
+  sleep 5
+  if [[ $i -eq 60 ]]; then
+    log_warn "Cloudflare Tunnel connection not confirmed; check Edge VM manually"
+  fi
+done
+
+# ---------------------------------------------------------------------------
+# 6. VPN
 # ---------------------------------------------------------------------------
 log_info "=== Deploying VPN ==="
 cd "$TERRAFORM_DIR/workspaces/vpn"
@@ -627,6 +658,8 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 wait_for_ssh "$VPN_IP"
 
 # ---------------------------------------------------------------------------
+# 7. Traefik
+# ---------------------------------------------------------------------------
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
 update_workspace_env traefik
@@ -637,24 +670,10 @@ export TF_VAR_ip_address="${TRAEFIK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_traefik_enable_cloudflare=true
-export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
 terraform init -input=false
 terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 
 wait_for_ssh "$TRAEFIK_IP"
-
-log_info "Waiting for cloudflared to register..."
-for i in {1..60}; do
-  if run_on "$TRAEFIK_IP" "journalctl -u cloudflared --since '2 minutes ago' --no-pager 2>/dev/null | grep -q 'Registered tunnel connection'"; then
-    log_info "Cloudflare Tunnel connected"
-    break
-  fi
-  sleep 5
-  if [[ $i -eq 60 ]]; then
-    log_warn "Cloudflare Tunnel connection not confirmed; check Traefik VM manually"
-  fi
-done
 
 # ---------------------------------------------------------------------------
 # 6. Optional orchestrator auto-configuration
@@ -710,6 +729,7 @@ echo ""
 echo "OpenBao:      https://${OPENBAO_IP}:8200"
 echo "Orchestrator: ${ORCHESTRATOR_PUBLIC_URL} (internal: ${ORCHESTRATOR_API_URL})"
 echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_IP}:8443)"
+echo "Edge:         ${EDGE_IP} (Cloudflare Tunnel)"
 echo "Traefik:      http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${TRAEFIK_IP})"
 echo "VPN:          wss://${VPN_DOMAIN} (VM: ${VPN_IP})"
 echo ""
