@@ -263,6 +263,36 @@ path "sys/policies/acl/homelab-orchestrator" {
   }
 
   /**
+   * Encrypt plaintext using the OpenBao Transit engine.
+   * Returns the raw ciphertext string (including vault prefix).
+   */
+  async transitEncrypt(plaintext: string, keyName = 'config-encryption'): Promise<string> {
+    const b64 = Buffer.from(plaintext, 'utf8').toString('base64');
+    const result = await this.request<{ data: { ciphertext: string } }>(
+      `${this.url}/v1/transit/encrypt/${keyName}`,
+      {
+        method: 'POST',
+        body: { plaintext: b64 },
+      }
+    );
+    return result.data.ciphertext;
+  }
+
+  /**
+   * Decrypt a Transit ciphertext using the OpenBao Transit engine.
+   */
+  async transitDecrypt(ciphertext: string, keyName = 'config-encryption'): Promise<string> {
+    const result = await this.request<{ data: { plaintext: string } }>(
+      `${this.url}/v1/transit/decrypt/${keyName}`,
+      {
+        method: 'POST',
+        body: { ciphertext },
+      }
+    );
+    return Buffer.from(result.data.plaintext, 'base64').toString('utf8');
+  }
+
+  /**
    * Check if OpenBao is reachable and the token is valid.
    */
   async healthCheck(): Promise<{ healthy: boolean; version?: string; error?: string }> {
