@@ -58,19 +58,6 @@ variable "traefik_acme_email" {
   default     = ""
 }
 
-variable "traefik_enable_cloudflare" {
-  description = "Enable Cloudflare tunnel"
-  type        = bool
-  default     = false
-}
-
-variable "cloudflare_tunnel_token" {
-  description = "Cloudflare tunnel token"
-  type        = string
-  default     = ""
-  sensitive   = true
-}
-
 variable "orchestrator_public_url" {
   description = "Orchestrator public URL for OAuth redirect URIs"
   type        = string
@@ -126,8 +113,8 @@ module "provisioner_proxy" {
   bastion_private_key_path  = var.ssh_bastion_key_path
   domain                    = var.domain
   traefik_version           = var.software_version
-  cloudflare_tunnel_enabled = var.traefik_enable_cloudflare
-  cloudflare_tunnel_token   = var.cloudflare_tunnel_token
+  cloudflare_tunnel_enabled = false
+  cloudflare_tunnel_token   = ""
   http_provider_url         = var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/traefik/config" : ""
   warp_access_enabled       = true
   wstunnel_enabled          = false
