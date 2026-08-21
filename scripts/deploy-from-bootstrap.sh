@@ -695,12 +695,9 @@ echo "Orchestrator: ${ORCHESTRATOR_PUBLIC_URL} (internal: ${ORCHESTRATOR_API_URL
 echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_IP}:8443)"
 echo "Traefik:      http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${TRAEFIK_IP})"
 echo "VPN:          wss://${VPN_DOMAIN}"
-echo "VPN prefix:   ${VPN_WSTUNNEL_PREFIX}"
-echo "wg-easy UI password: ${VPN_WG_EASY_UI_PASSWORD}"
 echo ""
-echo "Generated secrets are stored in ${SECRETS_BACKEND}."
+echo "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   echo ""
   echo "Orchestrator admin:  ${ORCHESTRATOR_ADMIN_EMAIL}"
-  echo "Admin password:      ${ORCHESTRATOR_ADMIN_PASSWORD}"
 fi
