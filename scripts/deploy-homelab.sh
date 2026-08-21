@@ -109,7 +109,7 @@ LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
 exec 3>>"$LOG_FILE"
 # Force line-buffered output so tools like terraform don't appear as a single
 # jumbled block, while keeping ANSI escapes stripped from the log file.
-exec > >(stdbuf -oL strip_ansi | stdbuf -oL sed -u 's/\t/    /g' | stdbuf -oL tee -a "$LOG_FILE") 2>&1
+exec > >(stdbuf -oL sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r/\n/g; s/\t/    /g' | stdbuf -oL tee -a "$LOG_FILE") 2>&1
 log_info "Deploy log: ${LOG_FILE}"
 
 # ---------------------------------------------------------------------------
