@@ -46,21 +46,8 @@ async function getTransitClient(): Promise<{
     if (!health.healthy) return null;
 
     return {
-      encrypt: async (plaintext: string): Promise<string> => {
-        const b64 = Buffer.from(plaintext, 'utf8').toString('base64');
-        const result = await bao.request<{ data: { ciphertext: string } }>(
-          `transit/encrypt/${TRANSIT_KEY_NAME}`,
-          { method: 'POST', body: { plaintext: b64 } }
-        );
-        return result.data.ciphertext;
-      },
-      decrypt: async (ciphertext: string): Promise<string> => {
-        const result = await bao.request<{ data: { plaintext: string } }>(
-          `transit/decrypt/${TRANSIT_KEY_NAME}`,
-          { method: 'POST', body: { ciphertext } }
-        );
-        return Buffer.from(result.data.plaintext, 'base64').toString('utf8');
-      },
+      encrypt: (plaintext: string) => bao.transitEncrypt(plaintext, TRANSIT_KEY_NAME),
+      decrypt: (ciphertext: string) => bao.transitDecrypt(ciphertext, TRANSIT_KEY_NAME),
     };
   } catch {
     return null;
