@@ -225,6 +225,7 @@ upsert_dns_cname() {
 ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
+VPN_IP="192.168.100.104"
 
 configure_tunnel_routes() {
   local account_id="$1"
@@ -237,10 +238,11 @@ configure_tunnel_routes() {
     --arg vpn "vpn.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
+    --arg vpn_service "http://${VPN_IP}:8080" \
     '{
       config: {
         ingress: [
-          {hostname: $vpn, service: "http://127.0.0.1:8080"},
+          {hostname: $vpn, service: $vpn_service},
           {hostname: $orch, service: $orch_service},
           {hostname: $auth, service: $auth_service},
           {service: "http_status:404"}
@@ -937,6 +939,7 @@ DEPLOY_ENV=(
   "FILE_STORAGE_POOL=${FILE_STORAGE_POOL}"
   "VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX}"
   "VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD}"
+  "VPN_IP=${VPN_IP}"
   "CF_API_TOKEN=${CF_API_TOKEN}"
   "AUTO_CONFIGURE_ORCHESTRATOR=${AUTO_CONFIGURE_ORCHESTRATOR}"
 )
@@ -974,7 +977,7 @@ rm -f "$BASTION_KEY_PREFIX" "$BASTION_KEY_PREFIX.pub"
 log_info "=== Homelab deploy finished ==="
 log_info "Orchestrator: https://orchestrator.${DOMAIN}"
 log_info "Auth (Keycloak): https://auth.${DOMAIN}"
-log_info "VPN (WireGuard over wstunnel): wss://vpn.${DOMAIN}"
+log_info "VPN (WireGuard over wstunnel): wss://vpn.${DOMAIN} (VM: ${VPN_IP})"
 log_info "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
 log_info "Workspace states copied to: infrastructure/terraform/workspaces-state-backup/"
 log_info "Deploy log saved to: ${LOG_FILE}"

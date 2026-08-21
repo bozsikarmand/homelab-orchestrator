@@ -83,26 +83,6 @@ variable "software_version" {
   default     = "3.6.11"
 }
 
-variable "vpn_wstunnel_domain" {
-  description = "Public hostname for the VPN endpoint"
-  type        = string
-  default     = ""
-}
-
-variable "vpn_wstunnel_prefix" {
-  description = "Secret WebSocket upgrade path prefix for wstunnel clients"
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
-variable "vpn_wg_easy_ui_password" {
-  description = "Initial admin password for the wg-easy web UI"
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
 module "cloud_init_proxy" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/cloud-init-proxy"
 
@@ -150,11 +130,7 @@ module "provisioner_proxy" {
   cloudflare_tunnel_token   = var.cloudflare_tunnel_token
   http_provider_url         = var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/traefik/config" : ""
   warp_access_enabled       = true
-
-  wstunnel_enabled     = true
-  wstunnel_domain      = var.vpn_wstunnel_domain
-  wstunnel_prefix      = var.vpn_wstunnel_prefix
-  wg_easy_ui_password  = var.vpn_wg_easy_ui_password
+  wstunnel_enabled          = false
 }
 
 output "vm_ip" {
