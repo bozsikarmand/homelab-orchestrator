@@ -144,6 +144,7 @@ module "provisioner_proxy" {
   bastion_host              = var.ssh_jump_host
   bastion_user              = var.ssh_bastion_user
   bastion_private_key_path  = var.ssh_bastion_key_path
+  domain                    = var.domain
   traefik_version           = var.software_version
   cloudflare_tunnel_enabled = var.traefik_enable_cloudflare
   cloudflare_tunnel_token   = var.cloudflare_tunnel_token

@@ -612,6 +612,7 @@ cd "$TERRAFORM_DIR/workspaces/traefik"
 update_workspace_env traefik
 # shellcheck source=/dev/null
 source .env
+export TF_VAR_domain="${DOMAIN}"
 export TF_VAR_ip_address="${TRAEFIK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
