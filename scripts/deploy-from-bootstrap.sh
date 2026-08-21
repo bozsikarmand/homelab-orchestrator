@@ -663,17 +663,12 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 
 wait_for_ssh "$EDGE_IP"
 
-log_info "Waiting for cloudflared to register..."
-for i in {1..60}; do
-  if run_on "$EDGE_IP" "journalctl -u cloudflared --since '2 minutes ago' --no-pager 2>/dev/null | grep -q 'Registered tunnel connection'"; then
-    log_info "Cloudflare Tunnel connected"
-    break
-  fi
-  sleep 5
-  if [[ $i -eq 60 ]]; then
-    log_warn "Cloudflare Tunnel connection not confirmed; check Edge VM manually"
-  fi
-done
+log_info "Verifying cloudflared service..."
+if run_on "$EDGE_IP" "systemctl is-active --quiet cloudflared"; then
+  log_info "Cloudflare Tunnel service is active"
+else
+  log_warn "Cloudflare Tunnel service is not active; check Edge VM manually"
+fi
 
 # ---------------------------------------------------------------------------
 # 8. Optional orchestrator auto-configuration
