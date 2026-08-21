@@ -1,6 +1,7 @@
 import { logger } from '../lib/logger.js';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 // ============================================================================
 // Auth mode: 'bootstrap' (local JWT) or 'keycloak' (OIDC JWKS validation)
@@ -47,7 +48,9 @@ if (!isJwtSecretSecure(process.env.JWT_SECRET)) {
       'JWT_SECRET is insecure — use a high-entropy random string of at least 32 characters in production'
     );
   }
-  logger.warn('WARNING: JWT_SECRET is weak — use a high-entropy random string of at least 32 characters');
+  logger.warn(
+    'WARNING: JWT_SECRET is weak — use a high-entropy random string of at least 32 characters'
+  );
 }
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
@@ -86,18 +89,9 @@ export function getRefreshTokenExpiry(): Date {
   return new Date(Date.now() + REFRESH_TOKEN_EXPIRES_IN);
 }
 
-// --- Keycloak: JWKS-based JWT validation ---
+// --- Keycloak: JWKS-based JWT validation via jose ---
 
-interface JwksKey {
-  kid: string;
-  kty: string;
-  alg: string;
-  use: string;
-  n: string;
-  e: string;
-}
-
-interface KeycloakTokenPayload {
+export interface KeycloakTokenPayload {
   sub: string;
   email?: string;
   email_verified?: boolean;
@@ -115,52 +109,32 @@ interface KeycloakTokenPayload {
   iss: string;
 }
 
-// Cache JWKS keys (refreshed every 1 hour or on kid miss)
-let jwksCache: { keys: JwksKey[]; fetchedAt: number; issuer: string } | null = null;
-const JWKS_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+const discoveryCache = new Map<string, { jwksUri: string; fetchedAt: number }>();
+const DISCOVERY_CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
-async function fetchJwks(issuerUrl: string): Promise<JwksKey[]> {
-  const wellKnown = `${issuerUrl.replace(/\/$/, '')}/.well-known/openid-configuration`;
-  const configRes = await fetch(wellKnown);
-  if (!configRes.ok) throw new Error(`OIDC discovery failed: ${configRes.status}`);
-  const config = (await configRes.json()) as { jwks_uri: string };
+async function getJwks(issuerUrl: string): Promise<ReturnType<typeof createRemoteJWKSet>> {
+  const normalizedIssuer = issuerUrl.replace(/\/$/, '');
+  const cached = jwksCache.get(normalizedIssuer);
+  if (cached) return cached;
 
-  const jwksRes = await fetch(config.jwks_uri);
-  if (!jwksRes.ok) throw new Error(`JWKS fetch failed: ${jwksRes.status}`);
-  const jwks = (await jwksRes.json()) as { keys: JwksKey[] };
-  return jwks.keys;
-}
-
-async function getJwksKey(kid: string, issuerUrl: string): Promise<JwksKey> {
-  // Return from cache if fresh and kid exists
+  const now = Date.now();
+  let jwksUri = discoveryCache.get(normalizedIssuer)?.jwksUri;
   if (
-    jwksCache &&
-    jwksCache.issuer === issuerUrl &&
-    Date.now() - jwksCache.fetchedAt < JWKS_CACHE_TTL
+    !jwksUri ||
+    now - (discoveryCache.get(normalizedIssuer)?.fetchedAt ?? 0) > DISCOVERY_CACHE_TTL
   ) {
-    const key = jwksCache.keys.find((k) => k.kid === kid);
-    if (key) return key;
+    const wellKnown = `${normalizedIssuer}/.well-known/openid-configuration`;
+    const res = await fetch(wellKnown);
+    if (!res.ok) throw new Error(`OIDC discovery failed: ${res.status}`);
+    const metadata = (await res.json()) as { jwks_uri: string };
+    jwksUri = metadata.jwks_uri;
+    discoveryCache.set(normalizedIssuer, { jwksUri, fetchedAt: now });
   }
 
-  // Fetch (or re-fetch on kid miss)
-  const keys = await fetchJwks(issuerUrl);
-  jwksCache = { keys, fetchedAt: Date.now(), issuer: issuerUrl };
-  const key = keys.find((k) => k.kid === kid);
-  if (!key) throw new Error(`No matching JWKS key for kid: ${kid}`);
-  return key;
-}
-
-function jwkToPem(jwk: JwksKey): string {
-  // Convert RSA JWK to PEM using Node.js crypto
-  const keyObject = crypto.createPublicKey({
-    key: {
-      kty: jwk.kty,
-      n: jwk.n,
-      e: jwk.e,
-    },
-    format: 'jwk',
-  });
-  return keyObject.export({ type: 'spki', format: 'pem' }) as string;
+  const jwks = createRemoteJWKSet(new URL(jwksUri));
+  jwksCache.set(normalizedIssuer, jwks);
+  return jwks;
 }
 
 /**
@@ -172,38 +146,26 @@ export async function verifyKeycloakToken(
   issuerUrl: string,
   clientId: string
 ): Promise<KeycloakTokenPayload> {
-  // Decode header to get kid
-  const decoded = jwt.decode(token, { complete: true });
-  if (!decoded || typeof decoded === 'string') {
-    throw new Error('Invalid JWT format');
-  }
-
-  const kid = decoded.header.kid;
-  if (!kid) throw new Error('JWT missing kid in header');
-
   // Normalize: strip trailing slash so users don't need to know whether
   // Keycloak's iss claim has one (it doesn't, but admins often paste with).
   const normalizedIssuer = issuerUrl.replace(/\/$/, '');
 
-  const jwk = await getJwksKey(kid, normalizedIssuer);
-  const pem = jwkToPem(jwk);
-
-  const payload = jwt.verify(token, pem, {
-    algorithms: ['RS256'],
+  const jwks = await getJwks(normalizedIssuer);
+  const { payload } = await jwtVerify(token, jwks, {
     issuer: normalizedIssuer,
-  }) as KeycloakTokenPayload;
+    algorithms: ['RS256'],
+  });
 
   // Verify authorized party (azp) — Keycloak sets audience to 'account' by default
-  if (!payload.azp) {
+  const azp = payload.azp as string | undefined;
+  if (!azp) {
     throw new Error('Token missing authorized party (azp) claim');
   }
-  if (payload.azp !== clientId) {
-    throw new Error(
-      `Token authorized party (azp) mismatch: expected ${clientId}, got ${payload.azp}`
-    );
+  if (azp !== clientId) {
+    throw new Error(`Token authorized party (azp) mismatch: expected ${clientId}, got ${azp}`);
   }
 
-  return payload;
+  return payload as KeycloakTokenPayload;
 }
 
 /**
