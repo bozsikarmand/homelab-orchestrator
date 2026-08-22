@@ -5,6 +5,12 @@
 #
 set -euo pipefail
 
+# Load secrets rendered by OpenBao Agent (falls back to env vars during transition)
+if [[ -f /opt/install/scripts/load-agent-secrets.sh ]]; then
+  # shellcheck source=/dev/null
+  source /opt/install/scripts/load-agent-secrets.sh
+fi
+
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'

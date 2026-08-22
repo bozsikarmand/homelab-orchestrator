@@ -33,15 +33,17 @@ variable "oracle_pdb" {
 }
 
 variable "oracle_sys_password" {
-  description = "Oracle SYS password"
+  description = "Oracle SYS password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "ords_public_user_password" {
-  description = "ORDS_PUBLIC_USER password"
+  description = "ORDS_PUBLIC_USER password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 # Tomcat configuration
