@@ -5,6 +5,12 @@
 #
 set -uo pipefail
 
+# Load secrets rendered by OpenBao Agent (falls back to env vars during transition)
+if [[ -f /opt/install/scripts/load-agent-secrets.sh ]]; then
+  # shellcheck source=/dev/null
+  source /opt/install/scripts/load-agent-secrets.sh
+fi
+
 # Log file for remote monitoring (consistent with other DB scripts)
 LOG_FILE="/var/log/workspace-install.log"
 exec > >(tee -a "$LOG_FILE") 2>&1

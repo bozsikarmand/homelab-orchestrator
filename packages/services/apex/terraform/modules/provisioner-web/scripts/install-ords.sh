@@ -12,6 +12,12 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
+# Load secrets rendered by OpenBao Agent (falls back to env vars during transition)
+if [[ -f /opt/install/scripts/load-agent-secrets.sh ]]; then
+  # shellcheck source=/dev/null
+  source /opt/install/scripts/load-agent-secrets.sh
+fi
+
 # Log file for remote monitoring
 LOG_FILE="/var/log/ords-install.log"
 exec > >(tee -a "$LOG_FILE") 2>&1

@@ -91,7 +91,7 @@ resource "null_resource" "install_ords" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo SYS_PASSWORD='${var.oracle_sys_password}' ORDS_PUBLIC_USER_PASSWORD='${var.ords_public_user_password}' /opt/install/scripts/install-ords.sh --version '${var.ords_version}' --config-dir '${var.ords_config_dir}' --db-hostname '${var.db_vm_ip}' --db-port '1521' --db-service '${var.oracle_pdb}'",
+      "sudo /opt/install/scripts/install-ords.sh --version '${var.ords_version}' --config-dir '${var.ords_config_dir}' --db-hostname '${var.db_vm_ip}' --db-port '1521' --db-service '${var.oracle_pdb}'",
     ]
   }
 }
