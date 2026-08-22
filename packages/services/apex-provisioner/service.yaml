@@ -109,14 +109,10 @@ terraform:
   module: './terraform'
   variableMapping:
     domain: domain
-    db_password: db_password
-    redis_password: redis_password
-    jwt_secret: jwt_secret
     openbao_address: openbao_address
     openbao_role_id: openbao_role_id
     openbao_secret_id: openbao_secret_id
     git_repo: app_git_repo
-    git_deploy_key: git_deploy_key_b64
   outputs:
     - name: vm_ip
       label: 'VM IP Address'
