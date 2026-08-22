@@ -262,8 +262,8 @@ export class DeployEngine {
         }
       }
 
-      // GitLab CE: auto-create Keycloak OIDC client and inject the client secret.
-      if (service.catalogSlug === 'gitlab-ce' && !serviceConfig.keycloak_client_secret) {
+      // GitLab CE: auto-create Keycloak OIDC client and store the secret in OpenBao.
+      if (service.catalogSlug === 'gitlab-ce') {
         try {
           const oidcSecret = await configureKeycloakOidcForGitlab({
             orgId: service.orgId,
@@ -275,8 +275,7 @@ export class DeployEngine {
             logger,
           });
           if (oidcSecret) {
-            serviceConfig.keycloak_client_secret = oidcSecret;
-            await logger.info('Injected Keycloak OIDC client secret into GitLab CE config');
+            await logger.info('Stored Keycloak OIDC client secret for GitLab CE in secrets backend');
           }
         } catch (err: any) {
           await logger.warn(`GitLab CE Keycloak OIDC setup failed: ${err.message}`);

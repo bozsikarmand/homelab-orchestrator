@@ -177,11 +177,9 @@ terraform:
   variableMapping:
     hostname: gitlab_domain
     registry_hostname: gitlab_registry_domain
-    admin_password: gitlab_admin_password
     admin_email: gitlab_admin_email
     keycloak_realm: keycloak_realm
     keycloak_client_id: keycloak_client_id
-    keycloak_client_secret: keycloak_client_secret
     smtp_host: smtp_host
     smtp_port: smtp_port
     smtp_user: smtp_user
@@ -205,6 +203,16 @@ terraform:
       label: 'Registry URL'
 
 openbaoAgentTemplates:
+  - vmRole: app
+    name: admin-password
+    field: admin_password
+    destination: /var/lib/openbao-agent/rendered/admin-password
+    perms: '0640'
+  - vmRole: app
+    name: keycloak-client-secret
+    field: keycloak_client_secret
+    destination: /var/lib/openbao-agent/rendered/keycloak-client-secret
+    perms: '0640'
   - vmRole: app
     name: smtp-password
     field: smtp_password

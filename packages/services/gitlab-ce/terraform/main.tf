@@ -64,12 +64,6 @@ variable "gitlab_registry_domain" {
   default     = "registry.gitlab.armands.dev"
 }
 
-variable "gitlab_admin_password" {
-  description = "Initial GitLab root password"
-  type        = string
-  sensitive   = true
-}
-
 variable "gitlab_admin_email" {
   description = "GitLab root email"
   type        = string
@@ -86,13 +80,6 @@ variable "keycloak_client_id" {
   description = "Keycloak OIDC client ID"
   type        = string
   default     = "gitlab-ce"
-}
-
-variable "keycloak_client_secret" {
-  description = "Keycloak OIDC client secret (injected by deploy engine)"
-  type        = string
-  sensitive   = true
-  default     = ""
 }
 
 variable "smtp_host" {
@@ -187,7 +174,6 @@ locals {
   all_ssh_keys          = compact(concat(var.ssh_public_keys, var.operator_ssh_public_key != "" ? [var.operator_ssh_public_key] : []))
   base_domain           = replace(var.gitlab_domain, "/^[^.]+\\./", "")
   keycloak_issuer       = "https://auth.${local.base_domain}/realms/${var.keycloak_realm}"
-  enable_keycloak       = var.keycloak_client_secret != ""
   openbao_agent_enabled = var.openbao_address != "" && var.openbao_role_id != "" && var.openbao_secret_id != "" && var.service_id != ""
 }
 
@@ -259,6 +245,14 @@ module "openbao_agent" {
   skip_tls_verify      = true
   template_configs = [
     {
+      source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.admin_password }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/admin-password"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.keycloak_client_secret }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/keycloak-client-secret"
+    },
+    {
       source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.smtp_password }}{{ end }}"
       destination = "/var/lib/openbao-agent/rendered/smtp-password"
     },
@@ -289,16 +283,13 @@ module "provisioner_gitlab_ce" {
 
   domain                   = var.gitlab_domain
   registry_domain          = var.gitlab_registry_domain
-  admin_password           = var.gitlab_admin_password
   admin_email              = var.gitlab_admin_email
   gitlab_version           = var.software_version
   ssh_shell_port           = 2222
   web_host_port            = 8080
   registry_host_port       = 5050
-  enable_keycloak_oidc     = local.enable_keycloak
   keycloak_issuer_url      = local.keycloak_issuer
   keycloak_client_id       = var.keycloak_client_id
-  keycloak_client_secret   = var.keycloak_client_secret
   smtp_host                = var.smtp_host
   smtp_port                = var.smtp_port
   smtp_user                = var.smtp_user
