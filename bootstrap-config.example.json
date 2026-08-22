@@ -1,0 +1,57 @@
+{
+  "$schema": "./bootstrap-config.schema.json",
+  "proxmox": {
+    "node": "tir",
+    "storage_pool": "vm",
+    "file_storage_pool": "local",
+    "network_bridge": "vmbr1",
+    "gateway": "192.168.100.1",
+    "api_url": "https://192.168.1.156:8006/api2/json",
+    "token_id": "deploy@pve!TerraformDeploy",
+    "token_secret": "CHANGE_ME"
+  },
+  "domain": {
+    "base": "armands.dev",
+    "orchestrator": "https://orchestrator.armands.dev",
+    "keycloak": "auth.armands.dev"
+  },
+  "network": {
+    "openbao_ip": "192.168.100.101",
+    "orchestrator_ip": "192.168.100.150",
+    "keycloak_ip": "192.168.100.102",
+    "traefik_ip": "192.168.100.103",
+    "vpn_ip": "192.168.100.104",
+    "edge_ip": "192.168.100.105"
+  },
+  "secrets": {
+    "backend": "openbao",
+    "openbao": {
+      "ip": "192.168.100.101"
+    },
+    "infisical": {
+      "api_url": "https://app.infisical.com",
+      "token": "",
+      "project_id": "",
+      "environment": "prod",
+      "ca_cert_path": ""
+    },
+    "bitwarden": {
+      "api_url": "https://api.bitwarden.com",
+      "access_token": "",
+      "organization_id": "",
+      "project_id": ""
+    }
+  },
+  "cloudflare": {
+    "api_token": "CHANGE_ME",
+    "tunnel_name": "homelab",
+    "access_email": "you@example.com"
+  },
+  "orchestrator": {
+    "admin_name": "Admin",
+    "admin_email": "admin@armands.dev",
+    "admin_password": "",
+    "org_name": "Homelab",
+    "enable_backups": false
+  }
+}

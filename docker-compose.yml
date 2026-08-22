@@ -75,10 +75,10 @@ services:
       NODE_ENV: production
       API_HOST: '0.0.0.0'
       API_PORT: '3001'
-      # Bootstrap config: only non-sensitive DB/Redis connection details and the
-      # config encryption key remain in the environment. The actual passwords are
-      # read from Docker secrets; all other secrets are loaded from encrypted
-      # SystemConfig by docker-entrypoint.sh.
+      # Bootstrap config: only non-sensitive DB/Redis connection details and
+      # SecretsBackend credentials remain in the environment. The actual passwords
+      # are read from Docker secrets; all other platform secrets are loaded from
+      # the configured SecretsBackend by docker-entrypoint.sh.
       POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: '5432'
@@ -125,6 +125,9 @@ services:
     secrets:
       - postgres_password
       - redis_password
+      - jwt_secret
+      - api_key_hash_secret
+      - restic_password
     cap_drop:
       - ALL
     cap_add:
@@ -183,6 +186,12 @@ secrets:
     file: ./secrets/postgres_password
   redis_password:
     file: ./secrets/redis_password
+  jwt_secret:
+    file: ./secrets/jwt_secret
+  api_key_hash_secret:
+    file: ./secrets/api_key_hash_secret
+  restic_password:
+    file: ./secrets/restic_password
 
 networks:
   internal:

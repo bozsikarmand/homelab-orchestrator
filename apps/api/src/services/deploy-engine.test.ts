@@ -25,10 +25,10 @@ vi.mock('./config.js', () => ({
     getConfig: vi.fn().mockResolvedValue(undefined),
     getOrgSettings: vi.fn().mockResolvedValue({}),
   }),
-  encrypt: vi.fn().mockReturnValue('encrypted'),
+  encryptAsync: vi.fn().mockResolvedValue('encrypted'),
 }));
 
-vi.mock('./openbao.js', () => ({
+vi.mock('./openbao-factory.js', () => ({
   getOpenBaoClient: vi.fn().mockResolvedValue(null),
 }));
 

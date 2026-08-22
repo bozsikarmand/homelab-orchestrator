@@ -13,7 +13,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ ! -f .env ]; then
-  echo "ERROR: .env not found. Copy .env.example to .env and fill in secrets first."
+  echo "ERROR: .env not found. Copy .env.example to .env and ensure the required"
+  echo "Docker secret files exist in secrets/ (e.g. postgres_password)."
   exit 1
 fi
 

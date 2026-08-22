@@ -95,13 +95,6 @@ variable "jwt_secret" {
   sensitive   = true
 }
 
-variable "config_encryption_key" {
-  description = "Config encryption key"
-  type        = string
-  default     = ""
-  sensitive   = true
-}
-
 variable "openbao_address" {
   description = "OpenBao server address"
   type        = string
@@ -188,6 +181,13 @@ module "provisioner" {
   domain               = var.domain
   app_git_repo         = var.app_git_repo
   git_deploy_key       = var.git_deploy_key_b64 != "" ? base64decode(var.git_deploy_key_b64) : ""
+
+  # OpenBao AppRole credentials so the APEX platform can read tenant secrets
+  # from the secret/apex-provisioner KV path instead of relying on static keys.
+  # The downstream provisioner module must accept these variables.
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------

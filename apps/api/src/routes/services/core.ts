@@ -18,7 +18,7 @@ import { parsePagination } from '../../lib/pagination.js';
 import { requireOrg, requireServiceAccess } from '../../middleware/rbac.js';
 import { AppError } from '../../middleware/error.js';
 import { auditRequest } from '../../services/audit.js';
-import { decrypt } from '../../services/config.js';
+import { decryptAsync } from '../../services/config.js';
 import { getSecretsManager } from '../../services/secrets-manager.js';
 import { createProvider } from '../../providers/registry.js';
 import { checkPlanLimit } from '../../services/license.js';
@@ -1075,7 +1075,7 @@ coreRouter.get('/:id/credentials', requireServiceAccess('ADMIN'), async (req, re
     const isOpenBaoService = service.catalogSlug === 'openbao';
 
     if (isOpenBaoService && service.credentials) {
-      credentials = JSON.parse(decrypt(service.credentials));
+      credentials = JSON.parse(await decryptAsync(service.credentials));
     } else {
       const secretsMgr = await getSecretsManager();
       if (!secretsMgr) {

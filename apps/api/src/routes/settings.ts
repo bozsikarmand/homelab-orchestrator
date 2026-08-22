@@ -5,7 +5,8 @@ import { authenticate, requirePlatformAdmin } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 import { getConfigService } from '../services/config.js';
 import { auditRequest } from '../services/audit.js';
-import { OpenBaoClient, getOpenBaoClient } from '../services/openbao.js';
+import { OpenBaoClient } from '../services/openbao.js';
+import { getOpenBaoClient } from '../services/openbao-factory.js';
 import { updateEnvValue } from '../lib/env-writer.js';
 
 export const settingsRouter: Router = Router();

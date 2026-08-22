@@ -89,28 +89,43 @@ else
   echo "SSH key already exists: $SSH_KEY_PATH"
 fi
 
-# --- Generate .env file ---
+# --- Generate bootstrap secrets and .env file ---
 echo ""
 echo "=== Environment Configuration ==="
+
+SECRETS_DIR="$ORCHESTRATOR_DIR/secrets"
+mkdir -p "$SECRETS_DIR"
+chmod 700 "$SECRETS_DIR"
 
 ENV_FILE="$ORCHESTRATOR_DIR/.env"
 if [ ! -f "$ENV_FILE" ]; then
   POSTGRES_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
+  REDIS_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
   JWT_SECRET=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
-  CONFIG_ENCRYPTION_KEY=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+  API_KEY_HASH_SECRET=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+  RESTIC_PASSWORD=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
 
+  # Write sensitive values as Docker secrets, NOT into .env.
+  printf '%s' "$POSTGRES_PASSWORD" > "$SECRETS_DIR/postgres_password"
+  printf '%s' "$REDIS_PASSWORD" > "$SECRETS_DIR/redis_password"
+  printf '%s' "$JWT_SECRET" > "$SECRETS_DIR/jwt_secret"
+  printf '%s' "$API_KEY_HASH_SECRET" > "$SECRETS_DIR/api_key_hash_secret"
+  printf '%s' "$RESTIC_PASSWORD" > "$SECRETS_DIR/restic_password"
+  chmod 600 "$SECRETS_DIR"/*
+
+  # .env contains only non-sensitive configuration.
   cat > "$ENV_FILE" << EOF
 # Homelab Orchestrator — Auto-generated configuration
 # Generated: $(date -Iseconds)
+# WARNING: Do NOT add real secrets to this file. They belong in the secrets/
+# directory as Docker secrets or in a configured SecretsBackend.
 
 # PostgreSQL
 POSTGRES_USER=orchestrator
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
 POSTGRES_DB=homelab_orchestrator
-
-# Security
-JWT_SECRET=${JWT_SECRET}
-CONFIG_ENCRYPTION_KEY=${CONFIG_ENCRYPTION_KEY}
+DATABASE_SSL_MODE=disable
 
 # Web server
 WEB_PORT=8080
@@ -126,11 +141,14 @@ HOMELAB_CORE_PATH=${HOMELAB_CORE_DIR}
 SSH_KEY_PATH=${SSH_KEY_PATH}
 EOF
 
-  chmod 600 "$ENV_FILE"
+  chmod 640 "$ENV_FILE"
   echo ".env file generated: $ENV_FILE"
+  echo "Docker secrets generated in: $SECRETS_DIR"
   echo "  POSTGRES_PASSWORD: (auto-generated)"
+  echo "  REDIS_PASSWORD: (auto-generated)"
   echo "  JWT_SECRET: (auto-generated)"
-  echo "  CONFIG_ENCRYPTION_KEY: (auto-generated)"
+  echo "  API_KEY_HASH_SECRET: (auto-generated)"
+  echo "  RESTIC_PASSWORD: (auto-generated)"
 else
   echo ".env file already exists, skipping generation."
   echo "Update ORCHESTRATOR_API_URL if needed:"

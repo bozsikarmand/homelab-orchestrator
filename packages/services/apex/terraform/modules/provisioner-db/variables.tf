@@ -266,3 +266,23 @@ variable "portfolio_schema_password" {
   sensitive   = true
   default     = ""
 }
+
+# OpenBao AppRole credentials (optional — enables boot-time secret rendering)
+variable "openbao_address" {
+  description = "OpenBao server address"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

@@ -4,7 +4,7 @@ import { getSecretsManager } from './secrets-manager.js';
 // Mock fetch for Bitwarden/Infisical HTTP tests
 global.fetch = vi.fn();
 
-vi.mock('./openbao.js', () => ({
+vi.mock('./openbao-factory.js', () => ({
   getOpenBaoClient: vi.fn().mockResolvedValue({
     backend: 'openbao',
     healthCheck: vi.fn().mockResolvedValue({ healthy: true, version: '2.5.1' }),
@@ -22,7 +22,6 @@ vi.mock('./config.js', () => ({
     setConfig: vi.fn().mockResolvedValue(undefined),
     deleteConfig: vi.fn().mockResolvedValue(undefined),
   }),
-  encrypt: vi.fn().mockReturnValue('encrypted'),
 }));
 
 describe('getSecretsManager factory', () => {

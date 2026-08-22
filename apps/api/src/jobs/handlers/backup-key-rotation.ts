@@ -5,10 +5,11 @@ import { JobLogger } from '../log.js';
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
 
 function getResticPassword(): string {
-  const password = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+  const password = process.env.RESTIC_PASSWORD;
   if (!password) {
     throw new Error(
-      'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+      'RESTIC_PASSWORD environment variable is required. ' +
+        'Provide it via Docker secret at /run/secrets/restic_password or via the SecretsBackend loader.'
     );
   }
   return password;

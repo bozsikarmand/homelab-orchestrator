@@ -167,3 +167,29 @@ variable "etc_hosts" {
   type        = map(string)
   default     = {}
 }
+
+# OpenBao AppRole credentials (optional — enables boot-time secret rendering)
+variable "openbao_address" {
+  description = "OpenBao server address"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openbao_agent_version" {
+  description = "OpenBao Agent binary version to pre-install on the VM"
+  type        = string
+  default     = "2.5.1"
+}

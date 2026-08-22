@@ -1,6 +1,6 @@
 import { serviceRepository } from '../repositories/service.js';
 import { logger } from '../lib/logger.js';
-import { getOpenBaoClient } from './openbao.js';
+import { getOpenBaoClient } from './openbao-factory.js';
 import { getConfigService } from './config.js';
 import { getOpenBaoDatabaseService } from './openbao-database.js';
 import { buildSshArgs, resolveProviderKeyPath, sshExec } from './deploy/ssh.js';

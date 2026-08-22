@@ -77,7 +77,7 @@ describe('validateApiKey', () => {
   });
 
   it('stores keys with a peppered HMAC hash (F-P2-009)', async () => {
-    const secret = process.env.API_KEY_HASH_SECRET || process.env.CONFIG_ENCRYPTION_KEY || '';
+    const secret = process.env.API_KEY_HASH_SECRET || '';
     mockApiKeyRepo.findUnique.mockResolvedValue(null);
 
     const { key } = await createApiKey('org-1', 'user-1', 'test-key', ['servers:read']);

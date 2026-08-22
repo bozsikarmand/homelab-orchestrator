@@ -1,4 +1,5 @@
-import { OpenBaoClient, getOpenBaoClient } from './openbao.js';
+import { OpenBaoClient } from './openbao.js';
+import { getOpenBaoClient } from './openbao-factory.js';
 
 /**
  * Dynamic credential returned by the Database Secret Engine.

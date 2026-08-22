@@ -12,6 +12,63 @@ import { buildSshArgs, resolveProviderKeyPath } from './ssh.js';
 import * as path from 'path';
 
 /**
+ * If the service uses on-VM agent templates, create the agent credentials
+ * before Terraform runs so the Terraform module can install the agent itself.
+ * Mutates `tfvars` in place with openbao_address / openbao_role_id /
+ * openbao_secret_id (or Infisical equivalents) when applicable.
+ */
+export async function injectAgentCredentialsIntoTfVars(
+  service: Service,
+  definition: ServiceDefinition,
+  tfvars: Record<string, unknown>,
+  logger: JobLogger
+): Promise<void> {
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr?.capabilities.agentTemplates) return;
+  if (!definition.openbaoAgentTemplates || definition.openbaoAgentTemplates.length === 0) return;
+
+  // For now support single-VM services. Multi-VM APEX services still rely on
+  // the post-terraform deploy engine agent install.
+  const vmIp = tfvars['ip_address'] ? String(tfvars['ip_address']).split('/')[0] : undefined;
+  if (!vmIp) {
+    await logger.warn('No ip_address tfvar — cannot pre-create on-VM agent credentials');
+    return;
+  }
+
+  const vmRoles = [...new Set(definition.openbaoAgentTemplates.map((t) => t.vmRole))];
+  const primaryRole = vmRoles.includes('app')
+    ? 'app'
+    : vmRoles.includes('web')
+      ? 'web'
+      : vmRoles.includes('proxy')
+        ? 'proxy'
+        : vmRoles[0];
+
+  try {
+    const creds = await secretsMgr.prepareAgentCredentials({
+      serviceId: service.id,
+      vmRole: primaryRole,
+      vmIp,
+    });
+    if (!creds) return;
+
+    if (creds.roleId && creds.secretId && creds.openbaoAddr) {
+      tfvars['openbao_address'] = creds.openbaoAddr;
+      tfvars['openbao_role_id'] = creds.roleId;
+      tfvars['openbao_secret_id'] = creds.secretId;
+      await logger.info(`Pre-created OpenBao AppRole for ${primaryRole} VM (${vmIp})`);
+    } else if (creds.clientId && creds.clientSecret && creds.infisicalAddr) {
+      tfvars['infisical_client_id'] = creds.clientId;
+      tfvars['infisical_client_secret'] = creds.clientSecret;
+      tfvars['infisical_address'] = creds.infisicalAddr;
+      await logger.info(`Pre-created Infisical machine identity for ${primaryRole} VM (${vmIp})`);
+    }
+  } catch (err: any) {
+    await logger.warn(`Failed to pre-create on-VM agent credentials: ${err.message}`);
+  }
+}
+
+/**
  * Register the deployed database with the configured secrets backend's
  * dynamic credential engine.
  * Only applies to services that have an oracle_sys_password variable.

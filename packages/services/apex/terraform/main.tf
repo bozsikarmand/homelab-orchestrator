@@ -12,6 +12,26 @@
 # Deployment mode
 # ---------------------------------------------------------------------------
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "deployment_mode" {
   description = "single = all-in-one VM, multi = separate DB + Web VMs"
   type        = string
@@ -401,6 +421,11 @@ module "cloud_init_db" {
   os_type             = "oracle"
   oracle_home         = local.oracle_home
   oracle_sid          = local.oracle_sid
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------
@@ -417,6 +442,11 @@ module "cloud_init_web" {
   gateway_ip          = var.gateway
   ssh_authorized_keys = local.eff_web_ssh_keys
   os_type             = "oracle"
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------
@@ -542,6 +572,11 @@ module "provisioner_db" {
   smtp_user = var.smtp_user
   smtp_pass = var.smtp_pass
   smtp_from = var.smtp_from
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------
@@ -577,6 +612,11 @@ module "provisioner_web" {
 
   # Landing page (portfolio)
   enable_landing_page = var.install_custom_app
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------

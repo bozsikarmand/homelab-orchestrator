@@ -1,56 +1,16 @@
 import { randomBytes } from 'crypto';
-import { existsSync, writeFileSync } from 'fs';
 import { prisma } from '../lib/prisma.js';
-import { reEncryptAllLocalConfigs, encrypt } from './config.js';
-import { getConfigService } from './config.js';
+import {
+  SECRET_CONFIG_KEY,
+  type PlatformSecretKey,
+} from '../lib/platform-secret-keys.js';
+import {
+  readPlatformDockerSecret,
+  writePlatformDockerSecret,
+} from '../lib/docker-secrets.js';
+import { encryptAsync, getConfigService } from './config.js';
 
-export const PLATFORM_SECRET_KEYS = [
-  'JWT_SECRET',
-  'CONFIG_ENCRYPTION_KEY',
-  'POSTGRES_PASSWORD',
-  'REDIS_PASSWORD',
-  'RESTIC_PASSWORD',
-  'AWS_ACCESS_KEY_ID',
-  'AWS_SECRET_ACCESS_KEY',
-  'STRIPE_SECRET_KEY',
-  'STRIPE_WEBHOOK_SECRET',
-  'LICENSE_SECRET',
-  'SMTP_PASS',
-  'PVE_API_TOKEN',
-  'MAXMIND_LICENSE_KEY',
-] as const;
-
-export type PlatformSecretKey = (typeof PLATFORM_SECRET_KEYS)[number];
-
-const SECRET_CONFIG_KEY: Record<PlatformSecretKey, string> = {
-  JWT_SECRET: 'secrets.jwt',
-  CONFIG_ENCRYPTION_KEY: 'CONFIG_ENCRYPTION_KEY', // kept in env — bootstrap key for SystemConfig encryption
-  POSTGRES_PASSWORD: 'secrets.postgresPassword',
-  REDIS_PASSWORD: 'secrets.redisPassword',
-  RESTIC_PASSWORD: 'secrets.resticPassword',
-  AWS_ACCESS_KEY_ID: 'secrets.awsAccessKeyId',
-  AWS_SECRET_ACCESS_KEY: 'secrets.awsSecretAccessKey',
-  STRIPE_SECRET_KEY: 'secrets.stripeSecretKey',
-  STRIPE_WEBHOOK_SECRET: 'secrets.stripeWebhookSecret',
-  LICENSE_SECRET: 'secrets.licenseSecret',
-  SMTP_PASS: 'smtp.pass',
-  PVE_API_TOKEN: 'secrets.pveApiToken',
-  MAXMIND_LICENSE_KEY: 'secrets.maxmindLicenseKey',
-};
-
-/** Secrets that must be encrypted with the local AES cipher so the bootstrap
- *  entrypoint loader can decrypt them before OpenBao is reachable. */
-const LOCAL_AES_SECRET_KEYS: Set<PlatformSecretKey> = new Set([
-  'JWT_SECRET',
-  'POSTGRES_PASSWORD',
-  'REDIS_PASSWORD',
-  'RESTIC_PASSWORD',
-  'AWS_ACCESS_KEY_ID',
-  'AWS_SECRET_ACCESS_KEY',
-  'STRIPE_SECRET_KEY',
-  'STRIPE_WEBHOOK_SECRET',
-  'LICENSE_SECRET',
-]);
+export { PLATFORM_SECRET_KEYS, type PlatformSecretKey } from '../lib/platform-secret-keys.js';
 
 export interface PlatformSecretMetadata {
   key: PlatformSecretKey;
@@ -112,19 +72,6 @@ export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
       validate: (value) => {
         if (value.length < 32) {
           throw new Error('JWT_SECRET must be at least 32 characters');
-        }
-      },
-    },
-    {
-      key: 'CONFIG_ENCRYPTION_KEY',
-      name: 'Config Encryption Key',
-      description:
-        'Local fallback key for encrypting sensitive SystemConfig values. Not used when OpenBao Transit is active.',
-      restartRequired: true,
-      generate: () => generateUrlSafeToken(48),
-      validate: (value) => {
-        if (value.length < 32) {
-          throw new Error('CONFIG_ENCRYPTION_KEY must be at least 32 characters');
         }
       },
     },
@@ -231,6 +178,19 @@ export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
       },
     },
     {
+      key: 'API_KEY_HASH_SECRET',
+      name: 'API Key Hash Secret',
+      description:
+        'Secret used to hash API keys. Must match the API_KEY_HASH_SECRET environment variable.',
+      restartRequired: true,
+      generate: () => generateHexToken(32),
+      validate: (value) => {
+        if (value.length < 32) {
+          throw new Error('API_KEY_HASH_SECRET must be at least 32 characters');
+        }
+      },
+    },
+    {
       key: 'SMTP_PASS',
       name: 'SMTP Password',
       description: 'Password / API key for the SMTP provider.',
@@ -292,32 +252,12 @@ async function rotatePostgresPassword(newPassword: string): Promise<void> {
 }
 
 async function setEncryptedConfig(key: string, value: string): Promise<void> {
-  const encrypted = encrypt(value);
+  const encrypted = await encryptAsync(value);
   await prisma.systemConfig.upsert({
     where: { key },
     update: { value: encrypted, encrypted: true },
     create: { key, value: encrypted, encrypted: true },
   });
-}
-
-async function updateEnvFallback(key: PlatformSecretKey, value: string): Promise<void> {
-  const { updateEnvValue } = await import('../lib/env-writer.js');
-  updateEnvValue(key, value);
-}
-
-async function updateDockerSecretFile(key: PlatformSecretKey, value: string): Promise<boolean> {
-  const pathMap: Record<string, string> = {
-    POSTGRES_PASSWORD: '/run/secrets/postgres_password',
-    REDIS_PASSWORD: '/run/secrets/redis_password',
-  };
-  const path = pathMap[key];
-  if (!path || !existsSync(path)) return false;
-  try {
-    writeFileSync(path, value, { mode: 0o600 });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export interface RotationResult {
@@ -339,33 +279,19 @@ export async function rotatePlatformSecret(
     await rotatePostgresPassword(value);
   }
 
-  if (key === 'CONFIG_ENCRYPTION_KEY') {
-    await reEncryptAllLocalConfigs(value);
-  }
-
   const extraMessages: string[] = [];
 
-  if (key === 'CONFIG_ENCRYPTION_KEY') {
-    // The config encryption key is the bootstrap key used to encrypt/decrypt
-    // SystemConfig itself. It must remain available via the environment so the
-    // container can start before OpenBao Transit is reachable.
-    await updateEnvFallback(key, value);
-  } else {
-    // Store in SystemConfig with local AES so the bootstrap loader can decrypt it.
-    await setEncryptedConfig(SECRET_CONFIG_KEY[key], value);
+  // Store mutable platform secrets encrypted via OpenBao Transit.
+  await setEncryptedConfig(SECRET_CONFIG_KEY[key], value);
 
-    // Keep .env in sync as a legacy fallback for local development.
-    await updateEnvFallback(key, value);
-
-    // Update Docker secret files when running in a container with writable secrets.
-    // In production these are usually mounted read-only; the admin must update the
-    // host secret files before restarting the container.
-    const secretUpdated = await updateDockerSecretFile(key, value);
-    if (!secretUpdated && (key === 'POSTGRES_PASSWORD' || key === 'REDIS_PASSWORD')) {
-      extraMessages.push(
-        'Update the Docker secret file on the host before restarting the container.'
-      );
-    }
+  // Update Docker secret files when running in a container with writable secrets.
+  // In production these are usually mounted read-only; the admin must update the
+  // host secret files before restarting the container.
+  const secretUpdated = writePlatformDockerSecret(key, value);
+  if (!secretUpdated && (key === 'POSTGRES_PASSWORD' || key === 'REDIS_PASSWORD')) {
+    extraMessages.push(
+      'Update the Docker secret file on the host before restarting the container.'
+    );
   }
 
   // If SMTP_PASS changes, invalidate the runtime email cache so the new value
@@ -375,25 +301,8 @@ export async function rotatePlatformSecret(
     await invalidateEmailCache();
   }
 
-  // Invalidate runtime caches for secrets that are read at module load.
-  if (key === 'JWT_SECRET') {
-    process.env.JWT_SECRET = value;
-  }
-  if (key === 'RESTIC_PASSWORD') {
-    process.env.RESTIC_PASSWORD = value;
-  }
-  if (key === 'AWS_ACCESS_KEY_ID') {
-    process.env.AWS_ACCESS_KEY_ID = value;
-  }
-  if (key === 'AWS_SECRET_ACCESS_KEY') {
-    process.env.AWS_SECRET_ACCESS_KEY = value;
-  }
-  if (key === 'STRIPE_SECRET_KEY' || key === 'STRIPE_WEBHOOK_SECRET') {
-    process.env[key] = value;
-  }
-  if (key === 'LICENSE_SECRET') {
-    process.env.LICENSE_SECRET = value;
-  }
+  // Invalidate runtime caches for secrets that are read at module load or from env.
+  process.env[key] = value;
 
   const messageParts = [
     `${meta.name} rotated.`,
@@ -423,16 +332,18 @@ export async function listPlatformSecrets(): Promise<PlatformSecretListItem[]> {
   const configService = getConfigService();
   return Promise.all(
     getPlatformSecretMetadata().map(async (meta) => {
-      let value: string | null | undefined;
-      if (meta.key === 'CONFIG_ENCRYPTION_KEY') {
+      // 1. Authoritative source: encrypted SystemConfig.
+      let value: string | null | undefined = await configService.getConfig<string>(
+        SECRET_CONFIG_KEY[meta.key]
+      );
+      // 2. Fallback: env var (populated by docker-entrypoint.sh from Docker
+      //    secrets or the configured SecretsBackend).
+      if (!value) {
         value = env[meta.key];
-      } else {
-        value = await configService.getConfig<string>(SECRET_CONFIG_KEY[meta.key]);
-        // Legacy fallback: if the secret has not been migrated to SystemConfig yet,
-        // report the env value so existing deployments show a configured state.
-        if (!value && LOCAL_AES_SECRET_KEYS.has(meta.key)) {
-          value = env[meta.key];
-        }
+      }
+      // 3. Fallback: Docker secret file directly.
+      if (!value) {
+        value = readPlatformDockerSecret(meta.key);
       }
       return {
         key: meta.key,

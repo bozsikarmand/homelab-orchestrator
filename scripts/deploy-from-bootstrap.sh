@@ -15,7 +15,13 @@ export TERM=dumb
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TERRAFORM_DIR="$REPO_ROOT/infrastructure/terraform"
+# shellcheck disable=SC2034
 PROJECTS_DIR="$(cd "$REPO_ROOT/.." && pwd)"
+
+# Shared bootstrap configuration loader. Supports --config <file> (JSON/YAML),
+# environment variables, and interactive prompts for missing required values.
+# shellcheck source=lib/bootstrap-config.sh
+source "$SCRIPT_DIR/lib/bootstrap-config.sh"
 
 # ---------------------------------------------------------------------------
 # Defaults
@@ -139,6 +145,11 @@ if [[ -f /home/deploy/.env ]]; then
   source /home/deploy/.env
 fi
 
+# Load configuration from --config <file>, environment variables, or
+# interactive prompts. This unifies CLI, CI, and future web-UI-generated
+# bootstrap configs.
+bootstrap_config_load "$@"
+
 if [[ -z "${PM_API_TOKEN_SECRET:-}" ]]; then
   log_error "PM_API_TOKEN_SECRET is not set. Exiting."
   exit 1
@@ -149,6 +160,8 @@ fi
 if [[ -z "${TF_VAR_ssh_public_keys:-}" && -f /home/deploy/.ssh/ssh_public_keys.json ]]; then
   export TF_VAR_ssh_public_keys="$(cat /home/deploy/.ssh/ssh_public_keys.json)"
 fi
+
+bootstrap_config_summary
 
 # ---------------------------------------------------------------------------
 # 1. OpenBao (conditional)
@@ -188,11 +201,11 @@ fi
 log_info "=== Generating and storing platform secrets in ${SECRETS_BACKEND} ==="
 
 JWT_SECRET=$(openssl rand -base64 32)
-CONFIG_ENCRYPTION_KEY=$(openssl rand -base64 32)
 API_KEY_HASH_SECRET=$(openssl rand -base64 32)
 LICENSE_SECRET=$(openssl rand -base64 32)
 POSTGRES_PASSWORD=$(openssl rand -base64 32)
 REDIS_PASSWORD=$(openssl rand -base64 32)
+RESTIC_PASSWORD=$(openssl rand -base64 32)
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
 
@@ -271,11 +284,11 @@ store_secret() {
 }
 
 store_secret jwt_secret "$JWT_SECRET"
-store_secret config_encryption_key "$CONFIG_ENCRYPTION_KEY"
 store_secret api_key_hash_secret "$API_KEY_HASH_SECRET"
 store_secret license_secret "$LICENSE_SECRET"
 store_secret postgres_password "$POSTGRES_PASSWORD"
 store_secret redis_password "$REDIS_PASSWORD"
+store_secret restic_password "$RESTIC_PASSWORD"
 store_secret smtp_pass "$SMTP_PASS"
 store_secret maxmind_license_key "$MAXMIND_LICENSE_KEY"
 store_secret vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
@@ -351,6 +364,12 @@ log_info "Copying postgres password to orchestrator..."
 printf '%s' "$POSTGRES_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/postgres_password"
 log_info "Copying redis password to orchestrator..."
 printf '%s' "$REDIS_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/redis_password"
+log_info "Copying JWT secret to orchestrator..."
+printf '%s' "$JWT_SECRET" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/jwt_secret"
+log_info "Copying API key hash secret to orchestrator..."
+printf '%s' "$API_KEY_HASH_SECRET" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/api_key_hash_secret"
+log_info "Copying restic password to orchestrator..."
+printf '%s' "$RESTIC_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/restic_password"
 
 if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   log_info "Copying OpenBao role_id to orchestrator..."
@@ -360,93 +379,47 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   log_info "Copying OpenBao CA certificate to orchestrator..."
   run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
   log_info "Setting secrets permissions..."
-  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/openbao_role_id ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password && chmod 644 ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
+  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/openbao_role_id ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password ${ORCHESTRATOR_REPO}/secrets/jwt_secret ${ORCHESTRATOR_REPO}/secrets/api_key_hash_secret ${ORCHESTRATOR_REPO}/secrets/restic_password && chmod 644 ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
 else
   log_info "Setting secrets permissions..."
-  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password"
+  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password ${ORCHESTRATOR_REPO}/secrets/jwt_secret ${ORCHESTRATOR_REPO}/secrets/api_key_hash_secret ${ORCHESTRATOR_REPO}/secrets/restic_password"
 fi
 
 # Write orchestrator .env
 log_info "Writing orchestrator .env..."
-if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
-  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
+# Write orchestrator .env (non-sensitive config only; secrets come from Docker
+# secrets and the configured SecretsBackend).
+log_info "Writing orchestrator .env..."
+run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
 POSTGRES_USER=orchestrator
 POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 POSTGRES_DB=homelab_orchestrator
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 DATABASE_SSL_MODE=disable
-CONFIG_ENCRYPTION_KEY=${CONFIG_ENCRYPTION_KEY}
-JWT_SECRET=${JWT_SECRET}
-LICENSE_SECRET=${LICENSE_SECRET}
-API_KEY_HASH_SECRET=${API_KEY_HASH_SECRET}
-REDIS_PASSWORD=${REDIS_PASSWORD}
-OPENBAO_URL=${OPENBAO_URL}
-OPENBAO_ROLE_ID=${ROLE_ID}
-OPENBAO_SECRET_ID=${SECRET_ID}
+ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
+ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
+TRAEFIK_DOMAIN=${DOMAIN}
+WEB_PORT=8082
+HOMELAB_CORE_PATH=/app/homelab-core
+SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
+PVE_ENDPOINT=${PM_API_URL}
+PVE_INSECURE_TLS=true
+PROJECTS_ROOT=/home/deploy/Projects
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_FROM=
+SECRETS_BACKEND=${SECRETS_BACKEND}
+OPENBAO_URL=${OPENBAO_URL:-}
 OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
-ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
-ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
-TRAEFIK_DOMAIN=${DOMAIN}
-WEB_PORT=8082
-HOMELAB_CORE_PATH=/app/homelab-core
-SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
-PVE_ENDPOINT=${PM_API_URL}
-PVE_INSECURE_TLS=true
-PROJECTS_ROOT=/home/deploy/Projects
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_USER=
-SMTP_FROM=
-SECRETS_BACKEND=${SECRETS_BACKEND}
-INFISICAL_API_URL=${INFISICAL_API_URL}
-INFISICAL_TOKEN=${INFISICAL_TOKEN:-}
+INFISICAL_API_URL=${INFISICAL_API_URL:-}
 INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
-INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT}
+INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT:-}
 INFISICAL_CA_CERT_PATH=${INFISICAL_CA_CERT_PATH:-}
 BWS_API_URL=${BWS_API_URL:-https://api.bitwarden.com}
-BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
 BWS_ORGANIZATION_ID=${BWS_ORGANIZATION_ID:-}
 BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
 EOF
-else
-  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
-POSTGRES_USER=orchestrator
-POSTGRES_HOST=postgres
-POSTGRES_PORT=5432
-POSTGRES_DB=homelab_orchestrator
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-DATABASE_SSL_MODE=disable
-CONFIG_ENCRYPTION_KEY=${CONFIG_ENCRYPTION_KEY}
-JWT_SECRET=${JWT_SECRET}
-LICENSE_SECRET=${LICENSE_SECRET}
-API_KEY_HASH_SECRET=${API_KEY_HASH_SECRET}
-REDIS_PASSWORD=${REDIS_PASSWORD}
-ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
-ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
-TRAEFIK_DOMAIN=${DOMAIN}
-WEB_PORT=8082
-HOMELAB_CORE_PATH=/app/homelab-core
-SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
-PVE_ENDPOINT=${PM_API_URL}
-PVE_INSECURE_TLS=true
-PROJECTS_ROOT=/home/deploy/Projects
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_USER=
-SMTP_FROM=
-SECRETS_BACKEND=${SECRETS_BACKEND}
-INFISICAL_API_URL=${INFISICAL_API_URL}
-INFISICAL_TOKEN=${INFISICAL_TOKEN:-}
-INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
-INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT}
-INFISICAL_CA_CERT_PATH=${INFISICAL_CA_CERT_PATH:-}
-BWS_API_URL=${BWS_API_URL:-https://api.bitwarden.com}
-BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
-BWS_ORGANIZATION_ID=${BWS_ORGANIZATION_ID:-}
-BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
-EOF
-fi
 
 run_on "$ORCHESTRATOR_IP" "chmod 640 ${ORCHESTRATOR_REPO}/.env"
 
@@ -472,9 +445,12 @@ services:
     secrets:
       - postgres_password
       - redis_password
+      - jwt_secret
       - openbao_role_id
       - openbao_secret_id
       - openbao_ca_cert
+      - api_key_hash_secret
+      - restic_password
     volumes:
       - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z
   web:
@@ -488,6 +464,12 @@ secrets:
     file: ./secrets/openbao_role_id
   openbao_secret_id:
     file: ./secrets/openbao_secret_id
+  jwt_secret:
+    file: ./secrets/jwt_secret
+  api_key_hash_secret:
+    file: ./secrets/api_key_hash_secret
+  restic_password:
+    file: ./secrets/restic_password
 EOF
 else
   run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
@@ -504,9 +486,20 @@ services:
     secrets:
       - postgres_password
       - redis_password
+      - jwt_secret
+      - api_key_hash_secret
+      - restic_password
   web:
     env_file:
       - .env
+
+secrets:
+  jwt_secret:
+    file: ./secrets/jwt_secret
+  api_key_hash_secret:
+    file: ./secrets/api_key_hash_secret
+  restic_password:
+    file: ./secrets/restic_password
 EOF
 fi
 

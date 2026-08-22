@@ -22,7 +22,7 @@ vi.mock('./lib/redis.js', () => ({
   },
 }));
 
-vi.mock('./services/openbao.js', () => ({
+vi.mock('./services/openbao-factory.js', () => ({
   getOpenBaoClient: mockGetOpenBaoClient,
 }));
 

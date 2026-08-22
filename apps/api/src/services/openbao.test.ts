@@ -28,8 +28,12 @@ vi.mock('../repositories/service.js', () => ({
   },
 }));
 
-import { getOpenBaoClient, OpenBaoClient } from './openbao.js';
-import { encrypt } from './config.js';
+import { getOpenBaoClient } from './openbao-factory.js';
+import { OpenBaoClient } from './openbao.js';
+
+function plaintextOpenBaoConfig(rootToken: string): string {
+  return JSON.stringify({ url: 'http://openbao:8200', token: rootToken });
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,8 +49,8 @@ describe('getOpenBaoClient root-token handling (F-P2d-008)', () => {
     const scopedToken = 'scoped-token';
     mockFindUnique.mockResolvedValue({
       key: 'secrets.openbao',
-      value: encrypt(JSON.stringify({ url: 'http://openbao:8200', token: rootToken })),
-      encrypted: true,
+      value: plaintextOpenBaoConfig(rootToken),
+      encrypted: false,
     });
 
     vi.stubGlobal(
@@ -90,8 +94,8 @@ describe('getOpenBaoClient root-token handling (F-P2d-008)', () => {
     const rootToken = 'root-token';
     mockFindUnique.mockResolvedValue({
       key: 'secrets.openbao',
-      value: encrypt(JSON.stringify({ url: 'http://openbao:8200', token: rootToken })),
-      encrypted: true,
+      value: plaintextOpenBaoConfig(rootToken),
+      encrypted: false,
     });
 
     vi.stubGlobal(
