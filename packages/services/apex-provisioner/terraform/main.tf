@@ -134,6 +134,16 @@ variable "git_deploy_key_b64" {
   sensitive   = true
 }
 
+variable "service_id" {
+  description = "Orchestrator service instance ID (used for OpenBao secret paths)"
+  type        = string
+  default     = ""
+}
+
+locals {
+  openbao_agent_enabled = var.openbao_address != "" && var.openbao_role_id != "" && var.openbao_secret_id != "" && var.service_id != ""
+}
+
 # ---------------------------------------------------------------------------
 # Modules
 # ---------------------------------------------------------------------------
@@ -166,25 +176,56 @@ module "platform_vm" {
   ssh_bastion_key_path = var.ssh_bastion_key_path
 }
 
-module "provisioner" {
-  source     = "../../../../../apex-provisioner-platform/infrastructure/terraform/modules/provisioner"
+module "openbao_agent" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-openbao-agent"
+  count      = local.openbao_agent_enabled ? 1 : 0
   depends_on = [module.platform_vm]
 
-  vm_id                = module.platform_vm.vm_id
-  ssh_host             = module.platform_vm.ip_address
+  vm_ip                = module.platform_vm.ip_address
   ssh_private_key_path = var.ssh_private_key_path
-  bastion_host         = var.ssh_jump_host
-  bastion_user         = var.ssh_bastion_user
+  ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_key_path = var.ssh_bastion_key_path
+  openbao_addr         = var.openbao_address
+  role_id              = var.openbao_role_id
+  secret_id            = var.openbao_secret_id
+  service_id           = var.service_id
+  vm_role              = "app"
+  skip_tls_verify      = true
+  template_configs = [
+    {
+      source      = "{{ with secret \"secret/data/services/apex-provisioner/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.db_password }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/db-password"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/apex-provisioner/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.redis_password }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/redis-password"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/apex-provisioner/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.jwt_secret }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/jwt-secret"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/apex-provisioner/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.git_deploy_key }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/git-deploy-key"
+    }
+  ]
+}
+
+module "provisioner" {
+  source     = "../../../../../apex-provisioner-platform/infrastructure/terraform/modules/provisioner"
+  depends_on = [module.platform_vm, module.openbao_agent]
+
+  vm_id                    = module.platform_vm.vm_id
+  ssh_host                 = module.platform_vm.ip_address
+  ssh_private_key_path     = var.ssh_private_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
-  db_password          = var.db_password
-  redis_password       = var.redis_password
-  domain               = var.domain
-  app_git_repo         = var.app_git_repo
-  git_deploy_key       = var.git_deploy_key_b64 != "" ? base64decode(var.git_deploy_key_b64) : ""
+  domain                   = var.domain
+  app_git_repo             = var.app_git_repo
 
   # OpenBao AppRole credentials so the APEX platform can read tenant secrets
   # from the secret/apex-provisioner KV path instead of relying on static keys.
-  # The downstream provisioner module must accept these variables.
   openbao_address   = var.openbao_address
   openbao_role_id   = var.openbao_role_id
   openbao_secret_id = var.openbao_secret_id
