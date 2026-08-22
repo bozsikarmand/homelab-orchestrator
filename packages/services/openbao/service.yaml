@@ -31,7 +31,6 @@ dependencies: []
 
 dependents:
   - keycloak
-  - apex-provisioner
 
 ports:
   - port: 8200

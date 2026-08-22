@@ -157,18 +157,20 @@ a renderelt fájlokból olvashatja ki az értékeket.
 
 ### `openbaoAgentTemplates`
 
-Egyes service-eknél (`apex-provisioner`, `traefik`, `gitlab-ce`) már
-deklaráltuk az `openbaoAgentTemplates` blokkokat. Ezek alapján a deploy engine
-automatikusan rendereli a platform-titkokat a VM-re az alábbi útvonalakra:
+A `traefik` és `gitlab-ce` service-eknél már deklaráltuk az
+`openbaoAgentTemplates` blokkokat. Ezek alapján a deploy engine automatikusan
+rendereli a platform-titkokat a VM-re az alábbi útvonalakra:
 
 | Service | Titok | Cél fájl |
-|---|---|---|
-| apex-provisioner | `jwt_secret` | `/var/lib/openbao-agent/rendered/jwt-secret` |
-| apex-provisioner | `git_deploy_key` | `/var/lib/openbao-agent/rendered/git-deploy-key` |
+|---|---|---|---|
 | traefik | `cloudflare_token` | `/var/lib/openbao-agent/rendered/cloudflare-token` |
 | gitlab-ce | `smtp_password` | `/var/lib/openbao-agent/rendered/smtp-password` |
 | gitlab-ce | `restic_password` | `/var/lib/openbao-agent/rendered/restic-password` |
 | gitlab-ce | `restic_aws_secret_access_key` | `/var/lib/openbao-agent/rendered/restic-aws-secret-access-key` |
+
+Hosszabb távon az `apex` service-hez is hasonló template-ekkel kerülnek a
+schema-jelszavak és egyéb runtime titkok a VM-re, az egységes orchestratoros
+irány szerint.
 
 ### Downstream változtatások
 
@@ -184,19 +186,6 @@ változókon, hanem az OpenBao Agent által renderelt fájlokból olvassák:
   olvassa be, ha a Terraform változók üresek.
 - `provisioner-openbao-agent`: most már fogadja a `template_configs` listát,
   és a megadott template-eket telepíti az agentbe, majd elindítja azt.
-
-#### `apex-provisioner-platform`
-
-Az `apex-provisioner-platform/infrastructure/terraform/modules/provisioner`
-modulnak még frissítésre szorul (ez a repo nem volt elérhető helyben):
-
-1. El kell fogadnia az `openbao_address`, `openbao_role_id`,
-   `openbao_secret_id` változókat (ez már megtörtént az orchestrator oldalon).
-2. Nem szabad `jwt_secret` és `git_deploy_key` értékeket Terraform
-   változóként kezelnie.
-3. A platform induláskor AppRole login segítségével kell lekérnie a
-   `secret/apex-provisioner` KV útvonalról a `jwt-secret` és `git-deploy-key`
-   értékeket.
 
 #### Migráció meglévő telepítésekhez
 

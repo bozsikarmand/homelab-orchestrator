@@ -168,7 +168,7 @@ packages/services/
 ├── keycloak/
 │   ├── service.yaml
 │   └── terraform/
-└── apex-provisioner/
+└── apex/
     ├── service.yaml
     └── terraform/
 ```
@@ -344,7 +344,6 @@ dependencies: []
 # Services that depend on this (informational)
 dependents:
   - keycloak
-  - apex-provisioner
 
 # Network ports
 ports:
@@ -446,8 +445,8 @@ services:
     path: ./keycloak
     featured: false
 
-  - slug: apex-provisioner
-    path: ./apex-provisioner
+  - slug: apex
+    path: ./apex
     featured: true
 ```
 
@@ -585,7 +584,7 @@ homelab-orchestrator/
 │   │   ├── openbao/
 │   │   ├── traefik/
 │   │   ├── keycloak/
-│   │   └── apex-provisioner/
+│   │   └── apex/
 │   │
 │   ├── shared/                 # Shared types/utils
 │   │   ├── src/
@@ -673,5 +672,4 @@ homelab-orchestrator/
 ## References
 
 - [Proxmox Hardening Guide](https://github.com/HomeSecExplorer/Proxmox-Hardening-Guide/blob/main/docs/pve9-hardening-guide.md)
-- [apex-provisioner-platform](../../../apex-provisioner-platform) - Reference implementation
 - [homelab-core](../../../homelab-core) - Existing Terraform modules
