@@ -17,8 +17,7 @@
 2. **APEX services have `ipAddress = NULL` today**: deploy-engine step 8 only reads `vm_ip`/`ip_address`/`public_ip` outputs, and apex emits only `db_vm_ip`/`web_vm_ip`. Consequence: the existing monitor **skips apex entirely** and `configureServiceDns` never ran for it. Every new feature must resolve IPs from outputs; a small backfill (set `service.ipAddress = web_vm_ip`) should be included.
 3. **No `git` binary** in the api image (apk list: openssh-client, rsync, postgresql16-client, restic, curl, unzip, jq, su-exec, opentofu) — must be added for Git integration (image rebuild; follow the CLAUDE.md `--no-cache` + `--force-recreate` + disk-space gotchas).
 4. **No python3** in runtime — VM-side logic must be bash + sqlplus/SQLcl.
-5. `packages/services/apex-provisioner/` is an **orphan** (not in catalog.yaml) — do not build on it.
-6. JobType/BackupType/MonitorTargetType are Prisma enums → new values need a migration.
+5. JobType/BackupType/MonitorTargetType are Prisma enums → new values need a migration.
 
 ## 3. Implementation plan
 

@@ -31,8 +31,7 @@ resources:
 dependencies:
   - openbao # For storing client secrets
 
-dependents:
-  - apex-provisioner
+dependents: []
 
 ports:
   - port: 8080
