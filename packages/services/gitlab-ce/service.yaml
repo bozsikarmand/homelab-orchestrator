@@ -152,6 +152,25 @@ variables:
     label: 'SSH Public Key'
     description: 'Operator SSH public key for debug access'
 
+
+  - name: openbao_address
+    type: string
+    required: false
+    label: 'OpenBao Address'
+    description: 'OpenBao server address (auto-detected from running OpenBao service if empty)'
+
+  - name: openbao_role_id
+    type: string
+    required: false
+    label: 'OpenBao Role ID'
+    description: 'AppRole Role ID for OpenBao authentication (auto-provisioned if empty)'
+
+  - name: openbao_secret_id
+    type: password
+    required: false
+    label: 'OpenBao Secret ID'
+    description: 'AppRole Secret ID for OpenBao authentication (auto-provisioned if empty)'
+
 terraform:
   module: './terraform'
   injectOrchestratorUrl: false
@@ -166,14 +185,15 @@ terraform:
     smtp_host: smtp_host
     smtp_port: smtp_port
     smtp_user: smtp_user
-    smtp_password: smtp_password
     smtp_domain: smtp_domain
     backup_retention_days: backup_retention_days
     restic_repository: restic_repository
-    restic_password: restic_password
     restic_aws_access_key_id: restic_aws_access_key_id
-    restic_aws_secret_access_key: restic_aws_secret_access_key
     operator_ssh_public_key: operator_ssh_public_key
+    openbao_address: openbao_address
+    openbao_role_id: openbao_role_id
+    openbao_secret_id: openbao_secret_id
+
   outputs:
     - name: vm_ip
       label: 'VM IP Address'
@@ -183,6 +203,23 @@ terraform:
       label: 'Web UI URL'
     - name: registry_url
       label: 'Registry URL'
+
+openbaoAgentTemplates:
+  - vmRole: app
+    name: smtp-password
+    field: smtp_password
+    destination: /var/lib/openbao-agent/rendered/smtp-password
+    perms: '0640'
+  - vmRole: app
+    name: restic-password
+    field: restic_password
+    destination: /var/lib/openbao-agent/rendered/restic-password
+    perms: '0640'
+  - vmRole: app
+    name: restic-aws-secret-access-key
+    field: restic_aws_secret_access_key
+    destination: /var/lib/openbao-agent/rendered/restic-aws-secret-access-key
+    perms: '0640'
 
 postDeploy:
   - type: wait

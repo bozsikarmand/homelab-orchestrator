@@ -119,6 +119,26 @@ variable "bastion_private_key_path" {
   default     = null
 }
 
+# OpenBao AppRole credentials (optional — enables boot-time secret rendering)
+variable "openbao_address" {
+  description = "OpenBao server address"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 # Landing page configuration
 variable "enable_landing_page" {
   description = "Enable static landing page (deploys index.html and blocked.html to Tomcat ROOT)"

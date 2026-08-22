@@ -31,10 +31,11 @@ const TF_WORKSPACE_DIR =
 const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
 
 function getResticPassword(): string {
-  const password = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+  const password = process.env.RESTIC_PASSWORD;
   if (!password) {
     throw new Error(
-      'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+      'RESTIC_PASSWORD environment variable is required. ' +
+        'Provide it via Docker secret at /run/secrets/restic_password or via the SecretsBackend loader.'
     );
   }
   return password;
@@ -91,7 +92,7 @@ async function ensureRepo(): Promise<void> {
     // Password mismatch / corruption — don't mask it with a useless init attempt
     if (msg.includes('ciphertext verification failed') || msg.includes('wrong password')) {
       throw new Error(
-        'Restic repository exists but the password is wrong (RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY ' +
+        'Restic repository exists but the password is wrong (RESTIC_PASSWORD ' +
           'does not match the password used when the repo was created). Either restore the original ' +
           'password, or delete /data/backups/restic and let the next backup run re-initialize it.'
       );
@@ -312,7 +313,7 @@ export class BackupService {
       await fs.mkdir(tmpDir, { recursive: true });
 
       // Try OpenBao API raft snapshot first
-      const { getOpenBaoClient } = await import('./openbao.js');
+      const { getOpenBaoClient } = await import('./openbao-factory.js');
       const bao = await getOpenBaoClient();
 
       if (bao) {

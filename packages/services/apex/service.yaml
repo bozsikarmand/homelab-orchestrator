@@ -429,6 +429,25 @@ variables:
     label: 'Git Deploy Key'
     description: "SSH private key for git push. Stored in OpenBao alongside other APEX secrets. Leave empty to use the orchestrator's default key."
 
+
+  - name: openbao_address
+    type: string
+    required: false
+    label: 'OpenBao Address'
+    description: 'OpenBao server address (auto-detected from running OpenBao service if empty)'
+
+  - name: openbao_role_id
+    type: string
+    required: false
+    label: 'OpenBao Role ID'
+    description: 'AppRole Role ID for OpenBao authentication (auto-provisioned if empty)'
+
+  - name: openbao_secret_id
+    type: password
+    required: false
+    label: 'OpenBao Secret ID'
+    description: 'AppRole Secret ID for OpenBao authentication (auto-provisioned if empty)'
+
 terraform:
   module: './terraform'
   variableMapping:
@@ -469,6 +488,10 @@ terraform:
     nxs_log_password: nxs_log_password
     enable_ai_integration: enable_ai_integration
     domain: domain
+    openbao_address: openbao_address
+    openbao_role_id: openbao_role_id
+    openbao_secret_id: openbao_secret_id
+
   outputs:
     - name: db_vm_ip
       label: 'Database VM IP'

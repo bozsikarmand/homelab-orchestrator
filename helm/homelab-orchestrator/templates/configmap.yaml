@@ -24,6 +24,8 @@ data:
   SMTP_PORT: {{ .Values.config.smtpPort | quote }}
   SMTP_USER: {{ .Values.config.smtpUser | quote }}
   SMTP_FROM: {{ .Values.config.smtpFrom | quote }}
+  SECRETS_BACKEND: {{ .Values.config.secretsBackend | quote }}
+  OPENBAO_URL: {{ .Values.config.openbaoUrl | quote }}
   OPENBAO_TLS_SKIP_VERIFY: {{ .Values.config.openbaoTlsSkipVerify | quote }}
   OPENBAO_CA_CERT_PATH: {{ .Values.config.openbaoCaCertPath | quote }}
   RESTIC_REPOSITORY: {{ .Values.config.resticRepository | quote }}

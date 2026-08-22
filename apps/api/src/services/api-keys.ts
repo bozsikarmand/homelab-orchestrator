@@ -5,11 +5,15 @@ import crypto from 'crypto';
 const KEY_PREFIX = 'ho_live_';
 
 // F-P2-009: use a peppered HMAC instead of raw SHA-256 for API key hashes.
-// Fall back to CONFIG_ENCRYPTION_KEY for self-hosted deployments that do not
-// set a dedicated API_KEY_HASH_SECRET.
-const API_KEY_HASH_SECRET = process.env.API_KEY_HASH_SECRET || process.env.CONFIG_ENCRYPTION_KEY || '';
+// API_KEY_HASH_SECRET is a bootstrap secret: it must be available at module
+// load, so it is sourced from a Docker secret or the SecretsBackend loader,
+// never from plaintext .env in production.
+const API_KEY_HASH_SECRET = process.env.API_KEY_HASH_SECRET || '';
 if (!API_KEY_HASH_SECRET) {
-  throw new Error('API_KEY_HASH_SECRET or CONFIG_ENCRYPTION_KEY environment variable is required');
+  throw new Error(
+    'API_KEY_HASH_SECRET environment variable is required. ' +
+      'Provide it via Docker secret at /run/secrets/api_key_hash_secret or via the SecretsBackend loader.'
+  );
 }
 
 // Brute-force protection: max 5 failed API-key validations per prefix per minute.

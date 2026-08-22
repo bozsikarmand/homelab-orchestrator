@@ -38,10 +38,11 @@ export async function handleBackupReplication(job: {
         ? String(destConfig.path || '/data/backups/restic-replica')
         : `s3:${destConfig.endpoint}/${destConfig.bucket}`;
 
-    const resticPassword = process.env.RESTIC_PASSWORD || process.env.CONFIG_ENCRYPTION_KEY;
+    const resticPassword = process.env.RESTIC_PASSWORD;
     if (!resticPassword) {
       throw new Error(
-        'RESTIC_PASSWORD or CONFIG_ENCRYPTION_KEY environment variable must be set'
+        'RESTIC_PASSWORD environment variable is required. ' +
+          'Provide it via Docker secret at /run/secrets/restic_password or via the SecretsBackend loader.'
       );
     }
 

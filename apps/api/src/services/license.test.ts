@@ -37,6 +37,21 @@ vi.mock('../repositories/service.js', () => ({
   serviceRepository: { count: vi.fn().mockResolvedValue(0) },
 }));
 
+// Mock OpenBao Transit so ConfigService.encryptAsync/decryptAsync work in tests.
+vi.mock('./openbao-factory.js', () => ({
+  getOpenBaoClient: vi.fn().mockResolvedValue({
+    healthCheck: vi.fn().mockResolvedValue({ healthy: true }),
+    transitEncrypt: vi.fn().mockImplementation(async (plaintext: string) => {
+      const blob = Buffer.from(plaintext, 'utf8').toString('base64url');
+      return `v1:test:${blob}`;
+    }),
+    transitDecrypt: vi.fn().mockImplementation(async (ciphertext: string) => {
+      const blob = ciphertext.replace(/^v1:test:/, '');
+      return Buffer.from(blob, 'base64url').toString('utf8');
+    }),
+  }),
+}));
+
 import {
   generateLicenseKey,
   decodeLicenseKey,

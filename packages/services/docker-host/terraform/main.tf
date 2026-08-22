@@ -9,6 +9,32 @@
 # Variables
 # ---------------------------------------------------------------------------
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openbao_agent_version" {
+  description = "OpenBao Agent binary version to pre-install on the VM"
+  type        = string
+  default     = "2.5.1"
+}
+
 variable "ip_address" {
   description = "IP address for the docker host VM (CIDR format)"
   type        = string
@@ -57,6 +83,14 @@ module "cloud_init" {
     "firewall-cmd --permanent --add-port=10000-10100/tcp",
     "firewall-cmd --reload",
     "mkdir -p /opt/apps && chown deploy:deploy /opt/apps",
+    # OpenBao Agent readiness: create user/directories and pre-install the
+    # agent binary. The orchestrator deploy engine will supply AppRole
+    # credentials and agent templates post-deploy via SSH.
+    "id openbao-agent &>/dev/null || useradd --system --home-dir /etc/openbao-agent --shell /usr/sbin/nologin openbao-agent",
+    "mkdir -p /etc/openbao-agent/templates /var/lib/openbao-agent/rendered",
+    "chown -R openbao-agent:openbao-agent /etc/openbao-agent /var/lib/openbao-agent",
+    "chmod 750 /etc/openbao-agent /var/lib/openbao-agent",
+    "curl -fSL https://github.com/openbao/openbao/releases/download/v${var.openbao_agent_version}/bao_${var.openbao_agent_version}_Linux_x86_64.tar.gz | tar xz -C /usr/local/bin bao && chmod 755 /usr/local/bin/bao",
   ]
 }
 

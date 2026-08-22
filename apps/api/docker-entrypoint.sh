@@ -4,10 +4,9 @@ set -e
 # -----------------------------------------------------------------------------
 # F-P2d-006: platform secret bootstrap
 #
-# High-sensitivity secrets are stored in encrypted SystemConfig. The only
-# secrets that must be available to the entrypoint are:
-#   - POSTGRES_PASSWORD (to connect to SystemConfig)
-#   - CONFIG_ENCRYPTION_KEY (to decrypt locally-encrypted SystemConfig values)
+# High-sensitivity secrets are sourced from the configured SecretsBackend
+# (OpenBao KV, Infisical, or Bitwarden). The only secret that must be available
+# to the entrypoint before the backend can be contacted is POSTGRES_PASSWORD.
 #
 # Priority for bootstrap secrets:
 #   1. Environment variable
@@ -28,6 +27,9 @@ read_secret() {
 
 read_secret POSTGRES_PASSWORD /run/secrets/postgres_password
 read_secret REDIS_PASSWORD /run/secrets/redis_password
+read_secret JWT_SECRET /run/secrets/jwt_secret
+read_secret API_KEY_HASH_SECRET /run/secrets/api_key_hash_secret
+read_secret RESTIC_PASSWORD /run/secrets/restic_password
 
 # -----------------------------------------------------------------------------
 # F-P2d-006: load high-sensitivity platform secrets from OpenBao KV v2.
@@ -82,16 +84,22 @@ load_openbao_secrets() {
     fi
   }
 
+  # Platform secrets are loaded only if the env var / Docker secret is not set.
+  # Docker secrets take precedence. These keys match the canonical list in
+  # apps/api/src/lib/platform-secret-keys.ts.
   set_from_openbao jwt_secret JWT_SECRET
-  set_from_openbao config_encryption_key CONFIG_ENCRYPTION_KEY
+  set_from_openbao postgres_password POSTGRES_PASSWORD
+  set_from_openbao redis_password REDIS_PASSWORD
+  set_from_openbao restic_password RESTIC_PASSWORD
+  set_from_openbao aws_access_key_id AWS_ACCESS_KEY_ID
+  set_from_openbao aws_secret_access_key AWS_SECRET_ACCESS_KEY
+  set_from_openbao stripe_secret_key STRIPE_SECRET_KEY
+  set_from_openbao stripe_webhook_secret STRIPE_WEBHOOK_SECRET
   set_from_openbao license_secret LICENSE_SECRET
   set_from_openbao api_key_hash_secret API_KEY_HASH_SECRET
   set_from_openbao smtp_pass SMTP_PASS
+  set_from_openbao pve_api_token PVE_API_TOKEN
   set_from_openbao maxmind_license_key MAXMIND_LICENSE_KEY
-  # Database credentials can also be sourced from OpenBao when the Docker
-  # secrets are not mounted (e.g. during local development or rotation).
-  set_from_openbao postgres_password POSTGRES_PASSWORD
-  set_from_openbao redis_password REDIS_PASSWORD
 }
 
 load_backend_secrets() {
@@ -216,17 +224,6 @@ else
   echo "Using prisma db push (development mode)"
   su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma db push --accept-data-loss 2>&1" || \
     echo "Migration warning (non-fatal)"
-fi
-
-# Load remaining platform secrets from encrypted SystemConfig into the
-# environment so the main app sees them without reading the .env file.
-LOAD_SECRETS_SCRIPT="/app/apps/api/dist/scripts/load-secrets.js"
-if [ -f "$LOAD_SECRETS_SCRIPT" ] && [ -n "$DATABASE_URL" ] && [ -n "$CONFIG_ENCRYPTION_KEY" ]; then
-  echo "Loading platform secrets from SystemConfig..."
-  eval "$(su-exec app node "$LOAD_SECRETS_SCRIPT")" || \
-    echo "Secret loading warning (non-fatal; will use env fallbacks if any)"
-else
-  echo "Skipping SystemConfig secret loader (missing script, DATABASE_URL, or CONFIG_ENCRYPTION_KEY)"
 fi
 
 echo "Starting API server..."

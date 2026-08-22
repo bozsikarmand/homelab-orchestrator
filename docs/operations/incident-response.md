@@ -36,10 +36,10 @@ This document defines the incident response process and concrete runbooks for th
 ## Runbook: total orchestrator loss
 
 1. Provision a replacement VM with the same podman-compose prerequisites.
-2. Restore SSH deploy key and `/opt/orchestrator/.env` (contains `CONFIG_ENCRYPTION_KEY`).
+2. Restore SSH deploy key and `/opt/orchestrator/.env` (contains database connection config and SecretsBackend credentials).
 3. Restore PostgreSQL data from the latest base backup + WAL archive (see PITR runbook).
 4. Clone the repository and run `podman compose up -d --build`.
-5. The entrypoint applies pending migrations and loads platform secrets from SystemConfig.
+5. The entrypoint applies pending migrations and loads platform secrets from the configured SecretsBackend.
 6. Verify TLS certificates, DNS records, and Cloudflare tunnels.
 7. Run end-to-end smoke tests (login, list servers, list services).
 

@@ -75,14 +75,6 @@ variables:
     generate: true
     generateLength: 64
 
-  - name: config_encryption_key
-    type: password
-    required: false
-    label: 'Config Encryption Key'
-    description: 'AES-256 key for encrypting sensitive config'
-    generate: true
-    generateLength: 32
-
   - name: openbao_address
     type: string
     required: false
@@ -120,7 +112,6 @@ terraform:
     db_password: db_password
     redis_password: redis_password
     jwt_secret: jwt_secret
-    config_encryption_key: config_encryption_key
     openbao_address: openbao_address
     openbao_role_id: openbao_role_id
     openbao_secret_id: openbao_secret_id
@@ -140,6 +131,18 @@ healthCheck:
   port: 80
   interval: 30
   timeout: 10
+
+openbaoAgentTemplates:
+  - vmRole: app
+    name: jwt-secret
+    field: jwt_secret
+    destination: /var/lib/openbao-agent/rendered/jwt-secret
+    perms: '0640'
+  - vmRole: app
+    name: git-deploy-key
+    field: git_deploy_key
+    destination: /var/lib/openbao-agent/rendered/git-deploy-key
+    perms: '0600'
 
 postDeploy:
   - type: wait

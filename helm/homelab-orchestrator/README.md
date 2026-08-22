@@ -6,18 +6,30 @@ Deploys the Homelab Orchestrator API and Web UI on Kubernetes.
 
 - Kubernetes 1.28+
 - Helm 3.12+
-- A `CONFIG_ENCRYPTION_KEY` (32+ byte hex/base64 string)
+- A configured SecretsBackend (OpenBao, Infisical, or Bitwarden) holding platform secrets
+- Bootstrap secrets: PostgreSQL password, Redis password, API key hash secret, restic password
 
 ## Install
 
 ```bash
 helm upgrade --install homelab-orchestrator ./helm/homelab-orchestrator \
   --namespace homelab --create-namespace \
-  --set secrets.configEncryptionKey="$(openssl rand -hex 32)" \
+  --set config.secretsBackend=openbao \
+  --set config.openbaoUrl=https://openbao.example.com:8200 \
   --set secrets.postgresPassword="$(openssl rand -base64 24)" \
   --set secrets.redisPassword="$(openssl rand -base64 24)" \
+  --set secrets.apiKeyHashSecret="$(openssl rand -base64 32)" \
+  --set secrets.resticPassword="$(openssl rand -base64 32)" \
+  --set secrets.openbao.roleId="<openbao-approle-role-id>" \
+  --set secrets.openbao.secretId="<openbao-approle-secret-id>" \
   --set image.api.tag=latest \
   --set image.web.tag=latest
+```
+
+Or use an OpenBao token instead of AppRole:
+
+```bash
+  --set secrets.openbao.token="<openbao-token>"
 ```
 
 ## Production notes

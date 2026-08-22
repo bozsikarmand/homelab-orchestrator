@@ -12,6 +12,32 @@
 # Variables
 # ---------------------------------------------------------------------------
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openbao_agent_version" {
+  description = "OpenBao Agent binary version to pre-install on the VM"
+  type        = string
+  default     = "2.5.1"
+}
+
 variable "ip_address" {
   description = "IP address for the service VM (CIDR format)"
   type        = string
@@ -104,7 +130,15 @@ module "cloud_init" {
       "mkdir -p /opt/service && chown -R deploy:deploy /opt/service",
       "echo '${var.compose_yaml_base64}' | base64 -d > /opt/service/podman-compose.yml",
       var.environment_base64 != "" ? "echo '${var.environment_base64}' | base64 -d > /opt/service/.env" : "touch /opt/service/.env",
-      "cd /opt/service && podman compose up -d"
+      "cd /opt/service && podman compose up -d",
+      # OpenBao Agent readiness: create user/directories and pre-install the
+      # agent binary. The orchestrator deploy engine will supply AppRole
+      # credentials and agent templates post-deploy via SSH.
+      "id openbao-agent &>/dev/null || useradd --system --home-dir /etc/openbao-agent --shell /usr/sbin/nologin openbao-agent",
+      "mkdir -p /etc/openbao-agent/templates /var/lib/openbao-agent/rendered",
+      "chown -R openbao-agent:openbao-agent /etc/openbao-agent /var/lib/openbao-agent",
+      "chmod 750 /etc/openbao-agent /var/lib/openbao-agent",
+      "curl -fSL https://github.com/openbao/openbao/releases/download/v${var.openbao_agent_version}/bao_${var.openbao_agent_version}_Linux_x86_64.tar.gz | tar xz -C /usr/local/bin bao && chmod 755 /usr/local/bin/bao"
     ],
     local.firewall_cmds,
     [

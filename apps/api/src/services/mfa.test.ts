@@ -38,6 +38,13 @@ vi.mock('qrcode', () => ({
   },
 }));
 
+vi.mock('./config.js', () => ({
+  encryptAsync: vi.fn(async (text: string) => `enc:${text}`),
+  decryptAsync: vi.fn(async (blob: string) =>
+    blob.startsWith('enc:') ? blob.slice(4) : blob
+  ),
+}));
+
 import { validateTotp, enrollTotp } from './mfa.js';
 import { mfaMethodRepository } from '../repositories/mfaMethod.js';
 import { prisma } from '../lib/prisma.js';

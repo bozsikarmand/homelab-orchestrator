@@ -30,7 +30,8 @@ fi
 if [[ ! -f .env.dev ]]; then
   if [[ -f .env.dev.example ]]; then
     cp .env.dev.example .env.dev
-    echo "INFO: Created .env.dev from .env.dev.example. Review and adjust secrets before continuing."
+    echo "INFO: Created .env.dev from .env.dev.example. Review non-sensitive configuration;"
+    echo "      dev secrets should go into secrets/ or a dev SecretsBackend project."
   else
     echo "ERROR: .env.dev.example is missing."
     exit 1

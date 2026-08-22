@@ -516,8 +516,8 @@ services:
 
 ### Secrets Management
 
-- Sensitive config encrypted at rest (AES-256-GCM)
-- CONFIG_ENCRYPTION_KEY required in production
+- Sensitive config encrypted at rest via OpenBao Transit
+- Platform secrets sourced from the configured SecretsBackend at container startup
 - Proxmox tokens stored encrypted
 
 ### Network Security

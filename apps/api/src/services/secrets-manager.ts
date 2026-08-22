@@ -50,6 +50,17 @@ export interface InstallAgentParams {
   logger: JobLogger;
 }
 
+export interface AgentCredentials {
+  /** OpenBao AppRole credentials */
+  roleId?: string;
+  secretId?: string;
+  openbaoAddr?: string;
+  /** Infisical machine identity credentials */
+  clientId?: string;
+  clientSecret?: string;
+  infisicalAddr?: string;
+}
+
 export interface DatabaseRegistrationParams {
   serviceId: string;
   dbType: 'oracle' | 'postgres';
@@ -87,6 +98,11 @@ export interface SecretsManager {
   ): Promise<void>;
   deleteServiceSecrets(serviceSlug: string, instanceId: string): Promise<void>;
   installAgent(params: InstallAgentParams): Promise<void>;
+  /**
+   * Prepare on-VM agent credentials without installing the agent.
+   * Used when the agent installation is handled inside Terraform.
+   */
+  prepareAgentCredentials(params: Pick<InstallAgentParams, 'serviceId' | 'vmRole' | 'vmIp'>): Promise<AgentCredentials | null>;
   cleanupAgent(serviceId: string): Promise<void>;
   registerDatabase(params: DatabaseRegistrationParams): Promise<void>;
   unregisterDatabase(serviceId: string, dbType?: 'oracle' | 'postgres'): Promise<void>;
@@ -317,6 +333,49 @@ WantedBy=multi-user.target`;
         { timeout: 30000 }
       );
     }
+  }
+
+  async prepareAgentCredentials(
+    params: Pick<InstallAgentParams, 'serviceId' | 'vmRole' | 'vmIp'>
+  ): Promise<AgentCredentials | null> {
+    const health = await this.client.healthCheck();
+    if (!health.healthy) {
+      throw new Error('OpenBao is not healthy');
+    }
+
+    const { serviceRepository } = await import('../repositories/service.js');
+    const openbaoService = await serviceRepository.findFirst({
+      where: { catalogSlug: 'openbao', status: 'RUNNING' },
+      select: { outputs: true, ipAddress: true },
+    });
+    if (!openbaoService) {
+      return null;
+    }
+
+    const baoOutputs = openbaoService.outputs as Record<string, unknown> | null;
+    const apiAddrOutput = baoOutputs?.api_addr;
+    const openbaoAddr =
+      (typeof apiAddrOutput === 'string'
+        ? apiAddrOutput
+        : typeof apiAddrOutput === 'object' && apiAddrOutput !== null
+          ? ((apiAddrOutput as Record<string, unknown>).value as string | undefined)
+          : undefined) ??
+      (openbaoService.ipAddress ? `https://${openbaoService.ipAddress}:8200` : undefined);
+    if (!openbaoAddr) {
+      return null;
+    }
+
+    const appRole = await this.client.createVmAppRole({
+      serviceId: params.serviceId,
+      vmRole: params.vmRole as 'db' | 'web' | 'proxy' | 'app',
+      vmIp: params.vmIp,
+    });
+
+    return {
+      roleId: appRole.roleId,
+      secretId: appRole.secretId,
+      openbaoAddr,
+    };
   }
 
   async cleanupAgent(serviceId: string): Promise<void> {
@@ -705,6 +764,70 @@ WantedBy=multi-user.target`;
     await params.logger.info(`Infisical Agent installed on ${params.vmRole} VM (${params.vmIp})`);
   }
 
+  async prepareAgentCredentials(
+    params: Pick<InstallAgentParams, 'serviceId' | 'vmRole' | 'vmIp'>
+  ): Promise<AgentCredentials | null> {
+    if (this.agentClientId && this.agentClientSecret) {
+      return {
+        clientId: this.agentClientId,
+        clientSecret: this.agentClientSecret,
+        infisicalAddr: this.baseUrl,
+      };
+    }
+
+    const project = await this.request<InfisicalProjectResponse>(
+      `${this.baseUrl}/api/v1/projects/${encodeURIComponent(this.projectId)}`
+    );
+    const orgId = project?.project?.organizationId;
+    const name = `homelab-agent-${params.serviceId}-${params.vmRole}`;
+
+    const identity = await this.request<InfisicalIdentity>(`${this.baseUrl}/api/v1/identities`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        organizationId: orgId,
+        role: 'no-access',
+      }),
+    });
+    const identityId = identity?.identity?.id;
+    if (!identityId) {
+      throw new Error('Failed to create Infisical machine identity');
+    }
+
+    await this.request<unknown>(
+      `${this.baseUrl}/api/v1/projects/${encodeURIComponent(
+        this.projectId
+      )}/memberships/identities/${encodeURIComponent(identityId)}`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ roles: [{ role: 'member' }] }),
+      }
+    );
+
+    const clientSecretRes = await this.request<InfisicalClientSecretResponse>(
+      `${this.baseUrl}/api/v1/auth/universal-auth/identities/${encodeURIComponent(
+        identityId
+      )}/client-secrets`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+    const clientSecret = clientSecretRes?.clientSecret;
+    if (!clientSecret) {
+      throw new Error('Failed to create Infisical universal auth client secret');
+    }
+
+    const configService = getConfigService();
+    const configKey = `secrets.infisical.agents.${params.serviceId}`;
+    const existing = (await configService.getConfig<Record<string, string>>(configKey)) || {};
+    existing[params.vmRole] = identityId;
+    await configService.setConfig(configKey, existing);
+
+    return {
+      clientId: identityId,
+      clientSecret,
+      infisicalAddr: this.baseUrl,
+    };
+  }
+
   async cleanupAgent(serviceId: string): Promise<void> {
     const configService = getConfigService();
     const configKey = `secrets.infisical.agents.${serviceId}`;
@@ -1037,6 +1160,12 @@ class BitwardenSecretsManager implements SecretsManager {
     );
   }
 
+  async prepareAgentCredentials(
+    _params: Pick<InstallAgentParams, 'serviceId' | 'vmRole' | 'vmIp'>
+  ): Promise<AgentCredentials | null> {
+    return null;
+  }
+
   async cleanupAgent(_serviceId: string): Promise<void> {
     // Bitwarden has no per-service on-VM agent to clean up.
   }
@@ -1072,7 +1201,7 @@ export async function getSecretsManager(): Promise<SecretsManager | null> {
 
   switch (backend) {
     case 'openbao': {
-      const { getOpenBaoClient } = await import('./openbao.js');
+      const { getOpenBaoClient } = await import('./openbao-factory.js');
       const client = await getOpenBaoClient();
       if (!client) return null;
       return new OpenBaoSecretsManager(client);
@@ -1084,7 +1213,7 @@ export async function getSecretsManager(): Promise<SecretsManager | null> {
       return new BitwardenSecretsManager();
     }
     default: {
-      const { getOpenBaoClient } = await import('./openbao.js');
+      const { getOpenBaoClient } = await import('./openbao-factory.js');
       const client = await getOpenBaoClient();
       if (!client) return null;
       return new OpenBaoSecretsManager(client);
