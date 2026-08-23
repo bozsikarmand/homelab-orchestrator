@@ -954,20 +954,40 @@ export AUTO_CONFIGURE_ORCHESTRATOR="${AUTO_CONFIGURE_ORCHESTRATOR}"
 EOF
 
 # ---------------------------------------------------------------------------
+# Terraform state backup helper
+# ---------------------------------------------------------------------------
+backup_workspace_states() {
+  bootstrap_ssh 'mkdir -p /home/deploy/state-backup && \
+    cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* \
+       /home/deploy/state-backup/ 2>/dev/null || true' >/dev/null 2>&1 || true
+  mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
+  bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/" >/dev/null 2>&1 || true
+}
+
+# ---------------------------------------------------------------------------
 # Run deploy from bootstrap
 # ---------------------------------------------------------------------------
 log_info "Running deploy from bootstrap VM..."
+log_info "Starting background Terraform state backup (every 60s)..."
+backup_workspace_states
+(
+  while true; do
+    sleep 60
+    backup_workspace_states
+  done
+) &
+BACKUP_PID=$!
+trap 'kill "$BACKUP_PID" 2>/dev/null || true; wait "$BACKUP_PID" 2>/dev/null || true' EXIT
+
 bootstrap_ssh -t 'bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh'
 
 # ---------------------------------------------------------------------------
-# Copy state files back before destroying bootstrap
+# Final state backup before destroying bootstrap
 # ---------------------------------------------------------------------------
 log_info "Copying Terraform state files back..."
-bootstrap_ssh 'mkdir -p /home/deploy/state-backup && \
-  cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* \
-     /home/deploy/state-backup/ 2>/dev/null || true'
-mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
-bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/"
+kill "$BACKUP_PID" 2>/dev/null || true
+wait "$BACKUP_PID" 2>/dev/null || true
+backup_workspace_states
 
 # ---------------------------------------------------------------------------
 # Destroy bootstrap VM
