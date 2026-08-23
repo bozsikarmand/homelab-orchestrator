@@ -1,0 +1,50 @@
+slug: ceph-rgw
+name: Ceph RGW
+displayName: 'Ceph RGW'
+description: 'S3-compatible object storage using Ceph demo container. Single-node deployment intended as a starting point; production should use cephadm with dedicated OSDs.'
+version: '1.0'
+icon: 'hard-drive'
+category: core
+
+docs:
+  url: 'https://docs.ceph.com/en/reef/radosgw/'
+  setup: |
+    After deployment:
+    - S3 endpoint: http://<vm-ip>:8080
+    - Dashboard:   https://<vm-ip>:8443
+    Credentials are stored in the configured SecretsBackend.
+
+resources:
+  minCores: 2
+  minMemoryMB: 4096
+  minDiskGB: 160
+  recommendedCores: 4
+  recommendedMemoryMB: 8192
+  recommendedDiskGB: 500
+
+dependencies: []
+
+dependents: []
+
+ports:
+  - port: 8080
+    protocol: tcp
+    description: 'Ceph RGW S3 API'
+  - port: 8443
+    protocol: tcp
+    description: 'Ceph dashboard'
+
+variables:
+  - name: rgw_user
+    type: string
+    default: 'homelab'
+    label: 'S3 user'
+    description: 'S3 user name'
+
+  - name: rgw_password
+    type: password
+    required: false
+    label: 'S3 password'
+    description: 'S3 user password'
+    generate: true
+    generateLength: 32
