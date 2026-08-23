@@ -439,6 +439,7 @@ export TF_VAR_ip_address="${POSTGRESQL_HA_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_vm_id=105
 export TF_VAR_superuser_password="${POSTGRESQL_HA_SUPERUSER_PASSWORD}"
 export TF_VAR_repl_password="${POSTGRESQL_HA_REPL_PASSWORD}"
 export TF_VAR_admin_password="${POSTGRESQL_HA_ADMIN_PASSWORD}"
@@ -501,10 +502,11 @@ if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
     export TF_VAR_gateway="${GATEWAY}"
     export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
     export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-    export TF_VAR_node_name="${node_name}"
-    export TF_VAR_node_index="${i}"
-    export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
-    export TF_VAR_redis_password="${REDIS_PASSWORD}"
+  export TF_VAR_node_name="${node_name}"
+  export TF_VAR_node_index="${i}"
+  export TF_VAR_vm_id=$((106 + i))
+  export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
+  export TF_VAR_redis_password="${REDIS_PASSWORD}"
     terraform init -input=false
     terraform_run
     if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
@@ -539,6 +541,7 @@ if [[ "$SKIP_MONITORING" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=109
   export TF_VAR_grafana_admin_password="${GRAFANA_ADMIN_PASSWORD}"
   terraform init -input=false
   terraform_run
@@ -571,6 +574,7 @@ if [[ "$SKIP_STEP_CA" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=110
   export TF_VAR_ca_password="${STEP_CA_PASSWORD}"
   export TF_VAR_provisioner_password="${STEP_CA_PROVISIONER_PASSWORD}"
   terraform init -input=false
@@ -604,6 +608,7 @@ if [[ "$SKIP_POWERDNS" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=111
   export TF_VAR_db_host="${POSTGRESQL_HA_IP}"
   export TF_VAR_db_port="5433"
   export TF_VAR_db_name="powerdns"
@@ -824,10 +829,21 @@ log_info "Preparing homelab-core in orchestrator build context..."
 run_on "$ORCHESTRATOR_IP" "rm -rf ${ORCHESTRATOR_REPO}/homelab-core && cp -r /home/deploy/Projects/homelab-core ${ORCHESTRATOR_REPO}/homelab-core"
 
 # Build and start orchestrator stack
-log_info "Removing old orchestrator API images..."
+log_info "Checking disk space on orchestrator VM..."
+FREE_GB=$(run_on "$ORCHESTRATOR_IP" "df -BG / | awk 'NR==2 {print \$4}' | tr -d 'G'" 2>/dev/null || echo "0")
+if [[ "$FREE_GB" =~ ^[0-9]+$ && "$FREE_GB" -lt 20 ]]; then
+  log_warn "Only ${FREE_GB}GB free on orchestrator root; pruning podman images..."
+  run_on "$ORCHESTRATOR_IP" "podman system prune -af --volumes" >/dev/null 2>&1 || true
+elif [[ "$FREE_GB" =~ ^[0-9]+$ ]]; then
+  log_info "${FREE_GB}GB free on orchestrator root"
+fi
+
+log_info "Removing old orchestrator images..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest localhost/homelab-orchestrator_web:latest 2>/dev/null || true"
 log_info "Building orchestrator API image (this may take several minutes)..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
+log_info "Building orchestrator web image..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/web/Dockerfile -t localhost/homelab-orchestrator_web:latest ."
 log_info "Stopping old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
 log_info "Removing old orchestrator containers..."
@@ -957,6 +973,7 @@ if [[ "$SKIP_WIREGUARD" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=112
   export TF_VAR_peers='[
     { "name": "laptop", "allowed_ips": "0.0.0.0/0" },
     { "name": "phone", "allowed_ips": "0.0.0.0/0" }
@@ -1041,6 +1058,7 @@ if [[ "$SKIP_ARGOCD" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=113
   export TF_VAR_argocd_admin_password="${ARGOCD_ADMIN_PASSWORD}"
   terraform init -input=false
   terraform_run
@@ -1073,6 +1091,7 @@ if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=114
   export TF_VAR_rgw_password="${CEPH_RGW_PASSWORD}"
   terraform init -input=false
   terraform_run
