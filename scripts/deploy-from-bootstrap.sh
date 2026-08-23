@@ -55,6 +55,7 @@ REDIS_CLUSTER_IPS=("192.168.100.107" "192.168.100.108" "192.168.100.109")
 REDIS_CLUSTER_NODES=""
 MONITORING_IP="192.168.100.110"
 STEP_CA_IP="192.168.100.111"
+POWERDNS_IP="192.168.100.112"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
   if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
     REDIS_CLUSTER_NODES+=','
@@ -227,6 +228,8 @@ ORCHESTRATOR_DB_PASSWORD=$(openssl rand -base64 32)
 GRAFANA_ADMIN_PASSWORD=$(openssl rand -base64 24)
 STEP_CA_PASSWORD=$(openssl rand -base64 32)
 STEP_CA_PROVISIONER_PASSWORD=$(openssl rand -base64 32)
+POWERDNS_DB_PASSWORD=$(openssl rand -base64 32)
+POWERDNS_API_KEY=$(openssl rand -base64 32)
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
 
@@ -318,6 +321,8 @@ store_secret orchestrator_db_password "$ORCHESTRATOR_DB_PASSWORD"
 store_secret grafana_admin_password "$GRAFANA_ADMIN_PASSWORD"
 store_secret step_ca_password "$STEP_CA_PASSWORD"
 store_secret step_ca_provisioner_password "$STEP_CA_PROVISIONER_PASSWORD"
+store_secret powerdns_db_password "$POWERDNS_DB_PASSWORD"
+store_secret powerdns_api_key "$POWERDNS_API_KEY"
 store_secret smtp_pass "$SMTP_PASS"
 store_secret maxmind_license_key "$MAXMIND_LICENSE_KEY"
 store_secret vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
@@ -370,6 +375,11 @@ export TF_VAR_extra_databases='[
     "name": "orchestrator",
     "owner": "orchestrator",
     "password": "'"${ORCHESTRATOR_DB_PASSWORD}"'"
+  },
+  {
+    "name": "powerdns",
+    "owner": "powerdns",
+    "password": "'"${POWERDNS_DB_PASSWORD}"'"
   }
 ]'
 terraform init -input=false
@@ -483,7 +493,38 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 7. Orchestrator
+# 7. PowerDNS
+# ---------------------------------------------------------------------------
+log_info "=== Deploying PowerDNS ==="
+cd "$TERRAFORM_DIR/workspaces/powerdns"
+update_workspace_env powerdns
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_ip_address="${POWERDNS_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_db_host="${POSTGRESQL_HA_IP}"
+export TF_VAR_db_port="5433"
+export TF_VAR_db_name="powerdns"
+export TF_VAR_db_username="powerdns"
+export TF_VAR_db_password="${POWERDNS_DB_PASSWORD}"
+export TF_VAR_api_key="${POWERDNS_API_KEY}"
+terraform init -input=false
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+
+wait_for_ssh "$POWERDNS_IP"
+
+log_info "Waiting for PowerDNS API to become healthy..."
+if run_on "$POWERDNS_IP" "bash -c 'for i in {1..60}; do if curl -fsS -H \"X-API-Key: ${POWERDNS_API_KEY}\" http://localhost:8081/api/v1/servers/localhost >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+  log_info "PowerDNS is healthy"
+else
+  log_error "PowerDNS did not become healthy"
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 8. Orchestrator
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Orchestrator ==="
 cd "$TERRAFORM_DIR/workspaces/orchestrator"
@@ -752,7 +793,7 @@ log_info "Opening orchestrator web port ${WEB_PORT} in firewall..."
 run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
 
 # ---------------------------------------------------------------------------
-# 8. Keycloak
+# 9. Keycloak
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Keycloak ==="
 cd "$TERRAFORM_DIR/workspaces/keycloak"
@@ -795,7 +836,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 9. VPN
+# 10. VPN
 # ---------------------------------------------------------------------------
 log_info "=== Deploying VPN ==="
 cd "$TERRAFORM_DIR/workspaces/vpn"
@@ -816,7 +857,7 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 wait_for_ssh "$VPN_IP"
 
 # ---------------------------------------------------------------------------
-# 10. Traefik
+# 11. Traefik
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
@@ -834,7 +875,7 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 wait_for_ssh "$TRAEFIK_IP"
 
 # ---------------------------------------------------------------------------
-# 11. Edge (Cloudflare Tunnel)
+# 12. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Cloudflare Edge ==="
 cd "$TERRAFORM_DIR/workspaces/edge"
@@ -859,7 +900,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 12. Optional orchestrator auto-configuration
+# 13. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="
