@@ -99,6 +99,11 @@ bootstrap_rsync() {
 }
 
 # ---------------------------------------------------------------------------
+# Branch detection
+# ---------------------------------------------------------------------------
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-$(cd "$REPO_ROOT" && git branch --show-current 2>/dev/null || echo main)}"
+
+# ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
 # Log everything to a file for post-run analysis. Secrets typed by the user
@@ -111,6 +116,7 @@ exec 3>>"$LOG_FILE"
 # jumbled block, while keeping ANSI escapes stripped from the log file.
 exec > >(stdbuf -oL sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r/\n/g; s/\t/    /g' | stdbuf -oL tee -a "$LOG_FILE") 2>&1
 log_info "Deploy log: ${LOG_FILE}"
+log_info "Deploy branch: ${DEPLOY_BRANCH}"
 
 # ---------------------------------------------------------------------------
 # Cloudflare API helpers
@@ -854,8 +860,11 @@ cd /home/deploy/Projects
 rm -rf homelab-orchestrator homelab-core
 export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile=/dev/null"
-git clone ${ORCH_URL}
-git clone ${CORE_URL}
+git clone --branch "${DEPLOY_BRANCH}" ${ORCH_URL}
+if ! git clone --branch "${DEPLOY_BRANCH}" ${CORE_URL} 2>/dev/null; then
+  log_warn "Branch ${DEPLOY_BRANCH} not found in ${CORE_URL}; falling back to default branch"
+  git clone ${CORE_URL}
+fi
 CLONEEOF
 
 bootstrap_rsync "$SSH_PRIVATE_KEY" "bootstrap:/home/deploy/.ssh/id_rsa"
