@@ -862,7 +862,7 @@ export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile=/dev/null"
 git clone --branch "${DEPLOY_BRANCH}" ${ORCH_URL}
 if ! git clone --branch "${DEPLOY_BRANCH}" ${CORE_URL} 2>/dev/null; then
-  log_warn "Branch ${DEPLOY_BRANCH} not found in ${CORE_URL}; falling back to default branch"
+  echo "[WARN] Branch ${DEPLOY_BRANCH} not found in ${CORE_URL}; falling back to default branch" >&2
   git clone ${CORE_URL}
 fi
 CLONEEOF
