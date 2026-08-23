@@ -57,6 +57,7 @@ MONITORING_IP="192.168.100.110"
 STEP_CA_IP="192.168.100.111"
 POWERDNS_IP="192.168.100.112"
 WIREGUARD_IP="192.168.100.113"
+ARGOCD_IP="192.168.100.114"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
   if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
     REDIS_CLUSTER_NODES+=','
@@ -231,6 +232,7 @@ STEP_CA_PASSWORD=$(openssl rand -base64 32)
 STEP_CA_PROVISIONER_PASSWORD=$(openssl rand -base64 32)
 POWERDNS_DB_PASSWORD=$(openssl rand -base64 32)
 POWERDNS_API_KEY=$(openssl rand -base64 32)
+ARGOCD_ADMIN_PASSWORD=$(openssl rand -base64 24)
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
 
@@ -324,6 +326,7 @@ store_secret step_ca_password "$STEP_CA_PASSWORD"
 store_secret step_ca_provisioner_password "$STEP_CA_PROVISIONER_PASSWORD"
 store_secret powerdns_db_password "$POWERDNS_DB_PASSWORD"
 store_secret powerdns_api_key "$POWERDNS_API_KEY"
+store_secret argocd_admin_password "$ARGOCD_ADMIN_PASSWORD"
 store_secret smtp_pass "$SMTP_PASS"
 store_secret maxmind_license_key "$MAXMIND_LICENSE_KEY"
 store_secret vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
@@ -909,7 +912,33 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 13. Optional orchestrator auto-configuration
+# 13. ArgoCD
+# ---------------------------------------------------------------------------
+log_info "=== Deploying ArgoCD ==="
+cd "$TERRAFORM_DIR/workspaces/argocd"
+update_workspace_env argocd
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_ip_address="${ARGOCD_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_argocd_admin_password="${ARGOCD_ADMIN_PASSWORD}"
+terraform init -input=false
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+
+wait_for_ssh "$ARGOCD_IP"
+
+log_info "Waiting for ArgoCD to become healthy..."
+if run_on "$ARGOCD_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:30080/healthz >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+  log_info "ArgoCD is healthy"
+else
+  log_error "ArgoCD did not become healthy"
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 14. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="
