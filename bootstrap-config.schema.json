@@ -96,14 +96,14 @@
           "default": "192.168.100.103",
           "format": "ipv4"
         },
-        "vpn_ip": {
-          "type": "string",
-          "default": "192.168.100.104",
-          "format": "ipv4"
-        },
         "edge_ip": {
           "type": "string",
           "default": "192.168.100.105",
+          "format": "ipv4"
+        },
+        "wireguard_ip": {
+          "type": "string",
+          "default": "192.168.100.112",
           "format": "ipv4"
         }
       }
