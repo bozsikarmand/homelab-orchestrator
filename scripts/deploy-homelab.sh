@@ -857,12 +857,13 @@ set -euo pipefail
 sudo dnf install -y git 2>/dev/null || true
 mkdir -p /home/deploy/Projects
 cd /home/deploy/Projects
+log_warn() { echo "[WARN] $*" >&2; }
 rm -rf homelab-orchestrator homelab-core
 export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new \
   -o UserKnownHostsFile=/dev/null"
 git clone --branch "${DEPLOY_BRANCH}" ${ORCH_URL}
 if ! git clone --branch "${DEPLOY_BRANCH}" ${CORE_URL} 2>/dev/null; then
-  echo "[WARN] Branch ${DEPLOY_BRANCH} not found in ${CORE_URL}; falling back to default branch" >&2
+  log_warn "Branch ${DEPLOY_BRANCH} not found in ${CORE_URL}; falling back to default branch"
   git clone ${CORE_URL}
 fi
 CLONEEOF
