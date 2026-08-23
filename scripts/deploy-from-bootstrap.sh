@@ -1148,7 +1148,7 @@ echo "Orchestrator: ${ORCHESTRATOR_PUBLIC_URL} (internal: ${ORCHESTRATOR_API_URL
 echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_IP}:8443)"
 echo "Edge:         ${EDGE_IP} (Cloudflare Tunnel)"
 echo "Traefik:      http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${TRAEFIK_IP})"
-echo "VPN:          wss://${VPN_DOMAIN} (VM: ${VPN_IP})"
+echo "WireGuard VPN: ${WIREGUARD_IP} (UDP 51820)"
 echo ""
 echo "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then

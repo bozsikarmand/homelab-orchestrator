@@ -230,11 +230,26 @@ upsert_dns_cname() {
 }
 
 # Internal service IPs (must match workspace terraform.tfvars)
+# Compact plan:
+#   100  media LXC (existing, not managed here)
+#   101  OpenBao
+#   102  Keycloak
+#   103  Traefik
+#   104  (free; was legacy VPN)
+#   105  PostgreSQL HA
+#   106-108  Redis Cluster
+#   109  Monitoring
+#   110  Step-CA
+#   111  PowerDNS
+#   112  WireGuard
+#   113  ArgoCD
+#   114  Ceph RGW
+#   150  Orchestrator
 ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
-VPN_IP="192.168.100.104"
 EDGE_IP="192.168.100.105"
+WIREGUARD_IP="192.168.100.112"
 
 configure_tunnel_routes() {
   local account_id="$1"
@@ -244,14 +259,11 @@ configure_tunnel_routes() {
   payload=$(jq -n \
     --arg orch "orchestrator.${domain}" \
     --arg auth "auth.${domain}" \
-    --arg vpn "vpn.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
-    --arg vpn_service "http://${VPN_IP}:8080" \
     '{
       config: {
         ingress: [
-          {hostname: $vpn, service: $vpn_service},
           {hostname: $orch, service: $orch_service},
           {hostname: $auth, service: $auth_service},
           {service: "http_status:404"}
@@ -502,7 +514,6 @@ log_info "Cloudflare tunnel routes configured"
 
 upsert_dns_cname "$CF_ZONE_ID" "orchestrator.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "auth.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
-upsert_dns_cname "$CF_ZONE_ID" "vpn.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 
 create_access_app() {
   local account_id="$1"
@@ -930,34 +941,23 @@ export BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-}"
 export BWS_ORGANIZATION_ID="${BWS_ORGANIZATION_ID:-}"
 export BWS_PROJECT_ID="${BWS_PROJECT_ID:-}"
 export CF_API_TOKEN="${CF_API_TOKEN}"
+export DOMAIN="${DOMAIN}"
+export ORCHESTRATOR_PUBLIC_URL="https://orchestrator.${DOMAIN}"
+export KEYCLOAK_HOSTNAME="auth.${DOMAIN}"
+export PROXMOX_NODE="${PM_NODE}"
+export STORAGE_POOL="${STORAGE_POOL}"
+export FILE_STORAGE_POOL="${FILE_STORAGE_POOL}"
+export VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX}"
+export VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD}"
+export EDGE_IP="${EDGE_IP}"
+export AUTO_CONFIGURE_ORCHESTRATOR="${AUTO_CONFIGURE_ORCHESTRATOR}"
 EOF
 
 # ---------------------------------------------------------------------------
 # Run deploy from bootstrap
 # ---------------------------------------------------------------------------
 log_info "Running deploy from bootstrap VM..."
-DEPLOY_ENV=(
-  "SECRETS_BACKEND=\"${SECRETS_BACKEND}\""
-  "INFISICAL_API_URL=\"${INFISICAL_API_URL}\""
-  "INFISICAL_ENVIRONMENT=\"${INFISICAL_ENVIRONMENT}\""
-  "INFISICAL_PROJECT_ID=\"${INFISICAL_PROJECT_ID}\""
-  "BWS_API_URL=\"${BWS_API_URL}\""
-  "BWS_ORGANIZATION_ID=\"${BWS_ORGANIZATION_ID}\""
-  "BWS_PROJECT_ID=\"${BWS_PROJECT_ID}\""
-  "DOMAIN=${DOMAIN}"
-  "ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN}"
-  "KEYCLOAK_HOSTNAME=auth.${DOMAIN}"
-  "PROXMOX_NODE=${PM_NODE}"
-  "STORAGE_POOL=${STORAGE_POOL}"
-  "FILE_STORAGE_POOL=${FILE_STORAGE_POOL}"
-  "VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX}"
-  "VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD}"
-  "VPN_IP=${VPN_IP}"
-  "EDGE_IP=${EDGE_IP}"
-  "CF_API_TOKEN=${CF_API_TOKEN}"
-  "AUTO_CONFIGURE_ORCHESTRATOR=${AUTO_CONFIGURE_ORCHESTRATOR}"
-)
-bootstrap_ssh -t "${DEPLOY_ENV[*]} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
+bootstrap_ssh -t 'bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh'
 
 # ---------------------------------------------------------------------------
 # Copy state files back before destroying bootstrap
@@ -992,7 +992,7 @@ log_info "=== Homelab deploy finished ==="
 log_info "Orchestrator: https://orchestrator.${DOMAIN}"
 log_info "Auth (Keycloak): https://auth.${DOMAIN}"
 log_info "Cloudflare Edge: ${EDGE_IP}"
-log_info "VPN (WireGuard over wstunnel): wss://vpn.${DOMAIN} (VM: ${VPN_IP})"
-log_info "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
+log_info "WireGuard VPN: ${WIREGUARD_IP} (UDP 51820)"
+log_info "Generated secrets (WireGuard UI password, admin password) are stored in ${SECRETS_BACKEND}."
 log_info "Workspace states copied to: infrastructure/terraform/workspaces-state-backup/"
 log_info "Deploy log saved to: ${LOG_FILE}"
