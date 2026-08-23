@@ -59,6 +59,19 @@ POWERDNS_IP="192.168.100.111"
 WIREGUARD_IP="192.168.100.112"
 ARGOCD_IP="192.168.100.113"
 CEPH_RGW_IP="192.168.100.114"
+
+# ---------------------------------------------------------------------------
+# Optional service skip flags (overridden by CLI flags below)
+# ---------------------------------------------------------------------------
+SKIP_REDIS_CLUSTER="${SKIP_REDIS_CLUSTER:-false}"
+SKIP_MONITORING="${SKIP_MONITORING:-false}"
+SKIP_STEP_CA="${SKIP_STEP_CA:-false}"
+SKIP_POWERDNS="${SKIP_POWERDNS:-false}"
+SKIP_WIREGUARD="${SKIP_WIREGUARD:-false}"
+SKIP_ARGOCD="${SKIP_ARGOCD:-false}"
+SKIP_CEPH_RGW="${SKIP_CEPH_RGW:-false}"
+SKIP_EDGE="${SKIP_EDGE:-false}"
+TERRAFORM_ACTION="${TERRAFORM_ACTION:-apply}"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
   if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
     REDIS_CLUSTER_NODES+=','
@@ -75,6 +88,16 @@ ORCHESTRATOR_API_URL="http://${ORCHESTRATOR_IP}:3003"
 log_info() { echo "[INFO]  $*"; }
 log_warn() { echo "[WARN]  $*" >&2; }
 log_error() { echo "[ERROR] $*" >&2; }
+
+terraform_run() {
+  if [[ "$TERRAFORM_ACTION" == "plan" ]]; then
+    log_info "Running terraform plan..."
+    terraform plan -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+  else
+    log_info "Running terraform apply..."
+    terraform_run
+  fi
+}
 
 run_on() {
   local host="$1"
@@ -162,11 +185,55 @@ if [[ -f /home/deploy/.env ]]; then
   source /home/deploy/.env
 fi
 
+# Handle --help early so we never prompt interactively for help.
+for arg in "$@"; do
+  if [[ "$arg" == "--help" ]]; then
+    cat <<USAGE
+Usage: $(basename "$0") [OPTIONS]
+
+Options:
+  --config <file>          Load bootstrap configuration from JSON/YAML file
+  --skip-redis-cluster     Skip Redis Cluster deployment
+  --skip-monitoring        Skip Monitoring stack deployment
+  --skip-step-ca           Skip Step-CA deployment
+  --skip-powerdns          Skip PowerDNS deployment
+  --skip-wireguard         Skip WireGuard deployment
+  --skip-argocd            Skip ArgoCD deployment
+  --skip-ceph-rgw          Skip Ceph RGW deployment
+  --skip-edge              Skip Edge VM deployment
+  --plan, --dry-run        Run terraform plan instead of apply
+  --help                   Show this help message
+USAGE
+    exit 0
+  fi
+done
+
 # Load configuration from --config <file>, environment variables, or
 # interactive prompts. This unifies CLI, CI, and future web-UI-generated
 # bootstrap configs.
 bootstrap_config_load "$@"
 
+# ---------------------------------------------------------------------------
+# Parse remaining CLI flags
+# ---------------------------------------------------------------------------
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-redis-cluster) SKIP_REDIS_CLUSTER=true ;;
+    --skip-monitoring)    SKIP_MONITORING=true ;;
+    --skip-step-ca)       SKIP_STEP_CA=true ;;
+    --skip-powerdns)      SKIP_POWERDNS=true ;;
+    --skip-wireguard)     SKIP_WIREGUARD=true ;;
+    --skip-argocd)        SKIP_ARGOCD=true ;;
+    --skip-ceph-rgw)      SKIP_CEPH_RGW=true ;;
+    --skip-edge)          SKIP_EDGE=true ;;
+    --plan|--dry-run)     TERRAFORM_ACTION=plan ;;
+    --help)               ;; # handled above
+    *) log_warn "Unknown argument: $1" ;;
+  esac
+  shift
+done
+
+log_info "Terraform action: ${TERRAFORM_ACTION}"
 if [[ -z "${PM_API_TOKEN_SECRET:-}" ]]; then
   log_error "PM_API_TOKEN_SECRET is not set. Exiting."
   exit 1
@@ -194,22 +261,24 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   terraform init -input=false
-  terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+  terraform_run
 
-  wait_for_ssh "$OPENBAO_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$OPENBAO_IP"
 
-  log_info "Waiting for OpenBao to become ready..."
-  for i in {1..60}; do
-    if run_on "$OPENBAO_IP" "curl -fsS --cacert /opt/openbao/certs/openbao.crt '${OPENBAO_URL}/v1/sys/health' >/dev/null 2>&1"; then
-      log_info "OpenBao is healthy"
-      break
-    fi
-    sleep 5
-    if [[ $i -eq 60 ]]; then
-      log_error "OpenBao did not become healthy"
-      exit 1
-    fi
-  done
+    log_info "Waiting for OpenBao to become ready..."
+    for i in {1..60}; do
+      if run_on "$OPENBAO_IP" "curl -fsS --cacert /opt/openbao/certs/openbao.crt '${OPENBAO_URL}/v1/sys/health' >/dev/null 2>&1"; then
+        log_info "OpenBao is healthy"
+        break
+      fi
+      sleep 5
+      if [[ $i -eq 60 ]]; then
+        log_error "OpenBao did not become healthy"
+        exit 1
+      fi
+    done
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -390,144 +459,172 @@ export TF_VAR_extra_databases='[
   }
 ]'
 terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+terraform_run
 
-wait_for_ssh "$POSTGRESQL_HA_IP"
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$POSTGRESQL_HA_IP"
 
-log_info "Waiting for PostgreSQL HA to become healthy..."
-if run_on "$POSTGRESQL_HA_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:7000/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "PostgreSQL HA is healthy"
-else
-  log_error "PostgreSQL HA did not become healthy"
-  exit 1
+  log_info "Waiting for PostgreSQL HA to become healthy..."
+  if run_on "$POSTGRESQL_HA_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:7000/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+    log_info "PostgreSQL HA is healthy"
+  else
+    log_error "PostgreSQL HA did not become healthy"
+    exit 1
+  fi
 fi
 
 # ---------------------------------------------------------------------------
 # 4. Redis Cluster
 # ---------------------------------------------------------------------------
-log_info "=== Deploying Redis Cluster ==="
-REDIS_PASSWORD="${REDIS_PASSWORD}"
-REDIS_CLUSTER_NODE_LIST='['
-for i in "${!REDIS_CLUSTER_IPS[@]}"; do
-  if [[ $i -gt 0 ]]; then
-    REDIS_CLUSTER_NODE_LIST+=','
+if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
+  log_info "=== Deploying Redis Cluster ==="
+  REDIS_PASSWORD="${REDIS_PASSWORD}"
+  REDIS_CLUSTER_NODE_LIST='['
+  for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+    if [[ $i -gt 0 ]]; then
+      REDIS_CLUSTER_NODE_LIST+=','
+    fi
+    REDIS_CLUSTER_NODE_LIST+='"'"${REDIS_CLUSTER_IPS[$i]}"'"'
+  done
+  REDIS_CLUSTER_NODE_LIST+=']'
+
+  for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+    node_ip="${REDIS_CLUSTER_IPS[$i]}"
+    node_name="redis-$((i+1))"
+    log_info "Deploying Redis Cluster node ${node_name} (${node_ip})..."
+    cd "$TERRAFORM_DIR/workspaces/redis-cluster"
+    update_workspace_env redis-cluster
+    # shellcheck source=/dev/null
+    source .env
+    export TF_VAR_ip_address="${node_ip}/24"
+    export TF_VAR_gateway="${GATEWAY}"
+    export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+    export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+    export TF_VAR_node_name="${node_name}"
+    export TF_VAR_node_index="${i}"
+    export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
+    export TF_VAR_redis_password="${REDIS_PASSWORD}"
+    terraform init -input=false
+    terraform_run
+    if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+      wait_for_ssh "$node_ip"
+    fi
+  done
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    log_info "Waiting for Redis Cluster to become healthy..."
+    REDIS_FIRST_NODE="${REDIS_CLUSTER_IPS[0]}"
+    if run_on "$REDIS_FIRST_NODE" "bash -c 'for i in {1..60}; do if redis-cli -h ${REDIS_FIRST_NODE} -p 6379 -a ${REDIS_PASSWORD} cluster info 2>/dev/null | grep -q \"cluster_state:ok\"; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Redis Cluster is healthy"
+    else
+      log_error "Redis Cluster did not become healthy"
+      exit 1
+    fi
   fi
-  REDIS_CLUSTER_NODE_LIST+='"'"${REDIS_CLUSTER_IPS[$i]}"'"'
-done
-REDIS_CLUSTER_NODE_LIST+=']'
-
-for i in "${!REDIS_CLUSTER_IPS[@]}"; do
-  node_ip="${REDIS_CLUSTER_IPS[$i]}"
-  node_name="redis-$((i+1))"
-  log_info "Deploying Redis Cluster node ${node_name} (${node_ip})..."
-  cd "$TERRAFORM_DIR/workspaces/redis-cluster"
-  update_workspace_env redis-cluster
-  # shellcheck source=/dev/null
-  source .env
-  export TF_VAR_ip_address="${node_ip}/24"
-  export TF_VAR_gateway="${GATEWAY}"
-  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_node_name="${node_name}"
-  export TF_VAR_node_index="${i}"
-  export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
-  export TF_VAR_redis_password="${REDIS_PASSWORD}"
-  terraform init -input=false
-  terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
-  wait_for_ssh "$node_ip"
-done
-
-log_info "Waiting for Redis Cluster to become healthy..."
-REDIS_FIRST_NODE="${REDIS_CLUSTER_IPS[0]}"
-if run_on "$REDIS_FIRST_NODE" "bash -c 'for i in {1..60}; do if redis-cli -h ${REDIS_FIRST_NODE} -p 6379 -a ${REDIS_PASSWORD} cluster info 2>/dev/null | grep -q \"cluster_state:ok\"; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "Redis Cluster is healthy"
 else
-  log_error "Redis Cluster did not become healthy"
-  exit 1
+  log_info "Skipping Redis Cluster (--skip-redis-cluster)"
 fi
 
 # ---------------------------------------------------------------------------
 # 5. Monitoring
 # ---------------------------------------------------------------------------
-log_info "=== Deploying Monitoring ==="
-cd "$TERRAFORM_DIR/workspaces/monitoring"
-update_workspace_env monitoring
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${MONITORING_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_grafana_admin_password="${GRAFANA_ADMIN_PASSWORD}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+if [[ "$SKIP_MONITORING" != "true" ]]; then
+  log_info "=== Deploying Monitoring ==="
+  cd "$TERRAFORM_DIR/workspaces/monitoring"
+  update_workspace_env monitoring
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${MONITORING_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_grafana_admin_password="${GRAFANA_ADMIN_PASSWORD}"
+  terraform init -input=false
+  terraform_run
 
-wait_for_ssh "$MONITORING_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$MONITORING_IP"
 
-log_info "Waiting for monitoring stack to become healthy..."
-if run_on "$MONITORING_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:3000/api/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "Monitoring stack is healthy"
+    log_info "Waiting for monitoring stack to become healthy..."
+    if run_on "$MONITORING_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:3000/api/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Monitoring stack is healthy"
+    else
+      log_error "Monitoring stack did not become healthy"
+      exit 1
+    fi
+  fi
 else
-  log_error "Monitoring stack did not become healthy"
-  exit 1
+  log_info "Skipping Monitoring (--skip-monitoring)"
 fi
 
 # ---------------------------------------------------------------------------
 # 6. Step-CA
 # ---------------------------------------------------------------------------
-log_info "=== Deploying Step-CA ==="
-cd "$TERRAFORM_DIR/workspaces/step-ca"
-update_workspace_env step-ca
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${STEP_CA_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_ca_password="${STEP_CA_PASSWORD}"
-export TF_VAR_provisioner_password="${STEP_CA_PROVISIONER_PASSWORD}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+if [[ "$SKIP_STEP_CA" != "true" ]]; then
+  log_info "=== Deploying Step-CA ==="
+  cd "$TERRAFORM_DIR/workspaces/step-ca"
+  update_workspace_env step-ca
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${STEP_CA_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_ca_password="${STEP_CA_PASSWORD}"
+  export TF_VAR_provisioner_password="${STEP_CA_PROVISIONER_PASSWORD}"
+  terraform init -input=false
+  terraform_run
 
-wait_for_ssh "$STEP_CA_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$STEP_CA_IP"
 
-log_info "Waiting for Step-CA to become healthy..."
-if run_on "$STEP_CA_IP" "bash -c 'for i in {1..60}; do if curl -fsS --cacert /opt/step-ca/certs/root_ca.crt https://localhost:8443/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "Step-CA is healthy"
+    log_info "Waiting for Step-CA to become healthy..."
+    if run_on "$STEP_CA_IP" "bash -c 'for i in {1..60}; do if curl -fsS --cacert /opt/step-ca/certs/root_ca.crt https://localhost:8443/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Step-CA is healthy"
+    else
+      log_error "Step-CA did not become healthy"
+      exit 1
+    fi
+  fi
 else
-  log_error "Step-CA did not become healthy"
-  exit 1
+  log_info "Skipping Step-CA (--skip-step-ca)"
 fi
 
 # ---------------------------------------------------------------------------
 # 7. PowerDNS
 # ---------------------------------------------------------------------------
-log_info "=== Deploying PowerDNS ==="
-cd "$TERRAFORM_DIR/workspaces/powerdns"
-update_workspace_env powerdns
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${POWERDNS_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_db_host="${POSTGRESQL_HA_IP}"
-export TF_VAR_db_port="5433"
-export TF_VAR_db_name="powerdns"
-export TF_VAR_db_username="powerdns"
-export TF_VAR_db_password="${POWERDNS_DB_PASSWORD}"
-export TF_VAR_api_key="${POWERDNS_API_KEY}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+if [[ "$SKIP_POWERDNS" != "true" ]]; then
+  log_info "=== Deploying PowerDNS ==="
+  cd "$TERRAFORM_DIR/workspaces/powerdns"
+  update_workspace_env powerdns
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${POWERDNS_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_db_host="${POSTGRESQL_HA_IP}"
+  export TF_VAR_db_port="5433"
+  export TF_VAR_db_name="powerdns"
+  export TF_VAR_db_username="powerdns"
+  export TF_VAR_db_password="${POWERDNS_DB_PASSWORD}"
+  export TF_VAR_api_key="${POWERDNS_API_KEY}"
+  terraform init -input=false
+  terraform_run
 
-wait_for_ssh "$POWERDNS_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$POWERDNS_IP"
 
-log_info "Waiting for PowerDNS API to become healthy..."
-if run_on "$POWERDNS_IP" "bash -c 'for i in {1..60}; do if curl -fsS -H \"X-API-Key: ${POWERDNS_API_KEY}\" http://localhost:8081/api/v1/servers/localhost >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "PowerDNS is healthy"
+    log_info "Waiting for PowerDNS API to become healthy..."
+    if run_on "$POWERDNS_IP" "bash -c 'for i in {1..60}; do if curl -fsS -H \"X-API-Key: ${POWERDNS_API_KEY}\" http://localhost:8081/api/v1/servers/localhost >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "PowerDNS is healthy"
+    else
+      log_error "PowerDNS did not become healthy"
+      exit 1
+    fi
+  fi
 else
-  log_error "PowerDNS did not become healthy"
-  exit 1
+  log_info "Skipping PowerDNS (--skip-powerdns)"
 fi
 
 # ---------------------------------------------------------------------------
@@ -543,11 +640,12 @@ export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+terraform_run
 
-wait_for_ssh "$ORCHESTRATOR_IP"
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$ORCHESTRATOR_IP"
 
-log_info "Ensuring rsync is installed on orchestrator VM..."
+  log_info "Ensuring rsync is installed on orchestrator VM..."
 run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 
 log_info "Preparing directories on orchestrator VM..."
@@ -797,7 +895,8 @@ log_info "Starting web container..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate --no-deps web"
 
 log_info "Opening orchestrator web port ${WEB_PORT} in firewall..."
-run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
+  run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
+fi
 
 # ---------------------------------------------------------------------------
 # 9. Keycloak
@@ -818,57 +917,63 @@ export TF_VAR_keycloak_db_name="keycloak"
 export TF_VAR_keycloak_db_username="keycloak"
 export TF_VAR_keycloak_db_password="${KEYCLOAK_DB_PASSWORD}"
 terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+terraform_run
 
-wait_for_ssh "$KEYCLOAK_IP"
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$KEYCLOAK_IP"
 
-log_info "Waiting for Keycloak to become healthy..."
-if run_on "$KEYCLOAK_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "Keycloak is healthy"
-else
-  log_error "Keycloak did not become healthy"
-  exit 1
-fi
+  log_info "Waiting for Keycloak to become healthy..."
+  if run_on "$KEYCLOAK_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+    log_info "Keycloak is healthy"
+  else
+    log_error "Keycloak did not become healthy"
+    exit 1
+  fi
 
-# Store Keycloak secrets in the configured backend
-log_info "=== Storing Keycloak secrets in ${SECRETS_BACKEND} ==="
-KEYCLOAK_ADMIN_PASSWORD=$(terraform output -raw admin_password 2>/dev/null || echo "")
-KEYCLOAK_DB_PASSWORD=$(terraform output -raw db_password 2>/dev/null || echo "")
-if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" && -n "$KEYCLOAK_DB_PASSWORD" ]]; then
-  store_secret keycloak_admin_password "$KEYCLOAK_ADMIN_PASSWORD"
-  store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
-  log_info "Keycloak secrets stored in ${SECRETS_BACKEND}"
-else
-  log_warn "Could not retrieve Keycloak generated passwords from Terraform outputs"
+  # Store Keycloak secrets in the configured backend
+  log_info "=== Storing Keycloak secrets in ${SECRETS_BACKEND} ==="
+  KEYCLOAK_ADMIN_PASSWORD=$(terraform output -raw admin_password 2>/dev/null || echo "")
+  KEYCLOAK_DB_PASSWORD=$(terraform output -raw db_password 2>/dev/null || echo "")
+  if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" && -n "$KEYCLOAK_DB_PASSWORD" ]]; then
+    store_secret keycloak_admin_password "$KEYCLOAK_ADMIN_PASSWORD"
+    store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
+    log_info "Keycloak secrets stored in ${SECRETS_BACKEND}"
+  else
+    log_warn "Could not retrieve Keycloak generated passwords from Terraform outputs"
+  fi
 fi
 
 # ---------------------------------------------------------------------------
 # 10. WireGuard VPN
 # ---------------------------------------------------------------------------
-log_info "=== Deploying WireGuard VPN ==="
-cd "$TERRAFORM_DIR/workspaces/wireguard"
-update_workspace_env wireguard
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${WIREGUARD_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_peers='[
-  { "name": "laptop", "allowed_ips": "0.0.0.0/0" },
-  { "name": "phone", "allowed_ips": "0.0.0.0/0" }
-]'
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+if [[ "$SKIP_WIREGUARD" != "true" ]]; then
+  log_info "=== Deploying WireGuard VPN ==="
+  cd "$TERRAFORM_DIR/workspaces/wireguard"
+  update_workspace_env wireguard
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${WIREGUARD_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_peers='[
+    { "name": "laptop", "allowed_ips": "0.0.0.0/0" },
+    { "name": "phone", "allowed_ips": "0.0.0.0/0" }
+  ]'
+  terraform init -input=false
+  terraform_run
 
-wait_for_ssh "$WIREGUARD_IP"
+  wait_for_ssh "$WIREGUARD_IP"
 
-log_info "Waiting for WireGuard interface to come up..."
-if run_on "$WIREGUARD_IP" "ip link show wg0 >/dev/null 2>&1"; then
-  log_info "WireGuard is up"
+  log_info "Waiting for WireGuard interface to come up..."
+  if run_on "$WIREGUARD_IP" "ip link show wg0 >/dev/null 2>&1"; then
+    log_info "WireGuard is up"
+  else
+    log_error "WireGuard interface wg0 is not up"
+    exit 1
+  fi
 else
-  log_error "WireGuard interface wg0 is not up"
-  exit 1
+  log_info "Skipping WireGuard VPN (--skip-wireguard)"
 fi
 
 # ---------------------------------------------------------------------------
@@ -885,91 +990,111 @@ export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+terraform_run
 
-wait_for_ssh "$TRAEFIK_IP"
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$TRAEFIK_IP"
+fi
 
 # ---------------------------------------------------------------------------
 # 12. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
-log_info "=== Deploying Cloudflare Edge ==="
-cd "$TERRAFORM_DIR/workspaces/edge"
-update_workspace_env edge
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${EDGE_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+if [[ "$SKIP_EDGE" != "true" ]]; then
+  log_info "=== Deploying Cloudflare Edge ==="
+  cd "$TERRAFORM_DIR/workspaces/edge"
+  update_workspace_env edge
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${EDGE_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
+  terraform init -input=false
+  terraform_run
 
-wait_for_ssh "$EDGE_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$EDGE_IP"
 
-log_info "Verifying cloudflared service..."
-if run_on "$EDGE_IP" "systemctl is-active --quiet cloudflared"; then
-  log_info "Cloudflare Tunnel service is active"
+    log_info "Verifying cloudflared service..."
+    if run_on "$EDGE_IP" "systemctl is-active --quiet cloudflared"; then
+      log_info "Cloudflare Tunnel service is active"
+    else
+      log_warn "Cloudflare Tunnel service is not active; check Edge VM manually"
+    fi
+  fi
 else
-  log_warn "Cloudflare Tunnel service is not active; check Edge VM manually"
+  log_info "Skipping Cloudflare Edge (--skip-edge)"
 fi
 
 # ---------------------------------------------------------------------------
 # 13. ArgoCD
 # ---------------------------------------------------------------------------
-log_info "=== Deploying ArgoCD ==="
-cd "$TERRAFORM_DIR/workspaces/argocd"
-update_workspace_env argocd
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${ARGOCD_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_argocd_admin_password="${ARGOCD_ADMIN_PASSWORD}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+if [[ "$SKIP_ARGOCD" != "true" ]]; then
+  log_info "=== Deploying ArgoCD ==="
+  cd "$TERRAFORM_DIR/workspaces/argocd"
+  update_workspace_env argocd
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${ARGOCD_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_argocd_admin_password="${ARGOCD_ADMIN_PASSWORD}"
+  terraform init -input=false
+  terraform_run
 
-wait_for_ssh "$ARGOCD_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$ARGOCD_IP"
 
-log_info "Waiting for ArgoCD to become healthy..."
-if run_on "$ARGOCD_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:30080/healthz >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "ArgoCD is healthy"
+    log_info "Waiting for ArgoCD to become healthy..."
+    if run_on "$ARGOCD_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:30080/healthz >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "ArgoCD is healthy"
+    else
+      log_error "ArgoCD did not become healthy"
+      exit 1
+    fi
+  fi
 else
-  log_error "ArgoCD did not become healthy"
-  exit 1
+  log_info "Skipping ArgoCD (--skip-argocd)"
 fi
 
 # ---------------------------------------------------------------------------
 # 14. Ceph RGW
 # ---------------------------------------------------------------------------
-log_info "=== Deploying Ceph RGW ==="
-cd "$TERRAFORM_DIR/workspaces/ceph-rgw"
-update_workspace_env ceph-rgw
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${CEPH_RGW_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_rgw_password="${CEPH_RGW_PASSWORD}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
+  log_info "=== Deploying Ceph RGW ==="
+  cd "$TERRAFORM_DIR/workspaces/ceph-rgw"
+  update_workspace_env ceph-rgw
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${CEPH_RGW_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_rgw_password="${CEPH_RGW_PASSWORD}"
+  terraform init -input=false
+  terraform_run
 
-wait_for_ssh "$CEPH_RGW_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$CEPH_RGW_IP"
 
-log_info "Waiting for Ceph RGW to become healthy..."
-if run_on "$CEPH_RGW_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080 >/dev/null 2>&1 || curl -fsS http://localhost:8080/admin >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "Ceph RGW is healthy"
+    log_info "Waiting for Ceph RGW to become healthy..."
+    if run_on "$CEPH_RGW_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080 >/dev/null 2>&1 || curl -fsS http://localhost:8080/admin >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Ceph RGW is healthy"
+    else
+      log_error "Ceph RGW did not become healthy"
+      exit 1
+    fi
+  fi
 else
-  log_error "Ceph RGW did not become healthy"
-  exit 1
+  log_info "Skipping Ceph RGW (--skip-ceph-rgw)"
 fi
 
 # ---------------------------------------------------------------------------
 # 15. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
-if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
+if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" && "$TERRAFORM_ACTION" == "apply" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="
   setup_args=(
     --api-url "$ORCHESTRATOR_API_URL"
