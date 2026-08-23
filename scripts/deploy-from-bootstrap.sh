@@ -96,7 +96,7 @@ terraform_run() {
     terraform plan -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
   else
     log_info "Running terraform apply..."
-    terraform_run
+    terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
   fi
 }
 
