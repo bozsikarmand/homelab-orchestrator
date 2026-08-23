@@ -56,6 +56,7 @@ REDIS_CLUSTER_NODES=""
 MONITORING_IP="192.168.100.110"
 STEP_CA_IP="192.168.100.111"
 POWERDNS_IP="192.168.100.112"
+WIREGUARD_IP="192.168.100.113"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
   if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
     REDIS_CLUSTER_NODES+=','
@@ -836,25 +837,33 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 10. VPN
+# 10. WireGuard VPN
 # ---------------------------------------------------------------------------
-log_info "=== Deploying VPN ==="
-cd "$TERRAFORM_DIR/workspaces/vpn"
-update_workspace_env vpn
+log_info "=== Deploying WireGuard VPN ==="
+cd "$TERRAFORM_DIR/workspaces/wireguard"
+update_workspace_env wireguard
 # shellcheck source=/dev/null
 source .env
-export TF_VAR_domain="${DOMAIN}"
-export TF_VAR_ip_address="${VPN_IP}/24"
+export TF_VAR_ip_address="${WIREGUARD_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_wstunnel_domain="${VPN_DOMAIN}"
-export TF_VAR_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
-export TF_VAR_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
+export TF_VAR_peers='[
+  { "name": "laptop", "allowed_ips": "0.0.0.0/0" },
+  { "name": "phone", "allowed_ips": "0.0.0.0/0" }
+]'
 terraform init -input=false
 terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 
-wait_for_ssh "$VPN_IP"
+wait_for_ssh "$WIREGUARD_IP"
+
+log_info "Waiting for WireGuard interface to come up..."
+if run_on "$WIREGUARD_IP" "ip link show wg0 >/dev/null 2>&1"; then
+  log_info "WireGuard is up"
+else
+  log_error "WireGuard interface wg0 is not up"
+  exit 1
+fi
 
 # ---------------------------------------------------------------------------
 # 11. Traefik
