@@ -53,6 +53,7 @@ EDGE_IP="192.168.100.105"
 POSTGRESQL_HA_IP="192.168.100.106"
 REDIS_CLUSTER_IPS=("192.168.100.107" "192.168.100.108" "192.168.100.109")
 REDIS_CLUSTER_NODES=""
+MONITORING_IP="192.168.100.110"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
   if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
     REDIS_CLUSTER_NODES+=','
@@ -222,6 +223,7 @@ POSTGRESQL_HA_REPL_PASSWORD=$(openssl rand -base64 32)
 POSTGRESQL_HA_ADMIN_PASSWORD=$(openssl rand -base64 32)
 KEYCLOAK_DB_PASSWORD=$(openssl rand -base64 32)
 ORCHESTRATOR_DB_PASSWORD=$(openssl rand -base64 32)
+GRAFANA_ADMIN_PASSWORD=$(openssl rand -base64 24)
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
 
@@ -310,6 +312,7 @@ store_secret postgresql_ha_repl_password "$POSTGRESQL_HA_REPL_PASSWORD"
 store_secret postgresql_ha_admin_password "$POSTGRESQL_HA_ADMIN_PASSWORD"
 store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
 store_secret orchestrator_db_password "$ORCHESTRATOR_DB_PASSWORD"
+store_secret grafana_admin_password "$GRAFANA_ADMIN_PASSWORD"
 store_secret smtp_pass "$SMTP_PASS"
 store_secret maxmind_license_key "$MAXMIND_LICENSE_KEY"
 store_secret vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
@@ -422,7 +425,33 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Orchestrator
+# 5. Monitoring
+# ---------------------------------------------------------------------------
+log_info "=== Deploying Monitoring ==="
+cd "$TERRAFORM_DIR/workspaces/monitoring"
+update_workspace_env monitoring
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_ip_address="${MONITORING_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_grafana_admin_password="${GRAFANA_ADMIN_PASSWORD}"
+terraform init -input=false
+terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+
+wait_for_ssh "$MONITORING_IP"
+
+log_info "Waiting for monitoring stack to become healthy..."
+if run_on "$MONITORING_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:3000/api/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+  log_info "Monitoring stack is healthy"
+else
+  log_error "Monitoring stack did not become healthy"
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 6. Orchestrator
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Orchestrator ==="
 cd "$TERRAFORM_DIR/workspaces/orchestrator"
@@ -691,7 +720,7 @@ log_info "Opening orchestrator web port ${WEB_PORT} in firewall..."
 run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
 
 # ---------------------------------------------------------------------------
-# 6. Keycloak
+# 7. Keycloak
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Keycloak ==="
 cd "$TERRAFORM_DIR/workspaces/keycloak"
@@ -734,7 +763,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 7. VPN
+# 8. VPN
 # ---------------------------------------------------------------------------
 log_info "=== Deploying VPN ==="
 cd "$TERRAFORM_DIR/workspaces/vpn"
@@ -755,7 +784,7 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 wait_for_ssh "$VPN_IP"
 
 # ---------------------------------------------------------------------------
-# 8. Traefik
+# 9. Traefik
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
@@ -773,7 +802,7 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 wait_for_ssh "$TRAEFIK_IP"
 
 # ---------------------------------------------------------------------------
-# 9. Edge (Cloudflare Tunnel)
+# 10. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Cloudflare Edge ==="
 cd "$TERRAFORM_DIR/workspaces/edge"
@@ -798,7 +827,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 10. Optional orchestrator auto-configuration
+# 11. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="
