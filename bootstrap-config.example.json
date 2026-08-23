@@ -20,8 +20,8 @@
     "orchestrator_ip": "192.168.100.150",
     "keycloak_ip": "192.168.100.102",
     "traefik_ip": "192.168.100.103",
-    "vpn_ip": "192.168.100.104",
-    "edge_ip": "192.168.100.105"
+    "edge_ip": "192.168.100.105",
+    "wireguard_ip": "192.168.100.112"
   },
   "secrets": {
     "backend": "openbao",
