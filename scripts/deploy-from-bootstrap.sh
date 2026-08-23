@@ -42,6 +42,7 @@ SECRETS_BACKEND="${SECRETS_BACKEND:-openbao}"
 INFISICAL_API_URL="${INFISICAL_API_URL:-https://app.infisical.com}"
 INFISICAL_ENVIRONMENT="${INFISICAL_ENVIRONMENT:-prod}"
 ORCHESTRATOR_EXTERNAL_POSTGRES="${ORCHESTRATOR_EXTERNAL_POSTGRES:-true}"
+ORCHESTRATOR_EXTERNAL_REDIS="${ORCHESTRATOR_EXTERNAL_REDIS:-true}"
 
 OPENBAO_IP="192.168.100.101"
 ORCHESTRATOR_IP="192.168.100.150"
@@ -50,6 +51,14 @@ TRAEFIK_IP="192.168.100.103"
 VPN_IP="192.168.100.104"
 EDGE_IP="192.168.100.105"
 POSTGRESQL_HA_IP="192.168.100.106"
+REDIS_CLUSTER_IPS=("192.168.100.107" "192.168.100.108" "192.168.100.109")
+REDIS_CLUSTER_NODES=""
+for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+  if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
+    REDIS_CLUSTER_NODES+=','
+  fi
+  REDIS_CLUSTER_NODES+="${REDIS_CLUSTER_IPS[$i]}:6379"
+done
 
 OPENBAO_URL="https://${OPENBAO_IP}:8200"
 ORCHESTRATOR_API_URL="http://${ORCHESTRATOR_IP}:3003"
@@ -369,7 +378,51 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 4. Orchestrator
+# 4. Redis Cluster
+# ---------------------------------------------------------------------------
+log_info "=== Deploying Redis Cluster ==="
+REDIS_PASSWORD="${REDIS_PASSWORD}"
+REDIS_CLUSTER_NODE_LIST='['
+for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+  if [[ $i -gt 0 ]]; then
+    REDIS_CLUSTER_NODE_LIST+=','
+  fi
+  REDIS_CLUSTER_NODE_LIST+='"'"${REDIS_CLUSTER_IPS[$i]}"'"'
+done
+REDIS_CLUSTER_NODE_LIST+=']'
+
+for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+  node_ip="${REDIS_CLUSTER_IPS[$i]}"
+  node_name="redis-$((i+1))"
+  log_info "Deploying Redis Cluster node ${node_name} (${node_ip})..."
+  cd "$TERRAFORM_DIR/workspaces/redis-cluster"
+  update_workspace_env redis-cluster
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${node_ip}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_node_name="${node_name}"
+  export TF_VAR_node_index="${i}"
+  export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
+  export TF_VAR_redis_password="${REDIS_PASSWORD}"
+  terraform init -input=false
+  terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+  wait_for_ssh "$node_ip"
+done
+
+log_info "Waiting for Redis Cluster to become healthy..."
+REDIS_FIRST_NODE="${REDIS_CLUSTER_IPS[0]}"
+if run_on "$REDIS_FIRST_NODE" "bash -c 'for i in {1..60}; do if redis-cli -h ${REDIS_FIRST_NODE} -p 6379 -a ${REDIS_PASSWORD} cluster info 2>/dev/null | grep -q \"cluster_state:ok\"; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+  log_info "Redis Cluster is healthy"
+else
+  log_error "Redis Cluster did not become healthy"
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Orchestrator
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Orchestrator ==="
 cd "$TERRAFORM_DIR/workspaces/orchestrator"
@@ -453,6 +506,7 @@ POSTGRES_HOST=${POSTGRESQL_HA_IP}
 POSTGRES_PORT=5433
 POSTGRES_DB=orchestrator
 DATABASE_SSL_MODE=disable
+REDIS_CLUSTER_NODES=${REDIS_CLUSTER_NODES}
 ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
 ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
 TRAEFIK_DOMAIN=${DOMAIN}
@@ -484,6 +538,7 @@ POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 POSTGRES_DB=homelab_orchestrator
 DATABASE_SSL_MODE=disable
+REDIS_CLUSTER_NODES=${REDIS_CLUSTER_NODES}
 ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
 ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
 TRAEFIK_DOMAIN=${DOMAIN}
@@ -519,153 +574,41 @@ run_on "$ORCHESTRATOR_IP" "sudo mkdir -p /etc/containers/registries.conf.d && pr
 
 # Write docker-compose.override.yml
 log_info "Writing docker-compose.override.yml on orchestrator..."
-if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
-  if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" == "true" ]]; then
-    run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
-services:
-  redis:
-    env_file:
-      - .env
-  api:
-    env_file:
-      - .env
-    secrets:
-      - postgres_password
-      - redis_password
-      - jwt_secret
-      - openbao_role_id
-      - openbao_secret_id
-      - openbao_ca_cert
-      - api_key_hash_secret
-      - restic_password
-    volumes:
-      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z
-    depends_on:
-      redis:
-        condition: service_healthy
-  web:
-    env_file:
-      - .env
 
-secrets:
-  openbao_ca_cert:
-    file: ./secrets/openbao-ca.crt
-  openbao_role_id:
-    file: ./secrets/openbao_role_id
-  openbao_secret_id:
-    file: ./secrets/openbao_secret_id
-  jwt_secret:
-    file: ./secrets/jwt_secret
-  api_key_hash_secret:
-    file: ./secrets/api_key_hash_secret
-  restic_password:
-    file: ./secrets/restic_password
-EOF
-  else
-    run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
-services:
-  postgres:
-    env_file:
-      - .env
-  redis:
-    env_file:
-      - .env
-  api:
-    env_file:
-      - .env
-    secrets:
-      - postgres_password
-      - redis_password
-      - jwt_secret
-      - openbao_role_id
-      - openbao_secret_id
-      - openbao_ca_cert
-      - api_key_hash_secret
-      - restic_password
-    volumes:
-      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z
-  web:
-    env_file:
-      - .env
-
-secrets:
-  openbao_ca_cert:
-    file: ./secrets/openbao-ca.crt
-  openbao_role_id:
-    file: ./secrets/openbao_role_id
-  openbao_secret_id:
-    file: ./secrets/openbao_secret_id
-  jwt_secret:
-    file: ./secrets/jwt_secret
-  api_key_hash_secret:
-    file: ./secrets/api_key_hash_secret
-  restic_password:
-    file: ./secrets/restic_password
-EOF
-  fi
-else
-  if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" == "true" ]]; then
-    run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
-services:
-  redis:
-    env_file:
-      - .env
-  api:
-    env_file:
-      - .env
-    secrets:
-      - postgres_password
-      - redis_password
-      - jwt_secret
-      - api_key_hash_secret
-      - restic_password
-    depends_on:
-      redis:
-        condition: service_healthy
-  web:
-    env_file:
-      - .env
-
-secrets:
-  jwt_secret:
-    file: ./secrets/jwt_secret
-  api_key_hash_secret:
-    file: ./secrets/api_key_hash_secret
-  restic_password:
-    file: ./secrets/restic_password
-EOF
-  else
-    run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
-services:
-  postgres:
-    env_file:
-      - .env
-  redis:
-    env_file:
-      - .env
-  api:
-    env_file:
-      - .env
-    secrets:
-      - postgres_password
-      - redis_password
-      - jwt_secret
-      - api_key_hash_secret
-      - restic_password
-  web:
-    env_file:
-      - .env
-
-secrets:
-  jwt_secret:
-    file: ./secrets/jwt_secret
-  api_key_hash_secret:
-    file: ./secrets/api_key_hash_secret
-  restic_password:
-    file: ./secrets/restic_password
-EOF
-  fi
+OVERRIDE_SERVICES="services:"
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+  OVERRIDE_SERVICES+=$'\n  postgres:\n    env_file:\n      - .env'
 fi
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  OVERRIDE_SERVICES+=$'\n  redis:\n    env_file:\n      - .env'
+fi
+OVERRIDE_SERVICES+=$'\n  api:\n    env_file:\n      - .env\n    secrets:\n      - postgres_password\n      - redis_password\n      - jwt_secret'
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  OVERRIDE_SERVICES+=$'\n      - openbao_role_id\n      - openbao_secret_id\n      - openbao_ca_cert'
+fi
+OVERRIDE_SERVICES+=$'\n      - api_key_hash_secret\n      - restic_password'
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  OVERRIDE_SERVICES+=$'\n    volumes:\n      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z'
+fi
+# Build depends_on only for services that are still local
+DEPENDS_ON=""
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+  DEPENDS_ON+=$'\n      postgres:\n        condition: service_healthy'
+fi
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  DEPENDS_ON+=$'\n      redis:\n        condition: service_healthy'
+fi
+if [[ -n "$DEPENDS_ON" ]]; then
+  OVERRIDE_SERVICES+="$DEPENDS_ON"
+fi
+OVERRIDE_SERVICES+=$'\n  web:\n    env_file:\n      - .env'
+
+OVERRIDE_SECRETS=$'\n\nsecrets:\n  jwt_secret:\n    file: ./secrets/jwt_secret\n  api_key_hash_secret:\n    file: ./secrets/api_key_hash_secret\n  restic_password:\n    file: ./secrets/restic_password'
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  OVERRIDE_SECRETS+=$'\n  openbao_ca_cert:\n    file: ./secrets/openbao-ca.crt\n  openbao_role_id:\n    file: ./secrets/openbao_role_id\n  openbao_secret_id:\n    file: ./secrets/openbao_secret_id'
+fi
+
+printf '%s' "${OVERRIDE_SERVICES}${OVERRIDE_SECRETS}" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml"
 
 # The API Dockerfile bakes homelab-core Terraform modules into the image.
 # Copy the sibling homelab-core directory into the build context.
@@ -684,13 +627,23 @@ run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web h
 
 # Start dependencies first to avoid podman-compose waiting silently on
 # depends_on conditions. Then start API and web.
-if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" == "true" ]]; then
-  log_info "Starting cache container only (external PostgreSQL) ..."
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d redis"
-else
-  log_info "Starting database and cache containers..."
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d postgres redis"
+LOCAL_SERVICES=""
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+  LOCAL_SERVICES+=" postgres"
+fi
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  LOCAL_SERVICES+=" redis"
+fi
+LOCAL_SERVICES="${LOCAL_SERVICES# }"
 
+if [[ -n "$LOCAL_SERVICES" ]]; then
+  log_info "Starting local dependency containers: ${LOCAL_SERVICES}"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d ${LOCAL_SERVICES}"
+else
+  log_info "No local dependency containers to start (external PostgreSQL + Redis)"
+fi
+
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
   log_info "Waiting for Postgres to become healthy..."
   if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do if podman compose exec -T postgres pg_isready -U orchestrator >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
     log_info "Postgres is ready"
@@ -701,13 +654,15 @@ else
   fi
 fi
 
-log_info "Waiting for Redis to become healthy..."
-if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do REDIS_PASSWORD=\$(cat secrets/redis_password); if podman compose exec -T redis redis-cli -a \"\$REDIS_PASSWORD\" ping >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
-  log_info "Redis is ready"
-else
-  log_error "Redis did not become ready"
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 redis" || true
-  exit 1
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  log_info "Waiting for Redis to become healthy..."
+  if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do REDIS_PASSWORD=\$(cat secrets/redis_password); if podman compose exec -T redis redis-cli -a "\$REDIS_PASSWORD" ping >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
+    log_info "Redis is ready"
+  else
+    log_error "Redis did not become ready"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 redis" || true
+    exit 1
+  fi
 fi
 
 log_info "Starting API container..."
@@ -736,7 +691,7 @@ log_info "Opening orchestrator web port ${WEB_PORT} in firewall..."
 run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
 
 # ---------------------------------------------------------------------------
-# 4. Keycloak
+# 6. Keycloak
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Keycloak ==="
 cd "$TERRAFORM_DIR/workspaces/keycloak"
@@ -779,7 +734,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 6. VPN
+# 7. VPN
 # ---------------------------------------------------------------------------
 log_info "=== Deploying VPN ==="
 cd "$TERRAFORM_DIR/workspaces/vpn"
@@ -800,7 +755,7 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 wait_for_ssh "$VPN_IP"
 
 # ---------------------------------------------------------------------------
-# 7. Traefik
+# 8. Traefik
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
@@ -818,7 +773,7 @@ terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
 wait_for_ssh "$TRAEFIK_IP"
 
 # ---------------------------------------------------------------------------
-# 8. Edge (Cloudflare Tunnel)
+# 9. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Cloudflare Edge ==="
 cd "$TERRAFORM_DIR/workspaces/edge"
@@ -843,7 +798,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 9. Optional orchestrator auto-configuration
+# 10. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="

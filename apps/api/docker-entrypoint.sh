@@ -162,12 +162,16 @@ if [ -n "$DATABASE_URL" ]; then
   export DATABASE_URL
 fi
 
-# Build REDIS_URL from REDIS_PASSWORD if not explicitly set
-if [ -z "$REDIS_URL" ] && [ -n "$REDIS_PASSWORD" ]; then
+# Build REDIS_URL from REDIS_PASSWORD if not explicitly set and not using cluster
+if [ -z "$REDIS_URL" ] && [ -z "$REDIS_CLUSTER_NODES" ] && [ -n "$REDIS_PASSWORD" ]; then
   ENCODED_REDIS_PW=$(node -e "process.stdout.write(encodeURIComponent(process.env.REDIS_PASSWORD))")
   REDIS_HOST="${REDIS_HOST:-redis}"
   REDIS_PORT="${REDIS_PORT:-6379}"
   export REDIS_URL="redis://:${ENCODED_REDIS_PW}@${REDIS_HOST}:${REDIS_PORT}"
+fi
+
+if [ -n "$REDIS_CLUSTER_NODES" ]; then
+  echo "Using Redis Cluster nodes: ${REDIS_CLUSTER_NODES}"
 fi
 
 # Install additional CA certificates into the system trust store so that
