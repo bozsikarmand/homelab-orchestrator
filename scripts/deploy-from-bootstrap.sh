@@ -495,23 +495,31 @@ if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
     node_ip="${REDIS_CLUSTER_IPS[$i]}"
     node_name="redis-$((i+1))"
     log_info "Deploying Redis Cluster node ${node_name} (${node_ip})..."
-    cd "$TERRAFORM_DIR/workspaces/redis-cluster"
-    update_workspace_env redis-cluster
+
+    # Each node needs its own Terraform state; reuse the generic workspace
+    # by copying it to a per-node directory.
+    NODE_WS_DIR="$TERRAFORM_DIR/workspaces/redis-cluster-${node_name}"
+    rm -rf "$NODE_WS_DIR"
+    cp -r "$TERRAFORM_DIR/workspaces/redis-cluster" "$NODE_WS_DIR"
+    rm -rf "$NODE_WS_DIR/.terraform" "$NODE_WS_DIR/terraform.tfstate" "$NODE_WS_DIR/terraform.tfstate.backup" 2>/dev/null || true
+
+    cd "$NODE_WS_DIR"
+    update_workspace_env "redis-cluster-${node_name}"
     # shellcheck source=/dev/null
     source .env
     export TF_VAR_ip_address="${node_ip}/24"
     export TF_VAR_gateway="${GATEWAY}"
     export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
     export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_node_name="${node_name}"
-  export TF_VAR_node_index="${i}"
-  export TF_VAR_vm_id=$((106 + i))
-  export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
-  terraform init -input=false
-  terraform_run -var "redis_password=${REDIS_PASSWORD}"
-  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
-    wait_for_ssh "$node_ip"
-  fi
+    export TF_VAR_node_name="${node_name}"
+    export TF_VAR_node_index="${i}"
+    export TF_VAR_vm_id=$((106 + i))
+    export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
+    terraform init -input=false
+    terraform_run -var "redis_password=${REDIS_PASSWORD}"
+    if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+      wait_for_ssh "$node_ip"
+    fi
   done
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
