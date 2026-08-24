@@ -458,7 +458,6 @@ export TF_VAR_extra_databases='[
     "password": "'"${POWERDNS_DB_PASSWORD}"'"
   }
 ]'
-log_info "DEBUG PostgreSQL HA password lengths: superuser=${#POSTGRESQL_HA_SUPERUSER_PASSWORD} repl=${#POSTGRESQL_HA_REPL_PASSWORD} admin=${#POSTGRESQL_HA_ADMIN_PASSWORD}"
 terraform init -input=false
 terraform_run \
   -var "superuser_password=${POSTGRESQL_HA_SUPERUSER_PASSWORD}" \
