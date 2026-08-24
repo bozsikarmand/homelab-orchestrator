@@ -515,8 +515,40 @@ if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
   done
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
-    log_info "Waiting for Redis Cluster to become healthy..."
+    log_info "Forming Redis Cluster..."
     REDIS_FIRST_NODE="${REDIS_CLUSTER_IPS[0]}"
+
+    # Build a one-time cluster bootstrap script on the first node so the
+    # password and node list do not have to survive shell quoting over SSH.
+    CLUSTER_CREATE_SCRIPT="/home/deploy/create-redis-cluster.sh"
+    {
+      echo "#!/bin/bash"
+      echo "set -euo pipefail"
+      echo "REDIS_PASSWORD='${REDIS_PASSWORD}'"
+      echo "REDIS_FIRST_NODE='${REDIS_FIRST_NODE}'"
+      echo "MASTER_NODES=("
+      for node in "${REDIS_CLUSTER_IPS[@]}"; do
+        echo "  '${node}:6379'"
+      done
+      echo ")"
+      echo "REPLICA_NODES=("
+      for node in "${REDIS_CLUSTER_IPS[@]}"; do
+        echo "  '${node}:6380'"
+      done
+      echo ")"
+      echo "if redis-cli -h \"\$REDIS_FIRST_NODE\" -p 6379 -a \"\$REDIS_PASSWORD\" cluster info 2>/dev/null | grep -q 'cluster_state:ok'; then"
+      echo "  echo 'Redis Cluster already formed and healthy'"
+      echo "  exit 0"
+      echo "fi"
+      echo "echo 'Creating Redis Cluster...'"
+      echo "printf '%s\n' yes yes | redis-cli --cluster create \"\${MASTER_NODES[@]}\" \"\${REPLICA_NODES[@]}\" --cluster-replicas 1 -a \"\$REDIS_PASSWORD\""
+    } > "$CLUSTER_CREATE_SCRIPT"
+    chmod +x "$CLUSTER_CREATE_SCRIPT"
+    scp_to "$REDIS_FIRST_NODE" "$CLUSTER_CREATE_SCRIPT" "/tmp/create-redis-cluster.sh"
+    run_on "$REDIS_FIRST_NODE" "bash /tmp/create-redis-cluster.sh"
+    rm -f "$CLUSTER_CREATE_SCRIPT"
+
+    log_info "Waiting for Redis Cluster to become healthy..."
     if run_on "$REDIS_FIRST_NODE" "bash -c 'for i in {1..60}; do if redis-cli -h ${REDIS_FIRST_NODE} -p 6379 -a ${REDIS_PASSWORD} cluster info 2>/dev/null | grep -q \"cluster_state:ok\"; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
       log_info "Redis Cluster is healthy"
     else
