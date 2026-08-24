@@ -649,9 +649,10 @@ terraform_run
 
 if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   wait_for_ssh "$ORCHESTRATOR_IP"
+  wait_for_cloud_init "$ORCHESTRATOR_IP"
 
   log_info "Ensuring rsync is installed on orchestrator VM..."
-run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
+  run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 
 log_info "Preparing directories on orchestrator VM..."
 run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects && chown -R deploy:deploy /home/deploy/Projects'
