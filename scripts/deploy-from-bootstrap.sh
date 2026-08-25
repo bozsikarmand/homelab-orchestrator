@@ -714,7 +714,7 @@ if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 
 log_info "Preparing directories on orchestrator VM..."
-run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects && chown -R deploy:deploy /home/deploy/Projects'
+run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects && sudo chown -R deploy:deploy /home/deploy/Projects'
 
 # Copy the orchestrator repository and homelab-core to the orchestrator VM.
 log_info "Copying orchestrator repository to orchestrator VM..."
