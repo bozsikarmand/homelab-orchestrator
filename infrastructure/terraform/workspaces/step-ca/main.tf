@@ -55,9 +55,9 @@ output "vm_id" {
 }
 
 output "ca_url" {
-  value = "https://${module.step_ca_vm.ip_address}:8443"
+  value = "https://${module.step_ca_vm.ip_address}:9000"
 }
 
 output "health_url" {
-  value = "https://${module.step_ca_vm.ip_address}:8443/health"
+  value = "https://${module.step_ca_vm.ip_address}:9000/health"
 }
