@@ -643,7 +643,7 @@ if [[ "$SKIP_STEP_CA" != "true" ]]; then
     wait_for_ssh "$STEP_CA_IP"
 
     log_info "Waiting for Step-CA to become healthy..."
-    if run_on "$STEP_CA_IP" "bash -c 'for i in {1..60}; do if curl -fsS --cacert /opt/step-ca/certs/root_ca.crt https://localhost:8443/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+    if run_on "$STEP_CA_IP" "bash -c 'for i in {1..60}; do if curl -fsS --cacert /opt/step-ca/certs/root_ca.crt https://localhost:9000/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
       log_info "Step-CA is healthy"
     else
       log_error "Step-CA did not become healthy"
