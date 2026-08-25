@@ -281,32 +281,6 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   fi
 fi
 
-# ---------------------------------------------------------------------------
-# 2. Platform secrets
-# ---------------------------------------------------------------------------
-log_info "=== Generating and storing platform secrets in ${SECRETS_BACKEND} ==="
-
-ensure_secret JWT_SECRET jwt_secret "openssl rand -base64 32"
-ensure_secret API_KEY_HASH_SECRET api_key_hash_secret "openssl rand -base64 32"
-ensure_secret LICENSE_SECRET license_secret "openssl rand -base64 32"
-ensure_secret POSTGRES_PASSWORD postgres_password "openssl rand -base64 32"
-ensure_secret REDIS_PASSWORD redis_password "openssl rand -base64 32"
-ensure_secret RESTIC_PASSWORD restic_password "openssl rand -base64 32"
-ensure_secret POSTGRESQL_HA_SUPERUSER_PASSWORD postgresql_ha_superuser_password "openssl rand -base64 32"
-ensure_secret POSTGRESQL_HA_REPL_PASSWORD postgresql_ha_repl_password "openssl rand -base64 32"
-ensure_secret POSTGRESQL_HA_ADMIN_PASSWORD postgresql_ha_admin_password "openssl rand -base64 32"
-ensure_secret KEYCLOAK_DB_PASSWORD keycloak_db_password "openssl rand -base64 32"
-ensure_secret ORCHESTRATOR_DB_PASSWORD orchestrator_db_password "openssl rand -base64 32"
-ensure_secret GRAFANA_ADMIN_PASSWORD grafana_admin_password "openssl rand -base64 24"
-ensure_secret STEP_CA_PASSWORD step_ca_password "openssl rand -base64 32"
-ensure_secret STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl rand -base64 32"
-ensure_secret POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
-ensure_secret POWERDNS_API_KEY powerdns_api_key "openssl rand -base64 32"
-ensure_secret ARGOCD_ADMIN_PASSWORD argocd_admin_password "openssl rand -base64 24"
-ensure_secret CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32"
-SMTP_PASS=""
-MAXMIND_LICENSE_KEY=""
-
 if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   ROOT_TOKEN=$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')
   OPENBAO_CA="/tmp/openbao-ca.crt"
@@ -422,6 +396,32 @@ ensure_secret() {
     echo "Generated new secret: ${key}"
   fi
 }
+
+# ---------------------------------------------------------------------------
+# 2. Platform secrets
+# ---------------------------------------------------------------------------
+log_info "=== Generating and storing platform secrets in ${SECRETS_BACKEND} ==="
+
+ensure_secret JWT_SECRET jwt_secret "openssl rand -base64 32"
+ensure_secret API_KEY_HASH_SECRET api_key_hash_secret "openssl rand -base64 32"
+ensure_secret LICENSE_SECRET license_secret "openssl rand -base64 32"
+ensure_secret POSTGRES_PASSWORD postgres_password "openssl rand -base64 32"
+ensure_secret REDIS_PASSWORD redis_password "openssl rand -base64 32"
+ensure_secret RESTIC_PASSWORD restic_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_SUPERUSER_PASSWORD postgresql_ha_superuser_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_REPL_PASSWORD postgresql_ha_repl_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_ADMIN_PASSWORD postgresql_ha_admin_password "openssl rand -base64 32"
+ensure_secret KEYCLOAK_DB_PASSWORD keycloak_db_password "openssl rand -base64 32"
+ensure_secret ORCHESTRATOR_DB_PASSWORD orchestrator_db_password "openssl rand -base64 32"
+ensure_secret GRAFANA_ADMIN_PASSWORD grafana_admin_password "openssl rand -base64 24"
+ensure_secret STEP_CA_PASSWORD step_ca_password "openssl rand -base64 32"
+ensure_secret STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl rand -base64 32"
+ensure_secret POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
+ensure_secret POWERDNS_API_KEY powerdns_api_key "openssl rand -base64 32"
+ensure_secret ARGOCD_ADMIN_PASSWORD argocd_admin_password "openssl rand -base64 24"
+ensure_secret CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32"
+SMTP_PASS=""
+MAXMIND_LICENSE_KEY=""
 
 ensure_secret VPN_WSTUNNEL_PREFIX vpn_wstunnel_prefix "openssl rand -hex 32"
 ensure_secret VPN_WG_EASY_UI_PASSWORD vpn_wg_easy_ui_password "openssl rand -base64 24"
