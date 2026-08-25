@@ -34,8 +34,6 @@ GATEWAY="${GATEWAY:-192.168.100.1}"
 DOMAIN="${DOMAIN:-armands.dev}"
 ORCHESTRATOR_PUBLIC_URL="${ORCHESTRATOR_PUBLIC_URL:-https://orchestrator.${DOMAIN}}"
 KEYCLOAK_HOSTNAME="${KEYCLOAK_HOSTNAME:-auth.${DOMAIN}}"
-VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"
-VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD:-$(openssl rand -base64 24)}"
 VPN_DOMAIN="vpn.${DOMAIN}"
 WEB_PORT="${WEB_PORT:-8082}"
 
@@ -288,24 +286,24 @@ fi
 # ---------------------------------------------------------------------------
 log_info "=== Generating and storing platform secrets in ${SECRETS_BACKEND} ==="
 
-JWT_SECRET=$(openssl rand -base64 32)
-API_KEY_HASH_SECRET=$(openssl rand -base64 32)
-LICENSE_SECRET=$(openssl rand -base64 32)
-POSTGRES_PASSWORD=$(openssl rand -base64 32)
-REDIS_PASSWORD=$(openssl rand -base64 32)
-RESTIC_PASSWORD=$(openssl rand -base64 32)
-POSTGRESQL_HA_SUPERUSER_PASSWORD=$(openssl rand -base64 32)
-POSTGRESQL_HA_REPL_PASSWORD=$(openssl rand -base64 32)
-POSTGRESQL_HA_ADMIN_PASSWORD=$(openssl rand -base64 32)
-KEYCLOAK_DB_PASSWORD=$(openssl rand -base64 32)
-ORCHESTRATOR_DB_PASSWORD=$(openssl rand -base64 32)
-GRAFANA_ADMIN_PASSWORD=$(openssl rand -base64 24)
-STEP_CA_PASSWORD=$(openssl rand -base64 32)
-STEP_CA_PROVISIONER_PASSWORD=$(openssl rand -base64 32)
-POWERDNS_DB_PASSWORD=$(openssl rand -base64 32)
-POWERDNS_API_KEY=$(openssl rand -base64 32)
-ARGOCD_ADMIN_PASSWORD=$(openssl rand -base64 24)
-CEPH_RGW_PASSWORD=$(openssl rand -base64 32)
+ensure_secret JWT_SECRET jwt_secret "openssl rand -base64 32"
+ensure_secret API_KEY_HASH_SECRET api_key_hash_secret "openssl rand -base64 32"
+ensure_secret LICENSE_SECRET license_secret "openssl rand -base64 32"
+ensure_secret POSTGRES_PASSWORD postgres_password "openssl rand -base64 32"
+ensure_secret REDIS_PASSWORD redis_password "openssl rand -base64 32"
+ensure_secret RESTIC_PASSWORD restic_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_SUPERUSER_PASSWORD postgresql_ha_superuser_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_REPL_PASSWORD postgresql_ha_repl_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_ADMIN_PASSWORD postgresql_ha_admin_password "openssl rand -base64 32"
+ensure_secret KEYCLOAK_DB_PASSWORD keycloak_db_password "openssl rand -base64 32"
+ensure_secret ORCHESTRATOR_DB_PASSWORD orchestrator_db_password "openssl rand -base64 32"
+ensure_secret GRAFANA_ADMIN_PASSWORD grafana_admin_password "openssl rand -base64 24"
+ensure_secret STEP_CA_PASSWORD step_ca_password "openssl rand -base64 32"
+ensure_secret STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl rand -base64 32"
+ensure_secret POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
+ensure_secret POWERDNS_API_KEY powerdns_api_key "openssl rand -base64 32"
+ensure_secret ARGOCD_ADMIN_PASSWORD argocd_admin_password "openssl rand -base64 24"
+ensure_secret CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32"
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
 
@@ -383,40 +381,62 @@ store_secret() {
   esac
 }
 
-store_secret jwt_secret "$JWT_SECRET"
-store_secret api_key_hash_secret "$API_KEY_HASH_SECRET"
-store_secret license_secret "$LICENSE_SECRET"
-store_secret postgres_password "$POSTGRES_PASSWORD"
-store_secret redis_password "$REDIS_PASSWORD"
-store_secret restic_password "$RESTIC_PASSWORD"
-store_secret postgresql_ha_superuser_password "$POSTGRESQL_HA_SUPERUSER_PASSWORD"
-store_secret postgresql_ha_repl_password "$POSTGRESQL_HA_REPL_PASSWORD"
-store_secret postgresql_ha_admin_password "$POSTGRESQL_HA_ADMIN_PASSWORD"
-store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
-store_secret orchestrator_db_password "$ORCHESTRATOR_DB_PASSWORD"
-store_secret grafana_admin_password "$GRAFANA_ADMIN_PASSWORD"
-store_secret step_ca_password "$STEP_CA_PASSWORD"
-store_secret step_ca_provisioner_password "$STEP_CA_PROVISIONER_PASSWORD"
-store_secret powerdns_db_password "$POWERDNS_DB_PASSWORD"
-store_secret powerdns_api_key "$POWERDNS_API_KEY"
-store_secret argocd_admin_password "$ARGOCD_ADMIN_PASSWORD"
-store_secret ceph_rgw_password "$CEPH_RGW_PASSWORD"
-store_secret smtp_pass "$SMTP_PASS"
-store_secret maxmind_license_key "$MAXMIND_LICENSE_KEY"
-store_secret vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
-store_secret vpn_wg_easy_ui_password "$VPN_WG_EASY_UI_PASSWORD"
+get_kv() {
+  local key="$1"
+  curl -fsS --cacert "$OPENBAO_CA" \
+    -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    "${OPENBAO_URL}/v1/secret/data/orchestrator/platform/${key}" 2>/dev/null | \
+    jq -r '.data.data.value // empty'
+}
+
+fetch_secret() {
+  local key="$1"
+  case "$SECRETS_BACKEND" in
+    infisical)
+      local name
+      name=$(to_backend_name "$key")
+      curl -fsS -H "Authorization: Bearer ${INFISICAL_TOKEN}" \
+        "${INFISICAL_API_URL%/}/api/v3/secrets/raw?workspaceId=${INFISICAL_PROJECT_ID}&environment=${INFISICAL_ENVIRONMENT}&secretPath=/&secretName=${name}" 2>/dev/null | \
+        jq -r '.secret.secretValue // empty'
+      ;;
+    bitwarden)
+      echo ""
+      ;;
+    *) get_kv "$key" ;;
+  esac
+}
+
+ensure_secret() {
+  local var_name="$1"
+  local key="$2"
+  local default_cmd="$3"
+  local existing value
+  existing=$(fetch_secret "$key" 2>/dev/null || true)
+  if [[ -n "$existing" ]]; then
+    printf -v "$var_name" '%s' "$existing"
+    echo "Reusing existing secret: ${key}"
+  else
+    value=$(eval "$default_cmd")
+    printf -v "$var_name" '%s' "$value"
+    store_secret "$key" "$value"
+    echo "Generated new secret: ${key}"
+  fi
+}
+
+ensure_secret VPN_WSTUNNEL_PREFIX vpn_wstunnel_prefix "openssl rand -hex 32"
+ensure_secret VPN_WG_EASY_UI_PASSWORD vpn_wg_easy_ui_password "openssl rand -base64 24"
 
 # Bootstrap credentials for setup-orchestrator.sh (optional one-click config)
 ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
 ORCHESTRATOR_ADMIN_EMAIL="${ORCHESTRATOR_ADMIN_EMAIL:-admin@${DOMAIN}}"
 ORCHESTRATOR_ORG_NAME="${ORCHESTRATOR_ORG_NAME:-Homelab}"
-ORCHESTRATOR_ADMIN_PASSWORD="${ORCHESTRATOR_ADMIN_PASSWORD:-$(openssl rand -base64 24)}"
+ensure_secret ORCHESTRATOR_ADMIN_PASSWORD orchestrator_admin_password "openssl rand -base64 24"
 ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
 
+# Tokens and identifiers are not generated; store/update them each run.
 store_secret proxmox_token_id "$PM_API_TOKEN_ID"
 store_secret proxmox_token_secret "$PM_API_TOKEN_SECRET"
 store_secret cloudflare_api_token "${CF_API_TOKEN:-}"
-store_secret orchestrator_admin_password "$ORCHESTRATOR_ADMIN_PASSWORD"
 store_secret orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
 store_secret orchestrator_org_name "$ORCHESTRATOR_ORG_NAME"
 
