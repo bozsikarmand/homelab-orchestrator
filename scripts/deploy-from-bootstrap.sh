@@ -50,7 +50,7 @@ ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
 VPN_IP="192.168.100.104"
-EDGE_IP="192.168.100.105"
+EDGE_IP="192.168.100.104"
 POSTGRESQL_HA_IP="192.168.100.105"
 REDIS_CLUSTER_IPS=("192.168.100.106" "192.168.100.107" "192.168.100.108")
 REDIS_CLUSTER_NODES=""
@@ -110,7 +110,7 @@ run_on() {
       -o UserKnownHostsFile=/dev/null \
       -o ServerAliveInterval=30 \
       -o ServerAliveCountMax=3 \
-      "deploy@${host}" "export NO_COLOR=1 TF_CLI_ARGS='-no-color' TERM=dumb; $*"
+      "deploy@${host}" "export NO_COLOR=1 TF_CLI_ARGS='-no-color' TERM=dumb XDG_RUNTIME_DIR=/run/user/\$(id -u deploy); $*"
 }
 
 scp_to() {
@@ -689,7 +689,6 @@ terraform_run
 
 if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   wait_for_ssh "$ORCHESTRATOR_IP"
-  wait_for_cloud_init "$ORCHESTRATOR_IP"
 
   log_info "Ensuring rsync is installed on orchestrator VM..."
   run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
@@ -1047,6 +1046,7 @@ export TF_VAR_ip_address="${TRAEFIK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_orchestrator_api_url="http://${ORCHESTRATOR_IP}:3003"
 terraform init -input=false
 terraform_run
 
@@ -1058,6 +1058,10 @@ fi
 # 12. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
 if [[ "$SKIP_EDGE" != "true" ]]; then
+  if [[ -z "${TF_VAR_cloudflare_tunnel_token:-}" ]]; then
+    log_warn "Cloudflare Tunnel token is not set; skipping Edge deployment"
+    SKIP_EDGE=true
+  else
   log_info "=== Deploying Cloudflare Edge ==="
   cd "$TERRAFORM_DIR/workspaces/edge"
   update_workspace_env edge
@@ -1080,6 +1084,7 @@ if [[ "$SKIP_EDGE" != "true" ]]; then
     else
       log_warn "Cloudflare Tunnel service is not active; check Edge VM manually"
     fi
+  fi
   fi
 else
   log_info "Skipping Cloudflare Edge (--skip-edge)"
