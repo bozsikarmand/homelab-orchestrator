@@ -11,6 +11,9 @@ export LC_ALL=C
 export NO_COLOR=1
 export TF_CLI_ARGS="-no-color"
 export TERM=dumb
+# Use a local plugin cache so Terraform does not have to re-download providers
+# for every workspace (GitHub downloads time out from this VM).
+export TF_PLUGIN_CACHE_DIR="/home/deploy/.terraform.d/plugin-cache"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
