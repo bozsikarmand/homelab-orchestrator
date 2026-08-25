@@ -161,17 +161,17 @@ module "provisioner_openbao" {
   bastion_host             = var.ssh_jump_host
   bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
-  api_addr             = "${var.openbao_enable_tls ? "https" : "http"}://${module.openbao_vm.ip_address}:8200"
-  enable_tls           = var.openbao_enable_tls
-  enable_ui            = var.openbao_enable_ui
-  storage_backend      = var.openbao_storage_backend
-  admin_password         = var.openbao_admin_password
-  kv_mount_path          = var.openbao_kv_mount_path
-  enable_database_engine = var.openbao_enable_database_engine
-  enable_audit_log       = var.openbao_enable_audit_log
-  shamir_shares          = var.openbao_shamir_shares
-  shamir_threshold       = var.openbao_shamir_threshold
-  openbao_version        = var.software_version
+  api_addr                 = "${var.openbao_enable_tls ? "https" : "http"}://${module.openbao_vm.ip_address}:8200"
+  enable_tls               = var.openbao_enable_tls
+  enable_ui                = var.openbao_enable_ui
+  storage_backend          = var.openbao_storage_backend
+  admin_password           = var.openbao_admin_password
+  kv_mount_path            = var.openbao_kv_mount_path
+  enable_database_engine   = var.openbao_enable_database_engine
+  enable_audit_log         = var.openbao_enable_audit_log
+  shamir_shares            = var.openbao_shamir_shares
+  shamir_threshold         = var.openbao_shamir_threshold
+  openbao_version          = var.software_version
 }
 
 # ---------------------------------------------------------------------------

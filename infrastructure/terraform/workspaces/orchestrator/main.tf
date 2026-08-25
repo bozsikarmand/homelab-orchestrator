@@ -64,26 +64,26 @@ module "cloud_init_orchestrator" {
 module "orchestrator_vm" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name              = "homelab-orchestrator"
-  vm_id                = var.vm_id
-  target_node          = var.proxmox_node
-  storage_pool         = var.storage_pool
-  ip_address           = var.ip_address
-  gateway              = var.gateway
-  cloud_init_ssh_keys  = var.ssh_public_keys
-  cloud_init_user_data = module.cloud_init_orchestrator.user_data
-  cpu_cores            = 2
-  memory_mb            = 4096
-  disk_size            = "120G"
-  network_bridge       = var.network_bridge
+  vm_name               = "homelab-orchestrator"
+  vm_id                 = var.vm_id
+  target_node           = var.proxmox_node
+  storage_pool          = var.storage_pool
+  ip_address            = var.ip_address
+  gateway               = var.gateway
+  cloud_init_ssh_keys   = var.ssh_public_keys
+  cloud_init_user_data  = module.cloud_init_orchestrator.user_data
+  cpu_cores             = 2
+  memory_mb             = 4096
+  disk_size             = "120G"
+  network_bridge        = var.network_bridge
   cloud_image_datastore = var.cloud_image_datastore
   cloud_init_datastore  = var.cloud_init_datastore
-  ssh_private_key_path = var.ssh_private_key_path
-  ssh_jump_host        = var.ssh_jump_host
-  ssh_bastion_user     = var.ssh_bastion_user
-  ssh_bastion_key_path = var.ssh_bastion_key_path
-  startup_order        = 10
-  tags                 = ["homelab", "base-infra", "orchestrator", "terraform"]
+  ssh_private_key_path  = var.ssh_private_key_path
+  ssh_jump_host         = var.ssh_jump_host
+  ssh_bastion_user      = var.ssh_bastion_user
+  ssh_bastion_key_path  = var.ssh_bastion_key_path
+  startup_order         = 10
+  tags                  = ["homelab", "base-infra", "orchestrator", "terraform"]
 }
 
 # ---------------------------------------------------------------------------

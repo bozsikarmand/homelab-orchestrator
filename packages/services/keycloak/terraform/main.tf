@@ -183,19 +183,19 @@ module "provisioner_keycloak" {
   source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-keycloak"
   depends_on = [module.keycloak_vm]
 
-  ssh_host             = module.keycloak_vm.ip_address
-  ssh_private_key_path = var.ssh_private_key_path
+  ssh_host                 = module.keycloak_vm.ip_address
+  ssh_private_key_path     = var.ssh_private_key_path
   bastion_host             = var.ssh_jump_host
   bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
-  domain               = var.keycloak_hostname
-  admin_user           = var.keycloak_admin_user
-  admin_password       = var.keycloak_admin_password
-  db_password          = var.keycloak_db_password
-  keycloak_version     = var.software_version
-  realm_name           = var.keycloak_realm
-  client_id            = var.keycloak_orchestrator_client_id
-  orchestrator_url     = local.public_base
+  domain                   = var.keycloak_hostname
+  admin_user               = var.keycloak_admin_user
+  admin_password           = var.keycloak_admin_password
+  db_password              = var.keycloak_db_password
+  keycloak_version         = var.software_version
+  realm_name               = var.keycloak_realm
+  client_id                = var.keycloak_orchestrator_client_id
+  orchestrator_url         = local.public_base
   client_redirect_uris = compact([
     local.public_base != "" ? "${local.public_base}/auth/callback" : "",
     "http://localhost:8080/auth/callback",

@@ -127,17 +127,17 @@ variable "software_version" {
 module "docs_vm" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  name             = "homelab-docs"
-  vm_id            = var.vm_id
-  node_name        = var.proxmox_node
-  ip_address       = var.ip_address
-  gateway          = var.gateway
-  cores            = 1
-  memory           = 1024
-  disk_size        = 10
-  storage_pool     = var.storage_pool
-  user_data        = module.cloud_init_docs.user_data
-  ssh_public_keys  = var.ssh_public_keys
+  name            = "homelab-docs"
+  vm_id           = var.vm_id
+  node_name       = var.proxmox_node
+  ip_address      = var.ip_address
+  gateway         = var.gateway
+  cores           = 1
+  memory          = 1024
+  disk_size       = 10
+  storage_pool    = var.storage_pool
+  user_data       = module.cloud_init_docs.user_data
+  ssh_public_keys = var.ssh_public_keys
 }
 
 module "cloud_init_docs" {

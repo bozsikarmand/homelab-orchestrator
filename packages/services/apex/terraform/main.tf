@@ -424,8 +424,8 @@ locals {
   web_ip = local.is_single ? local.db_ip : (var.web_ip_address != "" ? split("/", var.web_ip_address)[0] : "")
 
   # SSH keys: resolve single vs multi-VM mode
-  eff_db_ssh_keys     = local.is_single ? var.ssh_public_keys : var.db_ssh_public_keys
-  eff_db_ssh_key_path = local.is_single ? var.ssh_private_key_path : var.db_ssh_private_key_path
+  eff_db_ssh_keys      = local.is_single ? var.ssh_public_keys : var.db_ssh_public_keys
+  eff_db_ssh_key_path  = local.is_single ? var.ssh_private_key_path : var.db_ssh_private_key_path
   eff_web_ssh_keys     = local.is_single ? var.ssh_public_keys : var.web_ssh_public_keys
   eff_web_ssh_key_path = local.is_single ? var.ssh_private_key_path : var.web_ssh_private_key_path
 
@@ -594,10 +594,10 @@ module "provisioner_db" {
   source     = "./modules/provisioner-db"
   depends_on = [module.db_vm, module.openbao_agent_db]
 
-  ssh_host             = module.db_vm.ip_address
-  ssh_private_key_path = local.eff_db_ssh_key_path
-  bastion_host         = var.ssh_jump_host
-  bastion_user         = var.ssh_bastion_user
+  ssh_host                 = module.db_vm.ip_address
+  ssh_private_key_path     = local.eff_db_ssh_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
 
   # Oracle Database
@@ -607,7 +607,7 @@ module "provisioner_db" {
   oracle_pdb     = local.oracle_pdb
 
   # APEX
-  apex_version    = var.apex_version
+  apex_version     = var.apex_version
   apex_admin_email = var.apex_admin_email
 
   # Network — single-VM: web provisioner connects to localhost, but DB still needs the IP for grants
@@ -684,10 +684,10 @@ module "provisioner_web" {
   depends_on = [module.db_vm, module.web_vm, module.provisioner_db, module.openbao_agent_web]
 
   # Single-VM: runs on the same host as the DB
-  ssh_host             = local.is_single ? module.db_vm.ip_address : module.web_vm[0].ip_address
-  ssh_private_key_path = local.is_single ? local.eff_db_ssh_key_path : local.eff_web_ssh_key_path
-  bastion_host         = var.ssh_jump_host
-  bastion_user         = var.ssh_bastion_user
+  ssh_host                 = local.is_single ? module.db_vm.ip_address : module.web_vm[0].ip_address
+  ssh_private_key_path     = local.is_single ? local.eff_db_ssh_key_path : local.eff_web_ssh_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
 
   # Database connection — single-VM: localhost, multi-VM: DB VM IP

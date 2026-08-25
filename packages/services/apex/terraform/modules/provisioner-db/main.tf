@@ -295,7 +295,7 @@ resource "null_resource" "update_apex_smtp" {
   }
 
   provisioner "file" {
-    content     = templatefile("${path.module}/scripts/sql/update-apex-smtp.sql", {
+    content = templatefile("${path.module}/scripts/sql/update-apex-smtp.sql", {
       ORACLE_PDB = var.oracle_pdb
       SMTP_HOST  = var.smtp_host
       SMTP_PORT  = var.smtp_port
