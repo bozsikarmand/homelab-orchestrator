@@ -100,7 +100,7 @@ variable "oracle_groups" {
 variable "vm_memory_mb" {
   description = "VM memory in MB (used to calculate appropriate hugepages allocation)"
   type        = number
-  default     = 16384  # 16GB default
+  default     = 16384 # 16GB default
 
   validation {
     condition     = var.vm_memory_mb >= 8192

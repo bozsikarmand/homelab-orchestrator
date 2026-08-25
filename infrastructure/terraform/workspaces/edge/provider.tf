@@ -14,7 +14,8 @@ provider "proxmox" {
   insecure  = var.proxmox_insecure
 
   ssh {
-    username = "root"
-    agent    = true
+    username    = "root"
+    agent       = false
+    private_key = file("/home/deploy/.ssh/id_rsa")
   }
 }

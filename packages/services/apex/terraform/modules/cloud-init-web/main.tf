@@ -66,7 +66,7 @@ locals {
           groups              = "wheel,adm,systemd-journal"
           sudo                = "ALL=(ALL) NOPASSWD:ALL"
           shell               = "/bin/bash"
-          lock_passwd         = var.password_hash == null  # false if password is set
+          lock_passwd         = var.password_hash == null # false if password is set
           ssh_authorized_keys = var.ssh_authorized_keys
         },
         var.password_hash != null ? { passwd = var.password_hash } : {}

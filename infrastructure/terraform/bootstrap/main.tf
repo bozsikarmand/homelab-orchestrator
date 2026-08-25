@@ -9,9 +9,9 @@ terraform {
 }
 
 provider "proxmox" {
-  endpoint   = var.proxmox_api_url
-  api_token  = "${var.proxmox_api_token_id}=${var.proxmox_api_token_secret}"
-  insecure   = var.proxmox_insecure
+  endpoint  = var.proxmox_api_url
+  api_token = "${var.proxmox_api_token_id}=${var.proxmox_api_token_secret}"
+  insecure  = var.proxmox_insecure
 
   ssh {
     username = "root"
@@ -40,28 +40,28 @@ module "cloud_init" {
 module "vm" {
   source = "../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name              = var.bootstrap_hostname
-  vm_id                = var.bootstrap_vm_id
-  target_node          = var.proxmox_node
-  storage_pool         = var.storage_pool
-  ip_address           = var.bootstrap_ip
-  gateway              = var.gateway
-  dns_servers          = var.dns_servers
-  cloud_init_user      = "deploy"
-  cloud_init_ssh_keys  = var.ssh_public_keys
-  cloud_init_user_data = module.cloud_init.user_data
-  cpu_cores            = 2
-  memory_mb            = 2048
-  disk_size            = "40G"
+  vm_name               = var.bootstrap_hostname
+  vm_id                 = var.bootstrap_vm_id
+  target_node           = var.proxmox_node
+  storage_pool          = var.storage_pool
+  ip_address            = var.bootstrap_ip
+  gateway               = var.gateway
+  dns_servers           = var.dns_servers
+  cloud_init_user       = "deploy"
+  cloud_init_ssh_keys   = var.ssh_public_keys
+  cloud_init_user_data  = module.cloud_init.user_data
+  cpu_cores             = 2
+  memory_mb             = 2048
+  disk_size             = "40G"
   cloud_image_datastore = var.file_storage_pool
   cloud_init_datastore  = var.file_storage_pool
-  ssh_private_key_path = var.ssh_private_key_path
-  ssh_jump_host        = var.ssh_jump_host
-  ssh_bastion_user     = var.ssh_bastion_user
-  ssh_bastion_key_path = var.ssh_bastion_key_path
-  network_bridge       = var.network_bridge
-  startup_order        = 1
-  tags                 = ["homelab", "bootstrap", "terraform"]
+  ssh_private_key_path  = var.ssh_private_key_path
+  ssh_jump_host         = var.ssh_jump_host
+  ssh_bastion_user      = var.ssh_bastion_user
+  ssh_bastion_key_path  = var.ssh_bastion_key_path
+  network_bridge        = var.network_bridge
+  startup_order         = 1
+  tags                  = ["homelab", "bootstrap", "terraform"]
 }
 
 resource "null_resource" "provision_bootstrap" {
