@@ -436,34 +436,38 @@ list_storage_pools() {
     jq -r '.data[] | select(.content | contains("images")) | .storage' || true
 }
 
-STORAGE_POOLS=()
-mapfile -t STORAGE_POOLS < <(list_storage_pools)
+if [[ -z "${STORAGE_POOL:-}" ]]; then
+  STORAGE_POOLS=()
+  mapfile -t STORAGE_POOLS < <(list_storage_pools)
 
-if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
-  echo "Available Proxmox storage pools for VM disks:"
-  for i in "${!STORAGE_POOLS[@]}"; do
-    echo "  $((i+1)). ${STORAGE_POOLS[$i]}"
-  done
-  prompt_input STORAGE_SELECTION "Select storage pool by number (or type a name) [1]: "
-  if [[ -z "$STORAGE_SELECTION" ]]; then
-    STORAGE_SELECTION="1"
-  fi
-  if [[ "$STORAGE_SELECTION" =~ ^[0-9]+$ && "$STORAGE_SELECTION" -ge 1 && "$STORAGE_SELECTION" -le ${#STORAGE_POOLS[@]} ]]; then
-    STORAGE_POOL="${STORAGE_POOLS[$((STORAGE_SELECTION-1))]}"
+  if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
+    echo "Available Proxmox storage pools for VM disks:"
+    for i in "${!STORAGE_POOLS[@]}"; do
+      echo "  $((i+1)). ${STORAGE_POOLS[$i]}"
+    done
+    prompt_input STORAGE_SELECTION "Select storage pool by number (or type a name) [1]: "
+    if [[ -z "$STORAGE_SELECTION" ]]; then
+      STORAGE_SELECTION="1"
+    fi
+    if [[ "$STORAGE_SELECTION" =~ ^[0-9]+$ && "$STORAGE_SELECTION" -ge 1 && "$STORAGE_SELECTION" -le ${#STORAGE_POOLS[@]} ]]; then
+      STORAGE_POOL="${STORAGE_POOLS[$((STORAGE_SELECTION-1))]}"
+    else
+      STORAGE_POOL="$STORAGE_SELECTION"
+    fi
   else
-    STORAGE_POOL="$STORAGE_SELECTION"
-  fi
-else
-  log_warn "Could not list storage pools from Proxmox; falling back to manual input"
-  prompt_input STORAGE_POOL "Proxmox storage pool for VM disks [local-lvm]: "
-  if [[ -z "$STORAGE_POOL" ]]; then
-    STORAGE_POOL="local-lvm"
+    log_warn "Could not list storage pools from Proxmox; falling back to manual input"
+    prompt_input STORAGE_POOL "Proxmox storage pool for VM disks [local-lvm]: "
+    if [[ -z "$STORAGE_POOL" ]]; then
+      STORAGE_POOL="local-lvm"
+    fi
   fi
 fi
 
-prompt_input FILE_STORAGE_POOL "Proxmox file storage pool for cloud-init snippets [local]: "
-if [[ -z "$FILE_STORAGE_POOL" ]]; then
-  FILE_STORAGE_POOL="local"
+if [[ -z "${FILE_STORAGE_POOL:-}" ]]; then
+  prompt_input FILE_STORAGE_POOL "Proxmox file storage pool for cloud-init snippets [local]: "
+  if [[ -z "$FILE_STORAGE_POOL" ]]; then
+    FILE_STORAGE_POOL="local"
+  fi
 fi
 
 log_info "Using Proxmox node '${PM_NODE}' with storage pool '${STORAGE_POOL}' (file storage: '${FILE_STORAGE_POOL}')"
