@@ -106,7 +106,7 @@ strip_ansi() {
 log_info() {
   local plain="[INFO]  $*"
   echo "$plain" >&3
-  if [[ -c /dev/tty ]]; then
+  if [[ -c /dev/tty ]] && printf '' > /dev/tty 2>/dev/null; then
     printf '%b%s%b\n' "$C_GREEN" "$plain" "$C_RESET" > /dev/tty
   else
     echo "$plain"
@@ -116,7 +116,7 @@ log_info() {
 log_warn() {
   local plain="[WARN]  $*"
   echo "$plain" >&3
-  if [[ -c /dev/tty ]]; then
+  if [[ -c /dev/tty ]] && printf '' > /dev/tty 2>/dev/null; then
     printf '%b%s%b\n' "$C_YELLOW" "$plain" "$C_RESET" > /dev/tty
   else
     echo "$plain" >&2
@@ -126,7 +126,7 @@ log_warn() {
 log_error() {
   local plain="[ERROR] $*"
   echo "$plain" >&3
-  if [[ -c /dev/tty ]]; then
+  if [[ -c /dev/tty ]] && printf '' > /dev/tty 2>/dev/null; then
     printf '%b%s%b\n' "$C_RED" "$plain" "$C_RESET" > /dev/tty
   else
     echo "$plain" >&2
@@ -147,7 +147,7 @@ prompt_input() {
   fi
   local out_target="/dev/tty"
   local in_source="/dev/tty"
-  if [[ ! -c "$out_target" ]]; then
+  if [[ ! -c "$out_target" ]] || ! printf '' > "$out_target" 2>/dev/null; then
     out_target="/dev/stderr"
     in_source="/dev/stdin"
   fi
