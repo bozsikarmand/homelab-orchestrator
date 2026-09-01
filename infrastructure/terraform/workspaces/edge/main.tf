@@ -9,7 +9,7 @@ terraform {
 variable "vm_id" {
   description = "VM ID for Cloudflare Edge"
   type        = number
-  default     = null
+  default     = 104
 }
 
 variable "ip_address" {
