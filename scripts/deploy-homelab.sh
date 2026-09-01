@@ -20,6 +20,70 @@ BOOTSTRAP_DIR="$REPO_ROOT/infrastructure/terraform/bootstrap"
 SECRETS_DIR="/tmp/opencode"
 
 # ---------------------------------------------------------------------------
+# Config file / CLI parsing
+# ---------------------------------------------------------------------------
+CONFIG_FILE=""
+DESTROY_ONLY=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --config)
+      CONFIG_FILE="${2:-}"
+      if [[ -z "$CONFIG_FILE" ]]; then
+        echo "[ERROR] --config requires a value" >&2
+        exit 1
+      fi
+      shift 2
+      ;;
+    --config=*)
+      CONFIG_FILE="${1#--config=}"
+      shift
+      ;;
+    --destroy)
+      DESTROY_ONLY=true
+      shift
+      ;;
+    *)
+      echo "[ERROR] Unknown argument: $1" >&2
+      echo "Usage: $0 [--config <file>] [--destroy]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+# Load a JSON config file into environment variables so prompt_input() can skip.
+load_config_file() {
+  local file="$1"
+  if [[ ! -f "$file" ]]; then
+    echo "[ERROR] Config file not found: $file" >&2
+    exit 1
+  fi
+  local json
+  if command -v jq >/dev/null 2>&1; then
+    json=$(jq -c '.' "$file" 2>/dev/null || true)
+  else
+    json=""
+  fi
+  if [[ -z "$json" ]]; then
+    echo "[ERROR] Config file must be valid JSON and jq must be installed: $file" >&2
+    exit 1
+  fi
+  # Flatten top-level keys to env vars (e.g. {"cf_api_token":"x"} -> CF_API_TOKEN=x)
+  local keys
+  keys=$(jq -r 'keys[]' <<< "$json" 2>/dev/null || true)
+  local key
+  for key in $keys; do
+    local env_name
+    env_name=$(echo "$key" | tr '[:lower:]' '[:upper:]')
+    export "$env_name=$(jq -r --arg k "$key" '.[$k] // empty' <<< "$json")"
+  done
+}
+
+if [[ -n "$CONFIG_FILE" ]]; then
+  load_config_file "$CONFIG_FILE"
+fi
+
+# ---------------------------------------------------------------------------
 # Terminal colours (kept out of the log file)
 # ---------------------------------------------------------------------------
 C_RESET='\033[0m'
@@ -71,10 +135,16 @@ log_error() {
 
 # Prompt the user on /dev/tty so prompts remain visible even when stdout and
 # stderr are being logged to a file. Fall back to stdin/stdout if no tty.
+# If the target variable is already non-empty (e.g. from --config), skip the prompt.
 prompt_input() {
   local var_name="$1"
   local message="$2"
   local secret="${3:-false}"
+  local current
+  current="${!var_name:-}"
+  if [[ -n "$current" ]]; then
+    return 0
+  fi
   local out_target="/dev/tty"
   local in_source="/dev/tty"
   if [[ ! -c "$out_target" ]]; then
@@ -227,6 +297,31 @@ upsert_dns_cname() {
     cf_post "/zones/${zone_id}/dns_records" "$payload" >/dev/null
     log_info "Created DNS record: ${name}"
   fi
+}
+
+# Destroy all project VMs so a fresh deploy can reuse IPs and VM IDs.
+# The media LXC (ID 100) is explicitly excluded.
+destroy_existing_vms() {
+  local node="$1"
+  local bastion_key="$2"
+  local pm_host="$3"
+  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 150 199)
+
+  log_info "Stopping and destroying existing project VMs (excluding media LXC 100)..."
+  local ids_str
+  ids_str=$(IFS=, ; echo "${vm_ids[*]}")
+
+  if ! ssh -o BatchMode=yes \
+         -o StrictHostKeyChecking=accept-new \
+         -o UserKnownHostsFile=/dev/null \
+         -o IdentitiesOnly=yes \
+         -i "$bastion_key" \
+         "root@${pm_host}" \
+         "for vmid in ${ids_str}; do qm stop \$vmid 2>/dev/null || true; done; sleep 2; for vmid in ${ids_str}; do qm destroy \$vmid --destroy-unreferenced-disks 1 --purge 2>/dev/null || true; done"; then
+    log_error "Failed to destroy existing VMs on ${pm_host}"
+    exit 1
+  fi
+  log_info "Existing project VMs destroyed"
 }
 
 # Internal service IPs (must match workspace terraform.tfvars)
@@ -680,6 +775,14 @@ PM_HOST="${PM_API_URL#https://}"
 PM_HOST="${PM_HOST%%:*}"
 PM_HOST="${PM_HOST%%/*}"
 ORIGINAL_BASTION_KEY="$BASTION_KEY"
+
+# If requested, destroy all existing project VMs before creating anything new.
+if [[ "$DESTROY_ONLY" == "true" ]]; then
+  destroy_existing_vms "$PM_NODE" "$ORIGINAL_BASTION_KEY" "$PM_HOST"
+  log_info "Destroy complete. Exiting."
+  exit 0
+fi
+
 BASTION_KEY_PREFIX="$SECRETS_DIR/homelab-bastion"
 
 log_info "Generating a temporary unencrypted bastion key pair..."
@@ -998,6 +1101,9 @@ $TERRAFORM_BIN destroy -auto-approve -var-file="$SECRETS_DIR/ssh_public_keys.tfv
 
 log_info "Removing temporary deploy key files..."
 rm -f "$SECRETS_DIR/homelab-deploy" "$SECRETS_DIR/homelab-deploy.pub" "$SECRETS_DIR/ssh_public_keys.json" "$SECRETS_DIR/ssh_public_keys.tfvars"
+
+log_info "Removing temporary secret files from local disk..."
+rm -f "$SECRETS_DIR/cf_tunnel_token.txt" "$SECRETS_DIR/proxmox_token_id.txt" "$SECRETS_DIR/proxmox_token_secret.txt" "$SECRETS_DIR/vpn_wstunnel_prefix.txt" "$SECRETS_DIR/vpn_wg_easy_ui_password.txt"
 
 log_info "Removing temporary bastion key from Proxmox..."
 ssh -o StrictHostKeyChecking=accept-new \

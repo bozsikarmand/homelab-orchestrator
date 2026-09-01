@@ -482,10 +482,10 @@ export TF_VAR_extra_databases='[
   }
 ]'
 terraform init -input=false
-terraform_run \
-  -var "superuser_password=${POSTGRESQL_HA_SUPERUSER_PASSWORD}" \
-  -var "repl_password=${POSTGRESQL_HA_REPL_PASSWORD}" \
-  -var "admin_password=${POSTGRESQL_HA_ADMIN_PASSWORD}"
+export TF_VAR_superuser_password="${POSTGRESQL_HA_SUPERUSER_PASSWORD}"
+export TF_VAR_repl_password="${POSTGRESQL_HA_REPL_PASSWORD}"
+export TF_VAR_admin_password="${POSTGRESQL_HA_ADMIN_PASSWORD}"
+terraform_run
 
 if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   wait_for_ssh "$POSTGRESQL_HA_IP"
@@ -539,7 +539,8 @@ if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
     export TF_VAR_vm_id=$((106 + i))
     export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
     terraform init -input=false
-    terraform_run -var "redis_password=${REDIS_PASSWORD}"
+    export TF_VAR_redis_password="${REDIS_PASSWORD}"
+    terraform_run
     if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
       wait_for_ssh "$node_ip"
     fi
@@ -606,7 +607,8 @@ if [[ "$SKIP_MONITORING" != "true" ]]; then
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=109
   terraform init -input=false
-  terraform_run -var "grafana_admin_password=${GRAFANA_ADMIN_PASSWORD}"
+  export TF_VAR_grafana_admin_password="${GRAFANA_ADMIN_PASSWORD}"
+  terraform_run
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$MONITORING_IP"
@@ -638,9 +640,9 @@ if [[ "$SKIP_STEP_CA" != "true" ]]; then
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=110
   terraform init -input=false
-  terraform_run \
-    -var "ca_password=${STEP_CA_PASSWORD}" \
-    -var "provisioner_password=${STEP_CA_PROVISIONER_PASSWORD}"
+  export TF_VAR_ca_password="${STEP_CA_PASSWORD}"
+  export TF_VAR_provisioner_password="${STEP_CA_PROVISIONER_PASSWORD}"
+  terraform_run
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$STEP_CA_IP"
@@ -676,9 +678,9 @@ if [[ "$SKIP_POWERDNS" != "true" ]]; then
   export TF_VAR_db_name="powerdns"
   export TF_VAR_db_username="powerdns"
   terraform init -input=false
-  terraform_run \
-    -var "db_password=${POWERDNS_DB_PASSWORD}" \
-    -var "api_key=${POWERDNS_API_KEY}"
+  export TF_VAR_db_password="${POWERDNS_DB_PASSWORD}"
+  export TF_VAR_api_key="${POWERDNS_API_KEY}"
+  terraform_run
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$POWERDNS_IP"
@@ -1129,7 +1131,8 @@ if [[ "$SKIP_ARGOCD" != "true" ]]; then
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=113
   terraform init -input=false
-  terraform_run -var "argocd_admin_password=${ARGOCD_ADMIN_PASSWORD}"
+  export TF_VAR_argocd_admin_password="${ARGOCD_ADMIN_PASSWORD}"
+  terraform_run
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$ARGOCD_IP"
@@ -1161,7 +1164,8 @@ if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=114
   terraform init -input=false
-  terraform_run -var "rgw_password=${CEPH_RGW_PASSWORD}"
+  export TF_VAR_rgw_password="${CEPH_RGW_PASSWORD}"
+  terraform_run
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$CEPH_RGW_IP"
