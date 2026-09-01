@@ -965,26 +965,29 @@ bootstrap_ssh 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 log_info "Preparing directories on bootstrap VM..."
 bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
 
-# Clone the repositories using the forwarded SSH agent. The local machine's
-# agent already holds the selected repo key, and ForwardAgent is enabled for
-# the bootstrap host, so git on the bootstrap VM can authenticate without
-# copying the private key.
-log_info "Cloning repositories on bootstrap VM..."
-bootstrap_ssh 'bash -s' <<CLONEEOF
-set -euo pipefail
-sudo dnf install -y git 2>/dev/null || true
-mkdir -p /home/deploy/Projects
-cd /home/deploy/Projects
-log_warn() { echo "[WARN] $*" >&2; }
-rm -rf homelab-orchestrator homelab-core
-export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new \
-  -o UserKnownHostsFile=/dev/null"
-git clone --branch "${DEPLOY_BRANCH}" ${ORCH_URL}
-if ! git clone --branch "${DEPLOY_BRANCH}" ${CORE_URL} 2>/dev/null; then
-  log_warn "Branch ${DEPLOY_BRANCH} not found in ${CORE_URL}; falling back to default branch"
-  git clone ${CORE_URL}
+# Sync the local repositories to the bootstrap VM instead of cloning from a
+# remote. This avoids needing a Git deploy key on the bootstrap host and
+# guarantees the exact code being deployed is what is checked out locally.
+log_info "Syncing local repositories to bootstrap VM..."
+CORE_REPO_ROOT="$(cd "$REPO_ROOT/.." && pwd)/homelab-core"
+if [[ ! -d "$CORE_REPO_ROOT" ]]; then
+  log_error "Local homelab-core directory not found at ${CORE_REPO_ROOT}"
+  exit 1
 fi
-CLONEEOF
+bootstrap_ssh 'sudo dnf install -y rsync git 2>/dev/null || true && mkdir -p /home/deploy/Projects && rm -rf /home/deploy/Projects/homelab-orchestrator /home/deploy/Projects/homelab-core'
+bootstrap_rsync \
+  --exclude='.git' \
+  --exclude='node_modules' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  --exclude='.env' \
+  "$REPO_ROOT/" "bootstrap:/home/deploy/Projects/homelab-orchestrator/"
+bootstrap_rsync \
+  --exclude='.git' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  --exclude='.env' \
+  "$CORE_REPO_ROOT/" "bootstrap:/home/deploy/Projects/homelab-core/"
 
 bootstrap_rsync "$SSH_PRIVATE_KEY" "bootstrap:/home/deploy/.ssh/id_rsa"
 bootstrap_rsync "$SSH_PUBLIC_KEY" "bootstrap:/home/deploy/.ssh/id_rsa.pub"
