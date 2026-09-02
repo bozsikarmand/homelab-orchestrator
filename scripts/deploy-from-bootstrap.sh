@@ -1171,7 +1171,7 @@ if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
     wait_for_ssh "$CEPH_RGW_IP"
 
     log_info "Waiting for Ceph RGW to become healthy..."
-    if run_on "$CEPH_RGW_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080 >/dev/null 2>&1 || curl -fsS http://localhost:8080/admin >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+    if run_on "$CEPH_RGW_IP" "bash -c 'for i in {1..120}; do code=\$(curl -s -o /dev/null -w \"%{http_code}\" --max-time 5 http://localhost:8080 2>/dev/null); if [[ \"\$code\" == \"200\" || \"\$code\" == \"404\" ]]; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
       log_info "Ceph RGW is healthy"
     else
       log_error "Ceph RGW did not become healthy"
