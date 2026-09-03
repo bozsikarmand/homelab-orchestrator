@@ -92,6 +92,22 @@ log_info() { echo "[INFO]  $*"; }
 log_warn() { echo "[WARN]  $*" >&2; }
 log_error() { echo "[ERROR] $*" >&2; }
 
+# Provider downloads from the bootstrap VM are flaky (connection resets from
+# releases.hashicorp.com). Retry init a few times before giving up; once a
+# provider lands in the shared plugin cache subsequent workspaces are instant.
+terraform_init() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if terraform init -input=false; then
+      return 0
+    fi
+    log_warn "terraform init failed (attempt $attempt/5); retrying..."
+    sleep 5
+  done
+  log_error "terraform init failed after 5 attempts"
+  return 1
+}
+
 terraform_run() {
   local extra_args=("$@")
   if [[ "$TERRAFORM_ACTION" == "plan" ]]; then
@@ -278,7 +294,7 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-  terraform init -input=false
+  terraform_init
   terraform_run
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
@@ -553,7 +569,7 @@ if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
     export TF_VAR_node_index="${i}"
     export TF_VAR_vm_id=$((106 + i))
     export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
-    terraform init -input=false
+    terraform_init
     export TF_VAR_redis_password="${REDIS_PASSWORD}"
     terraform_run
     if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
@@ -621,7 +637,7 @@ if [[ "$SKIP_MONITORING" != "true" ]]; then
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=109
-  terraform init -input=false
+  terraform_init
   export TF_VAR_grafana_admin_password="${GRAFANA_ADMIN_PASSWORD}"
   terraform_run
 
@@ -654,7 +670,7 @@ if [[ "$SKIP_STEP_CA" != "true" ]]; then
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=110
-  terraform init -input=false
+  terraform_init
   export TF_VAR_ca_password="${STEP_CA_PASSWORD}"
   export TF_VAR_provisioner_password="${STEP_CA_PROVISIONER_PASSWORD}"
   terraform_run
@@ -692,7 +708,7 @@ if [[ "$SKIP_POWERDNS" != "true" ]]; then
   export TF_VAR_db_port="5433"
   export TF_VAR_db_name="powerdns"
   export TF_VAR_db_username="powerdns"
-  terraform init -input=false
+  terraform_init
   export TF_VAR_db_password="${POWERDNS_DB_PASSWORD}"
   export TF_VAR_api_key="${POWERDNS_API_KEY}"
   terraform_run
@@ -1081,7 +1097,7 @@ if [[ "$SKIP_WIREGUARD" != "true" ]]; then
     { "name": "laptop", "allowed_ips": "0.0.0.0/0" },
     { "name": "phone", "allowed_ips": "0.0.0.0/0" }
   ]'
-  terraform init -input=false
+  terraform_init
   terraform_run
 
   wait_for_ssh "$WIREGUARD_IP"
@@ -1137,7 +1153,7 @@ if [[ "$SKIP_EDGE" != "true" ]]; then
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=104
   export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
-  terraform init -input=false
+  terraform_init
   terraform_run
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
@@ -1169,9 +1185,21 @@ if [[ "$SKIP_ARGOCD" != "true" ]]; then
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=113
-  terraform init -input=false
+  terraform_init
   export TF_VAR_argocd_admin_password="${ARGOCD_ADMIN_PASSWORD}"
-  terraform_run
+  if ! terraform_run; then
+    # Expected on the first apply: the ArgoCD cloud-init reboots into the RHCK
+    # kernel, which drops the remote-exec connection mid-provisioning ("remote
+    # command exited without exit status"). The VM comes back on the right
+    # kernel, so a second apply passes the cloud-init wait and continues.
+    if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+      log_warn "ArgoCD apply failed (RHCK reboot drops the provisioner connection); retrying once..."
+      sleep 45
+      terraform_run
+    else
+      exit 1
+    fi
+  fi
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$ARGOCD_IP"
@@ -1202,7 +1230,7 @@ if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_vm_id=114
-  terraform init -input=false
+  terraform_init
   export TF_VAR_rgw_password="${CEPH_RGW_PASSWORD}"
   terraform_run
 
