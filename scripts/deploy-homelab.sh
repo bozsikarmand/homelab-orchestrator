@@ -345,6 +345,9 @@ KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
 EDGE_IP="192.168.100.104"
 WIREGUARD_IP="192.168.100.112"
+MONITORING_IP="192.168.100.109"
+ARGOCD_IP="192.168.100.113"
+CEPH_RGW_IP="192.168.100.114"
 
 configure_tunnel_routes() {
   local account_id="$1"
@@ -354,13 +357,22 @@ configure_tunnel_routes() {
   payload=$(jq -n \
     --arg orch "orchestrator.${domain}" \
     --arg auth "auth.${domain}" \
+    --arg argocd "argocd.${domain}" \
+    --arg rgw "rgw.${domain}" \
+    --arg grafana "grafana.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
+    --arg argocd_service "http://${ARGOCD_IP}:30080" \
+    --arg rgw_service "http://${CEPH_RGW_IP}:8080" \
+    --arg grafana_service "http://${MONITORING_IP}:3000" \
     '{
       config: {
         ingress: [
           {hostname: $orch, service: $orch_service},
           {hostname: $auth, service: $auth_service},
+          {hostname: $argocd, service: $argocd_service},
+          {hostname: $rgw, service: $rgw_service},
+          {hostname: $grafana, service: $grafana_service},
           {service: "http_status:404"}
         ]
       }
@@ -613,6 +625,9 @@ log_info "Cloudflare tunnel routes configured"
 
 upsert_dns_cname "$CF_ZONE_ID" "orchestrator.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "auth.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "argocd.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "rgw.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "grafana.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 
 create_access_app() {
   local account_id="$1"
@@ -687,6 +702,9 @@ create_access_app() {
 log_info "Creating Cloudflare Access applications..."
 create_access_app "$CF_ACCOUNT_ID" "Homelab Orchestrator" "orchestrator.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab Auth" "auth.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab ArgoCD" "argocd.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab RGW" "rgw.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab Grafana" "grafana.${DOMAIN}" "$CF_ACCESS_EMAIL"
 
 # Generate VPN secrets
 VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"

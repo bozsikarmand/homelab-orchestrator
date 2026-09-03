@@ -738,6 +738,38 @@ rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHos
   --exclude='*.tfstate*' \
   /home/deploy/Projects/homelab-core/ "deploy@${ORCHESTRATOR_IP}:/home/deploy/Projects/homelab-core/"
 
+# The API container and in-container Terraform need a real SSH key file on the
+# orchestrator host (SSH_KEY_PATH points at /home/deploy/.ssh/id_rsa). Copy the
+# deploy key that is already authorized on every workspace VM.
+log_info "Copying deploy SSH key to orchestrator VM..."
+scp_to "$ORCHESTRATOR_IP" /home/deploy/.ssh/id_rsa /home/deploy/.ssh/id_rsa
+scp_to "$ORCHESTRATOR_IP" /home/deploy/.ssh/id_rsa.pub /home/deploy/.ssh/id_rsa.pub
+run_on "$ORCHESTRATOR_IP" 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/id_rsa && chmod 644 /home/deploy/.ssh/id_rsa.pub'
+
+# The orchestrator API verifies the Proxmox TLS certificate in production
+# (insecure TLS is rejected when NODE_ENV=production). Fetch the PVE cluster CA
+# so the API container can trust it via NODE_EXTRA_CA_CERTS.
+PM_HOST="${PM_API_URL#https://}"
+PM_HOST="${PM_HOST%%:*}"
+PM_HOST="${PM_HOST%%/*}"
+log_info "Fetching Proxmox CA certificate..."
+ssh -i /home/deploy/.ssh/homeserver \
+    -o StrictHostKeyChecking=accept-new \
+    -o UserKnownHostsFile=/dev/null \
+    "root@${PM_HOST}" 'cat /etc/pve/pve-root-ca.pem' > /tmp/pve-ca.crt
+scp_to "$ORCHESTRATOR_IP" /tmp/pve-ca.crt /home/deploy/Projects/homelab-orchestrator/secrets/pve-ca.crt
+rm -f /tmp/pve-ca.crt
+run_on "$ORCHESTRATOR_IP" 'chmod 644 /home/deploy/Projects/homelab-orchestrator/secrets/pve-ca.crt'
+
+# Authorize the deploy key on the Proxmox host as well so in-container
+# Terraform can open SSH connections to the node (file provisioner).
+log_info "Authorizing deploy key on Proxmox host..."
+ssh -i /home/deploy/.ssh/homeserver \
+    -o StrictHostKeyChecking=accept-new \
+    -o UserKnownHostsFile=/dev/null \
+    "root@${PM_HOST}" \
+    "grep -qF '$(cat /home/deploy/.ssh/id_rsa.pub)' /root/.ssh/authorized_keys 2>/dev/null || echo '$(cat /home/deploy/.ssh/id_rsa.pub)' >> /root/.ssh/authorized_keys"
+
 # Prepare secrets on orchestrator
 ORCHESTRATOR_REPO="/home/deploy/Projects/homelab-orchestrator"
 run_on "$ORCHESTRATOR_IP" "mkdir -p ${ORCHESTRATOR_REPO}/secrets"
@@ -800,6 +832,7 @@ SMTP_FROM=
 SECRETS_BACKEND=${SECRETS_BACKEND}
 OPENBAO_URL=${OPENBAO_URL:-}
 OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
+NODE_EXTRA_CA_CERTS=/run/secrets/pve-ca.crt
 INFISICAL_API_URL=${INFISICAL_API_URL:-}
 INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
 INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT:-}
@@ -832,6 +865,7 @@ SMTP_FROM=
 SECRETS_BACKEND=${SECRETS_BACKEND}
 OPENBAO_URL=${OPENBAO_URL:-}
 OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
+NODE_EXTRA_CA_CERTS=/run/secrets/pve-ca.crt
 INFISICAL_API_URL=${INFISICAL_API_URL:-}
 INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
 INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT:-}
@@ -865,7 +899,9 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
 fi
 OVERRIDE_SERVICES+=$'\n      - api_key_hash_secret\n      - restic_password'
 if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
-  OVERRIDE_SERVICES+=$'\n    volumes:\n      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z'
+  OVERRIDE_SERVICES+=$'\n    volumes:\n      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z\n      - ./secrets/pve-ca.crt:/run/secrets/pve-ca.crt:ro,z'
+else
+  OVERRIDE_SERVICES+=$'\n    volumes:\n      - ./secrets/pve-ca.crt:/run/secrets/pve-ca.crt:ro,z'
 fi
 # Build depends_on only for services that are still local
 DEPENDS_ON=""
