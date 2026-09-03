@@ -31,8 +31,7 @@ resources:
 dependencies:
   - openbao # For storing client secrets
 
-dependents:
-  - apex-provisioner
+dependents: []
 
 ports:
   - port: 8080
@@ -112,6 +111,25 @@ variables:
     label: 'SSH Public Key'
     description: 'Operator SSH public key for debug access'
 
+
+  - name: openbao_address
+    type: string
+    required: false
+    label: 'OpenBao Address'
+    description: 'OpenBao server address (auto-detected from running OpenBao service if empty)'
+
+  - name: openbao_role_id
+    type: string
+    required: false
+    label: 'OpenBao Role ID'
+    description: 'AppRole Role ID for OpenBao authentication (auto-provisioned if empty)'
+
+  - name: openbao_secret_id
+    type: password
+    required: false
+    label: 'OpenBao Secret ID'
+    description: 'AppRole Secret ID for OpenBao authentication (auto-provisioned if empty)'
+
 terraform:
   module: './terraform'
   variableMapping:
@@ -125,6 +143,10 @@ terraform:
     realm: keycloak_realm
     orchestrator_client_id: keycloak_orchestrator_client_id
     operator_ssh_public_key: operator_ssh_public_key
+    openbao_address: openbao_address
+    openbao_role_id: openbao_role_id
+    openbao_secret_id: openbao_secret_id
+
   injectOrchestratorUrl: true
   outputs:
     - name: vm_ip

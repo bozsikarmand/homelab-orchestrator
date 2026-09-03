@@ -10,6 +10,26 @@
 # Infrastructure variables (service-specific)
 # ---------------------------------------------------------------------------
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "vm_id" {
   description = "VM ID for GitLab CE"
   type        = number
@@ -44,12 +64,6 @@ variable "gitlab_registry_domain" {
   default     = "registry.gitlab.armands.dev"
 }
 
-variable "gitlab_admin_password" {
-  description = "Initial GitLab root password"
-  type        = string
-  sensitive   = true
-}
-
 variable "gitlab_admin_email" {
   description = "GitLab root email"
   type        = string
@@ -66,13 +80,6 @@ variable "keycloak_client_id" {
   description = "Keycloak OIDC client ID"
   type        = string
   default     = "gitlab-ce"
-}
-
-variable "keycloak_client_secret" {
-  description = "Keycloak OIDC client secret (injected by deploy engine)"
-  type        = string
-  sensitive   = true
-  default     = ""
 }
 
 variable "smtp_host" {
@@ -156,12 +163,18 @@ variable "orchestrator_public_url" {
   default     = ""
 }
 
+variable "service_id" {
+  description = "Orchestrator service instance ID (used for OpenBao secret paths)"
+  type        = string
+  default     = ""
+}
+
 locals {
-  ip_bare         = replace(var.ip_address, "/\\/\\d+$/", "")
-  all_ssh_keys    = compact(concat(var.ssh_public_keys, var.operator_ssh_public_key != "" ? [var.operator_ssh_public_key] : []))
-  base_domain     = replace(var.gitlab_domain, "/^[^.]+\\./", "")
-  keycloak_issuer = "https://auth.${local.base_domain}/realms/${var.keycloak_realm}"
-  enable_keycloak = var.keycloak_client_secret != ""
+  ip_bare               = replace(var.ip_address, "/\\/\\d+$/", "")
+  all_ssh_keys          = compact(concat(var.ssh_public_keys, var.operator_ssh_public_key != "" ? [var.operator_ssh_public_key] : []))
+  base_domain           = replace(var.gitlab_domain, "/^[^.]+\\./", "")
+  keycloak_issuer       = "https://auth.${local.base_domain}/realms/${var.keycloak_realm}"
+  openbao_agent_enabled = var.openbao_address != "" && var.openbao_role_id != "" && var.openbao_secret_id != "" && var.service_id != ""
 }
 
 # ---------------------------------------------------------------------------
@@ -212,12 +225,55 @@ module "gitlab_ce_vm" {
 }
 
 # ---------------------------------------------------------------------------
+# OpenBao Agent (renders service secrets before the GitLab provisioner runs)
+# ---------------------------------------------------------------------------
+
+module "openbao_agent" {
+  source     = "file:///app/homelab-core/infrastructure/terraform/modules/provisioner-openbao-agent"
+  count      = local.openbao_agent_enabled ? 1 : 0
+  depends_on = [module.gitlab_ce_vm]
+
+  vm_ip                = module.gitlab_ce_vm.ip_address
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_key_path = var.ssh_bastion_key_path
+  openbao_addr         = var.openbao_address
+  role_id              = var.openbao_role_id
+  secret_id            = var.openbao_secret_id
+  service_id           = var.service_id
+  vm_role              = "app"
+  skip_tls_verify      = true
+  template_configs = [
+    {
+      source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.admin_password }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/admin-password"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.keycloak_client_secret }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/keycloak-client-secret"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.smtp_password }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/smtp-password"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.restic_password }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/restic-password"
+    },
+    {
+      source      = "{{ with secret \"secret/data/services/gitlab-ce/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.restic_aws_secret_access_key }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/restic-aws-secret-access-key"
+    }
+  ]
+}
+
+# ---------------------------------------------------------------------------
 # Provisioner
 # ---------------------------------------------------------------------------
 
 module "provisioner_gitlab_ce" {
   source     = "file:///app/homelab-core/infrastructure/terraform/modules/provisioner-gitlab-ce"
-  depends_on = [module.gitlab_ce_vm]
+  depends_on = [module.gitlab_ce_vm, module.openbao_agent]
 
   ssh_host                 = module.gitlab_ce_vm.ip_address
   ssh_private_key_path     = var.ssh_private_key_path
@@ -225,28 +281,22 @@ module "provisioner_gitlab_ce" {
   bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
 
-  domain                       = var.gitlab_domain
-  registry_domain              = var.gitlab_registry_domain
-  admin_password               = var.gitlab_admin_password
-  admin_email                  = var.gitlab_admin_email
-  gitlab_version               = var.software_version
-  ssh_shell_port               = 2222
-  web_host_port                = 8080
-  registry_host_port           = 5050
-  enable_keycloak_oidc         = local.enable_keycloak
-  keycloak_issuer_url          = local.keycloak_issuer
-  keycloak_client_id           = var.keycloak_client_id
-  keycloak_client_secret       = var.keycloak_client_secret
-  smtp_host                    = var.smtp_host
-  smtp_port                    = var.smtp_port
-  smtp_user                    = var.smtp_user
-  smtp_password                = var.smtp_password
-  smtp_domain                  = var.smtp_domain
-  backup_retention_days        = var.backup_retention_days
-  restic_repository            = var.restic_repository
-  restic_password              = var.restic_password
-  restic_aws_access_key_id     = var.restic_aws_access_key_id
-  restic_aws_secret_access_key = var.restic_aws_secret_access_key
+  domain                   = var.gitlab_domain
+  registry_domain          = var.gitlab_registry_domain
+  admin_email              = var.gitlab_admin_email
+  gitlab_version           = var.software_version
+  ssh_shell_port           = 2222
+  web_host_port            = 8080
+  registry_host_port       = 5050
+  keycloak_issuer_url      = local.keycloak_issuer
+  keycloak_client_id       = var.keycloak_client_id
+  smtp_host                = var.smtp_host
+  smtp_port                = var.smtp_port
+  smtp_user                = var.smtp_user
+  smtp_domain              = var.smtp_domain
+  backup_retention_days    = var.backup_retention_days
+  restic_repository        = var.restic_repository
+  restic_aws_access_key_id = var.restic_aws_access_key_id
 }
 
 # ---------------------------------------------------------------------------

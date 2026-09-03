@@ -1,0 +1,225 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://armands.dev/homelab-orchestrator/bootstrap-config.schema.json",
+  "title": "Homelab Orchestrator Bootstrap Config",
+  "description": "Machine-readable deploy-time configuration for the homelab-orchestrator bootstrap scripts. A future web UI can generate this file.",
+  "type": "object",
+  "required": ["proxmox", "domain", "network", "secrets"],
+  "properties": {
+    "proxmox": {
+      "type": "object",
+      "required": ["token_secret"],
+      "properties": {
+        "node": {
+          "type": "string",
+          "default": "tir",
+          "description": "Proxmox node name where VMs are created."
+        },
+        "storage_pool": {
+          "type": "string",
+          "default": "vm",
+          "description": "Proxmox storage pool used for VM disks."
+        },
+        "file_storage_pool": {
+          "type": "string",
+          "default": "local",
+          "description": "Proxmox storage pool used for cloud-init snippets and ISO files."
+        },
+        "network_bridge": {
+          "type": "string",
+          "default": "vmbr1",
+          "description": "Proxmox bridge used by the homelab VMs."
+        },
+        "gateway": {
+          "type": "string",
+          "default": "192.168.100.1",
+          "format": "ipv4",
+          "description": "Default gateway for the homelab VM network."
+        },
+        "api_url": {
+          "type": "string",
+          "default": "https://192.168.1.156:8006/api2/json",
+          "format": "uri",
+          "description": "Proxmox API URL used by Terraform and the orchestrator."
+        },
+        "token_id": {
+          "type": "string",
+          "default": "deploy@pve!TerraformDeploy",
+          "description": "Proxmox API token ID."
+        },
+        "token_secret": {
+          "type": "string",
+          "description": "Proxmox API token secret. This is sensitive."
+        }
+      }
+    },
+    "domain": {
+      "type": "object",
+      "required": ["base"],
+      "properties": {
+        "base": {
+          "type": "string",
+          "default": "armands.dev",
+          "description": "Base domain for the homelab. Subdomains are derived from this if not provided explicitly."
+        },
+        "orchestrator": {
+          "type": "string",
+          "format": "uri",
+          "description": "Public URL of the orchestrator web UI and API. Defaults to https://orchestrator.<base>."
+        },
+        "keycloak": {
+          "type": "string",
+          "description": "Hostname used by Keycloak. Defaults to auth.<base>."
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "openbao_ip": {
+          "type": "string",
+          "default": "192.168.100.101",
+          "format": "ipv4"
+        },
+        "orchestrator_ip": {
+          "type": "string",
+          "default": "192.168.100.150",
+          "format": "ipv4"
+        },
+        "keycloak_ip": {
+          "type": "string",
+          "default": "192.168.100.102",
+          "format": "ipv4"
+        },
+        "traefik_ip": {
+          "type": "string",
+          "default": "192.168.100.103",
+          "format": "ipv4"
+        },
+        "edge_ip": {
+          "type": "string",
+          "default": "192.168.100.105",
+          "format": "ipv4"
+        },
+        "wireguard_ip": {
+          "type": "string",
+          "default": "192.168.100.112",
+          "format": "ipv4"
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": ["backend"],
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": ["openbao", "infisical", "bitwarden"],
+          "default": "openbao",
+          "description": "Which secrets backend stores platform secrets."
+        },
+        "openbao": {
+          "type": "object",
+          "properties": {
+            "ip": {
+              "type": "string",
+              "default": "192.168.100.101",
+              "format": "ipv4",
+              "description": "IP address of the OpenBao VM."
+            }
+          }
+        },
+        "infisical": {
+          "type": "object",
+          "properties": {
+            "api_url": {
+              "type": "string",
+              "default": "https://app.infisical.com",
+              "format": "uri"
+            },
+            "token": {
+              "type": "string",
+              "description": "Infisical service token or identity token. Sensitive."
+            },
+            "project_id": {
+              "type": "string",
+              "description": "Infisical project ID."
+            },
+            "environment": {
+              "type": "string",
+              "default": "prod"
+            },
+            "ca_cert_path": {
+              "type": "string",
+              "description": "Optional path to a self-hosted Infisical CA certificate."
+            }
+          }
+        },
+        "bitwarden": {
+          "type": "object",
+          "properties": {
+            "api_url": {
+              "type": "string",
+              "default": "https://api.bitwarden.com",
+              "format": "uri"
+            },
+            "access_token": {
+              "type": "string",
+              "description": "Bitwarden Secrets Manager access token. Sensitive."
+            },
+            "organization_id": {
+              "type": "string"
+            },
+            "project_id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "cloudflare": {
+      "type": "object",
+      "properties": {
+        "api_token": {
+          "type": "string",
+          "description": "Cloudflare API token with Tunnel, DNS and Access permissions. Sensitive."
+        },
+        "tunnel_name": {
+          "type": "string",
+          "default": "homelab"
+        },
+        "access_email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address allowed to access Cloudflare Access protected applications."
+        }
+      }
+    },
+    "orchestrator": {
+      "type": "object",
+      "properties": {
+        "admin_name": {
+          "type": "string",
+          "default": "Admin"
+        },
+        "admin_email": {
+          "type": "string",
+          "format": "email",
+          "description": "Defaults to admin@<base domain>."
+        },
+        "admin_password": {
+          "type": "string",
+          "description": "Initial orchestrator admin password. Auto-generated if empty. Sensitive."
+        },
+        "org_name": {
+          "type": "string",
+          "default": "Homelab"
+        },
+        "enable_backups": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}

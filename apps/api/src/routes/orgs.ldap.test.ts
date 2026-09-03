@@ -23,12 +23,12 @@ vi.mock('../services/config.js', () => ({
     getConfig: vi.fn().mockResolvedValue(null),
     setConfig: vi.fn().mockResolvedValue(undefined),
   }),
-  encrypt: vi.fn((text: string) => `enc:${text}`),
-  decrypt: vi.fn((text: string) => text.replace(/^enc:/, '')),
+  encryptAsync: vi.fn((text: string) => Promise.resolve(`enc:${text}`)),
+  decryptAsync: vi.fn((text: string) => Promise.resolve(text.replace(/^enc:/, ''))),
 }));
 
 import { prisma } from '../lib/prisma.js';
-import { encrypt } from '../services/config.js';
+import { encryptAsync } from '../services/config.js';
 import request from 'supertest';
 import express from 'express';
 import { orgsRouter } from './orgs.js';
@@ -41,7 +41,7 @@ const mockPrisma = prisma as unknown as {
     upsert: ReturnType<typeof vi.fn>;
   };
 };
-const mockEncrypt = encrypt as unknown as ReturnType<typeof vi.fn>;
+const mockEncrypt = encryptAsync as unknown as ReturnType<typeof vi.fn>;
 
 describe('LDAP configuration (F-P2-017)', () => {
   const app = express();

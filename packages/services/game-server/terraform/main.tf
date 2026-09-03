@@ -3,6 +3,26 @@
 # Reads game definitions from eggs.yaml and deploys the selected game
 # in a rootless Podman container with systemd user service.
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "ip_address" {
   type = string
 }
@@ -136,7 +156,7 @@ locals {
   # Mojang renamed the version scheme to YY.M.P in 2026). The orchestrator
   # installs plugins post-deploy via its own permissive SSH installer, which
   # falls back to the latest plugin release when no exact match exists.
-  final_env  = merge(local.env_resolved, local.minecraft_env, local.steam_override)
+  final_env     = merge(local.env_resolved, local.minecraft_env, local.steam_override)
   primary_port  = local.egg.ports[0].port
   primary_proto = local.egg.ports[0].proto
   data_path     = try(local.egg.data_path, "/data")
@@ -145,8 +165,8 @@ locals {
   # connects to it from the API container, so the port has to be reachable
   # on the VM. Open it for any minecraft-family game type so users don't
   # have to manually firewall-cmd after installing the bluemap plugin.
-  is_minecraft = startswith(var.game_type, "minecraft-")
-  bluemap_port = local.is_minecraft ? [{ port = 8100, proto = "tcp" }] : []
+  is_minecraft    = startswith(var.game_type, "minecraft-")
+  bluemap_port    = local.is_minecraft ? [{ port = 8100, proto = "tcp" }] : []
   effective_ports = concat(local.egg.ports, local.bluemap_port)
 }
 

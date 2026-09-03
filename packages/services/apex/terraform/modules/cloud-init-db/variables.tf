@@ -100,7 +100,7 @@ variable "oracle_groups" {
 variable "vm_memory_mb" {
   description = "VM memory in MB (used to calculate appropriate hugepages allocation)"
   type        = number
-  default     = 16384  # 16GB default
+  default     = 16384 # 16GB default
 
   validation {
     condition     = var.vm_memory_mb >= 8192
@@ -166,4 +166,30 @@ variable "etc_hosts" {
   description = "Additional /etc/hosts entries"
   type        = map(string)
   default     = {}
+}
+
+# OpenBao AppRole credentials (optional — enables boot-time secret rendering)
+variable "openbao_address" {
+  description = "OpenBao server address"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openbao_agent_version" {
+  description = "OpenBao Agent binary version to pre-install on the VM"
+  type        = string
+  default     = "2.5.1"
 }

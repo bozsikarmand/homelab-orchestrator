@@ -20,6 +20,70 @@ BOOTSTRAP_DIR="$REPO_ROOT/infrastructure/terraform/bootstrap"
 SECRETS_DIR="/tmp/opencode"
 
 # ---------------------------------------------------------------------------
+# Config file / CLI parsing
+# ---------------------------------------------------------------------------
+CONFIG_FILE=""
+DESTROY_ONLY=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --config)
+      CONFIG_FILE="${2:-}"
+      if [[ -z "$CONFIG_FILE" ]]; then
+        echo "[ERROR] --config requires a value" >&2
+        exit 1
+      fi
+      shift 2
+      ;;
+    --config=*)
+      CONFIG_FILE="${1#--config=}"
+      shift
+      ;;
+    --destroy)
+      DESTROY_ONLY=true
+      shift
+      ;;
+    *)
+      echo "[ERROR] Unknown argument: $1" >&2
+      echo "Usage: $0 [--config <file>] [--destroy]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+# Load a JSON config file into environment variables so prompt_input() can skip.
+load_config_file() {
+  local file="$1"
+  if [[ ! -f "$file" ]]; then
+    echo "[ERROR] Config file not found: $file" >&2
+    exit 1
+  fi
+  local json
+  if command -v jq >/dev/null 2>&1; then
+    json=$(jq -c '.' "$file" 2>/dev/null || true)
+  else
+    json=""
+  fi
+  if [[ -z "$json" ]]; then
+    echo "[ERROR] Config file must be valid JSON and jq must be installed: $file" >&2
+    exit 1
+  fi
+  # Flatten top-level keys to env vars (e.g. {"cf_api_token":"x"} -> CF_API_TOKEN=x)
+  local keys
+  keys=$(jq -r 'keys[]' <<< "$json" 2>/dev/null || true)
+  local key
+  for key in $keys; do
+    local env_name
+    env_name=$(echo "$key" | tr '[:lower:]' '[:upper:]')
+    export "$env_name=$(jq -r --arg k "$key" '.[$k] // empty' <<< "$json")"
+  done
+}
+
+if [[ -n "$CONFIG_FILE" ]]; then
+  load_config_file "$CONFIG_FILE"
+fi
+
+# ---------------------------------------------------------------------------
 # Terminal colours (kept out of the log file)
 # ---------------------------------------------------------------------------
 C_RESET='\033[0m'
@@ -42,8 +106,8 @@ strip_ansi() {
 log_info() {
   local plain="[INFO]  $*"
   echo "$plain" >&3
-  if [[ -c /dev/tty ]]; then
-    printf '%b%s%b\n' "$C_GREEN" "$plain" "$C_RESET" > /dev/tty
+  if [[ -t 1 ]]; then
+    printf '%b%s%b\n' "$C_GREEN" "$plain" "$C_RESET"
   else
     echo "$plain"
   fi
@@ -52,8 +116,8 @@ log_info() {
 log_warn() {
   local plain="[WARN]  $*"
   echo "$plain" >&3
-  if [[ -c /dev/tty ]]; then
-    printf '%b%s%b\n' "$C_YELLOW" "$plain" "$C_RESET" > /dev/tty
+  if [[ -t 1 ]]; then
+    printf '%b%s%b\n' "$C_YELLOW" "$plain" "$C_RESET"
   else
     echo "$plain" >&2
   fi
@@ -62,8 +126,8 @@ log_warn() {
 log_error() {
   local plain="[ERROR] $*"
   echo "$plain" >&3
-  if [[ -c /dev/tty ]]; then
-    printf '%b%s%b\n' "$C_RED" "$plain" "$C_RESET" > /dev/tty
+  if [[ -t 1 ]]; then
+    printf '%b%s%b\n' "$C_RED" "$plain" "$C_RESET"
   else
     echo "$plain" >&2
   fi
@@ -71,13 +135,19 @@ log_error() {
 
 # Prompt the user on /dev/tty so prompts remain visible even when stdout and
 # stderr are being logged to a file. Fall back to stdin/stdout if no tty.
+# If the target variable is already non-empty (e.g. from --config), skip the prompt.
 prompt_input() {
   local var_name="$1"
   local message="$2"
   local secret="${3:-false}"
+  local current
+  current="${!var_name:-}"
+  if [[ -n "$current" ]]; then
+    return 0
+  fi
   local out_target="/dev/tty"
   local in_source="/dev/tty"
-  if [[ ! -c "$out_target" ]]; then
+  if [[ ! -t 1 ]] || [[ ! -c "$out_target" ]] || ! printf '' > "$out_target" 2>/dev/null; then
     out_target="/dev/stderr"
     in_source="/dev/stdin"
   fi
@@ -99,6 +169,11 @@ bootstrap_rsync() {
 }
 
 # ---------------------------------------------------------------------------
+# Branch detection
+# ---------------------------------------------------------------------------
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-$(cd "$REPO_ROOT" && git branch --show-current 2>/dev/null || echo main)}"
+
+# ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
 # Log everything to a file for post-run analysis. Secrets typed by the user
@@ -111,6 +186,7 @@ exec 3>>"$LOG_FILE"
 # jumbled block, while keeping ANSI escapes stripped from the log file.
 exec > >(stdbuf -oL sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r/\n/g; s/\t/    /g' | stdbuf -oL tee -a "$LOG_FILE") 2>&1
 log_info "Deploy log: ${LOG_FILE}"
+log_info "Deploy branch: ${DEPLOY_BRANCH}"
 
 # ---------------------------------------------------------------------------
 # Cloudflare API helpers
@@ -223,12 +299,52 @@ upsert_dns_cname() {
   fi
 }
 
+# Destroy all project VMs so a fresh deploy can reuse IPs and VM IDs.
+# The media LXC (ID 100) is explicitly excluded.
+destroy_existing_vms() {
+  local node="$1"
+  local bastion_key="$2"
+  local pm_host="$3"
+  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 150 199)
+
+  log_info "Stopping and destroying existing project VMs (excluding media LXC 100)..."
+  local ids_str
+  ids_str=$(IFS=, ; echo "${vm_ids[*]}")
+
+  if ! ssh -o BatchMode=yes \
+         -o StrictHostKeyChecking=accept-new \
+         -o UserKnownHostsFile=/dev/null \
+         -o IdentitiesOnly=yes \
+         -i "$bastion_key" \
+         "root@${pm_host}" \
+         "for vmid in ${ids_str}; do qm stop \$vmid 2>/dev/null || true; done; sleep 2; for vmid in ${ids_str}; do qm destroy \$vmid --destroy-unreferenced-disks 1 --purge 2>/dev/null || true; done"; then
+    log_error "Failed to destroy existing VMs on ${pm_host}"
+    exit 1
+  fi
+  log_info "Existing project VMs destroyed"
+}
+
 # Internal service IPs (must match workspace terraform.tfvars)
+# Compact plan:
+#   100  media LXC (existing, not managed here)
+#   101  OpenBao
+#   102  Keycloak
+#   103  Traefik
+#   104  (free; was legacy VPN)
+#   105  PostgreSQL HA
+#   106-108  Redis Cluster
+#   109  Monitoring
+#   110  Step-CA
+#   111  PowerDNS
+#   112  WireGuard
+#   113  ArgoCD
+#   114  Ceph RGW
+#   150  Orchestrator
 ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
-VPN_IP="192.168.100.104"
-EDGE_IP="192.168.100.105"
+EDGE_IP="192.168.100.104"
+WIREGUARD_IP="192.168.100.112"
 
 configure_tunnel_routes() {
   local account_id="$1"
@@ -238,14 +354,11 @@ configure_tunnel_routes() {
   payload=$(jq -n \
     --arg orch "orchestrator.${domain}" \
     --arg auth "auth.${domain}" \
-    --arg vpn "vpn.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
-    --arg vpn_service "http://${VPN_IP}:8080" \
     '{
       config: {
         ingress: [
-          {hostname: $vpn, service: $vpn_service},
           {hostname: $orch, service: $orch_service},
           {hostname: $auth, service: $auth_service},
           {service: "http_status:404"}
@@ -323,34 +436,38 @@ list_storage_pools() {
     jq -r '.data[] | select(.content | contains("images")) | .storage' || true
 }
 
-STORAGE_POOLS=()
-mapfile -t STORAGE_POOLS < <(list_storage_pools)
+if [[ -z "${STORAGE_POOL:-}" ]]; then
+  STORAGE_POOLS=()
+  mapfile -t STORAGE_POOLS < <(list_storage_pools)
 
-if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
-  echo "Available Proxmox storage pools for VM disks:"
-  for i in "${!STORAGE_POOLS[@]}"; do
-    echo "  $((i+1)). ${STORAGE_POOLS[$i]}"
-  done
-  prompt_input STORAGE_SELECTION "Select storage pool by number (or type a name) [1]: "
-  if [[ -z "$STORAGE_SELECTION" ]]; then
-    STORAGE_SELECTION="1"
-  fi
-  if [[ "$STORAGE_SELECTION" =~ ^[0-9]+$ && "$STORAGE_SELECTION" -ge 1 && "$STORAGE_SELECTION" -le ${#STORAGE_POOLS[@]} ]]; then
-    STORAGE_POOL="${STORAGE_POOLS[$((STORAGE_SELECTION-1))]}"
+  if [[ ${#STORAGE_POOLS[@]} -gt 0 ]]; then
+    echo "Available Proxmox storage pools for VM disks:"
+    for i in "${!STORAGE_POOLS[@]}"; do
+      echo "  $((i+1)). ${STORAGE_POOLS[$i]}"
+    done
+    prompt_input STORAGE_SELECTION "Select storage pool by number (or type a name) [1]: "
+    if [[ -z "$STORAGE_SELECTION" ]]; then
+      STORAGE_SELECTION="1"
+    fi
+    if [[ "$STORAGE_SELECTION" =~ ^[0-9]+$ && "$STORAGE_SELECTION" -ge 1 && "$STORAGE_SELECTION" -le ${#STORAGE_POOLS[@]} ]]; then
+      STORAGE_POOL="${STORAGE_POOLS[$((STORAGE_SELECTION-1))]}"
+    else
+      STORAGE_POOL="$STORAGE_SELECTION"
+    fi
   else
-    STORAGE_POOL="$STORAGE_SELECTION"
-  fi
-else
-  log_warn "Could not list storage pools from Proxmox; falling back to manual input"
-  prompt_input STORAGE_POOL "Proxmox storage pool for VM disks [local-lvm]: "
-  if [[ -z "$STORAGE_POOL" ]]; then
-    STORAGE_POOL="local-lvm"
+    log_warn "Could not list storage pools from Proxmox; falling back to manual input"
+    prompt_input STORAGE_POOL "Proxmox storage pool for VM disks [local-lvm]: "
+    if [[ -z "$STORAGE_POOL" ]]; then
+      STORAGE_POOL="local-lvm"
+    fi
   fi
 fi
 
-prompt_input FILE_STORAGE_POOL "Proxmox file storage pool for cloud-init snippets [local]: "
-if [[ -z "$FILE_STORAGE_POOL" ]]; then
-  FILE_STORAGE_POOL="local"
+if [[ -z "${FILE_STORAGE_POOL:-}" ]]; then
+  prompt_input FILE_STORAGE_POOL "Proxmox file storage pool for cloud-init snippets [local]: "
+  if [[ -z "$FILE_STORAGE_POOL" ]]; then
+    FILE_STORAGE_POOL="local"
+  fi
 fi
 
 log_info "Using Proxmox node '${PM_NODE}' with storage pool '${STORAGE_POOL}' (file storage: '${FILE_STORAGE_POOL}')"
@@ -496,7 +613,6 @@ log_info "Cloudflare tunnel routes configured"
 
 upsert_dns_cname "$CF_ZONE_ID" "orchestrator.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "auth.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
-upsert_dns_cname "$CF_ZONE_ID" "vpn.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 
 create_access_app() {
   local account_id="$1"
@@ -663,6 +779,14 @@ PM_HOST="${PM_API_URL#https://}"
 PM_HOST="${PM_HOST%%:*}"
 PM_HOST="${PM_HOST%%/*}"
 ORIGINAL_BASTION_KEY="$BASTION_KEY"
+
+# If requested, destroy all existing project VMs before creating anything new.
+if [[ "$DESTROY_ONLY" == "true" ]]; then
+  destroy_existing_vms "$PM_NODE" "$ORIGINAL_BASTION_KEY" "$PM_HOST"
+  log_info "Destroy complete. Exiting."
+  exit 0
+fi
+
 BASTION_KEY_PREFIX="$SECRETS_DIR/homelab-bastion"
 
 log_info "Generating a temporary unencrypted bastion key pair..."
@@ -841,22 +965,29 @@ bootstrap_ssh 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 log_info "Preparing directories on bootstrap VM..."
 bootstrap_ssh 'mkdir -p /home/deploy/Projects /home/deploy/.ssh'
 
-# Clone the repositories using the forwarded SSH agent. The local machine's
-# agent already holds the selected repo key, and ForwardAgent is enabled for
-# the bootstrap host, so git on the bootstrap VM can authenticate without
-# copying the private key.
-log_info "Cloning repositories on bootstrap VM..."
-bootstrap_ssh 'bash -s' <<CLONEEOF
-set -euo pipefail
-sudo dnf install -y git 2>/dev/null || true
-mkdir -p /home/deploy/Projects
-cd /home/deploy/Projects
-rm -rf homelab-orchestrator homelab-core
-export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new \
-  -o UserKnownHostsFile=/dev/null"
-git clone ${ORCH_URL}
-git clone ${CORE_URL}
-CLONEEOF
+# Sync the local repositories to the bootstrap VM instead of cloning from a
+# remote. This avoids needing a Git deploy key on the bootstrap host and
+# guarantees the exact code being deployed is what is checked out locally.
+log_info "Syncing local repositories to bootstrap VM..."
+CORE_REPO_ROOT="$(cd "$REPO_ROOT/.." && pwd)/homelab-core"
+if [[ ! -d "$CORE_REPO_ROOT" ]]; then
+  log_error "Local homelab-core directory not found at ${CORE_REPO_ROOT}"
+  exit 1
+fi
+bootstrap_ssh 'sudo dnf install -y rsync git 2>/dev/null || true && mkdir -p /home/deploy/Projects && rm -rf /home/deploy/Projects/homelab-orchestrator /home/deploy/Projects/homelab-core'
+bootstrap_rsync \
+  --exclude='.git' \
+  --exclude='node_modules' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  --exclude='.env' \
+  "$REPO_ROOT/" "bootstrap:/home/deploy/Projects/homelab-orchestrator/"
+bootstrap_rsync \
+  --exclude='.git' \
+  --exclude='.terraform' \
+  --exclude='*.tfstate*' \
+  --exclude='.env' \
+  "$CORE_REPO_ROOT/" "bootstrap:/home/deploy/Projects/homelab-core/"
 
 bootstrap_rsync "$SSH_PRIVATE_KEY" "bootstrap:/home/deploy/.ssh/id_rsa"
 bootstrap_rsync "$SSH_PUBLIC_KEY" "bootstrap:/home/deploy/.ssh/id_rsa.pub"
@@ -920,44 +1051,53 @@ export BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-}"
 export BWS_ORGANIZATION_ID="${BWS_ORGANIZATION_ID:-}"
 export BWS_PROJECT_ID="${BWS_PROJECT_ID:-}"
 export CF_API_TOKEN="${CF_API_TOKEN}"
+export DOMAIN="${DOMAIN}"
+export ORCHESTRATOR_PUBLIC_URL="https://orchestrator.${DOMAIN}"
+export KEYCLOAK_HOSTNAME="auth.${DOMAIN}"
+export PROXMOX_NODE="${PM_NODE}"
+export STORAGE_POOL="${STORAGE_POOL}"
+export FILE_STORAGE_POOL="${FILE_STORAGE_POOL}"
+export VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX}"
+export VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD}"
+export EDGE_IP="${EDGE_IP}"
+export AUTO_CONFIGURE_ORCHESTRATOR="${AUTO_CONFIGURE_ORCHESTRATOR}"
 EOF
+
+# ---------------------------------------------------------------------------
+# Terraform state backup helper
+# ---------------------------------------------------------------------------
+backup_workspace_states() {
+  bootstrap_ssh 'mkdir -p /home/deploy/state-backup && \
+    cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* \
+       /home/deploy/state-backup/ 2>/dev/null || true' >/dev/null 2>&1 || true
+  mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
+  bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/" >/dev/null 2>&1 || true
+}
 
 # ---------------------------------------------------------------------------
 # Run deploy from bootstrap
 # ---------------------------------------------------------------------------
 log_info "Running deploy from bootstrap VM..."
-DEPLOY_ENV=(
-  "SECRETS_BACKEND=\"${SECRETS_BACKEND}\""
-  "INFISICAL_API_URL=\"${INFISICAL_API_URL}\""
-  "INFISICAL_ENVIRONMENT=\"${INFISICAL_ENVIRONMENT}\""
-  "INFISICAL_PROJECT_ID=\"${INFISICAL_PROJECT_ID}\""
-  "BWS_API_URL=\"${BWS_API_URL}\""
-  "BWS_ORGANIZATION_ID=\"${BWS_ORGANIZATION_ID}\""
-  "BWS_PROJECT_ID=\"${BWS_PROJECT_ID}\""
-  "DOMAIN=${DOMAIN}"
-  "ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN}"
-  "KEYCLOAK_HOSTNAME=auth.${DOMAIN}"
-  "PROXMOX_NODE=${PM_NODE}"
-  "STORAGE_POOL=${STORAGE_POOL}"
-  "FILE_STORAGE_POOL=${FILE_STORAGE_POOL}"
-  "VPN_WSTUNNEL_PREFIX=${VPN_WSTUNNEL_PREFIX}"
-  "VPN_WG_EASY_UI_PASSWORD=${VPN_WG_EASY_UI_PASSWORD}"
-  "VPN_IP=${VPN_IP}"
-  "EDGE_IP=${EDGE_IP}"
-  "CF_API_TOKEN=${CF_API_TOKEN}"
-  "AUTO_CONFIGURE_ORCHESTRATOR=${AUTO_CONFIGURE_ORCHESTRATOR}"
-)
-bootstrap_ssh -t "${DEPLOY_ENV[*]} bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh"
+log_info "Starting background Terraform state backup (every 60s)..."
+backup_workspace_states
+(
+  while true; do
+    sleep 60
+    backup_workspace_states
+  done
+) &
+BACKUP_PID=$!
+trap 'kill "$BACKUP_PID" 2>/dev/null || true; wait "$BACKUP_PID" 2>/dev/null || true' EXIT
+
+bootstrap_ssh -t 'bash /home/deploy/Projects/homelab-orchestrator/scripts/deploy-from-bootstrap.sh'
 
 # ---------------------------------------------------------------------------
-# Copy state files back before destroying bootstrap
+# Final state backup before destroying bootstrap
 # ---------------------------------------------------------------------------
 log_info "Copying Terraform state files back..."
-bootstrap_ssh 'mkdir -p /home/deploy/state-backup && \
-  cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* \
-     /home/deploy/state-backup/ 2>/dev/null || true'
-mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
-bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/"
+kill "$BACKUP_PID" 2>/dev/null || true
+wait "$BACKUP_PID" 2>/dev/null || true
+backup_workspace_states
 
 # ---------------------------------------------------------------------------
 # Destroy bootstrap VM
@@ -968,6 +1108,9 @@ $TERRAFORM_BIN destroy -auto-approve -var-file="$SECRETS_DIR/ssh_public_keys.tfv
 
 log_info "Removing temporary deploy key files..."
 rm -f "$SECRETS_DIR/homelab-deploy" "$SECRETS_DIR/homelab-deploy.pub" "$SECRETS_DIR/ssh_public_keys.json" "$SECRETS_DIR/ssh_public_keys.tfvars"
+
+log_info "Removing temporary secret files from local disk..."
+rm -f "$SECRETS_DIR/cf_tunnel_token.txt" "$SECRETS_DIR/proxmox_token_id.txt" "$SECRETS_DIR/proxmox_token_secret.txt" "$SECRETS_DIR/vpn_wstunnel_prefix.txt" "$SECRETS_DIR/vpn_wg_easy_ui_password.txt"
 
 log_info "Removing temporary bastion key from Proxmox..."
 ssh -o StrictHostKeyChecking=accept-new \
@@ -982,7 +1125,7 @@ log_info "=== Homelab deploy finished ==="
 log_info "Orchestrator: https://orchestrator.${DOMAIN}"
 log_info "Auth (Keycloak): https://auth.${DOMAIN}"
 log_info "Cloudflare Edge: ${EDGE_IP}"
-log_info "VPN (WireGuard over wstunnel): wss://vpn.${DOMAIN} (VM: ${VPN_IP})"
-log_info "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
+log_info "WireGuard VPN: ${WIREGUARD_IP} (UDP 51820)"
+log_info "Generated secrets (WireGuard UI password, admin password) are stored in ${SECRETS_BACKEND}."
 log_info "Workspace states copied to: infrastructure/terraform/workspaces-state-backup/"
 log_info "Deploy log saved to: ${LOG_FILE}"

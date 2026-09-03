@@ -89,34 +89,109 @@ chmod 600 secrets/pve-ca.crt
 
 - [ ] `.env` létrehozva, `0640` jogosultsággal
 - [ ] `secrets/` könyvtár létrehozva, `0700` jogosultsággal
-- [ ] `CONFIG_ENCRYPTION_KEY` generálva (ez marad a `.env`-ben)
 - [ ] `./scripts/generate-secrets.sh` lefuttatva a Docker secret fájlokhoz
       (`secrets/postgres_password`, `secrets/redis_password`)
-- [ ] Egyéb titkok (`JWT_SECRET`, `RESTIC_PASSWORD`, `AWS_*`, `STRIPE_*`,
+- [ ] A konfigurált SecretsBackend (OpenBao/Infisical/Bitwarden) elérhető,
+      és a platform titkok (`RESTIC_PASSWORD`, `AWS_*`, `STRIPE_*`,
       `LICENSE_SECRET`, `SMTP_PASS`, `PVE_API_TOKEN`, `MAXMIND_LICENSE_KEY`)
-      az első induláskor betöltődnek titkosított SystemConfig-be
+      betöltődnek onnan az induláskor. A bootstrap titkok
+      (`JWT_SECRET`, `API_KEY_HASH_SECRET`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`)
+      Docker secret fájlokból érkeznek.
 - [ ] `PVE_INSECURE_TLS=false`
 - [ ] Proxmox CA cert betöltve a `secrets/` könyvtárba
 - [ ] `OPENBAO_TLS_SKIP_VERIFY=false`
 - [ ] SSH `StrictHostKeyChecking` nincs kikapcsolva
 
-## F-P2d-006: titkok migrálása a `.env`-ből
+## F-P2d-006: titkok betöltése a konfigurált SecretsBackend-ből
 
 A magas érzékenységű titkokat a következő sorrendben kell kezelni:
 
 1. **Bootstrap titkok** — ezeknek elérhetőnek kell lenniük a konténer
    indulása előtt:
-   - `CONFIG_ENCRYPTION_KEY`: marad a `.env`-ben vagy Docker secretben.
-   - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`: production környezetben Docker
-     secret fájlban tárolandók (`secrets/postgres_password`,
-     `secrets/redis_password`).
-2. **Többi titok** — betöltődnek titkosított `SystemConfig` sorokból az
-   `apps/api/src/scripts/load-secrets.ts` segítségével, mielőtt a fő
-   Node.js folyamat elindul. Ha még nem szerepelnek SystemConfig-ben, az
-   első induláskor a környezeti változókból átmásolódnak, majd a
-   `.env`-beli értékek legacy fallbackként használhatók.
+   - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `API_KEY_HASH_SECRET`,
+     `RESTIC_PASSWORD`: production környezetben Docker secret fájlban tárolandók
+     (`secrets/postgres_password`, `secrets/redis_password`, `secrets/jwt_secret`,
+     `secrets/api_key_hash_secret`, `secrets/restic_password`).
+   - A SecretsBackend hitelesítési adatai (pl. `OPENBAO_URL`,
+     `OPENBAO_ROLE_ID`, `OPENBAO_SECRET_ID` vagy Infisical/Bitwarden tokenek)
+     szintén elérhetők kell legyenek env-ben vagy Docker secretben.
+2. **Többi titok** — betöltődnek a konfigurált SecretsBackendből az
+   `apps/api/src/scripts/load-backend-secrets.ts` segítségével, mielőtt a fő
+   Node.js folyamat elindul. A `docker-entrypoint.sh` shell-alapú betöltőt
+   használ OpenBao-hoz, Infisical/Bitwarden esetén pedig a Node.js scriptet.
+   A környezeti változókban már szereplő értékek megőrzik az elsőbbséget.
 3. **Rotáció** — a Platform Secrets UI vagy `/api/settings/platform-secrets`
-   végponton keresztül végrehajtott rotáció frissíti a SystemConfig-et és
-   a `.env` fájlt. A `POSTGRES_PASSWORD` és `REDIS_PASSWORD` esetében a
-   Docker secret fájlokat a gazdagépen is frissíteni kell a konténer
-   újraindítása előtt.
+   végponton keresztül végrehajtott rotáció frissíti a titkosított
+   `SystemConfig` sort (OpenBao Transit), a SecretsBackend KV tükröt és a
+   Docker secret fájlt (ha írható). A `POSTGRES_PASSWORD` és `REDIS_PASSWORD`
+   esetében a Docker secret fájlokat a gazdagépen is frissíteni kell a
+   konténer újraindítása előtt.
+
+## Service-ek OpenBao-készsége
+
+Az orchestrator repóban minden service definíció (`packages/services/*/service.yaml`)
+deklarálja az `openbao_address`, `openbao_role_id` és `openbao_secret_id`
+változókat, és a hozzá tartozó Terraform wrapper modulok is fogadják ezeket.
+Ez azt jelenti, hogy az orchestrator készen áll arra, hogy bármely service-hez
+OpenBao AppRole hitelesítést biztosítson.
+
+### Agent-ready VM-ek
+
+A helyi Terraform modulok (APEX `cloud-init-db`/`cloud-init-web`,
+`container-service`, `docker-host`, `container-host`) a cloud-init `runcmd`
+segítségével előkészítik a VM-et az OpenBao Agent fogadására:
+
+- Létrehozzák az `openbao-agent` rendszerfelhasználót.
+- Létrehozzák a `/etc/openbao-agent`, `/etc/openbao-agent/templates` és
+  `/var/lib/openbao-agent/rendered` könyvtárakat.
+- Letöltik és telepítik a `bao` binárist (`/usr/local/bin/bao`).
+
+A tényleges AppRole credentialt és az agent konfigurációt az orchestrator
+deploy engine adja át SSH-n a deploy után. Ezért **a Secret ID nem kerül a
+Terraform state-be vagy a Proxmox cloud-init user_data-jába**.
+
+Egyes service-eknél (`traefik`, `gitlab-ce`) az agent telepítése és a titkok
+renderelése már magában a Terraform apply során megtörténik a
+`homelab-core/provisioner-openbao-agent` modullal, így a service provisioner
+a renderelt fájlokból olvashatja ki az értékeket.
+
+### `openbaoAgentTemplates`
+
+A `traefik` és `gitlab-ce` service-eknél már deklaráltuk az
+`openbaoAgentTemplates` blokkokat. Ezek alapján a deploy engine automatikusan
+rendereli a platform-titkokat a VM-re az alábbi útvonalakra:
+
+| Service | Titok | Cél fájl |
+|---|---|---|---|
+| traefik | `cloudflare_token` | `/var/lib/openbao-agent/rendered/cloudflare-token` |
+| gitlab-ce | `smtp_password` | `/var/lib/openbao-agent/rendered/smtp-password` |
+| gitlab-ce | `restic_password` | `/var/lib/openbao-agent/rendered/restic-password` |
+| gitlab-ce | `restic_aws_secret_access_key` | `/var/lib/openbao-agent/rendered/restic-aws-secret-access-key` |
+
+Hosszabb távon az `apex` service-hez is hasonló template-ekkel kerülnek a
+schema-jelszavak és egyéb runtime titkok a VM-re, az egységes orchestratoros
+irány szerint.
+
+### Downstream változtatások
+
+A `homelab-core` moduljai (`provisioner-proxy`, `provisioner-gitlab-ce`,
+`provisioner-openbao-agent`) módosítva lettek, hogy a titkokat ne Terraform
+változókon, hanem az OpenBao Agent által renderelt fájlokból olvassák:
+
+- `provisioner-proxy`: ha a `cloudflare_tunnel_token` Terraform változó üres,
+  a `/var/lib/openbao-agent/rendered/cloudflare-token` fájlból tölti be a
+  Cloudflare Tunnel tokent.
+- `provisioner-gitlab-ce`: az `smtp_password`, `restic_password` és
+  `restic_aws_secret_access_key` értékeket a megfelelő renderelt fájlokból
+  olvassa be, ha a Terraform változók üresek.
+- `provisioner-openbao-agent`: most már fogadja a `template_configs` listát,
+  és a megadott template-eket telepíti az agentbe, majd elindítja azt.
+
+#### Migráció meglévő telepítésekhez
+
+A `traefik` és `gitlab-ce` service-eknél az érintett titkok már nem folynak
+át a Terraform state-en az új deploy-oknál, mert az orchestrator
+`variableMapping`-ből eltávolította őket. A meglévő VM-eken azonban a titkok
+még lehetnek a régi helyen (pl. `/tmp/cf_tunnel_token.txt` vagy a
+GitLab env-fájlban). Egy újra-deploy alkalmával az agent rendereli az új
+fájlokat, és a provisioner onnan olvassa ki az értékeket.

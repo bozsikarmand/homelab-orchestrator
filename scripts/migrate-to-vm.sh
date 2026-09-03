@@ -6,8 +6,9 @@
 # 1. Exports current DB
 # 2. Creates VM on Proxmox via SSH
 # 3. Installs orchestrator (GitLab SSH clone)
-# 4. Imports DB
-# 5. Updates Traefik config
+# 4. Generates Docker secret files for bootstrap secrets
+# 5. Imports DB
+# 6. Updates Traefik config
 #
 # Prerequisites:
 #   - SSH access to Proxmox host (root@192.168.1.156)
@@ -48,6 +49,8 @@ DUMP_FILE="/tmp/orchestrator-dump.sql"
 
 SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o BatchMode=yes"
 SSH_PROXY="-J ${PROXMOX_USER}@${PROXMOX_HOST}"
+
+DOMAIN="${DOMAIN:-armands.dev}"
 
 echo "============================================"
 echo "  Orchestrator Migration: Dev → Proxmox VM"
@@ -197,28 +200,99 @@ ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "git clone ${ORCHESTRATOR_REPO} /
 
 ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "ssh-keygen -t ed25519 -f ~/.ssh/terraform-deploy -N '' -C 'orchestrator@${VM_IP}'"
 
-# Generate .env
-ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -c "'
-PG_PASS=\$(openssl rand -base64 32 | tr -d /+= | head -c 32)
-JWT=\$(openssl rand -base64 48 | tr -d /+= | head -c 48)
-ENC=\$(openssl rand -base64 48 | tr -d /+= | head -c 48)
-cat > /opt/orchestrator/.env << EOF
+# Generate Docker secret files and non-sensitive .env
+ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -s "$DOMAIN" "$VM_IP" "$VM_USER" "$PROXMOX_HOST" <<'EOF'
+set -euo pipefail
+umask 077
+
+DOMAIN="$1"
+VM_IP="$2"
+VM_USER="$3"
+PROXMOX_HOST="$4"
+
+PG_PASS=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
+REDIS_PASS=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
+JWT=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+API_KEY_HASH=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+RESTIC=$(openssl rand -base64 48 | tr -d '/+=' | head -c 48)
+
+mkdir -p /opt/orchestrator/secrets
+printf '%s' "$PG_PASS" > /opt/orchestrator/secrets/postgres_password
+printf '%s' "$REDIS_PASS" > /opt/orchestrator/secrets/redis_password
+printf '%s' "$JWT" > /opt/orchestrator/secrets/jwt_secret
+printf '%s' "$API_KEY_HASH" > /opt/orchestrator/secrets/api_key_hash_secret
+printf '%s' "$RESTIC" > /opt/orchestrator/secrets/restic_password
+chmod 600 /opt/orchestrator/secrets/*
+
+cat > /opt/orchestrator/.env << ENV_EOF
 POSTGRES_USER=orchestrator
-POSTGRES_PASSWORD=\${PG_PASS}
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
 POSTGRES_DB=homelab_orchestrator
-JWT_SECRET=\${JWT}
-CONFIG_ENCRYPTION_KEY=\${ENC}
+DATABASE_SSL_MODE=disable
 WEB_PORT=8080
-TRAEFIK_DOMAIN=armands.dev
+TRAEFIK_DOMAIN=${DOMAIN}
 ORCHESTRATOR_API_URL=http://${VM_IP}:8080
-ORCHESTRATOR_PUBLIC_URL=https://orchestrator.armands.dev
+ORCHESTRATOR_PUBLIC_URL=https://orchestrator.${DOMAIN}
 HOMELAB_CORE_PATH=/opt/homelab-core
 SSH_KEY_PATH=/home/${VM_USER}/.ssh/terraform-deploy
-PVE_API_TOKEN=\${PVE_API_TOKEN:-}
-PVE_ENDPOINT=\${PVE_ENDPOINT:-}
+PVE_ENDPOINT=https://${PROXMOX_HOST}:8006
+PVE_INSECURE_TLS=true
+PROJECTS_ROOT=/home/${VM_USER}/Projects
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_FROM=
+SECRETS_BACKEND=openbao
+OPENBAO_URL=https://192.168.100.101:8200
+OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
+INFISICAL_API_URL=
+INFISICAL_PROJECT_ID=
+INFISICAL_ENVIRONMENT=prod
+INFISICAL_CA_CERT_PATH=
+BWS_API_URL=https://api.bitwarden.com
+BWS_ORGANIZATION_ID=
+BWS_PROJECT_ID=
+ENV_EOF
+chmod 640 /opt/orchestrator/.env
+
+# Mount bootstrap secrets via a compose override.
+cat > /opt/orchestrator/docker-compose.override.yml << OVERRIDES_EOF
+services:
+  postgres:
+    env_file:
+      - .env
+    secrets:
+      - postgres_password
+  redis:
+    env_file:
+      - .env
+    secrets:
+      - redis_password
+  api:
+    env_file:
+      - .env
+    secrets:
+      - postgres_password
+      - redis_password
+      - jwt_secret
+      - api_key_hash_secret
+      - restic_password
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  redis_password:
+    file: ./secrets/redis_password
+  jwt_secret:
+    file: ./secrets/jwt_secret
+  api_key_hash_secret:
+    file: ./secrets/api_key_hash_secret
+  restic_password:
+    file: ./secrets/restic_password
+OVERRIDES_EOF
+chmod 640 /opt/orchestrator/docker-compose.override.yml
 EOF
-chmod 600 /opt/orchestrator/.env
-'"
 
 # Build and start
 ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" "cd /opt/orchestrator && podman compose build && podman compose up -d"
@@ -278,14 +352,17 @@ TOKENEOF
 if [ -n "$PVE_API_TOKEN" ]; then
   echo "  Token: orchestrator@pve!deploy=****"
 
-  # Append to .env on VM
-  ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -c "'
-    cat >> /opt/orchestrator/.env << EOF
-PVE_API_TOKEN=orchestrator@pve!deploy=${PVE_API_TOKEN}
-PVE_ENDPOINT=https://${PROXMOX_HOST}:8006
+  # TODO: Move PVE_API_TOKEN to the configured SecretsBackend once the
+  # orchestrator runtime loads platform secrets exclusively from the backend.
+  # Until then, the token is appended to .env so the existing runtime can read
+  # it. This is the last remaining sensitive value allowed in .env.
+  ssh $SSH_OPTS $SSH_PROXY "${VM_USER}@${VM_IP}" bash -s "$PVE_API_TOKEN" <<'EOF'
+TOKEN="$1"
+cat >> /opt/orchestrator/.env << ENV_EOF
+PVE_API_TOKEN=orchestrator@pve!deploy=${TOKEN}
+ENV_EOF
 EOF
-  '"
-  echo "  Saved to .env"
+  echo "  Saved to .env (temporary — migrate to SecretsBackend ASAP)"
 else
   echo "  WARNING: Token generation failed — configure manually in setup wizard"
 fi
@@ -315,11 +392,11 @@ if ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "echo reachable" 2>/dev/null;
   ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" \
     "sudo sed -i 's|endpoint:.*api/traefik/config.*|endpoint: \"http://${VM_IP}:8080/api/traefik/config\"|' /etc/traefik/traefik.yml"
 
-  ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "sudo bash -c 'cat > /etc/traefik/dynamic/orchestrator.yml << \"YAMLEOF\"
+  ssh $SSH_OPTS $SSH_PROXY "deploy@${TRAEFIK_VM}" "sudo bash -c 'cat > /etc/traefik/dynamic/orchestrator.yml << "YAMLEOF"
 http:
   routers:
     orchestrator:
-      rule: Host(\`orchestrator.armands.dev\`)
+      rule: Host(\`orchestrator.${DOMAIN}\`)
       service: orchestrator
       entryPoints:
         - websecure
@@ -337,13 +414,20 @@ fi
 
 # --- Summary ---
 rm -f "$DUMP_FILE"
+
 echo ""
 echo "============================================"
-echo "  Migration Complete!"
+echo "  Migration Complete"
 echo "============================================"
 echo ""
-echo "  URL:    https://orchestrator.armands.dev"
-echo "  VM IP:  ${VM_IP}"
+echo "  VM: ${VM_IP}"
+echo "  Orchestrator: https://orchestrator.${DOMAIN}"
 echo ""
-echo "  Stop dev orchestrator: podman compose down"
+echo "  Bootstrap secrets are in /opt/orchestrator/secrets/"
+echo "  Non-sensitive config is in /opt/orchestrator/.env"
+echo ""
+echo "  IMPORTANT: PVE_API_TOKEN is temporarily in .env."
+echo "  Once the orchestrator loads platform secrets from the SecretsBackend,"
+echo "  move it there and remove it from .env."
+echo ""
 echo "============================================"

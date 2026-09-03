@@ -103,6 +103,8 @@ config:
   smtpPort: "587"
   smtpUser: ""
   smtpFrom: ""
+  secretsBackend: "openbao"
+  openbaoUrl: ""
   openbaoTlsSkipVerify: "false"
   openbaoCaCertPath: ""
   resticRepository: ""
@@ -110,11 +112,16 @@ config:
   walArchiveRetentionDays: "14"
 
 secrets:
-  # Name of an existing secret containing CONFIG_ENCRYPTION_KEY and passwords.
+  # Name of an existing secret containing bootstrap passwords and OpenBao credentials.
   existingSecret: ""
-  configEncryptionKey: ""
   postgresPassword: ""
   redisPassword: ""
+  apiKeyHashSecret: ""
+  resticPassword: ""
+  openbao:
+    token: ""
+    roleId: ""
+    secretId: ""
 
 # Volumes shared across API replicas.
 persistence:

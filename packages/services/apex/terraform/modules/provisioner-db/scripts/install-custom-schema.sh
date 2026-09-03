@@ -17,6 +17,12 @@
 # all the way up to the terraform job log.
 set -euo pipefail
 
+# Load secrets rendered by OpenBao Agent (falls back to env vars during transition)
+if [[ -f /opt/install/scripts/load-agent-secrets.sh ]]; then
+  # shellcheck source=/dev/null
+  source /opt/install/scripts/load-agent-secrets.sh
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
 # Log file for remote monitoring (consistent with other DB scripts)

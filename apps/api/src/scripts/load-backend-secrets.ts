@@ -1,3 +1,4 @@
+import { PLATFORM_SECRET_KEYS } from '../lib/platform-secret-keys.js';
 import { createSecretsBackend } from '../services/secrets-backends/index.js';
 
 /**
@@ -8,17 +9,6 @@ import { createSecretsBackend } from '../services/secrets-backends/index.js';
  * Values already present in the environment are left untouched so Docker secrets
  * and explicit env vars keep precedence.
  */
-
-const PLATFORM_SECRETS = [
-  'JWT_SECRET',
-  'CONFIG_ENCRYPTION_KEY',
-  'LICENSE_SECRET',
-  'API_KEY_HASH_SECRET',
-  'SMTP_PASS',
-  'MAXMIND_LICENSE_KEY',
-  'POSTGRES_PASSWORD',
-  'REDIS_PASSWORD',
-] as const;
 
 function escapeShell(value: string): string {
   return value.replace(/'/g, "'\\''");
@@ -31,7 +21,7 @@ async function main() {
     process.exit(0);
   }
 
-  for (const key of PLATFORM_SECRETS) {
+  for (const key of PLATFORM_SECRET_KEYS) {
     if (process.env[key]) continue;
     const value = await backend.get(key);
     if (value) {

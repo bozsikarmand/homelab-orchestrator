@@ -1,3 +1,23 @@
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 terraform {
   required_version = ">= 1.5.0"
 }
@@ -26,12 +46,6 @@ variable "gateway" {
 
 variable "orchestrator_public_url" {
   description = "Orchestrator public URL for OAuth redirect URIs"
-  type        = string
-  default     = ""
-}
-
-variable "openbao_url" {
-  description = "OpenBao API URL"
   type        = string
   default     = ""
 }

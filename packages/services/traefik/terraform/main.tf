@@ -10,6 +10,26 @@
 # Infrastructure variables (service-specific)
 # ---------------------------------------------------------------------------
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "vm_id" {
   description = "VM ID for Traefik"
   type        = number
@@ -88,10 +108,20 @@ variable "orchestrator_public_url" {
   default     = ""
 }
 
+variable "service_id" {
+  description = "Orchestrator service instance ID (used for OpenBao secret paths)"
+  type        = string
+  default     = ""
+}
+
 variable "software_version" {
   description = "Traefik software version (injected from versions.json)"
   type        = string
   default     = "3.6.11"
+}
+
+locals {
+  openbao_agent_enabled = var.openbao_address != "" && var.openbao_role_id != "" && var.openbao_secret_id != "" && var.service_id != ""
 }
 
 # ---------------------------------------------------------------------------
@@ -127,9 +157,32 @@ module "traefik_vm" {
   ssh_bastion_key_path = var.ssh_bastion_key_path
 }
 
+module "openbao_agent" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-openbao-agent"
+  count      = local.openbao_agent_enabled ? 1 : 0
+  depends_on = [module.traefik_vm]
+
+  vm_ip                = module.traefik_vm.ip_address
+  ssh_private_key_path = var.ssh_private_key_path
+  ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_key_path = var.ssh_bastion_key_path
+  openbao_addr         = var.openbao_address
+  role_id              = var.openbao_role_id
+  secret_id            = var.openbao_secret_id
+  service_id           = var.service_id
+  vm_role              = "app"
+  skip_tls_verify      = true
+  template_configs = [
+    {
+      source      = "{{ with secret \"secret/data/services/traefik/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.cloudflare_token }}{{ end }}"
+      destination = "/var/lib/openbao-agent/rendered/cloudflare-token"
+    }
+  ]
+}
+
 module "provisioner_proxy" {
   source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-proxy"
-  depends_on = [module.traefik_vm]
+  depends_on = [module.traefik_vm, module.openbao_agent]
 
   ssh_host                  = module.traefik_vm.ip_address
   ssh_private_key_path      = var.ssh_private_key_path
@@ -138,7 +191,6 @@ module "provisioner_proxy" {
   bastion_private_key_path  = var.ssh_bastion_key_path
   traefik_version           = var.software_version
   cloudflare_tunnel_enabled = var.traefik_enable_cloudflare
-  cloudflare_tunnel_token   = var.cloudflare_tunnel_token
   http_provider_url         = var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/traefik/config" : ""
   warp_access_enabled       = true
 }

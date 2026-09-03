@@ -25,7 +25,7 @@ import { requireOrg } from '../middleware/rbac.js';
 import { requireFeature } from '../middleware/feature.js';
 import { AppError } from '../middleware/error.js';
 import { auditRequest } from '../services/audit.js';
-import { getConfigService, encrypt, decrypt } from '../services/config.js';
+import { getConfigService, encryptAsync, decryptAsync } from '../services/config.js';
 import { parsePagination } from '../lib/pagination.js';
 import { getSecretsManager } from '../services/secrets-manager.js';
 import { jobQueue } from '../lib/queue.js';
@@ -609,7 +609,7 @@ orgsRouter.put('/:orgId/ldap', authenticate, requireOrg('ADMIN'), async (req, re
 
     const encryptedBody = {
       ...body,
-      bindPassword: encrypt(body.bindPassword),
+      bindPassword: await encryptAsync(body.bindPassword),
     };
 
     const config = await ldapDirectoryConfigRepository.upsert({

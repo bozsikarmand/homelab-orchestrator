@@ -66,7 +66,7 @@ locals {
           groups              = "wheel,adm,systemd-journal"
           sudo                = "ALL=(ALL) NOPASSWD:ALL"
           shell               = "/bin/bash"
-          lock_passwd         = var.password_hash == null  # false if password is set
+          lock_passwd         = var.password_hash == null # false if password is set
           ssh_authorized_keys = var.ssh_authorized_keys
         },
         var.password_hash != null ? { passwd = var.password_hash } : {}
@@ -184,6 +184,15 @@ locals {
 
       # Restart SSHD
       "systemctl restart sshd",
+
+      # OpenBao Agent readiness: create user/directories and pre-install the
+      # agent binary. The orchestrator deploy engine will supply AppRole
+      # credentials and agent templates post-deploy via SSH.
+      "id openbao-agent &>/dev/null || useradd --system --home-dir /etc/openbao-agent --shell /usr/sbin/nologin openbao-agent",
+      "mkdir -p /etc/openbao-agent/templates /var/lib/openbao-agent/rendered",
+      "chown -R openbao-agent:openbao-agent /etc/openbao-agent /var/lib/openbao-agent",
+      "chmod 750 /etc/openbao-agent /var/lib/openbao-agent",
+      "curl -fSL https://github.com/openbao/openbao/releases/download/v${var.openbao_agent_version}/bao_${var.openbao_agent_version}_Linux_x86_64.tar.gz | tar xz -C /usr/local/bin bao && chmod 755 /usr/local/bin/bao",
     ]
 
     final_message = "Web VM cloud-init completed after $UPTIME seconds"

@@ -11,6 +11,32 @@
 # Variables
 # ---------------------------------------------------------------------------
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openbao_agent_version" {
+  description = "OpenBao Agent binary version to pre-install on the VM"
+  type        = string
+  default     = "2.5.1"
+}
+
 variable "ip_address" {
   description = "IP address for the container host VM (CIDR format)"
   type        = string
@@ -83,6 +109,14 @@ module "cloud_init" {
     "echo 'W1VuaXRdCkRlc2NyaXB0aW9uPUNvbnRhaW5lciBTZXJ2aWNlcwpBZnRlcj1uZXR3b3JrLW9ubGluZS50YXJnZXQKV2FudHM9bmV0d29yay1vbmxpbmUudGFyZ2V0CgpbU2VydmljZV0KVHlwZT1vbmVzaG90ClJlbWFpbkFmdGVyRXhpdD15ZXMKV29ya2luZ0RpcmVjdG9yeT0vb3B0L3NlcnZpY2VzCkV4ZWNTdGFydD0vYmluL2Jhc2ggLWMgJ2ZvciBkIGluICovOyBkbyBbIC1mICIkZC9wb2RtYW4tY29tcG9zZS55bWwiIF0gJiYgY2QgIiRkIiAmJiBwb2RtYW4gY29tcG9zZSB1cCAtZCAmJiBjZCAuLjsgZG9uZScKCltJbnN0YWxsXQpXYW50ZWRCeT1kZWZhdWx0LnRhcmdldAo=' | base64 -d > /home/deploy/.config/systemd/user/container-services.service",
     "chown -R deploy:deploy /home/deploy/.config",
     "su - deploy -c 'systemctl --user daemon-reload && systemctl --user enable container-services.service'",
+    # OpenBao Agent readiness: create user/directories and pre-install the
+    # agent binary. The orchestrator deploy engine will supply AppRole
+    # credentials and agent templates post-deploy via SSH.
+    "id openbao-agent &>/dev/null || useradd --system --home-dir /etc/openbao-agent --shell /usr/sbin/nologin openbao-agent",
+    "mkdir -p /etc/openbao-agent/templates /var/lib/openbao-agent/rendered",
+    "chown -R openbao-agent:openbao-agent /etc/openbao-agent /var/lib/openbao-agent",
+    "chmod 750 /etc/openbao-agent /var/lib/openbao-agent",
+    "curl -fSL https://github.com/openbao/openbao/releases/download/v${var.openbao_agent_version}/bao_${var.openbao_agent_version}_Linux_x86_64.tar.gz | tar xz -C /usr/local/bin bao && chmod 755 /usr/local/bin/bao",
   ]
 }
 

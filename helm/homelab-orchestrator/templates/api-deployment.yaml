@@ -33,11 +33,6 @@ spec:
             - configMapRef:
                 name: {{ include "homelab-orchestrator.fullname" . }}-config
           env:
-            - name: CONFIG_ENCRYPTION_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "homelab-orchestrator.secretName" . }}
-                  key: CONFIG_ENCRYPTION_KEY
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -48,6 +43,34 @@ spec:
                 secretKeyRef:
                   name: {{ include "homelab-orchestrator.secretName" . }}
                   key: REDIS_PASSWORD
+            - name: API_KEY_HASH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "homelab-orchestrator.secretName" . }}
+                  key: API_KEY_HASH_SECRET
+            - name: RESTIC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "homelab-orchestrator.secretName" . }}
+                  key: RESTIC_PASSWORD
+            {{- if .Values.secrets.openbao.token }}
+            - name: OPENBAO_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "homelab-orchestrator.secretName" . }}
+                  key: OPENBAO_TOKEN
+            {{- else }}
+            - name: OPENBAO_ROLE_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "homelab-orchestrator.secretName" . }}
+                  key: OPENBAO_ROLE_ID
+            - name: OPENBAO_SECRET_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "homelab-orchestrator.secretName" . }}
+                  key: OPENBAO_SECRET_ID
+            {{- end }}
           resources:
             {{- toYaml .Values.resources.api | nindent 12 }}
           volumeMounts:

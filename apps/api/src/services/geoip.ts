@@ -38,6 +38,7 @@ import { join } from 'path';
 import { buildSshArgs, PROVIDER_KEY_PATH } from './deploy/ssh.js';
 import { getSecretsManager } from './secrets-manager.js';
 import { getConfigService } from './config.js';
+import { readPlatformDockerSecret } from '../lib/docker-secrets.js';
 
 const exec = promisify(execFile);
 
@@ -285,10 +286,15 @@ export class GeoipService {
     const cfgK = await configService.getConfig<string>('secrets.maxmindLicenseKey');
     const envA = process.env.MAXMIND_ACCOUNT_ID;
     const envK = process.env.MAXMIND_LICENSE_KEY;
-    const accountId = cfgA || envA;
-    const licenseKey = cfgK || envK;
+    const dockerA = readPlatformDockerSecret('MAXMIND_ACCOUNT_ID');
+    const dockerK = readPlatformDockerSecret('MAXMIND_LICENSE_KEY');
+    const accountId = cfgA || envA || dockerA;
+    const licenseKey = cfgK || envK || dockerK;
     if (accountId && licenseKey) {
-      return { accountId, licenseKey, source: cfgK ? 'system-config' : 'env' };
+      let source = 'env';
+      if (cfgK) source = 'system-config';
+      else if (dockerK) source = 'docker-secret';
+      return { accountId, licenseKey, source };
     }
     return null;
   }

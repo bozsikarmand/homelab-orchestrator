@@ -33,6 +33,25 @@ variables:
     type: string
     required: false
     default: '8080'
+
+  - name: openbao_address
+    type: string
+    required: false
+    label: 'OpenBao Address'
+    description: 'OpenBao server address (auto-detected from running OpenBao service if empty)'
+
+  - name: openbao_role_id
+    type: string
+    required: false
+    label: 'OpenBao Role ID'
+    description: 'AppRole Role ID for OpenBao authentication (auto-provisioned if empty)'
+
+  - name: openbao_secret_id
+    type: password
+    required: false
+    label: 'OpenBao Secret ID'
+    description: 'AppRole Secret ID for OpenBao authentication (auto-provisioned if empty)'
+
 terraform:
   module: file:///app/packages/services/container-service/terraform
   injectOrchestratorUrl: false
@@ -41,6 +60,10 @@ terraform:
     compose_yaml_base64: compose_yaml_base64
     environment_base64: environment_base64
     operator_ssh_public_key: operator_ssh_public_key
+    openbao_address: openbao_address
+    openbao_role_id: openbao_role_id
+    openbao_secret_id: openbao_secret_id
+
   outputs:
     - name: vm_ip
       label: VM IP Address

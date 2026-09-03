@@ -14,7 +14,7 @@ const SKIP_LINE_PATTERNS = [
   // CI/E2E test secrets and documented dev placeholders are intentionally
   // non-sensitive and checked into the repo as examples/templates.
   /JWT_SECRET\s*[:=]\s*['"`]?(ci|e2e)-test-|change-me-in-development/,
-  /CONFIG_ENCRYPTION_KEY\s*[:=]\s*['"`]?(ci|e2e)-test-|change-me-in-development/,
+  /API_KEY_HASH_SECRET\s*[:=]\s*['"`]?(ci|e2e)-test-|change-me-in-development/,
   /DATABASE_URL\s*[:=]\s*['"`]?postgresql:\/\/[^:\s]+:testpassword@/,
 ];
 

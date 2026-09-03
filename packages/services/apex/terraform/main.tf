@@ -12,6 +12,58 @@
 # Deployment mode
 # ---------------------------------------------------------------------------
 
+
+variable "openbao_address" {
+  description = "OpenBao server address (optional; auto-detected by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openbao_role_id_db" {
+  description = "OpenBao AppRole Role ID for the DB VM (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id_db" {
+  description = "OpenBao AppRole Secret ID for the DB VM (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openbao_role_id_web" {
+  description = "OpenBao AppRole Role ID for the Web VM (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id_web" {
+  description = "OpenBao AppRole Secret ID for the Web VM (optional; auto-provisioned by the orchestrator if empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "service_id" {
+  description = "Orchestrator service instance ID (used for OpenBao secret paths)"
+  type        = string
+  default     = ""
+}
+
 variable "deployment_mode" {
   description = "single = all-in-one VM, multi = separate DB + Web VMs"
   type        = string
@@ -139,9 +191,10 @@ variable "oracle_edition" {
 }
 
 variable "oracle_sys_password" {
-  description = "Oracle SYS/SYSTEM password"
+  description = "Oracle SYS/SYSTEM password (legacy: prefer OpenBao Agent rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 # ---------------------------------------------------------------------------
@@ -155,9 +208,10 @@ variable "apex_version" {
 }
 
 variable "apex_admin_password" {
-  description = "APEX INTERNAL workspace ADMIN password"
+  description = "APEX INTERNAL workspace ADMIN password (legacy: prefer OpenBao Agent rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "apex_admin_email" {
@@ -167,21 +221,24 @@ variable "apex_admin_email" {
 }
 
 variable "apex_public_user_password" {
-  description = "APEX_PUBLIC_USER password"
+  description = "APEX_PUBLIC_USER password (legacy: prefer OpenBao Agent rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "apex_listener_password" {
-  description = "APEX_LISTENER password"
+  description = "APEX_LISTENER password (legacy: prefer OpenBao Agent rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "apex_rest_public_user_password" {
-  description = "APEX_REST_PUBLIC_USER password"
+  description = "APEX_REST_PUBLIC_USER password (legacy: prefer OpenBao Agent rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 # ---------------------------------------------------------------------------
@@ -195,9 +252,10 @@ variable "ords_version" {
 }
 
 variable "ords_public_user_password" {
-  description = "ORDS_PUBLIC_USER password"
+  description = "ORDS_PUBLIC_USER password (legacy: prefer OpenBao Agent rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "tomcat_version" {
@@ -230,7 +288,7 @@ variable "dev_username" {
 }
 
 variable "dev_password" {
-  description = "Developer password for the workspace"
+  description = "Developer password for the workspace (legacy: prefer OpenBao Agent rendered file)"
   type        = string
   default     = ""
   sensitive   = true
@@ -366,8 +424,8 @@ locals {
   web_ip = local.is_single ? local.db_ip : (var.web_ip_address != "" ? split("/", var.web_ip_address)[0] : "")
 
   # SSH keys: resolve single vs multi-VM mode
-  eff_db_ssh_keys     = local.is_single ? var.ssh_public_keys : var.db_ssh_public_keys
-  eff_db_ssh_key_path = local.is_single ? var.ssh_private_key_path : var.db_ssh_private_key_path
+  eff_db_ssh_keys      = local.is_single ? var.ssh_public_keys : var.db_ssh_public_keys
+  eff_db_ssh_key_path  = local.is_single ? var.ssh_private_key_path : var.db_ssh_private_key_path
   eff_web_ssh_keys     = local.is_single ? var.ssh_public_keys : var.web_ssh_public_keys
   eff_web_ssh_key_path = local.is_single ? var.ssh_private_key_path : var.web_ssh_private_key_path
 
@@ -401,6 +459,11 @@ module "cloud_init_db" {
   os_type             = "oracle"
   oracle_home         = local.oracle_home
   oracle_sid          = local.oracle_sid
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------
@@ -417,6 +480,11 @@ module "cloud_init_web" {
   gateway_ip          = var.gateway
   ssh_authorized_keys = local.eff_web_ssh_keys
   os_type             = "oracle"
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------
@@ -475,17 +543,61 @@ module "web_vm" {
 }
 
 # ---------------------------------------------------------------------------
+# OpenBao Agent — DB VM (renders DB secrets before provisioner scripts run)
+# ---------------------------------------------------------------------------
+
+locals {
+  db_template_configs = [
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.oracle_sys_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/oracle-sys-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.apex_admin_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/apex-admin-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.apex_public_user_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/apex-public-user-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.apex_listener_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/apex-listener-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.apex_rest_public_user_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/apex-rest-public-user-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.workspace_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/workspace-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.dev_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/dev-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.lib_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/lib-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.lib_log_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/lib-log-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.nxs_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/nxs-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.nxs_log_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/nxs-log-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.portfolio_schema_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/portfolio-schema-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.gemini_api_key }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/gemini-api-key" },
+  ]
+  web_template_configs = [
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.oracle_sys_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/oracle-sys-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.ords_public_user_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/ords-public-user-password" },
+  ]
+}
+
+module "openbao_agent_db" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-openbao-agent"
+  count      = var.openbao_address != "" && var.openbao_role_id_db != "" && var.openbao_secret_id_db != "" && var.service_id != "" ? 1 : 0
+  depends_on = [module.db_vm]
+
+  vm_ip                = module.db_vm.ip_address
+  ssh_private_key_path = local.eff_db_ssh_key_path
+  ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_key_path = var.ssh_bastion_key_path
+  openbao_addr         = var.openbao_address
+  role_id              = var.openbao_role_id_db
+  secret_id            = var.openbao_secret_id_db
+  service_id           = var.service_id
+  vm_role              = "db"
+  skip_tls_verify      = true
+  template_configs     = concat(local.db_template_configs, local.is_single ? local.web_template_configs : [])
+}
+
+# ---------------------------------------------------------------------------
 # Database Provisioner — Oracle DB + APEX installation
 # ---------------------------------------------------------------------------
 
 module "provisioner_db" {
   source     = "./modules/provisioner-db"
-  depends_on = [module.db_vm]
+  depends_on = [module.db_vm, module.openbao_agent_db]
 
-  ssh_host             = module.db_vm.ip_address
-  ssh_private_key_path = local.eff_db_ssh_key_path
-  bastion_host         = var.ssh_jump_host
-  bastion_user         = var.ssh_bastion_user
+  ssh_host                 = module.db_vm.ip_address
+  ssh_private_key_path     = local.eff_db_ssh_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
 
   # Oracle Database
@@ -493,15 +605,10 @@ module "provisioner_db" {
   oracle_edition = local.oracle_edition
   oracle_sid     = local.oracle_sid
   oracle_pdb     = local.oracle_pdb
-  oracle_sys_password = var.oracle_sys_password
 
   # APEX
-  apex_version                  = var.apex_version
-  apex_admin_password           = var.apex_admin_password
-  apex_admin_email              = var.apex_admin_email
-  apex_public_user_password     = var.apex_public_user_password
-  apex_listener_password        = var.apex_listener_password
-  apex_rest_public_user_password = var.apex_rest_public_user_password
+  apex_version     = var.apex_version
+  apex_admin_email = var.apex_admin_email
 
   # Network — single-VM: web provisioner connects to localhost, but DB still needs the IP for grants
   web_vm_ip = local.web_ip
@@ -514,21 +621,15 @@ module "provisioner_db" {
   extra_invited_clients = var.gateway
 
   # Workspace (optional — only created if workspace_name is set)
-  workspace_name     = var.workspace_name
-  workspace_password = var.workspace_password
-  dev_username       = var.dev_username
-  dev_password       = var.dev_password
-  dev_email          = var.dev_email
+  workspace_name = var.workspace_name
+  dev_username   = var.dev_username
+  dev_email      = var.dev_email
 
   # Custom application (optional — only installed if install_custom_app is true)
-  lib_password              = var.install_custom_app ? var.lib_password : ""
-  lib_log_password          = var.install_custom_app ? var.lib_log_password : ""
-  portfolio_schema_password = var.install_custom_app ? var.portfolio_schema_password : ""
+  install_custom_app = var.install_custom_app
 
   # Nexus schema (optional — only installed if install_custom_app and install_nexus_schema are true)
   install_nexus_schema = var.install_custom_app && var.install_nexus_schema
-  nxs_password         = var.install_custom_app && var.install_nexus_schema ? var.nxs_password : ""
-  nxs_log_password     = var.install_custom_app && var.install_nexus_schema ? var.nxs_log_password : ""
 
   # AI integration (Gemini). Only meaningful if install_custom_app is true
   # because the AI integration grants live on the LIB schema; we still pass
@@ -542,6 +643,36 @@ module "provisioner_db" {
   smtp_user = var.smtp_user
   smtp_pass = var.smtp_pass
   smtp_from = var.smtp_from
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
+}
+
+# ---------------------------------------------------------------------------
+# OpenBao Agent — Web VM (renders web secrets before provisioner scripts run)
+# ---------------------------------------------------------------------------
+
+module "openbao_agent_web" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-openbao-agent"
+  count      = !local.is_single && var.openbao_address != "" && var.openbao_role_id_web != "" && var.openbao_secret_id_web != "" && var.service_id != "" ? 1 : 0
+  depends_on = [module.web_vm]
+
+  vm_ip                = module.web_vm[0].ip_address
+  ssh_private_key_path = local.eff_web_ssh_key_path
+  ssh_jump_host        = var.ssh_jump_host
+  ssh_bastion_key_path = var.ssh_bastion_key_path
+  openbao_addr         = var.openbao_address
+  role_id              = var.openbao_role_id_web
+  secret_id            = var.openbao_secret_id_web
+  service_id           = var.service_id
+  vm_role              = "web"
+  skip_tls_verify      = true
+  template_configs = [
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.oracle_sys_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/oracle-sys-password" },
+    { source = "{{ with secret \"secret/data/services/apex/{{ env \"SERVICE_ID\" }}\" }}{{ .Data.data.ords_public_user_password }}{{ end }}", destination = "/var/lib/openbao-agent/rendered/ords-public-user-password" },
+  ]
 }
 
 # ---------------------------------------------------------------------------
@@ -550,33 +681,36 @@ module "provisioner_db" {
 
 module "provisioner_web" {
   source     = "./modules/provisioner-web"
-  depends_on = [module.db_vm, module.web_vm, module.provisioner_db]
+  depends_on = [module.db_vm, module.web_vm, module.provisioner_db, module.openbao_agent_web]
 
   # Single-VM: runs on the same host as the DB
-  ssh_host             = local.is_single ? module.db_vm.ip_address : module.web_vm[0].ip_address
-  ssh_private_key_path = local.is_single ? local.eff_db_ssh_key_path : local.eff_web_ssh_key_path
-  bastion_host         = var.ssh_jump_host
-  bastion_user         = var.ssh_bastion_user
+  ssh_host                 = local.is_single ? module.db_vm.ip_address : module.web_vm[0].ip_address
+  ssh_private_key_path     = local.is_single ? local.eff_db_ssh_key_path : local.eff_web_ssh_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
 
   # Database connection — single-VM: localhost, multi-VM: DB VM IP
-  db_vm_ip           = local.is_single ? "127.0.0.1" : module.db_vm.ip_address
-  oracle_pdb         = local.oracle_pdb
-  oracle_sys_password = var.oracle_sys_password
+  db_vm_ip   = local.is_single ? "127.0.0.1" : module.db_vm.ip_address
+  oracle_pdb = local.oracle_pdb
 
   # Tomcat — bind to all interfaces (firewall restricts access)
   tomcat_version = var.tomcat_version
   bind_address   = "0.0.0.0"
 
   # ORDS
-  ords_version             = var.ords_version
-  ords_public_user_password = var.ords_public_user_password
+  ords_version = var.ords_version
 
   # APEX static files
   apex_version = var.apex_version
 
   # Landing page (portfolio)
   enable_landing_page = var.install_custom_app
+
+  # OpenBao AppRole credentials for boot-time secret rendering
+  openbao_address   = var.openbao_address
+  openbao_role_id   = var.openbao_role_id
+  openbao_secret_id = var.openbao_secret_id
 }
 
 # ---------------------------------------------------------------------------
@@ -585,7 +719,7 @@ module "provisioner_web" {
 # ---------------------------------------------------------------------------
 
 resource "null_resource" "configure_portfolio_ords" {
-  count      = var.install_custom_app && var.portfolio_schema_password != "" ? 1 : 0
+  count      = var.install_custom_app ? 1 : 0
   depends_on = [module.provisioner_db, module.provisioner_web]
 
   connection {
@@ -602,7 +736,7 @@ resource "null_resource" "configure_portfolio_ords" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo PORTFOLIO_SCHEMA_PASSWORD='${var.portfolio_schema_password}' /opt/install/scripts/configure-portfolio-ords.sh '${local.oracle_sid}' '${local.oracle_pdb}' 'PORTFOLIO'",
+      "sudo /opt/install/scripts/configure-portfolio-ords.sh '${local.oracle_sid}' '${local.oracle_pdb}' 'PORTFOLIO'",
     ]
   }
 }

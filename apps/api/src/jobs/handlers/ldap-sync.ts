@@ -1,6 +1,6 @@
 import { jobRepository } from '../../repositories/job.js';
 import { ldapDirectoryConfigRepository } from '../../repositories/ldapDirectoryConfig.js';
-import { decrypt } from '../../services/config.js';
+import { decryptAsync } from '../../services/config.js';
 import { JobLogger } from '../log.js';
 
 export async function handleLdapSync(job: {
@@ -28,7 +28,7 @@ export async function handleLdapSync(job: {
     // Decrypt bind password before use. The placeholder sync does not yet
     // connect to LDAP, but keeping the decrypt here ensures the field is
     // treated as encrypted storage going forward (F-P2-017).
-    const bindPassword = config.bindPassword ? decrypt(config.bindPassword) : '';
+    const bindPassword = config.bindPassword ? await decryptAsync(config.bindPassword) : '';
     // Placeholder for real LDAP query. In production this would connect via ldapts,
     // enumerate users/groups, and upsert OrgMember records with role mapping.
     const syncedCount = 0;

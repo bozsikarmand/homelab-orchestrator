@@ -27,7 +27,6 @@ dependencies: []
 
 dependents:
   - keycloak
-  - apex-provisioner
 
 ports:
   - port: 80
@@ -98,6 +97,25 @@ variables:
     label: 'Cloudflare Tunnel Token'
     description: 'Token from Cloudflare Zero Trust dashboard'
 
+
+  - name: openbao_address
+    type: string
+    required: false
+    label: 'OpenBao Address'
+    description: 'OpenBao server address (auto-detected from running OpenBao service if empty)'
+
+  - name: openbao_role_id
+    type: string
+    required: false
+    label: 'OpenBao Role ID'
+    description: 'AppRole Role ID for OpenBao authentication (auto-provisioned if empty)'
+
+  - name: openbao_secret_id
+    type: password
+    required: false
+    label: 'OpenBao Secret ID'
+    description: 'AppRole Secret ID for OpenBao authentication (auto-provisioned if empty)'
+
 terraform:
   module: './terraform'
   injectOrchestratorUrl: true
@@ -108,12 +126,22 @@ terraform:
     dashboard_password: traefik_dashboard_password
     acme_email: traefik_acme_email
     enable_cloudflare: traefik_enable_cloudflare
-    cloudflare_token: cloudflare_tunnel_token
+    openbao_address: openbao_address
+    openbao_role_id: openbao_role_id
+    openbao_secret_id: openbao_secret_id
+
   outputs:
     - name: vm_ip
       label: 'VM IP Address'
     - name: dashboard_url
       label: 'Dashboard URL'
+
+openbaoAgentTemplates:
+  - vmRole: app
+    name: cloudflare-token
+    field: cloudflare_token
+    destination: /var/lib/openbao-agent/rendered/cloudflare-token
+    perms: '0640'
 
 healthCheck:
   type: http

@@ -268,10 +268,16 @@ export async function buildTfVars(
   provider: Provider,
   ephemeralKeys: Map<string, EphemeralKeyPair>,
   orgSettings: Record<string, unknown> = {},
-  serviceSlug?: string
+  serviceSlug?: string,
+  serviceId?: string
 ): Promise<Record<string, unknown>> {
   const vars: Record<string, unknown> = {};
   const creds = provider.credentials as Record<string, unknown>;
+
+  // Inject service ID so Terraform modules can use it for OpenBao secret paths
+  if (serviceId) {
+    vars['service_id'] = serviceId;
+  }
 
   // Auto-generate passwords for variables with generate: true that weren't provided
   const effectiveConfig = { ...config };

@@ -33,15 +33,17 @@ variable "oracle_pdb" {
 }
 
 variable "oracle_sys_password" {
-  description = "Oracle SYS password"
+  description = "Oracle SYS password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "ords_public_user_password" {
-  description = "ORDS_PUBLIC_USER password"
+  description = "ORDS_PUBLIC_USER password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 # Tomcat configuration
@@ -117,6 +119,26 @@ variable "bastion_private_key_path" {
   description = "Path to SSH private key for bastion host (defaults to ssh_private_key_path)"
   type        = string
   default     = null
+}
+
+# OpenBao AppRole credentials (optional — enables boot-time secret rendering)
+variable "openbao_address" {
+  description = "OpenBao server address"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID"
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 # Landing page configuration

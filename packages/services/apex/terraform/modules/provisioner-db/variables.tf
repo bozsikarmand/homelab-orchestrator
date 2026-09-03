@@ -63,15 +63,17 @@ variable "oracle_charset" {
 
 # Passwords (sensitive)
 variable "oracle_sys_password" {
-  description = "Oracle SYS password"
+  description = "Oracle SYS password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "apex_admin_password" {
-  description = "APEX ADMIN password"
+  description = "APEX ADMIN password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "apex_admin_email" {
@@ -81,21 +83,24 @@ variable "apex_admin_email" {
 }
 
 variable "apex_public_user_password" {
-  description = "APEX_PUBLIC_USER password"
+  description = "APEX_PUBLIC_USER password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "apex_listener_password" {
-  description = "APEX_LISTENER password"
+  description = "APEX_LISTENER password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "apex_rest_public_user_password" {
-  description = "APEX_REST_PUBLIC_USER password"
+  description = "APEX_REST_PUBLIC_USER password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 # APEX configuration
@@ -140,6 +145,18 @@ variable "enable_ai_integration" {
   default     = false
 }
 
+variable "install_custom_app" {
+  description = "Install custom PL/SQL packages, Java libraries, and schemas (LIB, LIB_LOG, PORTFOLIO). When false, custom schema and portfolio resources are skipped."
+  type        = bool
+  default     = false
+}
+
+variable "install_nexus_schema" {
+  description = "Install Nexus domain tables (venues, performances, hours, assignments) in the NXS schema. Requires install_custom_app=true so the LIB tables exist."
+  type        = bool
+  default     = false
+}
+
 # SSH Bastion/Jump host configuration
 variable "bastion_host" {
   description = "SSH bastion/jump host for accessing VMs on private networks"
@@ -167,7 +184,7 @@ variable "workspace_name" {
 }
 
 variable "workspace_password" {
-  description = "APEX workspace schema password"
+  description = "APEX workspace schema password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
   default     = ""
@@ -180,7 +197,7 @@ variable "dev_username" {
 }
 
 variable "dev_password" {
-  description = "APEX developer password"
+  description = "APEX developer password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
   default     = ""
@@ -192,36 +209,30 @@ variable "dev_email" {
   default     = "dev@localhost"
 }
 
-# Custom schema passwords
+# Custom schema passwords (legacy: prefer OpenBao Agent rendered files)
 variable "lib_password" {
-  description = "LIB schema password"
+  description = "LIB schema password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
   default     = ""
 }
 
 variable "lib_log_password" {
-  description = "LIB_LOG schema password"
+  description = "LIB_LOG schema password (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
   default     = ""
 }
 
-variable "install_nexus_schema" {
-  description = "Install Nexus domain tables (venues, performances, hours, assignments) in the NXS schema"
-  type        = bool
-  default     = false
-}
-
 variable "nxs_password" {
-  description = "NXS schema password (Nexus domain tables)"
+  description = "NXS schema password (Nexus domain tables) (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
   default     = ""
 }
 
 variable "nxs_log_password" {
-  description = "NXS_LOG schema password (Nexus audit logs)"
+  description = "NXS_LOG schema password (Nexus audit logs) (legacy: prefer rendered file)"
   type        = string
   sensitive   = true
   default     = ""
@@ -259,9 +270,29 @@ variable "smtp_from" {
   default     = ""
 }
 
-# Portfolio API schema
+# Portfolio API schema (legacy: prefer OpenBao Agent rendered file)
 variable "portfolio_schema_password" {
-  description = "PORTFOLIO schema password for public REST API (enables portfolio landing page)"
+  description = "PORTFOLIO schema password for public REST API (legacy: prefer rendered file)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+# OpenBao AppRole credentials (optional — enables boot-time secret rendering)
+variable "openbao_address" {
+  description = "OpenBao server address"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_role_id" {
+  description = "OpenBao AppRole Role ID"
+  type        = string
+  default     = ""
+}
+
+variable "openbao_secret_id" {
+  description = "OpenBao AppRole Secret ID"
   type        = string
   sensitive   = true
   default     = ""

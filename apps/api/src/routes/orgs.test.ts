@@ -32,7 +32,7 @@ vi.mock('../lib/queue.js', () => ({
   jobQueue: { add: vi.fn() },
 }));
 
-vi.mock('../services/openbao.js', () => ({
+vi.mock('../services/openbao-factory.js', () => ({
   getOpenBaoClient: vi.fn().mockResolvedValue({
     deleteServiceSecrets: vi.fn().mockResolvedValue(undefined),
   }),
@@ -46,7 +46,7 @@ vi.mock('../services/config.js', () => ({
 }));
 
 import { prisma } from '../lib/prisma.js';
-import { getOpenBaoClient } from '../services/openbao.js';
+import { getOpenBaoClient } from '../services/openbao-factory.js';
 import request from 'supertest';
 import express from 'express';
 import { orgsRouter } from './orgs.js';

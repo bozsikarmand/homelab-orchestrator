@@ -57,6 +57,30 @@ variable "keycloak_db_password" {
   sensitive   = true
 }
 
+variable "keycloak_db_host" {
+  description = "External PostgreSQL host (leave empty for embedded postgres container)"
+  type        = string
+  default     = ""
+}
+
+variable "keycloak_db_port" {
+  description = "External PostgreSQL port"
+  type        = number
+  default     = 5432
+}
+
+variable "keycloak_db_name" {
+  description = "External PostgreSQL database name"
+  type        = string
+  default     = "keycloak"
+}
+
+variable "keycloak_db_username" {
+  description = "External PostgreSQL username"
+  type        = string
+  default     = "keycloak"
+}
+
 variable "keycloak_enable_metrics" {
   description = "Enable metrics"
   type        = bool
@@ -132,25 +156,25 @@ module "cloud_init_keycloak" {
 module "keycloak_vm" {
   source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
 
-  vm_name              = "homelab-keycloak"
-  vm_id                = var.vm_id
-  target_node          = var.proxmox_node
-  storage_pool         = var.storage_pool
-  ip_address           = var.ip_address
-  gateway              = var.gateway
-  cloud_init_ssh_keys  = var.ssh_public_keys
-  cloud_init_user_data = module.cloud_init_keycloak.user_data
-  cpu_cores            = 2
-  memory_mb            = 4096
-  disk_size            = "40G"
+  vm_name               = "homelab-keycloak"
+  vm_id                 = var.vm_id
+  target_node           = var.proxmox_node
+  storage_pool          = var.storage_pool
+  ip_address            = var.ip_address
+  gateway               = var.gateway
+  cloud_init_ssh_keys   = var.ssh_public_keys
+  cloud_init_user_data  = module.cloud_init_keycloak.user_data
+  cpu_cores             = 2
+  memory_mb             = 4096
+  disk_size             = "40G"
   cloud_image_datastore = var.cloud_image_datastore
   cloud_init_datastore  = var.cloud_init_datastore
-  ssh_private_key_path = var.ssh_private_key_path
-  ssh_jump_host        = var.ssh_jump_host
-  ssh_bastion_user     = var.ssh_bastion_user
-  ssh_bastion_key_path = var.ssh_bastion_key_path
-  network_bridge       = var.network_bridge
-  tags                 = ["homelab", "base-infra", "keycloak", "terraform"]
+  ssh_private_key_path  = var.ssh_private_key_path
+  ssh_jump_host         = var.ssh_jump_host
+  ssh_bastion_user      = var.ssh_bastion_user
+  ssh_bastion_key_path  = var.ssh_bastion_key_path
+  network_bridge        = var.network_bridge
+  tags                  = ["homelab", "base-infra", "keycloak", "terraform"]
 }
 
 module "provisioner_keycloak" {
@@ -166,6 +190,10 @@ module "provisioner_keycloak" {
   admin_user               = var.keycloak_admin_user
   admin_password           = var.keycloak_admin_password
   db_password              = var.keycloak_db_password
+  db_host                  = var.keycloak_db_host
+  db_port                  = var.keycloak_db_port
+  db_name                  = var.keycloak_db_name
+  db_username              = var.keycloak_db_username
   keycloak_version         = var.software_version
   realm_name               = var.keycloak_realm
   client_id                = var.keycloak_orchestrator_client_id

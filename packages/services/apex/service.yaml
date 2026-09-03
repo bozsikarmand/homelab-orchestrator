@@ -429,6 +429,25 @@ variables:
     label: 'Git Deploy Key'
     description: "SSH private key for git push. Stored in OpenBao alongside other APEX secrets. Leave empty to use the orchestrator's default key."
 
+
+  - name: openbao_address
+    type: string
+    required: false
+    label: 'OpenBao Address'
+    description: 'OpenBao server address (auto-detected from running OpenBao service if empty)'
+
+  - name: openbao_role_id
+    type: string
+    required: false
+    label: 'OpenBao Role ID'
+    description: 'AppRole Role ID for OpenBao authentication (auto-provisioned if empty)'
+
+  - name: openbao_secret_id
+    type: password
+    required: false
+    label: 'OpenBao Secret ID'
+    description: 'AppRole Secret ID for OpenBao authentication (auto-provisioned if empty)'
+
 terraform:
   module: './terraform'
   variableMapping:
@@ -445,30 +464,21 @@ terraform:
     web_memory_mb: web_memory_mb
     web_disk_size: web_disk_size
     oracle_version: oracle_version
-    oracle_sys_password: oracle_sys_password
     apex_version: apex_version
-    apex_admin_password: apex_admin_password
     apex_admin_email: apex_admin_email
-    apex_public_user_password: apex_public_user_password
-    apex_listener_password: apex_listener_password
-    apex_rest_public_user_password: apex_rest_public_user_password
     ords_version: ords_version
-    ords_public_user_password: ords_public_user_password
     tomcat_version: tomcat_version
     workspace_name: workspace_name
-    workspace_password: workspace_password
     dev_username: dev_username
-    dev_password: dev_password
     dev_email: dev_email
     install_custom_app: install_custom_app
-    lib_password: lib_password
-    lib_log_password: lib_log_password
-    portfolio_schema_password: portfolio_schema_password
     install_nexus_schema: install_nexus_schema
-    nxs_password: nxs_password
-    nxs_log_password: nxs_log_password
     enable_ai_integration: enable_ai_integration
     domain: domain
+    openbao_address: openbao_address
+    openbao_role_id: openbao_role_id
+    openbao_secret_id: openbao_secret_id
+
   outputs:
     - name: db_vm_ip
       label: 'Database VM IP'
@@ -498,9 +508,74 @@ openbaoAgentTemplates:
     destination: /var/lib/openbao-agent/rendered/gemini-api-key
     perms: '0640'
   - vmRole: db
+    name: oracle-sys-password
+    field: oracle_sys_password
+    destination: /var/lib/openbao-agent/rendered/oracle-sys-password
+    perms: '0640'
+  - vmRole: web
+    name: oracle-sys-password
+    field: oracle_sys_password
+    destination: /var/lib/openbao-agent/rendered/oracle-sys-password
+    perms: '0640'
+  - vmRole: db
+    name: apex-admin-password
+    field: apex_admin_password
+    destination: /var/lib/openbao-agent/rendered/apex-admin-password
+    perms: '0640'
+  - vmRole: db
+    name: apex-public-user-password
+    field: apex_public_user_password
+    destination: /var/lib/openbao-agent/rendered/apex-public-user-password
+    perms: '0640'
+  - vmRole: db
+    name: apex-listener-password
+    field: apex_listener_password
+    destination: /var/lib/openbao-agent/rendered/apex-listener-password
+    perms: '0640'
+  - vmRole: db
+    name: apex-rest-public-user-password
+    field: apex_rest_public_user_password
+    destination: /var/lib/openbao-agent/rendered/apex-rest-public-user-password
+    perms: '0640'
+  - vmRole: db
     name: workspace-password
     field: workspace_password
     destination: /var/lib/openbao-agent/rendered/workspace-password
+    perms: '0640'
+  - vmRole: db
+    name: dev-password
+    field: dev_password
+    destination: /var/lib/openbao-agent/rendered/dev-password
+    perms: '0640'
+  - vmRole: db
+    name: lib-password
+    field: lib_password
+    destination: /var/lib/openbao-agent/rendered/lib-password
+    perms: '0640'
+  - vmRole: db
+    name: lib-log-password
+    field: lib_log_password
+    destination: /var/lib/openbao-agent/rendered/lib-log-password
+    perms: '0640'
+  - vmRole: db
+    name: nxs-password
+    field: nxs_password
+    destination: /var/lib/openbao-agent/rendered/nxs-password
+    perms: '0640'
+  - vmRole: db
+    name: nxs-log-password
+    field: nxs_log_password
+    destination: /var/lib/openbao-agent/rendered/nxs-log-password
+    perms: '0640'
+  - vmRole: db
+    name: portfolio-schema-password
+    field: portfolio_schema_password
+    destination: /var/lib/openbao-agent/rendered/portfolio-schema-password
+    perms: '0640'
+  - vmRole: web
+    name: ords-public-user-password
+    field: ords_public_user_password
+    destination: /var/lib/openbao-agent/rendered/ords-public-user-password
     perms: '0640'
 
 postDeploy:

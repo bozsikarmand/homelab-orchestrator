@@ -1,8 +1,51 @@
 import { providerRepository } from '../repositories/provider.js';
-import { updateEnvValue } from '../lib/env-writer.js';
 import { getConfigService } from './config.js';
-import { getOpenBaoClient } from './openbao.js';
+import { getOpenBaoClient } from './openbao-factory.js';
 import { invalidateEmailCache } from './email.js';
+import { writePlatformDockerSecret } from '../lib/docker-secrets.js';
+import { SECRET_CONFIG_KEY, type PlatformSecretKey } from '../lib/platform-secret-keys.js';
+
+/**
+ * Convert a platform secret key to the OpenBao KV path used by
+ * docker-entrypoint.sh and deploy-from-bootstrap.sh.
+ */
+function platformSecretToOpenBaoPath(key: PlatformSecretKey): string {
+  return `orchestrator/platform/${key.toLowerCase()}`;
+}
+
+/**
+ * Persist a rotated platform secret to all authoritative stores and fallbacks.
+ * - SystemConfig (encrypted via OpenBao Transit) — authoritative
+ * - OpenBao KV mirror — consumed by docker-entrypoint.sh
+ * - Docker secret file — consumed by docker-entrypoint.sh when writable
+ */
+async function persistRotatedSecret(key: PlatformSecretKey, value: string): Promise<string[]> {
+  const warnings: string[] = [];
+  const configService = getConfigService();
+
+  try {
+    await configService.setConfig(SECRET_CONFIG_KEY[key], value, true);
+  } catch (err: any) {
+    warnings.push(`Failed to store ${key} in SystemConfig: ${err.message}`);
+  }
+
+  const bao = await getOpenBaoClient();
+  if (bao) {
+    const openbaoPath = platformSecretToOpenBaoPath(key);
+    try {
+      const existing = (await bao.readKv(openbaoPath)) ?? {};
+      await bao.writeKv(openbaoPath, { ...existing, value });
+    } catch (err: any) {
+      warnings.push(`Failed to mirror ${key} to OpenBao KV (${openbaoPath}): ${err.message}`);
+    }
+  }
+
+  if (!writePlatformDockerSecret(key, value)) {
+    warnings.push(`Docker secret file for ${key} is not writable (expected in production).`);
+  }
+
+  return warnings;
+}
 
 export interface ExternalRotationResult {
   key: string;
@@ -29,7 +72,7 @@ interface ResendApiKeyListItem {
  * Flow:
  * 1. List existing API keys to find the id of the current key.
  * 2. Create a new API key.
- * 3. Persist the new key to .env, SystemConfig and OpenBao KV mirror.
+ * 3. Persist the new key to SystemConfig, OpenBao KV mirror and Docker secret.
  * 4. Validate the new key by listing API keys again.
  * 5. Revoke the old key by id.
  */
@@ -39,7 +82,6 @@ export async function rotateResendApiKey(): Promise<ExternalRotationResult> {
     throw new Error('SMTP_PASS is not configured; cannot rotate Resend API key');
   }
 
-  const configService = getConfigService();
   const warnings: string[] = [];
 
   // 1. Find the id of the current key.
@@ -76,22 +118,9 @@ export async function rotateResendApiKey(): Promise<ExternalRotationResult> {
   const newKey = created.token;
   const newPrefix = `${newKey.slice(0, 4)}****${newKey.slice(-4)}`;
 
-  // 3. Persist the new key.
-  updateEnvValue('SMTP_PASS', newKey);
-  await configService.setConfig('smtp.pass', newKey, true);
-
-  const bao = await getOpenBaoClient();
-  if (bao) {
-    try {
-      const existing = (await bao.readKv('nexus/smtp/resend')) ?? {};
-      await bao.writeKv('nexus/smtp/resend', {
-        ...existing,
-        api_key: newKey,
-      });
-    } catch (err: any) {
-      warnings.push(`Failed to mirror new SMTP key to OpenBao KV: ${err.message}`);
-    }
-  }
+  // 3. Persist the new key to SystemConfig, OpenBao KV mirror, and Docker secret.
+  const persistWarnings = await persistRotatedSecret('SMTP_PASS', newKey);
+  warnings.push(...persistWarnings);
 
   await invalidateEmailCache();
 
@@ -185,7 +214,7 @@ function parseProxmoxToken(token: string): ProxmoxTokenParts {
  *
  * Flow:
  * 1. POST /access/users/{user}/token/{token-name} to generate a new token secret.
- * 2. Update .env PVE_API_TOKEN with the new secret.
+ * 2. Persist the new token to SystemConfig, OpenBao KV mirror and Docker secret.
  * 3. Optionally update the provider credentials in the database if a Proxmox provider exists.
  * 4. DELETE /access/users/{user}/token/{token-name} to revoke the old token.
  *
@@ -225,12 +254,12 @@ export async function rotateProxmoxApiToken(): Promise<ExternalRotationResult> {
   const newToken = `${newTokenId}=${newSecret}`;
   const newPrefix = `${newToken.slice(0, 8)}****${newToken.slice(-8)}`;
 
-  // 2. Persist to .env.
-  updateEnvValue('PVE_API_TOKEN', newToken);
+  // 2. Persist the new token to SystemConfig, OpenBao KV mirror and Docker secret.
+  const persistWarnings = await persistRotatedSecret('PVE_API_TOKEN', newToken);
+  warnings.push(...persistWarnings);
 
   // 3. Update any stored provider credentials that use the old token.
   try {
-    const { prisma } = await import('../lib/prisma.js');
     const oldTokenId = `${parts.user}@${parts.realm}!${parts.tokenName}`;
     const providers = await providerRepository.findMany({
       where: { type: 'PROXMOX' },

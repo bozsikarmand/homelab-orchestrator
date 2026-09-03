@@ -16,12 +16,14 @@ const defaultJobOptions = {
   },
 };
 
-const fastQueue = new Queue('orchestrator-jobs-fast', {
+// Hash tags ({...}) are required so BullMQ's keys for each queue map to a
+// single Redis Cluster slot; without them CROSSSLOT errors break every job.
+const fastQueue = new Queue('{orchestrator-jobs-fast}', {
   connection: redis,
   defaultJobOptions,
 });
 
-const slowQueue = new Queue('orchestrator-jobs-slow', {
+const slowQueue = new Queue('{orchestrator-jobs-slow}', {
   connection: redis,
   defaultJobOptions,
 });

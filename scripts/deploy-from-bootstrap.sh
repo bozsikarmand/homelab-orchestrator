@@ -11,11 +11,20 @@ export LC_ALL=C
 export NO_COLOR=1
 export TF_CLI_ARGS="-no-color"
 export TERM=dumb
+# Use a local plugin cache so Terraform does not have to re-download providers
+# for every workspace (GitHub downloads time out from this VM).
+export TF_PLUGIN_CACHE_DIR="/home/deploy/.terraform.d/plugin-cache"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TERRAFORM_DIR="$REPO_ROOT/infrastructure/terraform"
+# shellcheck disable=SC2034
 PROJECTS_DIR="$(cd "$REPO_ROOT/.." && pwd)"
+
+# Shared bootstrap configuration loader. Supports --config <file> (JSON/YAML),
+# environment variables, and interactive prompts for missing required values.
+# shellcheck source=lib/bootstrap-config.sh
+source "$SCRIPT_DIR/lib/bootstrap-config.sh"
 
 # ---------------------------------------------------------------------------
 # Defaults
@@ -28,20 +37,49 @@ GATEWAY="${GATEWAY:-192.168.100.1}"
 DOMAIN="${DOMAIN:-armands.dev}"
 ORCHESTRATOR_PUBLIC_URL="${ORCHESTRATOR_PUBLIC_URL:-https://orchestrator.${DOMAIN}}"
 KEYCLOAK_HOSTNAME="${KEYCLOAK_HOSTNAME:-auth.${DOMAIN}}"
-VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"
-VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD:-$(openssl rand -base64 24)}"
 VPN_DOMAIN="vpn.${DOMAIN}"
+WEB_PORT="${WEB_PORT:-8082}"
 
 SECRETS_BACKEND="${SECRETS_BACKEND:-openbao}"
 INFISICAL_API_URL="${INFISICAL_API_URL:-https://app.infisical.com}"
 INFISICAL_ENVIRONMENT="${INFISICAL_ENVIRONMENT:-prod}"
+ORCHESTRATOR_EXTERNAL_POSTGRES="${ORCHESTRATOR_EXTERNAL_POSTGRES:-true}"
+ORCHESTRATOR_EXTERNAL_REDIS="${ORCHESTRATOR_EXTERNAL_REDIS:-true}"
 
 OPENBAO_IP="192.168.100.101"
 ORCHESTRATOR_IP="192.168.100.150"
 KEYCLOAK_IP="192.168.100.102"
 TRAEFIK_IP="192.168.100.103"
 VPN_IP="192.168.100.104"
-EDGE_IP="192.168.100.105"
+EDGE_IP="192.168.100.104"
+POSTGRESQL_HA_IP="192.168.100.105"
+REDIS_CLUSTER_IPS=("192.168.100.106" "192.168.100.107" "192.168.100.108")
+REDIS_CLUSTER_NODES=""
+MONITORING_IP="192.168.100.109"
+STEP_CA_IP="192.168.100.110"
+POWERDNS_IP="192.168.100.111"
+WIREGUARD_IP="192.168.100.112"
+ARGOCD_IP="192.168.100.113"
+CEPH_RGW_IP="192.168.100.114"
+
+# ---------------------------------------------------------------------------
+# Optional service skip flags (overridden by CLI flags below)
+# ---------------------------------------------------------------------------
+SKIP_REDIS_CLUSTER="${SKIP_REDIS_CLUSTER:-false}"
+SKIP_MONITORING="${SKIP_MONITORING:-false}"
+SKIP_STEP_CA="${SKIP_STEP_CA:-false}"
+SKIP_POWERDNS="${SKIP_POWERDNS:-false}"
+SKIP_WIREGUARD="${SKIP_WIREGUARD:-false}"
+SKIP_ARGOCD="${SKIP_ARGOCD:-false}"
+SKIP_CEPH_RGW="${SKIP_CEPH_RGW:-false}"
+SKIP_EDGE="${SKIP_EDGE:-false}"
+TERRAFORM_ACTION="${TERRAFORM_ACTION:-apply}"
+for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+  if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
+    REDIS_CLUSTER_NODES+=','
+  fi
+  REDIS_CLUSTER_NODES+="${REDIS_CLUSTER_IPS[$i]}:6379"
+done
 
 OPENBAO_URL="https://${OPENBAO_IP}:8200"
 ORCHESTRATOR_API_URL="http://${ORCHESTRATOR_IP}:3003"
@@ -53,6 +91,17 @@ log_info() { echo "[INFO]  $*"; }
 log_warn() { echo "[WARN]  $*" >&2; }
 log_error() { echo "[ERROR] $*" >&2; }
 
+terraform_run() {
+  local extra_args=("$@")
+  if [[ "$TERRAFORM_ACTION" == "plan" ]]; then
+    log_info "Running terraform plan..."
+    terraform plan -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars "${extra_args[@]}"
+  else
+    log_info "Running terraform apply..."
+    terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars "${extra_args[@]}"
+  fi
+}
+
 run_on() {
   local host="$1"
   shift
@@ -62,7 +111,7 @@ run_on() {
       -o UserKnownHostsFile=/dev/null \
       -o ServerAliveInterval=30 \
       -o ServerAliveCountMax=3 \
-      "deploy@${host}" "export NO_COLOR=1 TF_CLI_ARGS='-no-color' TERM=dumb; $*"
+      "deploy@${host}" "export NO_COLOR=1 TF_CLI_ARGS='-no-color' TERM=dumb XDG_RUNTIME_DIR=/run/user/\$(id -u deploy); $*"
 }
 
 scp_to() {
@@ -139,6 +188,55 @@ if [[ -f /home/deploy/.env ]]; then
   source /home/deploy/.env
 fi
 
+# Handle --help early so we never prompt interactively for help.
+for arg in "$@"; do
+  if [[ "$arg" == "--help" ]]; then
+    cat <<USAGE
+Usage: $(basename "$0") [OPTIONS]
+
+Options:
+  --config <file>          Load bootstrap configuration from JSON/YAML file
+  --skip-redis-cluster     Skip Redis Cluster deployment
+  --skip-monitoring        Skip Monitoring stack deployment
+  --skip-step-ca           Skip Step-CA deployment
+  --skip-powerdns          Skip PowerDNS deployment
+  --skip-wireguard         Skip WireGuard deployment
+  --skip-argocd            Skip ArgoCD deployment
+  --skip-ceph-rgw          Skip Ceph RGW deployment
+  --skip-edge              Skip Edge VM deployment
+  --plan, --dry-run        Run terraform plan instead of apply
+  --help                   Show this help message
+USAGE
+    exit 0
+  fi
+done
+
+# Load configuration from --config <file>, environment variables, or
+# interactive prompts. This unifies CLI, CI, and future web-UI-generated
+# bootstrap configs.
+bootstrap_config_load "$@"
+
+# ---------------------------------------------------------------------------
+# Parse remaining CLI flags
+# ---------------------------------------------------------------------------
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-redis-cluster) SKIP_REDIS_CLUSTER=true ;;
+    --skip-monitoring)    SKIP_MONITORING=true ;;
+    --skip-step-ca)       SKIP_STEP_CA=true ;;
+    --skip-powerdns)      SKIP_POWERDNS=true ;;
+    --skip-wireguard)     SKIP_WIREGUARD=true ;;
+    --skip-argocd)        SKIP_ARGOCD=true ;;
+    --skip-ceph-rgw)      SKIP_CEPH_RGW=true ;;
+    --skip-edge)          SKIP_EDGE=true ;;
+    --plan|--dry-run)     TERRAFORM_ACTION=plan ;;
+    --help)               ;; # handled above
+    *) log_warn "Unknown argument: $1" ;;
+  esac
+  shift
+done
+
+log_info "Terraform action: ${TERRAFORM_ACTION}"
 if [[ -z "${PM_API_TOKEN_SECRET:-}" ]]; then
   log_error "PM_API_TOKEN_SECRET is not set. Exiting."
   exit 1
@@ -149,6 +247,8 @@ fi
 if [[ -z "${TF_VAR_ssh_public_keys:-}" && -f /home/deploy/.ssh/ssh_public_keys.json ]]; then
   export TF_VAR_ssh_public_keys="$(cat /home/deploy/.ssh/ssh_public_keys.json)"
 fi
+
+bootstrap_config_summary
 
 # ---------------------------------------------------------------------------
 # 1. OpenBao (conditional)
@@ -164,37 +264,25 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
   terraform init -input=false
-  terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+  terraform_run
 
-  wait_for_ssh "$OPENBAO_IP"
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$OPENBAO_IP"
 
-  log_info "Waiting for OpenBao to become ready..."
-  for i in {1..60}; do
-    if run_on "$OPENBAO_IP" "curl -fsS --cacert /opt/openbao/certs/openbao.crt '${OPENBAO_URL}/v1/sys/health' >/dev/null 2>&1"; then
-      log_info "OpenBao is healthy"
-      break
-    fi
-    sleep 5
-    if [[ $i -eq 60 ]]; then
-      log_error "OpenBao did not become healthy"
-      exit 1
-    fi
-  done
+    log_info "Waiting for OpenBao to become ready..."
+    for i in {1..60}; do
+      if run_on "$OPENBAO_IP" "curl -fsS --cacert /opt/openbao/certs/openbao.crt '${OPENBAO_URL}/v1/sys/health' >/dev/null 2>&1"; then
+        log_info "OpenBao is healthy"
+        break
+      fi
+      sleep 5
+      if [[ $i -eq 60 ]]; then
+        log_error "OpenBao did not become healthy"
+        exit 1
+      fi
+    done
+  fi
 fi
-
-# ---------------------------------------------------------------------------
-# 2. Platform secrets
-# ---------------------------------------------------------------------------
-log_info "=== Generating and storing platform secrets in ${SECRETS_BACKEND} ==="
-
-JWT_SECRET=$(openssl rand -base64 32)
-CONFIG_ENCRYPTION_KEY=$(openssl rand -base64 32)
-API_KEY_HASH_SECRET=$(openssl rand -base64 32)
-LICENSE_SECRET=$(openssl rand -base64 32)
-POSTGRES_PASSWORD=$(openssl rand -base64 32)
-REDIS_PASSWORD=$(openssl rand -base64 32)
-SMTP_PASS=""
-MAXMIND_LICENSE_KEY=""
 
 if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   ROOT_TOKEN=$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')
@@ -270,28 +358,88 @@ store_secret() {
   esac
 }
 
-store_secret jwt_secret "$JWT_SECRET"
-store_secret config_encryption_key "$CONFIG_ENCRYPTION_KEY"
-store_secret api_key_hash_secret "$API_KEY_HASH_SECRET"
-store_secret license_secret "$LICENSE_SECRET"
-store_secret postgres_password "$POSTGRES_PASSWORD"
-store_secret redis_password "$REDIS_PASSWORD"
-store_secret smtp_pass "$SMTP_PASS"
-store_secret maxmind_license_key "$MAXMIND_LICENSE_KEY"
-store_secret vpn_wstunnel_prefix "$VPN_WSTUNNEL_PREFIX"
-store_secret vpn_wg_easy_ui_password "$VPN_WG_EASY_UI_PASSWORD"
+get_kv() {
+  local key="$1"
+  curl -fsS --cacert "$OPENBAO_CA" \
+    -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    "${OPENBAO_URL}/v1/secret/data/orchestrator/platform/${key}" 2>/dev/null | \
+    jq -r '.data.data.value // empty'
+}
+
+fetch_secret() {
+  local key="$1"
+  case "$SECRETS_BACKEND" in
+    infisical)
+      local name
+      name=$(to_backend_name "$key")
+      curl -fsS -H "Authorization: Bearer ${INFISICAL_TOKEN}" \
+        "${INFISICAL_API_URL%/}/api/v3/secrets/raw?workspaceId=${INFISICAL_PROJECT_ID}&environment=${INFISICAL_ENVIRONMENT}&secretPath=/&secretName=${name}" 2>/dev/null | \
+        jq -r '.secret.secretValue // empty'
+      ;;
+    bitwarden)
+      echo ""
+      ;;
+    *) get_kv "$key" ;;
+  esac
+}
+
+ensure_secret() {
+  local var_name="$1"
+  local key="$2"
+  local default_cmd="$3"
+  local existing value
+  existing=$(fetch_secret "$key" 2>/dev/null || true)
+  if [[ -n "$existing" ]]; then
+    printf -v "$var_name" '%s' "$existing"
+    echo "Reusing existing secret: ${key}"
+  else
+    value=$(eval "$default_cmd")
+    printf -v "$var_name" '%s' "$value"
+    store_secret "$key" "$value"
+    echo "Generated new secret: ${key}"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# 2. Platform secrets
+# ---------------------------------------------------------------------------
+log_info "=== Generating and storing platform secrets in ${SECRETS_BACKEND} ==="
+
+ensure_secret JWT_SECRET jwt_secret "openssl rand -base64 32"
+ensure_secret API_KEY_HASH_SECRET api_key_hash_secret "openssl rand -base64 32"
+ensure_secret LICENSE_SECRET license_secret "openssl rand -base64 32"
+ensure_secret POSTGRES_PASSWORD postgres_password "openssl rand -base64 32"
+ensure_secret REDIS_PASSWORD redis_password "openssl rand -base64 32"
+ensure_secret RESTIC_PASSWORD restic_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_SUPERUSER_PASSWORD postgresql_ha_superuser_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_REPL_PASSWORD postgresql_ha_repl_password "openssl rand -base64 32"
+ensure_secret POSTGRESQL_HA_ADMIN_PASSWORD postgresql_ha_admin_password "openssl rand -base64 32"
+ensure_secret KEYCLOAK_DB_PASSWORD keycloak_db_password "openssl rand -base64 32"
+ensure_secret ORCHESTRATOR_DB_PASSWORD orchestrator_db_password "openssl rand -base64 32"
+ensure_secret GRAFANA_ADMIN_PASSWORD grafana_admin_password "openssl rand -base64 24"
+ensure_secret STEP_CA_PASSWORD step_ca_password "openssl rand -base64 32"
+ensure_secret STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl rand -base64 32"
+ensure_secret POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
+ensure_secret POWERDNS_API_KEY powerdns_api_key "openssl rand -base64 32"
+ensure_secret ARGOCD_ADMIN_PASSWORD argocd_admin_password "openssl rand -base64 24"
+ensure_secret CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32"
+SMTP_PASS=""
+MAXMIND_LICENSE_KEY=""
+
+ensure_secret VPN_WSTUNNEL_PREFIX vpn_wstunnel_prefix "openssl rand -hex 32"
+ensure_secret VPN_WG_EASY_UI_PASSWORD vpn_wg_easy_ui_password "openssl rand -base64 24"
 
 # Bootstrap credentials for setup-orchestrator.sh (optional one-click config)
 ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
 ORCHESTRATOR_ADMIN_EMAIL="${ORCHESTRATOR_ADMIN_EMAIL:-admin@${DOMAIN}}"
 ORCHESTRATOR_ORG_NAME="${ORCHESTRATOR_ORG_NAME:-Homelab}"
-ORCHESTRATOR_ADMIN_PASSWORD="${ORCHESTRATOR_ADMIN_PASSWORD:-$(openssl rand -base64 24)}"
+ensure_secret ORCHESTRATOR_ADMIN_PASSWORD orchestrator_admin_password "openssl rand -base64 24"
 ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
 
+# Tokens and identifiers are not generated; store/update them each run.
 store_secret proxmox_token_id "$PM_API_TOKEN_ID"
 store_secret proxmox_token_secret "$PM_API_TOKEN_SECRET"
 store_secret cloudflare_api_token "${CF_API_TOKEN:-}"
-store_secret orchestrator_admin_password "$ORCHESTRATOR_ADMIN_PASSWORD"
 store_secret orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
 store_secret orchestrator_org_name "$ORCHESTRATOR_ORG_NAME"
 
@@ -304,7 +452,253 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Orchestrator
+# 3. PostgreSQL HA
+# ---------------------------------------------------------------------------
+log_info "=== Deploying PostgreSQL HA ==="
+cd "$TERRAFORM_DIR/workspaces/postgresql-ha"
+update_workspace_env postgresql-ha
+# shellcheck source=/dev/null
+source .env
+export TF_VAR_ip_address="${POSTGRESQL_HA_IP}/24"
+export TF_VAR_gateway="${GATEWAY}"
+export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_vm_id=105
+export TF_VAR_extra_databases='[
+  {
+    "name": "keycloak",
+    "owner": "keycloak",
+    "password": "'"${KEYCLOAK_DB_PASSWORD}"'"
+  },
+  {
+    "name": "orchestrator",
+    "owner": "orchestrator",
+    "password": "'"${ORCHESTRATOR_DB_PASSWORD}"'"
+  },
+  {
+    "name": "powerdns",
+    "owner": "powerdns",
+    "password": "'"${POWERDNS_DB_PASSWORD}"'"
+  }
+]'
+terraform init -input=false
+export TF_VAR_superuser_password="${POSTGRESQL_HA_SUPERUSER_PASSWORD}"
+export TF_VAR_repl_password="${POSTGRESQL_HA_REPL_PASSWORD}"
+export TF_VAR_admin_password="${POSTGRESQL_HA_ADMIN_PASSWORD}"
+terraform_run
+
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$POSTGRESQL_HA_IP"
+
+  log_info "Waiting for PostgreSQL HA to become healthy..."
+  if run_on "$POSTGRESQL_HA_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:7000/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+    log_info "PostgreSQL HA is healthy"
+  else
+    log_error "PostgreSQL HA did not become healthy"
+    exit 1
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# 4. Redis Cluster
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
+  log_info "=== Deploying Redis Cluster ==="
+  REDIS_PASSWORD="${REDIS_PASSWORD}"
+  REDIS_CLUSTER_NODE_LIST='['
+  for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+    if [[ $i -gt 0 ]]; then
+      REDIS_CLUSTER_NODE_LIST+=','
+    fi
+    REDIS_CLUSTER_NODE_LIST+='"'"${REDIS_CLUSTER_IPS[$i]}"'"'
+  done
+  REDIS_CLUSTER_NODE_LIST+=']'
+
+  for i in "${!REDIS_CLUSTER_IPS[@]}"; do
+    node_ip="${REDIS_CLUSTER_IPS[$i]}"
+    node_name="redis-$((i+1))"
+    log_info "Deploying Redis Cluster node ${node_name} (${node_ip})..."
+
+    # Each node needs its own Terraform state; reuse the generic workspace
+    # by copying it to a per-node directory.
+    NODE_WS_DIR="$TERRAFORM_DIR/workspaces/redis-cluster-${node_name}"
+    rm -rf "$NODE_WS_DIR"
+    cp -r "$TERRAFORM_DIR/workspaces/redis-cluster" "$NODE_WS_DIR"
+    rm -rf "$NODE_WS_DIR/.terraform" "$NODE_WS_DIR/terraform.tfstate" "$NODE_WS_DIR/terraform.tfstate.backup" 2>/dev/null || true
+
+    cd "$NODE_WS_DIR"
+    update_workspace_env "redis-cluster-${node_name}"
+    # shellcheck source=/dev/null
+    source .env
+    export TF_VAR_ip_address="${node_ip}/24"
+    export TF_VAR_gateway="${GATEWAY}"
+    export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+    export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+    export TF_VAR_node_name="${node_name}"
+    export TF_VAR_node_index="${i}"
+    export TF_VAR_vm_id=$((106 + i))
+    export TF_VAR_cluster_nodes="${REDIS_CLUSTER_NODE_LIST}"
+    terraform init -input=false
+    export TF_VAR_redis_password="${REDIS_PASSWORD}"
+    terraform_run
+    if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+      wait_for_ssh "$node_ip"
+    fi
+  done
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    log_info "Forming Redis Cluster..."
+    REDIS_FIRST_NODE="${REDIS_CLUSTER_IPS[0]}"
+
+    # Build a one-time cluster bootstrap script on the first node so the
+    # password and node list do not have to survive shell quoting over SSH.
+    CLUSTER_CREATE_SCRIPT="/home/deploy/create-redis-cluster.sh"
+    {
+      echo "#!/bin/bash"
+      echo "set -euo pipefail"
+      echo "REDIS_PASSWORD='${REDIS_PASSWORD}'"
+      echo "REDIS_FIRST_NODE='${REDIS_FIRST_NODE}'"
+      echo "MASTER_NODES=("
+      for node in "${REDIS_CLUSTER_IPS[@]}"; do
+        echo "  '${node}:6379'"
+      done
+      echo ")"
+      echo "REPLICA_NODES=("
+      for node in "${REDIS_CLUSTER_IPS[@]}"; do
+        echo "  '${node}:6380'"
+      done
+      echo ")"
+      echo "if redis-cli -h \"\$REDIS_FIRST_NODE\" -p 6379 -a \"\$REDIS_PASSWORD\" cluster info 2>/dev/null | grep -q 'cluster_state:ok'; then"
+      echo "  echo 'Redis Cluster already formed and healthy'"
+      echo "  exit 0"
+      echo "fi"
+      echo "echo 'Creating Redis Cluster...'"
+      echo "printf '%s\n' yes yes | redis-cli --cluster create \"\${MASTER_NODES[@]}\" \"\${REPLICA_NODES[@]}\" --cluster-replicas 1 -a \"\$REDIS_PASSWORD\""
+    } > "$CLUSTER_CREATE_SCRIPT"
+    chmod +x "$CLUSTER_CREATE_SCRIPT"
+    scp_to "$REDIS_FIRST_NODE" "$CLUSTER_CREATE_SCRIPT" "/tmp/create-redis-cluster.sh"
+    run_on "$REDIS_FIRST_NODE" "bash /tmp/create-redis-cluster.sh"
+    rm -f "$CLUSTER_CREATE_SCRIPT"
+
+    log_info "Waiting for Redis Cluster to become healthy..."
+    if run_on "$REDIS_FIRST_NODE" "bash -c 'for i in {1..60}; do if redis-cli -h ${REDIS_FIRST_NODE} -p 6379 -a ${REDIS_PASSWORD} cluster info 2>/dev/null | grep -q \"cluster_state:ok\"; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Redis Cluster is healthy"
+    else
+      log_error "Redis Cluster did not become healthy"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping Redis Cluster (--skip-redis-cluster)"
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Monitoring
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_MONITORING" != "true" ]]; then
+  log_info "=== Deploying Monitoring ==="
+  cd "$TERRAFORM_DIR/workspaces/monitoring"
+  update_workspace_env monitoring
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${MONITORING_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=109
+  terraform init -input=false
+  export TF_VAR_grafana_admin_password="${GRAFANA_ADMIN_PASSWORD}"
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$MONITORING_IP"
+
+    log_info "Waiting for monitoring stack to become healthy..."
+    if run_on "$MONITORING_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:3000/api/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Monitoring stack is healthy"
+    else
+      log_error "Monitoring stack did not become healthy"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping Monitoring (--skip-monitoring)"
+fi
+
+# ---------------------------------------------------------------------------
+# 6. Step-CA
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_STEP_CA" != "true" ]]; then
+  log_info "=== Deploying Step-CA ==="
+  cd "$TERRAFORM_DIR/workspaces/step-ca"
+  update_workspace_env step-ca
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${STEP_CA_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=110
+  terraform init -input=false
+  export TF_VAR_ca_password="${STEP_CA_PASSWORD}"
+  export TF_VAR_provisioner_password="${STEP_CA_PROVISIONER_PASSWORD}"
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$STEP_CA_IP"
+
+    log_info "Waiting for Step-CA to become healthy..."
+    if run_on "$STEP_CA_IP" "bash -c 'for i in {1..60}; do if curl -fsS --cacert /opt/step-ca/certs/root_ca.crt https://localhost:9000/health >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Step-CA is healthy"
+    else
+      log_error "Step-CA did not become healthy"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping Step-CA (--skip-step-ca)"
+fi
+
+# ---------------------------------------------------------------------------
+# 7. PowerDNS
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_POWERDNS" != "true" ]]; then
+  log_info "=== Deploying PowerDNS ==="
+  cd "$TERRAFORM_DIR/workspaces/powerdns"
+  update_workspace_env powerdns
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${POWERDNS_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=111
+  export TF_VAR_db_host="${POSTGRESQL_HA_IP}"
+  export TF_VAR_db_port="5433"
+  export TF_VAR_db_name="powerdns"
+  export TF_VAR_db_username="powerdns"
+  terraform init -input=false
+  export TF_VAR_db_password="${POWERDNS_DB_PASSWORD}"
+  export TF_VAR_api_key="${POWERDNS_API_KEY}"
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$POWERDNS_IP"
+
+    log_info "Waiting for PowerDNS API to become healthy..."
+    if run_on "$POWERDNS_IP" "bash -c 'for i in {1..60}; do if curl -fsS -H \"X-API-Key: ${POWERDNS_API_KEY}\" http://localhost:8081/api/v1/servers/localhost >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "PowerDNS is healthy"
+    else
+      log_error "PowerDNS did not become healthy"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping PowerDNS (--skip-powerdns)"
+fi
+
+# ---------------------------------------------------------------------------
+# 8. Orchestrator
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Orchestrator ==="
 cd "$TERRAFORM_DIR/workspaces/orchestrator"
@@ -316,15 +710,16 @@ export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
 terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+terraform_run
 
-wait_for_ssh "$ORCHESTRATOR_IP"
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$ORCHESTRATOR_IP"
 
-log_info "Ensuring rsync is installed on orchestrator VM..."
-run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
+  log_info "Ensuring rsync is installed on orchestrator VM..."
+  run_on "$ORCHESTRATOR_IP" 'sudo dnf install -y rsync' >/dev/null 2>&1 || true
 
 log_info "Preparing directories on orchestrator VM..."
-run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects && chown -R deploy:deploy /home/deploy/Projects'
+run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects && sudo chown -R deploy:deploy /home/deploy/Projects'
 
 # Copy the orchestrator repository and homelab-core to the orchestrator VM.
 log_info "Copying orchestrator repository to orchestrator VM..."
@@ -348,9 +743,19 @@ ORCHESTRATOR_REPO="/home/deploy/Projects/homelab-orchestrator"
 run_on "$ORCHESTRATOR_IP" "mkdir -p ${ORCHESTRATOR_REPO}/secrets"
 
 log_info "Copying postgres password to orchestrator..."
-printf '%s' "$POSTGRES_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/postgres_password"
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" == "true" ]]; then
+  printf '%s' "$ORCHESTRATOR_DB_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/postgres_password"
+else
+  printf '%s' "$POSTGRES_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/postgres_password"
+fi
 log_info "Copying redis password to orchestrator..."
 printf '%s' "$REDIS_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/redis_password"
+log_info "Copying JWT secret to orchestrator..."
+printf '%s' "$JWT_SECRET" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/jwt_secret"
+log_info "Copying API key hash secret to orchestrator..."
+printf '%s' "$API_KEY_HASH_SECRET" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/api_key_hash_secret"
+log_info "Copying restic password to orchestrator..."
+printf '%s' "$RESTIC_PASSWORD" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/restic_password"
 
 if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   log_info "Copying OpenBao role_id to orchestrator..."
@@ -360,35 +765,29 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   log_info "Copying OpenBao CA certificate to orchestrator..."
   run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
   log_info "Setting secrets permissions..."
-  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/openbao_role_id ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password && chmod 644 ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
+  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/openbao_role_id ${ORCHESTRATOR_REPO}/secrets/openbao_secret_id ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password ${ORCHESTRATOR_REPO}/secrets/jwt_secret ${ORCHESTRATOR_REPO}/secrets/api_key_hash_secret ${ORCHESTRATOR_REPO}/secrets/restic_password && chmod 644 ${ORCHESTRATOR_REPO}/secrets/openbao-ca.crt"
 else
   log_info "Setting secrets permissions..."
-  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password"
+  run_on "$ORCHESTRATOR_IP" "chmod 600 ${ORCHESTRATOR_REPO}/secrets/postgres_password ${ORCHESTRATOR_REPO}/secrets/redis_password ${ORCHESTRATOR_REPO}/secrets/jwt_secret ${ORCHESTRATOR_REPO}/secrets/api_key_hash_secret ${ORCHESTRATOR_REPO}/secrets/restic_password"
 fi
 
 # Write orchestrator .env
 log_info "Writing orchestrator .env..."
-if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+# Write orchestrator .env (non-sensitive config only; secrets come from Docker
+# secrets and the configured SecretsBackend).
+log_info "Writing orchestrator .env..."
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" == "true" ]]; then
   run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/.env" <<EOF
 POSTGRES_USER=orchestrator
-POSTGRES_HOST=postgres
-POSTGRES_PORT=5432
-POSTGRES_DB=homelab_orchestrator
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+POSTGRES_HOST=${POSTGRESQL_HA_IP}
+POSTGRES_PORT=5433
+POSTGRES_DB=orchestrator
 DATABASE_SSL_MODE=disable
-CONFIG_ENCRYPTION_KEY=${CONFIG_ENCRYPTION_KEY}
-JWT_SECRET=${JWT_SECRET}
-LICENSE_SECRET=${LICENSE_SECRET}
-API_KEY_HASH_SECRET=${API_KEY_HASH_SECRET}
-REDIS_PASSWORD=${REDIS_PASSWORD}
-OPENBAO_URL=${OPENBAO_URL}
-OPENBAO_ROLE_ID=${ROLE_ID}
-OPENBAO_SECRET_ID=${SECRET_ID}
-OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
+REDIS_CLUSTER_NODES=${REDIS_CLUSTER_NODES}
 ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
 ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
 TRAEFIK_DOMAIN=${DOMAIN}
-WEB_PORT=8082
+WEB_PORT=${WEB_PORT}
 HOMELAB_CORE_PATH=/app/homelab-core
 SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
 PVE_ENDPOINT=${PM_API_URL}
@@ -399,13 +798,13 @@ SMTP_PORT=587
 SMTP_USER=
 SMTP_FROM=
 SECRETS_BACKEND=${SECRETS_BACKEND}
-INFISICAL_API_URL=${INFISICAL_API_URL}
-INFISICAL_TOKEN=${INFISICAL_TOKEN:-}
+OPENBAO_URL=${OPENBAO_URL:-}
+OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
+INFISICAL_API_URL=${INFISICAL_API_URL:-}
 INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
-INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT}
+INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT:-}
 INFISICAL_CA_CERT_PATH=${INFISICAL_CA_CERT_PATH:-}
 BWS_API_URL=${BWS_API_URL:-https://api.bitwarden.com}
-BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
 BWS_ORGANIZATION_ID=${BWS_ORGANIZATION_ID:-}
 BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
 EOF
@@ -415,17 +814,12 @@ POSTGRES_USER=orchestrator
 POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 POSTGRES_DB=homelab_orchestrator
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 DATABASE_SSL_MODE=disable
-CONFIG_ENCRYPTION_KEY=${CONFIG_ENCRYPTION_KEY}
-JWT_SECRET=${JWT_SECRET}
-LICENSE_SECRET=${LICENSE_SECRET}
-API_KEY_HASH_SECRET=${API_KEY_HASH_SECRET}
-REDIS_PASSWORD=${REDIS_PASSWORD}
+REDIS_CLUSTER_NODES=${REDIS_CLUSTER_NODES}
 ORCHESTRATOR_API_URL=${ORCHESTRATOR_API_URL}
 ORCHESTRATOR_PUBLIC_URL=${ORCHESTRATOR_PUBLIC_URL}
 TRAEFIK_DOMAIN=${DOMAIN}
-WEB_PORT=8082
+WEB_PORT=${WEB_PORT}
 HOMELAB_CORE_PATH=/app/homelab-core
 SSH_KEY_PATH=/home/deploy/.ssh/id_rsa
 PVE_ENDPOINT=${PM_API_URL}
@@ -436,13 +830,13 @@ SMTP_PORT=587
 SMTP_USER=
 SMTP_FROM=
 SECRETS_BACKEND=${SECRETS_BACKEND}
-INFISICAL_API_URL=${INFISICAL_API_URL}
-INFISICAL_TOKEN=${INFISICAL_TOKEN:-}
+OPENBAO_URL=${OPENBAO_URL:-}
+OPENBAO_CA_CERT_PATH=/run/secrets/openbao-ca.crt
+INFISICAL_API_URL=${INFISICAL_API_URL:-}
 INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID:-}
-INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT}
+INFISICAL_ENVIRONMENT=${INFISICAL_ENVIRONMENT:-}
 INFISICAL_CA_CERT_PATH=${INFISICAL_CA_CERT_PATH:-}
 BWS_API_URL=${BWS_API_URL:-https://api.bitwarden.com}
-BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
 BWS_ORGANIZATION_ID=${BWS_ORGANIZATION_ID:-}
 BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
 EOF
@@ -457,58 +851,41 @@ run_on "$ORCHESTRATOR_IP" "sudo mkdir -p /etc/containers/registries.conf.d && pr
 
 # Write docker-compose.override.yml
 log_info "Writing docker-compose.override.yml on orchestrator..."
-if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
-  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
-services:
-  postgres:
-    env_file:
-      - .env
-  redis:
-    env_file:
-      - .env
-  api:
-    env_file:
-      - .env
-    secrets:
-      - postgres_password
-      - redis_password
-      - openbao_role_id
-      - openbao_secret_id
-      - openbao_ca_cert
-    volumes:
-      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z
-  web:
-    env_file:
-      - .env
 
-secrets:
-  openbao_ca_cert:
-    file: ./secrets/openbao-ca.crt
-  openbao_role_id:
-    file: ./secrets/openbao_role_id
-  openbao_secret_id:
-    file: ./secrets/openbao_secret_id
-EOF
-else
-  run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml" <<'EOF'
-services:
-  postgres:
-    env_file:
-      - .env
-  redis:
-    env_file:
-      - .env
-  api:
-    env_file:
-      - .env
-    secrets:
-      - postgres_password
-      - redis_password
-  web:
-    env_file:
-      - .env
-EOF
+OVERRIDE_SERVICES="services:"
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+  OVERRIDE_SERVICES+=$'\n  postgres:\n    env_file:\n      - .env'
 fi
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  OVERRIDE_SERVICES+=$'\n  redis:\n    env_file:\n      - .env'
+fi
+OVERRIDE_SERVICES+=$'\n  api:\n    env_file:\n      - .env\n    secrets:\n      - postgres_password\n      - redis_password\n      - jwt_secret'
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  OVERRIDE_SERVICES+=$'\n      - openbao_role_id\n      - openbao_secret_id\n      - openbao_ca_cert'
+fi
+OVERRIDE_SERVICES+=$'\n      - api_key_hash_secret\n      - restic_password'
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  OVERRIDE_SERVICES+=$'\n    volumes:\n      - ./secrets/openbao-ca.crt:/run/secrets/openbao-ca.crt:ro,z'
+fi
+# Build depends_on only for services that are still local
+DEPENDS_ON=""
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+  DEPENDS_ON+=$'\n      postgres:\n        condition: service_healthy'
+fi
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  DEPENDS_ON+=$'\n      redis:\n        condition: service_healthy'
+fi
+if [[ -n "$DEPENDS_ON" ]]; then
+  OVERRIDE_SERVICES+="$DEPENDS_ON"
+fi
+OVERRIDE_SERVICES+=$'\n  web:\n    env_file:\n      - .env'
+
+OVERRIDE_SECRETS=$'\n\nsecrets:\n  jwt_secret:\n    file: ./secrets/jwt_secret\n  api_key_hash_secret:\n    file: ./secrets/api_key_hash_secret\n  restic_password:\n    file: ./secrets/restic_password'
+if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
+  OVERRIDE_SECRETS+=$'\n  openbao_ca_cert:\n    file: ./secrets/openbao-ca.crt\n  openbao_role_id:\n    file: ./secrets/openbao_role_id\n  openbao_secret_id:\n    file: ./secrets/openbao_secret_id'
+fi
+
+printf '%s' "${OVERRIDE_SERVICES}${OVERRIDE_SECRETS}" | run_on "$ORCHESTRATOR_IP" "cat > ${ORCHESTRATOR_REPO}/docker-compose.override.yml"
 
 # The API Dockerfile bakes homelab-core Terraform modules into the image.
 # Copy the sibling homelab-core directory into the build context.
@@ -516,10 +893,21 @@ log_info "Preparing homelab-core in orchestrator build context..."
 run_on "$ORCHESTRATOR_IP" "rm -rf ${ORCHESTRATOR_REPO}/homelab-core && cp -r /home/deploy/Projects/homelab-core ${ORCHESTRATOR_REPO}/homelab-core"
 
 # Build and start orchestrator stack
-log_info "Removing old orchestrator API images..."
+log_info "Checking disk space on orchestrator VM..."
+FREE_GB=$(run_on "$ORCHESTRATOR_IP" "df -BG / | awk 'NR==2 {print \$4}' | tr -d 'G'" 2>/dev/null || echo "0")
+if [[ "$FREE_GB" =~ ^[0-9]+$ && "$FREE_GB" -lt 20 ]]; then
+  log_warn "Only ${FREE_GB}GB free on orchestrator root; pruning podman images..."
+  run_on "$ORCHESTRATOR_IP" "podman system prune -af --volumes" >/dev/null 2>&1 || true
+elif [[ "$FREE_GB" =~ ^[0-9]+$ ]]; then
+  log_info "${FREE_GB}GB free on orchestrator root"
+fi
+
+log_info "Removing old orchestrator images..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest localhost/homelab-orchestrator_web:latest 2>/dev/null || true"
 log_info "Building orchestrator API image (this may take several minutes)..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
+log_info "Building orchestrator web image..."
+run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/web/Dockerfile -t localhost/homelab-orchestrator_web:latest ."
 log_info "Stopping old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
 log_info "Removing old orchestrator containers..."
@@ -527,25 +915,42 @@ run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rm -f homelab-web h
 
 # Start dependencies first to avoid podman-compose waiting silently on
 # depends_on conditions. Then start API and web.
-log_info "Starting database and cache containers..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d postgres redis"
+LOCAL_SERVICES=""
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+  LOCAL_SERVICES+=" postgres"
+fi
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  LOCAL_SERVICES+=" redis"
+fi
+LOCAL_SERVICES="${LOCAL_SERVICES# }"
 
-log_info "Waiting for Postgres to become healthy..."
-if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do if podman compose exec -T postgres pg_isready -U orchestrator >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
-  log_info "Postgres is ready"
+if [[ -n "$LOCAL_SERVICES" ]]; then
+  log_info "Starting local dependency containers: ${LOCAL_SERVICES}"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d ${LOCAL_SERVICES}"
 else
-  log_error "Postgres did not become ready"
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
-  exit 1
+  log_info "No local dependency containers to start (external PostgreSQL + Redis)"
 fi
 
-log_info "Waiting for Redis to become healthy..."
-if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do REDIS_PASSWORD=\$(cat secrets/redis_password); if podman compose exec -T redis redis-cli -a \"\$REDIS_PASSWORD\" ping >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
-  log_info "Redis is ready"
-else
-  log_error "Redis did not become ready"
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 redis" || true
-  exit 1
+if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+  log_info "Waiting for Postgres to become healthy..."
+  if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do if podman compose exec -T postgres pg_isready -U orchestrator >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
+    log_info "Postgres is ready"
+  else
+    log_error "Postgres did not become ready"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
+    exit 1
+  fi
+fi
+
+if [[ "$ORCHESTRATOR_EXTERNAL_REDIS" != "true" ]]; then
+  log_info "Waiting for Redis to become healthy..."
+  if run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && bash -c 'for i in {1..60}; do REDIS_PASSWORD=\$(cat secrets/redis_password); if podman compose exec -T redis redis-cli -a "\$REDIS_PASSWORD" ping >/dev/null 2>&1; then echo ready; exit 0; fi; sleep 2; done; echo timeout; exit 1'"; then
+    log_info "Redis is ready"
+  else
+    log_error "Redis did not become ready"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 redis" || true
+    exit 1
+  fi
 fi
 
 log_info "Starting API container..."
@@ -560,8 +965,10 @@ else
   run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose ps" || true
   log_info "API logs:"
   run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 50 api" || true
-  log_info "Postgres logs:"
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
+  if [[ "$ORCHESTRATOR_EXTERNAL_POSTGRES" != "true" ]]; then
+    log_info "Postgres logs:"
+    run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman compose logs --tail 30 postgres" || true
+  fi
   exit 1
 fi
 
@@ -569,10 +976,11 @@ log_info "Starting web container..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman compose up -d --force-recreate --no-deps web"
 
 log_info "Opening orchestrator web port ${WEB_PORT} in firewall..."
-run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
+  run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
+fi
 
 # ---------------------------------------------------------------------------
-# 4. Keycloak
+# 9. Keycloak
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Keycloak ==="
 cd "$TERRAFORM_DIR/workspaces/keycloak"
@@ -584,54 +992,74 @@ export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_keycloak_hostname="${KEYCLOAK_HOSTNAME}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_keycloak_db_host="${POSTGRESQL_HA_IP}"
+export TF_VAR_keycloak_db_port="5433"
+export TF_VAR_keycloak_db_name="keycloak"
+export TF_VAR_keycloak_db_username="keycloak"
+export TF_VAR_keycloak_db_password="${KEYCLOAK_DB_PASSWORD}"
 terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+terraform_run
 
-wait_for_ssh "$KEYCLOAK_IP"
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$KEYCLOAK_IP"
 
-log_info "Waiting for Keycloak to become healthy..."
-if run_on "$KEYCLOAK_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
-  log_info "Keycloak is healthy"
-else
-  log_error "Keycloak did not become healthy"
-  exit 1
+  log_info "Waiting for Keycloak to become healthy..."
+  if run_on "$KEYCLOAK_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:9000/health/ready >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+    log_info "Keycloak is healthy"
+  else
+    log_error "Keycloak did not become healthy"
+    exit 1
+  fi
+
+  # Store Keycloak secrets in the configured backend
+  log_info "=== Storing Keycloak secrets in ${SECRETS_BACKEND} ==="
+  KEYCLOAK_ADMIN_PASSWORD=$(terraform output -raw admin_password 2>/dev/null || echo "")
+  KEYCLOAK_DB_PASSWORD=$(terraform output -raw db_password 2>/dev/null || echo "")
+  if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" && -n "$KEYCLOAK_DB_PASSWORD" ]]; then
+    store_secret keycloak_admin_password "$KEYCLOAK_ADMIN_PASSWORD"
+    store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
+    log_info "Keycloak secrets stored in ${SECRETS_BACKEND}"
+  else
+    log_warn "Could not retrieve Keycloak generated passwords from Terraform outputs"
+  fi
 fi
 
-# Store Keycloak secrets in the configured backend
-log_info "=== Storing Keycloak secrets in ${SECRETS_BACKEND} ==="
-KEYCLOAK_ADMIN_PASSWORD=$(terraform output -raw admin_password 2>/dev/null || echo "")
-KEYCLOAK_DB_PASSWORD=$(terraform output -raw db_password 2>/dev/null || echo "")
-if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" && -n "$KEYCLOAK_DB_PASSWORD" ]]; then
-  store_secret keycloak_admin_password "$KEYCLOAK_ADMIN_PASSWORD"
-  store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
-  log_info "Keycloak secrets stored in ${SECRETS_BACKEND}"
+# ---------------------------------------------------------------------------
+# 10. WireGuard VPN
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_WIREGUARD" != "true" ]]; then
+  log_info "=== Deploying WireGuard VPN ==="
+  cd "$TERRAFORM_DIR/workspaces/wireguard"
+  update_workspace_env wireguard
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${WIREGUARD_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=112
+  export TF_VAR_peers='[
+    { "name": "laptop", "allowed_ips": "0.0.0.0/0" },
+    { "name": "phone", "allowed_ips": "0.0.0.0/0" }
+  ]'
+  terraform init -input=false
+  terraform_run
+
+  wait_for_ssh "$WIREGUARD_IP"
+
+  log_info "Waiting for WireGuard interface to come up..."
+  if run_on "$WIREGUARD_IP" "ip link show wg0 >/dev/null 2>&1"; then
+    log_info "WireGuard is up"
+  else
+    log_error "WireGuard interface wg0 is not up"
+    exit 1
+  fi
 else
-  log_warn "Could not retrieve Keycloak generated passwords from Terraform outputs"
+  log_info "Skipping WireGuard VPN (--skip-wireguard)"
 fi
 
 # ---------------------------------------------------------------------------
-# 5. VPN
-# ---------------------------------------------------------------------------
-log_info "=== Deploying VPN ==="
-cd "$TERRAFORM_DIR/workspaces/vpn"
-update_workspace_env vpn
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_domain="${DOMAIN}"
-export TF_VAR_ip_address="${VPN_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_wstunnel_domain="${VPN_DOMAIN}"
-export TF_VAR_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX}"
-export TF_VAR_wg_easy_ui_password="${VPN_WG_EASY_UI_PASSWORD}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
-
-wait_for_ssh "$VPN_IP"
-
-# ---------------------------------------------------------------------------
-# 6. Traefik
+# 11. Traefik
 # ---------------------------------------------------------------------------
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
@@ -643,40 +1071,121 @@ export TF_VAR_ip_address="${TRAEFIK_IP}/24"
 export TF_VAR_gateway="${GATEWAY}"
 export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
 export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+export TF_VAR_orchestrator_api_url="http://${ORCHESTRATOR_IP}:3003"
 terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
+terraform_run
 
-wait_for_ssh "$TRAEFIK_IP"
-
-# ---------------------------------------------------------------------------
-# 7. Edge (Cloudflare Tunnel)
-# ---------------------------------------------------------------------------
-log_info "=== Deploying Cloudflare Edge ==="
-cd "$TERRAFORM_DIR/workspaces/edge"
-update_workspace_env edge
-# shellcheck source=/dev/null
-source .env
-export TF_VAR_ip_address="${EDGE_IP}/24"
-export TF_VAR_gateway="${GATEWAY}"
-export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
-terraform init -input=false
-terraform apply -auto-approve -var-file=/home/deploy/.ssh/ssh_public_keys.tfvars
-
-wait_for_ssh "$EDGE_IP"
-
-log_info "Verifying cloudflared service..."
-if run_on "$EDGE_IP" "systemctl is-active --quiet cloudflared"; then
-  log_info "Cloudflare Tunnel service is active"
-else
-  log_warn "Cloudflare Tunnel service is not active; check Edge VM manually"
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+  wait_for_ssh "$TRAEFIK_IP"
 fi
 
 # ---------------------------------------------------------------------------
-# 8. Optional orchestrator auto-configuration
+# 12. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
-if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then
+if [[ "$SKIP_EDGE" != "true" ]]; then
+  if [[ -z "${TF_VAR_cloudflare_tunnel_token:-}" ]]; then
+    log_warn "Cloudflare Tunnel token is not set; skipping Edge deployment"
+    SKIP_EDGE=true
+  else
+  log_info "=== Deploying Cloudflare Edge ==="
+  cd "$TERRAFORM_DIR/workspaces/edge"
+  update_workspace_env edge
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${EDGE_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=104
+  export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
+  terraform init -input=false
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$EDGE_IP"
+
+    log_info "Verifying cloudflared service..."
+    if run_on "$EDGE_IP" "systemctl is-active --quiet cloudflared"; then
+      log_info "Cloudflare Tunnel service is active"
+    else
+      log_warn "Cloudflare Tunnel service is not active; check Edge VM manually"
+    fi
+  fi
+  fi
+else
+  log_info "Skipping Cloudflare Edge (--skip-edge)"
+fi
+
+# ---------------------------------------------------------------------------
+# 13. ArgoCD
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_ARGOCD" != "true" ]]; then
+  log_info "=== Deploying ArgoCD ==="
+  cd "$TERRAFORM_DIR/workspaces/argocd"
+  update_workspace_env argocd
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${ARGOCD_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=113
+  terraform init -input=false
+  export TF_VAR_argocd_admin_password="${ARGOCD_ADMIN_PASSWORD}"
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$ARGOCD_IP"
+
+    log_info "Waiting for ArgoCD to become healthy..."
+    if run_on "$ARGOCD_IP" "bash -c 'for i in {1..60}; do if curl -fsS http://localhost:30080/healthz >/dev/null 2>&1; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "ArgoCD is healthy"
+    else
+      log_error "ArgoCD did not become healthy"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping ArgoCD (--skip-argocd)"
+fi
+
+# ---------------------------------------------------------------------------
+# 14. Ceph RGW
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
+  log_info "=== Deploying Ceph RGW ==="
+  cd "$TERRAFORM_DIR/workspaces/ceph-rgw"
+  update_workspace_env ceph-rgw
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${CEPH_RGW_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=114
+  terraform init -input=false
+  export TF_VAR_rgw_password="${CEPH_RGW_PASSWORD}"
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$CEPH_RGW_IP"
+
+    log_info "Waiting for Ceph RGW to become healthy..."
+    if run_on "$CEPH_RGW_IP" "bash -c 'for i in {1..120}; do code=\$(curl -s -o /dev/null -w \"%{http_code}\" --max-time 5 http://localhost:8080 2>/dev/null); if [[ \"\$code\" == \"200\" || \"\$code\" == \"404\" ]]; then echo healthy; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Ceph RGW is healthy"
+    else
+      log_error "Ceph RGW did not become healthy"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping Ceph RGW (--skip-ceph-rgw)"
+fi
+
+# ---------------------------------------------------------------------------
+# 15. Optional orchestrator auto-configuration
+# ---------------------------------------------------------------------------
+if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" && "$TERRAFORM_ACTION" == "apply" ]]; then
   log_info "=== Auto-configuring orchestrator via API ==="
   setup_args=(
     --api-url "$ORCHESTRATOR_API_URL"
@@ -729,7 +1238,7 @@ echo "Orchestrator: ${ORCHESTRATOR_PUBLIC_URL} (internal: ${ORCHESTRATOR_API_URL
 echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_IP}:8443)"
 echo "Edge:         ${EDGE_IP} (Cloudflare Tunnel)"
 echo "Traefik:      http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${TRAEFIK_IP})"
-echo "VPN:          wss://${VPN_DOMAIN} (VM: ${VPN_IP})"
+echo "WireGuard VPN: ${WIREGUARD_IP} (UDP 51820)"
 echo ""
 echo "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then

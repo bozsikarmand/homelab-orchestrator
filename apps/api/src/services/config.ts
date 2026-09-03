@@ -3,26 +3,15 @@ import { systemConfigRepository } from '../repositories/systemConfig.js';
 import { userRepository } from '../repositories/user.js';
 import { logger } from '../lib/logger.js';
 import { cacheAside, cacheInvalidateTag } from '../lib/cache.js';
-import crypto from 'crypto';
 
 // =============================================================================
-// Encryption: OpenBao Transit (production) with local AES fallback (bootstrap)
+// Encryption: OpenBao Transit only
 //
-// - Transit engine: OpenBao handles key management, rotation, audit
-// - Local AES: used during bootstrap before OpenBao is deployed
-// - Format prefixes: "transit:" (Transit) or "local:" / no prefix (local AES)
+// Local AES fallback has been removed. All encrypted SystemConfig values are
+// stored via OpenBao Transit. The OpenBao client factory is loaded lazily to
+// avoid the config.ts ↔ openbao.ts circular dependency.
 // =============================================================================
 
-const envKey = process.env.CONFIG_ENCRYPTION_KEY;
-
-if (!envKey) {
-  throw new Error(
-    'CONFIG_ENCRYPTION_KEY environment variable is required. ' +
-      'Generate a secure 32+ character key for encrypting sensitive configuration.'
-  );
-}
-
-export const ENCRYPTION_KEY = envKey;
 const TRANSIT_KEY_NAME = 'config-encryption';
 
 // --- Transit engine helpers ---
@@ -32,12 +21,12 @@ async function getTransitClient(): Promise<{
   decrypt: (ciphertext: string) => Promise<string>;
 } | null> {
   // Transit encryption is an OpenBao-specific capability. When another secrets
-  // backend is selected, fall back to local AES-256-GCM for SystemConfig.
+  // backend is selected, encrypted SystemConfig values cannot be managed.
   const backend = process.env.SECRETS_BACKEND || 'openbao';
   if (backend !== 'openbao') return null;
 
   try {
-    const { getOpenBaoClient } = await import('./openbao.js');
+    const { getOpenBaoClient } = await import('./openbao-factory.js');
     const bao = await getOpenBaoClient();
     if (!bao) return null;
 
@@ -46,162 +35,38 @@ async function getTransitClient(): Promise<{
     if (!health.healthy) return null;
 
     return {
-      encrypt: async (plaintext: string): Promise<string> => {
-        const b64 = Buffer.from(plaintext, 'utf8').toString('base64');
-        const result = await bao.request<{ data: { ciphertext: string } }>(
-          `transit/encrypt/${TRANSIT_KEY_NAME}`,
-          { method: 'POST', body: { plaintext: b64 } }
-        );
-        return result.data.ciphertext;
-      },
-      decrypt: async (ciphertext: string): Promise<string> => {
-        const result = await bao.request<{ data: { plaintext: string } }>(
-          `transit/decrypt/${TRANSIT_KEY_NAME}`,
-          { method: 'POST', body: { ciphertext } }
-        );
-        return Buffer.from(result.data.plaintext, 'base64').toString('utf8');
-      },
+      encrypt: (plaintext: string) => bao.transitEncrypt(plaintext, TRANSIT_KEY_NAME),
+      decrypt: (ciphertext: string) => bao.transitDecrypt(ciphertext, TRANSIT_KEY_NAME),
     };
   } catch {
     return null;
   }
 }
 
-// --- Local AES-256-GCM (bootstrap fallback) ---
-
-export interface LocalCipher {
-  encrypt(text: string): string;
-  decrypt(encryptedText: string): string;
-}
-
-export function createLocalCipher(key: string): LocalCipher {
-  return {
-    encrypt(text: string): string {
-      const salt = crypto.randomBytes(16);
-      const derived = crypto.scryptSync(key, salt, 32);
-      const iv = crypto.randomBytes(16);
-      const cipher = crypto.createCipheriv('aes-256-gcm', derived, iv);
-
-      let encrypted = cipher.update(text, 'utf8', 'hex');
-      encrypted += cipher.final('hex');
-      const authTag = cipher.getAuthTag();
-
-      return `local:${salt.toString('hex')}:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
-    },
-
-    decrypt(encryptedText: string): string {
-      const raw = encryptedText.startsWith('local:') ? encryptedText.slice(6) : encryptedText;
-      const parts = raw.split(':');
-
-      let salt: Buffer;
-      let ivHex: string;
-      let authTagHex: string;
-      let encrypted: string;
-
-      if (parts.length === 4) {
-        [, ivHex, authTagHex, encrypted] = parts;
-        salt = Buffer.from(parts[0], 'hex');
-      } else {
-        // Legacy format: iv:authTag:encrypted (static salt)
-        [ivHex, authTagHex, encrypted] = parts;
-        salt = Buffer.from('salt');
-      }
-
-      const derived = crypto.scryptSync(key, salt, 32);
-      const iv = Buffer.from(ivHex, 'hex');
-      const authTag = Buffer.from(authTagHex, 'hex');
-
-      const decipher = crypto.createDecipheriv('aes-256-gcm', derived, iv);
-      decipher.setAuthTag(authTag);
-
-      let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-      decrypted += decipher.final('utf8');
-      return decrypted;
-    },
-  };
-}
-
-const localCipher = createLocalCipher(ENCRYPTION_KEY);
-
-function localEncrypt(text: string): string {
-  return localCipher.encrypt(text);
-}
-
-function localDecrypt(encryptedText: string): string {
-  return localCipher.decrypt(encryptedText);
-}
-
-// --- Public API: auto-selects Transit or local ---
+// --- Public API: Transit only ---
 
 export async function encryptAsync(text: string): Promise<string> {
   const transit = await getTransitClient();
-  if (transit) {
-    try {
-      const ciphertext = await transit.encrypt(text);
-      return `transit:${ciphertext}`;
-    } catch {
-      // Transit unavailable — fall through to local
-    }
+  if (!transit) {
+    throw new Error(
+      'OpenBao Transit is not available. Encrypted SystemConfig values require a reachable OpenBao instance with the Transit engine mounted.'
+    );
   }
-  return localEncrypt(text);
+  const ciphertext = await transit.encrypt(text);
+  return `transit:${ciphertext}`;
 }
 
 export async function decryptAsync(encryptedText: string): Promise<string> {
-  if (encryptedText.startsWith('transit:')) {
-    const transit = await getTransitClient();
-    if (transit) {
-      return transit.decrypt(encryptedText.slice(8));
-    }
-    throw new Error('Transit-encrypted value but OpenBao Transit is unavailable');
-  }
-  return localDecrypt(encryptedText);
-}
-
-// Sync versions for backward compatibility (local-only, used in bootstrap)
-export function encrypt(text: string): string {
-  return localEncrypt(text);
-}
-
-export function decrypt(encryptedText: string): string {
-  if (encryptedText.startsWith('transit:')) {
-    throw new Error('Cannot decrypt Transit-encrypted value synchronously — use decryptAsync()');
-  }
-  return localDecrypt(encryptedText);
-}
-
-/**
- * Re-encrypt all locally encrypted SystemConfig rows with a new encryption key.
- * Throws if any Transit-encrypted rows exist — those must be rotated in OpenBao.
- */
-export async function reEncryptAllLocalConfigs(newKey: string): Promise<number> {
-  const transitCount = await systemConfigRepository.count({
-    where: { encrypted: true, value: { startsWith: 'transit:' } },
-  });
-
-  if (transitCount > 0) {
+  if (!encryptedText.startsWith('transit:')) {
     throw new Error(
-      'Cannot rotate local CONFIG_ENCRYPTION_KEY while Transit-encrypted values exist. ' +
-        'Rotate the key in OpenBao Transit instead.'
+      'Legacy local-AES encrypted values are no longer supported. Migrate to OpenBao Transit encryption.'
     );
   }
-
-  const oldCipher = createLocalCipher(ENCRYPTION_KEY);
-  const newCipher = createLocalCipher(newKey);
-
-  const rows = await systemConfigRepository.findMany({ where: { encrypted: true } });
-  let rotated = 0;
-
-  for (const row of rows) {
-    const plaintext = oldCipher.decrypt(row.value);
-    const reEncrypted = newCipher.encrypt(plaintext);
-    await systemConfigRepository.update({
-      where: { id: row.id },
-      data: { value: reEncrypted },
-    });
-    rotated++;
+  const transit = await getTransitClient();
+  if (!transit) {
+    throw new Error('Transit-encrypted value but OpenBao Transit is unavailable');
   }
-
-  return rotated;
+  return transit.decrypt(encryptedText.slice(8));
 }
 
 export interface SetupStatus {

@@ -64,7 +64,7 @@ resource "null_resource" "install_oracle" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo ORACLE_PASSWORD='${var.oracle_sys_password}' /opt/install/scripts/install-oracle.sh --version '${var.oracle_version}' --edition '${var.oracle_edition}' --sid '${var.oracle_sid}' --pdb '${var.oracle_pdb}' --charset '${var.oracle_charset}'",
+      "sudo /opt/install/scripts/install-oracle.sh --version '${var.oracle_version}' --edition '${var.oracle_edition}' --sid '${var.oracle_sid}' --pdb '${var.oracle_pdb}' --charset '${var.oracle_charset}'",
     ]
   }
 }
@@ -114,7 +114,7 @@ resource "null_resource" "install_apex" {
       # Run APEX install in background with nohup, then poll the log file.
       # This keeps the SSH session alive with regular output, preventing
       # bastion/proxy timeout during the long (~30min) APEX SQL install.
-      "sudo bash -c 'APEX_ADMIN_PASSWORD=\"${var.apex_admin_password}\" APEX_PUBLIC_USER_PASSWORD=\"${var.apex_public_user_password}\" APEX_LISTENER_PASSWORD=\"${var.apex_listener_password}\" APEX_REST_PUBLIC_USER_PASSWORD=\"${var.apex_rest_public_user_password}\" nohup /opt/install/scripts/install-apex.sh --version \"${var.apex_version}\" --tablespace \"${var.apex_tablespace}\" --admin-email \"${var.apex_admin_email}\" > /var/log/apex-install.log 2>&1 &'",
+      "sudo nohup /opt/install/scripts/install-apex.sh --version \"${var.apex_version}\" --tablespace \"${var.apex_tablespace}\" --admin-email \"${var.apex_admin_email}\" > /var/log/apex-install.log 2>&1 &",
       "echo 'APEX install started in background, tailing log...'",
       "sleep 5",
       "tail -f /var/log/apex-install.log --pid=$(pgrep -f install-apex.sh) 2>/dev/null || true",
@@ -145,7 +145,7 @@ resource "null_resource" "create_workspace" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo WORKSPACE_PASSWORD='${var.workspace_password}' DEV_PASSWORD='${var.dev_password}' /opt/install/scripts/create-workspace.sh --workspace-name '${var.workspace_name}' --dev-username '${var.dev_username}' --dev-email '${var.dev_email}'",
+      "sudo /opt/install/scripts/create-workspace.sh --workspace-name '${var.workspace_name}' --dev-username '${var.dev_username}' --dev-email '${var.dev_email}'",
     ]
   }
 }
@@ -163,8 +163,8 @@ resource "null_resource" "create_workspace" {
 resource "null_resource" "install_custom_schema" {
   depends_on = [null_resource.install_apex, null_resource.create_workspace]
 
-  # Only run if workspace name and lib_password are provided
-  count = var.workspace_name != "" && var.lib_password != "" ? 1 : 0
+  # Only run if workspace name is provided and custom app is enabled
+  count = var.workspace_name != "" && var.install_custom_app ? 1 : 0
 
   connection {
     type        = "ssh"
@@ -179,32 +179,9 @@ resource "null_resource" "install_custom_schema" {
     bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
   }
 
-  # Step 1: write the sensitive env file. Terraform suppresses this
-  # provisioner's output (sensitive interpolation), and we don't care
-  # because there's nothing to see beyond the file write.
   provisioner "remote-exec" {
     inline = [
-      <<-EOT
-        sudo install -m 600 -o root -g root /dev/null /tmp/custom-schema.env
-        sudo tee /tmp/custom-schema.env > /dev/null <<'CREDS'
-        WORKSPACE_PASSWORD=${var.workspace_password}
-        LIB_PASSWORD=${var.lib_password}
-        LIB_LOG_PASSWORD=${var.lib_log_password}
-        DEV_PASSWORD=${var.dev_password}
-        ORACLE_VERSION=${var.oracle_version}
-        CREDS
-      EOT
-    ]
-  }
-
-  # Step 2: run the install script. NO sensitive interpolation in this
-  # command — Terraform shows the script's full stdout/stderr in the
-  # deploy job log so failures (ORA-####, missing files, etc.) are
-  # actually visible. The script sources /tmp/custom-schema.env and
-  # removes it on completion (success or failure).
-  provisioner "remote-exec" {
-    inline = [
-      "sudo bash -c 'set -a; source /tmp/custom-schema.env; set +a; /opt/install/scripts/install-custom-schema.sh --workspace-schema ${var.workspace_name} --dev-username ${var.dev_username} --dev-email ${var.dev_email}; rc=$?; rm -f /tmp/custom-schema.env; exit $rc'",
+      "sudo ORACLE_VERSION=${var.oracle_version} /opt/install/scripts/install-custom-schema.sh --workspace-schema ${var.workspace_name} --dev-username ${var.dev_username} --dev-email ${var.dev_email}",
     ]
   }
 }
@@ -230,24 +207,9 @@ resource "null_resource" "install_nexus_schema" {
     bastion_private_key = var.bastion_host != null ? local.bastion_private_key : null
   }
 
-  # Step 1: write the sensitive env file
   provisioner "remote-exec" {
     inline = [
-      <<-EOT
-        sudo install -m 600 -o root -g root /dev/null /tmp/nexus-schema.env
-        sudo tee /tmp/nexus-schema.env > /dev/null <<'CREDS'
-        NXS_PASSWORD=${var.nxs_password}
-        NXS_LOG_PASSWORD=${var.nxs_log_password}
-        WORKSPACE_SCHEMA=${var.workspace_name}
-        CREDS
-      EOT
-    ]
-  }
-
-  # Step 2: run the install script
-  provisioner "remote-exec" {
-    inline = [
-      "sudo bash -c 'set -a; source /tmp/nexus-schema.env; set +a; /opt/install/scripts/install-nexus-schema.sh; rc=$?; rm -f /tmp/nexus-schema.env; exit $rc'",
+      "sudo WORKSPACE_SCHEMA=${var.workspace_name} /opt/install/scripts/install-nexus-schema.sh",
     ]
   }
 }
@@ -256,8 +218,8 @@ resource "null_resource" "install_nexus_schema" {
 resource "null_resource" "install_portfolio_api" {
   depends_on = [null_resource.install_apex]
 
-  # Only run if portfolio_schema_password is provided
-  count = var.portfolio_schema_password != "" ? 1 : 0
+  # Only run if custom app is enabled
+  count = var.install_custom_app ? 1 : 0
 
   connection {
     type        = "ssh"
@@ -273,7 +235,7 @@ resource "null_resource" "install_portfolio_api" {
 
   provisioner "remote-exec" {
     inline = [
-      "sudo PORTFOLIO_SCHEMA_PASSWORD='${var.portfolio_schema_password}' /opt/install/scripts/install-portfolio-api.sh '${var.oracle_sid}' '${var.oracle_pdb}' 'PORTFOLIO'",
+      "sudo /opt/install/scripts/install-portfolio-api.sh '${var.oracle_sid}' '${var.oracle_pdb}' 'PORTFOLIO'",
     ]
   }
 }
@@ -333,7 +295,7 @@ resource "null_resource" "update_apex_smtp" {
   }
 
   provisioner "file" {
-    content     = templatefile("${path.module}/scripts/sql/update-apex-smtp.sql", {
+    content = templatefile("${path.module}/scripts/sql/update-apex-smtp.sql", {
       ORACLE_PDB = var.oracle_pdb
       SMTP_HOST  = var.smtp_host
       SMTP_PORT  = var.smtp_port

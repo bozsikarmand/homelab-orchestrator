@@ -12,5 +12,6 @@ export {
   installSecretsAgent,
   registerWithDatabaseEngine,
   installOpenBaoAgent,
+  injectAgentCredentialsIntoTfVars,
 } from './secrets.js';
 export { getVmPrefixes, inferGateway, getServicePort } from './utils.js';

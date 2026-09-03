@@ -23,7 +23,7 @@ import {
   cleanupEphemeralKeyPair,
   type EphemeralKeyPair,
 } from './ssh-keygen.js';
-import { encrypt, getConfigService } from './config.js';
+import { encryptAsync, getConfigService } from './config.js';
 import type { ServiceDefinition } from './catalog.js';
 import { createProvider } from '../providers/registry.js';
 import { getSecretsManager } from './secrets-manager.js';
@@ -42,7 +42,11 @@ import {
   cleanupProviderCredentials,
 } from './deploy/terraform.js';
 import { configureServiceDns, installCloudflared, cleanupServiceDns } from './deploy/cloudflare.js';
-import { registerDynamicDatabase, installSecretsAgent } from './deploy/secrets.js';
+import {
+  registerDynamicDatabase,
+  installSecretsAgent,
+  injectAgentCredentialsIntoTfVars,
+} from './deploy/secrets.js';
 import { getVmPrefixes } from './deploy/utils.js';
 import { configureKeycloakOidcForGitlab, fetchGitlabRunnerToken } from './deploy/gitlab-ce.js';
 import { deployContainer, destroyContainer } from './deploy/container.js';
@@ -258,8 +262,8 @@ export class DeployEngine {
         }
       }
 
-      // GitLab CE: auto-create Keycloak OIDC client and inject the client secret.
-      if (service.catalogSlug === 'gitlab-ce' && !serviceConfig.keycloak_client_secret) {
+      // GitLab CE: auto-create Keycloak OIDC client and store the secret in OpenBao.
+      if (service.catalogSlug === 'gitlab-ce') {
         try {
           const oidcSecret = await configureKeycloakOidcForGitlab({
             orgId: service.orgId,
@@ -271,8 +275,7 @@ export class DeployEngine {
             logger,
           });
           if (oidcSecret) {
-            serviceConfig.keycloak_client_secret = oidcSecret;
-            await logger.info('Injected Keycloak OIDC client secret into GitLab CE config');
+            await logger.info('Stored Keycloak OIDC client secret for GitLab CE in secrets backend');
           }
         } catch (err: any) {
           await logger.warn(`GitLab CE Keycloak OIDC setup failed: ${err.message}`);
@@ -303,8 +306,13 @@ export class DeployEngine {
         provider,
         ephemeralKeys,
         orgSettings,
-        service.catalogSlug
+        service.catalogSlug,
+        service.id
       );
+
+      // Pre-create on-VM agent credentials so Terraform can install the agent
+      // before the service provisioner needs rendered secrets.
+      await injectAgentCredentialsIntoTfVars(service, definition, tfvars, logger);
 
       // Inject bastion key path (Proxmox host SSH key, NOT the ephemeral VM key)
       const creds = provider.credentials as Record<string, unknown>;
@@ -504,9 +512,12 @@ export class DeployEngine {
         Object.keys(collectedCredentials).length > 0 ||
         Object.keys(generatedPasswords).length > 0
       ) {
+        // Store generated/config secrets flat so OpenBao Agent templates can read
+        // them directly as `.Data.data.<field>`. The UI still wraps them in
+        // `_passwords` on read for display purposes.
         const allCreds = {
           ...collectedCredentials,
-          ...(Object.keys(generatedPasswords).length > 0 ? { _passwords: generatedPasswords } : {}),
+          ...generatedPasswords,
         };
 
         // Try the configured secrets manager first, fall back to local encrypted storage
@@ -527,7 +538,7 @@ export class DeployEngine {
         }
 
         if (secretsBackend === 'local') {
-          const encrypted = encrypt(JSON.stringify(allCreds));
+          const encrypted = await encryptAsync(JSON.stringify(allCreds));
           await serviceRepository.update({
             where: { id: service.id },
             data: { credentials: encrypted },
@@ -553,18 +564,19 @@ export class DeployEngine {
         );
       }
 
-      // 13. Auto-configure OpenBao after deploy (save root token for orchestrator use)
+      // 13. Auto-configure OpenBao after deploy (save scoped token for orchestrator use)
       if (definition.slug === 'openbao' && ipAddress && collectedCredentials.init_output) {
         try {
           const initOutput = JSON.parse(collectedCredentials.init_output);
           if (initOutput.root_token) {
             const configService = getConfigService();
+            const { OpenBaoClient } = await import('./openbao.js');
+            const url = `https://${ipAddress}:8200`;
+            const tempClient = new OpenBaoClient({ url, token: initOutput.root_token });
+            const scopedToken = await tempClient.ensureOrchestratorToken();
             await configService.setConfig(
               'secrets.openbao',
-              {
-                url: `https://${ipAddress}:8200`,
-                token: initOutput.root_token,
-              },
+              { url, token: scopedToken ?? initOutput.root_token },
               true
             );
             await logger.info('OpenBao auto-configured as secrets backend');

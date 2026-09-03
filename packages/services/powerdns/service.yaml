@@ -1,0 +1,79 @@
+slug: powerdns
+name: PowerDNS
+displayName: 'PowerDNS'
+description: 'Authoritative DNS server backed by PostgreSQL HA. Exposes a REST API for zone management.'
+version: '1.0'
+icon: 'globe'
+category: core
+
+docs:
+  url: 'https://doc.powerdns.com/authoritative/'
+  setup: |
+    After deployment:
+    - DNS:    <vm-ip>:53 (TCP/UDP)
+    - API:    http://<vm-ip>:8081
+
+resources:
+  minCores: 1
+  minMemoryMB: 2048
+  minDiskGB: 40
+  recommendedCores: 2
+  recommendedMemoryMB: 4096
+  recommendedDiskGB: 80
+
+dependencies:
+  - postgresql-ha
+
+dependents: []
+
+ports:
+  - port: 53
+    protocol: tcp
+    description: 'DNS over TCP'
+  - port: 53
+    protocol: udp
+    description: 'DNS over UDP'
+  - port: 8081
+    protocol: tcp
+    description: 'PowerDNS REST API'
+
+variables:
+  - name: db_host
+    type: string
+    default: ''
+    label: 'PostgreSQL host'
+    description: 'External PostgreSQL HA host'
+
+  - name: db_port
+    type: number
+    default: 5433
+    label: 'PostgreSQL port'
+    description: 'External PostgreSQL HA port'
+
+  - name: db_name
+    type: string
+    default: 'powerdns'
+    label: 'Database name'
+    description: 'PostgreSQL database name'
+
+  - name: db_username
+    type: string
+    default: 'powerdns'
+    label: 'Database username'
+    description: 'PostgreSQL username'
+
+  - name: db_password
+    type: password
+    required: false
+    label: 'Database password'
+    description: 'PostgreSQL password'
+    generate: true
+    generateLength: 32
+
+  - name: api_key
+    type: password
+    required: false
+    label: 'API key'
+    description: 'PowerDNS API key'
+    generate: true
+    generateLength: 32

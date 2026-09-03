@@ -12,6 +12,106 @@ import { buildSshArgs, resolveProviderKeyPath } from './ssh.js';
 import * as path from 'path';
 
 /**
+ * If the service uses on-VM agent templates, create the agent credentials
+ * before Terraform runs so the Terraform module can install the agent itself.
+ * Mutates `tfvars` in place with openbao_address / openbao_role_id /
+ * openbao_secret_id (or Infisical equivalents) when applicable.
+ *
+ * Supports both single-VM services (ip_address tfvar) and multi-VM services
+ * (<role>_ip_address tfvars, e.g. db_ip_address / web_ip_address).
+ */
+export async function injectAgentCredentialsIntoTfVars(
+  service: Service,
+  definition: ServiceDefinition,
+  tfvars: Record<string, unknown>,
+  logger: JobLogger
+): Promise<void> {
+  const secretsMgr = await getSecretsManager();
+  if (!secretsMgr?.capabilities.agentTemplates) return;
+  if (!definition.openbaoAgentTemplates || definition.openbaoAgentTemplates.length === 0) return;
+
+  const vmRoles = [...new Set(definition.openbaoAgentTemplates.map((t) => t.vmRole))];
+
+  // Resolve VM IPs: single-VM services use ip_address; multi-VM services use
+  // <role>_ip_address. Roles without an IP are skipped with a warning.
+  const roleIps: Array<{ role: string; ip: string }> = [];
+  const singleVmIp = tfvars['ip_address'] ? String(tfvars['ip_address']).split('/')[0] : undefined;
+
+  if (singleVmIp) {
+    const primaryRole = vmRoles.includes('app')
+      ? 'app'
+      : vmRoles.includes('web')
+        ? 'web'
+        : vmRoles.includes('proxy')
+          ? 'proxy'
+          : vmRoles[0];
+    roleIps.push({ role: primaryRole, ip: singleVmIp });
+  } else {
+    for (const role of vmRoles) {
+      const ipKey = `${role}_ip_address`;
+      const rawIp = tfvars[ipKey];
+      if (rawIp) {
+        roleIps.push({ role, ip: String(rawIp).split('/')[0] });
+      }
+    }
+  }
+
+  if (roleIps.length === 0) {
+    await logger.warn('No ip_address or <role>_ip_address tfvars — cannot pre-create on-VM agent credentials');
+    return;
+  }
+
+  let firstOpenbaoAddr: string | undefined;
+  let firstInfisicalAddr: string | undefined;
+
+  for (const { role, ip } of roleIps) {
+    try {
+      const creds = await secretsMgr.prepareAgentCredentials({
+        serviceId: service.id,
+        vmRole: role,
+        vmIp: ip,
+      });
+      if (!creds) continue;
+
+      if (creds.roleId && creds.secretId && creds.openbaoAddr) {
+        firstOpenbaoAddr ??= creds.openbaoAddr;
+        tfvars['openbao_address'] = creds.openbaoAddr;
+        tfvars[`openbao_role_id_${role}`] = creds.roleId;
+        tfvars[`openbao_secret_id_${role}`] = creds.secretId;
+        // Keep legacy single-VM names for the first role so existing modules
+        // don't break during the transition.
+        if (!tfvars['openbao_role_id']) {
+          tfvars['openbao_role_id'] = creds.roleId;
+          tfvars['openbao_secret_id'] = creds.secretId;
+        }
+        await logger.info(`Pre-created OpenBao AppRole for ${role} VM (${ip})`);
+      } else if (creds.clientId && creds.clientSecret && creds.infisicalAddr) {
+        firstInfisicalAddr ??= creds.infisicalAddr;
+        tfvars['infisical_address'] = creds.infisicalAddr;
+        tfvars[`infisical_client_id_${role}`] = creds.clientId;
+        tfvars[`infisical_client_secret_${role}`] = creds.clientSecret;
+        if (!tfvars['infisical_client_id']) {
+          tfvars['infisical_client_id'] = creds.clientId;
+          tfvars['infisical_client_secret'] = creds.clientSecret;
+        }
+        await logger.info(`Pre-created Infisical machine identity for ${role} VM (${ip})`);
+      }
+    } catch (err: any) {
+      await logger.warn(`Failed to pre-create on-VM agent credentials for ${role} VM: ${err.message}`);
+    }
+  }
+
+  // Ensure a single address variable is set even when only per-role credentials
+  // were injected; some modules read openbao_address directly.
+  if (firstOpenbaoAddr && !tfvars['openbao_address']) {
+    tfvars['openbao_address'] = firstOpenbaoAddr;
+  }
+  if (firstInfisicalAddr && !tfvars['infisical_address']) {
+    tfvars['infisical_address'] = firstInfisicalAddr;
+  }
+}
+
+/**
  * Register the deployed database with the configured secrets backend's
  * dynamic credential engine.
  * Only applies to services that have an oracle_sys_password variable.
@@ -48,9 +148,18 @@ export async function registerDynamicDatabase(
     }
 
     const host = dbIp.includes('/') ? dbIp.split('/')[0] : dbIp;
-    const sysPassword = String(tfvars['oracle_sys_password'] || '');
+
+    // SYS password is no longer passed through Terraform state; read it from
+    // the configured secrets backend (stored flat as oracle_sys_password).
+    let sysPassword = '';
+    try {
+      const serviceSecrets = await secretsMgr.readServiceSecrets(service.catalogSlug, service.id);
+      sysPassword = String(serviceSecrets?.oracle_sys_password ?? '');
+    } catch (err: any) {
+      await logger.warn(`Failed to read SYS password from secrets backend: ${err.message}`);
+    }
     if (!sysPassword) {
-      await logger.warn('No SYS password available — skipping Database Engine registration');
+      await logger.warn('No SYS password available in secrets backend — skipping Database Engine registration');
       return;
     }
 
