@@ -80,8 +80,8 @@ services:
       # are read from Docker secrets; all other platform secrets are loaded from
       # the configured SecretsBackend by docker-entrypoint.sh.
       POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: '5432'
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
       DATABASE_SSL_MODE: ${DATABASE_SSL_MODE:-require}
       # Config encryption key is fetched from OpenBao at startup unless set in .env.
