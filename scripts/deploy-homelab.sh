@@ -308,17 +308,54 @@ destroy_existing_vms() {
   local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 150 199)
 
   log_info "Stopping and destroying existing project VMs (excluding media LXC 100)..."
+  # Space-separated on purpose: the remote shell word-splits this list. The old
+  # comma-joined version made the remote loop treat "101,102,..." as a single
+  # (invalid) VMID, so the destroy silently did nothing and stale VMs broke the
+  # next deploy with old SSH keys.
   local ids_str
-  ids_str=$(IFS=, ; echo "${vm_ids[*]}")
+  ids_str="${vm_ids[*]}"
 
+  # Stop each VM and WAIT until it is actually stopped (qm stop is async; a
+  # fixed short sleep lets qm destroy fail with "volume deactivation failed"
+  # on slow guests, and the old version silently swallowed those errors which
+  # left the old VMs running and broke the fresh deploy with stale SSH keys).
+  local remote_script
+  remote_script=$(cat <<REMOTEEOF
+set -u
+failed=""
+for vmid in ${ids_str}; do
+  qm status "\$vmid" 2>/dev/null | grep -q running || continue
+  qm stop "\$vmid" >/dev/null 2>&1 || true
+  for i in \$(seq 1 30); do
+    qm status "\$vmid" 2>/dev/null | grep -q stopped && break
+    sleep 2
+  done
+done
+for vmid in ${ids_str}; do
+  # Skip VMIDs that no longer exist (already destroyed / never created).
+  qm status "\$vmid" 2>/dev/null | grep -qE "running|stopped" || continue
+  qm status "\$vmid" 2>/dev/null | grep -q stopped || { failed="\$failed \$vmid(stop)"; continue; }
+  ok=0
+  for attempt in 1 2 3; do
+    if qm destroy "\$vmid" --destroy-unreferenced-disks 1 --purge >/dev/null 2>&1; then ok=1; break; fi
+    sleep 3
+  done
+  [ "\$ok" = "1" ] || failed="\$failed \$vmid(destroy)"
+done
+if [ -n "\$failed" ]; then
+  echo "FAILED:\$failed" >&2
+  exit 1
+fi
+REMOTEEOF
+)
   if ! ssh -o BatchMode=yes \
          -o StrictHostKeyChecking=accept-new \
          -o UserKnownHostsFile=/dev/null \
          -o IdentitiesOnly=yes \
          -i "$bastion_key" \
          "root@${pm_host}" \
-         "for vmid in ${ids_str}; do qm stop \$vmid 2>/dev/null || true; done; sleep 2; for vmid in ${ids_str}; do qm destroy \$vmid --destroy-unreferenced-disks 1 --purge 2>/dev/null || true; done"; then
-    log_error "Failed to destroy existing VMs on ${pm_host}"
+         "$remote_script"; then
+    log_error "Failed to destroy existing VMs on ${pm_host} (see FAILED list above)"
     exit 1
   fi
   log_info "Existing project VMs destroyed"
@@ -1014,24 +1051,23 @@ bootstrap_rsync "$SECRETS_DIR/ssh_public_keys.tfvars" "bootstrap:/home/deploy/.s
 bootstrap_rsync "$BASTION_KEY" "bootstrap:/home/deploy/.ssh/homeserver"
 bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/* && chmod 644 /home/deploy/.ssh/id_rsa.pub /home/deploy/.ssh/ssh_public_keys.json'
 
-# Install Terraform from the official HashiCorp releases page on the bootstrap VM.
-log_info "Installing Terraform from official HashiCorp releases..."
-bootstrap_ssh 'bash -s' <<TERRAFORMEOF
-set -euo pipefail
-sudo dnf install -y unzip
-ARCH=\$(uname -m)
-case "\$ARCH" in
+# Install Terraform on the bootstrap VM. Downloads from the bootstrap VM are
+# unreliable (connection resets), so fetch the zip locally and copy it over.
+log_info "Installing Terraform on bootstrap VM..."
+bootstrap_ssh 'sudo dnf install -y unzip' >/dev/null 2>&1 || true
+ARCH="$(uname -m)"
+case "$ARCH" in
   x86_64) TF_ARCH=linux_amd64 ;;
   aarch64) TF_ARCH=linux_arm64 ;;
-  *) echo "Unsupported architecture: \$ARCH"; exit 1 ;;
+  *) log_error "Unsupported architecture: $ARCH"; exit 1 ;;
 esac
-VERSION=\$(curl -fsS https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r .current_version)
-curl -fsS "https://releases.hashicorp.com/terraform/\${VERSION}/terraform_\${VERSION}_\${TF_ARCH}.zip" -o /tmp/terraform.zip
-sudo unzip -o /tmp/terraform.zip -d /usr/local/bin
-sudo chmod +x /usr/local/bin/terraform
-rm -f /tmp/terraform.zip
-terraform -version
-TERRAFORMEOF
+TF_VERSION="$(curl -fsS --retry 3 https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r .current_version)"
+TF_ZIP="$SECRETS_DIR/terraform_${TF_VERSION}_${TF_ARCH}.zip"
+if [[ ! -f "$TF_ZIP" ]]; then
+  curl -fsSL --retry 3 --retry-delay 2 "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_${TF_ARCH}.zip" -o "$TF_ZIP"
+fi
+bootstrap_rsync "$TF_ZIP" "bootstrap:/tmp/terraform.zip"
+bootstrap_ssh 'sudo unzip -o /tmp/terraform.zip -d /usr/local/bin && sudo chmod +x /usr/local/bin/terraform && rm -f /tmp/terraform.zip && terraform -version'
 
 # Copy Infisical CA certificate to bootstrap if provided
 if [[ "$SECRETS_BACKEND" == "infisical" && -n "$INFISICAL_CA_CERT_PATH" && -f "$INFISICAL_CA_CERT_PATH" ]]; then

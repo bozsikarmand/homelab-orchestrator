@@ -14,6 +14,7 @@ export TERM=dumb
 # Use a local plugin cache so Terraform does not have to re-download providers
 # for every workspace (GitHub downloads time out from this VM).
 export TF_PLUGIN_CACHE_DIR="/home/deploy/.terraform.d/plugin-cache"
+mkdir -p "$TF_PLUGIN_CACHE_DIR"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -249,6 +250,20 @@ if [[ -z "${TF_VAR_ssh_public_keys:-}" && -f /home/deploy/.ssh/ssh_public_keys.j
 fi
 
 bootstrap_config_summary
+
+# Authorize the deploy key on the Proxmox host BEFORE the first workspace
+# apply: the workspace provider authenticates its SSH connections to the node
+# with /home/deploy/.ssh/id_rsa (the temp deploy key), and cloud-init only
+# installs this key on the workspace VMs — never on the Proxmox host itself.
+PM_HOST="${PM_API_URL#https://}"
+PM_HOST="${PM_HOST%%:*}"
+PM_HOST="${PM_HOST%%/*}"
+log_info "Authorizing deploy key on Proxmox host..."
+ssh -i /home/deploy/.ssh/homeserver \
+    -o StrictHostKeyChecking=accept-new \
+    -o UserKnownHostsFile=/dev/null \
+    "root@${PM_HOST}" \
+    "grep -qF '$(cat /home/deploy/.ssh/id_rsa.pub)' /root/.ssh/authorized_keys 2>/dev/null || echo '$(cat /home/deploy/.ssh/id_rsa.pub)' >> /root/.ssh/authorized_keys"
 
 # ---------------------------------------------------------------------------
 # 1. OpenBao (conditional)
@@ -749,9 +764,6 @@ run_on "$ORCHESTRATOR_IP" 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy
 # The orchestrator API verifies the Proxmox TLS certificate in production
 # (insecure TLS is rejected when NODE_ENV=production). Fetch the PVE cluster CA
 # so the API container can trust it via NODE_EXTRA_CA_CERTS.
-PM_HOST="${PM_API_URL#https://}"
-PM_HOST="${PM_HOST%%:*}"
-PM_HOST="${PM_HOST%%/*}"
 log_info "Fetching Proxmox CA certificate..."
 ssh -i /home/deploy/.ssh/homeserver \
     -o StrictHostKeyChecking=accept-new \
@@ -760,15 +772,6 @@ ssh -i /home/deploy/.ssh/homeserver \
 scp_to "$ORCHESTRATOR_IP" /tmp/pve-ca.crt /home/deploy/Projects/homelab-orchestrator/secrets/pve-ca.crt
 rm -f /tmp/pve-ca.crt
 run_on "$ORCHESTRATOR_IP" 'chmod 644 /home/deploy/Projects/homelab-orchestrator/secrets/pve-ca.crt'
-
-# Authorize the deploy key on the Proxmox host as well so in-container
-# Terraform can open SSH connections to the node (file provisioner).
-log_info "Authorizing deploy key on Proxmox host..."
-ssh -i /home/deploy/.ssh/homeserver \
-    -o StrictHostKeyChecking=accept-new \
-    -o UserKnownHostsFile=/dev/null \
-    "root@${PM_HOST}" \
-    "grep -qF '$(cat /home/deploy/.ssh/id_rsa.pub)' /root/.ssh/authorized_keys 2>/dev/null || echo '$(cat /home/deploy/.ssh/id_rsa.pub)' >> /root/.ssh/authorized_keys"
 
 # Prepare secrets on orchestrator
 ORCHESTRATOR_REPO="/home/deploy/Projects/homelab-orchestrator"
