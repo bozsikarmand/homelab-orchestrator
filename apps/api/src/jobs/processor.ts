@@ -349,7 +349,7 @@ export function setupJobProcessor(): { close: () => Promise<void> } {
 
   // Fast queue: short, frequent jobs (health checks, scans, notifications).
   // High concurrency, short lock duration because these should finish quickly.
-  const fastWorker = new Worker('orchestrator-jobs-fast', runJob, {
+  const fastWorker = new Worker('{orchestrator-jobs-fast}', runJob, {
     connection: redis,
     concurrency: 8,
     lockDuration: 5 * 60 * 1000, // 5 minutes
@@ -358,7 +358,7 @@ export function setupJobProcessor(): { close: () => Promise<void> } {
 
   // Slow queue: long-running infrastructure operations (deploy, backup, etc.).
   // Low concurrency, long lock duration so SSH/terraform ops don't stall.
-  const slowWorker = new Worker('orchestrator-jobs-slow', runJob, {
+  const slowWorker = new Worker('{orchestrator-jobs-slow}', runJob, {
     connection: redis,
     concurrency: 2,
     lockDuration: 30 * 60 * 1000, // 30 minutes
