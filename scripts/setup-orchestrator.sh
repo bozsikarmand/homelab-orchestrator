@@ -330,9 +330,22 @@ api_call POST /api/setup/welcome '{}' >/dev/null
 # 3. Provider (Proxmox)
 # ---------------------------------------------------------------------------
 echo "[INFO] Configuring Proxmox provider..."
+# Prefer the actual cluster node name (e.g. "tir") over a generic label —
+# this name becomes the auto-discovered server's display name.
+PVE_NODE_NAME=""
+if [[ "$PVE_INSECURE" == "true" ]]; then
+  PVE_CURL_OPTS=(-fsSk)
+else
+  PVE_CURL_OPTS=(-fsS)
+fi
+if PVE_NODES=$(curl "${PVE_CURL_OPTS[@]}" -H "Authorization: PVEAPIToken=${PVE_TOKEN_ID}=${PVE_TOKEN_SECRET}" "${PVE_ENDPOINT%/}/api2/json/nodes" 2>/dev/null); then
+  PVE_NODE_NAME=$(echo "$PVE_NODES" | jq -r '.data[0].node // empty' 2>/dev/null || true)
+fi
+PROVIDER_NAME="${PVE_NODE_NAME:-Proxmox VE}"
+echo "[INFO] Provider display name: ${PROVIDER_NAME}"
 provider_payload=$(jq -n \
   --arg type "PROXMOX" \
-  --arg name "Proxmox VE" \
+  --arg name "$PROVIDER_NAME" \
   --arg endpoint "$PVE_ENDPOINT" \
   --arg tokenId "$PVE_TOKEN_ID" \
   --arg tokenSecret "$PVE_TOKEN_SECRET" \
