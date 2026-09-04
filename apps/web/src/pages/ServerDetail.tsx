@@ -248,7 +248,10 @@ export default function ServerDetail() {
               {t('servers.adopt')}
             </button>
           )}
-          {server.status === 'CONNECTED' && !server.hardened && (
+          {/* READY is the normal operational state for a managed server;
+              CONNECTED is kept for compatibility with provider-linked
+              servers. The button was unreachable while status was READY. */}
+          {(server.status === 'READY' || server.status === 'CONNECTED') && !server.hardened && (
             <button
               onClick={() => hardenMutation.mutate()}
               disabled={hardenMutation.isPending}
