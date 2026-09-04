@@ -44,7 +44,6 @@ jobsRouter.get('/:orgId', requireOrg('VIEWER'), async (req, res, next) => {
           serverId: true,
           serviceId: true,
           createdAt: true,
-          updatedAt: true,
           completedAt: true,
           startedAt: true,
           error: true,
