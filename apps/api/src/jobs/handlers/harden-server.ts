@@ -45,97 +45,112 @@ export async function handleHardenServer(job: Job): Promise<void> {
     data: { status: 'HARDENING' },
   });
 
-  const creds = server.provider.credentials as Record<string, unknown>;
-  const jumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;
-  const providerKey = await resolveProviderKeyPath();
-  const sshCommonArgs = buildSshArgs(providerKey, jumpHost, providerKey).join(' ');
+  // A failed run must not leave the server stuck in HARDENING — the UI only
+  // offers the Harden action in READY/CONNECTED state, so the operator would
+  // have no way to retry without a manual DB fix.
+  const restoreReady = async () => {
+    await serverRepository.update({
+      where: { id: serverId },
+      data: { status: 'READY' },
+    });
+  };
 
-  const sshUser = server.sshUser || 'root';
-  validateInputs(server.ipAddress, sshUser);
-  const ansibleHost = server.ipAddress.includes('/')
-    ? server.ipAddress.split('/')[0]
-    : server.ipAddress;
+  try {
+    const creds = server.provider.credentials as Record<string, unknown>;
+    const jumpHost = creds.sshJumpHost ? String(creds.sshJumpHost) : undefined;
+    const providerKey = await resolveProviderKeyPath();
+    const sshCommonArgs = buildSshArgs(providerKey, jumpHost, providerKey).join(' ');
 
-  const inventoryDir = await fs.mkdtemp(path.join(os.tmpdir(), 'harden-'));
-  const inventoryPath = path.join(inventoryDir, 'inventory.yml');
-  const playbookPath = PLAYBOOKS[playbook] ?? PLAYBOOKS.proxmox;
+    const sshUser = server.sshUser || 'root';
+    validateInputs(server.ipAddress, sshUser);
+    const ansibleHost = server.ipAddress.includes('/')
+      ? server.ipAddress.split('/')[0]
+      : server.ipAddress;
 
-  if (!PLAYBOOKS[playbook]) {
-    await logger.warn(`Unknown playbook '${playbook}', falling back to proxmox playbook`);
-  }
-  await logger.info(`Using playbook: ${playbookPath}`);
+    const inventoryDir = await fs.mkdtemp(path.join(os.tmpdir(), 'harden-'));
+    const inventoryPath = path.join(inventoryDir, 'inventory.yml');
+    const playbookPath = PLAYBOOKS[playbook] ?? PLAYBOOKS.proxmox;
 
-  const inventory = stringifyYaml({
-    harden: {
-      hosts: {
-        target: {
-          ansible_host: ansibleHost,
-          ansible_user: sshUser,
-          ansible_ssh_common_args: sshCommonArgs,
+    if (!PLAYBOOKS[playbook]) {
+      await logger.warn(`Unknown playbook '${playbook}', falling back to proxmox playbook`);
+    }
+    await logger.info(`Using playbook: ${playbookPath}`);
+
+    const inventory = stringifyYaml({
+      harden: {
+        hosts: {
+          target: {
+            ansible_host: ansibleHost,
+            ansible_user: sshUser,
+            ansible_ssh_common_args: sshCommonArgs,
+          },
         },
       },
-    },
-  });
-
-  await fs.writeFile(inventoryPath, inventory, { mode: 0o600 });
-
-  await logger.info('Running hardening playbook...');
-  await logger.progress(30);
-
-  let noHostsMatched = false;
-  const exitCode = await new Promise<number>((resolve, reject) => {
-    const child = spawn(
-      'ansible-playbook',
-      ['-i', inventoryPath, '--timeout', '30', playbookPath],
-      {
-        env: { ...process.env, ANSIBLE_HOST_KEY_CHECKING: 'False' },
-      }
-    );
-
-    child.stdout?.on('data', (data: Buffer) => {
-      for (const line of data.toString().split('\n')) {
-        if (line.trim()) logger.info(line.trim());
-      }
-      // ansible exits 0 when a play matches no hosts — treat that as a
-      // failure instead of reporting a successful no-op hardening.
-      if (/no hosts matched/i.test(data.toString())) noHostsMatched = true;
     });
 
-    child.stderr?.on('data', (data: Buffer) => {
-      for (const line of data.toString().split('\n')) {
-        if (line.trim()) logger.error(line.trim());
-      }
+    await fs.writeFile(inventoryPath, inventory, { mode: 0o600 });
+
+    await logger.info('Running hardening playbook...');
+    await logger.progress(30);
+
+    let noHostsMatched = false;
+    const exitCode = await new Promise<number>((resolve, reject) => {
+      const child = spawn(
+        'ansible-playbook',
+        ['-i', inventoryPath, '--timeout', '30', playbookPath],
+        {
+          env: { ...process.env, ANSIBLE_HOST_KEY_CHECKING: 'False' },
+        }
+      );
+
+      child.stdout?.on('data', (data: Buffer) => {
+        for (const line of data.toString().split('\n')) {
+          if (line.trim()) logger.info(line.trim());
+        }
+        // ansible exits 0 when a play matches no hosts — treat that as a
+        // failure instead of reporting a successful no-op hardening.
+        if (/no hosts matched/i.test(data.toString())) noHostsMatched = true;
+      });
+
+      child.stderr?.on('data', (data: Buffer) => {
+        for (const line of data.toString().split('\n')) {
+          if (line.trim()) logger.error(line.trim());
+        }
+      });
+
+      child.on('error', (err) => reject(err));
+      child.on('close', (code) => resolve(code ?? 1));
     });
 
-    child.on('error', (err) => reject(err));
-    child.on('close', (code) => resolve(code ?? 1));
-  });
+    if (noHostsMatched) {
+      await fs.rm(inventoryDir, { recursive: true, force: true }).catch(() => {});
+      throw new Error(
+        'Hardening playbook matched no hosts — the playbook "hosts:" selector does not match the generated inventory group'
+      );
+    }
 
-  if (noHostsMatched) {
+    // Best-effort cleanup
     await fs.rm(inventoryDir, { recursive: true, force: true }).catch(() => {});
-    throw new Error(
-      'Hardening playbook matched no hosts — the playbook "hosts:" selector does not match the generated inventory group'
-    );
+
+    if (exitCode !== 0) {
+      throw new Error(`Hardening playbook failed with exit code ${exitCode}`);
+    }
+
+    await logger.progress(80);
+
+    await serverRepository.update({
+      where: { id: serverId },
+      data: {
+        status: 'READY',
+        hardened: true,
+        hardenedAt: new Date(),
+      },
+    });
+
+    await logger.info('Server hardened successfully');
+    await logger.progress(100);
+  } catch (err) {
+    await restoreReady();
+    throw err;
   }
-
-  // Best-effort cleanup
-  await fs.rm(inventoryDir, { recursive: true, force: true }).catch(() => {});
-
-  if (exitCode !== 0) {
-    throw new Error(`Hardening playbook failed with exit code ${exitCode}`);
-  }
-
-  await logger.progress(80);
-
-  await serverRepository.update({
-    where: { id: serverId },
-    data: {
-      status: 'READY',
-      hardened: true,
-      hardenedAt: new Date(),
-    },
-  });
-
-  await logger.info('Server hardened successfully');
-  await logger.progress(100);
 }
