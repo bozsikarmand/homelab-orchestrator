@@ -11,6 +11,8 @@ import {
 } from '../utils/jwt.js';
 import { validateApiKey, hasScope, ApiKeyRateLimitError } from '../services/api-keys.js';
 import { cacheGet, cacheSet, cacheDel } from '../lib/cache.js';
+import { logger } from '../lib/logger.js';
+import { reqContext } from './requestLogger.js';
 import { AppError } from './error.js';
 import { enforceEnterprise } from './enterprise.js';
 import { ConfigService } from '../services/config.js';
@@ -32,6 +34,25 @@ declare global {
 }
 
 const AUTH_MODE_CACHE_KEY = 'cache:auth:mode';
+
+/**
+ * Client-facing auth errors stay generic ("Invalid token") so they cannot be
+ * used for user enumeration or error probing. The concrete rejection reason is
+ * logged server-side (with the request id) for operators instead — fail
+ * securely, log verbosely.
+ */
+function logAuthRejection(req: Request, err: unknown): void {
+  const reqId = reqContext.getStore()?.reqId;
+  if (err instanceof AppError) {
+    logger.warn({ reqId }, `auth rejected: ${err.message} (${err.code})`);
+  } else if (err instanceof Error && err.name === 'TokenExpiredError') {
+    logger.info({ reqId }, 'auth rejected: token expired');
+  } else if (err instanceof Error) {
+    logger.warn({ reqId }, `auth rejected: ${err.name}: ${err.message}`);
+  } else {
+    logger.warn({ reqId }, 'auth rejected: unknown error');
+  }
+}
 // F-P2-014: keep a short TTL so toggling Keycloak is reflected quickly even if
 // an invalidation path is missed. Settings/deploy-engine still invalidate explicitly.
 const AUTH_MODE_CACHE_TTL_SECONDS = 5;
@@ -41,9 +62,11 @@ export async function getAuthMode(): Promise<{
   issuerUrl?: string;
   clientId?: string;
 }> {
-  const cached = await cacheGet<{ mode: 'bootstrap' | 'keycloak'; issuerUrl?: string; clientId?: string }>(
-    AUTH_MODE_CACHE_KEY
-  );
+  const cached = await cacheGet<{
+    mode: 'bootstrap' | 'keycloak';
+    issuerUrl?: string;
+    clientId?: string;
+  }>(AUTH_MODE_CACHE_KEY);
   if (cached) return cached;
 
   const configService = new ConfigService();
@@ -104,20 +127,28 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     // Always try bootstrap JWT first (used for session cookies in all modes)
     try {
       return await authenticateBootstrap(token, req, next);
-    } catch {
+    } catch (bootstrapErr) {
+      logAuthRejection(req, bootstrapErr);
       // If bootstrap fails, try Keycloak JWT (direct API calls with Keycloak token)
       const { mode, issuerUrl, clientId } = await getAuthMode();
       if (mode === 'keycloak' && issuerUrl) {
         if (!clientId) throw new AppError(500, 'Keycloak clientId not configured', 'CONFIG_ERROR');
-        return await authenticateKeycloak(token, issuerUrl, clientId, req, next);
+        try {
+          return await authenticateKeycloak(token, issuerUrl, clientId, req, next);
+        } catch (keycloakErr) {
+          logAuthRejection(req, keycloakErr);
+          throw keycloakErr;
+        }
       }
       throw new AppError(401, 'Invalid token', 'INVALID_TOKEN');
     }
   } catch (err) {
     if (err instanceof AppError) return next(err);
     if (err instanceof Error && err.name === 'TokenExpiredError') {
+      logger.info({ reqId: reqContext.getStore()?.reqId }, 'auth rejected: token expired');
       return next(new AppError(401, 'Token expired', 'TOKEN_EXPIRED'));
     }
+    logger.error({ reqId: reqContext.getStore()?.reqId, err }, 'auth rejected: unexpected error');
     next(new AppError(401, 'Invalid token', 'INVALID_TOKEN'));
   }
 }
