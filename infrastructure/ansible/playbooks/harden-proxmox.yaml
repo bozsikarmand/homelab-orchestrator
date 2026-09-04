@@ -229,21 +229,21 @@
     # =========================================================================
     # Proxmox Firewall
     # =========================================================================
-    - name: Enable PVE Datacenter Firewall
-      ansible.builtin.lineinfile:
-        path: /etc/pve/firewall/cluster.fw
-        regexp: '^enable:'
-        line: 'enable: 1'
-        create: true
-        mode: '0640'
+    # /etc/pve is the pmxcfs FUSE mount: it does not support the atomic
+    # tempfile+rename pattern every file module uses (EPERM on replace).
+    # Render to a normal filesystem, then copy with a plain shell redirect,
+    # which pmxcfs supports. The template already contains "enable: 1".
+    - name: Render PVE datacenter firewall config
+      ansible.builtin.template:
+        src: ../templates/pve-cluster-fw.j2
+        dest: /root/cluster.fw.rendered
+        mode: '0600'
       when: pve_firewall_enabled
       tags: firewall
 
-    - name: Configure PVE Firewall defaults
-      ansible.builtin.template:
-        src: ../templates/pve-cluster-fw.j2
-        dest: /etc/pve/firewall/cluster.fw
-        mode: '0640'
+    - name: Install PVE datacenter firewall config
+      ansible.builtin.shell:
+        cmd: 'cat /root/cluster.fw.rendered > /etc/pve/firewall/cluster.fw'
       when: pve_firewall_enabled
       tags: firewall
 
