@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
 import { api } from '../lib/api';
 import { Server, ArrowLeft } from 'lucide-react';
 
@@ -42,9 +43,9 @@ export default function LegalDocumentPage({
           </div>
         ) : (
           <div className="rounded-xl border border-gray-200 bg-white p-8 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-            <pre className="whitespace-pre-wrap font-sans text-sm text-gray-700 dark:text-gray-300">
-              {content}
-            </pre>
+            <div className="prose max-w-none text-sm text-gray-700 dark:prose-invert dark:text-gray-300 prose-headings:text-gray-900 dark:prose-headings:text-white prose-a:text-brand-600 dark:prose-a:text-brand-400">
+              <ReactMarkdown>{content}</ReactMarkdown>
+            </div>
           </div>
         )}
 
