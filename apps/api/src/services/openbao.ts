@@ -206,6 +206,18 @@ path "auth/approle/role/+/role-id" {
 path "auth/approle/role/+/secret-id" {
   capabilities = ["create", "update"]
 }
+# Config encryption (MFA secrets, SMTP pass, provider credentials) uses
+# the transit config-encryption key — the scoped token needs access or
+# every encrypted config write fails with 403.
+path "transit/encrypt/config-encryption" {
+  capabilities = ["update"]
+}
+path "transit/decrypt/config-encryption" {
+  capabilities = ["update"]
+}
+path "transit/keys/config-encryption" {
+  capabilities = ["read"]
+}
 # F-P2-013: scope policy management to only the orchestrator's own policy;
 # never grant wildcard write access to sys/policies/acl/+.
 path "sys/policies/acl/homelab-orchestrator" {
@@ -483,4 +495,3 @@ path "sys/leases/renew" {
     await this.requestOptional(`${this.mount}/metadata/${path}`, { method: 'DELETE' });
   }
 }
-

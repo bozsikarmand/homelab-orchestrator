@@ -18,6 +18,7 @@ import { requireOrg } from '../middleware/rbac.js';
 import { prisma } from '../lib/prisma.js';
 import { jobQueue } from '../lib/queue.js';
 import { auditRequest } from '../services/audit.js';
+import { getConfigService } from '../services/config.js';
 import { MonitorService } from '../services/monitor.js';
 
 export const monitoringRouter: Router = Router();
@@ -104,13 +105,20 @@ monitoringRouter.get('/resources', async (req, res, next) => {
 // SSL certificate expiry for public service endpoints
 monitoringRouter.get('/ssl', async (_req, res, next) => {
   try {
-    const orgs = await organizationRepository.findMany({ select: { id: true, domain: true } });
+    // Organization.domain was removed from the schema; the base domain now
+    // lives in per-org settings (fallback: TRAEFIK_DOMAIN).
+    const configService = getConfigService();
+    const orgs = await organizationRepository.findMany({ select: { id: true } });
     const services = await serviceRepository.findMany({
       where: { status: 'RUNNING' },
       select: { id: true, name: true, catalogSlug: true, config: true, orgId: true },
     });
 
-    const domainByOrg = new Map(orgs.map((o) => [o.id, o.domain]));
+    const domainByOrg = new Map(
+      await Promise.all(
+        orgs.map(async (o) => [o.id, await configService.getOrgDomain(o.id)] as const)
+      )
+    );
 
     const checkCert = (
       host: string
