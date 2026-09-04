@@ -69,6 +69,11 @@ Match Address *,!{{ ssh_management_subnet }}
     PermitRootLogin no
 {% endif %}
 
+# A Match block extends to the next Match directive or EOF — without an
+# explicit reset, every directive below would land inside the block and
+# sshd rejects the ones not allowed in Match context (e.g. Compression).
+Match all
+
 # Client alive settings (prevent idle disconnects)
 ClientAliveInterval 300
 ClientAliveCountMax 3
