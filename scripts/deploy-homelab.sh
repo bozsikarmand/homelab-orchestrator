@@ -703,7 +703,10 @@ create_access_app() {
         policies: [{
           name: "Allow admin",
           decision: "allow",
-          include: [{email:{email:$email}}]
+          include: [{email:{email:$email}}],
+          # MFA is mandatory for every exposed app: an e-mail address alone is
+          # not an identity. TOTP keeps this manageable without an IdP.
+          require: [{auth_method:{auth_method:"totp"}}]
         }]
       }')
   fi
