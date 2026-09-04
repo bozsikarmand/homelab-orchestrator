@@ -38,22 +38,23 @@ Baseline operations guide for the Proxmox-based homelab stack deployed by
 
 ## Service inventory
 
-| VM      | Service         | Internal addr                | Public              | Notes                                        |
-| ------- | --------------- | ---------------------------- | ------------------- | -------------------------------------------- |
-| 101     | OpenBao         | https://192.168.100.101:8200 | no                  | Shamir-unsealed, auto-unseal on boot         |
-| 102     | Keycloak        | http://192.168.100.102:8080  | auth.domain         | mgmt port 9000                               |
-| 103     | Traefik         | 192.168.100.103              | no                  | dashboard via SSH tunnel only                |
-| 104     | Edge (tunnel)   | 192.168.100.104              | n/a                 | cloudflared systemd service                  |
-| 105     | PostgreSQL HA   | 192.168.100.105:5433         | no                  | Patroni; 5433 primary, 5434 read             |
-| 106-108 | Redis Cluster   | .106-.108:6379               | no                  | auth required                                |
-| 109     | Monitoring      | http://192.168.100.109:3000  | grafana.domain      | Grafana admin pw in OpenBao                  |
-| 110     | Step-CA         | https://192.168.100.110:9000 | no                  | root CA at /opt/step-ca/certs                |
-| 111     | PowerDNS        | http://192.168.100.111:8081  | no                  | API key in OpenBao                           |
-| 112     | WireGuard       | 192.168.100.112:51820        | no                  | wg-easy UI password in OpenBao               |
-| 113     | ArgoCD          | http://192.168.100.113:30080 | argocd.domain       | RHCK kernel (UEK lacks k3s iptables matches) |
-| 114     | Ceph RGW (demo) | http://192.168.100.114:8080  | rgw.domain          | demo S3; 8GB RAM required                    |
-| 150     | Orchestrator    | http://192.168.100.150:3003  | orchestrator.domain | API + web (8082)                             |
-| 199     | bootstrap       | 192.168.100.199              | n/a                 | temporary; destroyed after deploy            |
+| VM      | Service         | Internal addr                | Public              | Notes                                                       |
+| ------- | --------------- | ---------------------------- | ------------------- | ----------------------------------------------------------- |
+| 101     | OpenBao         | https://192.168.100.101:8200 | no                  | Shamir-unsealed, auto-unseal on boot                        |
+| 102     | Keycloak        | http://192.168.100.102:8080  | auth.domain         | mgmt port 9000                                              |
+| 103     | Traefik         | 192.168.100.103              | no                  | dashboard via SSH tunnel only                               |
+| 104     | Edge (tunnel)   | 192.168.100.104              | n/a                 | cloudflared systemd service                                 |
+| 105     | PostgreSQL HA   | 192.168.100.105:5433         | no                  | Patroni; 5433 primary, 5434 read                            |
+| 106-108 | Redis Cluster   | .106-.108:6379               | no                  | auth required                                               |
+| 109     | Monitoring      | http://192.168.100.109:3000  | grafana.domain      | Grafana admin pw in OpenBao                                 |
+| 110     | Step-CA         | https://192.168.100.110:9000 | no                  | root CA at /opt/step-ca/certs                               |
+| 111     | PowerDNS        | http://192.168.100.111:8081  | no                  | API key in OpenBao                                          |
+| 112     | WireGuard       | 192.168.100.112:51820        | no                  | wg-easy UI password in OpenBao                              |
+| 113     | ArgoCD          | http://192.168.100.113:30080 | argocd.domain       | RHCK kernel (UEK lacks k3s iptables matches)                |
+| 114     | Ceph RGW (demo) | http://192.168.100.114:8080  | rgw.domain          | demo S3; 8GB RAM required                                   |
+| 115     | Infisical (opt) | http://192.168.100.115:8080  | no (add manually)   | optional secrets-manager VM; deploy with `--with-infisical` |
+| 150     | Orchestrator    | http://192.168.100.150:3003  | orchestrator.domain | API + web (8082)                                            |
+| 199     | bootstrap       | 192.168.100.199              | n/a                 | temporary; destroyed after deploy                           |
 
 ## Access model
 
@@ -84,6 +85,10 @@ scripts/deploy-homelab.sh --destroy --config ~/.config/homelab/deploy-config.jso
   is destroyed.
 - Retries are built in: terraform init (5x), ArgoCD apply (RHCK reboot drops
   the first provisioner connection — second apply passes).
+- Optional Infisical VM: `deploy-from-bootstrap.sh --with-infisical` (VM 115,
+  192.168.100.115). Default stack uses OpenBao; Infisical is for clients who
+  want a self-hosted secrets manager. DNS/tunnel/Access for
+  `infisical.<domain>` is a manual step after deploy.
 
 ### Deploy config
 

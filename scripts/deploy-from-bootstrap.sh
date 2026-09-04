@@ -62,6 +62,8 @@ POWERDNS_IP="192.168.100.111"
 WIREGUARD_IP="192.168.100.112"
 ARGOCD_IP="192.168.100.113"
 CEPH_RGW_IP="192.168.100.114"
+INFISICAL_IP="192.168.100.115"
+INFISICAL_DOMAIN="infisical.${DOMAIN}"
 
 # ---------------------------------------------------------------------------
 # Optional service skip flags (overridden by CLI flags below)
@@ -74,6 +76,9 @@ SKIP_WIREGUARD="${SKIP_WIREGUARD:-false}"
 SKIP_ARGOCD="${SKIP_ARGOCD:-false}"
 SKIP_CEPH_RGW="${SKIP_CEPH_RGW:-false}"
 SKIP_EDGE="${SKIP_EDGE:-false}"
+# Infisical VM is opt-in: the default stack uses OpenBao as the secrets
+# backend. Enable with --with-infisical or INFISICAL_VM=true.
+SKIP_INFISICAL="${SKIP_INFISICAL:-true}"
 TERRAFORM_ACTION="${TERRAFORM_ACTION:-apply}"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
   if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
@@ -221,6 +226,7 @@ Options:
   --skip-argocd            Skip ArgoCD deployment
   --skip-ceph-rgw          Skip Ceph RGW deployment
   --skip-edge              Skip Edge VM deployment
+  --with-infisical         Deploy the optional Infisical VM (default: skipped)
   --plan, --dry-run        Run terraform plan instead of apply
   --help                   Show this help message
 USAGE
@@ -246,6 +252,7 @@ while [[ $# -gt 0 ]]; do
     --skip-argocd)        SKIP_ARGOCD=true ;;
     --skip-ceph-rgw)      SKIP_CEPH_RGW=true ;;
     --skip-edge)          SKIP_EDGE=true ;;
+    --with-infisical)     SKIP_INFISICAL=false ;;
     --plan|--dry-run)     TERRAFORM_ACTION=plan ;;
     --help)               ;; # handled above
     *) log_warn "Unknown argument: $1" ;;
@@ -1250,6 +1257,42 @@ if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
   fi
 else
   log_info "Skipping Ceph RGW (--skip-ceph-rgw)"
+fi
+
+# ---------------------------------------------------------------------------
+# 14b. Infisical (optional, opt-in)
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_INFISICAL" != "true" ]]; then
+  log_info "=== Deploying Infisical ==="
+  cd "$TERRAFORM_DIR/workspaces/infisical"
+  update_workspace_env infisical
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${INFISICAL_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=115
+  export TF_VAR_infisical_domain="${INFISICAL_DOMAIN}"
+  terraform_init
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$INFISICAL_IP"
+
+    log_info "Waiting for Infisical to become healthy..."
+    if run_on "$INFISICAL_IP" "bash -c 'for i in {1..90}; do code=\$(curl -s -o /dev/null -w \"%{http_code}\" --max-time 5 http://localhost:8080/ 2>/dev/null); if [[ \"\$code\" == \"200\" || \"\$code\" == \"302\" ]]; then echo healthy; exit 0; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "Infisical is healthy"
+    else
+      log_error "Infisical did not become healthy"
+      exit 1
+    fi
+
+    log_info "Infisical UI: https://${INFISICAL_DOMAIN}"
+    log_warn "Add the tunnel route + DNS CNAME + Access app for ${INFISICAL_DOMAIN} manually, or keep it internal/VPN-only."
+  fi
+else
+  log_info "Skipping Infisical (enable with --with-infisical)"
 fi
 
 # ---------------------------------------------------------------------------
