@@ -1,0 +1,19 @@
+# Proxmox VE datacenter firewall — managed by Homelab Orchestrator hardening
+[OPTIONS]
+enable: 1
+policy_in: {{ pve_firewall_default_input }}
+policy_out: {{ pve_firewall_default_output }}
+
+[RULES]
+# SSH and PVE web UI only from the management subnets (LAN + VM network —
+# deploy automation connects from 192.168.100.0/24).
+{% for subnet in ssh_management_subnets %}
+IN ACCEPT -source {{ subnet }} -p tcp -dport 22 -log nolog
+IN ACCEPT -source {{ subnet }} -p tcp -dport 8006 -log nolog
+{% endfor %}
+# Console access (SPICE proxy + VNC range used by the noVNC web console);
+# required so the web UI console keeps working under the default-DROP input.
+{% for rule in pve_allowed_ports %}
+IN ACCEPT -p {{ rule.protocol }} -dport {{ rule.port }} -log nolog
+{% endfor %}
+IN ACCEPT -p icmp -log nolog

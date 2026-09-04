@@ -24,7 +24,14 @@
     ssh_permit_root_login: 'prohibit-password'
     ssh_password_auth: false
     ssh_allowed_users: 'root deploy'
-    ssh_management_subnet: '192.168.1.0/24'
+    # Management subnets allowed to SSH / reach the PVE UI. Must include the
+    # VM subnet: the deploy automation (bootstrap VM, in-container Terraform)
+    # connects to the Proxmox host from 192.168.100.0/24.
+    ssh_management_subnets:
+      - '192.168.1.0/24'
+      - '192.168.100.0/24'
+    # Comma-joined form for the sshd Match Address directive.
+    ssh_management_subnet: "{{ ssh_management_subnets | join(',') }}"
 
     # Firewall Configuration
     pve_firewall_enabled: true
@@ -32,10 +39,10 @@
     pve_firewall_default_output: 'ACCEPT'
     pve_firewall_default_forward: 'DROP'
 
-    # Allowed ports (customize per environment)
+    # Ports open to everyone (console traffic). SSH (22) and the web UI
+    # (8006) are NOT listed here — they are restricted to the management
+    # subnets by the dedicated rules in pve-cluster-fw.j2.
     pve_allowed_ports:
-      - { port: 22, protocol: 'tcp', comment: 'SSH' }
-      - { port: 8006, protocol: 'tcp', comment: 'PVE Web UI' }
       - { port: 3128, protocol: 'tcp', comment: 'SPICE Proxy' }
       - { port: 5900:5999, protocol: 'tcp', comment: 'VNC' }
 
@@ -230,19 +237,9 @@
       tags: firewall
 
     - name: Configure PVE Firewall defaults
-      ansible.builtin.blockinfile:
-        path: /etc/pve/firewall/cluster.fw
-        block: |
-          [OPTIONS]
-          enable: 1
-          policy_in: {{ pve_firewall_default_input }}
-          policy_out: {{ pve_firewall_default_output }}
-
-          [RULES]
-          IN ACCEPT -source {{ ssh_management_subnet }} -p tcp -dport 22 -log nolog
-          IN ACCEPT -source {{ ssh_management_subnet }} -p tcp -dport 8006 -log nolog
-          IN ACCEPT -p icmp -log nolog
-        create: true
+      ansible.builtin.template:
+        src: ../templates/pve-cluster-fw.j2
+        dest: /etc/pve/firewall/cluster.fw
         mode: '0640'
       when: pve_firewall_enabled
       tags: firewall
