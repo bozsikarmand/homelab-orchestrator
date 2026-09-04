@@ -453,7 +453,10 @@ ensure_secret STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl
 ensure_secret POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
 ensure_secret POWERDNS_API_KEY powerdns_api_key "openssl rand -base64 32"
 ensure_secret ARGOCD_ADMIN_PASSWORD argocd_admin_password "openssl rand -base64 24"
-ensure_secret CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32"
+# The Ceph demo entrypoint interpolates this secret into sed expressions with
+# '/' delimiters; base64 output can contain '/' (and '+') which breaks sed and
+# kills the demo container on startup. Strip those characters.
+ensure_secret CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32 | tr -d '/+'"
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
 

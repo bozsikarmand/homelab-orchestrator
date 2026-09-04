@@ -20,7 +20,9 @@ module "ceph_rgw_vm" {
   cloud_init_ssh_keys   = var.ssh_public_keys
   cloud_init_user_data  = module.cloud_init_ceph_rgw.user_data
   cpu_cores             = 2
-  memory_mb             = 4096
+  # The Ceph demo container runs MON+OSD+MGR+RGW simultaneously; 4GB is not
+  # enough for a clean bootstrap and the container dies mid-initialization.
+  memory_mb             = 8192
   disk_size             = "160G"
   cloud_image_datastore = var.cloud_image_datastore
   cloud_init_datastore  = var.cloud_init_datastore
