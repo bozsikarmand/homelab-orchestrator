@@ -101,12 +101,36 @@ token, storage pools, secrets backend, clone source. Secrets are never printed.
 1. **Orchestrator setup**: run `scripts/setup-orchestrator.sh --from-backend`
    or finish the setup wizard in the UI (creates admin, org, wires Proxmox,
    stores the global SSH deploy key).
-2. **Secrets manager**: orchestrator Settings → Secrets (writes
-   `secrets.openbao` SystemConfig); health check requires it after setup.
-3. **SMTP**: set `smtp.host/port/user/from` (Resend: `smtp.resend.com:465`),
+2. **Secrets manager**: the readiness check needs a `secrets.openbao`
+   SystemConfig after setup. The setup wizard does not create it — insert an
+   AppRole token (see below) or configure it in Settings, then verify
+   `/health/ready` is 200.
+   ```bash
+   # mint an AppRole token and insert it (run inside the API container)
+   TOK=$(curl -sk -X POST -d "{\"role_id\":\"$RID\",\"secret_id\":\"$SID\"}" \
+     https://192.168.100.101:8200/v1/auth/approle/login | jq -r .auth.client_token)
+   # system_config key 'secrets.openbao', value {"url":"https://192.168.100.101:8200","token":"<TOK>"}
+   ```
+3. **Enroll MFA**: the default org requires MFA (`requireMfa`). Log in with
+   the bootstrap password and register TOTP under Settings → Security → MFA
+   before enabling SSO, otherwise every session is rejected with MFA_REQUIRED
+   (surfacing as "Invalid token" in the UI).
+4. **Keycloak SSO**:
+   - Access for `auth.<domain>` is scoped to `/admin*` by the deploy script —
+     OIDC endpoints stay public, the admin console is Access-protected.
+   - Settings → Auth: issuer `https://auth.<domain>/realms/homelab`,
+     client `homelab-orchestrator`, realm `homelab`, enabled → Save.
+   - The bootstrap admin must be linked to a Keycloak user or the first SSO
+     login provisions a new, rights-less user. Create
+     `admin@<domain>` in the realm (role `admin`), then set the user's
+     `oidcSubject` in the orchestrator DB to the Keycloak `sub` UUID.
+   - Realm users need a password (set a temporary one via `kcadm set-password`
+     if the admin console is unreachable; Keycloak forces a change at first
+     login).
+5. **SMTP**: set `smtp.host/port/user/from` (Resend: `smtp.resend.com:465`),
    then put the API key into OpenBao at
    `secret/data/orchestrator/platform/smtp_pass`. Restart the API container.
-4. **Backups**: enable schedules in the UI. For restic on Ceph RGW:
+6. **Backups**: enable schedules in the UI. For restic on Ceph RGW:
    - create bucket `homelab-backups` (S3 API, e.g. boto3),
    - store keys at `aws_access_key_id` / `aws_secret_access_key` in OpenBao,
    - set `RESTIC_REPOSITORY=s3:http://192.168.100.114:8080/homelab-backups`

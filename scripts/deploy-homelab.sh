@@ -672,11 +672,16 @@ create_access_app() {
   local hostname="$3"
   local email="$4"
   local decision="${5:-allow}"
+  # Optional path scope (e.g. "/admin*"): only protect that part of the site.
+  # Used for the Keycloak hostname — the OIDC endpoints must stay publicly
+  # reachable or server-side token verification breaks.
+  local path_scope="${6:-}"
+  local target="${hostname}${path_scope}"
   local payload
   if [[ "$decision" == "bypass" ]]; then
     payload=$(jq -n \
       --arg name "$name" \
-      --arg hostname "$hostname" \
+      --arg hostname "$target" \
       '{
         type: "self_hosted",
         name: $name,
@@ -692,7 +697,7 @@ create_access_app() {
   else
     payload=$(jq -n \
       --arg name "$name" \
-      --arg hostname "$hostname" \
+      --arg hostname "$target" \
       --arg email "$email" \
       '{
         type: "self_hosted",
@@ -717,7 +722,7 @@ create_access_app() {
     -H "Content-Type: application/json" \
     "${CF_API_BASE}/accounts/${account_id}/access/apps" 2>&1 || true)
   if echo "$list_resp" | jq -e '.success' >/dev/null 2>&1; then
-    existing_id=$(echo "$list_resp" | jq -r --arg hostname "$hostname" '.result[] | select(.domain == $hostname) | .id' | head -n1)
+    existing_id=$(echo "$list_resp" | jq -r --arg hostname "$target" '.result[] | select(.domain == $hostname) | .id' | head -n1)
     if [[ -n "$existing_id" && "$existing_id" != "null" ]]; then
       log_info "Cloudflare Access app already exists: ${hostname}"
       return
@@ -741,7 +746,7 @@ create_access_app() {
 
 log_info "Creating Cloudflare Access applications..."
 create_access_app "$CF_ACCOUNT_ID" "Homelab Orchestrator" "orchestrator.${DOMAIN}" "$CF_ACCESS_EMAIL"
-create_access_app "$CF_ACCOUNT_ID" "Homelab Auth" "auth.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab Auth" "auth.${DOMAIN}" "$CF_ACCESS_EMAIL" allow "/admin*"
 create_access_app "$CF_ACCOUNT_ID" "Homelab ArgoCD" "argocd.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab RGW" "rgw.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab Grafana" "grafana.${DOMAIN}" "$CF_ACCESS_EMAIL"
