@@ -332,13 +332,15 @@
     # =========================================================================
     # Final Steps
     # =========================================================================
+    # Not under /etc/pve — pmxcfs rejects the atomic replace file modules
+    # use (same EPERM as the firewall config).
     - name: Record hardening completion
       ansible.builtin.copy:
         content: |
           Hardening completed: {{ ansible_date_time.iso8601 }}
           Playbook version: 1.0.0
           Proxmox version: {{ pve_version.stdout }}
-        dest: /etc/pve/.hardening-status
+        dest: /etc/.hardening-status
         mode: '0644'
       tags: always
 
