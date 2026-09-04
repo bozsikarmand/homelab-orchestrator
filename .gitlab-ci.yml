@@ -204,7 +204,7 @@ release:
   release:
     name: 'Release $CI_COMMIT_TAG'
     tag_name: '$CI_COMMIT_TAG'
-    description: 'See CHANGELOG.md for details.'
+    description: 'See commit history for details.'
     assets:
       links:
         - name: 'SBOM (CycloneDX)'
