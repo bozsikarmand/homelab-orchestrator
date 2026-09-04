@@ -15,7 +15,17 @@ export function rateLimit(options: RateLimitOptions) {
     windowMs,
     maxRequests,
     message = 'Too many requests, please try again later',
-    keyGenerator = (req) => req.ip || req.socket?.remoteAddress || 'unknown',
+    // All requests arrive through the Cloudflare Tunnel → Traefik → web nginx
+    // chain, so req.ip is always the web container (shared by every user).
+    // Key on the original client: CF-Connecting-IP (set at the edge, nginx
+    // forwards it by default), falling back to the first X-Forwarded-For hop.
+    keyGenerator = (req) =>
+      (typeof req.headers?.['cf-connecting-ip'] === 'string' && req.headers['cf-connecting-ip']) ||
+      (typeof req.headers?.['x-forwarded-for'] === 'string' &&
+        req.headers['x-forwarded-for'].split(',')[0]?.trim()) ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      'unknown',
     skip = () => false,
     prefix = 'rl',
   } = options;
