@@ -19,6 +19,9 @@
   # makes ansible skip every play, exit 0, and the job reports success while
   # doing absolutely nothing.
   hosts: harden
+  vars:
+    # Silence the per-run interpreter discovery notice on stderr.
+    ansible_python_interpreter: auto_silent
   become: true
   gather_facts: true
 
@@ -113,14 +116,14 @@
       ansible.builtin.apt:
         name: intel-microcode
         state: present
-      when: "'GenuineIntel' in ansible_processor[0]"
+      when: "'GenuineIntel' in ansible_facts['processor'][0]"
       tags: updates
 
     - name: Install CPU microcode (AMD)
       ansible.builtin.apt:
         name: amd64-microcode
         state: present
-      when: "'AuthenticAMD' in ansible_processor[0]"
+      when: "'AuthenticAMD' in ansible_facts['processor'][0]"
       tags: updates
 
     # =========================================================================

@@ -114,7 +114,16 @@ export async function handleHardenServer(job: Job): Promise<void> {
 
       child.stderr?.on('data', (data: Buffer) => {
         for (const line of data.toString().split('\n')) {
-          if (line.trim()) logger.error(line.trim());
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          // ansible emits routine noise on stderr (interpreter discovery,
+          // deprecation notices); only genuine problems should surface as
+          // errors in the job log.
+          if (/WARNING|DEPRECATION|deprecation/.test(trimmed)) {
+            logger.warn(trimmed);
+          } else {
+            logger.error(trimmed);
+          }
         }
       });
 
