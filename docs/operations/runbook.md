@@ -111,10 +111,9 @@ token, storage pools, secrets backend, clone source. Secrets are never printed.
      https://192.168.100.101:8200/v1/auth/approle/login | jq -r .auth.client_token)
    # system_config key 'secrets.openbao', value {"url":"https://192.168.100.101:8200","token":"<TOK>"}
    ```
-3. **Enroll MFA**: the default org requires MFA (`requireMfa`). Log in with
-   the bootstrap password and register TOTP under Settings → Security → MFA
-   before enabling SSO, otherwise every session is rejected with MFA_REQUIRED
-   (surfacing as "Invalid token" in the UI).
+3. **Enroll MFA**: if the org enforces MFA (`requireMfa`), the UI now guides
+   users without a verified method through a TOTP enrollment wizard on first
+   login (MfaEnrollmentGate) — no manual DB toggle is needed anymore.
 4. **Keycloak SSO**:
    - Access for `auth.<domain>` is scoped to `/admin*` by the deploy script —
      OIDC endpoints stay public, the admin console is Access-protected.
