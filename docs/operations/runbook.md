@@ -1,0 +1,161 @@
+# Homelab Operations Runbook
+
+Baseline operations guide for the Proxmox-based homelab stack deployed by
+`scripts/deploy-homelab.sh`. Applies to the reference deployment at
+`armands.dev` and to client deployments with per-client values.
+
+## Architecture
+
+```
+                        Internet
+                            |
+                    Cloudflare (Access + MFA)
+                            |  tunnel (no open ports)
+          +-----------------+------------------+
+          |                 |                  |
+   orchestrator.       auth.             argocd. / grafana. / rgw.
+   armands.dev        armands.dev        armands.dev (Access + TOTP)
+          |                 |                  |
+          +-----------------+------------------+
+                            |
+                    Edge VM (cloudflared, 104)
+                            |
+        -------------------------------------------------
+        |        |        |        |        |           |
+     OpenBao  Keycloak Traefik  PgSQL HA  Redis    Orchestrator
+      (101)    (102)   (103)    (105)   (106-108)   (150)
+        |                                   |
+   WireGuard   Monitoring(109)  Step-CA(110)  PowerDNS(111)
+     (112)      ArgoCD(113)    Ceph RGW(114)
+```
+
+- **Public exposure (HTTP only)**: orchestrator, auth, argocd, grafana, rgw —
+  all behind Cloudflare Access with mandatory TOTP MFA and 24h sessions.
+- **Internal only**: OpenBao, databases, Redis, PowerDNS, Step-CA, SSH, S3 API.
+  Reachable via WireGuard VPN or SSH through the Proxmox jump host.
+- **No inbound ports** are opened on the router/firewall; all public traffic
+  arrives over the Cloudflare Tunnel.
+
+## Service inventory
+
+| VM      | Service         | Internal addr                | Public              | Notes                                        |
+| ------- | --------------- | ---------------------------- | ------------------- | -------------------------------------------- |
+| 101     | OpenBao         | https://192.168.100.101:8200 | no                  | Shamir-unsealed, auto-unseal on boot         |
+| 102     | Keycloak        | http://192.168.100.102:8080  | auth.domain         | mgmt port 9000                               |
+| 103     | Traefik         | 192.168.100.103              | no                  | dashboard via SSH tunnel only                |
+| 104     | Edge (tunnel)   | 192.168.100.104              | n/a                 | cloudflared systemd service                  |
+| 105     | PostgreSQL HA   | 192.168.100.105:5433         | no                  | Patroni; 5433 primary, 5434 read             |
+| 106-108 | Redis Cluster   | .106-.108:6379               | no                  | auth required                                |
+| 109     | Monitoring      | http://192.168.100.109:3000  | grafana.domain      | Grafana admin pw in OpenBao                  |
+| 110     | Step-CA         | https://192.168.100.110:9000 | no                  | root CA at /opt/step-ca/certs                |
+| 111     | PowerDNS        | http://192.168.100.111:8081  | no                  | API key in OpenBao                           |
+| 112     | WireGuard       | 192.168.100.112:51820        | no                  | wg-easy UI password in OpenBao               |
+| 113     | ArgoCD          | http://192.168.100.113:30080 | argocd.domain       | RHCK kernel (UEK lacks k3s iptables matches) |
+| 114     | Ceph RGW (demo) | http://192.168.100.114:8080  | rgw.domain          | demo S3; 8GB RAM required                    |
+| 150     | Orchestrator    | http://192.168.100.150:3003  | orchestrator.domain | API + web (8082)                             |
+| 199     | bootstrap       | 192.168.100.199              | n/a                 | temporary; destroyed after deploy            |
+
+## Access model
+
+1. **Cloudflare Access** (public web UIs): e-mail OTP + TOTP MFA, 24h session.
+   Managed per app under Zero Trust → Access → Applications.
+2. **WireGuard VPN** (everything else): `wg-easy` on 112, peers configured at
+   deploy (laptop, phone). Gives full internal reachability.
+3. **SSH**: key-only. From the admin workstation always go through the Proxmox
+   jump host (`root@<pve>`) — VMs have no public SSH.
+4. **Proxmox**: https://192.168.1.156:8006, API token `deploy@pve!TerraformDeploy`.
+
+## Deploy / redeploy
+
+```bash
+# full deploy (creates bootstrap VM, deploys everything, destroys bootstrap)
+scripts/deploy-homelab.sh --config ~/.config/homelab/deploy-config.json
+
+# destroy everything (keeps media LXC 100)
+scripts/deploy-homelab.sh --destroy --config ~/.config/homelab/deploy-config.json
+```
+
+- Script syncs the **local** `homelab-core` and `homelab-orchestrator` repos
+  (current `main` checkout) to the bootstrap VM — always `git pull` first.
+- Runtime: ~60–90 minutes. Run under `tmux`/`setsid nohup` if the workstation
+  might sleep. Log: `tee` output or `tail -f /tmp/opencode/deploy-*.log`.
+- Terraform workspace states are backed up to
+  `infrastructure/terraform/workspaces-state-backup/` before the bootstrap VM
+  is destroyed.
+- Retries are built in: terraform init (5x), ArgoCD apply (RHCK reboot drops
+  the first provisioner connection — second apply passes).
+
+### Deploy config
+
+`~/.config/homelab/deploy-config.json` (chmod 600) holds: domain, Cloudflare
+API token (scoped: Tunnel:Edit, Access:Apps Write, DNS:Edit), Proxmox API
+token, storage pools, secrets backend, clone source. Secrets are never printed.
+
+## Post-deploy checklist (per environment)
+
+1. **Orchestrator setup**: run `scripts/setup-orchestrator.sh --from-backend`
+   or finish the setup wizard in the UI (creates admin, org, wires Proxmox,
+   stores the global SSH deploy key).
+2. **Secrets manager**: orchestrator Settings → Secrets (writes
+   `secrets.openbao` SystemConfig); health check requires it after setup.
+3. **SMTP**: set `smtp.host/port/user/from` (Resend: `smtp.resend.com:465`),
+   then put the API key into OpenBao at
+   `secret/data/orchestrator/platform/smtp_pass`. Restart the API container.
+4. **Backups**: enable schedules in the UI. For restic on Ceph RGW:
+   - create bucket `homelab-backups` (S3 API, e.g. boto3),
+   - store keys at `aws_access_key_id` / `aws_secret_access_key` in OpenBao,
+   - set `RESTIC_REPOSITORY=s3:http://192.168.100.114:8080/homelab-backups`
+     in the orchestrator `.env`, `restic init` once from the API container.
+
+## Secrets reference (OpenBao KV v2, mount `secret`, path `orchestrator/platform`)
+
+| Key                                                    | Used by                                |
+| ------------------------------------------------------ | -------------------------------------- |
+| `proxmox_token_id` / `proxmox_token_secret`            | orchestrator PVE provider              |
+| `cloudflare_api_token`                                 | orchestrator CF integration            |
+| `jwt_secret`, `api_key_hash_secret`, `license_secret`  | API runtime                            |
+| `postgres_password`, `redis_password`                  | bootstrap + services                   |
+| `postgresql_ha_*_password`                             | Patroni                                |
+| `keycloak_db_password`, `orchestrator_db_password`     | app DBs                                |
+| `grafana_admin_password`                               | Grafana                                |
+| `argocd_admin_password`                                | ArgoCD                                 |
+| `ceph_rgw_password`                                    | S3 demo user (sed-safe, no `/` or `+`) |
+| `smtp_pass`                                            | Resend API key                         |
+| `aws_access_key_id` / `aws_secret_access_key`          | restic S3                              |
+| `vpn_wstunnel_prefix`, `vpn_wg_easy_ui_password`       | VPN                                    |
+| `orchestrator_admin_password` / `_email` / `_org_name` | setup                                  |
+| AppRole `role_id`/`secret_id`                          | orchestrator → OpenBao auth            |
+
+Root token + unseal keys: `/home/deploy/.openbao/init-output.json` on VM 101.
+Treat as break-glass; the orchestrator runs on a scoped token.
+
+## Troubleshooting
+
+| Symptom                                                          | Cause / fix                                                                                                                                                                       |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy fails at first apply: SSH auth to Proxmox                 | deploy key authorization happens at the start of `deploy-from-bootstrap.sh`; re-run the script                                                                                    |
+| `terraform init` connection resets                               | HashiCorp downloads are flaky from the VM — the script retries 5x; pre-seed `~/.terraform.d/plugin-cache` to skip downloads                                                       |
+| ArgoCD apply dies mid-run                                        | expected: RHCK reboot kills the remote-exec; the script re-applies automatically                                                                                                  |
+| Ceph demo crash-loops with "remove the content of /var/lib/ceph" | demo refuses to restart over existing data, or the secret contained `/`/`+` breaking its sed calls (fixed: sed-safe generation). Wipe `/opt/ceph-rgw/data/*` and restart the unit |
+| Ceph demo dies during first init                                 | VM needs 8GB RAM (workspace sets it)                                                                                                                                              |
+| Orchestrator API 503 "no secrets manager"                        | `secrets.openbao` SystemConfig missing — set it in Settings or insert scoped token via setup                                                                                      |
+| Keycloak "podman not installed" as deploy user                   | `/home/deploy/.config` ownership — install script chowns it; fix: `chown -R deploy:deploy /home/deploy/.config`                                                                   |
+| OpenBao "AppRole already exists" but no creds                    | fixed: existence checks use `curl --fail`; recreate creds via API if needed                                                                                                       |
+
+## Client deployments
+
+Same scripts, per-client `deploy-config.json`:
+
+- domain + tunnel name per client (token scoped to their zone/account),
+- Proxmox endpoint/token per client cluster,
+- `CF_ACCESS_EMAIL` → the client's admin address.
+- **Small client**: current setup as-is (e-mail OTP + TOTP).
+- **Client with IdP** (Google Workspace / Entra ID): connect it under Zero
+  Trust → Settings → Identity Providers and change the Access policy include
+  to the IdP group; MFA enforced by the IdP. Same tunnel architecture.
+- **S3 from outside** (e.g. off-site backups): create an Access **service
+  token** for `rgw.` and configure the client with
+  `CF-Access-Client-Id/Secret` headers, or expose RGW on a separate hostname
+  with IP allow-listing instead of Access.
+- Never reuse the homelab's API tokens or SSH keys for clients; the deploy
+  script generates throw-away keys per run and removes them afterwards.
