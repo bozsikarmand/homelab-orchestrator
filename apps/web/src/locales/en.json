@@ -97,6 +97,14 @@
     "resetRequestFailed": "Failed to request password reset",
     "resetFailed": "Failed to reset password"
   },
+  "mfaGate": {
+    "title": "Set up two-factor authentication",
+    "description": "Your organization requires two-factor authentication. Set up an authenticator app to continue.",
+    "start": "Set up authenticator",
+    "logout": "Sign out",
+    "invalidCode": "Invalid code, please try again.",
+    "enrollFailed": "Could not start the setup. Please try again."
+  },
   "dashboard": {
     "title": "Dashboard",
     "servers": "Servers",
@@ -184,7 +192,7 @@
     "minDisk": "Min Disk",
     "selectServer": "Select Target Server",
     "configure": "Configure",
-    "summary": "Summary",
+    "summary": "Deploy summary",
     "deploying": "Deploying...",
     "advancedSettings": "Advanced settings",
     "deploymentStarted": "Deployment started",
@@ -203,7 +211,6 @@
     "errorNextVmid": "Could not fetch next VM ID: {{message}}",
     "errorIpSuggestion": "Could not suggest IP address: {{message}}",
     "errorStoragePools": "Could not fetch storage pools: {{message}}",
-    "summary": "Deploy summary",
     "selectServerToSeeSummary": "Select a target server"
   },
   "services": {
@@ -332,7 +339,6 @@
     "noCredentials": "No credentials collected. Redeploy the service to collect credentials automatically.",
     "loadingTerminal": "Loading terminal...",
     "admin": "Admin",
-    "logs": "Logs",
     "confirmDestroy": "Are you sure?",
     "uploadFailed": "Upload failed",
     "rotateCredentials": "Rotate credentials",
@@ -977,7 +983,6 @@
     "prometheusDesc": "Scrape the /metrics endpoint to pull orchestrator metrics into Prometheus.",
     "firewallRules": "Firewall Rules",
     "newFirewallRule": "New rule",
-    "ruleName": "Rule name",
     "firewallRuleCreated": "Firewall rule created",
     "firewallRuleDeleted": "Firewall rule deleted",
     "noFirewallRules": "No firewall rules",

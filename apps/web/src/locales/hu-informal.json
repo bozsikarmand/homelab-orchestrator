@@ -97,6 +97,14 @@
     "resetRequestFailed": "Jelszó-visszaállítási kérelem sikertelen",
     "resetFailed": "Jelszó visszaállítása sikertelen"
   },
+  "mfaGate": {
+    "title": "Kétlépcsős hitelesítés beállítása",
+    "description": "A szervezeted kötelezővé teszi a kétlépcsős hitelesítést. A folytatáshoz állíts be hitelesítő alkalmazást.",
+    "start": "Hitelesítő beállítása",
+    "logout": "Kijelentkezés",
+    "invalidCode": "Érvénytelen kód, próbáld újra.",
+    "enrollFailed": "A beállítás nem indítható el. Próbáld újra."
+  },
   "dashboard": {
     "title": "Vezérlőpult",
     "servers": "Szerverek",
@@ -179,7 +187,7 @@
     "minDisk": "Min. tárhely",
     "selectServer": "Célszerver választása",
     "configure": "Konfigurálás",
-    "summary": "Összefoglalás",
+    "summary": "Telepítési összefoglaló",
     "deploying": "Telepítés folyamatban...",
     "advancedSettings": "Haladó beállítások",
     "deploymentStarted": "Telepítés elindítva",
@@ -198,7 +206,6 @@
     "errorNextVmid": "Nem sikerült lekérni a következő VM ID-t: {{message}}",
     "errorIpSuggestion": "Nem sikerült IP-cím javaslatot készíteni: {{message}}",
     "errorStoragePools": "Nem sikerült lekérni a tárolóhelyeket: {{message}}",
-    "summary": "Telepítési összefoglaló",
     "selectServerToSeeSummary": "Válassz célszervert"
   },
   "services": {
@@ -218,7 +225,7 @@
     "bulkQueued": "{{count}} szolgáltatás {{action}} műveletére sor került",
     "bulkConfirmTitle": "Tömeges művelet megerősítése",
     "bulkConfirmMessage": "Biztosan {{action}} műveletet hajtasz végre {{count}} szolgáltatáson?",
-    "logs": "Naplók",
+    "logs": "Napló",
     "dependencies": "Függőségek",
     "dependencyGraph": "Függőségi gráf",
     "dependencyCycle": "Körkörös függőség észlelve",
@@ -325,7 +332,6 @@
     "noCredentials": "Nincsenek gyűjtött hitelesítő adatok. Telepítsd újra a szolgáltatást az automatikus gyűjtéshez.",
     "loadingTerminal": "Terminál betöltése...",
     "admin": "Admin",
-    "logs": "Napló",
     "confirmDestroy": "Biztosan törlöd?",
     "uploadFailed": "Feltöltés sikertelen",
     "rotateCredentials": "Hitelesítő adatok cseréje",
@@ -970,7 +976,6 @@
     "prometheusDesc": "A /metrics endpoint scrapelésével behúzhatod az orchestrator metrikáit Prometheusba.",
     "firewallRules": "Tűzfalszabályok",
     "newFirewallRule": "Új szabály",
-    "ruleName": "Szabály neve",
     "firewallRuleCreated": "Tűzfalszabály létrehozva",
     "firewallRuleDeleted": "Tűzfalszabály törölve",
     "noFirewallRules": "Nincsenek tűzfalszabályok",
