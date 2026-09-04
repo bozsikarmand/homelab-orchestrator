@@ -275,8 +275,11 @@ path "sys/policies/acl/homelab-orchestrator" {
    */
   async transitEncrypt(plaintext: string, keyName = 'config-encryption'): Promise<string> {
     const b64 = Buffer.from(plaintext, 'utf8').toString('base64');
+    // request() prepends `${this.url}/v1/` — pass a path, not a full URL. A
+    // full URL produced `${url}/v1/${url}/v1/transit/...`, which the ACL layer
+    // (correctly) rejected with 403 permission denied.
     const result = await this.request<{ data: { ciphertext: string } }>(
-      `${this.url}/v1/transit/encrypt/${keyName}`,
+      `transit/encrypt/${keyName}`,
       {
         method: 'POST',
         body: { plaintext: b64 },
@@ -290,7 +293,7 @@ path "sys/policies/acl/homelab-orchestrator" {
    */
   async transitDecrypt(ciphertext: string, keyName = 'config-encryption'): Promise<string> {
     const result = await this.request<{ data: { plaintext: string } }>(
-      `${this.url}/v1/transit/decrypt/${keyName}`,
+      `transit/decrypt/${keyName}`,
       {
         method: 'POST',
         body: { ciphertext },
