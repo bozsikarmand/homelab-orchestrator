@@ -203,7 +203,12 @@ jobsRouter.post('/:orgId/:id/retry', requireOrg('VIEWER'), async (req, res, next
     });
 
     const payload = { ...((job.payload as Record<string, unknown>) || {}), jobId: newJob.id };
-    await jobQueue.add(job.type, payload);
+    // BullMQ job names are kebab-case ('harden-server'); the DB stores the
+    // enum form ('HARDEN_SERVER'). Enqueueing with the raw enum makes the
+    // processor throw "Unknown job type" before it ever updates the new DB
+    // row, which is then stuck in PENDING forever.
+    const queueName = job.type.toLowerCase().replace(/_/g, '-');
+    await jobQueue.add(queueName, payload);
 
     await auditRequest(req, {
       action: 'JOB_CREATED',
