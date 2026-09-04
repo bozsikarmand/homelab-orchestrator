@@ -82,6 +82,7 @@ export async function handleHardenServer(job: Job): Promise<void> {
   await logger.info('Running hardening playbook...');
   await logger.progress(30);
 
+  let noHostsMatched = false;
   const exitCode = await new Promise<number>((resolve, reject) => {
     const child = spawn(
       'ansible-playbook',
@@ -95,6 +96,9 @@ export async function handleHardenServer(job: Job): Promise<void> {
       for (const line of data.toString().split('\n')) {
         if (line.trim()) logger.info(line.trim());
       }
+      // ansible exits 0 when a play matches no hosts — treat that as a
+      // failure instead of reporting a successful no-op hardening.
+      if (/no hosts matched/i.test(data.toString())) noHostsMatched = true;
     });
 
     child.stderr?.on('data', (data: Buffer) => {
@@ -106,6 +110,13 @@ export async function handleHardenServer(job: Job): Promise<void> {
     child.on('error', (err) => reject(err));
     child.on('close', (code) => resolve(code ?? 1));
   });
+
+  if (noHostsMatched) {
+    await fs.rm(inventoryDir, { recursive: true, force: true }).catch(() => {});
+    throw new Error(
+      'Hardening playbook matched no hosts — the playbook "hosts:" selector does not match the generated inventory group'
+    );
+  }
 
   // Best-effort cleanup
   await fs.rm(inventoryDir, { recursive: true, force: true }).catch(() => {});

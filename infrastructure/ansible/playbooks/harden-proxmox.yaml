@@ -15,7 +15,10 @@
 #   - all: Full hardening (default)
 
 - name: Harden Proxmox VE 9
-  hosts: proxmox
+  # Must match the inventory group built by handleHardenServer — a mismatch
+  # makes ansible skip every play, exit 0, and the job reports success while
+  # doing absolutely nothing.
+  hosts: harden
   become: true
   gather_facts: true
 
