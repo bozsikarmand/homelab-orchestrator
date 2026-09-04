@@ -80,12 +80,16 @@ sessionRouter.post('/refresh', async (req, res) => {
 
     const defaultOrg = session.user.orgMemberships[0];
 
+    // A persisted session only exists for logins that completed (or never
+    // needed) MFA — pre-MFA logins are not given a session. Older sessions
+    // created by the buggy login path carry mfaVerified:false; normalize to
+    // true so refresh does not re-issue a locked-out token.
     const accessToken = generateAccessToken({
       userId: session.user.id,
       email: session.user.email,
       orgId: defaultOrg?.org.id,
       orgRole: defaultOrg?.role,
-      mfaVerified: session.mfaVerified,
+      mfaVerified: true,
     });
 
     const newRefreshToken = generateRefreshToken();

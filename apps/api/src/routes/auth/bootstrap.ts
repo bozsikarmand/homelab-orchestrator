@@ -273,12 +273,16 @@ bootstrapRouter.post('/login', async (req, res) => {
 
     const defaultOrg = user.orgMemberships[0];
 
+    // The user has no MFA method, so there is no pending MFA step in this
+    // session: mark it verified. mfaVerified:false is reserved for the
+    // short-lived MFA-scoped cookie above and would lock this session out of
+    // every endpoint (the middleware only allows it to reach /mfa-verify).
     const accessToken = generateAccessToken({
       userId: user.id,
       email: user.email,
       orgId: defaultOrg?.org.id,
       orgRole: defaultOrg?.role,
-      mfaVerified: false,
+      mfaVerified: true,
     });
 
     const refreshToken = generateRefreshToken();
@@ -290,7 +294,7 @@ bootstrapRouter.post('/login', async (req, res) => {
         expiresAt: getRefreshTokenExpiry(),
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
-        mfaVerified: false,
+        mfaVerified: true,
       },
     });
 
