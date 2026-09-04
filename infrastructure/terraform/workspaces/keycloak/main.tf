@@ -197,9 +197,11 @@ module "provisioner_keycloak" {
   keycloak_version         = var.software_version
   realm_name               = var.keycloak_realm
   client_id                = var.keycloak_orchestrator_client_id
-  orchestrator_url         = local.public_base
+  orchestrator_url         = var.orchestrator_public_url
+  # The OIDC redirect goes back to the ORCHESTRATOR (its /auth/callback
+  # endpoint), not to Keycloak itself.
   client_redirect_uris = compact([
-    local.public_base != "" ? "${local.public_base}/auth/callback" : "",
+    var.orchestrator_public_url != "" ? "${var.orchestrator_public_url}/auth/callback" : "",
     "http://localhost:8080/auth/callback",
   ])
 }
