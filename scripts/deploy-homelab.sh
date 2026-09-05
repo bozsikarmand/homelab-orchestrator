@@ -819,16 +819,33 @@ SSH_PUBLIC_KEY="${DEPLOY_KEY_PREFIX}.pub"
 # ---------------------------------------------------------------------------
 # SSH agent for Terraform provider and GitHub clone
 # ---------------------------------------------------------------------------
-log_info "Starting a dedicated SSH agent for this deploy..."
-# A dedicated agent avoids Proxmox auth issues caused by too many keys in an
-# existing agent (MaxAuthTries). It also keeps the forwarded agent clean.
-eval "$(ssh-agent -s)" >/dev/null
-if ! ssh-add "$BASTION_KEY" >/dev/null; then
-  log_error "Failed to add bastion key to SSH agent: ${BASTION_KEY}"
-  log_error "If the key is passphrase-protected, enter the passphrase when prompted."
-  exit 1
+# Reuse the user's existing SSH agent when it already holds the bastion and
+# repository keys — then no passphrase prompts appear at all. Otherwise start
+# a dedicated agent and load the keys (passphrase prompts happen here).
+key_in_agent() {
+  local key_file="$1"
+  [[ -n "${SSH_AUTH_SOCK:-}" && -f "${key_file}.pub" ]] || return 1
+  ssh-add -L 2>/dev/null | grep -qF "$(awk '{print $1" "$2}' "${key_file}.pub")"
+}
+
+REUSE_SSH_AGENT=0
+if [[ -n "${REPO_KEY:-}" ]] && key_in_agent "$BASTION_KEY" && key_in_agent "$REPO_KEY"; then
+  REUSE_SSH_AGENT=1
+  log_info "Reusing existing SSH agent (bastion and repository keys already loaded) — no passphrase prompts."
 fi
-ssh-add "$SSH_PRIVATE_KEY" >/dev/null
+
+if [[ "$REUSE_SSH_AGENT" != "1" ]]; then
+  log_info "Starting a dedicated SSH agent for this deploy..."
+  # A dedicated agent avoids Proxmox auth issues caused by too many keys in an
+  # existing agent (MaxAuthTries). It also keeps the forwarded agent clean.
+  eval "$(ssh-agent -s)" >/dev/null
+  if ! ssh-add "$BASTION_KEY" >/dev/null; then
+    log_error "Failed to add bastion key to SSH agent: ${BASTION_KEY}"
+    log_error "If the key is passphrase-protected, enter the passphrase when prompted."
+    exit 1
+  fi
+  ssh-add "$SSH_PRIVATE_KEY" >/dev/null
+fi
 
 # ---------------------------------------------------------------------------
 # Temporary unencrypted bastion key
@@ -858,10 +875,13 @@ ssh-keygen -t ed25519 -N "" -C "homelab-bastion-temp" -f "$BASTION_KEY_PREFIX" >
 chmod 600 "${BASTION_KEY_PREFIX}"
 
 log_info "Adding temporary bastion key to Proxmox root authorized_keys..."
+# Offer only the bastion key (the .pub variant lets ssh use the agent copy of
+# an encrypted key without prompting; the private file is the fallback).
 if ! ssh -o BatchMode=yes \
           -o StrictHostKeyChecking=accept-new \
           -o UserKnownHostsFile=/dev/null \
-          -o IdentitiesOnly=no \
+          -o IdentitiesOnly=yes \
+          -i "$BASTION_KEY" -i "${BASTION_KEY}.pub" \
           "root@${PM_HOST}" \
           "mkdir -p /root/.ssh && chmod 700 /root/.ssh && cat >> /root/.ssh/authorized_keys" \
           < "${BASTION_KEY_PREFIX}.pub"; then
@@ -904,7 +924,8 @@ if [[ ! -f "$REPO_KEY" ]]; then
   log_error "Make sure the key is registered for ${CLONE_SOURCE}."
   exit 1
 fi
-if ! ssh-add "$REPO_KEY" >/dev/null; then
+# Already loaded in the agent when reusing it (checked above).
+if [[ "$REUSE_SSH_AGENT" != "1" ]] && ! ssh-add "$REPO_KEY" >/dev/null; then
   log_error "Failed to add SSH key to agent: ${REPO_KEY}"
   exit 1
 fi
