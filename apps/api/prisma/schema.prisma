@@ -704,6 +704,8 @@ model Job {
   @@index([serverId])
   @@index([serviceId])
   @@index([createdAt])
+  // Hot path: the job list filters by orgId and orders by createdAt desc.
+  @@index([orgId, createdAt])
   @@map("jobs")
 }
 

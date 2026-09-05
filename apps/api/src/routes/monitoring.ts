@@ -77,6 +77,9 @@ monitoringRouter.get('/resources', async (req, res, next) => {
         checkedAt: { gte: since },
       },
       orderBy: { checkedAt: 'asc' },
+      // Bounded: dense polling over 720h produced unbounded result sets.
+      // ~2 rows/min/server still yields a smooth chart.
+      take: 2000,
       select: { targetId: true, targetName: true, metadata: true, checkedAt: true },
     });
 

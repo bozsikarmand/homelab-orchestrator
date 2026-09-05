@@ -71,6 +71,27 @@ async function mergeArrays<T>(fn: (q: Queue) => Promise<T[]>): Promise<T[]> {
 }
 
 /**
+ * Jobs whose handlers are NOT idempotent — a retried run can duplicate
+ * real-world effects (second backup, second snapshot, double terraform
+ * apply). Retrying them is worse than failing fast; operators re-run the
+ * job explicitly after fixing the cause.
+ */
+const NON_IDEMPOTENT_JOBS = new Set([
+  'backup-create',
+  'backup-restore',
+  'backup-replication',
+  'backup-restore-drill',
+  'deploy-service',
+  'destroy-service',
+  'vm-snapshot',
+  'db-migration',
+  'rotate-all-secrets',
+  'apex-update',
+  'apex-workspace',
+  'apex-git-sync',
+]);
+
+/**
  * Unified queue interface that routes jobs to a fast or slow BullMQ queue
  * based on job type. Fast jobs (scans, health checks, notifications) get
  * high concurrency and a short lock; slow jobs (deploy, backup) get low
@@ -80,7 +101,13 @@ export const jobQueue = {
   add: async (name: string, data?: Record<string, unknown>, opts?: any) => {
     const ctx = reqContext.getStore();
     const dataWithCorrelation = { ...(data || {}), correlationId: ctx?.reqId };
-    return getQueue(name).add(name, dataWithCorrelation, opts);
+    // Non-idempotent jobs must not be silently retried (a retry would
+    // duplicate backups/snapshots/applies). Explicit caller opts win.
+    const effectiveOpts =
+      NON_IDEMPOTENT_JOBS.has(name) && (!opts || opts.attempts === undefined)
+        ? { ...opts, attempts: 1 }
+        : opts;
+    return getQueue(name).add(name, dataWithCorrelation, effectiveOpts);
   },
 
   getWaitingCount: () => totalCount((q) => q.getWaitingCount()),

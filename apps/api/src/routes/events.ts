@@ -77,9 +77,12 @@ eventsRouter.get('/jobs/:jobId/logs', authenticate, async (req: Request, res: Re
   safeWrite(res, `event: connected\ndata: ${JSON.stringify({ jobId })}\n\n`);
 
   // Replay existing logs
+  // Replay only the tail of the history — streaming the full log table on
+  // every SSE connect both slows the endpoint and delays live events.
   const existingLogs = await jobLogRepository.findMany({
     where: { jobId },
     orderBy: { createdAt: 'asc' },
+    take: 500,
   });
 
   for (const log of existingLogs) {

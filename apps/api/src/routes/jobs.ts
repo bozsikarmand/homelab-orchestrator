@@ -125,10 +125,15 @@ jobsRouter.get('/:orgId/:id/logs', requireOrg('VIEWER'), async (req, res, next) 
       throw new AppError(404, 'Job not found', 'NOT_FOUND');
     }
 
+    // Cap the replay window: unbounded log history was returned whole, and
+    // long-running jobs (deploys, imports) can accumulate tens of thousands
+    // of lines. `after` (log id) enables paging deeper if ever needed.
+    const after = req.query.after ? String(req.query.after) : undefined;
     const logs = await jobLogRepository.findMany({
-      where: { jobId: job.id },
+      where: { jobId: job.id, ...(after ? { id: { gt: after } } : {}) },
       orderBy: { createdAt: 'asc' },
-      select: { level: true, message: true, createdAt: true },
+      take: 1000,
+      select: { id: true, level: true, message: true, createdAt: true },
     });
 
     res.json({ logs });

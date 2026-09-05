@@ -283,7 +283,26 @@ async function runJob(job: Job): Promise<void> {
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';
 
-    // Mark job as failed
+    // BullMQ rethrows reach this catch on EVERY attempt. Only the final
+    // attempt counts as the job's failure: intermediate attempts flip the
+    // DB status back to RUNNING below, and notifications (email/webhook)
+    // must not fire per-attempt — a job with 3 attempts used to send 3
+    // failure emails and 3 webhook bursts.
+    const maxAttempts = job.opts.attempts ?? 1;
+    const isFinalAttempt = job.attemptsMade >= maxAttempts - 1;
+
+    if (!isFinalAttempt) {
+      // Intermediate failure: reset status so the retry's RUNNING update
+      // starts from a clean state, then rethrow for BullMQ's backoff.
+      await jobRepository
+        .update({ where: { id: jobId }, data: { status: 'PENDING', error: null } })
+        .catch(() => {});
+      runningJobs.delete(jobId);
+      unregisterJobSignal(jobId);
+      throw err;
+    }
+
+    // Mark job as failed (final attempt)
     await jobRepository.update({
       where: { id: jobId },
       data: {

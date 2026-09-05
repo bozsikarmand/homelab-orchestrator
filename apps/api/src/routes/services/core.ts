@@ -316,6 +316,10 @@ coreRouter.get('/:id/slo', requireServiceAccess('VIEWER'), async (req, res, next
     const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
     const results = await healthCheckResultRepository.findMany({
       where: { targetId: serviceId, targetType: 'SERVICE', checkedAt: { gte: since } },
+      // Bounded sample: availability/p95 over 30 days of dense polling is
+      // well-approximated by 10k rows; previously the full set loaded into
+      // memory per request.
+      take: 10_000,
       select: { status: true, latencyMs: true, checkedAt: true },
     });
 
