@@ -220,14 +220,21 @@ fi
 # needs a working schema; only POSTGRES_PASSWORD/DATABASE_URL are required here.
 echo "Running database migrations..."
 echo "DATABASE_URL=${DATABASE_URL:+set (hidden)}"
+# Migration failures are FATAL in production: booting against a mismatched
+# schema turns every request into a lottery. The container must fail its
+# healthcheck/entrypoint so orchestration can roll back.
 if [ "$NODE_ENV" = "production" ]; then
   echo "Using prisma migrate deploy (production mode)"
-  su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma migrate deploy 2>&1" || \
-    echo "Migration warning (non-fatal)"
+  su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma migrate deploy 2>&1" || {
+    echo "FATAL: database migrations failed — refusing to start" >&2
+    exit 1
+  }
 else
   echo "Using prisma db push (development mode)"
-  su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma db push --accept-data-loss 2>&1" || \
-    echo "Migration warning (non-fatal)"
+  su-exec app sh -c "cd /app/apps/api && DATABASE_URL=\"$DATABASE_URL\" pnpm exec prisma db push --accept-data-loss 2>&1" || {
+    echo "FATAL: schema sync failed — refusing to start" >&2
+    exit 1
+  }
 fi
 
 echo "Starting API server..."

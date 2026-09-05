@@ -5,6 +5,7 @@ import { useAuth } from './lib/auth';
 import { api } from './lib/api';
 import Layout from './components/Layout';
 import MfaEnrollmentGate from './components/MfaEnrollmentGate';
+import ErrorBoundary from './components/ErrorBoundary';
 import { CookieConsent } from './components/CookieConsent';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
@@ -120,7 +121,9 @@ function ProtectedRoute() {
 
   return (
     <MfaEnrollmentGate>
-      <Outlet />
+      <ErrorBoundary>
+        <Outlet />
+      </ErrorBoundary>
     </MfaEnrollmentGate>
   );
 }

@@ -4,6 +4,9 @@ stages:
   - build
   - container
   - security
+  # Referenced by the release job; without it the pipeline config was
+  # rejected on tagged builds, breaking the only release mechanism.
+  - release
 
 variables:
   NODE_VERSION: '22'
@@ -81,6 +84,8 @@ unit-tests:
     API_KEY_HASH_SECRET: 'ci-test-api-key-hash-secret-at-least-32-chars'
   script:
     - pnpm --filter @homelab/api test -- --run
+    # Web unit tests existed but never ran in CI.
+    - pnpm --filter @homelab/web test -- --run
   coverage: '/All files\s*\|\s*(\d+\.?\d*)\s*\|/'
   artifacts:
     when: always

@@ -8,6 +8,10 @@ import { ToastProvider } from './lib/toast';
 import App from './App';
 import './lib/i18n';
 import './index.css';
+import { initErrorTracking } from './lib/error-tracking';
+
+// Optional client-side error tracking (no-op without VITE_SENTRY_DSN).
+initErrorTracking();
 
 const queryClient = new QueryClient({
   defaultOptions: {

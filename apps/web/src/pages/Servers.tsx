@@ -12,7 +12,7 @@ export default function Servers() {
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['servers', orgId],
     queryFn: () => api.get<{ servers: any[] }>(`/servers/org/${orgId}`),
     enabled: !!orgId,
@@ -33,7 +33,13 @@ export default function Servers() {
         </Link>
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-12 text-center dark:border-red-800 dark:bg-red-900/20">
+          <p className="text-sm text-red-600 dark:text-red-400">
+            {t('errors.loadFailed', { defaultValue: 'Failed to load servers. Please try again.' })}
+          </p>
+        </div>
+      ) : isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <CardSkeleton />
           <CardSkeleton />

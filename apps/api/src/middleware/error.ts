@@ -1,4 +1,5 @@
 import { logger } from '../lib/logger.js';
+import { captureException } from '../lib/error-tracking.js';
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 
@@ -15,6 +16,8 @@ export class AppError extends Error {
 
 export function errorHandler(err: Error, _req: Request, res: Response, _next: NextFunction) {
   logger.error('Error:', err);
+  // Optional error tracking (no-op without SENTRY_DSN).
+  captureException(err);
 
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({

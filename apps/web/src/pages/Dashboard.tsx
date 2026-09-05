@@ -16,14 +16,22 @@ export default function Dashboard() {
   const { currentOrg } = useAuth();
   const orgId = currentOrg?.id;
 
-  const { data: serversData, isLoading: serversLoading } = useQuery({
+  const {
+    data: serversData,
+    isLoading: serversLoading,
+    isError: serversError,
+  } = useQuery({
     queryKey: ['servers', orgId],
     queryFn: () => api.get<{ servers: any[] }>(`/servers/org/${orgId}`),
     enabled: !!orgId,
     refetchInterval: 10_000,
   });
 
-  const { data: servicesData, isLoading: servicesLoading } = useQuery({
+  const {
+    data: servicesData,
+    isLoading: servicesLoading,
+    isError: servicesError,
+  } = useQuery({
     queryKey: ['services', orgId],
     queryFn: () => api.get<{ services: any[] }>(`/services/org/${orgId}`),
     enabled: !!orgId,
@@ -123,6 +131,18 @@ export default function Dashboard() {
       costByTagData.tags.map((tag: any) => [tag.tag, (tag.amount / costByTagData.total) * 100])
     ) as Record<string, number>;
   }, [costByTagData]);
+
+  if (serversError || servicesError) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-800 dark:bg-red-900/20">
+        <p className="text-sm text-red-600 dark:text-red-400">
+          {t('errors.loadFailed', {
+            defaultValue: 'Failed to load the dashboard. Retrying automatically…',
+          })}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div>

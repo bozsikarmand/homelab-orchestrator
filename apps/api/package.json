@@ -14,6 +14,7 @@
     "@homelab/shared": "workspace:*",
     "@prisma/adapter-pg": "^7.5.0",
     "@prisma/client": "^7.5.0",
+    "@sentry/node": "^10.73.0",
     "argon2": "^0.44.0",
     "bullmq": "^5.71.1",
     "cookie-parser": "^1.4.7",
