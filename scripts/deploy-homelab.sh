@@ -1059,6 +1059,26 @@ bootstrap_rsync "$SECRETS_DIR/ssh_public_keys.tfvars" "bootstrap:/home/deploy/.s
 bootstrap_rsync "$BASTION_KEY" "bootstrap:/home/deploy/.ssh/homeserver"
 bootstrap_ssh 'chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/* && chmod 644 /home/deploy/.ssh/id_rsa.pub /home/deploy/.ssh/ssh_public_keys.json'
 
+# Pre-seed the Terraform plugin cache so workspace inits resolve OFFLINE.
+# Downloads from the bootstrap VM to releases.hashicorp.com / the registry
+# are flaky (connection resets), and a workspace lock file whose hashes do
+# not match the cached binaries forces a network re-verification. The local
+# cache is populated with the same binaries and the local workspace lock
+# files carry their hashes — seeding both makes init deterministic.
+LOCAL_PLUGIN_CACHE="$HOME/.terraform.d/plugin-cache"
+if [[ -d "$LOCAL_PLUGIN_CACHE/registry.terraform.io" ]]; then
+  log_info "Seeding Terraform plugin cache on bootstrap VM..."
+  bootstrap_ssh 'mkdir -p /home/deploy/.terraform.d/plugin-cache'
+  bootstrap_rsync "$LOCAL_PLUGIN_CACHE/" "bootstrap:/home/deploy/.terraform.d/plugin-cache/"
+  for lock in "$REPO_ROOT"/infrastructure/terraform/workspaces/*/.terraform.lock.hcl; do
+    ws=$(basename "$(dirname "$lock")")
+    bootstrap_rsync "$lock" "bootstrap:/home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/${ws}/.terraform.lock.hcl"
+  done
+  log_info "Plugin cache and workspace lock files seeded"
+else
+  log_warn "Local plugin cache not found at $LOCAL_PLUGIN_CACHE — workspace inits will download providers (flaky)"
+fi
+
 # Install Terraform on the bootstrap VM. Downloads from the bootstrap VM are
 # unreliable (connection resets), so fetch the zip locally and copy it over.
 log_info "Installing Terraform on bootstrap VM..."
