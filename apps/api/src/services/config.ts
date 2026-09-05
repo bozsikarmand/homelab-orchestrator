@@ -226,6 +226,10 @@ export class ConfigService {
       where: { id: orgId },
       data: { settings: settings as object },
     });
+    // Invalidate the org:settings cache — without this the singular setter
+    // left readers seeing stale values for up to the 60s TTL (unlike
+    // setOrgSettings, which already invalidated).
+    await cacheInvalidateTag('org:settings');
   }
 
   async setOrgSettings(orgId: string, updates: Record<string, unknown>): Promise<void> {

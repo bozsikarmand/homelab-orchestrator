@@ -2,6 +2,12 @@ import { orgMemberRepository } from './repositories/orgMember.js';
 import { userRepository } from './repositories/user.js';
 import { logger } from './lib/logger.js';
 import 'dotenv/config';
+// Central env validation — fail fast on misconfiguration before anything
+// else boots (see lib/env.ts).
+import './lib/env.js';
+import { initErrorTracking } from './lib/error-tracking.js';
+
+initErrorTracking();
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -209,7 +215,8 @@ server.on('upgrade', async (req, socket, head) => {
 
 export { wss };
 
-// Security headers
+// Security headers (single middleware — the previous version set these
+// twice, and neither block had a Content-Security-Policy).
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   // SAMEORIGIN (not DENY) so the orchestrator UI can embed its own
@@ -218,20 +225,27 @@ app.use((_req, res, next) => {
   res.setHeader('X-XSS-Protection', '0');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self'",
+      // 'unsafe-inline' for styles: the built SPA ships a small inline
+      // style block in index.html; scripts stay strict.
+      "style-src 'self' 'unsafe-inline'",
+      // data: needed for QR codes (MFA/TOTP enrollment) rendered as data URLs.
+      "img-src 'self' data: blob:",
+      // ws: for the terminal/SSE WebSocket on the same origin.
+      "connect-src 'self' ws: wss:",
+      "font-src 'self' data:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'self'",
+    ].join('; ')
+  );
   if (process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
-  next();
-});
-
-// Security headers
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  // SAMEORIGIN (not DENY) so the orchestrator UI can embed its own
-  // bluemap reverse-proxy iframe — still blocks all cross-site framing.
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.removeHeader('X-Powered-By');
   next();
 });

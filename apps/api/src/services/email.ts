@@ -86,7 +86,6 @@ export async function invalidateEmailCache(): Promise<void> {
  * The actual runtime config comes from SystemConfig via getEmailConfig().
  */
 
-
 /**
  * Bootstrap initializer — primes the shared SMTP config cache from process.env.
  * Runtime code should use getEmailConfig(), which also checks SystemConfig.
@@ -111,6 +110,10 @@ function createTransporter(config: EmailConfig): nodemailer.Transporter {
     port: config.port,
     secure: config.secure,
     auth: config.auth,
+    // A hung SMTP server must not block the caller for minutes (notifications
+    // are fire-and-forget, but the await still stalls the code path).
+    connectionTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 }
 

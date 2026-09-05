@@ -161,9 +161,12 @@ export async function configureKeycloakSso(
   // 5. APEX side: version check + builder instructions (no supported API)
   const targets = await resolveApexTargets(service);
   await uploadRuntimeScript(targets, 'configure-apex-sso.sh', '/tmp/configure-apex-sso.sh');
+  // Single-quote-escape every interpolated value: a secret/config value
+  // containing a quote or shell metacharacter must not become command syntax.
+  const sq = (v: string) => `'${v.replace(/'/g, `'\"'\"'`)}'`;
   const scriptResult = await runOnDb(
     targets,
-    `SSO_CLIENT_ID='${clientId}' SSO_CLIENT_SECRET='${clientSecret}' SSO_DISCOVERY_URL='${discoveryUrl}' bash /tmp/configure-apex-sso.sh enable '${options.workspace}'`,
+    `SSO_CLIENT_ID=${sq(clientId)} SSO_CLIENT_SECRET=${sq(clientSecret)} SSO_DISCOVERY_URL=${sq(discoveryUrl)} bash /tmp/configure-apex-sso.sh enable ${sq(options.workspace)}`,
     { timeout: 60000 }
   );
   const automated = !scriptResult.stdout.includes('SSO_MANUAL_STEPS_REQUIRED');

@@ -53,6 +53,9 @@ export class OpenBaoClient {
 
       return undici.fetch(url, {
         ...(options as any),
+        // A hung OpenBao must not stall the request handler or job worker
+        // indefinitely (undici/fetch default = no timeout).
+        signal: (options as any).signal ?? AbortSignal.timeout(10_000),
         dispatcher: new undici.Agent({
           connect: {
             rejectUnauthorized: !skipVerify,
@@ -61,7 +64,7 @@ export class OpenBaoClient {
         }),
       } as any) as unknown as Response;
     }
-    return fetch(url, options);
+    return fetch(url, { ...options, signal: options.signal ?? AbortSignal.timeout(10_000) });
   }
 
   private get cfAccessHeaders(): Record<string, string> {
