@@ -4,6 +4,7 @@ import { sessionRepository } from '../../repositories/session.js';
 import { userRepository } from '../../repositories/user.js';
 import { logger } from '../../lib/logger.js';
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -14,15 +15,18 @@ import { audit, getAuditContext } from '../../services/audit.js';
 import { setAuthCookies } from '../../utils/cookies.js';
 import { exchangeRateLimit } from '../../middleware/rateLimit.js';
 
+const exchangeSchema = z.object({
+  token: z.string().min(1),
+  idToken: z.string().optional(),
+  nonce: z.string().optional(),
+});
+
 export const oidcRouter: Router = Router();
 
 // Keycloak token exchange — frontend sends Keycloak access token, gets user info + org context
 oidcRouter.post('/keycloak/exchange', exchangeRateLimit, async (req, res) => {
   try {
-    const { token, idToken, nonce } = req.body;
-    if (!token) {
-      return res.status(400).json({ error: 'Keycloak token required' });
-    }
+    const { token, idToken, nonce } = exchangeSchema.parse(req.body);
 
     const { ConfigService } = await import('../../services/config.js');
     const configService = new ConfigService();

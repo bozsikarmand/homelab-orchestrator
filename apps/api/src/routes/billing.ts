@@ -1,5 +1,6 @@
 import { logger } from '../lib/logger.js';
 import { Router, raw } from 'express';
+import { z } from 'zod';
 import Stripe from 'stripe';
 import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
@@ -20,6 +21,14 @@ import {
 } from '../services/license.js';
 import { requirePlatformAdmin } from '../middleware/auth.js';
 import { audit, getAuditContext } from '../services/audit.js';
+
+const checkoutSchema = z.object({ plan: z.enum(['PRO', 'ENTERPRISE']) });
+const licenseActivateSchema = z.object({ key: z.string().min(1) });
+const licenseGenerateSchema = z.object({
+  orgName: z.string().min(1),
+  plan: z.enum(['PRO', 'ENTERPRISE']),
+  expiresInDays: z.number().int().positive().optional(),
+});
 
 export const billingRouter: Router = Router();
 
@@ -52,10 +61,7 @@ billingRouter.post('/:orgId/checkout', authenticate, requireOrg('OWNER'), async 
       return res.status(400).json({ error: 'Billing is not enabled (self-hosted mode)' });
     }
 
-    const { plan } = req.body;
-    if (!plan || !['PRO', 'ENTERPRISE'].includes(plan)) {
-      return res.status(400).json({ error: 'Invalid plan' });
-    }
+    const { plan } = checkoutSchema.parse(req.body);
 
     const orgId = (req.params as Record<string, string>).orgId;
     const appUrl = process.env.APP_URL || 'http://localhost:5173';
@@ -93,22 +99,27 @@ billingRouter.post('/:orgId/portal', authenticate, requireOrg('OWNER'), async (r
 });
 
 // Check plan limits
-billingRouter.get('/:orgId/limits/:resource', authenticate, requireOrg('MEMBER'), async (req, res) => {
-  try {
-    const params = req.params as Record<string, string>;
-    const resource = params.resource;
-    if (resource !== 'servers' && resource !== 'services') {
-      return res.status(400).json({ error: 'Invalid resource type' });
-    }
+billingRouter.get(
+  '/:orgId/limits/:resource',
+  authenticate,
+  requireOrg('MEMBER'),
+  async (req, res) => {
+    try {
+      const params = req.params as Record<string, string>;
+      const resource = params.resource;
+      if (resource !== 'servers' && resource !== 'services') {
+        return res.status(400).json({ error: 'Invalid resource type' });
+      }
 
-    const orgId = params.orgId;
-    const result = await checkPlanLimit(orgId, resource);
-    res.json(result);
-  } catch (error) {
-    logger.error('Failed to check plan limit:', error);
-    res.status(500).json({ error: 'Failed to check plan limit' });
+      const orgId = params.orgId;
+      const result = await checkPlanLimit(orgId, resource);
+      res.json(result);
+    } catch (error) {
+      logger.error('Failed to check plan limit:', error);
+      res.status(500).json({ error: 'Failed to check plan limit' });
+    }
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // Self-hosted license endpoints
@@ -130,36 +141,34 @@ billingRouter.get('/:orgId/license', authenticate, requireOrg('ADMIN'), async (_
 });
 
 // Activate license
-billingRouter.post('/:orgId/license/activate', authenticate, requireOrg('OWNER'), async (req, res) => {
-  try {
-    const { key } = req.body;
-    if (!key) {
-      return res.status(400).json({ error: 'License key required' });
+billingRouter.post(
+  '/:orgId/license/activate',
+  authenticate,
+  requireOrg('OWNER'),
+  async (req, res) => {
+    try {
+      const { key } = licenseActivateSchema.parse(req.body);
+
+      const status = await activateLicense(key);
+
+      await audit(getAuditContext(req), {
+        action: 'CONFIG_UPDATED',
+        resource: 'license',
+        details: { plan: status.plan, valid: status.valid },
+      });
+
+      res.json(status);
+    } catch (error) {
+      logger.error('Failed to activate license:', error);
+      res.status(500).json({ error: 'Failed to activate license' });
     }
-
-    const status = await activateLicense(key);
-
-    await audit(getAuditContext(req), {
-      action: 'CONFIG_UPDATED',
-      resource: 'license',
-      details: { plan: status.plan, valid: status.valid },
-    });
-
-    res.json(status);
-  } catch (error) {
-    logger.error('Failed to activate license:', error);
-    res.status(500).json({ error: 'Failed to activate license' });
   }
-});
+);
 
 // Generate license key (platform admin only — for issuing licenses)
 billingRouter.post('/license/generate', authenticate, requirePlatformAdmin, async (req, res) => {
   try {
-    const { orgName, plan, expiresInDays } = req.body;
-
-    if (!orgName || !plan || !['PRO', 'ENTERPRISE'].includes(plan)) {
-      return res.status(400).json({ error: 'Invalid parameters' });
-    }
+    const { orgName, plan, expiresInDays } = licenseGenerateSchema.parse(req.body);
 
     const limits = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS];
     const now = new Date();

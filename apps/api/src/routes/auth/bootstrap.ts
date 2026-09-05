@@ -139,9 +139,9 @@ bootstrapRouter.post('/register', async (req, res) => {
 
     setAuthCookies(res, accessToken, refreshToken);
     clearMfaCookie(res);
+    // Tokens travel ONLY in httpOnly cookies — returning them in the body
+    // made any XSS/JS context able to steal them.
     res.json({
-      accessToken,
-      refreshToken,
       user: {
         id: result.user.id,
         email: result.user.email,
@@ -309,8 +309,6 @@ bootstrapRouter.post('/login', async (req, res) => {
 
     setAuthCookies(res, accessToken, refreshToken);
     res.json({
-      accessToken,
-      refreshToken,
       user: {
         id: user.id,
         email: user.email,
@@ -398,8 +396,6 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
 
     setAuthCookies(res, accessToken, refreshToken);
     res.json({
-      accessToken,
-      refreshToken,
       user: {
         id: user.id,
         email: user.email,

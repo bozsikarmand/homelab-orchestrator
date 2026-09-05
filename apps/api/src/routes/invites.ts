@@ -8,6 +8,12 @@ import { authenticate } from '../middleware/auth.js';
 import { requireOrg } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error.js';
 import { audit, getAuditContext } from '../services/audit.js';
+import { z } from 'zod';
+
+const inviteSchema = z.object({
+  email: z.string().email(),
+  role: z.enum(['MEMBER', 'ADMIN', 'OWNER']).default('MEMBER'),
+});
 import { sendInviteEmail } from '../services/email.js';
 
 export const inviteRouter: Router = Router();
@@ -32,7 +38,7 @@ function asString(value: string | string[] | undefined): string | undefined {
 inviteRouter.post('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res, next) => {
   try {
     const orgId = asString(req.params.orgId);
-    const { email, role = 'MEMBER' } = req.body;
+    const { email, role } = inviteSchema.parse(req.body);
 
     if (!orgId) {
       throw new AppError(400, 'Organization ID is required', 'INVALID_INPUT');
@@ -58,7 +64,7 @@ inviteRouter.post('/:orgId', authenticate, requireOrg('ADMIN'), async (req, res,
         email: normalizedEmail,
         orgId,
         invitedById: req.user!.userId,
-        role: role as any,
+        role,
         token,
         status: 'PENDING',
         expiresAt: getInviteExpiry(),

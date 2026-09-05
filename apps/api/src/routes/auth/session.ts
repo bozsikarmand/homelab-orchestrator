@@ -102,7 +102,7 @@ sessionRouter.post('/refresh', async (req, res) => {
     });
 
     setAuthCookies(res, accessToken, newRefreshToken);
-    res.json({ accessToken, refreshToken: newRefreshToken });
+    res.json({ success: true });
   } catch (error) {
     logger.error('Token refresh failed:', error);
     res.status(500).json({ error: 'Token refresh failed' });
@@ -304,7 +304,6 @@ sessionRouter.post('/switch-org', authenticate, async (req, res) => {
       path: '/',
     });
     res.json({
-      accessToken,
       currentOrg: {
         id: member.org.id,
         name: member.org.name,

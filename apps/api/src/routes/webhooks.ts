@@ -3,6 +3,7 @@ import { serviceRepository } from '../repositories/service.js';
 import { Router } from 'express';
 import { timingSafeEqual } from 'crypto';
 import { jobQueue } from '../lib/queue.js';
+import { logger } from '../lib/logger.js';
 
 export const webhooksRouter: Router = Router();
 
@@ -17,7 +18,10 @@ export const webhooksRouter: Router = Router();
  *   (GitHub pull_request / GitLab Merge Request Hook)
  * - PR closed/merged → preview cleanup
  *
- * POST /api/webhooks/git/:serviceId?token=<secret>
+ * POST /api/webhooks/git/:serviceId
+ * Auth: Authorization: Bearer <secret>  (preferred — secrets in URLs leak
+ * into proxy and access logs; ?token=<secret> is still accepted for
+ * backward compatibility but deprecated).
  */
 
 interface PrEvent {
@@ -90,7 +94,16 @@ function extractPrEvent(req: { headers: Record<string, unknown>; body: any }): P
 webhooksRouter.post('/git/:serviceId', async (req, res, next) => {
   try {
     const serviceId = req.params.serviceId as string;
-    const token = (req.query.token as string) || (req.headers['x-webhook-token'] as string);
+    const authHeader = req.headers.authorization;
+    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
+    // Header first (no log leakage); query param kept for existing hooks.
+    const token =
+      bearer || (req.headers['x-webhook-token'] as string) || (req.query.token as string);
+    if (req.query.token && bearer) {
+      logger.warn(
+        'Webhook authenticated via Bearer header; ?token= in URL is deprecated (leaks into logs)'
+      );
+    }
 
     if (!token) {
       res.status(401).json({ error: 'Missing webhook token' });

@@ -18,17 +18,43 @@ export class JobLogger {
   }
 
   async log(level: LogLevel, message: string, metadata?: Record<string, unknown>): Promise<void> {
-    const entry = await jobLogRepository.create({
-      data: {
-        jobId: this.jobId,
+    // System jobs (support-sla-monitor, health-check, …) run without a
+    // materialized Job row — persisting their logs violates the
+    // job_logs_jobId_fkey constraint on every line. Stream them live only.
+    if (this.jobId.startsWith('system-') || this.jobId.startsWith('sched-')) {
+      emitJobLog(this.jobId, {
+        id: `system-${Date.now()}`,
         level,
         message,
-        metadata: {
-          ...(metadata ?? {}),
-          ...(this.correlationId ? { correlationId: this.correlationId } : {}),
-        } as any,
-      },
-    });
+        createdAt: new Date(),
+      });
+      return;
+    }
+
+    let entry;
+    try {
+      entry = await jobLogRepository.create({
+        data: {
+          jobId: this.jobId,
+          level,
+          message,
+          metadata: {
+            ...(metadata ?? {}),
+            ...(this.correlationId ? { correlationId: this.correlationId } : {}),
+          } as any,
+        },
+      });
+    } catch {
+      // The job row may have been cleaned up while a worker was still
+      // draining (graceful shutdown). Streaming the line is enough.
+      emitJobLog(this.jobId, {
+        id: `orphan-${Date.now()}`,
+        level,
+        message,
+        createdAt: new Date(),
+      });
+      return;
+    }
 
     emitJobLog(this.jobId, {
       id: entry.id,

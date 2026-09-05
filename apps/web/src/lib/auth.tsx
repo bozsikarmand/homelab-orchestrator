@@ -186,8 +186,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api.setAuthenticated(true);
 
     const data = await api.post<{
-      accessToken: string;
-      refreshToken: string;
       user: User;
       orgs: Org[];
       currentOrg: Org | null;
@@ -325,8 +323,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (email: string, password: string, name: string) => {
     const data = await api.post<{
-      accessToken: string;
-      refreshToken: string;
       user: User;
       orgs: Org[];
       currentOrg: Org | null;
@@ -364,8 +360,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const switchOrg = useCallback(async (orgId: string) => {
     const data = await api.post<{
-      accessToken: string;
-      org: Org;
+      currentOrg: Org;
     }>('/auth/switch-org', { orgId });
 
     api.setAuthenticated(true);
@@ -373,7 +368,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setState((s) => ({
       ...s,
-      currentOrg: data.org,
+      currentOrg: data.currentOrg,
     }));
   }, []);
 
