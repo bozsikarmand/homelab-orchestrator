@@ -98,13 +98,29 @@ token, storage pools, secrets backend, clone source. Secrets are never printed.
 
 ## Post-deploy checklist (per environment)
 
-1. **Orchestrator setup**: run `scripts/setup-orchestrator.sh --from-backend`
-   or finish the setup wizard in the UI (creates admin, org, wires Proxmox,
-   stores the global SSH deploy key).
-2. **Secrets manager**: the readiness check needs a `secrets.openbao`
-   SystemConfig after setup. The setup wizard does not create it — insert an
-   AppRole token (see below) or configure it in Settings, then verify
-   `/health/ready` is 200.
+Steps 1, 2 and 4 below are **automated**: `deploy-from-bootstrap.sh` runs
+`scripts/post-deploy.sh` (idempotent, no prompts) when
+`AUTO_CONFIGURE_ORCHESTRATOR=1` and the secrets backend is OpenBao. It runs
+the setup wizard on the orchestrator VM (loopback API URL), inserts the
+`secrets.openbao` SystemConfig (reusing the stored AppRole token while it is
+valid), creates the Keycloak realm admin and links `oidcSubject`. The manual
+procedures are kept below for reference and for non-OpenBao backends.
+
+Non-interactive deploy from scratch (two commands, no prompts except SSH key
+passphrases):
+
+```bash
+bash scripts/deploy-homelab.sh --config ~/.config/homelab/deploy-config.json --destroy
+bash scripts/deploy-homelab.sh --config ~/.config/homelab/deploy-config.json
+```
+
+(Run inside `tmux` with `systemd-inhibit` so a laptop sleep cannot kill it.)
+
+1. **Orchestrator setup** (automated): `scripts/post-deploy.sh` calls
+   `scripts/setup-orchestrator.sh --from-backend` on the orchestrator VM
+   (creates admin, org, wires Proxmox, stores the global SSH deploy key).
+2. **Secrets manager** (automated): post-deploy inserts the AppRole token as
+   `secrets.openbao` and verifies `/health/ready` is 200. Manual procedure:
    ```bash
    # mint an AppRole token (role_id/secret_id: /home/deploy/.openbao/approle-credentials.json on the openbao VM)
    TOK=$(curl -sk -X POST -d "{\"role_id\":\"$RID\",\"secret_id\":\"$SID\"}" \
@@ -120,10 +136,12 @@ token, storage pools, secrets backend, clone source. Secrets are never printed.
    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "updatedAt" = now();
    # then verify: /health/ready must return 200
    ```
-3. **Enroll MFA**: if the org enforces MFA (`requireMfa`), the UI now guides
+3. **Enroll MFA** (manual, per user): if the org enforces MFA (`requireMfa`), the UI now guides
    users without a verified method through a TOTP enrollment wizard on first
-   login (MfaEnrollmentGate) — no manual DB toggle is needed anymore.
-4. **Keycloak SSO**:
+   login (MfaEnrollmentGate) — no manual DB toggle is needed anymore. The
+   Keycloak realm admin created by post-deploy logs in with the password from
+   OpenBao key `keycloak_realm_admin_password` (forces a change at first login).
+4. **Keycloak SSO** (automated by post-deploy.sh; manual steps for reference):
    - Access for `auth.<domain>` is scoped to `/admin*` by the deploy script —
      OIDC endpoints stay public, the admin console is Access-protected.
    - Settings → Auth: issuer `https://auth.<domain>/realms/homelab`,

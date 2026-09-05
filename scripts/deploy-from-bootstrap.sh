@@ -1299,6 +1299,13 @@ fi
 # 15. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" && "$TERRAFORM_ACTION" == "apply" ]]; then
+  if [[ "$SECRETS_BACKEND" == "openbao" && -f "$REPO_ROOT/scripts/post-deploy.sh" ]]; then
+    # Idempotent full post-deploy: setup wizard (loopback API), secrets.openbao
+    # SystemConfig, Keycloak realm admin + oidcSubject link. Never prompts.
+    log_info "=== Running post-deploy automation ==="
+    bash "$REPO_ROOT/scripts/post-deploy.sh"
+    log_info "Post-deploy automation finished"
+  else
   log_info "=== Auto-configuring orchestrator via API ==="
   setup_args=(
     --api-url "$ORCHESTRATOR_API_URL"
@@ -1307,8 +1314,8 @@ if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" && "$TERRAFORM_ACTION" == "apply
     --admin-name "$ORCHESTRATOR_ADMIN_NAME"
     --admin-email "$ORCHESTRATOR_ADMIN_EMAIL"
     --org-name "$ORCHESTRATOR_ORG_NAME"
-    --pve-endpoint "$PM_API_URL"
-    --pve-insecure true
+    --pve-endpoint "${PM_API_URL%/api2/json}"
+    --pve-insecure false
   )
   case "$SECRETS_BACKEND" in
     openbao)
@@ -1339,6 +1346,7 @@ if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" && "$TERRAFORM_ACTION" == "apply
   [[ "$ORCHESTRATOR_ENABLE_BACKUPS" == "true" ]] && setup_args+=(--enable-backups)
   bash "$REPO_ROOT/scripts/setup-orchestrator.sh" "${setup_args[@]}"
   log_info "Orchestrator auto-configuration finished"
+  fi
 fi
 
 # ---------------------------------------------------------------------------

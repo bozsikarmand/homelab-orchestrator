@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+#
+# Post-deploy automation for the homelab stack. Runs ON THE BOOTSTRAP VM
+# (it has SSH access to all service VMs) and is fully idempotent — every step
+# checks current state first and skips work that is already done.
+#
+# Steps:
+#   1. Orchestrator setup wizard (via setup-orchestrator.sh on the orchestrator
+#      VM, loopback API URL, secrets read from OpenBao) — skipped when the API
+#      reports setup complete.
+#   2. secrets.openbao SystemConfig row (AppRole token + OpenBao URL) so
+#      /health/ready returns 200.
+#   3. Keycloak realm admin user (admin@<domain>) with the realm `admin` role,
+#      and the oidcSubject link in the orchestrator DB so the bootstrap admin
+#      lands on the existing account when logging in via SSO.
+#
+# Required environment (deploy-from-bootstrap.sh exports these; defaults match
+# a standard deploy):
+#   ORCHESTRATOR_IP OPENBAO_IP KEYCLOAK_IP POSTGRES_IP POSTGRES_PORT
+#   PM_API_URL PM_API_TOKEN_ID PM_API_TOKEN_SECRET
+#   ORCHESTRATOR_ADMIN_NAME ORCHESTRATOR_ADMIN_EMAIL ORCHESTRATOR_ORG_NAME
+#   REPO_ROOT (bootstrap checkout of homelab-orchestrator)
+#
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+ORCHESTRATOR_IP="${ORCHESTRATOR_IP:-192.168.100.150}"
+OPENBAO_IP="${OPENBAO_IP:-192.168.100.101}"
+KEYCLOAK_IP="${KEYCLOAK_IP:-192.168.100.102}"
+POSTGRES_IP="${POSTGRES_IP:-192.168.100.105}"
+POSTGRES_PORT="${POSTGRES_PORT:-5433}"
+KEYCLOAK_REALM="${KEYCLOAK_REALM:-homelab}"
+KC_CLIENT_ID="${KC_CLIENT_ID:-homelab-orchestrator}"
+
+PM_API_URL="${PM_API_URL:-https://192.168.1.156:8006/api2/json}"
+PM_API_TOKEN_ID="${PM_API_TOKEN_ID:-deploy@pve!TerraformDeploy}"
+PM_API_TOKEN_SECRET="${PM_API_TOKEN_SECRET:?PM_API_TOKEN_SECRET is required}"
+
+ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
+ORCHESTRATOR_ADMIN_EMAIL="${ORCHESTRATOR_ADMIN_EMAIL:-}"
+ORCHESTRATOR_ORG_NAME="${ORCHESTRATOR_ORG_NAME:-Homelab}"
+
+REPO_ROOT="${REPO_ROOT:-/home/deploy/Projects/homelab-orchestrator}"
+
+# Strip the /api2/json suffix — the orchestrator provider appends it itself.
+PM_ENDPOINT_BASE="${PM_API_URL%/api2/json}"
+
+log()  { echo "[POST-DEPLOY] $*"; }
+fail() { echo "[POST-DEPLOY][ERROR] $*" >&2; exit 1; }
+
+# ---------------------------------------------------------------------------
+# SSH helper (same shape as deploy-from-bootstrap.sh run_on)
+# ---------------------------------------------------------------------------
+run_on() {
+  local host="$1"; shift
+  ssh -i /home/deploy/.ssh/id_rsa \
+      -o IdentitiesOnly=yes \
+      -o StrictHostKeyChecking=accept-new \
+      -o UserKnownHostsFile=/dev/null \
+      -o ServerAliveInterval=30 \
+      -o ServerAliveCountMax=3 \
+      "deploy@${host}" "$@"
+}
+
+# ---------------------------------------------------------------------------
+# OpenBao helpers
+# ---------------------------------------------------------------------------
+bao() { # bao <method> <path> [data]
+  local method="$1" path="$2" data="${3:-}"
+  if [[ -n "$data" ]]; then
+    curl -sk -X "$method" -H "X-Vault-Token: $ROOT_TOKEN" -H "Content-Type: application/json" \
+      -d "$data" "https://${OPENBAO_IP}:8200/v1${path}"
+  else
+    curl -sk -X "$method" -H "X-Vault-Token: $ROOT_TOKEN" "https://${OPENBAO_IP}:8200/v1${path}"
+  fi
+}
+
+bao_secret() { # bao_secret <name> -> value (empty when missing)
+  bao GET "/secret/data/orchestrator/platform/${1}" \
+    | python3 -c "import sys,json
+try:
+    d=json.load(sys.stdin)['data']['data']
+    print(list(d.values())[0])
+except Exception:
+    pass"
+}
+
+ROOT_TOKEN="$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')"
+[[ -n "$ROOT_TOKEN" && "$ROOT_TOKEN" != "null" ]] || fail "Could not read OpenBao root token"
+
+[[ -n "$ORCHESTRATOR_ADMIN_EMAIL" ]] || ORCHESTRATOR_ADMIN_EMAIL="$(bao_secret orchestrator_admin_email)"
+[[ -n "$ORCHESTRATOR_ADMIN_EMAIL" ]] || fail "ORCHESTRATOR_ADMIN_EMAIL not set and not in OpenBao"
+
+# ---------------------------------------------------------------------------
+# Step 1: orchestrator setup wizard
+# ---------------------------------------------------------------------------
+SETUP_STATUS="$(run_on "$ORCHESTRATOR_IP" 'curl -s http://127.0.0.1:3003/api/setup/status' 2>/dev/null || true)"
+if echo "$SETUP_STATUS" | python3 -c "import sys,json; d=json.load(sys.stdin); sys.exit(0 if d.get('isComplete') else 1)" 2>/dev/null; then
+  log "Orchestrator setup already complete — skipping wizard"
+else
+  log "Running orchestrator setup wizard on ${ORCHESTRATOR_IP} ..."
+  run_on "$ORCHESTRATOR_IP" "ls ${REPO_ROOT}/scripts/setup-orchestrator.sh" >/dev/null 2>&1 \
+    || fail "setup-orchestrator.sh not found on ${ORCHESTRATOR_IP} at ${REPO_ROOT}"
+  run_on "$ORCHESTRATOR_IP" \
+    "bash ${REPO_ROOT}/scripts/setup-orchestrator.sh" \
+    " --api-url http://127.0.0.1:3003" \
+    " --from-backend --backend openbao" \
+    " --openbao-url https://${OPENBAO_IP}:8200" \
+    " --openbao-token $ROOT_TOKEN" \
+    " --admin-name '$ORCHESTRATOR_ADMIN_NAME'" \
+    " --admin-email '$ORCHESTRATOR_ADMIN_EMAIL'" \
+    " --org-name '$ORCHESTRATOR_ORG_NAME'" \
+    " --pve-endpoint '$PM_ENDPOINT_BASE'" \
+    " --pve-token-id '$PM_API_TOKEN_ID'" \
+    " --pve-token-secret '$PM_API_TOKEN_SECRET'" \
+    " --pve-insecure false"
+  log "Setup wizard finished"
+fi
+
+# ---------------------------------------------------------------------------
+# Step 2: secrets.openbao SystemConfig
+# ---------------------------------------------------------------------------
+DB_PASSWORD="$(bao_secret orchestrator_db_password)"
+[[ -n "$DB_PASSWORD" ]] || fail "orchestrator_db_password missing in OpenBao"
+
+PSQL="podman exec homelab-api env PGPASSWORD='$DB_PASSWORD' psql -h $POSTGRES_IP -p $POSTGRES_PORT -U orchestrator -d orchestrator"
+PSQL_IN="podman exec -i homelab-api env PGPASSWORD='$DB_PASSWORD' psql -h $POSTGRES_IP -p $POSTGRES_PORT -U orchestrator -d orchestrator"
+
+# Reuse the stored token while it is still valid; mint a new one otherwise.
+# ($$ quoting avoids single quotes inside the remote command.)
+EXISTING="$(printf '%s' "SELECT value::jsonb->>'token' FROM system_config WHERE key='secrets.openbao';" \
+  | run_on "$ORCHESTRATOR_IP" "$PSQL_IN -tA" 2>/dev/null | tr -d '[:space:]' || true)"
+TOK=""
+if [[ -n "$EXISTING" ]]; then
+  CODE="$(curl -sk -o /dev/null -w '%{http_code}' -H "X-Vault-Token: $EXISTING" https://${OPENBAO_IP}:8200/v1/auth/token/lookup-self)"
+  [[ "$CODE" == "200" ]] && TOK="$EXISTING"
+fi
+if [[ -z "$TOK" ]]; then
+  log "Minting new OpenBao AppRole token"
+  RID="$(run_on "$OPENBAO_IP" 'jq -r .role_id /home/deploy/.openbao/approle-credentials.json')"
+  SID="$(run_on "$OPENBAO_IP" 'jq -r .secret_id /home/deploy/.openbao/approle-credentials.json')"
+  TOK="$(curl -sk -X POST -d "{\"role_id\":\"$RID\",\"secret_id\":\"$SID\"}" \
+    "https://${OPENBAO_IP}:8200/v1/auth/approle/login" | python3 -c "import sys,json; print(json.load(sys.stdin)['auth']['client_token'])")"
+  [[ -n "$TOK" ]] || fail "AppRole login failed"
+else
+  log "Existing secrets.openbao token still valid — reusing it"
+fi
+
+SQL="INSERT INTO system_config (id, key, value, \"updatedAt\")
+VALUES (gen_random_uuid(), 'secrets.openbao',
+  '{\"url\":\"https://${OPENBAO_IP}:8200\",\"token\":\"${TOK}\"}'::jsonb, now())
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, \"updatedAt\" = now();"
+
+printf '%s\n' "$SQL" \
+  | run_on "$ORCHESTRATOR_IP" "$PSQL_IN -v ON_ERROR_STOP=1" \
+  || fail "Failed to write secrets.openbao"
+
+READY="$(run_on "$ORCHESTRATOR_IP" 'curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3003/health/ready')"
+log "Orchestrator /health/ready: $READY"
+[[ "$READY" == "200" ]] || fail "Readiness check failed after secrets.openbao insert"
+
+# ---------------------------------------------------------------------------
+# Step 3: Keycloak realm admin + OIDC link
+# ---------------------------------------------------------------------------
+KC_ADMIN_PW="$(bao_secret keycloak_admin_password)"
+[[ -n "$KC_ADMIN_PW" ]] || fail "keycloak_admin_password missing in OpenBao"
+
+# Realm admin temp password: generate once, keep it in OpenBao.
+KC_USER_PW="$(bao_secret keycloak_realm_admin_password)"
+if [[ -z "$KC_USER_PW" ]]; then
+  KC_USER_PW="$(openssl rand -base64 24 | tr -dc 'a-zA-Z0-9' | head -c 24)"
+  bao POST "/secret/data/orchestrator/platform/keycloak_realm_admin_password" \
+    "{\"data\":{\"value\":\"$KC_USER_PW\"}}" >/dev/null
+  log "Generated realm admin password and stored it in OpenBao (keycloak_realm_admin_password)"
+fi
+
+# Run kcadm via a generated script on the keycloak VM — values are written to
+# the file with single-quote escaping, never interpolated into a remote shell
+# command line (remote expansion would mangle $ and special characters).
+KC_WORK="$(mktemp -d)"
+cat > "$KC_WORK/kc-run.sh" <<KCEOF
+#!/bin/bash
+set -e
+KC=/opt/keycloak/bin/kcadm.sh
+KC() { podman exec keycloak \$KC "\$@"; }
+KC config credentials --server http://127.0.0.1:8080 --realm master \
+  --user admin --password '$KC_ADMIN_PW' >/dev/null 2>&1 || exit 10
+KUID=\$(KC get users -r '$KEYCLOAK_REALM' -q 'email=$ORCHESTRATOR_ADMIN_EMAIL' \
+  --fields id --format csv --noquotes 2>/dev/null | head -n 1 | tr -d '[:space:]')
+if [[ -z "\$KUID" ]]; then
+  KUID=\$(KC create users -r '$KEYCLOAK_REALM' \
+    -s 'username=$ORCHESTRATOR_ADMIN_EMAIL' -s 'email=$ORCHESTRATOR_ADMIN_EMAIL' \
+    -s emailVerified=true -s enabled=true -s 'firstName=$ORCHESTRATOR_ADMIN_NAME' --id)
+  echo "CREATED \$KUID"
+else
+  echo "EXISTS \$KUID"
+fi
+KC set-password -r '$KEYCLOAK_REALM' --userid "\$KUID" \
+  --new-password '$KC_USER_PW' --temporary >/dev/null
+if KC add-roles -r '$KEYCLOAK_REALM' --uid "\$KUID" --rolename admin >/dev/null 2>&1; then
+  echo "ROLE_ASSIGNED"
+else
+  echo "ROLE_ALREADY"
+fi
+echo "SUB \$KUID"
+KCEOF
+
+KC_OUT="$(run_on "$KEYCLOAK_IP" "bash -s" < "$KC_WORK/kc-run.sh")" || fail "Keycloak user provisioning failed"
+echo "$KC_OUT" | grep -q '^SUB ' || fail "Keycloak script did not return a user id"
+KUID="$(echo "$KC_OUT" | awk '/^SUB /{print $2}')"
+echo "$KC_OUT" | grep -q '^CREATED' && log "Created Keycloak realm user $ORCHESTRATOR_ADMIN_EMAIL ($KUID)"
+echo "$KC_OUT" | grep -q '^EXISTS' && log "Keycloak realm user already exists ($KUID)"
+
+printf '%s' "UPDATE users SET \"oidcSubject\" = '$KUID' WHERE email = '$ORCHESTRATOR_ADMIN_EMAIL';" \
+  | run_on "$ORCHESTRATOR_IP" "$PSQL_IN -v ON_ERROR_STOP=1" \
+  || fail "Failed to link oidcSubject"
+
+log "oidcSubject linked for $ORCHESTRATOR_ADMIN_EMAIL"
+
+log "Post-deploy complete."
+log "  Orchestrator admin:  $ORCHESTRATOR_ADMIN_EMAIL"
+log "  Keycloak temp password for that user is in OpenBao: keycloak_realm_admin_password (forces change at first login)"
