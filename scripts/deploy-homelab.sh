@@ -1007,6 +1007,7 @@ Host bootstrap
     HostName ${BOOTSTRAP_IP}
     User deploy
     IdentityFile ${SSH_PRIVATE_KEY}
+    IdentityFile $HOME/.ssh/terraform-deploy
     IdentitiesOnly yes
     StrictHostKeyChecking accept-new
     UserKnownHostsFile /dev/null
