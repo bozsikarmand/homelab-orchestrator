@@ -1073,8 +1073,28 @@ bootstrap_rsync \
   --exclude='.env' \
   "$CORE_REPO_ROOT/" "bootstrap:/home/deploy/Projects/homelab-core/"
 
-bootstrap_rsync "$SSH_PRIVATE_KEY" "bootstrap:/home/deploy/.ssh/id_rsa"
-bootstrap_rsync "$SSH_PUBLIC_KEY" "bootstrap:/home/deploy/.ssh/id_rsa.pub"
+# Bootstrap -> service VM SSH must use a key that every VM authorizes across
+# deploy generations. Every VM cloud-init bakes ssh_public_keys = [temp-key,
+# terraform-deploy.pub], so the persistent terraform-deploy key is the stable
+# choice. The per-run temp key would leave existing VMs unreachable on any
+# re-run (their authorized_keys keep the previous generation's temp key).
+PERSISTENT_DEPLOY_KEY="$HOME/.ssh/terraform-deploy"
+if [[ ! -f "$PERSISTENT_DEPLOY_KEY" ]]; then
+  log_error "Persistent deploy key not found: ${PERSISTENT_DEPLOY_KEY}"
+  log_error "It is baked into every VM's authorized_keys — restore it before re-running."
+  exit 1
+fi
+# Re-encode the private key so its embedded public-key section matches the key
+# material (guards against mismatched key files, and makes ssh -i deterministic
+# on every client).
+cp "$PERSISTENT_DEPLOY_KEY" "$SECRETS_DIR/terraform-deploy-clean"
+chmod 600 "$SECRETS_DIR/terraform-deploy-clean"
+ssh-keygen -p -P '' -N '' -f "$SECRETS_DIR/terraform-deploy-clean" >/dev/null 2>&1 || true
+bootstrap_rsync "$SECRETS_DIR/terraform-deploy-clean" "bootstrap:/home/deploy/.ssh/id_rsa"
+rm -f "$SECRETS_DIR/terraform-deploy-clean"
+ssh-keygen -y -f "$PERSISTENT_DEPLOY_KEY" > "$SECRETS_DIR/terraform-deploy-clean.pub"
+bootstrap_rsync "$SECRETS_DIR/terraform-deploy-clean.pub" "bootstrap:/home/deploy/.ssh/id_rsa.pub"
+rm -f "$SECRETS_DIR/terraform-deploy-clean.pub"
 bootstrap_rsync "$SECRETS_DIR/ssh_public_keys.json" "bootstrap:/home/deploy/.ssh/ssh_public_keys.json"
 bootstrap_rsync "$SECRETS_DIR/ssh_public_keys.tfvars" "bootstrap:/home/deploy/.ssh/ssh_public_keys.tfvars"
 bootstrap_rsync "$BASTION_KEY" "bootstrap:/home/deploy/.ssh/homeserver"
