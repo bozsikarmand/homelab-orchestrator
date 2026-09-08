@@ -385,6 +385,7 @@ WIREGUARD_IP="192.168.100.112"
 MONITORING_IP="192.168.100.109"
 ARGOCD_IP="192.168.100.113"
 CEPH_RGW_IP="192.168.100.114"
+OPENBAO_IP="192.168.100.101"
 
 configure_tunnel_routes() {
   local account_id="$1"
@@ -397,11 +398,13 @@ configure_tunnel_routes() {
     --arg argocd "argocd.${domain}" \
     --arg rgw "rgw.${domain}" \
     --arg grafana "grafana.${domain}" \
+    --arg openbao "openbao.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
     --arg argocd_service "http://${ARGOCD_IP}:30080" \
     --arg rgw_service "http://${CEPH_RGW_IP}:8080" \
     --arg grafana_service "http://${MONITORING_IP}:3000" \
+    --arg openbao_service "https://${OPENBAO_IP}:8200" \
     '{
       config: {
         ingress: [
@@ -410,6 +413,7 @@ configure_tunnel_routes() {
           {hostname: $argocd, service: $argocd_service},
           {hostname: $rgw, service: $rgw_service},
           {hostname: $grafana, service: $grafana_service},
+          {hostname: $openbao, service: $openbao_service, originRequest: {noTLSVerify: true}},
           {service: "http_status:404"}
         ]
       }
@@ -665,6 +669,7 @@ upsert_dns_cname "$CF_ZONE_ID" "auth.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "argocd.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "rgw.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "grafana.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "openbao.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 
 create_access_app() {
   local account_id="$1"
@@ -753,6 +758,7 @@ create_access_app "$CF_ACCOUNT_ID" "Homelab Auth" "auth.${DOMAIN}" "$CF_ACCESS_E
 create_access_app "$CF_ACCOUNT_ID" "Homelab ArgoCD" "argocd.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab RGW" "rgw.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab Grafana" "grafana.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab OpenBao" "openbao.${DOMAIN}" "$CF_ACCESS_EMAIL"
 
 # Generate VPN secrets
 VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"
