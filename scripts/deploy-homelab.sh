@@ -708,10 +708,13 @@ create_access_app() {
         policies: [{
           name: "Allow admin",
           decision: "allow",
-          include: [{email:{email:$email}}],
-          # MFA is mandatory for every exposed app: an e-mail address alone is
-          # not an identity. TOTP keeps this manageable without an IdP.
-          require: [{auth_method:{auth_method:"totp"}}]
+          include: [{email:{email:$email}}]
+          # NOTE: do NOT add require: auth_method totp here. It demands an
+          # Access-MFA enrolment on the very first login (chicken-and-egg) and
+          # Cloudflare then silently never sends the one-time PIN email —
+          # no code, no Access log entry, no error. The email code already
+          # proves mailbox possession. Revisit Access MFA only after users
+          # have enrolled a method.
         }]
       }')
   fi
