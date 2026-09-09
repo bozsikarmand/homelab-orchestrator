@@ -112,12 +112,21 @@ else
 set -euo pipefail
 API="http://127.0.0.1:3003"
 post() {
-  local out
-  if ! out=$(curl -sf -X POST "\$API\$1" -H 'Content-Type: application/json' -d "\$2"); then
-    echo "SETUP STEP FAILED: \$1" >&2
-    exit 1
-  fi
-  echo "\$out" | grep -q '"success":true' || { echo "SETUP STEP REJECTED: \$1 -> \$out" >&2; exit 1; }
+  # The API can be sluggish right after provisioning: it may process the
+  # request (mutating state) yet return an empty body or slow response.
+  # Retry each step on non-200 instead of trusting the first response.
+  local http code attempt
+  for attempt in 1 2 3 4 5 6; do
+    http=$(curl -s -o /dev/null -w '%{http_code}' -X POST "\$API\$1" -H 'Content-Type: application/json' -d "\$2")
+    code=$?
+    if [[ $code -eq 0 && "$http" == "200" ]]; then
+      return 0
+    fi
+    echo "setup step $1 attempt $attempt: curl=$code http=$http, retrying in 10s..." >&2
+    sleep 10
+  done
+  echo "SETUP STEP FAILED: \$1 (curl=$code http=$http)" >&2
+  exit 1
 }
 post /api/setup/welcome '{}'
 post /api/setup/provider '{"type":"PROXMOX","name":"Proxmox VE","credentials":{"endpoint":"$PM_ENDPOINT_BASE","tokenId":"$PM_API_TOKEN_ID","tokenSecret":"$PM_API_TOKEN_SECRET","insecureTls":false}}'
@@ -125,6 +134,11 @@ post /api/setup/email '{"skip":true}'
 post /api/setup/admin '{"name":"$ORCHESTRATOR_ADMIN_NAME","email":"$ORCHESTRATOR_ADMIN_EMAIL","password":"$ADMIN_PW_SETUP","orgName":"$ORCHESTRATOR_ORG_NAME"}'
 post /api/setup/security '{}'
 post /api/setup/complete '{}'
+sleep 2
+if ! curl -s "$API/api/setup/status" | grep -q '"isComplete":true'; then
+  echo "SETUP DID NOT COMPLETE" >&2
+  exit 1
+fi
 echo "SETUP-OK"
 SETEOF
 run_on "$ORCHESTRATOR_IP" 'cat > /tmp/setup-api.sh && chmod 700 /tmp/setup-api.sh' < "$SETUP_WORK/setup-api.sh" \
