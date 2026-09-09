@@ -218,6 +218,13 @@ printf '%s' "UPDATE users SET \"oidcSubject\" = '$KUID' WHERE email = '$ORCHESTR
   || fail "Failed to link oidcSubject"
 
 log "oidcSubject linked for $ORCHESTRATOR_ADMIN_EMAIL"
+# Enforce MFA for the organisation: without it the UI never shows the TOTP
+# enrolment wizard (MfaEnrollmentGate) and accounts stay password-only.
+printf '%s' 'UPDATE organizations SET "requireMfa" = true;' \
+  | run_on "$ORCHESTRATOR_IP" "$PSQL_IN -v ON_ERROR_STOP=1" \
+  || fail "Failed to enable org MFA enforcement"
+log "Organisation MFA enforcement enabled (requireMfa=true)"
+
 
 log "Post-deploy complete."
 log "  Orchestrator admin:  $ORCHESTRATOR_ADMIN_EMAIL"
