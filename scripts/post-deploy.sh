@@ -101,22 +101,40 @@ if echo "$SETUP_STATUS" | python3 -c "import sys,json; d=json.load(sys.stdin); s
   log "Orchestrator setup already complete — skipping wizard"
 else
   log "Running orchestrator setup wizard on ${ORCHESTRATOR_IP} ..."
-  run_on "$ORCHESTRATOR_IP" "ls ${REPO_ROOT}/scripts/setup-orchestrator.sh" >/dev/null 2>&1 \
-    || fail "setup-orchestrator.sh not found on ${ORCHESTRATOR_IP} at ${REPO_ROOT}"
-  run_on "$ORCHESTRATOR_IP" \
-    "bash ${REPO_ROOT}/scripts/setup-orchestrator.sh" \
-    " --api-url http://127.0.0.1:3003" \
-    " --from-backend --backend openbao" \
-    " --openbao-url https://${OPENBAO_IP}:8200" \
-    " --openbao-token $ROOT_TOKEN" \
-    " --admin-name '$ORCHESTRATOR_ADMIN_NAME'" \
-    " --admin-email '$ORCHESTRATOR_ADMIN_EMAIL'" \
-    " --org-name '$ORCHESTRATOR_ORG_NAME'" \
-    " --pve-endpoint '$PM_ENDPOINT_BASE'" \
-    " --pve-token-id '$PM_API_TOKEN_ID'" \
-    " --pve-token-secret '$PM_API_TOKEN_SECRET'" \
-    " --pve-insecure false"
-  log "Setup wizard finished"
+  ADMIN_PW_SETUP="$(bao_secret orchestrator_admin_password)"
+  [[ -n "$ADMIN_PW_SETUP" ]] || fail "orchestrator_admin_password missing in OpenBao"
+  # Drive the setup REST API through a generated script — values are written
+  # to the file (never interpolated into a remote shell command line) and the
+  # whole step fails loudly instead of vanishing silently.
+  SETUP_WORK="$(mktemp -d)"
+  cat > "$SETUP_WORK/setup-api.sh" <<SETEOF
+#!/bin/bash
+set -euo pipefail
+API="http://127.0.0.1:3003"
+post() {
+  local out
+  if ! out=$(curl -sf -X POST "\$API\$1" -H 'Content-Type: application/json' -d "\$2"); then
+    echo "SETUP STEP FAILED: \$1" >&2
+    exit 1
+  fi
+  echo "\$out" | grep -q '"success":true' || { echo "SETUP STEP REJECTED: \$1 -> \$out" >&2; exit 1; }
+}
+post /api/setup/welcome '{}'
+post /api/setup/provider '{"type":"PROXMOX","name":"Proxmox VE","credentials":{"endpoint":"$PM_ENDPOINT_BASE","tokenId":"$PM_API_TOKEN_ID","tokenSecret":"$PM_API_TOKEN_SECRET","insecureTls":false}}'
+post /api/setup/email '{"skip":true}'
+post /api/setup/admin '{"name":"$ORCHESTRATOR_ADMIN_NAME","email":"$ORCHESTRATOR_ADMIN_EMAIL","password":"$ADMIN_PW_SETUP","orgName":"$ORCHESTRATOR_ORG_NAME"}'
+post /api/setup/security '{}'
+post /api/setup/complete '{}'
+echo "SETUP-OK"
+SETEOF
+run_on "$ORCHESTRATOR_IP" 'cat > /tmp/setup-api.sh && chmod 700 /tmp/setup-api.sh' < "$SETUP_WORK/setup-api.sh" \
+  || fail "Failed to upload setup script"
+SETUP_OUT="$(run_on "$ORCHESTRATOR_IP" 'bash /tmp/setup-api.sh')" \
+  || fail "Setup wizard failed: $SETUP_OUT"
+echo "$SETUP_OUT" | grep -q 'SETUP-OK' || fail "Setup wizard did not complete: $SETUP_OUT"
+run_on "$ORCHESTRATOR_IP" 'rm -f /tmp/setup-api.sh' || true
+rm -rf "$SETUP_WORK"
+log "Setup wizard finished"
 fi
 
 # ---------------------------------------------------------------------------
