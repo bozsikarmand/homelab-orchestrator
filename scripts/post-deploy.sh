@@ -135,7 +135,7 @@ post /api/setup/admin '{"name":"$ORCHESTRATOR_ADMIN_NAME","email":"$ORCHESTRATOR
 post /api/setup/security '{}'
 post /api/setup/complete '{}'
 sleep 2
-if ! curl -s "$API/api/setup/status" | grep -q '"isComplete":true'; then
+if ! curl -s "\$API/api/setup/status" | grep -q '"isComplete":true'; then
   echo "SETUP DID NOT COMPLETE" >&2
   exit 1
 fi
