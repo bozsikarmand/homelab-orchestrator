@@ -119,13 +119,13 @@ post() {
   for attempt in 1 2 3 4 5 6; do
     http=$(curl -s -o /dev/null -w '%{http_code}' -X POST "\$API\$1" -H 'Content-Type: application/json' -d "\$2")
     code=$?
-    if [[ $code -eq 0 && "$http" == "200" ]]; then
+    if [[ \$code -eq 0 && "\$http" == "200" ]]; then
       return 0
     fi
-    echo "setup step $1 attempt $attempt: curl=$code http=$http, retrying in 10s..." >&2
+    echo "setup step \$1 attempt \$attempt: curl=\$code http=\$http, retrying in 10s..." >&2
     sleep 10
   done
-  echo "SETUP STEP FAILED: \$1 (curl=$code http=$http)" >&2
+  echo "SETUP STEP FAILED: \$1 (curl=\$code http=\$http)" >&2
   exit 1
 }
 post /api/setup/welcome '{}'
