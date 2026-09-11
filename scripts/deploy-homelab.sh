@@ -79,6 +79,12 @@ load_config_file() {
   done
 }
 
+# Bitwarden Secrets Manager machine credentials (written by bws-setup.sh).
+if [[ -s "${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}" ]]; then
+  # shellcheck disable=SC1090
+  . "${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}"
+fi
+
 # Bitwarden Secrets Manager bootstrap: on a machine without local secrets,
 # pull them from BWS before anything else. This makes any machine with the
 # repo + a BWS machine-account token a fully functional deploy host.

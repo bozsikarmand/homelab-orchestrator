@@ -25,6 +25,13 @@
 #
 set -euo pipefail
 
+# Auto-source machine credentials (mode 600) — zero exports on trusted machines.
+BWS_ENV_FILE="${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}"
+if [[ -s "$BWS_ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  . "$BWS_ENV_FILE"
+fi
+
 CMD="${1:?usage: bws-secrets.sh push|fetch}"
 BWS_API_URL="${BWS_API_URL:-https://api.bitwarden.com}"
 BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:?BWS_ACCESS_TOKEN is required}"
