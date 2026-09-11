@@ -60,6 +60,24 @@ fail() { echo "[POST-DEPLOY][ERROR] $*" >&2; exit 1; }
 #     bash scripts/post-deploy.sh
 SSH_KEY="${POST_DEPLOY_SSH_KEY:-/home/deploy/.ssh/id_rsa}"
 JUMP="${POST_DEPLOY_JUMP:-}"
+
+# OpenBao reachability: on the bootstrap VM it is direct; from a workstation
+# (POST_DEPLOY_SSH_KEY set) open a background SSH tunnel and talk to it over
+# localhost instead.
+OPENBAO_IP="${OPENBAO_IP:-192.168.100.101}"
+if [[ -n "${POST_DEPLOY_SSH_KEY:-}" ]]; then
+  TUN_PID=""
+  ssh -f -N -i "$SSH_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+      -o UserKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes \
+      ${JUMP:+-o "ProxyCommand=$JUMP"} -L 18200:127.0.0.1:8200 \
+      "deploy@${OPENBAO_IP}" 2>/dev/null || fail "Could not open OpenBao SSH tunnel"
+  TUN_PID=$(pgrep -f "18200:127.0.0.1:8200" | head -n1 || true)
+  trap '[ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null || true' EXIT
+  sleep 2
+  BAO_BASE="http://127.0.0.1:18200"
+else
+  BAO_BASE="https://${OPENBAO_IP}:8200"
+fi
 run_on() {
   local host="$1"; shift
   local -a opts=(
@@ -81,9 +99,9 @@ bao() { # bao <method> <path> [data]
   local method="$1" path="$2" data="${3:-}"
   if [[ -n "$data" ]]; then
     curl -sk -X "$method" -H "X-Vault-Token: $ROOT_TOKEN" -H "Content-Type: application/json" \
-      -d "$data" "https://${OPENBAO_IP}:8200/v1${path}"
+      -d "$data" "$BAO_BASE/v1${path}"
   else
-    curl -sk -X "$method" -H "X-Vault-Token: $ROOT_TOKEN" "https://${OPENBAO_IP}:8200/v1${path}"
+    curl -sk -X "$method" -H "X-Vault-Token: $ROOT_TOKEN" "$BAO_BASE/v1${path}"
   fi
 }
 
@@ -152,7 +170,7 @@ EXISTING="$(printf '%s' "SELECT value::jsonb->>'token' FROM system_config WHERE 
   | run_on "$ORCHESTRATOR_IP" "$PSQL_IN -tA" 2>/dev/null | tr -d '[:space:]' || true)"
 TOK=""
 if [[ -n "$EXISTING" ]]; then
-  CODE="$(curl -sk -o /dev/null -w '%{http_code}' -H "X-Vault-Token: $EXISTING" https://${OPENBAO_IP}:8200/v1/auth/token/lookup-self)"
+  CODE="$(curl -sk -o /dev/null -w '%{http_code}' -H "X-Vault-Token: $EXISTING" "$BAO_BASE/v1/auth/token/lookup-self")"
   [[ "$CODE" == "200" ]] && TOK="$EXISTING"
 fi
 if [[ -z "$TOK" ]]; then
@@ -160,7 +178,7 @@ if [[ -z "$TOK" ]]; then
   RID="$(run_on "$OPENBAO_IP" 'jq -r .role_id /home/deploy/.openbao/approle-credentials.json')"
   SID="$(run_on "$OPENBAO_IP" 'jq -r .secret_id /home/deploy/.openbao/approle-credentials.json')"
   TOK="$(curl -sk -X POST -d "{\"role_id\":\"$RID\",\"secret_id\":\"$SID\"}" \
-    "https://${OPENBAO_IP}:8200/v1/auth/approle/login" | python3 -c "import sys,json; print(json.load(sys.stdin)['auth']['client_token'])")"
+    "$BAO_BASE/v1/auth/approle/login" | python3 -c "import sys,json; print(json.load(sys.stdin)['auth']['client_token'])")"
   [[ -n "$TOK" ]] || fail "AppRole login failed"
 else
   log "Existing secrets.openbao token still valid — reusing it"
