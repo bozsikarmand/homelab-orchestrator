@@ -42,7 +42,7 @@ ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
 ORCHESTRATOR_ADMIN_EMAIL="${ORCHESTRATOR_ADMIN_EMAIL:-}"
 ORCHESTRATOR_ORG_NAME="${ORCHESTRATOR_ORG_NAME:-Homelab}"
 
-REPO_ROOT="${REPO_ROOT:-/home/deploy/Projects/homelab-orchestrator}"
+REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 # Strip the /api2/json suffix — the orchestrator provider appends it itself.
 PM_ENDPOINT_BASE="${PM_API_URL%/api2/json}"
