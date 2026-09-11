@@ -42,9 +42,9 @@ SECRETS_DIR="${SECRETS_DIR:-/tmp/opencode}"
 log()  { echo "[BWS] $*"; }
 fail() { echo "[BWS][ERROR] $*" >&2; exit 1; }
 
-api() { # api <METHOD> <path> [body]
+api() { # api <METHOD> <path> [body] — fails loudly on non-2xx
   local method="$1" path="$2" body="${3:-}"
-  local -a args=(-sS -X "$method" -H "Authorization: Bearer $BWS_ACCESS_TOKEN" -H 'Content-Type: application/json')
+  local -a args=(-fsS -X "$method" -H "Authorization: Bearer $BWS_ACCESS_TOKEN" -H 'Content-Type: application/json')
   [[ -n "$body" ]] && args+=(-d "$body")
   curl "${args[@]}" "$BWS_API_URL$path"
 }
@@ -58,7 +58,7 @@ FILES=(
   "homelab-cf-tunnel-token:$SECRETS_DIR/cf-tunnel-token:600"
 )
 
-org_secrets_json() { api GET "/v1/secrets?organizationId=$BWS_ORGANIZATION_ID"; }
+org_secrets_json() { api GET "/v1/secrets?organizationId=$BWS_ORGANIZATION_ID" 2>/dev/null || true; }
 
 secret_id_by_key() { # secret_id_by_key <key> -> id or empty
   org_secrets_json | python3 -c "
