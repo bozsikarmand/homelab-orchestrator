@@ -282,19 +282,27 @@ get_or_create_tunnel() {
   fi
 
   # The create response no longer includes the token; fetch it separately.
+  # This endpoint has repeatedly hung for 120s+ during Cloudflare API
+  # instability while every other endpoint stayed healthy, so fall back to
+  # the locally cached token (saved on every successful run; tunnel tokens do
+  # not rotate) instead of aborting the whole deploy.
+  local tunnel_token=""
   local token_resp
-  token_resp=$(curl -sS \
+  token_resp=$(curl -sS --max-time 45 \
     -H "Authorization: Bearer ${CF_API_TOKEN}" \
     -H "Content-Type: application/json" \
     "${CF_API_BASE}/accounts/${account_id}/cfd_tunnel/${tunnel_id}/token" 2>&1 || true)
-  if ! echo "$token_resp" | jq -e '.success' >/dev/null 2>&1; then
-    log_error "Failed to retrieve Cloudflare tunnel token"
+  if echo "$token_resp" | jq -e '.success' >/dev/null 2>&1; then
+    tunnel_token=$(echo "$token_resp" | jq -r '.result // empty')
+  elif [[ -s "$SECRETS_DIR/cf-tunnel-token" ]]; then
+    tunnel_token=$(tr -d '[:space:]' < "$SECRETS_DIR/cf-tunnel-token")
+    log_warn "Tunnel token endpoint unavailable — using cached tunnel token"
+  else
+    log_error "Failed to retrieve Cloudflare tunnel token and no cached token exists"
     log_error "Response: ${token_resp}"
     log_error "Your API token needs 'Cloudflare Tunnel:Edit' or 'Cloudflare One Connector: cloudflared Write' at account level."
     exit 1
   fi
-  local tunnel_token
-  tunnel_token=$(echo "$token_resp" | jq -r '.result // empty')
 
   jq -n --arg id "$tunnel_id" --arg token "$tunnel_token" '{result:{id:$id,token:$token}}'
 }
@@ -684,6 +692,11 @@ if [[ "$DESTROY_ONLY" == "true" ]]; then
 fi
 
 CF_TUNNEL_TOKEN=$(echo "$TUNNEL_JSON" | jq -r '.result.token')
+# Persist the token for future runs (see get_or_create_tunnel fallback).
+if [[ -n "$CF_TUNNEL_TOKEN" && "$CF_TUNNEL_TOKEN" != "null" ]]; then
+  printf '%s' "$CF_TUNNEL_TOKEN" > "$SECRETS_DIR/cf-tunnel-token"
+  chmod 600 "$SECRETS_DIR/cf-tunnel-token"
+fi
 
 if [[ -z "$TUNNEL_ID" || "$TUNNEL_ID" == "null" || -z "$CF_TUNNEL_TOKEN" || "$CF_TUNNEL_TOKEN" == "null" ]]; then
   log_error "Failed to create or retrieve Cloudflare tunnel"
