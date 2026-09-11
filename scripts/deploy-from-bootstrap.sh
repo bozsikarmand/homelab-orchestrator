@@ -481,6 +481,11 @@ ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
 store_secret proxmox_token_id "$PM_API_TOKEN_ID"
 store_secret proxmox_token_secret "$PM_API_TOKEN_SECRET"
 store_secret cloudflare_api_token "${CF_API_TOKEN:-}"
+# Optional transactional email (Resend): keeps the API key across redeploys so
+# post-deploy can wire SMTP automatically. Config key: smtp_api_key.
+[[ -n "${SMTP_API_KEY:-}" ]] && store_secret smtp_pass "$SMTP_API_KEY" || true
+# SMTP sender address for post-deploy (only used when smtp_api_key is set).
+export SMTP_FROM="${SMTP_FROM:-noreply@${DOMAIN}}"
 store_secret orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
 store_secret orchestrator_org_name "$ORCHESTRATOR_ORG_NAME"
 

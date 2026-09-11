@@ -267,6 +267,51 @@ printf '%s' 'UPDATE organizations SET "requireMfa" = true;' \
   || fail "Failed to enable org MFA enforcement"
 log "Organisation MFA enforcement enabled (requireMfa=true)"
 
+# ---------------------------------------------------------------------------
+# Step 4: transactional email (SMTP)
+# ---------------------------------------------------------------------------
+# The Resend/API key lives in OpenBao (stored by deploy-from-bootstrap from
+# the smtp_api_key config key). Without it, email stays unconfigured - this
+# step simply skips.
+SMTP_PASS_VALUE="$(bao_secret smtp_pass || true)"
+if [[ -z "$SMTP_PASS_VALUE" ]]; then
+  log "No smtp_pass in OpenBao - skipping SMTP configuration"
+else
+  SMTP_HOST_VALUE="${SMTP_HOST:-smtp.resend.com}"
+  SMTP_PORT_VALUE="${SMTP_PORT:-465}"
+  SMTP_USER_VALUE="${SMTP_USER:-resend}"
+  SMTP_FROM_VALUE="${SMTP_FROM:-noreply@apex.armands.dev}"
+  log "Configuring SMTP (${SMTP_HOST_VALUE}:${SMTP_PORT_VALUE}, from ${SMTP_FROM_VALUE})"
+  SMTP_WORK="$(mktemp -d)"
+  {
+    printf 'SMTP_CFG_HOST=%q\n' "$SMTP_HOST_VALUE"
+    printf 'SMTP_CFG_PORT=%q\n' "$SMTP_PORT_VALUE"
+    printf 'SMTP_CFG_USER=%q\n' "$SMTP_USER_VALUE"
+    printf 'SMTP_CFG_FROM=%q\n' "$SMTP_FROM_VALUE"
+    printf 'SMTP_CFG_PASS=%q\n' "$SMTP_PASS_VALUE"
+    printf 'PGPASSWORD=%q\n' "$DB_PASSWORD"
+    printf 'POSTGRES_IP=%q\n' "$POSTGRES_IP"
+    printf 'POSTGRES_PORT=%q\n' "$POSTGRES_PORT"
+  } > "$SMTP_WORK/smtp-env.sh"
+  run_on "$ORCHESTRATOR_IP" 'cat > /tmp/smtp-env.sh && chmod 700 /tmp/smtp-env.sh' < "$SMTP_WORK/smtp-env.sh" \
+    || fail "Failed to upload SMTP env file"
+  run_on "$ORCHESTRATOR_IP" 'cat > /tmp/smtp-sql.py && chmod 700 /tmp/smtp-sql.py' < "$REPO_ROOT/scripts/smtp-config-sql.py" \
+    || fail "Failed to upload SMTP SQL generator"
+  run_on "$ORCHESTRATOR_IP" 'set -a; . /tmp/smtp-env.sh; set +a; python3 /tmp/smtp-sql.py | podman exec -i homelab-api env PGPASSWORD="$PGPASSWORD" psql -h "$POSTGRES_IP" -p "$POSTGRES_PORT" -U orchestrator -d orchestrator -v ON_ERROR_STOP=1; rc=$?; rm -f /tmp/smtp-env.sh /tmp/smtp-sql.py; exit $rc' \
+    || fail "Failed to write SMTP config"
+  rm -rf "$SMTP_WORK"
+  run_on "$ORCHESTRATOR_IP" 'podman restart homelab-api >/dev/null' || fail "Failed to restart API after SMTP config"
+  READY=000
+  for _ in $(seq 1 30); do
+    READY="$(run_on "$ORCHESTRATOR_IP" 'curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3003/health/ready' 2>/dev/null || echo 000)"
+    [[ "$READY" == "200" ]] && break
+    sleep 5
+  done
+  [[ "$READY" == "200" ]] || fail "API not ready after SMTP restart"
+  log "SMTP configured and API healthy"
+fi
+
+
 
 log "Post-deploy complete."
 log "  Orchestrator admin:  $ORCHESTRATOR_ADMIN_EMAIL"
