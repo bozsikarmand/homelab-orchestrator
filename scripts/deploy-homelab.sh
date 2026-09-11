@@ -193,27 +193,44 @@ log_info "Deploy branch: ${DEPLOY_BRANCH}"
 # ---------------------------------------------------------------------------
 CF_API_BASE="https://api.cloudflare.com/client/v4"
 
+# The Cloudflare API occasionally returns transient 5xx/524 errors (and
+# transient spurious permission errors) during platform instability. Retry
+# idempotent-safe reads and upserts instead of aborting the whole deploy.
+cf_retry() {
+  local attempt out
+  for attempt in 1 2 3 4 5; do
+    if out=$("$@" 2>&1); then
+      printf '%s' "$out"
+      return 0
+    fi
+    log_info "Cloudflare API attempt ${attempt}/5 failed, retrying in 20s..."
+    sleep 20
+  done
+  printf '%s' "$out"
+  return 1
+}
+
 cf_get() {
   local path="$1"
-  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}${path}"
+  cf_retry curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" "${CF_API_BASE}${path}"
 }
 
 cf_post() {
   local path="$1"
   local body="$2"
-  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X POST "${CF_API_BASE}${path}" -d "$body"
+  cf_retry curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X POST "${CF_API_BASE}${path}" -d "$body"
 }
 
 cf_put() {
   local path="$1"
   local body="$2"
-  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X PUT "${CF_API_BASE}${path}" -d "$body"
+  cf_retry curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X PUT "${CF_API_BASE}${path}" -d "$body"
 }
 
 cf_patch() {
   local path="$1"
   local body="$2"
-  curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X PATCH "${CF_API_BASE}${path}" -d "$body"
+  cf_retry curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" -H "Content-Type: application/json" -X PATCH "${CF_API_BASE}${path}" -d "$body"
 }
 
 get_account_id() {
