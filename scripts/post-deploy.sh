@@ -53,15 +53,25 @@ fail() { echo "[POST-DEPLOY][ERROR] $*" >&2; exit 1; }
 # ---------------------------------------------------------------------------
 # SSH helper (same shape as deploy-from-bootstrap.sh run_on)
 # ---------------------------------------------------------------------------
+# SSH to a service VM. Defaults suit running ON the bootstrap VM; from a
+# workstation set POST_DEPLOY_SSH_KEY and POST_DEPLOY_JUMP instead:
+#   POST_DEPLOY_SSH_KEY=~/.ssh/terraform-deploy \
+#   POST_DEPLOY_JUMP='ssh -i ~/.ssh/homeserver.pub -W %h:%p root@192.168.1.156' \
+#     bash scripts/post-deploy.sh
+SSH_KEY="${POST_DEPLOY_SSH_KEY:-/home/deploy/.ssh/id_rsa}"
+JUMP="${POST_DEPLOY_JUMP:-}"
 run_on() {
   local host="$1"; shift
-  ssh -i /home/deploy/.ssh/id_rsa \
-      -o IdentitiesOnly=yes \
-      -o StrictHostKeyChecking=accept-new \
-      -o UserKnownHostsFile=/dev/null \
-      -o ServerAliveInterval=30 \
-      -o ServerAliveCountMax=3 \
-      "deploy@${host}" "$@"
+  local -a opts=(
+      -i "$SSH_KEY"
+      -o IdentitiesOnly=yes
+      -o StrictHostKeyChecking=accept-new
+      -o UserKnownHostsFile=/dev/null
+      -o ServerAliveInterval=30
+      -o ServerAliveCountMax=3
+  )
+  [[ -n "$JUMP" ]] && opts+=(-o "ProxyCommand=$JUMP")
+  ssh "${opts[@]}" "deploy@${host}" "$@"
 }
 
 # ---------------------------------------------------------------------------
