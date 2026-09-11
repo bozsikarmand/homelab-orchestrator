@@ -111,6 +111,15 @@ else
 #!/bin/bash
 set -euo pipefail
 API="http://127.0.0.1:3003"
+# The deploy's final compose recreate restarts the API container; post-deploy
+# can start before it listens. Wait for readiness first (up to 5 minutes).
+READY=000
+for i in $(seq 1 60); do
+  READY=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$API/health/live" 2>/dev/null || echo 000)
+  [[ "$READY" == "200" ]] && break
+  sleep 5
+done
+[[ "$READY" == "200" ]] || { echo "API did not become ready on $API (last=$READY)" >&2; exit 1; }
 post() {
   # The API can be sluggish right after provisioning: it may process the
   # request (mutating state) yet return an empty body or slow response.
