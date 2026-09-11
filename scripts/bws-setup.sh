@@ -9,17 +9,17 @@ set -euo pipefail
 ENV_FILE="${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}"
 
 if [[ -s "$ENV_FILE" ]]; then
-  echo "A bws.env mar letezik: $ENV_FILE"
-  read -r -p "Felulirjam? [y/N] " ans
-  [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "Megszakitva."; exit 0; }
+  echo "bws.env already exists: $ENV_FILE"
+  read -r -p "Overwrite it? [y/N] " ans
+  [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "Aborted."; exit 0; }
 fi
 
 mkdir -p "$(dirname "$ENV_FILE")"
 
-read -r -p "BWS access token (0.... a machine accountbol): " tok
+read -r -p "BWS access token (0.... from the machine account): " tok
 read -r -p "Organization ID (UUID): " org
 read -r -p "API host [https://api.bitwarden.com]: " api
-read -r -p "Project ID (csak push-hez kell, Enter = ures): " proj
+read -r -p "Project ID (only needed for push, Enter to skip): " proj
 
 api="${api:-https://api.bitwarden.com}"
 
@@ -30,5 +30,5 @@ api="${api:-https://api.bitwarden.com}"
   [[ -n "$proj" ]] && printf 'BWS_PROJECT_ID=%q\n' "$proj"
 } > "$ENV_FILE"
 chmod 600 "$ENV_FILE"
-echo "Kesz: $ENV_FILE (600)"
-echo "Ezutan: scripts/bws-secrets.sh push   # titkok feltoltese"
+echo "Done: $ENV_FILE (600)"
+echo "Next: scripts/bws-secrets.sh push   # upload the secrets"
