@@ -66,15 +66,21 @@ JUMP="${POST_DEPLOY_JUMP:-}"
 # localhost instead.
 OPENBAO_IP="${OPENBAO_IP:-192.168.100.101}"
 if [[ -n "${POST_DEPLOY_SSH_KEY:-}" ]]; then
-  TUN_PID=""
-  ssh -f -N -i "$SSH_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
-      -o UserKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes \
+  ssh -N -i "$SSH_KEY" -o BatchMode=yes -o IdentitiesOnly=yes \
+      -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null \
+      -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
       ${JUMP:+-o "ProxyCommand=$JUMP"} -L 18200:127.0.0.1:8200 \
-      "deploy@${OPENBAO_IP}" 2>/dev/null || fail "Could not open OpenBao SSH tunnel"
-  TUN_PID=$(pgrep -f "18200:127.0.0.1:8200" | head -n1 || true)
-  trap '[ -n "$TUN_PID" ] && kill "$TUN_PID" 2>/dev/null || true' EXIT
-  sleep 2
+      "deploy@${OPENBAO_IP}" 2>/dev/null &
+  TUN_PID=$!
+  trap 'kill "$TUN_PID" 2>/dev/null || true' EXIT
   BAO_BASE="http://127.0.0.1:18200"
+  READY=000
+  for _ in $(seq 1 10); do
+    READY=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$BAO_BASE/v1/sys/health" 2>/dev/null || echo 000)
+    [[ "$READY" != "000" ]] && break
+    sleep 1
+  done
+  [[ "$READY" != "000" ]] || fail "Could not open OpenBao SSH tunnel"
 else
   BAO_BASE="https://${OPENBAO_IP}:8200"
 fi
