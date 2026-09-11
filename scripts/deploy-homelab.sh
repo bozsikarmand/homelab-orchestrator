@@ -352,7 +352,7 @@ REMOTEEOF
          -o StrictHostKeyChecking=accept-new \
          -o UserKnownHostsFile=/dev/null \
          -o IdentitiesOnly=yes \
-         -i "$bastion_key" \
+         -i "$bastion_key" -i "${bastion_key}.pub" \
          "root@${pm_host}" \
          "$remote_script"; then
     log_error "Failed to destroy existing VMs on ${pm_host} (see FAILED list above)"
@@ -652,6 +652,20 @@ check_cf_tunnel_permissions "$CF_ACCOUNT_ID"
 
 TUNNEL_JSON=$(get_or_create_tunnel "$CF_ACCOUNT_ID" "$TUNNEL_NAME")
 TUNNEL_ID=$(echo "$TUNNEL_JSON" | jq -r '.result.id')
+# --destroy runs BEFORE any Cloudflare API work: destroying VMs must never
+# depend on the CF API (a transient 524/permission hiccup once aborted the
+# destroy and left the stack half-deleted). Uses the agent-served bastion key
+# (offer the .pub identity so no passphrase prompt is needed).
+if [[ "$DESTROY_ONLY" == "true" ]]; then
+  EARLY_BASTION="${BASTION_KEY:-$HOME/.ssh/homeserver}"
+  EARLY_PM_HOST="${PM_API_URL#https://}"
+  EARLY_PM_HOST="${EARLY_PM_HOST%%:*}"
+  EARLY_PM_HOST="${EARLY_PM_HOST%%/*}"
+  destroy_existing_vms "$PM_NODE" "$EARLY_BASTION" "$EARLY_PM_HOST"
+  log_info "Destroy complete. Exiting."
+  exit 0
+fi
+
 CF_TUNNEL_TOKEN=$(echo "$TUNNEL_JSON" | jq -r '.result.token')
 
 if [[ -z "$TUNNEL_ID" || "$TUNNEL_ID" == "null" || -z "$CF_TUNNEL_TOKEN" || "$CF_TUNNEL_TOKEN" == "null" ]]; then
@@ -869,12 +883,7 @@ PM_HOST="${PM_HOST%%:*}"
 PM_HOST="${PM_HOST%%/*}"
 ORIGINAL_BASTION_KEY="$BASTION_KEY"
 
-# If requested, destroy all existing project VMs before creating anything new.
-if [[ "$DESTROY_ONLY" == "true" ]]; then
-  destroy_existing_vms "$PM_NODE" "$ORIGINAL_BASTION_KEY" "$PM_HOST"
-  log_info "Destroy complete. Exiting."
-  exit 0
-fi
+# (The --destroy early-exit lives in the Cloudflare section above.)
 
 BASTION_KEY_PREFIX="$SECRETS_DIR/homelab-bastion"
 
