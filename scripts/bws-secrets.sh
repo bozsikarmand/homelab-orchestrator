@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
 #
 # Sync homelab bootstrap secrets with Bitwarden Secrets Manager (cloud).
-# This is the "carry nothing" layer: a fresh machine only needs this repo,
-# a BWS machine-account access token (BWS_ACCESS_TOKEN) and the organisation
-# id (BWS_ORGANIZATION_ID) — every other secret is pulled on demand.
+# This is the "carry nothing" layer: a fresh machine only needs this repo
+# and a BWS machine-account access token — every other secret is pulled
+# on demand. Uses the official `bws` CLI (pinned release, auto-downloaded
+# like the terraform binary) because the raw REST paths drift between
+# server versions while the maintained client stays correct.
 #
 # Usage:
-#   BWS_ACCESS_TOKEN=... BWS_ORGANIZATION_ID=... scripts/bws-secrets.sh push
-#   BWS_ACCESS_TOKEN=... BWS_ORGANIZATION_ID=... scripts/bws-secrets.sh fetch
+#   scripts/bws-secrets.sh push
+#   scripts/bws-secrets.sh fetch
 #
-# Optional env:
-#   BWS_API_URL        default https://api.bitwarden.com (use
-#                      https://api.bitwarden.eu for EU accounts)
-#   BWS_PROJECT_ID     required for push (secrets are created in this project)
-#   DEPLOY_CONFIG      default ~/.config/homelab/deploy-config.json
-#   SECRETS_DIR        default /tmp/opencode (local cache dir)
+# Configuration (auto-sourced from ~/.config/homelab/bws.env if present):
+#   BWS_ACCESS_TOKEN    machine-account access token (required)
+#   BWS_PROJECT_ID      project that holds the secrets (required)
+#   BWS_ORGANIZATION_ID kept for reference (not used by the CLI commands)
+#   BWS_API_URL         only used when downloading the CLI (default:
+#                       https://github.com — the CLI itself knows its servers;
+#                       set BWS_SERVER_NAME=self-host? not supported here)
+#   BWS_BIN             path to an existing bws binary (skips the download)
+#   DEPLOY_CONFIG       default ~/.config/homelab/deploy-config.json
+#   SECRETS_DIR         default /tmp/opencode (local cache dir)
 #
 # Secret keys in BWS:
 #   homelab-deploy-config          the deploy-config.json content
@@ -33,23 +39,40 @@ if [[ -s "$BWS_ENV_FILE" ]]; then
 fi
 
 CMD="${1:?usage: bws-secrets.sh push|fetch}"
-BWS_API_URL="${BWS_API_URL:-https://api.bitwarden.com}"
-BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:?BWS_ACCESS_TOKEN is required}"
-BWS_ORGANIZATION_ID="${BWS_ORGANIZATION_ID:?BWS_ORGANIZATION_ID is required}"
+BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:?BWS_ACCESS_TOKEN is required (scripts/bws-setup.sh writes bws.env)}"
+BWS_PROJECT_ID="${BWS_PROJECT_ID:?BWS_PROJECT_ID is required (scripts/bws-setup.sh writes bws.env)}"
 DEPLOY_CONFIG="${DEPLOY_CONFIG:-$HOME/.config/homelab/deploy-config.json}"
 SECRETS_DIR="${SECRETS_DIR:-/tmp/opencode}"
+BWS_VERSION="${BWS_VERSION:-2.1.0}"
 
 log()  { echo "[BWS] $*"; }
 fail() { echo "[BWS][ERROR] $*" >&2; exit 1; }
 
-api() { # api <METHOD> <path> [body] — fails loudly on non-2xx
-  local method="$1" path="$2" body="${3:-}"
-  local -a args=(-fsS -X "$method" -H "Authorization: Bearer $BWS_ACCESS_TOKEN" -H 'Content-Type: application/json')
-  [[ -n "$body" ]] && args+=(-d "$body")
-  curl "${args[@]}" "$BWS_API_URL$path"
-}
+# ---------------------------------------------------------------------------
+# bws CLI resolution (pinned release, cached next to the other deploy tools)
+# ---------------------------------------------------------------------------
+BWS_BIN="${BWS_BIN:-}"
+if [[ -z "$BWS_BIN" ]]; then
+  # Prefer the pinned download over anything found in PATH: an outdated
+  # system-wide bws (observed: v1.0.0 from 2024) speaks removed API paths
+  # and every call 404s against current servers.
+  BWS_DIR="$SECRETS_DIR/bws-bin"
+  BWS_BIN="$BWS_DIR/bws"
+  if [[ ! -x "$BWS_BIN" ]]; then
+    mkdir -p "$BWS_DIR"
+    log "downloading bws CLI v$BWS_VERSION..."
+    curl -fsSL -o "$BWS_DIR/bws.zip" \
+      "https://github.com/bitwarden/sdk-sm/releases/download/bws-v$BWS_VERSION/bws-x86_64-unknown-linux-gnu-$BWS_VERSION.zip" \
+      || fail "could not download the bws CLI (set BWS_BIN to a local binary)"
+    (cd "$BWS_DIR" && unzip -o -q bws.zip && rm -f bws.zip)
+    [[ -f "$BWS_BIN" ]] || fail "bws archive did not contain the binary"
+    chmod +x "$BWS_BIN"
+  fi
+fi
 
-# Map of BWS secret key -> local absolute path.
+bws() { BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" "$@"; }
+
+# Map of BWS secret key -> local absolute path -> mode.
 FILES=(
   "homelab-deploy-config:$DEPLOY_CONFIG:600"
   "homelab-ssh-homeserver:$HOME/.ssh/homeserver:600"
@@ -58,14 +81,13 @@ FILES=(
   "homelab-cf-tunnel-token:$SECRETS_DIR/cf-tunnel-token:600"
 )
 
-org_secrets_json() { api GET "/v1/secrets?organizationId=$BWS_ORGANIZATION_ID" 2>/dev/null || true; }
-
-secret_id_by_key() { # secret_id_by_key <key> -> id or empty
-  org_secrets_json | python3 -c "
+# key -> secret id lookup from the project listing (JSON: [{id,key,...}])
+secret_id_by_key() {
+  bws secret list "$BWS_PROJECT_ID" | python3 -c "
 import sys, json
 key = sys.argv[1]
 try:
-    for s in json.load(sys.stdin)['data']:
+    for s in json.load(sys.stdin):
         if s.get('key') == key:
             print(s['id'])
 except Exception:
@@ -75,19 +97,18 @@ except Exception:
 
 case "$CMD" in
   push)
-    BWS_PROJECT_ID="${BWS_PROJECT_ID:?BWS_PROJECT_ID is required for push}"
     for entry in "${FILES[@]}"; do
       key="${entry%%:*}"; rest="${entry#*:}"; path="${rest%:*}"
       [[ -f "$path" ]] || { log "skip $key (local file missing: $path)"; continue; }
       value="$(cat "$path")"
       id="$(secret_id_by_key "$key")"
       if [[ -n "$id" ]]; then
-        api PATCH "/v1/secrets/$id" "$(python3 -c 'import json,sys; print(json.dumps({"key": sys.argv[1], "value": sys.argv[2], "projectIds": [sys.argv[3]], "note": "managed by bws-secrets.sh"}))' "$key" "$value" "$BWS_PROJECT_ID")" >/dev/null \
-          || fail "failed to update $key"
+        bws secret edit "$id" --value "$value" >/dev/null || fail "failed to update $key"
         log "updated $key"
       else
-        api POST "/v1/secrets" "$(python3 -c 'import json,sys; print(json.dumps({"key": sys.argv[1], "value": sys.argv[2], "projectIds": [sys.argv[3]], "note": "managed by bws-secrets.sh"}))' "$key" "$value" "$BWS_PROJECT_ID")" >/dev/null \
-          || fail "failed to create $key"
+        # `--` stops option parsing: private keys start with "-----BEGIN"
+        # which clap would otherwise read as flags.
+        bws secret create -- "$key" "$value" "$BWS_PROJECT_ID" >/dev/null || fail "failed to create $key"
         log "created $key"
       fi
     done
@@ -99,7 +120,7 @@ case "$CMD" in
       id="$(secret_id_by_key "$key")"
       [[ -n "$id" ]] || { log "skip $key (not in BWS)"; continue; }
       mkdir -p "$(dirname "$path")"
-      api GET "/v1/secrets/$id" | python3 -c "
+      bws secret get "$id" | python3 -c "
 import sys, json
 try:
     print(json.load(sys.stdin)['value'], end='')
