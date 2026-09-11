@@ -103,61 +103,28 @@ else
   log "Running orchestrator setup wizard on ${ORCHESTRATOR_IP} ..."
   ADMIN_PW_SETUP="$(bao_secret orchestrator_admin_password)"
   [[ -n "$ADMIN_PW_SETUP" ]] || fail "orchestrator_admin_password missing in OpenBao"
-  # Drive the setup REST API through a generated script — values are written
-  # to the file (never interpolated into a remote shell command line) and the
-  # whole step fails loudly instead of vanishing silently.
+  # Drive the setup REST API via the committed setup-api.sh script. Values
+  # travel in an env file built with printf %q (binary-safe, no remote shell
+  # interpolation) — never inline in a command line.
   SETUP_WORK="$(mktemp -d)"
-  cat > "$SETUP_WORK/setup-api.sh" <<SETEOF
-#!/bin/bash
-set -euo pipefail
-API="http://127.0.0.1:3003"
-# The deploy's final compose recreate restarts the API container; post-deploy
-# can start before it listens. Wait for readiness first (up to 5 minutes).
-READY=000
-for i in $(seq 1 60); do
-  READY=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$API/health/live" 2>/dev/null || echo 000)
-  [[ "$READY" == "200" ]] && break
-  sleep 5
-done
-[[ "$READY" == "200" ]] || { echo "API did not become ready on $API (last=$READY)" >&2; exit 1; }
-post() {
-  # The API can be sluggish right after provisioning: it may process the
-  # request (mutating state) yet return an empty body or slow response.
-  # Retry each step on non-200 instead of trusting the first response.
-  local http code attempt
-  for attempt in 1 2 3 4 5 6; do
-    http=$(curl -s -o /dev/null -w '%{http_code}' -X POST "\$API\$1" -H 'Content-Type: application/json' -d "\$2")
-    code=$?
-    if [[ \$code -eq 0 && "\$http" == "200" ]]; then
-      return 0
-    fi
-    echo "setup step \$1 attempt \$attempt: curl=\$code http=\$http, retrying in 10s..." >&2
-    sleep 10
-  done
-  echo "SETUP STEP FAILED: \$1 (curl=\$code http=\$http)" >&2
-  exit 1
-}
-post /api/setup/welcome '{}'
-post /api/setup/provider '{"type":"PROXMOX","name":"Proxmox VE","credentials":{"endpoint":"$PM_ENDPOINT_BASE","tokenId":"$PM_API_TOKEN_ID","tokenSecret":"$PM_API_TOKEN_SECRET","insecureTls":false}}'
-post /api/setup/email '{"skip":true}'
-post /api/setup/admin '{"name":"$ORCHESTRATOR_ADMIN_NAME","email":"$ORCHESTRATOR_ADMIN_EMAIL","password":"$ADMIN_PW_SETUP","orgName":"$ORCHESTRATOR_ORG_NAME"}'
-post /api/setup/security '{}'
-post /api/setup/complete '{}'
-sleep 2
-if ! curl -s "\$API/api/setup/status" | grep -q '"isComplete":true'; then
-  echo "SETUP DID NOT COMPLETE" >&2
-  exit 1
-fi
-echo "SETUP-OK"
-SETEOF
-run_on "$ORCHESTRATOR_IP" 'cat > /tmp/setup-api.sh && chmod 700 /tmp/setup-api.sh' < "$SETUP_WORK/setup-api.sh" \
-  || fail "Failed to upload setup script"
-SETUP_OUT="$(run_on "$ORCHESTRATOR_IP" 'bash /tmp/setup-api.sh')" \
-  || fail "Setup wizard failed: $SETUP_OUT"
-echo "$SETUP_OUT" | grep -q 'SETUP-OK' || fail "Setup wizard did not complete: $SETUP_OUT"
-run_on "$ORCHESTRATOR_IP" 'rm -f /tmp/setup-api.sh' || true
-rm -rf "$SETUP_WORK"
-log "Setup wizard finished"
+  {
+    printf 'SETUP_ADMIN_NAME=%q\n' "$ORCHESTRATOR_ADMIN_NAME"
+    printf 'SETUP_ADMIN_EMAIL=%q\n' "$ORCHESTRATOR_ADMIN_EMAIL"
+    printf 'SETUP_ADMIN_PASSWORD=%q\n' "$ADMIN_PW_SETUP"
+    printf 'SETUP_ORG_NAME=%q\n' "$ORCHESTRATOR_ORG_NAME"
+    printf 'SETUP_PVE_ENDPOINT=%q\n' "$PM_ENDPOINT_BASE"
+    printf 'SETUP_PVE_TOKEN_ID=%q\n' "$PM_API_TOKEN_ID"
+    printf 'SETUP_PVE_TOKEN_SECRET=%q\n' "$PM_API_TOKEN_SECRET"
+  } > "$SETUP_WORK/setup-env.sh"
+  run_on "$ORCHESTRATOR_IP" 'cat > /tmp/setup-env.sh && chmod 700 /tmp/setup-env.sh' < "$SETUP_WORK/setup-env.sh" \
+    || fail "Failed to upload setup env file"
+  run_on "$ORCHESTRATOR_IP" 'cat > /tmp/setup-api.sh && chmod 700 /tmp/setup-api.sh' < "$REPO_ROOT/scripts/setup-api.sh" \
+    || fail "Failed to upload setup script"
+  SETUP_OUT="$(run_on "$ORCHESTRATOR_IP" 'set -a; . /tmp/setup-env.sh; set +a; bash /tmp/setup-api.sh; rc=$?; rm -f /tmp/setup-api.sh /tmp/setup-env.sh; exit $rc')" \
+    || fail "Setup wizard failed: $SETUP_OUT"
+  echo "$SETUP_OUT" | grep -q 'SETUP-OK' || fail "Setup wizard did not complete: $SETUP_OUT"
+  rm -rf "$SETUP_WORK"
+  log "Setup wizard finished"
 fi
 
 # ---------------------------------------------------------------------------
