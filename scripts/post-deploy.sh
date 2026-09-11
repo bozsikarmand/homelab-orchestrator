@@ -73,7 +73,7 @@ if [[ -n "${POST_DEPLOY_SSH_KEY:-}" ]]; then
       "deploy@${OPENBAO_IP}" 2>/dev/null &
   TUN_PID=$!
   trap 'kill "$TUN_PID" 2>/dev/null || true' EXIT
-  BAO_BASE="http://127.0.0.1:18200"
+  BAO_BASE="https://127.0.0.1:18200"   # OpenBao serves TLS even on loopback; bao() curls with -k
   READY=000
   for _ in $(seq 1 10); do
     READY=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$BAO_BASE/v1/sys/health" 2>/dev/null || echo 000)
