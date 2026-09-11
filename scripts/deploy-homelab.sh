@@ -79,6 +79,20 @@ load_config_file() {
   done
 }
 
+# Bitwarden Secrets Manager bootstrap: on a machine without local secrets,
+# pull them from BWS before anything else. This makes any machine with the
+# repo + a BWS machine-account token a fully functional deploy host.
+if [[ -n "${BWS_ACCESS_TOKEN:-}" && -n "${BWS_ORGANIZATION_ID:-}" && -x "$REPO_ROOT/scripts/bws-secrets.sh" ]]; then
+  if [[ -z "$CONFIG_FILE" || ! -s "$CONFIG_FILE" ]]; then
+    log_info "No local deploy config — fetching bootstrap secrets from Bitwarden Secrets Manager..."
+    "$REPO_ROOT/scripts/bws-secrets.sh" fetch || {
+      log_error "BWS fetch failed (check BWS_ACCESS_TOKEN / BWS_ORGANIZATION_ID / BWS_API_URL)"
+      exit 1
+    }
+    CONFIG_FILE="${CONFIG_FILE:-$HOME/.config/homelab/deploy-config.json}"
+  fi
+fi
+
 if [[ -n "$CONFIG_FILE" ]]; then
   load_config_file "$CONFIG_FILE"
 fi
