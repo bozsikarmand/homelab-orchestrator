@@ -650,6 +650,7 @@ bootstrapRouter.get('/me', authenticate, async (req, res, next) => {
         orgMemberships: {
           include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
         },
+        mfaMethods: { where: { verified: true }, select: { id: true } },
       },
     });
 
@@ -670,6 +671,7 @@ bootstrapRouter.get('/me', authenticate, async (req, res, next) => {
       },
       orgs: user.orgMemberships.map((m) => m.org),
       currentOrg,
+      mfaEnrolled: user.mfaMethods.length > 0,
     });
   } catch (error) {
     next(error);

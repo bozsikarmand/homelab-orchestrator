@@ -181,46 +181,6 @@ sessionRouter.delete('/sessions/:id', authenticate, async (req, res) => {
   }
 });
 
-// Get current user
-sessionRouter.get('/me', authenticate, async (req, res) => {
-  try {
-    const user = await userRepository.findUnique({
-      where: { id: req.user!.userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        isPlatformAdmin: true,
-        createdAt: true,
-        orgMemberships: {
-          include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
-        },
-        mfaMethods: { where: { verified: true }, select: { id: true } },
-      },
-    });
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    res.json({
-      ...user,
-      mfaEnrolled: user.mfaMethods.length > 0,
-      orgs: user.orgMemberships.map((m) => ({
-        id: m.org.id,
-        name: m.org.name,
-        slug: m.org.slug,
-        role: m.role,
-        requireMfa: m.org.requireMfa,
-      })),
-    });
-  } catch (error) {
-    logger.error('Failed to get user:', error);
-    res.status(500).json({ error: 'Failed to get user' });
-  }
-});
-
-// Get current user's notification preferences
 sessionRouter.get('/me/notifications', authenticate, async (req, res) => {
   try {
     const prefs = await userNotificationPreferenceRepository.findUnique({
