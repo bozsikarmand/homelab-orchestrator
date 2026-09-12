@@ -1233,6 +1233,11 @@ export BWS_API_URL="${BWS_API_URL:-}"
 export BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-}"
 export BWS_ORGANIZATION_ID="${BWS_ORGANIZATION_ID:-}"
 export BWS_PROJECT_ID="${BWS_PROJECT_ID:-}"
+# Resend transactional email: deploy-from-bootstrap stores it as smtp_pass in
+# OpenBao so post-deploy can wire SMTP automatically (it skips silently when
+# this is unset — config key: smtp_api_key).
+export SMTP_API_KEY="${SMTP_API_KEY:-}"
+export SMTP_FROM="${SMTP_FROM:-}"
 export CF_API_TOKEN="${CF_API_TOKEN}"
 export DOMAIN="${DOMAIN}"
 export ORCHESTRATOR_PUBLIC_URL="https://orchestrator.${DOMAIN}"
