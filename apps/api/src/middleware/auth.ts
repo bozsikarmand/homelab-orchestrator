@@ -164,13 +164,13 @@ async function authenticateBootstrap(token: string, req: Request, next: NextFunc
   }
 
   // F-P2a-005: pre-MFA tokens may only reach the MFA verification endpoint.
-  if (payload.mfaVerified === false && req.path !== '/api/auth/mfa-verify') {
+  if (payload.mfaVerified === false && requestPath(req) !== '/api/auth/mfa-verify') {
     throw new AppError(403, 'MFA verification required', 'MFA_REQUIRED');
   }
 
   req.user = { ...payload, isPlatformAdmin: user.isPlatformAdmin, authMode: 'bootstrap' };
   if (payload.orgId && payload.mfaVerified !== false) {
-    await assertMfaRequired(payload.orgId, payload.userId, req.path, payload.mfaVerified);
+    await assertMfaRequired(payload.orgId, payload.userId, requestPath(req), payload.mfaVerified);
   }
   next();
 }
@@ -254,7 +254,7 @@ export async function authenticateKeycloak(
     authMode: 'keycloak',
   };
   if (orgId) {
-    await assertMfaRequired(orgId, user.id, req.path);
+    await assertMfaRequired(orgId, user.id, requestPath(req));
   }
   next();
 }
@@ -355,7 +355,16 @@ export function requireResourceScope(resource: string) {
   };
 }
 
-const MFA_EXEMPT_PATHS = [/^\/auth\//, /^\/mfa(\/.*)?$/, /^\/audit\/activity\//];
+// Paths exempt from the org-level MFA requirement, matched against
+// req.originalUrl (which always keeps the full /api/... prefix). req.path is
+// stripped by nested router mounts (e.g. /api/auth/me arrives as /me), so
+// patterns matched against it — and comparisons like '/api/auth/mfa-verify' —
+// never matched, deadlocking MFA enrollment and breaking mfa-verify.
+const MFA_EXEMPT_PATHS = [/^\/api\/auth\//, /^\/api\/mfa(\/.*)?$/, /^\/api\/audit\/activity\//];
+
+function requestPath(req: Request): string {
+  return (req.originalUrl || req.url || '').split('?')[0];
+}
 
 export async function requireMfa(req: Request, _res: Response, next: NextFunction) {
   try {
@@ -366,13 +375,12 @@ export async function requireMfa(req: Request, _res: Response, next: NextFunctio
     // API keys are also subject to organization MFA policy. They are not
     // interactive, but allowing them to bypass MFA when the org requires it
     // creates a trivial bypass for the MFA requirement.
-    const path = req.path;
-    if (MFA_EXEMPT_PATHS.some((re) => re.test(path))) return next();
+    if (MFA_EXEMPT_PATHS.some((re) => re.test(requestPath(req)))) return next();
 
     const orgId = req.user.orgId;
     if (!orgId) return next();
 
-    await assertMfaRequired(orgId, req.user.userId, req.path, req.user.mfaVerified);
+    await assertMfaRequired(orgId, req.user.userId, requestPath(req), req.user.mfaVerified);
 
     next();
   } catch (err) {
