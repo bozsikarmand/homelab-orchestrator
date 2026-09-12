@@ -102,6 +102,33 @@ chmod 600 secrets/pve-ca.crt
 - [ ] `OPENBAO_TLS_SKIP_VERIFY=false`
 - [ ] SSH `StrictHostKeyChecking` nincs kikapcsolva
 
+## BWS (Bitwarden Secrets) gép-szinkron és kulcsrotálás
+
+A `scripts/bws-secrets.sh` `push`/`fetch` parancsaival öt fájl szinkronizálódik
+a BWS projektbe/ -ből (`~/.config/homelab/bws.env` gépi fiók tokennel):
+
+| BWS kulcs                       | Helyi útvonal                          |
+| ------------------------------- | -------------------------------------- |
+| `homelab-deploy-config`         | `~/.config/homelab/deploy-config.json` |
+| `homelab-ssh-homeserver`        | `~/.ssh/homeserver`                    |
+| `homelab-ssh-terraform-deploy`  | `~/.ssh/terraform-deploy`              |
+| `homelab-ssh-gitlab-deploy-key` | `~/.ssh/gitlab-deploy-key`             |
+| `homelab-cf-tunnel-token`       | `/tmp/opencode/cf-tunnel-token`        |
+
+Szabályok:
+
+- A push **bájtosan őrzi** a fájlt (a `$(cat)` levágta a záró újsort, és az
+  OpenSSH az END sor utáni `\n` nélkül visszautasította a kulcsot —
+  javítva). A fetch után a kulcsfájlok azonnal használhatók.
+- A pinned hivatalos `bws` CLI-t használja (auto-letöltés); a `bws secret
+edit` `--value=` formában hívódik, mert a space-es forma a
+  `-----BEGIN`-et zászlónak értelmezte.
+- **Kulcsrotálás menete**: új kulcspár → `homeserver` pub fel a Proxmox
+  `/root/.ssh/authorized_keys`-be → `terraform-deploy` pub fel a GitLab repók
+  Deploy Keys oldalára (read-only, write nem kell — a VM-ek csak klónoznak) →
+  `gitlab-deploy-key` pub fel a GitLab fiók SSH kulcsaihoz (auth key) →
+  `bws-secrets.sh push`. A régi kulcsokat a GitLab UI-n és a Proxmoxról törölni.
+
 ## F-P2d-006: titkok betöltése a konfigurált SecretsBackend-ből
 
 A magas érzékenységű titkokat a következő sorrendben kell kezelni:

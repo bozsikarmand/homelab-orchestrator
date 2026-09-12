@@ -201,6 +201,11 @@ Treat as break-glass; the orchestrator runs on a scoped token.
 | Keycloak "podman not installed" as deploy user                                                     | `/home/deploy/.config` ownership — install script chowns it; fix: `chown -R deploy:deploy /home/deploy/.config`                                                                                                                                                                                                                                                                                                       |
 | OpenBao "AppRole already exists" but no creds                                                      | fixed: existence checks use `curl --fail`; recreate creds via API if needed                                                                                                                                                                                                                                                                                                                                           |
 
+| Orchestrator build fails with `no space left on device` on VM 150 | Every `--no-cache` build orphans the previous image's layers. The deploy prunes after building (`podman image prune -f`); manual cleanup: `podman image prune -af` on the orchestrator VM (was: 288 dangling images, 23.5 GB). |
+| Dashboard shows "Failed to load the dashboard", all org API calls 401 | The org requires MFA (`requireMfa=true`, set by post-deploy) and the user has no MFA method enrolled. Enroll TOTP (Settings → Security); the API returns 403 `MFA_REQUIRED` and the app routes to the enrollment gate. |
+| `podman compose up` on the orchestrator VM no longer starts db/redis | The production stack uses EXTERNAL datastores (PostgreSQL HA on 105, Redis cluster on 106–108). The local service definitions were removed from `docker-compose.yml`; the API connects via `POSTGRES_HOST` / `REDIS_CLUSTER_NODES` from `.env`. |
+| SSH key rejected: `Load key ...: invalid format` | Trailing newline was lost (e.g. an old BWS copy from before the `bws-secrets.sh` newline-preservation fix). OpenSSH requires the final newline after the END line. Re-fetch with `scripts/bws-secrets.sh fetch` or append `\\n`. |
+
 ## Client deployments
 
 Same scripts, per-client `deploy-config.json`:
