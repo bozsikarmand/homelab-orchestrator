@@ -28,7 +28,7 @@ interface EnrollResult {
  */
 export default function MfaEnrollmentGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { currentOrg, logout } = useAuth();
+  const { currentOrg, logout, refreshUser } = useAuth();
   const queryClient = useQueryClient();
   const [enrollData, setEnrollData] = useState<EnrollResult | null>(null);
   const [code, setCode] = useState('');
@@ -57,6 +57,10 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
       api.post('/mfa/totp/verify', payload),
     onSuccess: async () => {
       setEnrollData(null);
+      // Refresh the auth context so user.mfaEnrolled flips immediately —
+      // otherwise the org-MFA banner in Layout keeps showing until the next
+      // full page load.
+      await refreshUser();
       await queryClient.invalidateQueries({ queryKey: ['mfa-gate-methods'] });
     },
     onError: () => setVerifyError(t('mfaGate.invalidCode')),

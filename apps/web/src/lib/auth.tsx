@@ -81,6 +81,8 @@ interface AuthContextType extends AuthState {
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
   switchOrg: (orgId: string) => Promise<void>;
+  /** Re-fetch /auth/me and merge into state (e.g. after MFA enrollment). */
+  refreshUser: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -372,6 +374,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await api.get<User & { orgs: Org[] }>('/auth/me');
+      setState((prev) => ({ ...prev, user: data, orgs: data.orgs ?? prev.orgs }));
+    } catch {
+      // Session lost or API unreachable — keep current state; auth guards
+      // will redirect on the next navigation if the session is really gone.
+    }
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -385,6 +397,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         switchOrg,
+        refreshUser,
       }}
     >
       {children}
