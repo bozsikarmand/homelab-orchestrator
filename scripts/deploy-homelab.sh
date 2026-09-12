@@ -79,30 +79,6 @@ load_config_file() {
   done
 }
 
-# Bitwarden Secrets Manager machine credentials (written by bws-setup.sh).
-if [[ -s "${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}" ]]; then
-  # shellcheck disable=SC1090
-  . "${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}"
-fi
-
-# Bitwarden Secrets Manager bootstrap: on a machine without local secrets,
-# pull them from BWS before anything else. This makes any machine with the
-# repo + a BWS machine-account token a fully functional deploy host.
-if [[ -n "${BWS_ACCESS_TOKEN:-}" && -n "${BWS_ORGANIZATION_ID:-}" && -x "$REPO_ROOT/scripts/bws-secrets.sh" ]]; then
-  if [[ -z "$CONFIG_FILE" || ! -s "$CONFIG_FILE" ]]; then
-    log_info "No local deploy config — fetching bootstrap secrets from Bitwarden Secrets Manager..."
-    "$REPO_ROOT/scripts/bws-secrets.sh" fetch || {
-      log_error "BWS fetch failed (check BWS_ACCESS_TOKEN / BWS_ORGANIZATION_ID / BWS_API_URL)"
-      exit 1
-    }
-    CONFIG_FILE="${CONFIG_FILE:-$HOME/.config/homelab/deploy-config.json}"
-  fi
-fi
-
-if [[ -n "$CONFIG_FILE" ]]; then
-  load_config_file "$CONFIG_FILE"
-fi
-
 # ---------------------------------------------------------------------------
 # Terminal colours (kept out of the log file)
 # ---------------------------------------------------------------------------
@@ -110,14 +86,6 @@ C_RESET='\033[0m'
 C_GREEN='\033[0;32m'
 C_YELLOW='\033[0;33m'
 C_RED='\033[0;31m'
-
-# Strip ANSI colour / cursor escape sequences and carriage returns so the
-# deploy log file stays plain text and readable.
-strip_ansi() {
-  # Turn carriage returns (used by Terraform progress spinners) into newlines
-  # so consecutive status updates don't collapse into a single wrapped line.
-  sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r/\n/g'
-}
 
 # Logging helpers. Plain text is written to fd 3 (the log file). When a
 # controlling terminal is available, a coloured copy is printed to /dev/tty
@@ -152,6 +120,42 @@ log_error() {
     echo "$plain" >&2
   fi
 }
+
+# ---------------------------------------------------------------------------
+# Log everything to a file for post-run analysis. Secrets typed by the user
+# are not echoed, so they will not appear in the log.
+mkdir -p "$SECRETS_DIR"
+chmod 700 "$SECRETS_DIR"
+LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
+exec 3>>"$LOG_FILE"
+# Force line-buffered output so tools like terraform don't appear as a single
+# jumbled block, while keeping ANSI escapes stripped from the log file.
+exec > >(stdbuf -oL sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r/\n/g; s/\t/    /g' | stdbuf -oL tee -a "$LOG_FILE") 2>&1
+log_info "Deploy log: ${LOG_FILE}"
+
+# Bitwarden Secrets Manager machine credentials (written by bws-setup.sh).
+if [[ -s "${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}" ]]; then
+  # shellcheck disable=SC1090
+  . "${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}"
+fi
+
+# Bitwarden Secrets Manager bootstrap: on a machine without local secrets,
+# pull them from BWS before anything else. This makes any machine with the
+# repo + a BWS machine-account token a fully functional deploy host.
+if [[ -n "${BWS_ACCESS_TOKEN:-}" && -n "${BWS_ORGANIZATION_ID:-}" && -x "$REPO_ROOT/scripts/bws-secrets.sh" ]]; then
+  if [[ -z "$CONFIG_FILE" || ! -s "$CONFIG_FILE" ]]; then
+    log_info "No local deploy config — fetching bootstrap secrets from Bitwarden Secrets Manager..."
+    "$REPO_ROOT/scripts/bws-secrets.sh" fetch || {
+      log_error "BWS fetch failed (check BWS_ACCESS_TOKEN / BWS_ORGANIZATION_ID / BWS_API_URL)"
+      exit 1
+    }
+    CONFIG_FILE="${CONFIG_FILE:-$HOME/.config/homelab/deploy-config.json}"
+  fi
+fi
+
+if [[ -n "$CONFIG_FILE" ]]; then
+  load_config_file "$CONFIG_FILE"
+fi
 
 # Prompt the user on /dev/tty so prompts remain visible even when stdout and
 # stderr are being logged to a file. Fall back to stdin/stdout if no tty.
@@ -192,20 +196,6 @@ bootstrap_rsync() {
 # Branch detection
 # ---------------------------------------------------------------------------
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-$(cd "$REPO_ROOT" && git branch --show-current 2>/dev/null || echo main)}"
-
-# ---------------------------------------------------------------------------
-# Logging
-# ---------------------------------------------------------------------------
-# Log everything to a file for post-run analysis. Secrets typed by the user
-# are not echoed, so they will not appear in the log.
-mkdir -p "$SECRETS_DIR"
-chmod 700 "$SECRETS_DIR"
-LOG_FILE="$SECRETS_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
-exec 3>>"$LOG_FILE"
-# Force line-buffered output so tools like terraform don't appear as a single
-# jumbled block, while keeping ANSI escapes stripped from the log file.
-exec > >(stdbuf -oL sed -u 's/\x1B\[[0-9;]*[a-zA-Z]//g; s/\r/\n/g; s/\t/    /g' | stdbuf -oL tee -a "$LOG_FILE") 2>&1
-log_info "Deploy log: ${LOG_FILE}"
 log_info "Deploy branch: ${DEPLOY_BRANCH}"
 
 # ---------------------------------------------------------------------------
@@ -693,10 +683,6 @@ check_cf_tunnel_permissions() {
     exit 1
   fi
 }
-check_cf_tunnel_permissions "$CF_ACCOUNT_ID"
-
-TUNNEL_JSON=$(get_or_create_tunnel "$CF_ACCOUNT_ID" "$TUNNEL_NAME")
-TUNNEL_ID=$(echo "$TUNNEL_JSON" | jq -r '.result.id')
 # --destroy runs BEFORE any Cloudflare API work: destroying VMs must never
 # depend on the CF API (a transient 524/permission hiccup once aborted the
 # destroy and left the stack half-deleted). Uses the agent-served bastion key
@@ -710,6 +696,11 @@ if [[ "$DESTROY_ONLY" == "true" ]]; then
   log_info "Destroy complete. Exiting."
   exit 0
 fi
+
+check_cf_tunnel_permissions "$CF_ACCOUNT_ID"
+
+TUNNEL_JSON=$(get_or_create_tunnel "$CF_ACCOUNT_ID" "$TUNNEL_NAME")
+TUNNEL_ID=$(echo "$TUNNEL_JSON" | jq -r '.result.id')
 
 CF_TUNNEL_TOKEN=$(echo "$TUNNEL_JSON" | jq -r '.result.token')
 # Persist the token for future runs (see get_or_create_tunnel fallback).
