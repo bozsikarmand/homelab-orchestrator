@@ -129,6 +129,12 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       return await authenticateBootstrap(token, req, next);
     } catch (bootstrapErr) {
       logAuthRejection(req, bootstrapErr);
+      // A valid token rejected by org policy (MFA) is not an auth failure —
+      // propagate it so the frontend can route to MFA enrollment instead of
+      // showing a generic "invalid token" state.
+      if (bootstrapErr instanceof AppError && bootstrapErr.code === 'MFA_REQUIRED') {
+        throw bootstrapErr;
+      }
       // If bootstrap fails, try Keycloak JWT (direct API calls with Keycloak token)
       const { mode, issuerUrl, clientId } = await getAuthMode();
       if (mode === 'keycloak' && issuerUrl) {
