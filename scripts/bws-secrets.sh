@@ -100,10 +100,17 @@ case "$CMD" in
     for entry in "${FILES[@]}"; do
       key="${entry%%:*}"; rest="${entry#*:}"; path="${rest%:*}"
       [[ -f "$path" ]] || { log "skip $key (local file missing: $path)"; continue; }
-      value="$(cat "$path")"
+      # $(...) strips trailing newlines; OpenSSH private keys REQUIRE the
+      # final newline after the END line — ssh/ssh-keygen reject the file
+      # without it ("invalid format"). The printf-x trick preserves the
+      # exact bytes.
+      value="$(cat "$path"; printf x)"
+      value="${value%x}"
       id="$(secret_id_by_key "$key")"
       if [[ -n "$id" ]]; then
-        bws secret edit "$id" --value "$value" >/dev/null || fail "failed to update $key"
+        # `--value=...` (equals form): values starting with "-----BEGIN" are
+        # rejected as unexpected arguments in the space-separated form.
+        bws secret edit "$id" --value="$value" >/dev/null || fail "failed to update $key"
         log "updated $key"
       else
         # `--` stops option parsing: private keys start with "-----BEGIN"
