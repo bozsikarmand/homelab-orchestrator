@@ -614,7 +614,9 @@
     "90days": "90 nap",
     "180days": "180 nap",
     "1year": "1 év",
-    "lastUsed": "Utoljára használva: {{date}}"
+    "lastUsed": "Utoljára használva: {{date}}",
+    "orgMfaRequiredBanner": "A szervezete kétlépcsős hitelesítést követel meg. A teljes hozzáféréshez állítsa be.",
+    "setupMfa": "MFA beállítása"
   },
   "billing": {
     "title": "Számlázás & Csomagok",

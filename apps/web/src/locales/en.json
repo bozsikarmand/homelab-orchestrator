@@ -621,7 +621,9 @@
     "90days": "90 days",
     "180days": "180 days",
     "1year": "1 year",
-    "lastUsed": "Last used: {{date}}"
+    "lastUsed": "Last used: {{date}}",
+    "orgMfaRequiredBanner": "Your organization requires two-factor authentication. Set it up to keep full access.",
+    "setupMfa": "Set up MFA"
   },
   "billing": {
     "title": "Billing & Plans",
