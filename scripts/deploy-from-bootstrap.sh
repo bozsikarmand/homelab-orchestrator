@@ -978,6 +978,11 @@ log_info "Building orchestrator API image (this may take several minutes)..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
 log_info "Building orchestrator web image..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/web/Dockerfile -t localhost/homelab-orchestrator_web:latest ."
+# Every --no-cache build orphans the previous image's layers. Without a prune
+# the VM disk fills up over successive deploys (observed: 288 dangling images,
+# 23.5 GB, build failed with "no space left on device").
+log_info "Pruning dangling build images..."
+run_on "$ORCHESTRATOR_IP" "podman image prune -f"
 log_info "Stopping old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
 log_info "Removing old orchestrator containers..."
