@@ -7,70 +7,23 @@
 #
 # For development (API + Web running locally):
 #   docker compose -f docker-compose.dev.yml up -d
+#
+# NOTE: the production stack uses EXTERNAL datastores (PostgreSQL HA + Redis
+# cluster VMs provisioned by the deploy, see scripts/deploy-from-bootstrap.sh).
+# The local postgres/redis service definitions were removed — without them a
+# plain `compose up` either crash-looped the db (no password env) or silently
+# started unused containers. The API connects via POSTGRES_HOST /
+# REDIS_CLUSTER_NODES from .env and the postgres_password / redis_password
+# Docker secrets, and mounts pg_wal_archive + postgres_certs for PITR backups
+# of the external cluster.
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: homelab-db
-    restart: unless-stopped
-    # WAL archiving for PITR — base backups come from the weekly
-    # POSTGRES_BASEBACKUP job; restore runbook: docs/operations/pitr.md
-    command: >
-      postgres
-      -c archive_mode=on
-      -c archive_command='test ! -f /wal-archive/%f && cp %p /wal-archive/%f'
-      -c archive_timeout=300
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_DB: ${POSTGRES_DB:-homelab_orchestrator}
-      POSTGRES_CA_DIR: /var/lib/postgresql/ca
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - pg_wal_archive:/wal-archive
-      - postgres_certs:/var/lib/postgresql/ca
-    secrets:
-      - postgres_password
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-orchestrator}']
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - internal
-
-  redis:
-    image: redis:7-alpine
-    container_name: homelab-redis
-    restart: unless-stopped
-    command: >
-      redis-server
-      --requirepass ${REDIS_PASSWORD:-}
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-    volumes:
-      - redis_data:/data
-    secrets:
-      - redis_password
-    healthcheck:
-      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD:-}', 'ping']
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - internal
-
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: homelab-api
     restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
       NODE_ENV: production
       API_HOST: '0.0.0.0'
@@ -172,9 +125,7 @@ services:
       - internal
 
 volumes:
-  postgres_data:
   postgres_certs:
-  redis_data:
   tf_workspaces:
   backups:
   apex_git:
