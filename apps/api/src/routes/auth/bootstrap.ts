@@ -199,6 +199,7 @@ bootstrapRouter.post('/login', async (req, res) => {
         orgMemberships: {
           include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
         },
+        mfaMethods: { where: { verified: true }, select: { id: true } },
       },
     });
 
@@ -316,6 +317,7 @@ bootstrapRouter.post('/login', async (req, res) => {
         email: user.email,
         name: user.name,
         isPlatformAdmin: user.isPlatformAdmin,
+        mfaEnrolled: user.mfaMethods.length > 0,
       },
       orgs: user.orgMemberships.map((m) => ({
         id: m.org.id,
@@ -365,6 +367,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
         orgMemberships: {
           include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
         },
+        mfaMethods: { where: { verified: true }, select: { id: true } },
       },
     });
 
@@ -405,6 +408,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
         email: user.email,
         name: user.name,
         isPlatformAdmin: user.isPlatformAdmin,
+        mfaEnrolled: user.mfaMethods.length > 0,
       },
       orgs: user.orgMemberships.map((m) => ({
         id: m.org.id,
