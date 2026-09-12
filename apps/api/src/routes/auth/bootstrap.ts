@@ -154,6 +154,7 @@ bootstrapRouter.post('/register', async (req, res) => {
           name: result.org.name,
           slug: result.org.slug,
           role: 'OWNER',
+          requireMfa: result.org.requireMfa ?? false,
         },
       ],
       currentOrg: {
@@ -161,6 +162,7 @@ bootstrapRouter.post('/register', async (req, res) => {
         name: result.org.name,
         slug: result.org.slug,
         role: 'OWNER',
+        requireMfa: result.org.requireMfa ?? false,
       },
     });
   } catch (error) {
@@ -195,7 +197,7 @@ bootstrapRouter.post('/login', async (req, res) => {
       where: { email: data.email },
       include: {
         orgMemberships: {
-          include: { org: { select: { id: true, name: true, slug: true } } },
+          include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
         },
       },
     });
@@ -320,6 +322,7 @@ bootstrapRouter.post('/login', async (req, res) => {
         name: m.org.name,
         slug: m.org.slug,
         role: m.role,
+        requireMfa: m.org.requireMfa,
       })),
       currentOrg: defaultOrg
         ? {
@@ -327,6 +330,7 @@ bootstrapRouter.post('/login', async (req, res) => {
             name: defaultOrg.org.name,
             slug: defaultOrg.org.slug,
             role: defaultOrg.role,
+            requireMfa: defaultOrg.org.requireMfa,
           }
         : null,
     });
@@ -359,7 +363,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
       where: { id: req.user!.userId },
       include: {
         orgMemberships: {
-          include: { org: { select: { id: true, name: true, slug: true } } },
+          include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
         },
       },
     });
@@ -407,6 +411,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
         name: m.org.name,
         slug: m.org.slug,
         role: m.role,
+        requireMfa: m.org.requireMfa,
       })),
       currentOrg: defaultOrg
         ? {
@@ -414,6 +419,7 @@ bootstrapRouter.post('/mfa-verify', authenticate, async (req, res) => {
             name: defaultOrg.org.name,
             slug: defaultOrg.org.slug,
             role: defaultOrg.role,
+            requireMfa: defaultOrg.org.requireMfa,
           }
         : null,
     });
@@ -642,7 +648,7 @@ bootstrapRouter.get('/me', authenticate, async (req, res, next) => {
         name: true,
         isPlatformAdmin: true,
         orgMemberships: {
-          include: { org: { select: { id: true, name: true, slug: true } } },
+          include: { org: { select: { id: true, name: true, slug: true, requireMfa: true } } },
         },
       },
     });
