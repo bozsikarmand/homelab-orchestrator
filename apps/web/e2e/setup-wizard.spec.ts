@@ -72,17 +72,19 @@ test.describe('Authentication', () => {
 });
 
 test.describe('API Health', () => {
+  // The public health endpoint lives outside the /api auth gate
+  // (mounted as /health in the API); /health/live is the canonical probe.
   test('health endpoint returns 200', async ({ request }) => {
-    const response = await request.get('/api/health');
+    const response = await request.get('/health/live');
     expect(response.ok()).toBeTruthy();
   });
 
-  test('metrics endpoint returns prometheus format', async ({ request }) => {
-    const response = await request.get('/api/metrics');
-    expect(response.ok()).toBeTruthy();
-    const body = await response.text();
-    expect(body).toContain('homelab_api_uptime_seconds');
-    expect(body).toContain('homelab_api_info');
+  // Security invariant: /metrics is NEVER publicly accessible — it requires
+  // METRICS_TOKEN (Bearer) or an authenticated session. The original spec
+  // expected an unauthenticated 200, contradicting the design.
+  test('metrics endpoint rejects unauthenticated access', async ({ request }) => {
+    const response = await request.get('/metrics');
+    expect(response.status()).toBe(401);
   });
 
   test('unauthenticated API returns 401', async ({ request }) => {
@@ -101,7 +103,7 @@ test.describe('API Health', () => {
 
 test.describe('Security Headers', () => {
   test('API returns security headers', async ({ request }) => {
-    const response = await request.get('/api/health');
+    const response = await request.get('/health/live');
     const headers = response.headers();
 
     expect(headers['x-content-type-options']).toBe('nosniff');
@@ -110,7 +112,7 @@ test.describe('Security Headers', () => {
   });
 
   test('no server version leak', async ({ request }) => {
-    const response = await request.get('/api/health');
+    const response = await request.get('/health/live');
     const headers = response.headers();
 
     // Should not expose Express version

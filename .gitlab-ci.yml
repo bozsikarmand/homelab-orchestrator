@@ -432,7 +432,7 @@ migration-test:
     # DATABASE_URL) replaces it via --from-config-datasource.
     - pnpm --filter @homelab/api exec prisma generate
     - pnpm --filter @homelab/api exec prisma migrate deploy
-    - pnpm --filter @homelab/api exec prisma migrate diff --from-config-datasource --to-schema-datamodel apps/api/prisma/schema.prisma --exit-code
+    - pnpm --filter @homelab/api exec prisma migrate diff --from-config-datasource --to-schema apps/api/prisma/schema.prisma --exit-code
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
