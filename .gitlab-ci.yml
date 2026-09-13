@@ -83,9 +83,9 @@ unit-tests:
     JWT_SECRET: 'ci-test-secret-at-least-32-characters-long'
     API_KEY_HASH_SECRET: 'ci-test-api-key-hash-secret-at-least-32-chars'
   script:
-    - pnpm --filter @homelab/api test -- --run
+    - pnpm --filter @homelab/api test -- --run --coverage
     # Web unit tests existed but never ran in CI.
-    - pnpm --filter @homelab/web test -- --run
+    - pnpm --filter @homelab/web test -- --run --coverage
   coverage: '/All files\s*\|\s*(\d+\.?\d*)\s*\|/'
   artifacts:
     when: always
@@ -370,3 +370,28 @@ migration-test:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
+
+# ---------------------------------------------------------------------------
+# Renovate — self-hosted dependency update automation. Runs on a weekly
+# pipeline schedule. Requires a project access token (role: Maintainer,
+# scope: api) stored as the masked CI variable RENOVATE_TOKEN
+# (Settings → CI/CD → Variables). Config: renovate.json.
+# ---------------------------------------------------------------------------
+renovate:
+  stage: security
+  image:
+    name: docker.io/renovate/renovate:39
+    entrypoint: ['']
+  tags:
+    - homelab
+    - podman
+  variables:
+    RENOVATE_PLATFORM: gitlab
+    RENOVATE_ENDPOINT: $CI_API_V4_URL
+    RENOVATE_GIT_AUTHOR: 'Renovate Bot <renovate@localhost>'
+    RENOVATE_REQUIRE_CONFIG: required
+    LOG_LEVEL: info
+  script:
+    - renovate $CI_PROJECT_PATH
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $RENOVATE_TOKEN

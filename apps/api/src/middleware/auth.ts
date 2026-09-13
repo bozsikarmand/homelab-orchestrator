@@ -369,7 +369,9 @@ export function requireResourceScope(resource: string) {
 const MFA_EXEMPT_PATHS = [/^\/api\/auth\//, /^\/api\/mfa(\/.*)?$/, /^\/api\/audit\/activity\//];
 
 function requestPath(req: Request): string {
-  return (req.originalUrl || req.url || '').split('?')[0];
+  // originalUrl keeps the full /api/... prefix in production; url/path are
+  // fallbacks for unit-test mocks that only set path.
+  return (req.originalUrl || req.url || req.path || '').split('?')[0];
 }
 
 export async function requireMfa(req: Request, _res: Response, next: NextFunction) {
