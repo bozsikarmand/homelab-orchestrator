@@ -12,6 +12,23 @@ export default [
       'apps/api/src/generated/**',
     ],
   },
+  {
+    // Flat config defaults to ESM even for .cjs — give CommonJS configs
+    // (e.g. .dependency-cruiser.cjs) their `module`/`require` globals.
+    files: ['**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        module: 'readonly',
+        require: 'readonly',
+        exports: 'writable',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+        process: 'readonly',
+        console: 'readonly',
+      },
+    },
+  },
   js.configs.recommended,
   ...ts.configs.recommended,
   jsxA11y.flatConfigs.recommended,
@@ -57,7 +74,30 @@ export default [
       'no-empty': ['warn', { allowEmptyCatch: true }],
       'no-useless-escape': 'warn',
       'prefer-const': 'warn',
-      'no-console': ['warn', { allow: ['assert', 'clear', 'count', 'countReset', 'dir', 'dirxml', 'group', 'groupCollapsed', 'groupEnd', 'profile', 'profileEnd', 'table', 'time', 'timeEnd', 'timeLog', 'timeStamp', 'trace'] }],
+      'no-console': [
+        'warn',
+        {
+          allow: [
+            'assert',
+            'clear',
+            'count',
+            'countReset',
+            'dir',
+            'dirxml',
+            'group',
+            'groupCollapsed',
+            'groupEnd',
+            'profile',
+            'profileEnd',
+            'table',
+            'time',
+            'timeEnd',
+            'timeLog',
+            'timeStamp',
+            'trace',
+          ],
+        },
+      ],
     },
   },
 ];

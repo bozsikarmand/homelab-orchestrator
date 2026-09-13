@@ -70,6 +70,10 @@ codebase production-quality. The docs are the source of truth: read
 
 GitLab CI (`.gitlab-ci.yml`, self-hosted runner) runs: lint, typecheck,
 pinning, OpenAPI sync, unit tests with coverage, builds, SBOM, Trivy image
-scans, dependency-audit, SLSA provenance, release on tags. Renovate runs on a
+scans, dependency-audit, SLSA provenance, release on tags. Quality
+ratchets (see `docs/operations/code-quality.md`): circular-dependency
+check (madge), module-boundary rules (dependency-cruiser), dead-code
+check (knip); SonarQube scan is manual and activates only when the
+`SONAR_HOST_URL` + `SONAR_TOKEN` CI variables exist. Renovate runs on a
 weekly schedule (needs the `RENOVATE_TOKEN` CI variable + schedule). The
 GitHub repo is a mirror — CI lives on GitLab.

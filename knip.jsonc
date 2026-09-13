@@ -1,0 +1,31 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreBinaries": [
+    // External tools invoked over SSH / on hosts / in ops scripts,
+    // not npm packages.
+    "restic",
+    "ansible-playbook",
+    "skopeo",
+  ],
+  "workspaces": {
+    ".": {
+      // Root scripts: run by CI jobs and package.json scripts.
+      "entry": ["scripts/*.mjs"],
+    },
+    "apps/api": {
+      // Operational scripts executed from the container entrypoint /
+      // one-time migrations (see file headers and docs/operations).
+      "entry": ["src/scripts/*.ts"],
+      "ignoreDependencies": [
+        // The runtime imports the generated client from src/generated; the
+        // package itself is still required (query engines, prisma CLI peer).
+        "@prisma/client",
+        // Loaded dynamically via the pino transport target string.
+        "pino-pretty",
+      ],
+    },
+  },
+  // Ratchet: report files/dependencies now; unused exports/types cleanup is
+  // tracked as a follow-up and will be enabled here once the backlog is gone.
+  "include": ["files", "dependencies", "devDependencies", "unlisted", "binaries", "duplicates"],
+}

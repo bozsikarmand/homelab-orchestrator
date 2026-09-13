@@ -72,6 +72,30 @@ openapi-sync:
   script:
     - node scripts/check-openapi-sync.mjs
 
+# Quality ratchets: circular deps (madge), module boundaries
+# (dependency-cruiser), dead code (knip). See scripts/check-circular.mjs and
+# knip.jsonc for the deliberately excluded/generated/allowlisted cases.
+check-circular:
+  stage: validate
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm run check:circular
+
+check-boundaries:
+  stage: validate
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm run check:boundaries
+
+check-deadcode:
+  stage: validate
+  <<: *node-setup
+  <<: *pnpm-cache
+  script:
+    - pnpm run check:deadcode
+
 # ---------------------------------------------------------------------------
 # Stage: test
 # ---------------------------------------------------------------------------
@@ -91,6 +115,32 @@ unit-tests:
     when: always
     reports:
       junit: apps/api/test-results.xml
+    paths:
+      # Consumed by the sonarqube job (sonar.javascript.lcov.reportPaths).
+      - apps/api/coverage/
+      - apps/web/coverage/
+
+# SonarQube scan (Maintainability Index, duplication, code smells, coverage
+# correlation). Activates only once BOTH CI variables are set:
+#   SONAR_HOST_URL — https:// URL of the self-hosted instance
+#                    (docker/sonarqube/docker-compose.yml)
+#   SONAR_TOKEN    — project-level token
+# Until then the job is skipped everywhere and never blocks a pipeline.
+sonarqube:
+  stage: test
+  image:
+    name: sonarsource/sonarqube-scan:latest@sha256:d4ac1d6ddcb655c80c0aad24a423ba07a83c7bf28749bd5149b7af919a1eec63
+    entrypoint: ['']
+  tags:
+    - homelab
+    - podman
+  needs: [unit-tests]
+  script:
+    - sonar-scanner
+  rules:
+    - if: $SONAR_TOKEN && $SONAR_HOST_URL
+      when: manual
+      allow_failure: true
 
 # ---------------------------------------------------------------------------
 # Stage: build

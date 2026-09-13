@@ -1,0 +1,49 @@
+# Self-hosted SonarQube Community Edition for code-quality metrics
+# (Maintainability Index, duplicated blocks, code smells, coverage wiring).
+#
+# Bring-up:
+#   1. docker compose -f docker/sonarqube/docker-compose.yml up -d
+#   2. Open http://<host>:9000, log in as admin/admin, set a new password.
+#   3. Create a project manually with key "homelab-orchestrator"
+#      (or let the scanner create it: set sonar.forceAuthentication=false
+#      for the very first scan, or provision via the UI).
+#   4. Generate a project-level token and configure the CI variables
+#      SONAR_HOST_URL + SONAR_TOKEN — the `sonarqube` CI job activates
+#      automatically once both exist.
+#
+# Data lives in named volumes; back up with `docker run --rm -v ...` dumps
+# if you care about history (metrics are recomputable from git anyway).
+services:
+  sonarqube:
+    image: sonarqube:community@sha256:f75cb6a018736b638d9bdd84a1fde735a3d94661c179435d8b146d2d7d73e650
+    depends_on:
+      - sonarqube-db
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonarqube-db:5432/sonarqube
+      SONAR_JDBC_USERNAME: sonarqube
+      SONAR_JDBC_PASSWORD: ${SONAR_JDBC_PASSWORD:?set SONAR_JDBC_PASSWORD in docker/sonarqube/.env}
+      SONAR_WEB_JAVAOPTS: -Xmx512m
+      SONAR_SEARCH_JAVAOPTS: -Xmx512m
+      SONAR_CE_JAVAOPTS: -Xmx256m
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-logs:/opt/sonarqube/logs
+    ports:
+      - '127.0.0.1:9000:9000'
+    restart: unless-stopped
+
+  sonarqube-db:
+    # postgres:16-alpine — same digest the CI e2e/migration jobs use.
+    image: postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
+    environment:
+      POSTGRES_USER: sonarqube
+      POSTGRES_PASSWORD: ${SONAR_JDBC_PASSWORD:?set SONAR_JDBC_PASSWORD in docker/sonarqube/.env}
+      POSTGRES_DB: sonarqube
+    volumes:
+      - sonarqube-db:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  sonarqube-data:
+  sonarqube-logs:
+  sonarqube-db:

@@ -57,7 +57,9 @@ export async function injectAgentCredentialsIntoTfVars(
   }
 
   if (roleIps.length === 0) {
-    await logger.warn('No ip_address or <role>_ip_address tfvars — cannot pre-create on-VM agent credentials');
+    await logger.warn(
+      'No ip_address or <role>_ip_address tfvars — cannot pre-create on-VM agent credentials'
+    );
     return;
   }
 
@@ -97,7 +99,9 @@ export async function injectAgentCredentialsIntoTfVars(
         await logger.info(`Pre-created Infisical machine identity for ${role} VM (${ip})`);
       }
     } catch (err: any) {
-      await logger.warn(`Failed to pre-create on-VM agent credentials for ${role} VM: ${err.message}`);
+      await logger.warn(
+        `Failed to pre-create on-VM agent credentials for ${role} VM: ${err.message}`
+      );
     }
   }
 
@@ -159,7 +163,9 @@ export async function registerDynamicDatabase(
       await logger.warn(`Failed to read SYS password from secrets backend: ${err.message}`);
     }
     if (!sysPassword) {
-      await logger.warn('No SYS password available in secrets backend — skipping Database Engine registration');
+      await logger.warn(
+        'No SYS password available in secrets backend — skipping Database Engine registration'
+      );
       return;
     }
 
@@ -199,11 +205,6 @@ export async function registerDynamicDatabase(
     await logger.warn(`Database Engine registration failed (non-critical): ${err.message}`);
   }
 }
-
-/**
- * @deprecated Use `registerDynamicDatabase` instead.
- */
-export const registerWithDatabaseEngine = registerDynamicDatabase;
 
 /**
  * Install the configured secrets backend's on-VM agent on deployed VMs.
@@ -317,8 +318,3 @@ export async function installSecretsAgent(
     }
   }
 }
-
-/**
- * @deprecated Use `installSecretsAgent` instead.
- */
-export const installOpenBaoAgent = installSecretsAgent;
