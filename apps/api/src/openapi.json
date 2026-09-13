@@ -15,6 +15,19 @@
     }
   ],
   "paths": {
+    "/api/api-keys/scopes": {
+      "get": {
+        "summary": "GET /api/api-keys/scopes",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/api-keys/{orgId}": {
       "get": {
         "summary": "GET /api/api-keys/{orgId}",
@@ -52,9 +65,9 @@
         }
       }
     },
-    "/api/api-keys/scopes": {
+    "/api/audit/activity/{orgId}": {
       "get": {
-        "summary": "GET /api/api-keys/scopes",
+        "summary": "GET /api/audit/activity/{orgId}",
         "tags": [
           "api"
         ],
@@ -68,19 +81,6 @@
     "/api/audit/{orgId}": {
       "get": {
         "summary": "GET /api/audit/{orgId}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/audit/activity/{orgId}": {
-      "get": {
-        "summary": "GET /api/audit/activity/{orgId}",
         "tags": [
           "api"
         ],
@@ -358,6 +358,145 @@
         }
       }
     },
+    "/api/backups/bulk-action": {
+      "post": {
+        "summary": "POST /api/backups/bulk-action",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/integrity-reports": {
+      "get": {
+        "summary": "GET /api/backups/integrity-reports",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/backups/integrity-reports",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/key-rotation": {
+      "post": {
+        "summary": "POST /api/backups/key-rotation",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/schedules": {
+      "post": {
+        "summary": "POST /api/backups/schedules",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/schedules/list": {
+      "get": {
+        "summary": "GET /api/backups/schedules/list",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/schedules/{id}": {
+      "put": {
+        "summary": "PUT /api/backups/schedules/{id}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/backups/schedules/{id}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/targets": {
+      "get": {
+        "summary": "GET /api/backups/targets",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/replicate": {
+      "post": {
+        "summary": "POST /api/backups/targets/{id}/replicate",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/replication": {
+      "patch": {
+        "summary": "PATCH /api/backups/targets/{id}/replication",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/backups/{id}": {
       "get": {
         "summary": "GET /api/backups/{id}",
@@ -447,148 +586,35 @@
         }
       }
     },
-    "/api/backups/bulk-action": {
-      "post": {
-        "summary": "POST /api/backups/bulk-action",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/integrity-reports": {
-      "get": {
-        "summary": "GET /api/backups/integrity-reports",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/backups/integrity-reports",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/key-rotation": {
-      "post": {
-        "summary": "POST /api/backups/key-rotation",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/schedules": {
-      "post": {
-        "summary": "POST /api/backups/schedules",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/schedules/{id}": {
-      "put": {
-        "summary": "PUT /api/backups/schedules/{id}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      },
-      "delete": {
-        "summary": "DELETE /api/backups/schedules/{id}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/schedules/list": {
-      "get": {
-        "summary": "GET /api/backups/schedules/list",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/targets": {
-      "get": {
-        "summary": "GET /api/backups/targets",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/targets/{id}/replicate": {
-      "post": {
-        "summary": "POST /api/backups/targets/{id}/replicate",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/backups/targets/{id}/replication": {
-      "patch": {
-        "summary": "PATCH /api/backups/targets/{id}/replication",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
     "/api/billing/": {
       "post": {
         "summary": "POST /api/billing/",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/license/generate": {
+      "post": {
+        "summary": "POST /api/billing/license/generate",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/billing/plans": {
+      "get": {
+        "summary": "GET /api/billing/plans",
         "tags": [
           "api"
         ],
@@ -677,48 +703,9 @@
         }
       }
     },
-    "/api/billing/license/generate": {
-      "post": {
-        "summary": "POST /api/billing/license/generate",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/billing/plans": {
-      "get": {
-        "summary": "GET /api/billing/plans",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
     "/api/catalog/": {
       "get": {
         "summary": "GET /api/catalog/",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/catalog/{slug}": {
-      "get": {
-        "summary": "GET /api/catalog/{slug}",
         "tags": [
           "api"
         ],
@@ -793,6 +780,19 @@
       },
       "delete": {
         "summary": "DELETE /api/catalog/templates/{orgId}/{id}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/catalog/{slug}": {
+      "get": {
+        "summary": "GET /api/catalog/{slug}",
         "tags": [
           "api"
         ],
@@ -955,9 +955,9 @@
         }
       }
     },
-    "/api/cloudflare/tunnels/{tunnelId}/token": {
-      "get": {
-        "summary": "GET /api/cloudflare/tunnels/{tunnelId}/token",
+    "/api/cloudflare/tunnels/select": {
+      "post": {
+        "summary": "POST /api/cloudflare/tunnels/select",
         "tags": [
           "api"
         ],
@@ -968,9 +968,9 @@
         }
       }
     },
-    "/api/cloudflare/tunnels/select": {
-      "post": {
-        "summary": "POST /api/cloudflare/tunnels/select",
+    "/api/cloudflare/tunnels/{tunnelId}/token": {
+      "get": {
+        "summary": "GET /api/cloudflare/tunnels/{tunnelId}/token",
         "tags": [
           "api"
         ],
@@ -1118,6 +1118,19 @@
         }
       }
     },
+    "/api/invites/accept/{token}": {
+      "post": {
+        "summary": "POST /api/invites/accept/{token}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/invites/{orgId}": {
       "post": {
         "summary": "POST /api/invites/{orgId}",
@@ -1145,19 +1158,6 @@
     "/api/invites/{orgId}/{id}": {
       "delete": {
         "summary": "DELETE /api/invites/{orgId}/{id}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/invites/accept/{token}": {
-      "post": {
-        "summary": "POST /api/invites/accept/{token}",
         "tags": [
           "api"
         ],
@@ -1298,19 +1298,6 @@
         }
       }
     },
-    "/api/mfa/{methodId}": {
-      "delete": {
-        "summary": "DELETE /api/mfa/{methodId}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
     "/api/mfa/totp/enroll": {
       "post": {
         "summary": "POST /api/mfa/totp/enroll",
@@ -1340,6 +1327,19 @@
     "/api/mfa/totp/verify": {
       "post": {
         "summary": "POST /api/mfa/totp/verify",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/mfa/{methodId}": {
+      "delete": {
+        "summary": "DELETE /api/mfa/{methodId}",
         "tags": [
           "api"
         ],
@@ -2209,6 +2209,19 @@
         }
       }
     },
+    "/api/servers/org/{orgId}": {
+      "get": {
+        "summary": "GET /api/servers/org/{orgId}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/servers/{id}": {
       "get": {
         "summary": "GET /api/servers/{id}",
@@ -2374,19 +2387,6 @@
         }
       }
     },
-    "/api/servers/org/{orgId}": {
-      "get": {
-        "summary": "GET /api/servers/org/{orgId}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
     "/api/services/": {
       "get": {
         "summary": "GET /api/services/",
@@ -2412,6 +2412,121 @@
       },
       "post": {
         "summary": "POST /api/services/",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}": {
+      "get": {
+        "summary": "GET /api/services/org/{orgId}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/services/org/{orgId}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}/bulk-action": {
+      "post": {
+        "summary": "POST /api/services/org/{orgId}/bulk-action",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}/deploy-chain": {
+      "post": {
+        "summary": "POST /api/services/org/{orgId}/deploy-chain",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/org/{orgId}/graph": {
+      "get": {
+        "summary": "GET /api/services/org/{orgId}/graph",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/redeploy": {
+      "post": {
+        "summary": "POST /api/services/redeploy",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/rollback": {
+      "post": {
+        "summary": "POST /api/services/rollback",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/webhook": {
+      "get": {
+        "summary": "GET /api/services/webhook",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/services/webhook/regenerate": {
+      "post": {
+        "summary": "POST /api/services/webhook/regenerate",
         "tags": [
           "api"
         ],
@@ -3406,9 +3521,9 @@
         }
       }
     },
-    "/api/services/{id}/whitelist/{name}": {
-      "delete": {
-        "summary": "DELETE /api/services/{id}/whitelist/{name}",
+    "/api/services/{id}/whitelist/toggle": {
+      "post": {
+        "summary": "POST /api/services/{id}/whitelist/toggle",
         "tags": [
           "api"
         ],
@@ -3419,9 +3534,9 @@
         }
       }
     },
-    "/api/services/{id}/whitelist/toggle": {
-      "post": {
-        "summary": "POST /api/services/{id}/whitelist/toggle",
+    "/api/services/{id}/whitelist/{name}": {
+      "delete": {
+        "summary": "DELETE /api/services/{id}/whitelist/{name}",
         "tags": [
           "api"
         ],
@@ -3472,121 +3587,6 @@
     "/api/services/{userId}": {
       "delete": {
         "summary": "DELETE /api/services/{userId}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/org/{orgId}": {
-      "get": {
-        "summary": "GET /api/services/org/{orgId}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/services/org/{orgId}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/org/{orgId}/bulk-action": {
-      "post": {
-        "summary": "POST /api/services/org/{orgId}/bulk-action",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/org/{orgId}/deploy-chain": {
-      "post": {
-        "summary": "POST /api/services/org/{orgId}/deploy-chain",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/org/{orgId}/graph": {
-      "get": {
-        "summary": "GET /api/services/org/{orgId}/graph",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/redeploy": {
-      "post": {
-        "summary": "POST /api/services/redeploy",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/rollback": {
-      "post": {
-        "summary": "POST /api/services/rollback",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/webhook": {
-      "get": {
-        "summary": "GET /api/services/webhook",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/services/webhook/regenerate": {
-      "post": {
-        "summary": "POST /api/services/webhook/regenerate",
         "tags": [
           "api"
         ],
@@ -4129,6 +4129,30 @@
         }
       }
     },
+    "/api/support/org/{orgId}": {
+      "get": {
+        "summary": "GET /api/support/org/{orgId}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/support/org/{orgId}",
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/support/{ticketId}": {
       "get": {
         "summary": "GET /api/support/{ticketId}",
@@ -4158,30 +4182,6 @@
     "/api/support/{ticketId}/resolve": {
       "post": {
         "summary": "POST /api/support/{ticketId}/resolve",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      }
-    },
-    "/api/support/org/{orgId}": {
-      "get": {
-        "summary": "GET /api/support/org/{orgId}",
-        "tags": [
-          "api"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/support/org/{orgId}",
         "tags": [
           "api"
         ],

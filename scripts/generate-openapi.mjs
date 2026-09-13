@@ -146,9 +146,11 @@ function main() {
     }
   }
 
-  // Sort paths for stable output.
+  // Sort paths for stable output. Use plain byte order — localeCompare is
+  // ICU/locale-dependent (Node alpine ships small-icu), which made the
+  // generated spec differ between developer machines and CI.
   spec.paths = Object.fromEntries(
-    Object.entries(spec.paths).sort(([a], [b]) => a.localeCompare(b))
+    Object.entries(spec.paths).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   );
 
   writeFileSync(openapiPath, JSON.stringify(spec, null, 2) + '\n');

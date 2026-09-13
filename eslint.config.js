@@ -30,10 +30,11 @@ export default [
     },
   },
   {
-    // Plain .js/.mjs files in this repo are Node configs and scripts
-    // (vite.config.js, eslint.config.js, scripts/*.mjs) — give them Node
-    // globals. Application source is .ts/.tsx and typed via typescript-eslint.
-    files: ['**/*.{js,mjs}'],
+    // Plain .js files in this repo are Node configs (vite.config.js,
+    // eslint.config.js) — give them Node globals. .mjs files already get
+    // module globals from eslint's recommended config; adding them again
+    // trips no-redeclare. Application source is .ts/.tsx.
+    files: ['**/*.js'],
     languageOptions: {
       globals: {
         console: 'readonly',
