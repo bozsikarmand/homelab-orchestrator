@@ -69,6 +69,9 @@ openapi-sync:
   tags:
     - homelab
     - podman
+  before_script:
+    # The sync check shells out to `git diff`; the node-alpine image has no git.
+    - apk add --no-cache git
   script:
     - node scripts/check-openapi-sync.mjs
 

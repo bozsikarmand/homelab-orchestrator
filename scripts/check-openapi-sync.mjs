@@ -32,6 +32,11 @@ const diff = spawnSync('git', ['diff', '--exit-code', 'apps/api/src/openapi.json
 if (diff.status !== 0) {
   console.error('FAIL: apps/api/src/openapi.json is out of sync with route definitions.');
   console.error('Run `node scripts/generate-openapi.mjs` and commit the result.');
+  // A null status means git could not be spawned at all (e.g. not installed
+  // in the job image) — say so explicitly instead of looking like a drift.
+  if (diff.error) {
+    console.error(`failed to execute git diff: ${diff.error.message}`);
+  }
   // Print the actual diff AND git's own diagnostics so CI failures are
   // self-diagnosing (content drift vs ordering vs git errors such as
   // "dubious ownership" — any non-zero status lands here, not just 1).
