@@ -27,7 +27,11 @@ export async function createSupportTicket(input: CreateTicketInput) {
 
   const planFeatures = PLAN_LIMITS[org.plan].features;
   if (!planFeatures.includes('priority_support')) {
-    throw new AppError(403, 'Support tickets are not available on the FREE plan', 'UPGRADE_REQUIRED');
+    throw new AppError(
+      403,
+      'Support tickets are not available on the FREE plan',
+      'UPGRADE_REQUIRED'
+    );
   }
 
   return supportTicketRepository.create({
@@ -54,7 +58,11 @@ export async function listOrgSupportTickets(orgId: string) {
   });
 }
 
-export async function getSupportTicket(ticketId: string, userId: string, isPlatformAdmin?: boolean) {
+export async function getSupportTicket(
+  ticketId: string,
+  userId: string,
+  isPlatformAdmin?: boolean
+) {
   const ticket = await supportTicketRepository.findUnique({
     where: { id: ticketId },
     include: {
@@ -113,7 +121,11 @@ export async function addSupportComment(input: AddCommentInput) {
   return comment;
 }
 
-export async function resolveSupportTicket(ticketId: string, userId: string, isPlatformAdmin?: boolean) {
+export async function resolveSupportTicket(
+  ticketId: string,
+  userId: string,
+  isPlatformAdmin?: boolean
+) {
   const ticket = await supportTicketRepository.findUnique({
     where: { id: ticketId },
     select: { id: true, requesterId: true, status: true },

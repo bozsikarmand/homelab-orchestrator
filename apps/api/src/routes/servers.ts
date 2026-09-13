@@ -22,7 +22,8 @@ serversRouter.use(requireResourceScope('servers'));
 
 // F-P2-003: only accept literal IPv4 or IPv6 addresses; reject hostnames and
 // command-injection payloads in the IP field.
-const IP_ADDRESS_REGEX = /^(?:(?:25[0-5]|2[0-4]\d|1?\d{1,2})\.){3}(?:25[0-5]|2[0-4]\d|1?\d{1,2})$|^(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/;
+const IP_ADDRESS_REGEX =
+  /^(?:(?:25[0-5]|2[0-4]\d|1?\d{1,2})\.){3}(?:25[0-5]|2[0-4]\d|1?\d{1,2})$|^(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/;
 
 const createServerSchema = z.object({
   orgId: z.string(),

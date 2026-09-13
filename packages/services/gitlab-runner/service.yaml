@@ -65,7 +65,6 @@ variables:
     label: 'SSH Public Key'
     description: 'Operator SSH public key for debug access'
 
-
   - name: openbao_address
     type: string
     required: false

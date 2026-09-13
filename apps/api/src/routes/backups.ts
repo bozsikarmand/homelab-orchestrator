@@ -571,7 +571,7 @@ backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
 backupsRouter.get('/schedules/list', async (req, res, next) => {
   try {
     const schedules = await backupScheduleRepository.findMany({
-      where: { target: { orgId: req.user!.orgId } } ,
+      where: { target: { orgId: req.user!.orgId } },
       orderBy: { name: 'asc' },
       include: { target: { select: { name: true, type: true } } },
     });

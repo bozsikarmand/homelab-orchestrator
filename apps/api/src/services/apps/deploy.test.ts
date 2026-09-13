@@ -19,14 +19,14 @@ describe('app deploy input validation (F-P2-002 / F-P2-016)', () => {
 
     it('rejects command-injection payloads', () => {
       for (const ref of [
-        "alpine; id > /tmp/pwned",
-        "alpine && rm -rf /",
-        "alpine | cat /etc/passwd",
-        "alpine`id`",
-        "alpine$(id)",
-        "alpine > /tmp/out",
-        "alpine < /etc/passwd",
-        "alpine\nid",
+        'alpine; id > /tmp/pwned',
+        'alpine && rm -rf /',
+        'alpine | cat /etc/passwd',
+        'alpine`id`',
+        'alpine$(id)',
+        'alpine > /tmp/out',
+        'alpine < /etc/passwd',
+        'alpine\nid',
       ]) {
         expect(() => validateImageRef(ref)).toThrow(AppError);
       }

@@ -2,9 +2,11 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('../repositories/job.js', () => ({
   jobRepository: {
-    create: vi.fn().mockImplementation(({ data }: { data: { id?: string } }) =>
-      Promise.resolve({ ...data, id: data.id || 'job-123' })
-    ),
+    create: vi
+      .fn()
+      .mockImplementation(({ data }: { data: { id?: string } }) =>
+        Promise.resolve({ ...data, id: data.id || 'job-123' })
+      ),
     findUnique: vi.fn(),
   },
 }));
@@ -63,8 +65,16 @@ describe('orgs export routes (F-P8-001)', () => {
   app.use(errorHandler);
 
   it('accepts an export request for org admin', async () => {
-    mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-a', userId: 'user-1', role: 'ADMIN' });
-    mockJobRepo.create.mockResolvedValue({ id: 'job-123', orgId: 'org-a', type: 'ORG_DATA_EXPORT' });
+    mockOrgMemberRepo.findUnique.mockResolvedValue({
+      orgId: 'org-a',
+      userId: 'user-1',
+      role: 'ADMIN',
+    });
+    mockJobRepo.create.mockResolvedValue({
+      id: 'job-123',
+      orgId: 'org-a',
+      type: 'ORG_DATA_EXPORT',
+    });
 
     const res = await request(app).post('/api/orgs/org-a/export').send({});
     expect(res.status).toBe(202);
@@ -76,7 +86,11 @@ describe('orgs export routes (F-P8-001)', () => {
   });
 
   it('rejects export request from org viewer', async () => {
-    mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-a', userId: 'user-1', role: 'VIEWER' });
+    mockOrgMemberRepo.findUnique.mockResolvedValue({
+      orgId: 'org-a',
+      userId: 'user-1',
+      role: 'VIEWER',
+    });
 
     const res = await request(app).post('/api/orgs/org-a/export').send({});
     expect(res.status).toBe(403);
@@ -84,13 +98,21 @@ describe('orgs export routes (F-P8-001)', () => {
 
   describe('export status/download restrictions (F-P3-008)', () => {
     it('allows admin to view export status and key', async () => {
-      mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-a', userId: 'user-1', role: 'ADMIN' });
+      mockOrgMemberRepo.findUnique.mockResolvedValue({
+        orgId: 'org-a',
+        userId: 'user-1',
+        role: 'ADMIN',
+      });
       mockJobRepo.findUnique.mockResolvedValue({
         id: 'job-123',
         orgId: 'org-a',
         type: 'ORG_DATA_EXPORT',
         status: 'COMPLETED',
-        result: { archivePath: '/data/exports/org-a/job-123.json.enc', encrypted: true, encryptionKey: 'key' },
+        result: {
+          archivePath: '/data/exports/org-a/job-123.json.enc',
+          encrypted: true,
+          encryptionKey: 'key',
+        },
       });
 
       const res = await request(app).get('/api/orgs/org-a/export/job-123');
@@ -100,14 +122,22 @@ describe('orgs export routes (F-P8-001)', () => {
     });
 
     it('rejects viewer from viewing export status', async () => {
-      mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-a', userId: 'user-1', role: 'VIEWER' });
+      mockOrgMemberRepo.findUnique.mockResolvedValue({
+        orgId: 'org-a',
+        userId: 'user-1',
+        role: 'VIEWER',
+      });
 
       const res = await request(app).get('/api/orgs/org-a/export/job-123');
       expect(res.status).toBe(403);
     });
 
     it('rejects viewer from downloading export archive', async () => {
-      mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-a', userId: 'user-1', role: 'VIEWER' });
+      mockOrgMemberRepo.findUnique.mockResolvedValue({
+        orgId: 'org-a',
+        userId: 'user-1',
+        role: 'VIEWER',
+      });
 
       const res = await request(app).get('/api/orgs/org-a/export/job-123/download');
       expect(res.status).toBe(403);

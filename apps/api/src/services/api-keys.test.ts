@@ -93,15 +93,13 @@ describe('validateApiKey', () => {
 
   it('migrates a legacy SHA-256 key hash on validation (F-P2-009)', async () => {
     const legacyHash = crypto.createHash('sha256').update(validKey).digest('hex');
-    mockApiKeyRepo.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: 'legacy-key-1',
-        userId: 'user-1',
-        orgId: 'org-1',
-        scopes: ['servers:read'],
-        expiresAt: null,
-      });
+    mockApiKeyRepo.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'legacy-key-1',
+      userId: 'user-1',
+      orgId: 'org-1',
+      scopes: ['servers:read'],
+      expiresAt: null,
+    });
 
     const result = await validateApiKey(validKey);
 

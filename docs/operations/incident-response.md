@@ -4,12 +4,12 @@ This document defines the incident response process and concrete runbooks for th
 
 ## Response objectives
 
-| Metric | Target | Notes |
-|--------|--------|-------|
-| RPO | 15 minutes | Achieved via WAL archiving and continuous PostgreSQL backups. |
-| RTO | 1 hour | Restoring from a base backup + WAL replay on a replacement VM. |
-| MTTD | 5 minutes | Health checks and monitoring alerts route to the on-call channel. |
-| MTTR | 30 minutes | For single-service failures (API restart, Redis restart, migration fix). |
+| Metric | Target     | Notes                                                                    |
+| ------ | ---------- | ------------------------------------------------------------------------ |
+| RPO    | 15 minutes | Achieved via WAL archiving and continuous PostgreSQL backups.            |
+| RTO    | 1 hour     | Restoring from a base backup + WAL replay on a replacement VM.           |
+| MTTD   | 5 minutes  | Health checks and monitoring alerts route to the on-call channel.        |
+| MTTR   | 30 minutes | For single-service failures (API restart, Redis restart, migration fix). |
 
 ## Severity levels
 
@@ -90,6 +90,7 @@ This document defines the incident response process and concrete runbooks for th
 ## Validation
 
 Run a tabletop drill or staging exercise at least quarterly for:
+
 - Database point-in-time restore
 - Total orchestrator rebuild from backup
 - OpenBao unseal

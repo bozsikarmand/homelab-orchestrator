@@ -108,7 +108,11 @@ supportRouter.post('/:ticketId/comments', async (req, res, next) => {
 supportRouter.post('/:ticketId/resolve', async (req, res, next) => {
   try {
     const ticketId = (req.params as Record<string, string>).ticketId;
-    const ticket = await resolveSupportTicket(ticketId, req.user!.userId, req.user!.isPlatformAdmin);
+    const ticket = await resolveSupportTicket(
+      ticketId,
+      req.user!.userId,
+      req.user!.isPlatformAdmin
+    );
 
     await auditRequest(req, {
       action: 'SUPPORT_TICKET_RESOLVED',
@@ -121,4 +125,3 @@ supportRouter.post('/:ticketId/resolve', async (req, res, next) => {
     next(err);
   }
 });
-

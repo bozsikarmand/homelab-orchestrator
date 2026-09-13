@@ -125,8 +125,7 @@ coreAppRouter.post('/webhook/regenerate', requireServiceAccess('ADMIN'), async (
     const serviceId = (req.params as Record<string, string>).id;
     const service = await serviceRepository.findUnique({ where: { id: serviceId } });
     if (!service) throw new AppError(404, 'Service not found', 'NOT_FOUND');
-    if (service.catalogSlug !== 'app')
-      throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
+    if (service.catalogSlug !== 'app') throw new AppError(400, 'Not a git app', 'INVALID_SERVICE');
 
     const config = (service.config ?? {}) as Record<string, unknown>;
     const secret = crypto.randomBytes(24).toString('hex');

@@ -32,7 +32,9 @@ describe('Login page accessibility', () => {
     );
 
     const results = await run(container);
-    const violations = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+    const violations = results.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious'
+    );
     expect(violations).toHaveLength(0);
   });
 });

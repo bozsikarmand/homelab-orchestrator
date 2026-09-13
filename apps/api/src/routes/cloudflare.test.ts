@@ -63,7 +63,11 @@ describe('cloudflare router org scoping (F-P2b-007 / F-P2d-007)', () => {
   app.use(errorHandler);
 
   it('allows org admin to read Cloudflare status', async () => {
-    mockPrisma.orgMember.findUnique.mockResolvedValue({ orgId: 'org-a', userId: 'user-1', role: 'ADMIN' });
+    mockPrisma.orgMember.findUnique.mockResolvedValue({
+      orgId: 'org-a',
+      userId: 'user-1',
+      role: 'ADMIN',
+    });
 
     const res = await request(app).get('/api/cloudflare/status');
     expect(res.status).toBe(200);
@@ -71,7 +75,11 @@ describe('cloudflare router org scoping (F-P2b-007 / F-P2d-007)', () => {
   });
 
   it('rejects org viewer for admin-only CF routes', async () => {
-    mockPrisma.orgMember.findUnique.mockResolvedValue({ orgId: 'org-a', userId: 'user-1', role: 'VIEWER' });
+    mockPrisma.orgMember.findUnique.mockResolvedValue({
+      orgId: 'org-a',
+      userId: 'user-1',
+      role: 'VIEWER',
+    });
 
     const res = await request(app).get('/api/cloudflare/status');
     expect(res.status).toBe(403);

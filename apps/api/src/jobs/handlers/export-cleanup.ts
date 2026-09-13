@@ -38,7 +38,9 @@ export async function handleExportCleanup(_job: Job): Promise<void> {
         }
       }
     }
-    logger.info(`Export cleanup complete: ${deleted} deleted, ${failed} failed, ${scanned} scanned`);
+    logger.info(
+      `Export cleanup complete: ${deleted} deleted, ${failed} failed, ${scanned} scanned`
+    );
   } catch (err) {
     logger.warn('Export cleanup directory scan failed:', err);
   }

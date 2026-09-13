@@ -46,7 +46,10 @@ export function parsePluginChecksums(input: string | undefined | null): Map<stri
     const eq = trimmed.indexOf('=');
     if (eq === -1) continue;
     const id = trimmed.slice(0, eq).trim().toLowerCase();
-    const hash = trimmed.slice(eq + 1).trim().toLowerCase();
+    const hash = trimmed
+      .slice(eq + 1)
+      .trim()
+      .toLowerCase();
     if (id && SHA256_RE.test(hash)) {
       map.set(id, hash);
     }
@@ -350,7 +353,9 @@ export async function installPlugin(
     `sudo chown --reference=${DATA_DIR} '${finalPath}'`,
     `command -v chcon >/dev/null && sudo chcon --reference=${DATA_DIR} '${finalPath}' 2>/dev/null || true`,
     `XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart game-server`,
-  ].filter(Boolean).join(' && ');
+  ]
+    .filter(Boolean)
+    .join(' && ');
 
   await sshCommand(target, cmd, 600000);
   return { filename: meta.filename, kind: meta.kind, mcVersion };

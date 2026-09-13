@@ -18,7 +18,11 @@ vi.mock('../lib/prisma.js', () => ({
 }));
 
 import { prisma } from '../lib/prisma.js';
-import { createSupportTicket, listOrgSupportTickets, getSupportTicket } from '../services/support.js';
+import {
+  createSupportTicket,
+  listOrgSupportTickets,
+  getSupportTicket,
+} from '../services/support.js';
 
 const mockPrisma = prisma as unknown as {
   supportTicket: {

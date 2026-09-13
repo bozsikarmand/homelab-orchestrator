@@ -292,5 +292,7 @@ export async function canAccessService(
 
   if (!serviceMember) return false;
 
-  return SERVICE_ROLE_HIERARCHY[serviceMember.role] >= SERVICE_ROLE_HIERARCHY[minRole as ServiceRole];
+  return (
+    SERVICE_ROLE_HIERARCHY[serviceMember.role] >= SERVICE_ROLE_HIERARCHY[minRole as ServiceRole]
+  );
 }

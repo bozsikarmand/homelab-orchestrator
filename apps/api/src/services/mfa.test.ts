@@ -40,9 +40,7 @@ vi.mock('qrcode', () => ({
 
 vi.mock('./config.js', () => ({
   encryptAsync: vi.fn(async (text: string) => `enc:${text}`),
-  decryptAsync: vi.fn(async (blob: string) =>
-    blob.startsWith('enc:') ? blob.slice(4) : blob
-  ),
+  decryptAsync: vi.fn(async (blob: string) => (blob.startsWith('enc:') ? blob.slice(4) : blob)),
 }));
 
 import { validateTotp, enrollTotp } from './mfa.js';
@@ -70,11 +68,13 @@ describe('validateTotp', () => {
     };
 
     mockRepo.findMany.mockResolvedValue([method]);
-    mockRepo.update.mockImplementation(({ data }: { data: { lastUsedCode: string; lastUsedAt: Date } }) => {
-      method.lastUsedCode = data.lastUsedCode;
-      method.lastUsedAt = data.lastUsedAt;
-      return Promise.resolve(method);
-    });
+    mockRepo.update.mockImplementation(
+      ({ data }: { data: { lastUsedCode: string; lastUsedAt: Date } }) => {
+        method.lastUsedCode = data.lastUsedCode;
+        method.lastUsedAt = data.lastUsedAt;
+        return Promise.resolve(method);
+      }
+    );
     validateMock.mockReturnValue(0);
 
     const result = await validateTotp('user-1', '123456');
@@ -151,7 +151,12 @@ describe('validateTotp', () => {
   describe('enrollTotp (F-P2-006)', () => {
     it('stores the TOTP secret encrypted', async () => {
       const mockCreate = prisma.mfaMethod.create as unknown as ReturnType<typeof vi.fn>;
-      mockCreate.mockResolvedValue({ id: 'mfa-new', userId: 'user-1', secret: 'encrypted', verified: false });
+      mockCreate.mockResolvedValue({
+        id: 'mfa-new',
+        userId: 'user-1',
+        secret: 'encrypted',
+        verified: false,
+      });
 
       await enrollTotp('user-1');
 

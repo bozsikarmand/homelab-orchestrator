@@ -109,9 +109,7 @@ describe('ssoRouter OIDC state', () => {
   it('accepts callback with valid signed state from Redis', async () => {
     const state = 'aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899';
     const signature = signOidcState(state, 'org-1');
-    mockRedisGet.mockResolvedValue(
-      JSON.stringify({ orgId: 'org-1', nonce: 'nonce-1', signature })
-    );
+    mockRedisGet.mockResolvedValue(JSON.stringify({ orgId: 'org-1', nonce: 'nonce-1', signature }));
 
     const res = await request(app).get(`/sso/callback?state=${state}`);
 

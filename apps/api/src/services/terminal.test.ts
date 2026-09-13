@@ -96,7 +96,11 @@ describe('terminal session limits', () => {
 
   it('creates a session record when connecting', async () => {
     mockServiceRepo.findUnique.mockResolvedValue(baseService);
-    mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-1', userId: 'user-1', role: 'ADMIN' });
+    mockOrgMemberRepo.findUnique.mockResolvedValue({
+      orgId: 'org-1',
+      userId: 'user-1',
+      role: 'ADMIN',
+    });
     const { ws } = createMockWs();
 
     await createTerminalSession(ws, 'svc-1', {
@@ -156,7 +160,11 @@ describe('terminal RBAC (F-P6-009)', () => {
 
   it('allows org OWNER/ADMIN without per-service membership', async () => {
     mockServiceRepo.findUnique.mockResolvedValue(baseService);
-    mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-1', userId: 'user-1', role: 'ADMIN' });
+    mockOrgMemberRepo.findUnique.mockResolvedValue({
+      orgId: 'org-1',
+      userId: 'user-1',
+      role: 'ADMIN',
+    });
     const { ws, messages } = createMockWs();
 
     await createTerminalSession(ws, 'svc-1', {
@@ -190,7 +198,11 @@ describe('terminal RBAC (F-P6-009)', () => {
 
   it('denies org VIEWER', async () => {
     mockServiceRepo.findUnique.mockResolvedValue(baseService);
-    mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-1', userId: 'user-1', role: 'VIEWER' });
+    mockOrgMemberRepo.findUnique.mockResolvedValue({
+      orgId: 'org-1',
+      userId: 'user-1',
+      role: 'VIEWER',
+    });
     const { ws, messages } = createMockWs();
 
     await createTerminalSession(ws, 'svc-1', {
@@ -206,8 +218,16 @@ describe('terminal RBAC (F-P6-009)', () => {
 
   it('allows org MEMBER with MEMBER service membership', async () => {
     mockServiceRepo.findUnique.mockResolvedValue(baseService);
-    mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-1', userId: 'user-1', role: 'MEMBER' });
-    mockServiceMemberRepo.findUnique.mockResolvedValue({ serviceId: 'svc-1', userId: 'user-1', role: 'MEMBER' });
+    mockOrgMemberRepo.findUnique.mockResolvedValue({
+      orgId: 'org-1',
+      userId: 'user-1',
+      role: 'MEMBER',
+    });
+    mockServiceMemberRepo.findUnique.mockResolvedValue({
+      serviceId: 'svc-1',
+      userId: 'user-1',
+      role: 'MEMBER',
+    });
     const { ws, messages } = createMockWs();
 
     await createTerminalSession(ws, 'svc-1', {
@@ -223,7 +243,11 @@ describe('terminal RBAC (F-P6-009)', () => {
 
   it('denies org MEMBER without per-service membership', async () => {
     mockServiceRepo.findUnique.mockResolvedValue(baseService);
-    mockOrgMemberRepo.findUnique.mockResolvedValue({ orgId: 'org-1', userId: 'user-1', role: 'MEMBER' });
+    mockOrgMemberRepo.findUnique.mockResolvedValue({
+      orgId: 'org-1',
+      userId: 'user-1',
+      role: 'MEMBER',
+    });
     mockServiceMemberRepo.findUnique.mockResolvedValue(null);
     const { ws, messages } = createMockWs();
 

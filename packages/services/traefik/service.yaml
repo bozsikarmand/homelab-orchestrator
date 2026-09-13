@@ -97,7 +97,6 @@ variables:
     label: 'Cloudflare Tunnel Token'
     description: 'Token from Cloudflare Zero Trust dashboard'
 
-
   - name: openbao_address
     type: string
     required: false

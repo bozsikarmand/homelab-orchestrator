@@ -102,7 +102,6 @@ variables:
     label: 'Shamir Threshold'
     description: 'Number of shares required to unseal. Must be <= key shares.'
 
-
   - name: openbao_address
     type: string
     required: false

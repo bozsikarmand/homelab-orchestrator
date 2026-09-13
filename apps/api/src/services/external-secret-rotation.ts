@@ -231,7 +231,8 @@ export async function rotateProxmoxApiToken(): Promise<ExternalRotationResult> {
   const parts = parseProxmoxToken(currentToken);
   const endpoint = process.env.PVE_ENDPOINT;
   // F-P2-005: insecure TLS is only allowed in non-production environments.
-  const insecureTls = process.env.NODE_ENV !== 'production' && process.env.PVE_INSECURE_TLS === 'true';
+  const insecureTls =
+    process.env.NODE_ENV !== 'production' && process.env.PVE_INSECURE_TLS === 'true';
 
   if (!endpoint) {
     throw new Error('PVE_ENDPOINT is not configured; cannot rotate Proxmox API token');

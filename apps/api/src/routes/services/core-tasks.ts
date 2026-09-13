@@ -76,9 +76,8 @@ coreTasksRouter.patch('/:taskId', requireServiceAccess('ADMIN'), async (req, res
       data,
     });
 
-    const { registerServiceTask, unregisterServiceTask } = await import(
-      '../../jobs/service-task-registry.js'
-    );
+    const { registerServiceTask, unregisterServiceTask } =
+      await import('../../jobs/service-task-registry.js');
     await unregisterServiceTask(existing);
     if (task.enabled) {
       await registerServiceTask(task);

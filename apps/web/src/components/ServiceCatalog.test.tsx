@@ -84,7 +84,15 @@ describe('ServiceCatalog', () => {
       }
       if (path === '/servers/org/org-1') {
         return Promise.resolve({
-          servers: [{ id: 'srv-1', name: 'host-1', ipAddress: '10.0.0.10', status: 'READY', providerId: 'pve-1' }],
+          servers: [
+            {
+              id: 'srv-1',
+              name: 'host-1',
+              ipAddress: '10.0.0.10',
+              status: 'READY',
+              providerId: 'pve-1',
+            },
+          ],
         });
       }
       if (path === '/services/org/org-1') {
@@ -94,7 +102,9 @@ describe('ServiceCatalog', () => {
         return Promise.resolve({ vmId: 101 });
       }
       if (path === '/providers/org-1/pve-1/storage-pools') {
-        return Promise.resolve({ pools: [{ id: 'local-lvm', type: 'lvmthin', availableGB: 100, totalGB: 200 }] });
+        return Promise.resolve({
+          pools: [{ id: 'local-lvm', type: 'lvmthin', availableGB: 100, totalGB: 200 }],
+        });
       }
       if (path === '/orgs/org-1/settings') {
         return Promise.resolve({});
@@ -136,7 +146,9 @@ describe('ServiceCatalog', () => {
       expect(screen.getByText('NGINX Proxy')).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByPlaceholderText('Search services'), { target: { value: 'missing' } });
+    fireEvent.change(screen.getByPlaceholderText('Search services'), {
+      target: { value: 'missing' },
+    });
     await waitFor(() => {
       expect(screen.getByText('No results')).toBeInTheDocument();
     });

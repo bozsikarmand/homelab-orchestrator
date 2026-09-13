@@ -42,7 +42,9 @@ describe('handleExportCleanup (F-P3-003)', () => {
     const tenDaysAgo = Date.now() - 10 * 24 * 60 * 60 * 1000;
     await new Promise<void>((resolve, reject) => {
       import('fs').then(({ utimes }) => {
-        utimes(oldFile, tenDaysAgo / 1000, tenDaysAgo / 1000, (err) => (err ? reject(err) : resolve()));
+        utimes(oldFile, tenDaysAgo / 1000, tenDaysAgo / 1000, (err) =>
+          err ? reject(err) : resolve()
+        );
       });
     });
 

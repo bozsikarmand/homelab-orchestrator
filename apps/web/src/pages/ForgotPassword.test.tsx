@@ -65,7 +65,9 @@ describe('ForgotPassword', () => {
 
   it('reads token and signature from URL and advances to reset step', async () => {
     render(
-      <MemoryRouter initialEntries={[{ pathname: '/forgot-password', search: '?token=abc&signature=sig' }]}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/forgot-password', search: '?token=abc&signature=sig' }]}
+      >
         <ForgotPassword />
       </MemoryRouter>
     );
@@ -77,7 +79,9 @@ describe('ForgotPassword', () => {
   it('submits the reset-password request and shows success', async () => {
     mockPost.mockResolvedValue({});
     render(
-      <MemoryRouter initialEntries={[{ pathname: '/forgot-password', search: '?token=abc&signature=sig' }]}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/forgot-password', search: '?token=abc&signature=sig' }]}
+      >
         <ForgotPassword />
       </MemoryRouter>
     );
@@ -86,7 +90,9 @@ describe('ForgotPassword', () => {
       expect(screen.getByLabelText(/new password/i)).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText(/new password/i), { target: { value: 'newpassword123' } });
+    fireEvent.change(screen.getByLabelText(/new password/i), {
+      target: { value: 'newpassword123' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
 
     await waitFor(() => {

@@ -19,9 +19,11 @@ vi.mock('../../lib/prisma.js', () => ({
     serviceMember: { findUnique: vi.fn() },
     auditLog: { create: vi.fn().mockResolvedValue({}) },
     job: {
-      create: vi.fn().mockImplementation(({ data }: { data: { id?: string } }) =>
-        Promise.resolve({ ...data, id: data.id || 'job-123' })
-      ),
+      create: vi
+        .fn()
+        .mockImplementation(({ data }: { data: { id?: string } }) =>
+          Promise.resolve({ ...data, id: data.id || 'job-123' })
+        ),
     },
   },
 }));

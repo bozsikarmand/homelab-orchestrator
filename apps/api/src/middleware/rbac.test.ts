@@ -64,7 +64,11 @@ describe('RBAC middleware', () => {
   const createRes = (): Partial<Response> => ({});
 
   const runMiddleware = async (
-    middleware: (req: Request, res: Response, next: (err?: unknown) => void) => void | Promise<void>,
+    middleware: (
+      req: Request,
+      res: Response,
+      next: (err?: unknown) => void
+    ) => void | Promise<void>,
     req: Partial<Request>
   ): Promise<unknown> => {
     return new Promise((resolve) => {

@@ -36,7 +36,9 @@ describe('parsePagination (F-P7-001)', () => {
   it('supports custom default and max limits', () => {
     const result = parsePagination({}, { defaultLimit: 500, maxLimit: 1000 });
     expect(result.limit).toBe(500);
-    expect(parsePagination({ limit: '2000' }, { defaultLimit: 500, maxLimit: 1000 }).limit).toBe(1000);
+    expect(parsePagination({ limit: '2000' }, { defaultLimit: 500, maxLimit: 1000 }).limit).toBe(
+      1000
+    );
   });
 
   it('rejects invalid values and falls back to defaults', () => {

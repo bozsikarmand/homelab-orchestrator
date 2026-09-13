@@ -347,5 +347,3 @@ describe('requireResourceScope', () => {
     expect(err).toBeDefined();
   });
 });
-
-

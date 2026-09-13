@@ -114,9 +114,7 @@ describe('Invites', () => {
     it('rejects duplicate pending invite', async () => {
       mockPrisma.invite.findFirst.mockResolvedValue({ id: 'existing' });
 
-      const res = await request(app)
-        .post('/invites/org-1')
-        .send({ email: 'existing@example.com' });
+      const res = await request(app).post('/invites/org-1').send({ email: 'existing@example.com' });
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('INVITE_EXISTS');

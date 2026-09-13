@@ -29,7 +29,9 @@ import { getConfigService } from './config.js';
 const LICENSE_SECRET = process.env.LICENSE_SECRET || '';
 // F-P8-003: self-hosted license integrity depends on a shared secret.
 if (!LICENSE_SECRET && process.env.NODE_ENV === 'production') {
-  throw new Error('LICENSE_SECRET environment variable is required in production for self-hosted license validation');
+  throw new Error(
+    'LICENSE_SECRET environment variable is required in production for self-hosted license validation'
+  );
 }
 const GRACE_PERIOD_DAYS = 30;
 

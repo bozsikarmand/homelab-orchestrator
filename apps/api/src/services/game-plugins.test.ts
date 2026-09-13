@@ -21,7 +21,9 @@ describe('parsePluginChecksums (F-P2-010)', () => {
   });
 
   it('skips malformed entries', () => {
-    const map = parsePluginChecksums('bluemap=bad, noequals, valid=0011223300112233001122330011223300112233001122330011223300112233');
+    const map = parsePluginChecksums(
+      'bluemap=bad, noequals, valid=0011223300112233001122330011223300112233001122330011223300112233'
+    );
     expect(map.size).toBe(1);
     expect(map.has('bluemap')).toBe(false);
     expect(map.has('valid')).toBe(true);

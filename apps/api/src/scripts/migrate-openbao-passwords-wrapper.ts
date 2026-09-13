@@ -27,11 +27,15 @@ import { getSecretsManager } from '../services/secrets-manager.js';
 async function main() {
   const secretsMgr = await getSecretsManager();
   if (!secretsMgr) {
-    throw new Error('No secrets manager configured; set SECRETS_BACKEND=openbao and required env vars');
+    throw new Error(
+      'No secrets manager configured; set SECRETS_BACKEND=openbao and required env vars'
+    );
   }
   if (secretsMgr.backend !== 'openbao') {
     // eslint-disable-next-line no-console
-    console.log(`Secrets backend is ${secretsMgr.backend}; this migration only applies to openbao.`);
+    console.log(
+      `Secrets backend is ${secretsMgr.backend}; this migration only applies to openbao.`
+    );
     await prisma.$disconnect();
     return;
   }
@@ -86,7 +90,9 @@ async function main() {
   }
 
   // eslint-disable-next-line no-console
-  console.log(`Migration complete: ${migrated} migrated, ${alreadyFlat} already flat, ${skipped} skipped.`);
+  console.log(
+    `Migration complete: ${migrated} migrated, ${alreadyFlat} already flat, ${skipped} skipped.`
+  );
 }
 
 main()

@@ -52,7 +52,12 @@ describe('handleStripeWebhook (F-P8-008)', () => {
         data: expect.objectContaining({ plan: 'PRO', stripeSubscriptionId: 'sub_123' }),
       })
     );
-    expect(redis.set).toHaveBeenCalledWith('stripe:processed:evt_123', '1', 'EX', expect.any(Number));
+    expect(redis.set).toHaveBeenCalledWith(
+      'stripe:processed:evt_123',
+      '1',
+      'EX',
+      expect.any(Number)
+    );
   });
 
   it('skips duplicate events and does not re-apply side effects', async () => {

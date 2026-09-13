@@ -29,6 +29,28 @@ export default [
       },
     },
   },
+  {
+    // Plain .js/.mjs files in this repo are Node configs and scripts
+    // (vite.config.js, eslint.config.js, scripts/*.mjs) — give them Node
+    // globals. Application source is .ts/.tsx and typed via typescript-eslint.
+    files: ['**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        Buffer: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+        global: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        setImmediate: 'readonly',
+        fetch: 'readonly',
+      },
+    },
+  },
   js.configs.recommended,
   ...ts.configs.recommended,
   jsxA11y.flatConfigs.recommended,

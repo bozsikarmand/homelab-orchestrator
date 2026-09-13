@@ -157,7 +157,9 @@ describe('OpenBaoClient policy scope (F-P2-013)', () => {
     const client = new OpenBaoClient({ url: 'http://openbao:8200', token: 'root' });
     await client.ensureOrchestratorToken();
 
-    const policyRequest = requests.find((r) => r.path.endsWith('/sys/policies/acl/homelab-orchestrator'));
+    const policyRequest = requests.find((r) =>
+      r.path.endsWith('/sys/policies/acl/homelab-orchestrator')
+    );
     expect(policyRequest).toBeDefined();
     const policy = (policyRequest!.body as { policy: string }).policy;
     expect(policy).toContain('sys/policies/acl/homelab-orchestrator');
@@ -176,10 +178,16 @@ describe('OpenBaoClient VM AppRole hardening (F-P2-020)', () => {
           requests.push({ path, body: JSON.parse(options.body as string) });
         }
         if (path.endsWith('/role-id')) {
-          return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { role_id: 'role-1' } }) });
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: { role_id: 'role-1' } }),
+          });
         }
         if (path.endsWith('/secret-id')) {
-          return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { secret_id: 'secret-1' } }) });
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: { secret_id: 'secret-1' } }),
+          });
         }
         return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
       })

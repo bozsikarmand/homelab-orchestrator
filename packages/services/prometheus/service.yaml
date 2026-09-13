@@ -58,7 +58,6 @@ variables:
     type: textarea
     required: false
 
-
   - name: openbao_address
     type: string
     required: false

@@ -75,7 +75,10 @@ gameRouter.get('/:id/plugins', requireServiceAccess('MEMBER'), async (req, res, 
 const installPluginSchema = z.object({
   source: z.enum(['spiget', 'modrinth']),
   id: z.string().min(1).max(200),
-  sha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
+  sha256: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/i)
+    .optional(),
 });
 
 gameRouter.post('/:id/plugins', requireServiceAccess('ADMIN'), async (req, res, next) => {
