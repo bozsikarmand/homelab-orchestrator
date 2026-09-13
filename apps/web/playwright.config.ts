@@ -6,7 +6,12 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: process.env.CI ? 'junit' : 'html',
+  // In CI keep the junit XML for the GitLab Tests tab AND a console list so
+  // failing test names are visible directly in the job log (the XML alone
+  // made every failure a manual artifact download).
+  reporter: process.env.CI
+    ? [['junit', { outputFile: '../../e2e-results.xml' }], ['list']]
+    : 'html',
   timeout: 60000,
 
   use: {
