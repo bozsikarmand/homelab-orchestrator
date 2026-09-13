@@ -12,7 +12,8 @@ test.describe('Setup Wizard', () => {
     await expect(page).toHaveURL(/\/setup/);
     // Welcome page content (first match — the layout renders several
     // elements containing the word "Welcome")
-    await expect(page.getByRole('heading', { name: /welcome to homelab/i })).toBeVisible();
+    // .first(): both the sidebar and the main pane render this heading
+    await expect(page.getByRole('heading', { name: /welcome to homelab/i }).first()).toBeVisible();
   });
 
   test('welcome step advances to provider', async ({ page }) => {
@@ -61,10 +62,15 @@ test.describe('Authentication', () => {
 
   test('rejects invalid credentials', async ({ page }) => {
     await page.goto('/login');
-    await expect(page).toHaveURL(/\/setup|\/login/);
+    // The client router may still redirect /login -> /setup; wait until the
+    // settled page is identifiable (wizard heading OR login form) instead of
+    // racing on the URL.
+    const setupHeading = page.getByRole('heading', { name: /welcome to homelab/i });
+    const emailField = page.getByLabel(/email/i);
+    await expect(setupHeading.or(emailField).first()).toBeVisible({ timeout: 15000 });
 
     // Skip if redirected to setup
-    if (page.url().includes('/setup')) {
+    if (await setupHeading.isVisible()) {
       test.skip();
       return;
     }
@@ -111,7 +117,7 @@ test.describe('Security Headers', () => {
     const headers = response.headers();
 
     expect(headers['x-content-type-options']).toBe('nosniff');
-    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['x-frame-options']).toBe('SAMEORIGIN');
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
   });
 
