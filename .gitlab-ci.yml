@@ -318,7 +318,11 @@ trivy-web:
 
 sast:
   stage: security
-  image: docker.io/returntocorp/semgrep:1.104.0@sha256:74935f447159a10cf36c6521fc30f1b3a0930c8083aa11b2852fa8c2a00c2871
+  image:
+    name: docker.io/returntocorp/semgrep:1.104.0@sha256:74935f447159a10cf36c6521fc30f1b3a0930c8083aa11b2852fa8c2a00c2871
+    # The image ships ENTRYPOINT ["semgrep"]; without clearing it the job
+    # script line becomes a doubled semgrep invocation and fails instantly.
+    entrypoint: ['']
   tags:
     - homelab
     - podman
