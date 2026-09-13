@@ -67,10 +67,7 @@ export function prepareEffectiveConfig(
 /**
  * Allocate a free port on the container host and record it in the DB.
  */
-export async function allocateContainerPort(
-  containerHostId: string,
-  serviceId: string
-): Promise<number> {
+async function allocateContainerPort(containerHostId: string, serviceId: string): Promise<number> {
   return prisma.$transaction(async (tx) => {
     const host = await tx.containerHost.findUnique({
       where: { id: containerHostId },
@@ -98,7 +95,7 @@ export async function allocateContainerPort(
 /**
  * Build the compose YAML and .env content for a container-mode service.
  */
-export async function buildContainerArtifacts(
+async function buildContainerArtifacts(
   definition: ServiceDefinition,
   config: Record<string, unknown>,
   service: Service,

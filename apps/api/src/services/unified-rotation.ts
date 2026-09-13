@@ -20,13 +20,13 @@ interface RotationStepMeta {
   irreversible: boolean;
 }
 
-export interface RotationStepInfo extends RotationStepMeta {
+interface RotationStepInfo extends RotationStepMeta {
   id: RotationStepId;
   configured: boolean;
   currentPrefix: string | null;
 }
 
-export interface RotationStepResult {
+interface RotationStepResult {
   id: RotationStepId;
   success: boolean;
   newPrefix?: string;

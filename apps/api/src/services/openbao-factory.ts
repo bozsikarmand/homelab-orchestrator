@@ -187,32 +187,3 @@ async function autoDetectOpenBao(): Promise<OpenBaoClient | null> {
 
   return null;
 }
-
-/**
- * Check if OpenBao secrets backend is available.
- */
-export async function isOpenBaoAvailable(): Promise<boolean> {
-  const client = await getOpenBaoClient();
-  if (!client) return false;
-  const health = await client.healthCheck();
-  return health.healthy;
-}
-
-/**
- * Extract password-type variables from service definition + effective config.
- * Returns a flat map of variable names to their generated/provided values.
- */
-export function extractSecrets(
-  definition: { variables?: Array<{ name: string; type: string }> },
-  effectiveConfig: Record<string, unknown>
-): Record<string, string> {
-  const secrets: Record<string, string> = {};
-
-  for (const variable of definition.variables ?? []) {
-    if (variable.type === 'password' && effectiveConfig[variable.name]) {
-      secrets[variable.name] = String(effectiveConfig[variable.name]);
-    }
-  }
-
-  return secrets;
-}

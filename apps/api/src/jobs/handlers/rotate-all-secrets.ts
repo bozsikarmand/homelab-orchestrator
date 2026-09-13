@@ -3,7 +3,7 @@ import { Job } from 'bullmq';
 import { executeRotationPlan, type RotationStepId } from '../../services/unified-rotation.js';
 import { JobLogger } from '../log.js';
 
-export interface RotateAllSecretsPayload {
+interface RotateAllSecretsPayload {
   jobId: string;
   steps: RotationStepId[];
   manualValues: Record<string, string>;

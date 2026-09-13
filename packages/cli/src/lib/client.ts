@@ -8,7 +8,7 @@ export function configureClient(url: string, key: string): void {
   apiKey = key;
 }
 
-export function isConfigured(): boolean {
+function isConfigured(): boolean {
   return Boolean(baseUrl && apiKey);
 }
 
@@ -18,7 +18,7 @@ interface ApiErrorBody {
   details?: unknown;
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   status: number;
   code?: string;
   details?: unknown;

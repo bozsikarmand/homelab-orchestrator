@@ -19,13 +19,6 @@ factories.set('DIGITALOCEAN', (creds) => new DigitalOceanProvider(creds));
 factories.set('BARE_METAL', (creds) => new BareMetalProvider(creds));
 
 /**
- * Register a custom provider factory (for plugins)
- */
-export function registerProvider(type: ProviderType, factory: ProviderFactory): void {
-  factories.set(type, factory);
-}
-
-/**
  * Create a provider instance from its type and credentials.
  * Each call returns a NEW instance — callers are responsible for caching/cleanup.
  */
@@ -45,11 +38,4 @@ export function createProvider(
  */
 export function isProviderSupported(type: ProviderType): boolean {
   return factories.has(type);
-}
-
-/**
- * List all supported provider types
- */
-export function listSupportedProviders(): ProviderType[] {
-  return Array.from(factories.keys());
 }

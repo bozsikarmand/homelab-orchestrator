@@ -1,5 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
+  // Exports tagged `@knipignore` are excluded from reporting (used where a
+  // test imports through vi.resetModules dynamic imports knip can't trace).
+  "tags": ["-knipignore"],
   "ignoreBinaries": [
     // External tools invoked over SSH / on hosts / in ops scripts,
     // not npm packages.
@@ -27,5 +30,19 @@
   },
   // Ratchet: report files/dependencies now; unused exports/types cleanup is
   // tracked as a follow-up and will be enabled here once the backlog is gone.
-  "include": ["files", "dependencies", "devDependencies", "unlisted", "binaries", "duplicates"],
+  // Ratchet: all issue types are enforced. Do not remove categories — clean
+  // up the underlying code instead.
+  "include": [
+    "files",
+    "dependencies",
+    "devDependencies",
+    "unlisted",
+    "binaries",
+    "duplicates",
+    "exports",
+    "nsExports",
+    "types",
+    "nsTypes",
+    "enumMembers",
+  ],
 }

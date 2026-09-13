@@ -49,4 +49,3 @@ function createRedisClient(name: string) {
 }
 
 export const redis = createRedisClient('default');
-export const redisSubscriber = createRedisClient('subscriber');

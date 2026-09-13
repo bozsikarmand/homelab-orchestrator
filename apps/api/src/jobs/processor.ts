@@ -108,16 +108,6 @@ const handlers: Record<string, JobHandler> = {
 // Track running jobs for cancellation
 const runningJobs = new Map<string, { cancel: () => void }>();
 
-export function cancelRunningJob(jobId: string): boolean {
-  const entry = runningJobs.get(jobId);
-  if (entry) {
-    entry.cancel();
-    runningJobs.delete(jobId);
-    return true;
-  }
-  return false;
-}
-
 const SLOW_JOB_TYPES = new Set([
   'deploy-service',
   'destroy-service',

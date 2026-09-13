@@ -4,7 +4,7 @@ import { getSecretRotationService } from '../../services/secret-rotation.js';
 import type { VmTarget } from '../../services/secret-rotation.js';
 import { JobLogger } from '../log.js';
 
-export interface RotateCredentialsPayload {
+interface RotateCredentialsPayload {
   jobId: string;
   serviceId?: string;
   rotationType: 'database-root' | 'openbao-root' | 'kv-secret' | 'openbao-service-token';

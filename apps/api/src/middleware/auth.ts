@@ -14,11 +14,9 @@ import { cacheGet, cacheSet, cacheDel } from '../lib/cache.js';
 import { logger } from '../lib/logger.js';
 import { reqContext } from './requestLogger.js';
 import { AppError } from './error.js';
-import { enforceEnterprise } from './enterprise.js';
 import { ConfigService } from '../services/config.js';
-export { enforceEnterprise as requireEnterprise };
 
-export interface AuthUser extends JwtPayload {
+interface AuthUser extends JwtPayload {
   isPlatformAdmin?: boolean;
   isApiKey?: boolean;
   apiKeyScopes?: string[];

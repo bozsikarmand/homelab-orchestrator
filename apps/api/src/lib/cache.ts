@@ -53,7 +53,7 @@ export async function cacheAside<T>(
  * Invalidate cache keys matching a pattern (Redis SCAN). Use sparingly on
  * production clusters with large keyspaces.
  */
-export async function cacheInvalidate(pattern: string): Promise<number> {
+async function cacheInvalidate(pattern: string): Promise<number> {
   try {
     const keys: string[] = [];
     let cursor = '0';

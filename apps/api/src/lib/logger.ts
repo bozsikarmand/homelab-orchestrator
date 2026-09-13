@@ -80,7 +80,3 @@ function createLoggerWrapper(root: pino.Logger) {
 }
 
 export const logger = createLoggerWrapper(baseLogger);
-
-export function getLogger(bindings?: Record<string, unknown>) {
-  return bindings ? logger.child(bindings) : logger;
-}

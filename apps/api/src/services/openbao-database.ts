@@ -14,7 +14,7 @@ export interface DynamicCredential {
 /**
  * Oracle-specific SQL templates for dynamic credential creation/revocation.
  */
-export const ORACLE_SQL = {
+const ORACLE_SQL = {
   createAdmin: [
     'CREATE USER "{{name}}" IDENTIFIED BY "{{password}}"',
     'GRANT CONNECT, RESOURCE, DBA TO "{{name}}"',
@@ -40,7 +40,7 @@ export const ORACLE_SQL = {
 /**
  * PostgreSQL-specific SQL templates.
  */
-export const POSTGRESQL_SQL = {
+const POSTGRESQL_SQL = {
   createApp: [
     `CREATE ROLE "{{name}}" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'`,
     'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO "{{name}}"',

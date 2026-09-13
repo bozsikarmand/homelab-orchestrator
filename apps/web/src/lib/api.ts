@@ -193,7 +193,7 @@ function parseErrorCode(body: any): string | undefined {
   return body.error?.code || body.code;
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     public status: number,
     message: string,

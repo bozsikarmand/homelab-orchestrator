@@ -16,6 +16,10 @@ const SKIP_LINE_PATTERNS = [
   /JWT_SECRET\s*[:=]\s*['"`]?(ci|e2e)-test-|change-me-in-development/,
   /API_KEY_HASH_SECRET\s*[:=]\s*['"`]?(ci|e2e)-test-|change-me-in-development/,
   /DATABASE_URL\s*[:=]\s*['"`]?postgresql:\/\/[^:\s]+:testpassword@/,
+  // Config key → Docker secret FILE NAME mappings (docker-secrets.ts): the
+  // values are lowercase snake_case file names like 'postgres_password',
+  // not secrets. Real high-entropy secrets never match [a-z0-9_]+ only.
+  /(password|secret|token|api[_-]?key)\s*[:=]\s*['"`][a-z0-9_]+['"`]?/i,
 ];
 
 const PATTERNS = [

@@ -46,5 +46,3 @@ export const LANGUAGES = [
   { code: 'hu-informal', label: 'Magyar (tegező)' },
   { code: 'hu-formal', label: 'Magyar (önöző)' },
 ];
-
-export default i18n;

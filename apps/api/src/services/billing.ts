@@ -239,50 +239,6 @@ export async function handleStripeWebhook(event: Stripe.Event): Promise<void> {
 }
 
 /**
- * Check if an org can add more servers.
- */
-export async function canAddServer(orgId: string): Promise<boolean> {
-  const org = await prisma.organization.findUniqueOrThrow({
-    where: { id: orgId },
-    select: { plan: true },
-  });
-
-  const limits = PLAN_LIMITS[org.plan];
-  if (limits.maxServers === -1) return true;
-
-  const count = await serverRepository.count({ where: { orgId } });
-  return count < limits.maxServers;
-}
-
-/**
- * Check if an org can deploy more services.
- */
-export async function canAddService(orgId: string): Promise<boolean> {
-  const org = await prisma.organization.findUniqueOrThrow({
-    where: { id: orgId },
-    select: { plan: true },
-  });
-
-  const limits = PLAN_LIMITS[org.plan];
-  if (limits.maxServices === -1) return true;
-
-  const count = await serviceRepository.count({ where: { orgId } });
-  return count < limits.maxServices;
-}
-
-/**
- * Check if an org has access to a specific feature.
- */
-export async function hasFeature(orgId: string, feature: string): Promise<boolean> {
-  const org = await prisma.organization.findUniqueOrThrow({
-    where: { id: orgId },
-    select: { plan: true },
-  });
-
-  return PLAN_LIMITS[org.plan].features.includes(feature);
-}
-
-/**
  * Get the current plan info for an org.
  */
 export async function getPlanInfo(orgId: string) {

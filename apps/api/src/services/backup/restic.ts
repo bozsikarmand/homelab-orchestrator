@@ -7,7 +7,7 @@ const execFileAsync = promisify(execFile);
 
 export const RESTIC_REPO = process.env.RESTIC_REPOSITORY || '/data/backups/restic';
 
-export function getResticPassword(): string {
+function getResticPassword(): string {
   const password = process.env.RESTIC_PASSWORD;
   if (!password) {
     throw new Error(

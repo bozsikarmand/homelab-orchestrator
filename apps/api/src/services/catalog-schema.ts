@@ -12,7 +12,7 @@ import {
  * 2. Build-time: a CLI script can validate all service.yaml files during CI
  */
 
-export const ServiceVariableSchema = z.object({
+const ServiceVariableSchema = z.object({
   name: z.string().min(1, 'Variable name is required'),
   type: z.enum([
     'string',
@@ -60,13 +60,13 @@ export const ServiceVariableSchema = z.object({
     .optional(),
 });
 
-export const ServicePortSchema = z.object({
+const ServicePortSchema = z.object({
   port: z.number().int().min(1).max(65535),
   protocol: z.enum(['tcp', 'udp']),
   description: z.string(),
 });
 
-export const ServiceTierSchema = z.enum(['FREE', 'PRO', 'ENTERPRISE']);
+const ServiceTierSchema = z.enum(['FREE', 'PRO', 'ENTERPRISE']);
 
 export const ServiceDefinitionSchema = z.object({
   slug: z
@@ -189,7 +189,7 @@ export const ServiceDefinitionSchema = z.object({
     .optional(),
 });
 
-export const CatalogCategorySchema = z.object({
+const CatalogCategorySchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
   description: z.string().min(1),

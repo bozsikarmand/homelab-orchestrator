@@ -1,12 +1,17 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 
-export const DOCKER_SECRET_DIR = process.env.DOCKER_SECRET_DIR || '/run/secrets';
+const DOCKER_SECRET_DIR = process.env.DOCKER_SECRET_DIR || '/run/secrets';
 
 /**
  * Map platform secret keys to their Docker secret file names.
  *
  * These names match the keys used by the bootstrap scripts and the OpenBao
  * loader in apps/api/docker-entrypoint.sh.
+ */
+/**
+ * Only imported dynamically by docker-secrets.test.ts (vi.resetModules
+ * isolation) — knip cannot trace that usage, hence @knipignore.
+ * @knipignore
  */
 export const DOCKER_SECRET_FILE_NAMES: Partial<Record<string, string>> = {
   POSTGRES_PASSWORD: 'postgres_password',
@@ -27,6 +32,8 @@ export const DOCKER_SECRET_FILE_NAMES: Partial<Record<string, string>> = {
 /**
  * Read a Docker secret file if it exists.
  * Returns undefined if the file is missing or cannot be read.
+ * Only imported dynamically by docker-secrets.test.ts — @knipignore.
+ * @knipignore
  */
 export function readDockerSecret(name: string): string | undefined {
   const path = `${DOCKER_SECRET_DIR}/${name}`;
@@ -46,6 +53,8 @@ export function readDockerSecret(name: string): string | undefined {
  * that run on the host or in a writable context.
  *
  * Returns true if the file was written, false otherwise.
+ * Only imported dynamically by docker-secrets.test.ts — @knipignore.
+ * @knipignore
  */
 export function writeDockerSecret(name: string, value: string): boolean {
   const path = `${DOCKER_SECRET_DIR}/${name}`;

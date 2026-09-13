@@ -4,9 +4,6 @@ import { BitwardenBackend } from './bitwarden.js';
 import type { SecretsBackend } from './types.js';
 
 export type { SecretsBackend } from './types.js';
-export { OpenBaoBackend } from './openbao.js';
-export { InfisicalBackend } from './infisical.js';
-export { BitwardenBackend } from './bitwarden.js';
 
 /**
  * Create a platform secrets backend based on the SECRETS_BACKEND environment

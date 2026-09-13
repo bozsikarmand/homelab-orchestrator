@@ -1,18 +1,12 @@
 import { randomBytes } from 'crypto';
 import { prisma } from '../lib/prisma.js';
-import {
-  SECRET_CONFIG_KEY,
-  type PlatformSecretKey,
-} from '../lib/platform-secret-keys.js';
-import {
-  readPlatformDockerSecret,
-  writePlatformDockerSecret,
-} from '../lib/docker-secrets.js';
+import { SECRET_CONFIG_KEY, type PlatformSecretKey } from '../lib/platform-secret-keys.js';
+import { readPlatformDockerSecret, writePlatformDockerSecret } from '../lib/docker-secrets.js';
 import { encryptAsync, getConfigService } from './config.js';
 
 export { PLATFORM_SECRET_KEYS, type PlatformSecretKey } from '../lib/platform-secret-keys.js';
 
-export interface PlatformSecretMetadata {
+interface PlatformSecretMetadata {
   key: PlatformSecretKey;
   name: string;
   description: string;
@@ -60,7 +54,7 @@ function generatePassword(length = 32): string {
     .join('');
 }
 
-export function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
+function getPlatformSecretMetadata(): PlatformSecretMetadata[] {
   return [
     {
       key: 'JWT_SECRET',

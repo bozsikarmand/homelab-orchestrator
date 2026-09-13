@@ -11,9 +11,9 @@ export interface TerraformResult {
   error?: string;
 }
 
-export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
+type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
-export interface LogEntry {
+interface LogEntry {
   timestamp: Date;
   level: LogLevel;
   message: string;

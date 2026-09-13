@@ -147,7 +147,7 @@ export async function scpToDb(
 /**
  * Copy a local file to the Web VM via scp.
  */
-export async function scpToWeb(
+async function scpToWeb(
   targets: ApexTargets,
   localPath: string,
   remotePath: string
@@ -167,7 +167,7 @@ export async function scpToWeb(
  * bind-mounted into the container, so they are available without an image
  * rebuild.
  */
-export function stageRuntimeScript(name: string): string {
+function stageRuntimeScript(name: string): string {
   return path.join(RUNTIME_SCRIPT_DIR, name);
 }
 

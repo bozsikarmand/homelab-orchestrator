@@ -40,7 +40,7 @@ export const VALID_SCOPES = [
   'support:write',
 ] as const;
 
-export type ApiKeyScope = (typeof VALID_SCOPES)[number];
+type ApiKeyScope = (typeof VALID_SCOPES)[number];
 
 interface CreateApiKeyResult {
   id: string;

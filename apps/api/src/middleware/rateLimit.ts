@@ -105,18 +105,3 @@ export const exchangeRateLimit = rateLimit({
   message: 'Too many token exchange attempts, please try again later',
   prefix: 'rl:exchange',
 });
-
-// 5 per minute for sensitive operations
-export const strictRateLimit = rateLimit({
-  windowMs: 60 * 1000,
-  maxRequests: 5,
-  prefix: 'rl:strict',
-});
-
-// 10 per hour for data exports
-export const exportRateLimit = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  maxRequests: 10,
-  message: 'Export rate limit exceeded, please try again later',
-  prefix: 'rl:export',
-});

@@ -37,7 +37,7 @@ export interface CfAccessServiceToken {
   client_secret?: string; // only returned on creation
 }
 
-export interface CfIngressRule {
+interface CfIngressRule {
   hostname?: string;
   service: string;
   path?: string;
@@ -79,9 +79,7 @@ export async function getCloudflareTokenForOrg(orgId: string): Promise<string | 
 }
 
 /** Read an org-scoped Cloudflare config, falling back to the legacy global config. */
-export async function getCloudflareConfigForOrg(
-  orgId: string
-): Promise<CloudflareConfig | null> {
+export async function getCloudflareConfigForOrg(orgId: string): Promise<CloudflareConfig | null> {
   const configService = getConfigService();
   const config = await configService.getConfig<CloudflareConfig>(getCloudflareConfigKey(orgId));
   if (config) return config;

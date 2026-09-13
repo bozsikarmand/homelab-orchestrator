@@ -103,13 +103,6 @@ export interface DigitalOceanCredentials extends ProviderCredentials {
   apiToken: string;
 }
 
-// AWS-specific credentials
-export interface AWSCredentials extends ProviderCredentials {
-  accessKeyId: string;
-  secretAccessKey: string;
-  region: string;
-}
-
 // Bare Metal SSH credentials
 export interface BareMetalCredentials extends ProviderCredentials {
   host: string;

@@ -195,7 +195,7 @@ export async function bringEntitiesToPlayer(
  * Best-effort: teleports up to `limit` leashed entities within `radius`
  * blocks of the player's current position.
  */
-export async function bringLeashedEntitiesToPlayer(
+async function bringLeashedEntitiesToPlayer(
   target: SshTarget,
   player: string,
   radius: number = 100,
@@ -214,9 +214,6 @@ export async function bringLeashedEntitiesToPlayer(
   const cmd = `execute as ${player} at @s run tp ${selector} @s`;
   return rconCli(target, cmd);
 }
-
-// Export for the frontend so the UI can render the same list
-export const SAFE_ENTITY_TYPE_LIST = Array.from(SAFE_ENTITY_TYPES);
 
 // Allowed dimensions + the max Y to search *under* when locating a safe
 // surface block. The value must be below the dimension's build ceiling so
@@ -281,5 +278,3 @@ export async function teleportPlayerToCoords(
   }
   return result;
 }
-
-export const SAFE_DIMENSIONS = Object.keys(DIMENSION_MAX_Y);

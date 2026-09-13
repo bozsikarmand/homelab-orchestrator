@@ -6,36 +6,11 @@ import type { Alert, AlertRule } from '../generated/prisma/client.js';
 import { getConfigService } from './config.js';
 import { dispatchWebhook } from './webhook-dispatcher.js';
 
-export async function isInMaintenanceWindow(orgId: string): Promise<boolean> {
-  const now = new Date();
-  const windows = await maintenanceWindowRepository.findMany({
-    where: { orgId, enabled: true, endsAt: { gte: now } },
-  });
-
-  for (const w of windows) {
-    let start = w.startsAt;
-    let end = w.endsAt;
-    if (w.recurring) {
-      // Normalize to today's date preserving time
-      const setDate = (d: Date) => {
-        const base = new Date(now);
-        base.setHours(d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
-        return base;
-      };
-      start = setDate(start);
-      end = setDate(end);
-      if (end < start) end.setDate(end.getDate() + 1);
-    }
-    if (now >= start && now <= end) return true;
-  }
-  return false;
-}
-
 /**
  * Chat/webhook notification channel configuration (system config key
  * `monitoring.notifications`, stored encrypted).
  */
-export interface NotificationChannelConfig {
+interface NotificationChannelConfig {
   discordWebhookUrl?: string;
   slackWebhookUrl?: string;
   telegramBotToken?: string;
@@ -109,7 +84,7 @@ function minutesFromMidnight(d: Date): number {
   return d.getHours() * 60 + d.getMinutes();
 }
 
-export async function isInQuietHours(): Promise<boolean> {
+async function isInQuietHours(): Promise<boolean> {
   const org = await organizationRepository.findFirst({
     select: { quietHoursEnabled: true, quietHoursStart: true, quietHoursEnd: true },
   });

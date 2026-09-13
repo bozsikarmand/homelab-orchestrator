@@ -11,7 +11,7 @@ export const SERVICES_DIR =
 const APPLICATIONS_DIR =
   process.env.APPLICATIONS_DIR || join(__dirname, '../../../../packages/applications');
 
-export interface ServiceVariable {
+interface ServiceVariable {
   name: string;
   type:
     | 'string'
@@ -40,13 +40,13 @@ export interface ServiceVariable {
   showWhen?: { field: string; value: string | boolean | number | (string | boolean | number)[] };
 }
 
-export interface ServicePort {
+interface ServicePort {
   port: number;
   protocol: 'tcp' | 'udp';
   description: string;
 }
 
-export type ServiceTier = 'FREE' | 'PRO' | 'ENTERPRISE';
+type ServiceTier = 'FREE' | 'PRO' | 'ENTERPRISE';
 
 export interface ServiceDefinition {
   slug: string;
@@ -134,7 +134,7 @@ export interface CatalogCategory {
   order: number;
 }
 
-export interface Catalog {
+interface Catalog {
   version: string;
   categories: CatalogCategory[];
   services: {
@@ -173,7 +173,7 @@ function clearAllCatalogCaches() {
   applicationCacheMtimes.clear();
 }
 
-export async function loadCatalog(): Promise<Catalog> {
+async function loadCatalog(): Promise<Catalog> {
   const catalogPath = join(SERVICES_DIR, 'catalog.yaml');
   const mtime = await getMtime(catalogPath);
 
@@ -209,7 +209,7 @@ export async function loadCatalog(): Promise<Catalog> {
   }
 }
 
-export async function loadApplicationsCatalog(): Promise<Catalog> {
+async function loadApplicationsCatalog(): Promise<Catalog> {
   const catalogPath = join(APPLICATIONS_DIR, 'catalog.yaml');
   const mtime = await getMtime(catalogPath);
 

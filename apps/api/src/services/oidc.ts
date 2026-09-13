@@ -11,7 +11,7 @@ import {
   hashRefreshToken,
 } from '../utils/jwt.js';
 
-export interface OidcProviderConfig {
+interface OidcProviderConfig {
   issuerUrl: string;
   clientId: string;
   clientSecret: string;
