@@ -79,6 +79,7 @@ FILES=(
   "homelab-ssh-terraform-deploy:$HOME/.ssh/terraform-deploy:600"
   "homelab-ssh-gitlab-deploy-key:$HOME/.ssh/gitlab-deploy-key:600"
   "homelab-cf-tunnel-token:$SECRETS_DIR/cf-tunnel-token:600"
+  "homelab-gitlab-runner-token:$SECRETS_DIR/gitlab-runner-token:600"
 )
 
 # key -> secret id lookup from the project listing (JSON: [{id,key,...}])

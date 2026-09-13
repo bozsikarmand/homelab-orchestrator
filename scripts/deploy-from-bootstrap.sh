@@ -1316,8 +1316,13 @@ fi
 # ---------------------------------------------------------------------------
 # 14c. GitLab Runner (optional, deploys when GITLAB_RUNNER_TOKEN is set)
 # ---------------------------------------------------------------------------
-if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]]; }; then
+if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]]; }; then
   log_info "=== Deploying GitLab Runner ==="
+
+  # Fall back to the token file materialized by `bws-secrets.sh fetch`.
+  if [[ -z "${GITLAB_RUNNER_TOKEN:-}" && -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]]; then
+    GITLAB_RUNNER_TOKEN=$(cat "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token")
+  fi
 
   # Keep the runner token in the secrets backend: a token from the deploy
   # config is stored centrally, and re-deploys without a config token reuse
