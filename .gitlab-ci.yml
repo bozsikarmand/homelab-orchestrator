@@ -339,13 +339,17 @@ sast:
 
 secret-scan:
   stage: security
-  # docker:27
-  image: docker:27@sha256:f649ef046008ca7f926a2571c32b0ac22e5c59eb61b959617f9acc2a4c638cf5
+  # Run trufflehog directly as the job image — nested docker-in-docker
+  # cannot bind-mount $PWD through the rootless podman socket (the path
+  # only exists inside the job container's mount namespace).
+  image:
+    name: docker.io/trufflesecurity/trufflehog:latest@sha256:562bc231afa9de3d04de44cfe624252b08207de1fc3cebc5e7ed92bed7f279e4
+    entrypoint: ['']
   tags:
     - homelab
     - podman
   script:
-    - docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:latest@sha256:b8acd9f7306d832b1f16e06003dac2283a737817954554111683ab7a56e9e539 filesystem /repo --only-verified
+    - trufflehog filesystem "$CI_PROJECT_DIR" --only-verified
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "web"
