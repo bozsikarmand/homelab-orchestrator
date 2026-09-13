@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Budapest",
+  "schedule": ["before 9am on Monday"],
+  "dependencyDashboard": true,
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["patch"],
+      "matchDepTypes": ["devDependencies"],
+      "automerge": false,
+      "addLabels": ["patch"]
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["major-upgrade"],
+      "description": "Major upgrades need human review — check ADRs and runbooks for version-sensitive components (Keycloak, Oracle, terraform providers)."
+    },
+    {
+      "matchPackageNames": ["postgres", "redis"],
+      "enabled": false,
+      "description": "Datastore images are pinned by the deploy workspaces (tfvars), not Renovate."
+    }
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 9am on the first day of the month"]
+  }
+}
