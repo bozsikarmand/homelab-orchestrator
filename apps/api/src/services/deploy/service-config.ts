@@ -124,21 +124,34 @@ export async function resolveServiceConfig(
     }
   }
 
-  // GitLab Runner: auto-resolve GitLab CE service and fetch runner token.
-  if (service.catalogSlug === 'gitlab-runner' && !serviceConfig.runner_token) {
-    try {
-      const runnerConfig = await fetchGitlabRunnerToken({
-        orgId: service.orgId,
-        gitlabCeServiceId: serviceConfig.gitlab_ce_service_id as string | undefined,
-        logger,
-      });
-      if (runnerConfig) {
-        serviceConfig.runner_token = runnerConfig.token;
-        serviceConfig.gitlab_url = runnerConfig.gitlabUrl;
-        await logger.info('Injected GitLab Runner token and URL into config');
+  // GitLab Runner: either connect to an explicitly configured GitLab
+  // instance (e.g. https://gitlab.com with a project runner token from the
+  // deploy form), or auto-resolve a GitLab CE service in the same org.
+  if (service.catalogSlug === 'gitlab-runner') {
+    if (serviceConfig.gitlab_url) {
+      if (!serviceConfig.runner_token) {
+        await logger.warn(
+          'gitlab_url is set but runner_token is missing — the runner will not be able to register. ' +
+            'Create a runner authentication token (GitLab: Settings → CI/CD → Runners) and set it as runner_token.'
+        );
+      } else {
+        await logger.info(`Using configured GitLab instance: ${serviceConfig.gitlab_url}`);
       }
-    } catch (err: any) {
-      await logger.warn(`GitLab Runner token fetch failed: ${err.message}`);
+    } else if (!serviceConfig.runner_token) {
+      try {
+        const runnerConfig = await fetchGitlabRunnerToken({
+          orgId: service.orgId,
+          gitlabCeServiceId: serviceConfig.gitlab_ce_service_id as string | undefined,
+          logger,
+        });
+        if (runnerConfig) {
+          serviceConfig.runner_token = runnerConfig.token;
+          serviceConfig.gitlab_url = runnerConfig.gitlabUrl;
+          await logger.info('Injected GitLab Runner token and URL into config');
+        }
+      } catch (err: any) {
+        await logger.warn(`GitLab Runner token fetch failed: ${err.message}`);
+      }
     }
   }
 

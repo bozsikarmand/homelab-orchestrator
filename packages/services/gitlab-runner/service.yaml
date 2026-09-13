@@ -12,9 +12,15 @@ docs:
   setup: |
     After deployment:
 
-    1. The runner automatically registers with the GitLab CE instance in the same organization.
-    2. CI jobs run as rootless Podman containers.
-    3. The runner token is read from OpenBao (written by the GitLab CE service post-deploy hook).
+    1. The runner registers with the configured GitLab instance and CI
+       jobs run as rootless Podman containers.
+    2. For GitLab CE in the same organization: leave `gitlab_url` empty —
+       the runner auto-discovers the CE service and its token (written to
+       OpenBao by the GitLab CE post-deploy hook).
+    3. For gitlab.com or any other instance: set `gitlab_url`
+       (e.g. `https://gitlab.com`) and `runner_token` — create the token in
+       GitLab under Settings → CI/CD → Runners → New project runner, with
+       the tags configured in `runner_tags`.
 
 resources:
   minCores: 4
@@ -24,8 +30,7 @@ resources:
   recommendedMemoryMB: 8192
   recommendedDiskGB: 200
 
-dependencies:
-  - gitlab-ce
+dependencies: []
 
 dependents: []
 
@@ -35,6 +40,18 @@ skipCloudflareDns: true
 skipTraefikRouter: true
 
 variables:
+  - name: gitlab_url
+    type: string
+    required: false
+    label: 'GitLab URL'
+    description: 'GitLab instance to register against, e.g. https://gitlab.com. Leave empty to auto-discover a GitLab CE service in this organization.'
+
+  - name: runner_token
+    type: password
+    required: false
+    label: 'Runner Authentication Token'
+    description: 'Runner token created in GitLab (Settings → CI/CD → Runners → New project runner). Required when GitLab URL is set; for GitLab CE it is auto-discovered when empty.'
+
   - name: gitlab_ce_service_id
     type: string
     required: false

@@ -64,6 +64,7 @@ ARGOCD_IP="192.168.100.113"
 CEPH_RGW_IP="192.168.100.114"
 INFISICAL_IP="192.168.100.115"
 INFISICAL_DOMAIN="infisical.${DOMAIN}"
+GITLAB_RUNNER_IP="192.168.100.116"
 
 # ---------------------------------------------------------------------------
 # Optional service skip flags (overridden by CLI flags below)
@@ -79,6 +80,10 @@ SKIP_EDGE="${SKIP_EDGE:-false}"
 # Infisical VM is opt-in: the default stack uses OpenBao as the secrets
 # backend. Enable with --with-infisical or INFISICAL_VM=true.
 SKIP_INFISICAL="${SKIP_INFISICAL:-true}"
+
+# GitLab Runner VM deploys automatically when GITLAB_RUNNER_TOKEN is set
+# (deploy config key: gitlab_runner_token). Disabled with --skip-gitlab-runner.
+SKIP_GITLAB_RUNNER="${SKIP_GITLAB_RUNNER:-false}"
 TERRAFORM_ACTION="${TERRAFORM_ACTION:-apply}"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
   if [[ -n "$REDIS_CLUSTER_NODES" ]]; then
@@ -227,6 +232,8 @@ Options:
   --skip-ceph-rgw          Skip Ceph RGW deployment
   --skip-edge              Skip Edge VM deployment
   --with-infisical         Deploy the optional Infisical VM (default: skipped)
+  --skip-gitlab-runner     Skip GitLab Runner VM (default: deployed when
+                           gitlab_runner_token is set in the deploy config)
   --plan, --dry-run        Run terraform plan instead of apply
   --help                   Show this help message
 USAGE
@@ -253,6 +260,7 @@ while [[ $# -gt 0 ]]; do
     --skip-ceph-rgw)      SKIP_CEPH_RGW=true ;;
     --skip-edge)          SKIP_EDGE=true ;;
     --with-infisical)     SKIP_INFISICAL=false ;;
+    --skip-gitlab-runner) SKIP_GITLAB_RUNNER=true ;;
     --plan|--dry-run)     TERRAFORM_ACTION=plan ;;
     --help)               ;; # handled above
     *) log_warn "Unknown argument: $1" ;;
@@ -1306,6 +1314,61 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# 14c. GitLab Runner (optional, deploys when GITLAB_RUNNER_TOKEN is set)
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]]; }; then
+  log_info "=== Deploying GitLab Runner ==="
+
+  # Keep the runner token in the secrets backend: a token from the deploy
+  # config is stored centrally, and re-deploys without a config token reuse
+  # the stored one (keeping the same runner registration).
+  if [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+    store_secret gitlab_runner_token "$GITLAB_RUNNER_TOKEN"
+    echo "Stored gitlab_runner_token in ${SECRETS_BACKEND}"
+  else
+    GITLAB_RUNNER_TOKEN=$(fetch_secret gitlab_runner_token 2>/dev/null || true)
+    echo "Reusing gitlab_runner_token from ${SECRETS_BACKEND}"
+  fi
+  export GITLAB_RUNNER_TOKEN
+
+  cd "$TERRAFORM_DIR/workspaces/gitlab-runner"
+  update_workspace_env gitlab-runner
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${GITLAB_RUNNER_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=116
+  export TF_VAR_gitlab_url="${GITLAB_RUNNER_URL:-https://gitlab.com}"
+  export TF_VAR_runner_token="${GITLAB_RUNNER_TOKEN}"
+  export TF_VAR_runner_description="${GITLAB_RUNNER_DESCRIPTION:-homelab-runner}"
+  export TF_VAR_runner_tags="${GITLAB_RUNNER_TAGS:-homelab,podman}"
+  export TF_VAR_docker_default_image="${GITLAB_RUNNER_DEFAULT_IMAGE:-alpine:latest}"
+  export TF_VAR_software_version="$(jq -r '.["gitlab-runner"] // ""' "$REPO_ROOT/packages/services/versions.json")"
+  if [[ -z "$TF_VAR_software_version" ]]; then
+    log_error "No gitlab-runner version pinned in packages/services/versions.json"
+    exit 1
+  fi
+  terraform_init
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$GITLAB_RUNNER_IP"
+
+    log_info "Waiting for the GitLab Runner to register..."
+    if run_on "$GITLAB_RUNNER_IP" "bash -c 'for i in {1..60}; do if systemctl is-active --quiet gitlab-runner && su - deploy -c \"gitlab-runner verify\" >/dev/null 2>&1; then echo registered; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "GitLab Runner is registered against ${TF_VAR_gitlab_url} (tags: ${TF_VAR_runner_tags})"
+    else
+      log_error "GitLab Runner did not register — check the provisioner log on ${GITLAB_RUNNER_IP}"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping GitLab Runner (no gitlab_runner.token in the deploy config or the secrets backend; enable with --skip-gitlab-runner=false once set)"
+fi
+
+# ---------------------------------------------------------------------------
 # 15. Optional orchestrator auto-configuration
 # ---------------------------------------------------------------------------
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" && "$TERRAFORM_ACTION" == "apply" ]]; then
@@ -1370,6 +1433,9 @@ echo "Keycloak:     https://${KEYCLOAK_HOSTNAME} (internal: https://${KEYCLOAK_I
 echo "Edge:         ${EDGE_IP} (Cloudflare Tunnel)"
 echo "Traefik:      http://127.0.0.1:8081/dashboard/ (via SSH tunnel to ${TRAEFIK_IP})"
 echo "WireGuard VPN: ${WIREGUARD_IP} (UDP 51820)"
+if [[ "$SKIP_GITLAB_RUNNER" != "true" && -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+  echo "GitLab Runner: ${GITLAB_RUNNER_IP} (registered against ${GITLAB_RUNNER_URL:-https://gitlab.com})"
+fi
 echo ""
 echo "Generated secrets (VPN prefix, wg-easy UI password, admin password) are stored in ${SECRETS_BACKEND}."
 if [[ "${AUTO_CONFIGURE_ORCHESTRATOR:-}" == "1" ]]; then

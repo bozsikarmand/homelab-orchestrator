@@ -53,6 +53,7 @@ Baseline operations guide for the Proxmox-based homelab stack deployed by
 | 113     | ArgoCD          | http://192.168.100.113:30080 | argocd.domain       | RHCK kernel (UEK lacks k3s iptables matches)                |
 | 114     | Ceph RGW (demo) | http://192.168.100.114:8080  | rgw.domain          | demo S3; 8GB RAM required                                   |
 | 115     | Infisical (opt) | http://192.168.100.115:8080  | no (add manually)   | optional secrets-manager VM; deploy with `--with-infisical` |
+| 116     | GitLab Runner   | 192.168.100.116 (SSH only)   | no                  | CI runner; deploys when `gitlab_runner_token` is set        |
 | 150     | Orchestrator    | http://192.168.100.150:3003  | orchestrator.domain | API + web (8082)                                            |
 | 199     | bootstrap       | 192.168.100.199              | n/a                 | temporary; destroyed after deploy                           |
 
@@ -95,6 +96,15 @@ scripts/deploy-homelab.sh --destroy --config ~/.config/homelab/deploy-config.jso
 `~/.config/homelab/deploy-config.json` (chmod 600) holds: domain, Cloudflare
 API token (scoped: Tunnel:Edit, Access:Apps Write, DNS:Edit), Proxmox API
 token, storage pools, secrets backend, clone source. Secrets are never printed.
+
+Optional `gitlab_runner` keys (`token`, `url`, `tags`, `description`): when
+`gitlab_runner.token` is set, the bootstrap also provisions the GitLab Runner
+VM (116) and registers it against the given GitLab instance
+(default https://gitlab.com). Create the token in GitLab under
+Settings → CI/CD → Runners → New project runner with tags `homelab,podman`.
+The token is stored in the secrets backend (`gitlab_runner_token`) — a config
+token is stored on first deploy; re-deploys without a config token reuse the
+stored one, keeping the same runner registration.
 
 ## Post-deploy checklist (per environment)
 

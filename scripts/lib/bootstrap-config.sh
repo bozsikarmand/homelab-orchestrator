@@ -187,6 +187,10 @@ declare -a _BOOTSTRAP_REGISTRY=(
   "orchestrator.admin_password|ORCHESTRATOR_ADMIN_PASSWORD||false|Orchestrator admin password (auto-generated if empty): |true"
   "orchestrator.org_name|ORCHESTRATOR_ORG_NAME|Homelab|false|Orchestrator organization name [Homelab]: |false"
   "orchestrator.enable_backups|ORCHESTRATOR_ENABLE_BACKUPS|false|false|Enable backups [false]: |false"
+  "gitlab_runner.token|GITLAB_RUNNER_TOKEN||false|GitLab Runner authentication token (empty = skip runner VM): |true"
+  "gitlab_runner.url|GITLAB_RUNNER_URL|https://gitlab.com|false|GitLab instance URL [https://gitlab.com]: |false"
+  "gitlab_runner.tags|GITLAB_RUNNER_TAGS|homelab,podman|false|GitLab Runner tags [homelab,podman]: |false"
+  "gitlab_runner.description|GITLAB_RUNNER_DESCRIPTION|homelab-runner|false|GitLab Runner description [homelab-runner]: |false"
 )
 
 # ---------------------------------------------------------------------------

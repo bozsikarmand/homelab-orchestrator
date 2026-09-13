@@ -6,5 +6,5 @@
   "grafana": "12.4.2",
   "alertmanager": "0.31.1",
   "gitlab-ce": "latest",
-  "gitlab-runner": ""
+  "gitlab-runner": "19.3.2-1"
 }
