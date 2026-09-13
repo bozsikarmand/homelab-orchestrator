@@ -32,9 +32,18 @@ const diff = spawnSync('git', ['diff', '--exit-code', 'apps/api/src/openapi.json
 if (diff.status !== 0) {
   console.error('FAIL: apps/api/src/openapi.json is out of sync with route definitions.');
   console.error('Run `node scripts/generate-openapi.mjs` and commit the result.');
-  // Print the actual diff so CI failures are self-diagnosing (ordering vs
-  // content drift, platform differences, etc.).
-  if (diff.stdout) console.error(diff.stdout.split('\n').slice(0, 40).join('\n'));
+  // Print the actual diff AND git's own diagnostics so CI failures are
+  // self-diagnosing (content drift vs ordering vs git errors such as
+  // "dubious ownership" — any non-zero status lands here, not just 1).
+  console.error(`git diff exit status: ${diff.status}`);
+  if (diff.stdout) {
+    console.error('--- git diff stdout (first 40 lines) ---');
+    console.error(diff.stdout.split('\n').slice(0, 40).join('\n'));
+  }
+  if (diff.stderr) {
+    console.error('--- git diff stderr ---');
+    console.error(diff.stderr);
+  }
   process.exit(1);
 }
 
