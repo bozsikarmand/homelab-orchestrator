@@ -70,7 +70,7 @@ test.describe('Authentication', () => {
     await expect(setupHeading.or(emailField).first()).toBeVisible({ timeout: 15000 });
 
     // Skip if redirected to setup
-    if (await setupHeading.isVisible()) {
+    if (await setupHeading.first().isVisible()) {
       test.skip();
       return;
     }
