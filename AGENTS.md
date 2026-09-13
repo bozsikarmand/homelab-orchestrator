@@ -1,0 +1,75 @@
+# AGENTS.md — Operating rules for coding agents (and humans)
+
+This project is developed largely through AI agents. These rules keep the
+codebase production-quality. The docs are the source of truth: read
+`docs/design.md` and the relevant ADR (`docs/adr/`) before architectural work.
+
+## Workflow (per feature)
+
+1. **Plan first** — for anything beyond a trivial fix, write the plan down
+   (issue, MR description, or a doc in `docs/`). Poke holes in it before
+   implementing: security, failure modes, rollback.
+2. **One feature per MR** — small, reviewable diffs. Never batch unrelated
+   changes.
+3. **Test before done** — colocated `*.test.ts` (vitest, globals on). New
+   behavior needs a failing test first, then the fix. Run
+   `pnpm --filter @homelab/api test -- --run` (and `/web`) before committing.
+4. **Docs follow code** — changing deploy behavior → update
+   `docs/operations/runbook.md`; changing secret handling →
+   `docs/operations/secret-handling.md`; architectural decision → new ADR in
+   `docs/adr/`; user-facing change → `CHANGELOG.md`.
+5. **i18n** — new UI strings need keys in all three locales
+   (`apps/web/src/locales/{en,hu-formal,hu-informal}.json`).
+
+## Hard security rules (no exceptions)
+
+- Never print secret values (API keys, tokens, passwords, private keys) into
+  chat, logs, or command output — not even truncated. Length/hash/≤4-char
+  prefixes only. A partial leak of a high-entropy secret is still a leak:
+  rotate, don't truncate-trust.
+- Move secrets in files (`chmod 600`), stdin, or rsync — never on command
+  lines.
+- If a secret leaks anyway: say so immediately and rotate (new → distribute →
+  revoke old).
+- Updating a JSON column (provider credentials, system_config): MERGE with
+  `jsonb_set` / `||` — never replace the whole object. Unknown keys are easy
+  to clobber and break later calls with errors far from the cause.
+- `.env` must never contain secrets (production: only bootstrap non-sensitive
+  config; the rest lives in the SecretsBackend / Docker secrets).
+
+## Code conventions
+
+- Validate all external input with zod; throw `AppError` with a stable `code`.
+- Audit-log security-relevant actions (`audit`/`auditRequest`).
+- Platform secrets are read via the SecretsBackend abstraction
+  (`ConfigService`, OpenBao-first); never hardcode fallbacks to local AES.
+- Coverage thresholds in the vitest configs are ratchets: raise them when you
+  add tests, never lower.
+- `scripts/verify-pinning.mjs` must keep passing: no floating tags in the
+  service catalogue, no `curl | bash` without checksum verification.
+
+## Known invariants (learned the hard way — do not regress)
+
+- **MFA path matching**: `middleware/auth.ts` matches exempt paths against
+  `req.originalUrl` (routers strip `/api` from `req.path`). Login/`/me`
+  payloads must carry `orgs[].requireMfa` and `mfaEnrolled` or the enrollment
+  gate never triggers.
+- **SSH keys need the trailing newline**: `bws-secrets.sh` push preserves exact
+  bytes (`$(cat)` strips trailing newlines; OpenSSH rejects key files without
+  the final newline). Don't "simplify" that.
+- **Orchestrator containers**: production uses external datastores
+  (PostgreSQL HA + Redis cluster VMs); `podman compose up -d --no-deps api|web`
+  is the way to restart app containers — a plain `up` tries to recreate
+  services that no longer exist.
+- **Deploy builds**: `--no-cache` builds orphan layers; the deploy prunes after
+  itself. The pnpm store cache mount makes repeat builds fast.
+- **Provider credentials shape**: `tokenId`, `tokenSecret`, `endpoint`,
+  `insecureTls`, `defaultNode` (not `node`), `sshJumpHost` (`user@host`).
+
+## CI
+
+GitLab CI (`.gitlab-ci.yml`, self-hosted runner) runs: lint, typecheck,
+pinning, OpenAPI sync, unit tests with coverage, builds, SBOM, Trivy image
+scans, dependency-audit, SLSA provenance, release on tags. Renovate runs on a
+weekly schedule (needs the `RENOVATE_TOKEN` CI variable + schedule). The
+GitHub repo is a mirror — CI lives on GitLab.
