@@ -50,7 +50,9 @@ export async function prepareDeployWorkspace(
   });
 
   // Configure remote PostgreSQL backend for state locking/versioning (F-P1-001)
-  const stateSchema = `${TF_BACKEND_SCHEMA_PREFIX}_${service.id}`;
+  // Read late (not at module load) so tests and alternative runtimes can
+  // override the prefix per-run.
+  const stateSchema = `${process.env.TF_BACKEND_PG_SCHEMA_PREFIX || 'tf_state'}_${service.id}`;
   await runner.writeBackendConfig(workspacePath, stateSchema);
 
   // Write provider configuration (SSH access to Proxmox host)
