@@ -235,8 +235,8 @@ container-api:
     - docker build --load -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
     - docker push $CI_REGISTRY_IMAGE/api:latest
     - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-    - cosign sign --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-    - cosign attest --predicate provenance.json --type slsaprovenance --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+    - SIGSTORE_ID_TOKEN="$CI_JOB_JWT_V2" cosign sign --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+    - SIGSTORE_ID_TOKEN="$CI_JOB_JWT_V2" cosign attest --predicate provenance.json --type slsaprovenance --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
 
 container-web:
   <<: *container-build
@@ -245,7 +245,7 @@ container-web:
     - docker build --load -t $CI_REGISTRY_IMAGE/web:latest -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
     - docker push $CI_REGISTRY_IMAGE/web:latest
     - docker push $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
-    - cosign sign --yes $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
+    - SIGSTORE_ID_TOKEN="$CI_JOB_JWT_V2" cosign sign --yes $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
 
 # ---------------------------------------------------------------------------
 # Stage: security (weekly + manual)
