@@ -94,8 +94,9 @@ async function allocateContainerPort(containerHostId: string, serviceId: string)
 
 /**
  * Build the compose YAML and .env content for a container-mode service.
+ * Exported for unit testing the rendering rules.
  */
-async function buildContainerArtifacts(
+export async function buildContainerArtifacts(
   definition: ServiceDefinition,
   config: Record<string, unknown>,
   service: Service,
@@ -124,7 +125,10 @@ async function buildContainerArtifacts(
   const serviceWorkDir = `/opt/services/${service.id}`;
   const rewriteHostPath = (hostPath: string): string => {
     if (hostPath.startsWith('/')) return `${serviceWorkDir}${hostPath}`;
-    if (hostPath.includes('/')) return `${serviceWorkDir}/${hostPath}`;
+    if (hostPath.includes('/')) {
+      // Normalize a leading ./ so the rewritten path stays clean.
+      return `${serviceWorkDir}/${hostPath.replace(/^\.\//, '')}`;
+    }
     // Looks like a named volume; leave it untouched.
     return hostPath;
   };
