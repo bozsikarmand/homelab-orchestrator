@@ -1,0 +1,284 @@
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+
+const fsMock = vi.hoisted(() => ({
+  mkdir: vi.fn().mockResolvedValue(undefined),
+  readdir: vi.fn(),
+  copyFile: vi.fn().mockResolvedValue(undefined),
+  readlink: vi.fn(),
+  symlink: vi.fn().mockResolvedValue(undefined),
+  stat: vi.fn(),
+  unlink: vi.fn().mockResolvedValue(undefined),
+  access: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('fs/promises', () => ({
+  ...fsMock,
+  default: fsMock,
+}));
+
+vi.mock('child_process', () => ({
+  execFile: vi.fn(),
+}));
+
+vi.mock('../../repositories/backup.js', () => ({
+  backupRepository: {
+    findMany: vi.fn(),
+    update: vi.fn().mockResolvedValue({}),
+  },
+}));
+
+vi.mock('../../repositories/backupSchedule.js', () => ({
+  backupScheduleRepository: {
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+  },
+}));
+
+import { execFile } from 'child_process';
+import { backupRepository } from '../../repositories/backup.js';
+import { backupScheduleRepository } from '../../repositories/backupSchedule.js';
+import { restic, ensureRepo, RESTIC_REPO } from './restic.js';
+import { copyDir, dirSize, extractSnapshotId } from './utils.js';
+import { BackupService } from './backup-service.js';
+
+const execFileMock = execFile as unknown as ReturnType<typeof vi.fn>;
+const findBackups = backupRepository.findMany as unknown as ReturnType<typeof vi.fn>;
+const updateBackup = backupRepository.update as unknown as ReturnType<typeof vi.fn>;
+const findSchedules = backupScheduleRepository.findMany as unknown as ReturnType<typeof vi.fn>;
+const findSchedule = backupScheduleRepository.findFirst as unknown as ReturnType<typeof vi.fn>;
+
+function makeLogger() {
+  return {
+    info: vi.fn().mockResolvedValue(undefined),
+    warn: vi.fn().mockResolvedValue(undefined),
+    error: vi.fn().mockResolvedValue(undefined),
+    progress: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+/** Dispatch restic invocations by subcommand. */
+function primeRestic(handlers: Record<string, (args: string[]) => string>) {
+  execFileMock.mockImplementation(
+    (cmd: string, args: string[], _o: unknown, cb: (e: Error | null, v: unknown) => void) => {
+      if (cmd !== 'restic') return cb(new Error(`unexpected ${cmd}`));
+      const sub = args[0];
+      const out = handlers[sub]?.(args) ?? '';
+      cb(null, { stdout: out, stderr: '' });
+    }
+  );
+}
+
+describe('restic wrapper', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.RESTIC_PASSWORD = 'pw';
+  });
+
+  afterEach(() => {
+    delete process.env.RESTIC_PASSWORD;
+  });
+
+  it('requires RESTIC_PASSWORD', async () => {
+    delete process.env.RESTIC_PASSWORD;
+    await expect(restic(['snapshots'])).rejects.toThrow(/RESTIC_PASSWORD/);
+  });
+
+  it('runs commands against the configured repo with the password env', async () => {
+    primeRestic({ snapshots: () => '[]' });
+    await restic(['snapshots', '--json']);
+    const [, , opts] = execFileMock.mock.calls[0];
+    expect(opts.env.RESTIC_REPOSITORY).toBe(RESTIC_REPO);
+    expect(opts.env.RESTIC_PASSWORD).toBe('pw');
+    expect(opts.timeout).toBe(300000);
+  });
+
+  it('ensureRepo is a no-op when snapshots succeed', async () => {
+    primeRestic({ snapshots: () => '[]' });
+    await expect(ensureRepo()).resolves.toBeUndefined();
+    expect(execFileMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('ensureRepo initializes a missing repository', async () => {
+    primeRestic({
+      snapshots: () => {
+        throw Object.assign(new Error('failed'), { stderr: 'Is there a repository at …' });
+      },
+      init: () => 'initialized',
+    });
+    // rethrow on first call only
+    execFileMock.mockImplementationOnce(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(Object.assign(new Error('failed'), { stderr: 'Is there a repository at …' }))
+    );
+    await expect(ensureRepo()).resolves.toBeUndefined();
+    const lastArgs = execFileMock.mock.calls[1][1];
+    expect(lastArgs[0]).toBe('init');
+  });
+
+  it('ensureRepo refuses to init over a wrong-password repo', async () => {
+    execFileMock.mockImplementation(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(Object.assign(new Error('failed'), { stderr: 'ciphertext verification failed' }))
+    );
+    await expect(ensureRepo()).rejects.toThrow(/password is wrong/);
+    expect(execFileMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('backup utils', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('copyDir mirrors files, directories and symlinks', async () => {
+    fsMock.readdir
+      .mockResolvedValueOnce([
+        { name: 'sub', isDirectory: () => true, isFile: () => false, isSymbolicLink: () => false },
+        {
+          name: 'f.txt',
+          isDirectory: () => false,
+          isFile: () => true,
+          isSymbolicLink: () => false,
+        },
+        { name: 'link', isDirectory: () => false, isFile: () => false, isSymbolicLink: () => true },
+      ])
+      .mockResolvedValueOnce([]);
+    fsMock.readlink.mockResolvedValue('/target');
+
+    await copyDir('/src', '/dst');
+
+    expect(fsMock.mkdir).toHaveBeenCalledWith('/dst', { recursive: true });
+    expect(fsMock.copyFile).toHaveBeenCalledWith('/src/f.txt', '/dst/f.txt');
+    expect(fsMock.symlink).toHaveBeenCalledWith('/target', '/dst/link');
+  });
+
+  it('dirSize sums file sizes recursively', async () => {
+    fsMock.readdir
+      .mockResolvedValueOnce([
+        { name: 'sub', isDirectory: () => true, isFile: () => false },
+        { name: 'a', isDirectory: () => false, isFile: () => true },
+      ])
+      .mockResolvedValueOnce([{ name: 'b', isDirectory: () => false, isFile: () => true }]);
+    fsMock.stat.mockResolvedValueOnce({ size: 10 }).mockResolvedValueOnce({ size: 32 });
+
+    await expect(dirSize('/data')).resolves.toBe(BigInt(42));
+  });
+
+  it('extractSnapshotId finds the last JSON line with a snapshot_id', () => {
+    expect(extractSnapshotId('{"message":"scan"}\n{"snapshot_id":"snap123"}\nnot json\n')).toBe(
+      'snap123'
+    );
+    expect(extractSnapshotId('garbage')).toBe('unknown');
+  });
+});
+
+describe('BackupService (restic-backed paths)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.RESTIC_PASSWORD = 'pw';
+  });
+
+  afterEach(() => {
+    delete process.env.RESTIC_PASSWORD;
+  });
+
+  const service = new BackupService();
+
+  it('backupTfState snapshots the workspace with tags and reports the size', async () => {
+    primeRestic({
+      snapshots: () => '[]',
+      backup: () => '{"message":"ok"}\n{"snapshot_id":"snap-tf"}\n',
+      stats: () => '{"total_size": 12345}',
+    });
+
+    const result = await service.backupTfState(makeLogger());
+
+    const backupCall = execFileMock.mock.calls.find((c) => c[1][0] === 'backup');
+    expect(backupCall[1]).toEqual(
+      expect.arrayContaining(['backup', '--tag', 'tf-state', '--json'])
+    );
+    expect(backupCall[1].join(' ')).toMatch(/ts:\d{4}-/);
+    expect(result).toEqual({
+      snapshotId: 'snap-tf',
+      storagePath: 'restic:snap-tf',
+      sizeBytes: BigInt(12345),
+    });
+  });
+
+  it('backupTfState fails clearly when the workspace dir is missing', async () => {
+    primeRestic({ snapshots: () => '[]' });
+    fsMock.access.mockRejectedValueOnce(new Error('ENOENT'));
+    await expect(service.backupTfState(makeLogger())).rejects.toThrow(
+      /Terraform workspace directory not found/
+    );
+  });
+
+  it('restore and check run the matching restic subcommands', async () => {
+    primeRestic({ restore: () => '', check: () => '' });
+    const logger = makeLogger();
+
+    await service.restore('snap-1', '/tmp/restore', logger);
+    await service.check('snap-1', logger, 25);
+
+    const restoreCall = execFileMock.mock.calls.find((c) => c[1][0] === 'restore');
+    expect(restoreCall[1]).toEqual(['restore', 'snap-1', '--target', '/tmp/restore']);
+    const checkCall = execFileMock.mock.calls.find((c) => c[1][0] === 'check');
+    expect(checkCall[1]).toEqual(['check', '--read-data-subset', '25%', 'snap-1']);
+    expect(checkCall[2].timeout).toBe(3600000);
+  });
+
+  it('listSnapshots filters by tag and tolerates broken JSON', async () => {
+    primeRestic({ snapshots: (args) => (args.includes('--tag') ? '[{"id":"1"}]' : 'oops') });
+    await expect(service.listSnapshots('tf-state')).resolves.toEqual([{ id: '1' }]);
+    await expect(service.listSnapshots()).resolves.toEqual([]);
+  });
+
+  it('cleanupWalArchive prunes files older than the retention window', async () => {
+    process.env.WAL_ARCHIVE_DIR = '/wal';
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    fsMock.readdir.mockResolvedValueOnce([
+      { name: 'old', isDirectory: () => false },
+      { name: 'fresh', isDirectory: () => false },
+    ]);
+    fsMock.stat
+      .mockResolvedValueOnce({ size: 100, mtime: old })
+      .mockResolvedValueOnce({ size: 50, mtime: new Date() });
+
+    const result = await service.cleanupWalArchive(makeLogger());
+
+    expect(fsMock.unlink).toHaveBeenCalledTimes(1);
+    expect(fsMock.unlink).toHaveBeenCalledWith('/wal/old');
+    expect(result).toEqual({ scanned: 2, removed: 1, bytesFreed: BigInt(100) });
+    delete process.env.WAL_ARCHIVE_DIR;
+  });
+
+  it('cleanupWalArchive warns and returns zeros when the archive is missing', async () => {
+    fsMock.readdir.mockRejectedValueOnce(new Error('ENOENT'));
+    const logger = makeLogger();
+    const result = await service.cleanupWalArchive(logger);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('WAL archive cleanup skipped')
+    );
+    expect(result).toEqual({ scanned: 0, removed: 0, bytesFreed: BigInt(0) });
+  });
+
+  it('cleanupExpired marks records, prunes restic with schedule retention and skips absent VM schedules', async () => {
+    findBackups
+      .mockResolvedValueOnce([{ id: 'b1' }, { id: 'b2' }]) // expired records
+      .mockResolvedValueOnce([]); // old VM snapshots
+    findSchedules.mockResolvedValue([{ retentionDays: 30 }, { retentionDays: 14 }]);
+    findSchedule.mockResolvedValue(null);
+    primeRestic({ forget: () => '' });
+    const logger = makeLogger();
+
+    const cleaned = await service.cleanupExpired(logger);
+
+    expect(cleaned).toBe(2);
+    expect(updateBackup).toHaveBeenCalledWith({
+      where: { id: 'b1' },
+      data: { status: 'EXPIRED' },
+    });
+    const forgetCall = execFileMock.mock.calls.find((c) => c[1][0] === 'forget');
+    expect(forgetCall[1]).toEqual(['forget', '--keep-within', '30d', '--prune']);
+  });
+});
