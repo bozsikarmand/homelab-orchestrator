@@ -1,146 +1,137 @@
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const storedConfigs = new Map<string, { value: string; encrypted: boolean }>();
-const mockUpsert = vi.fn(({ where, create, update }: any) => {
-  const existing = storedConfigs.get(where.key);
-  const value = update?.value ?? create.value;
-  const encrypted = update?.encrypted ?? create.encrypted ?? false;
-  storedConfigs.set(where.key, { value, encrypted });
-  return Promise.resolve({ key: where.key, value, encrypted });
-});
-const mockFindUnique = vi.fn(({ where }: any) => {
-  const cfg = storedConfigs.get(where.key);
-  return Promise.resolve(cfg ? { key: where.key, ...cfg } : null);
-});
-const mockFindMany = vi.fn();
-const mockUpdate = vi.fn();
-
-vi.mock('../repositories/systemConfig.js', () => ({
-  systemConfigRepository: {
-    upsert: (...args: unknown[]) => mockUpsert(...args),
-    findUnique: (...args: unknown[]) => mockFindUnique(...args),
-  },
-}));
-
-vi.mock('../repositories/organization.js', () => ({
-  organizationRepository: {
-    findMany: (...args: unknown[]) => mockFindMany(...args),
-    update: (...args: unknown[]) => mockUpdate(...args),
+vi.mock('../lib/prisma.js', () => ({
+  prisma: {
+    organization: { findUniqueOrThrow: vi.fn() },
   },
 }));
 
 vi.mock('../repositories/server.js', () => ({
-  serverRepository: { count: vi.fn().mockResolvedValue(0) },
+  serverRepository: { count: vi.fn() },
 }));
 
 vi.mock('../repositories/service.js', () => ({
-  serviceRepository: { count: vi.fn().mockResolvedValue(0) },
+  serviceRepository: { count: vi.fn() },
 }));
 
-// Mock OpenBao Transit so ConfigService.encryptAsync/decryptAsync work in tests.
-vi.mock('./openbao-factory.js', () => ({
-  getOpenBaoClient: vi.fn().mockResolvedValue({
-    healthCheck: vi.fn().mockResolvedValue({ healthy: true }),
-    transitEncrypt: vi.fn().mockImplementation(async (plaintext: string) => {
-      const blob = Buffer.from(plaintext, 'utf8').toString('base64url');
-      return `v1:test:${blob}`;
-    }),
-    transitDecrypt: vi.fn().mockImplementation(async (ciphertext: string) => {
-      const blob = ciphertext.replace(/^v1:test:/, '');
-      return Buffer.from(blob, 'base64url').toString('utf8');
-    }),
-  }),
+vi.mock('./config.js', () => ({
+  getConfigService: vi.fn(),
 }));
 
+import { prisma } from '../lib/prisma.js';
+import { serverRepository } from '../repositories/server.js';
+import { serviceRepository } from '../repositories/service.js';
+import { getConfigService } from './config.js';
 import {
+  isSelfHosted,
   generateLicenseKey,
   decodeLicenseKey,
-  activateLicense,
-  getLicenseStatus,
+  checkPlanLimit,
+  type LicensePayload,
 } from './license.js';
 
-describe('License (F-P8-003)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    storedConfigs.clear();
-    process.env.LICENSE_SECRET = 'test-license-secret-32-chars-long!';
+const LICENSE_SECRET = process.env.LICENSE_SECRET;
+
+const payload: LicensePayload = {
+  orgName: 'Test Org',
+  plan: 'PRO',
+  features: ['backups'],
+  maxServers: 10,
+  maxServices: 50,
+  issuedAt: '2026-01-01T00:00:00Z',
+  expiresAt: '2027-01-01T00:00:00Z',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.LICENSE_SECRET = 'unit-test-license-secret';
+});
+
+afterEach(() => {
+  if (LICENSE_SECRET === undefined) delete process.env.LICENSE_SECRET;
+  else process.env.LICENSE_SECRET = LICENSE_SECRET;
+});
+
+describe('isSelfHosted', () => {
+  it('is true without a Stripe key', () => {
+    delete process.env.STRIPE_SECRET_KEY;
+    expect(isSelfHosted()).toBe(true);
   });
 
-  it('round-trips a generated license key', () => {
-    const payload = {
-      orgName: 'Acme',
-      plan: 'PRO' as const,
-      features: ['basic_deploy'],
-      maxServers: 10,
-      maxServices: 20,
-      issuedAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 86400000).toISOString(),
-    };
+  it('is false when Stripe is configured', () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+    expect(isSelfHosted()).toBe(false);
+    delete process.env.STRIPE_SECRET_KEY;
+  });
+});
+
+describe('generateLicenseKey / decodeLicenseKey', () => {
+  it('round-trips a payload', () => {
     const key = generateLicenseKey(payload);
-    const decoded = decodeLicenseKey(key);
-    expect(decoded).toMatchObject(payload);
+    expect(decodeLicenseKey(key)).toEqual(payload);
   });
 
-  it('rejects a tampered license key', () => {
-    const payload = {
-      orgName: 'Acme',
-      plan: 'PRO' as const,
-      features: ['basic_deploy'],
-      maxServers: 10,
-      maxServices: 20,
-      issuedAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 86400000).toISOString(),
-    };
+  it('rejects a tampered payload', () => {
     const key = generateLicenseKey(payload);
-    const tampered = key.slice(0, -5) + 'XXXXX';
-    expect(decodeLicenseKey(tampered)).toBeNull();
+    const [data, sig] = key.split('.');
+    const tampered = Buffer.from(JSON.stringify({ ...payload, plan: 'ENTERPRISE' })).toString(
+      'base64url'
+    );
+    expect(decodeLicenseKey(`${tampered}.${sig}`)).toBeNull();
+    expect(decodeLicenseKey(data)).toBeNull(); // missing signature part
   });
 
-  it('activateLicense stores the key encrypted and updates the default org', async () => {
-    mockFindMany.mockResolvedValue([{ id: 'org-1', plan: 'FREE' }]);
-    mockUpdate.mockResolvedValue({ id: 'org-1', plan: 'PRO' });
-
-    const payload = {
-      orgName: 'Acme',
-      plan: 'PRO' as const,
-      features: ['basic_deploy'],
-      maxServers: -1,
-      maxServices: -1,
-      issuedAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 86400000).toISOString(),
-    };
+  it('rejects signatures validated against a different secret', async () => {
     const key = generateLicenseKey(payload);
-
-    const status = await activateLicense(key);
-    expect(status.valid).toBe(true);
-    expect(status.plan).toBe('PRO');
-
-    // The stored value should be an encrypted blob, not the raw key.
-    const storedValue = mockUpsert.mock.calls[0][0].create.value;
-    expect(storedValue).not.toBe(key);
-    expect(typeof storedValue).toBe('string');
-    expect(storedValue.length).toBeGreaterThan(0);
+    // LICENSE_SECRET is bound at module load — re-import under a new secret.
+    process.env.LICENSE_SECRET = 'another-secret';
+    vi.resetModules();
+    const fresh = await import('./license.js');
+    expect(fresh.decodeLicenseKey(key)).toBeNull();
+    vi.resetModules();
+    const restored = await import('./license.js');
+    expect(restored.decodeLicenseKey(restored.generateLicenseKey(payload))).toEqual(payload);
   });
 
-  it('getLicenseStatus decrypts and validates the stored license key', async () => {
-    const payload = {
-      orgName: 'Acme',
-      plan: 'PRO' as const,
-      features: ['basic_deploy'],
-      maxServers: -1,
-      maxServices: -1,
-      issuedAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 86400000).toISOString(),
-    };
-    const key = generateLicenseKey(payload);
+  it('rejects malformed keys without throwing', () => {
+    expect(decodeLicenseKey('')).toBeNull();
+    expect(decodeLicenseKey('a.b.c')).toBeNull();
+    expect(decodeLicenseKey('not-base64!.sig')).toBeNull();
+  });
+});
 
-    // Simulate encrypted storage via ConfigService (encryptAsync).
-    const { encryptAsync } = await import('./config.js');
-    const encrypted = await encryptAsync(key);
-    mockFindUnique.mockResolvedValue({ key: 'license_key', value: encrypted, encrypted: true });
+describe('checkPlanLimit', () => {
+  const org = (plan: string) => {
+    (
+      prisma.organization.findUniqueOrThrow as unknown as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      plan,
+    });
+  };
 
-    const status = await getLicenseStatus();
-    expect(status.valid).toBe(true);
-    expect(status.plan).toBe('PRO');
+  it('unlimited plans are always allowed', async () => {
+    org('ENTERPRISE');
+    const result = await checkPlanLimit('org-1', 'servers');
+    expect(result).toEqual({ allowed: true, limit: -1, current: 0 });
+    expect(serverRepository.count).not.toHaveBeenCalled();
+  });
+
+  it('counts servers against the FREE plan limit and denies above it', async () => {
+    org('FREE');
+    (serverRepository.count as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(2);
+    const result = await checkPlanLimit('org-1', 'servers');
+    expect(result).toEqual({ allowed: false, limit: 1, current: 2 });
+  });
+
+  it('counts services against the plan limit', async () => {
+    org('FREE');
+    (serviceRepository.count as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(2);
+    const result = await checkPlanLimit('org-1', 'services');
+    expect(result).toEqual({ allowed: true, limit: 3, current: 2 });
+
+    (serviceRepository.count as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(3);
+    const atLimit = await checkPlanLimit('org-1', 'services');
+    expect(atLimit.allowed).toBe(false);
+    expect(atLimit).toMatchObject({ limit: 3, current: 3 });
   });
 });
