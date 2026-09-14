@@ -195,6 +195,9 @@ build-web:
     # the host's rootless podman, mounted into the job container as
     # /var/run/docker.sock by the runner config.
     DOCKER_HOST: unix:///var/run/docker.sock
+    # BuildKit here runs as the docker-container driver; without --load the
+    # built image stays in the build cache and `docker push` finds nothing.
+    DOCKER_BUILDKIT: '1'
   before_script:
     - apk add --no-cache curl git
     - curl -fsSL "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64" -o /usr/local/bin/cosign
@@ -228,7 +231,7 @@ container-api:
     # exist inside the build context for the Dockerfile COPY.
     - mkdir -p homelab-core/infrastructure/terraform
     - cp -a ../homelab-core/infrastructure/terraform/modules homelab-core/infrastructure/terraform/modules
-    - docker build -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
+    - docker build --load -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
     - docker push $CI_REGISTRY_IMAGE/api:latest
     - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
     - cosign sign --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
@@ -238,7 +241,7 @@ container-web:
   <<: *container-build
   needs: [build-web]
   script:
-    - docker build -t $CI_REGISTRY_IMAGE/web:latest -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
+    - docker build --load -t $CI_REGISTRY_IMAGE/web:latest -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
     - docker push $CI_REGISTRY_IMAGE/web:latest
     - docker push $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
     - cosign sign --yes $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
