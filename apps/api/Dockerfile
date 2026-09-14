@@ -80,7 +80,7 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   openssl
 
 # Install Cosign (multi-arch) for optional runtime image signature verification (F-P4-003)
-ARG COSIGN_VERSION=2.6.5
+ARG COSIGN_VERSION=3.1.3
 RUN cd /tmp && \
     ARCH=$(uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/') && \
     COSIGN_BIN="cosign-linux-${ARCH}" && \
