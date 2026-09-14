@@ -16,10 +16,10 @@ export default defineConfig({
       // never lower.
       // gradually — never lower.
       thresholds: {
-        statements: 40,
-        branches: 36,
-        functions: 35,
-        lines: 41,
+        statements: 41,
+        branches: 37,
+        functions: 36,
+        lines: 42,
       },
     },
   },
