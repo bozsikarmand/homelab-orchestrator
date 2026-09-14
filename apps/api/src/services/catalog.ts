@@ -173,7 +173,7 @@ function clearAllCatalogCaches() {
   applicationCacheMtimes.clear();
 }
 
-async function loadCatalog(): Promise<Catalog> {
+export async function loadCatalog(): Promise<Catalog> {
   const catalogPath = join(SERVICES_DIR, 'catalog.yaml');
   const mtime = await getMtime(catalogPath);
 
@@ -209,7 +209,7 @@ async function loadCatalog(): Promise<Catalog> {
   }
 }
 
-async function loadApplicationsCatalog(): Promise<Catalog> {
+export async function loadApplicationsCatalog(): Promise<Catalog> {
   const catalogPath = join(APPLICATIONS_DIR, 'catalog.yaml');
   const mtime = await getMtime(catalogPath);
 
