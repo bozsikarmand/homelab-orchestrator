@@ -66,7 +66,11 @@ const predicate = {
 const statement = {
   _type: 'https://in-toto.io/Statement/v1',
   subject: [],
-  predicateType: 'https://slsa.dev/provenance/v1',
+  // The predicate layout below (top-level builder/invocation/materials) is
+  // SLSA Provenance v0.2. Declaring v1 makes cosign validate against the v1
+  // schema, where builder lives under runDetails and the attest fails with
+  // "required field builder missing".
+  predicateType: 'https://slsa.dev/provenance/v0.2',
   predicate,
 };
 
