@@ -10,13 +10,13 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       // Ratchet baseline (raised 2026-09-14 after the destroy/prepare test
-      // round: stmts 37.3 / branch 33.6 / funcs 33.0 / lines 38.3). Raise
+      // round: stmts 37.8 / branch 33.9 / funcs 33.5 / lines 38.7). Raise
       // gradually — never lower.
       thresholds: {
-        statements: 36,
-        branches: 32,
-        functions: 32,
-        lines: 37,
+        statements: 37,
+        branches: 33,
+        functions: 33,
+        lines: 38,
       },
     },
   },
