@@ -63,17 +63,11 @@ const predicate = {
   ],
 };
 
-const statement = {
-  _type: 'https://in-toto.io/Statement/v1',
-  subject: [],
-  // The predicate layout below (top-level builder/invocation/materials) is
-  // SLSA Provenance v0.2. Declaring v1 makes cosign validate against the v1
-  // schema, where builder lives under runDetails and the attest fails with
-  // "required field builder missing".
-  predicateType: 'https://slsa.dev/provenance/v0.2',
-  predicate,
-};
-
+// cosign attest --predicate wraps this file into the in-toto statement
+// itself — the file must contain ONLY the predicate. Passing a full
+// statement makes cosign validate the wrapper as the predicate and fail
+// with "required field builder missing" (the real builder is nested one
+// level deeper). Layout: SLSA Provenance v0.2.
 const outputPath = process.argv[2] || 'provenance.json';
-writeFileSync(outputPath, JSON.stringify(statement, null, 2));
+writeFileSync(outputPath, JSON.stringify(predicate, null, 2));
 console.log(`Wrote SLSA provenance predicate to ${outputPath}`);
