@@ -196,11 +196,17 @@ build-web:
     # /var/run/docker.sock by the runner config.
     DOCKER_HOST: unix:///var/run/docker.sock
   before_script:
-    - apk add --no-cache curl
+    - apk add --no-cache curl git
     - curl -fsSL "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64" -o /usr/local/bin/cosign
     - chmod +x /usr/local/bin/cosign
     - cosign version
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    # The API image bakes in the homelab-core terraform modules
+    # (COPY homelab-core/infrastructure/terraform/modules; F-P1-006). The
+    # repo is separate and private — fetch it next to this checkout the way
+    # scripts/build-api.sh expects. Requires homelab-core → Settings →
+    # CI/CD → Job token permissions → allow homelab-orchestrator.
+    - git clone --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/homelab3964716/homelab-core.git" ../homelab-core
 
 provenance:
   stage: build
@@ -218,6 +224,10 @@ container-api:
   <<: *container-build
   needs: [build-api, provenance]
   script:
+    # Same context preparation as scripts/build-api.sh: the modules must
+    # exist inside the build context for the Dockerfile COPY.
+    - mkdir -p homelab-core/infrastructure/terraform
+    - cp -a ../homelab-core/infrastructure/terraform/modules homelab-core/infrastructure/terraform/modules
     - docker build -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
     - docker push $CI_REGISTRY_IMAGE/api:latest
     - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
