@@ -187,8 +187,8 @@ build-web:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
   variables:
-    # Enable Cosign keyless signing via GitLab CI OIDC.
-    SIGSTORE_ID_TOKEN: $CI_JOB_JWT_V2
+    # Cosign keyless signing uses the id_tokens OIDC block below (the
+    # CI_JOB_JWT_V2 shortcut is Premium-only and is empty on free tier).
     COSIGN_VERSION: '2.4.1'
     # The docker:27 image defaults to DOCKER_HOST=tcp://docker:2375
     # (docker-in-docker service convention). On this runner the daemon is
@@ -227,6 +227,9 @@ provenance:
 container-api:
   <<: *container-build
   needs: [build-api, provenance]
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
   script:
     # Same context preparation as scripts/build-api.sh: the modules must
     # exist inside the build context for the Dockerfile COPY.
@@ -235,17 +238,20 @@ container-api:
     - docker build --load -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
     - docker push $CI_REGISTRY_IMAGE/api:latest
     - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-    - SIGSTORE_ID_TOKEN="$CI_JOB_JWT_V2" cosign sign --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-    - SIGSTORE_ID_TOKEN="$CI_JOB_JWT_V2" cosign attest --predicate provenance.json --type slsaprovenance --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+    - cosign sign --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+    - cosign attest --predicate provenance.json --type slsaprovenance --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
 
 container-web:
   <<: *container-build
   needs: [build-web]
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
   script:
     - docker build --load -t $CI_REGISTRY_IMAGE/web:latest -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
     - docker push $CI_REGISTRY_IMAGE/web:latest
     - docker push $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
-    - SIGSTORE_ID_TOKEN="$CI_JOB_JWT_V2" cosign sign --yes $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
+    - cosign sign --yes $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
 
 # ---------------------------------------------------------------------------
 # Stage: security (weekly + manual)
