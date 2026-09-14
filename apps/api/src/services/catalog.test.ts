@@ -1,4 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+// Static imports for the two functions under test that have no module-level
+// cache interaction with the getServiceDefinition scenarios: knip only
+// counts static imports as usage, and this module instance stays pristine
+// for the catalog lifecycle test (every other test uses a fresh instance
+// via resetModules).
+import { loadCatalog, loadApplicationsCatalog } from './catalog.js';
 
 // Set the directories before the module under test is imported — catalog.ts
 // resolves them at module load.
@@ -143,15 +149,11 @@ describe('getServiceDefinition', () => {
 describe('loadCatalog / loadApplicationsCatalog', () => {
   let readFileMock: MockFn;
   let statMock: MockFn;
-  let loadCatalog: (typeof import('./catalog.js'))['loadCatalog'];
-  let loadApplicationsCatalog: (typeof import('./catalog.js'))['loadApplicationsCatalog'];
 
   beforeEach(async () => {
     const fresh = await freshCatalog();
     readFileMock = fresh.readFileMock;
     statMock = fresh.statMock;
-    loadCatalog = fresh.catalog.loadCatalog;
-    loadApplicationsCatalog = fresh.catalog.loadApplicationsCatalog;
     readFileMock.mockClear();
     statMock.mockClear();
     readFileMock.mockImplementation(async (p: string) => {
