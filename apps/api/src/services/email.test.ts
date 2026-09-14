@@ -16,11 +16,23 @@ vi.mock('./config.js', () => ({
   getConfigService: vi.fn(),
 }));
 
+vi.mock('../repositories/job.js', () => ({
+  jobRepository: { findUnique: vi.fn() },
+}));
+
+vi.mock('../repositories/user.js', () => ({
+  userRepository: { findUnique: vi.fn() },
+}));
+
 import nodemailer from 'nodemailer';
 import { cacheGet, cacheSet, cacheDel } from '../lib/cache.js';
 import { getConfigService } from './config.js';
+import { jobRepository } from '../repositories/job.js';
+import { userRepository } from '../repositories/user.js';
 import {
   sendPasswordResetEmail,
+  sendInviteEmail,
+  sendJobStatusEmail,
   sendEmail,
   isEmailEnabled,
   invalidateEmailCache,
@@ -191,6 +203,121 @@ describe('email service', () => {
         }),
         30
       );
+    });
+  });
+  describe('sendInviteEmail', () => {
+    it('skips silently without SMTP config', async () => {
+      await invalidateEmailCache();
+      configService.getConfig.mockResolvedValue(undefined);
+      primeConfig(null);
+      await sendInviteEmail('inv@x.dev', 'https://app/invite?t=1', 'Acme');
+      expect(createTransport).not.toHaveBeenCalled();
+    });
+
+    it('sends the invitation with the org name and inviter', async () => {
+      primeConfig({
+        host: 'smtp.x',
+        port: 587,
+        secure: false,
+        auth: { user: 'u', pass: 'p' },
+        from: 'F <f@x.dev>',
+      });
+      await sendInviteEmail('inv@x.dev', 'https://app/invite?t=1', 'Acme & Co', 'Admin');
+      const mail = sendMail.mock.calls[0][0];
+      expect(mail.to).toBe('inv@x.dev');
+      expect(mail.subject).toBe("You've been invited to join Acme & Co");
+      expect(mail.text).toContain('by Admin');
+      expect(mail.html).toContain('Acme &amp; Co');
+    });
+
+    it('omits the inviter mention when not provided', async () => {
+      primeConfig({
+        host: 'smtp.x',
+        port: 587,
+        secure: false,
+        auth: { user: 'u', pass: 'p' },
+        from: 'F <f@x.dev>',
+      });
+      await sendInviteEmail('inv@x.dev', 'https://app/invite?t=1', 'Acme');
+      const mail = sendMail.mock.calls[0][0];
+      expect(mail.text).not.toContain(' by ');
+    });
+  });
+
+  describe('sendJobStatusEmail', () => {
+    const findJob = jobRepository.findUnique as unknown as ReturnType<typeof vi.fn>;
+    const findUser = userRepository.findUnique as unknown as ReturnType<typeof vi.fn>;
+
+    function prime(
+      jobOverrides: Record<string, unknown> = {},
+      prefs: Record<string, unknown> | null = {}
+    ) {
+      findJob.mockResolvedValue({
+        id: 'job-1',
+        type: 'deploy-service',
+        triggeredById: 'user-1',
+        startedAt: new Date('2026-09-14T12:00:00Z'),
+        org: { name: 'Acme' },
+        ...jobOverrides,
+      });
+      findUser.mockResolvedValue({ id: 'user-1', email: 'u@x.dev', notificationPrefs: prefs });
+    }
+
+    it('returns early without a job or trigger user', async () => {
+      findJob.mockResolvedValue(null);
+      await sendJobStatusEmail('job-1', 'FAILED');
+      findJob.mockResolvedValue({ id: 'job-1', triggeredById: 'user-1' });
+      findUser.mockResolvedValue(null);
+      await sendJobStatusEmail('job-1', 'FAILED');
+      expect(createTransport).not.toHaveBeenCalled();
+    });
+
+    it('notifies on failure by default and includes the error', async () => {
+      await invalidateEmailCache();
+      configService.getConfig.mockResolvedValue(undefined);
+      prime({}, null); // no prefs -> failure defaults to true
+      primeConfig({
+        host: 'smtp.x',
+        port: 587,
+        secure: false,
+        auth: { user: 'u', pass: 'p' },
+        from: 'F <f@x.dev>',
+      });
+      await sendJobStatusEmail('job-1', 'FAILED', 'terraform exploded');
+      const mail = sendMail.mock.calls[0][0];
+      expect(mail.to).toBe('u@x.dev');
+      expect(mail.subject).toContain('Job FAILED: deploy-service for Acme');
+      expect(mail.text).toContain('terraform exploded');
+    });
+
+    it('stays silent on success unless opted in', async () => {
+      prime({}, { onJobSuccess: false });
+      primeConfig({
+        host: 'smtp.x',
+        port: 587,
+        secure: false,
+        auth: { user: 'u', pass: 'p' },
+        from: 'F <f@x.dev>',
+      });
+      await sendJobStatusEmail('job-1', 'COMPLETED');
+      expect(sendMail).not.toHaveBeenCalled();
+
+      prime({}, { onJobSuccess: true });
+      await sendJobStatusEmail('job-1', 'COMPLETED');
+      expect(sendMail).toHaveBeenCalled();
+    });
+
+    it('never notifies for cancelled jobs', async () => {
+      prime({}, { onJobFailure: true, onJobSuccess: true });
+      primeConfig({
+        host: 'smtp.x',
+        port: 587,
+        secure: false,
+        auth: { user: 'u', pass: 'p' },
+        from: 'F <f@x.dev>',
+      });
+      await sendJobStatusEmail('job-1', 'CANCELLED');
+      expect(sendMail).not.toHaveBeenCalled();
     });
   });
 });
