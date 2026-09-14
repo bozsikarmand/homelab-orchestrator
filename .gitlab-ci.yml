@@ -113,6 +113,9 @@ unit-tests:
     - pnpm --filter @homelab/api test -- --run --coverage
     # Web unit tests existed but never ran in CI.
     - pnpm --filter @homelab/web test -- --run --coverage
+    # Shared and CLI packages previously had no test runs at all.
+    - pnpm --filter @homelab/shared test -- --run
+    - pnpm --filter @homelab/cli test -- --run
   coverage: '/All files\s*\|\s*(\d+\.?\d*)\s*\|/'
   artifacts:
     when: always

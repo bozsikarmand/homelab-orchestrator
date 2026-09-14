@@ -6,6 +6,8 @@ let apiKey = '';
 export function configureClient(url: string, key: string): void {
   baseUrl = url.replace(/\/$/, '');
   apiKey = key;
+  // New credentials invalidate the cached /auth/me identity.
+  meCache = null;
 }
 
 function isConfigured(): boolean {
@@ -18,7 +20,7 @@ interface ApiErrorBody {
   details?: unknown;
 }
 
-class ApiError extends Error {
+export class ApiError extends Error {
   status: number;
   code?: string;
   details?: unknown;
