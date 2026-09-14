@@ -9,14 +9,14 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      // Ratchet baseline (raised 2026-09-13 after Tier-1 security tests:
-      // stmts 29.3 / branch 24.8 / funcs 27.4 / lines 30.1). Raise gradually —
+      // Ratchet baseline (raised 2026-09-14 after the deploy-phase test round:
+      // stmts 30.8 / branch 26.9 / funcs 28.3 / lines 31.7). Raise gradually —
       // never lower.
       thresholds: {
-        statements: 28,
-        branches: 23,
-        functions: 26,
-        lines: 29,
+        statements: 29,
+        branches: 25,
+        functions: 27,
+        lines: 30,
       },
     },
   },
