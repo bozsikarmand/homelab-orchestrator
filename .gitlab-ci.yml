@@ -209,6 +209,7 @@ build-web:
     # repo is separate and private — fetch it next to this checkout the way
     # scripts/build-api.sh expects. Requires homelab-core → Settings →
     # CI/CD → Job token permissions → allow homelab-orchestrator.
+    - rm -rf ../homelab-core
     - git clone --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/homelab3964716/homelab-core.git" ../homelab-core
 
 provenance:
