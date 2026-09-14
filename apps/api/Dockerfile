@@ -80,7 +80,7 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   openssl
 
 # Install Cosign (multi-arch) for optional runtime image signature verification (F-P4-003)
-ARG COSIGN_VERSION=2.4.1
+ARG COSIGN_VERSION=2.6.5
 RUN cd /tmp && \
     ARCH=$(uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/') && \
     COSIGN_BIN="cosign-linux-${ARCH}" && \
@@ -89,7 +89,7 @@ RUN cd /tmp && \
     cosign version
 
 # Install OpenTofu (multi-arch) with checksum verification
-ARG TOFU_VERSION=1.11.5
+ARG TOFU_VERSION=1.12.6
 RUN cd /tmp && \
     ARCH=$(uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/') && \
     TOFU_ZIP="tofu_${TOFU_VERSION}_linux_${ARCH}.zip" && \
@@ -102,6 +102,11 @@ RUN cd /tmp && \
 
 # Setup pnpm
 RUN corepack enable && corepack prepare pnpm@9 --activate
+
+# The production image does not need the Node toolchain leftovers: the
+# bundled npm and the corepack pnpm cache carry their own vulnerability
+# surface (trivy flags them) and nothing uses them at runtime.
+RUN rm -rf /usr/local/lib/node_modules/npm /root/.cache/node /root/.local/share/node
 
 WORKDIR /app
 
