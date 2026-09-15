@@ -202,6 +202,10 @@ build-web:
     # built image stays in the build cache and `docker push` finds nothing.
     DOCKER_BUILDKIT: '1'
   before_script:
+    # Reclaim host podman storage before building when per-commit images
+    # have piled up (fails the build late with "no space left on device"
+    # otherwise — see scripts/ci-storage-guard.sh).
+    - sh scripts/ci-storage-guard.sh
     - apk add --no-cache curl git
     - curl -fsSL "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64" -o /usr/local/bin/cosign
     - chmod +x /usr/local/bin/cosign

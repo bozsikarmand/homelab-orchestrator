@@ -77,3 +77,9 @@ check (knip); SonarQube scan is manual and activates only when the
 `SONAR_HOST_URL` + `SONAR_TOKEN` CI variables exist. Renovate runs on a
 weekly schedule (needs the `RENOVATE_TOKEN` CI variable + schedule). The
 GitHub repo is a mirror — CI lives on GitLab.
+
+Runner storage guard: container build jobs run `scripts/ci-storage-guard.sh`
+first, which prunes the host podman store through the mounted socket when
+per-commit images pile up (prevents "no space left on device" build
+failures); the runner VM additionally has a weekly `runner-storage-prune`
+systemd timer (homelab-core `provisioner-gitlab-runner`).
