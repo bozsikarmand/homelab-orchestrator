@@ -1,3 +1,4 @@
+import { EventEmitter } from 'events';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 const fsMock = vi.hoisted(() => ({
@@ -75,6 +76,57 @@ const getBaoClientMock = vi.hoisted(() => vi.fn());
 vi.mock('../openbao-factory.js', () => ({
   getOpenBaoClient: getBaoClientMock,
 }));
+
+const sshInstances: any[] = [];
+vi.mock('ssh2', () => ({
+  Client: vi.fn(function () {
+    const instance: any = {
+      handlers: {} as Record<string, (...args: any[]) => void>,
+      connectOpts: null,
+      end: vi.fn(),
+      on(ev: string, cb: (...args: any[]) => void) {
+        instance.handlers[ev] = cb;
+        return instance;
+      },
+      emit(ev: string, ...args: any[]) {
+        instance.handlers[ev]?.(...args);
+      },
+      connect(opts: unknown) {
+        instance.connectOpts = opts;
+        queueMicrotask(() => instance.emit('ready'));
+      },
+      forwardOut: vi.fn(
+        (
+          _a: string,
+          _b: number,
+          _c: string,
+          _d: number,
+          cb: (e: Error | null, s?: unknown) => void
+        ) => {
+          queueMicrotask(() => cb(null, { fake: 'sock' }));
+        }
+      ),
+      exec: vi.fn((cmd: string, cb: (e: Error | null, stream: unknown) => void) => {
+        const stream: any = new EventEmitter();
+        stream.stderr = { on: vi.fn() };
+        instance.execCalls = instance.execCalls || [];
+        instance.execCalls.push(cmd);
+        queueMicrotask(() => {
+          cb(null, stream);
+          stream.emit('data', Buffer.from('tar-gz-bytes'));
+          stream.emit('close');
+        });
+      }),
+    };
+    sshInstances.push(instance);
+    return instance;
+  }),
+}));
+
+vi.mock('fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('fs')>();
+  return { ...actual, readFileSync: vi.fn().mockReturnValue(Buffer.from('key')) };
+});
 
 import { execFile } from 'child_process';
 import { backupRepository } from '../../repositories/backup.js';
@@ -594,5 +646,112 @@ describe('BackupService.oracleApex', () => {
 
     const rman = runOnDb.mock.calls.map((c) => c[1]).find((c: string) => c.includes('rman'));
     expect(rman).toContain('sudo /tmp/db-backup-rman.sh');
+  });
+});
+
+describe('BackupService.serviceData', () => {
+  const service = new BackupService();
+  const logger = () => ({
+    info: vi.fn().mockResolvedValue(undefined),
+    warn: vi.fn().mockResolvedValue(undefined),
+    error: vi.fn().mockResolvedValue(undefined),
+    progress: vi.fn().mockResolvedValue(undefined),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sshInstances.length = 0;
+    process.env.RESTIC_PASSWORD = 'pw';
+    serviceRepository.findMany.mockResolvedValue([
+      {
+        id: 'svc-mc',
+        name: 'minecraft',
+        catalogSlug: 'game-server',
+        ipAddress: '10.0.0.9',
+        server: { provider: { credentials: {} } },
+      },
+    ]);
+    fsMock.mkdtemp.mockResolvedValue('/tmp/service-backup-xxx');
+    fsMock.writeFile.mockResolvedValue(undefined);
+    execFileMock.mockImplementation(
+      (cmd: string, args: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) => {
+        if (cmd !== 'restic') return cb(new Error(`unexpected ${cmd}`));
+        cb(null, { stdout: '{"snapshot_id":"snap-svc"}', stderr: '' });
+      }
+    );
+  });
+
+  afterEach(() => {
+    delete process.env.RESTIC_PASSWORD;
+  });
+
+  it('throws when no services match', async () => {
+    serviceRepository.findMany.mockResolvedValue([]);
+    await expect(service.backupServiceData(logger())).rejects.toThrow(/No services/);
+  });
+
+  it('game servers: pauses auto-save and excludes regeneratable data', async () => {
+    const result = await service.backupServiceData(logger());
+
+    const client = sshInstances[0];
+    expect(client.connectOpts).toEqual(
+      expect.objectContaining({ host: '10.0.0.9', username: 'deploy' })
+    );
+    const cmd = client.execCalls[0];
+    expect(cmd).toContain('save-all flush');
+    expect(cmd).toContain('save-off');
+    expect(cmd).toContain('save-on');
+    expect(cmd).toContain('tar czf -');
+    expect(cmd).toContain('--exclude=./bluemap');
+    expect(cmd).toContain('--exclude=./crash-reports');
+    expect(cmd).toContain('-C /opt/game-server/data');
+
+    // archive bytes streamed into a local file, then restic
+    expect(fsMock.writeFile).toHaveBeenCalledWith(
+      expect.stringContaining('game-server-svc-mc.tar.gz'),
+      Buffer.from('tar-gz-bytes')
+    );
+    const resticCalls = execFileMock.mock.calls.filter((c) => c[0] === 'restic');
+    const resticCall = resticCalls[resticCalls.length - 1];
+    expect(resticCall[1].join(' ')).toContain('--tag service-data');
+    expect(result).toEqual({
+      snapshotId: 'snap-svc',
+      storagePath: 'restic:///data/backups/restic/service-data',
+      sizeBytes: BigInt('tar-gz-bytes'.length),
+    });
+    // tmp cleanup
+    expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('service-backup-'), {
+      recursive: true,
+      force: true,
+    });
+  });
+
+  it('tunnels through the bastion when a jump host is configured', async () => {
+    serviceRepository.findMany.mockResolvedValue([
+      {
+        id: 'svc-app',
+        name: 'app',
+        catalogSlug: 'custom-app',
+        ipAddress: '10.0.0.5',
+        server: {
+          provider: { credentials: { sshJumpHost: 'root@jump.example.com', sshUsername: 'ops' } },
+        },
+      },
+    ]);
+
+    await service.backupServiceData(logger());
+
+    // targetClient is constructed before the bastion
+    const [target, bastion] = sshInstances;
+    expect(bastion.connectOpts).toEqual(
+      expect.objectContaining({ host: 'jump.example.com', username: 'ops' })
+    );
+    // inner client connects over the forwarded sock
+    expect(target.connectOpts.sock).toEqual({ fake: 'sock' });
+    expect(target.connectOpts.host).toBeUndefined();
+    const cmd = target.execCalls[0];
+    // non-game services skip the rcon dance and the game excludes
+    expect(cmd).not.toContain('save-all');
+    expect(cmd).toContain('-C /opt/service-data');
   });
 });

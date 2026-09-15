@@ -6,6 +6,18 @@ vi.mock('nodemailer', () => ({
   },
 }));
 
+const httpsRequestMock = vi.hoisted(() => vi.fn());
+
+vi.mock('https', () => ({
+  default: { request: httpsRequestMock },
+  request: httpsRequestMock,
+}));
+
+vi.mock('http', () => ({
+  default: { request: vi.fn() },
+  request: vi.fn(),
+}));
+
 vi.mock('../lib/cache.js', () => ({
   cacheGet: vi.fn(),
   cacheSet: vi.fn().mockResolvedValue(undefined),
@@ -25,6 +37,7 @@ vi.mock('../repositories/user.js', () => ({
 }));
 
 import nodemailer from 'nodemailer';
+import { logger as moduleLogger } from '../lib/logger.js';
 import { cacheGet, cacheSet, cacheDel } from '../lib/cache.js';
 import { getConfigService } from './config.js';
 import { jobRepository } from '../repositories/job.js';
@@ -39,6 +52,7 @@ import {
 } from './email.js';
 
 const sendMail = vi.fn().mockResolvedValue({ messageId: '1' });
+const httpsRequest = httpsRequestMock;
 const createTransport = nodemailer.createTransport as unknown as ReturnType<typeof vi.fn>;
 
 const configService = {
@@ -319,5 +333,129 @@ describe('email service', () => {
       await sendJobStatusEmail('job-1', 'CANCELLED');
       expect(sendMail).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('sendJobStatusEmail chat channels', () => {
+  const findJob = jobRepository.findUnique as unknown as ReturnType<typeof vi.fn>;
+  const findUser = userRepository.findUnique as unknown as ReturnType<typeof vi.fn>;
+
+  interface Captured {
+    url: string;
+    opts: any;
+    body: string;
+  }
+
+  function primeHttps() {
+    const captured: Captured[] = [];
+    httpsRequest.mockImplementation((url: string, opts: unknown, cb: (res: unknown) => void) => {
+      const chunks: string[] = [];
+      return {
+        on: vi.fn(),
+        write: (d: string) => chunks.push(d),
+        end: () => {
+          captured.push({ url, opts, body: chunks.join('') });
+          cb({
+            statusCode: 204,
+            on: (ev: string, fn: () => void) => ev === 'end' && fn(),
+          });
+        },
+      };
+    });
+    return captured;
+  }
+
+  function primeUserWithChannels(overrides: Record<string, unknown> = {}) {
+    findJob.mockResolvedValue({
+      id: 'job-x',
+      type: 'deploy-service',
+      triggeredById: 'user-1',
+      startedAt: new Date(),
+      completedAt: new Date(),
+      org: { name: 'Acme' },
+    });
+    findUser.mockResolvedValue({
+      id: 'user-1',
+      email: 'u@x.dev',
+      notificationPrefs: {
+        email: false,
+        discord: 'https://discord.example/webhook',
+        slack: 'https://slack.example/webhook',
+        telegram: 'https://api.telegram.example/bot/sendMessage',
+        ntfy: 'https://ntfy.example/backups',
+        ...overrides,
+      },
+    });
+  }
+
+  it('posts to every configured channel', async () => {
+    primeConfig(null); // no SMTP
+    primeUserWithChannels();
+    const captured = primeHttps();
+    const logger = { log: vi.fn(), error: vi.fn() };
+
+    await sendJobStatusEmail('job-1', 'FAILED', 'it broke');
+
+    expect(captured.map((c) => c.url)).toEqual([
+      'https://discord.example/webhook',
+      'https://slack.example/webhook',
+      'https://api.telegram.example/bot/sendMessage',
+      'https://ntfy.example/backups',
+    ]);
+
+    const [discord, slack, telegram, ntfy] = captured;
+    expect(JSON.parse(discord.body).embeds[0].color).toBe(0xef4444); // FAILED red
+    expect(JSON.parse(discord.body).embeds[0].title).toContain('Job FAILED');
+    expect(JSON.parse(slack.body).text).toContain('it broke');
+    expect(JSON.parse(telegram.body).text).toContain('it broke');
+    expect(JSON.parse(telegram.body).parse_mode).toBe('HTML');
+
+    // ntfy: raw body + headers (job status uses x/grey_circle tags, no priority)
+    expect(ntfy.body).toContain('it broke');
+    expect(ntfy.opts.headers.Title).toContain('Job FAILED');
+    expect(ntfy.opts.headers.Tags).toBe('x');
+  });
+
+  it('logs channel errors and continues with the remaining channels', async () => {
+    primeConfig(null);
+    primeUserWithChannels({ discord: 'https://discord.example/bad' });
+    const captured = primeHttps();
+    // sendJobStatusEmail takes no logger param — channel errors go to the
+    // module logger
+    const errorSpy = vi.spyOn(moduleLogger, 'error').mockImplementation(() => {});
+
+    // discord fails, the rest still fire
+    httpsRequest.mockImplementationOnce(
+      (url: string, opts: unknown, cb: (res: unknown) => void) => {
+        const chunks: string[] = [];
+        return {
+          on: vi.fn(),
+          write: (d: string) => chunks.push(d),
+          end: () => {
+            captured.push({ url, opts, body: chunks.join('') });
+            cb({
+              statusCode: 500,
+              on: (ev: string, fn: () => void) => ev === 'end' && fn(),
+            });
+          },
+        };
+      }
+    );
+
+    await sendJobStatusEmail('job-2', 'FAILED', undefined);
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Discord notification failed:',
+      expect.stringContaining('HTTP 500')
+    );
+    // the remaining channels still ran
+    expect(captured.map((c) => c.url)).toEqual([
+      'https://discord.example/bad',
+      'https://slack.example/webhook',
+      'https://api.telegram.example/bot/sendMessage',
+      'https://ntfy.example/backups',
+    ]);
+    const ntfy = captured[captured.length - 1];
+    expect(ntfy.opts.headers.Tags).toBe('x'); // FAILED
   });
 });
