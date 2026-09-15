@@ -58,6 +58,10 @@ export function useJobLogs(jobId: string | null): UseJobLogsResult {
 
         const decoder = new TextDecoder();
         let buffer = '';
+        // Event state lives across chunk reads: an SSE payload may be split
+        // at any byte boundary by the stream.
+        let eventType = '';
+        let eventData = '';
 
         while (true) {
           const { done, value } = await reader.read();
@@ -67,9 +71,6 @@ export function useJobLogs(jobId: string | null): UseJobLogsResult {
 
           const lines = buffer.split('\n');
           buffer = lines.pop() || '';
-
-          let eventType = '';
-          let eventData = '';
 
           for (const line of lines) {
             if (line.startsWith('event: ')) {
