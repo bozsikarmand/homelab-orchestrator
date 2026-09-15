@@ -125,7 +125,6 @@ describe('useJobLogs', () => {
     fetchMock.mockImplementation((_url: string, opts: RequestInit) => {
       capturedSignal = opts.signal as AbortSignal;
       // a stream that never ends on its own, so the abort lands mid-read
-      const encoder = new TextEncoder();
       return Promise.resolve({
         ok: true,
         status: 200,
