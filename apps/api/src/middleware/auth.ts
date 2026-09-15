@@ -119,7 +119,10 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
     // API key detection (works in both modes)
     if (token.startsWith('ho_live_')) {
-      return authenticateApiKey(token, req, next);
+      // Await so rejections (invalid key, rate limit, disabled account) flow
+      // through the catch below into next(err) — a bare return would leave
+      // them as unhandled rejections and hang the request.
+      return await authenticateApiKey(token, req, next);
     }
 
     // Always try bootstrap JWT first (used for session cookies in all modes)
