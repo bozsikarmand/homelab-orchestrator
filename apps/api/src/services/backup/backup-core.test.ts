@@ -12,6 +12,7 @@ const fsMock = vi.hoisted(() => ({
   rm: vi.fn().mockResolvedValue(undefined),
   readFile: vi.fn(),
   writeFile: vi.fn().mockResolvedValue(undefined),
+  mkdtemp: vi.fn().mockResolvedValue('/tmp/apex-backup-svc-1-xxx'),
 }));
 
 vi.mock('fs/promises', () => ({
@@ -50,8 +51,17 @@ vi.mock('../../repositories/backupSchedule.js', () => ({
 }));
 
 vi.mock('../../repositories/service.js', () => ({
-  serviceRepository: { findMany: vi.fn(), findFirst: vi.fn() },
+  serviceRepository: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
 }));
+
+const apexCommonMock = vi.hoisted(() => ({
+  resolveApexTargets: vi.fn(),
+  runOnDb: vi.fn(),
+  scpToDb: vi.fn(),
+  uploadRuntimeScript: vi.fn(),
+  getApexPdbName: vi.fn(() => 'ORCLPDB1'),
+}));
+vi.mock('../apex/common.js', () => apexCommonMock);
 
 vi.mock('../../repositories/provider.js', () => ({
   providerRepository: { findFirst: vi.fn() },
@@ -72,6 +82,7 @@ import { backupScheduleRepository } from '../../repositories/backupSchedule.js';
 import { serviceRepository } from '../../repositories/service.js';
 import { providerRepository } from '../../repositories/provider.js';
 import { createProvider } from '../../providers/registry.js';
+import { runOnDb, uploadRuntimeScript, resolveApexTargets } from '../apex/common.js';
 import { restic, ensureRepo, RESTIC_REPO } from './restic.js';
 import { copyDir, dirSize, extractSnapshotId } from './utils.js';
 import { BackupService } from './backup-service.js';
@@ -475,5 +486,113 @@ describe('BackupService database and VM paths', () => {
     (serviceRepository as any).findMany.mockResolvedValue([{ vmId: 100 }]);
     (providerRepository as any).findFirst.mockResolvedValue(null);
     await expect(service.backupVmSnapshots(logger())).rejects.toThrow(/No connected Proxmox/);
+  });
+});
+
+describe('BackupService.oracleApex', () => {
+  const service = new BackupService();
+  const logger = () => ({
+    info: vi.fn().mockResolvedValue(undefined),
+    warn: vi.fn().mockResolvedValue(undefined),
+    error: vi.fn().mockResolvedValue(undefined),
+    progress: vi.fn().mockResolvedValue(undefined),
+  });
+
+  const apexService = {
+    id: 'svc-apex',
+    catalogSlug: 'apex',
+    config: { workspace_name: 'DEV', install_nexus_schema: true, install_custom_app: true },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.RESTIC_PASSWORD = 'pw';
+    resolveApexTargets.mockResolvedValue({ dbIp: '10.0.0.3', scpArgs: ['-i', '/key'] });
+    runOnDb.mockImplementation(async (_t: unknown, cmd: string) => {
+      if (cmd.startsWith('ls -td')) return { stdout: '/tmp/apex_export_123\n' };
+      return { stdout: '' };
+    });
+    uploadRuntimeScript.mockResolvedValue(undefined);
+    fsMock.stat.mockResolvedValue({ size: 2048 });
+    execFileMock.mockImplementation(
+      (cmd: string, args: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) => {
+        if (cmd === 'scp') return cb(null, { stdout: '', stderr: '' });
+        if (cmd !== 'restic') return cb(new Error(`unexpected ${cmd}`));
+        cb(null, { stdout: '{"snapshot_id":"snap-apex"}', stderr: '' });
+      }
+    );
+  });
+
+  afterEach(() => {
+    delete process.env.RESTIC_PASSWORD;
+  });
+
+  it('requires an existing APEX service', async () => {
+    serviceRepository.findUnique.mockResolvedValueOnce(null);
+    await expect(service.backupOracleApex(logger(), { serviceId: 'svc-9' })).rejects.toThrow(
+      /Service not found/
+    );
+
+    serviceRepository.findUnique.mockResolvedValue({ id: 'svc-1', catalogSlug: 'postgres' });
+    await expect(service.backupOracleApex(logger(), { serviceId: 'svc-1' })).rejects.toThrow(
+      /not an APEX service/
+    );
+  });
+
+  it('runs expdp with config-derived schemas plus the APEX app export', async () => {
+    serviceRepository.findUnique.mockResolvedValue(apexService);
+    execFileMock.mockImplementationOnce(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(null, { stdout: '[]', stderr: '' }) // ensureRepo snapshots probe
+    );
+
+    const result = await service.backupOracleApex(logger(), { serviceId: 'svc-apex' });
+
+    expect(result).toEqual({
+      snapshotId: 'snap-apex',
+      storagePath: 'restic:snap-apex',
+      sizeBytes: BigInt(2048),
+    });
+
+    const commands = runOnDb.mock.calls.map((c) => c[1]);
+    const expdp = commands.find((c: string) => c.includes('db-backup-expdp.sh'));
+    expect(expdp).toBeDefined();
+    // CENTRAL + DEV + nexus + custom app schemas
+    expect(expdp).toContain('CENTRAL');
+    expect(expdp).toContain('DEV');
+    expect(expdp).toContain('NXS');
+    expect(expdp).toContain('PORTFOLIO');
+
+    const apexExport = commands.find((c: string) => c.includes('apex-export.sh'));
+    expect(apexExport).toBe('WORKSPACE=DEV /tmp/apex-export.sh 100 101 102 103 104 105');
+
+    // tarball + scp download + restic tags
+    expect(commands.some((c: string) => c.startsWith('tar -czf'))).toBe(true);
+    const scpCall = execFileMock.mock.calls.find((c) => c[0] === 'scp');
+    expect(scpCall[1][scpCall[1].length - 2]).toMatch(
+      /^deploy@10\.0\.0\.3:\/tmp\/oracle-apex-backup-.+\.tar\.gz$/
+    );
+    const resticCalls = execFileMock.mock.calls.filter((c) => c[0] === 'restic');
+    const backupCall = resticCalls[resticCalls.length - 1];
+    expect(backupCall[1].join(' ')).toContain('--tag oracle-apex');
+    expect(backupCall[1].join(' ')).toContain('--tag svc:svc-apex');
+
+    // remote cleanup
+    expect(commands.some((c: string) => c.startsWith('rm -rf /tmp/orchestrator-backup-'))).toBe(
+      true
+    );
+  });
+
+  it('supports the rman method', async () => {
+    serviceRepository.findUnique.mockResolvedValue(apexService);
+    execFileMock.mockImplementationOnce(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(null, { stdout: '[]', stderr: '' })
+    );
+
+    await service.backupOracleApex(logger(), { serviceId: 'svc-apex', method: 'rman' });
+
+    const rman = runOnDb.mock.calls.map((c) => c[1]).find((c: string) => c.includes('rman'));
+    expect(rman).toContain('sudo /tmp/db-backup-rman.sh');
   });
 });
