@@ -19,8 +19,10 @@ vi.mock('../lib/prisma.js', () => ({
   prisma: { $queryRaw: vi.fn() },
 }));
 
+const queueAddMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
 vi.mock('../lib/queue.js', () => ({
-  jobQueue: { add: vi.fn().mockResolvedValue(undefined) },
+  jobQueue: { add: queueAddMock },
 }));
 
 vi.mock('../services/audit.js', () => ({
@@ -95,6 +97,8 @@ import { firewallRuleRepository } from '../repositories/firewallRule.js';
 import { maintenanceWindowRepository } from '../repositories/maintenanceWindow.js';
 import { organizationRepository } from '../repositories/organization.js';
 import { serviceRepository } from '../repositories/service.js';
+import { securityScanRepository } from '../repositories/securityScan.js';
+import { jobRepository } from '../repositories/job.js';
 import { errorHandler } from '../middleware/error.js';
 import { monitoringRouter } from './monitoring.js';
 
@@ -107,6 +111,9 @@ const firewall = firewallRuleRepository as any;
 const windows = maintenanceWindowRepository as any;
 const orgs = organizationRepository as any;
 const services = serviceRepository as any;
+const scans = securityScanRepository as any;
+const jobRepo = jobRepository as any;
+const queueAdd = queueAddMock;
 
 function buildApp() {
   const app = express();
@@ -121,6 +128,7 @@ let app: express.Express;
 beforeEach(() => {
   vi.clearAllMocks();
   tlsMock.connect.mockReset();
+  jobRepo.create.mockResolvedValue({ id: 'job-1' });
   app = buildApp();
 });
 
@@ -398,5 +406,49 @@ describe('monitoring routes', () => {
       (await request(app).put('/monitoring/maintenance-windows/org-1/w1').send({ enabled: false }))
         .status
     ).toBe(200);
+  });
+});
+
+describe('security scans and firewall updates', () => {
+  it('lists recent scans for the org', async () => {
+    scans.findMany.mockResolvedValue([{ id: 'scan-1' }]);
+    const res = await request(app).get('/monitoring/security-scans/org-1');
+    expect(res.status).toBe(200);
+    expect(res.body.scans).toHaveLength(1);
+    expect(scans.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { orgId: 'org-1' } })
+    );
+  });
+
+  it('POST /security-scan queues a scan job', async () => {
+    const res = await request(app)
+      .post('/monitoring/security-scan')
+      .send({ orgId: 'org-1', serviceId: 'svc-1', target: 'container' });
+    expect(res.status).toBe(200);
+    expect(queueAdd).toHaveBeenCalledWith('security-scan', {
+      jobId: 'job-1',
+      orgId: 'org-1',
+      serviceId: 'svc-1',
+      target: 'container',
+    });
+  });
+
+  it('PUT firewall-rules updates the rule', async () => {
+    firewall.update.mockResolvedValue({ id: 'f1', action: 'DENY' });
+    const res = await request(app)
+      .put('/monitoring/firewall-rules/org-1/f1')
+      .send({ action: 'DENY', protocol: 'udp' });
+    expect(res.status).toBe(200);
+    expect(firewall.update).toHaveBeenCalledWith({
+      where: { id: 'f1' },
+      data: { action: 'DENY', protocol: 'udp' },
+    });
+  });
+
+  it('PUT firewall-rules rejects invalid enums', async () => {
+    const res = await request(app)
+      .put('/monitoring/firewall-rules/org-1/f1')
+      .send({ action: 'MAYBE' });
+    expect(res.status).toBe(400);
   });
 });

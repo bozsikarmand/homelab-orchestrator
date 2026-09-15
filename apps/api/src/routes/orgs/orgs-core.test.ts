@@ -68,7 +68,7 @@ vi.mock('../../repositories/organization.js', () => ({
 }));
 vi.mock('../../repositories/server.js', () => ({ serverRepository: repoMockH(['findMany']) }));
 vi.mock('../../repositories/service.js', () => ({
-  serviceRepository: repoMockH(['findMany', 'findUnique', 'update']),
+  serviceRepository: repoMockH(['findMany', 'findUnique', 'update', 'findFirst', 'create']),
 }));
 vi.mock('../../repositories/user.js', () => ({ userRepository: repoMockH(['findUnique']) }));
 vi.mock('../../repositories/team.js', () => ({ teamRepository: repoMockH(['findMany']) }));
@@ -78,6 +78,16 @@ vi.mock('../../repositories/teamQuota.js', () => ({
 vi.mock('../../repositories/ldapDirectoryConfig.js', () => ({
   ldapDirectoryConfigRepository: repoMockH(['findUnique']),
 }));
+
+const execFileMock = vi.hoisted(() => vi.fn());
+vi.mock('child_process', () => ({ execFile: execFileMock }));
+
+const fsMock = vi.hoisted(() => ({
+  readdir: vi.fn(),
+  readFile: vi.fn(),
+  rm: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('fs/promises', () => ({ ...fsMock, default: fsMock }));
 
 import { orgMemberRepository } from '../../repositories/orgMember.js';
 import {
@@ -89,6 +99,7 @@ import { serverRepository } from '../../repositories/server.js';
 import { serviceRepository } from '../../repositories/service.js';
 import { jobRepository } from '../../repositories/job.js';
 import { jobQueue } from '../../lib/queue.js';
+import { getConfigService } from '../../services/config.js';
 import { getSecretsManager } from '../../services/secrets-manager.js';
 import { registerCoreRoutes } from './core.js';
 
@@ -243,6 +254,139 @@ describe('orgs core routes', () => {
     expect(res.status).toBe(200);
     expect(deleteServiceSecrets).toHaveBeenCalledTimes(2);
     expect(deleteOrg).toHaveBeenCalledWith('org-1');
+  });
+
+  it('POST /:orgId/gitops-sync rejects missing config and non-HTTPS URLs', async () => {
+    const getOrgSettings = vi.fn().mockResolvedValue({});
+    (getConfigService as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ getOrgSettings });
+
+    const noRepo = await request(app).post('/org-1/gitops-sync').send({});
+    expect(noRepo.status).toBe(400);
+    expect(noRepo.body.error).toMatch(/not configured/);
+
+    const nonHttps = await request(app)
+      .post('/org-1/gitops-sync')
+      .send({ repoUrl: 'http://insecure.example/repo.git' });
+    expect(nonHttps.status).toBe(400);
+    expect(nonHttps.body.error).toMatch(/HTTPS/);
+  });
+
+  it('POST /:orgId/gitops-sync clones, diffs and creates/updates services', async () => {
+    const getOrgSettings = vi.fn().mockResolvedValue({
+      gitopsRepo: 'https://gitlab.com/acme/homelab.git',
+      gitopsBranch: 'main',
+    });
+    (getConfigService as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ getOrgSettings });
+
+    execFileMock.mockImplementation(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(null, { stdout: '', stderr: '' })
+    );
+    fsMock.readdir.mockImplementation(async (dir: string) => {
+      if (String(dir).endsWith('homelab/services')) return ['web.yaml', 'broken.yaml'];
+      throw new Error('ENOENT');
+    });
+    fsMock.readFile.mockImplementation(async (_p: string, _e: string) => {
+      if (String(_p).endsWith('web.yaml')) {
+        return [
+          'name: web',
+          'catalogSlug: app',
+          'serverId: srv-1',
+          'config:',
+          '  image: nginx',
+        ].join('\n');
+      }
+      return 'name: broken\n'; // missing catalogSlug/serverId -> skipped
+    });
+
+    const svcRepo = serviceRepository as any;
+    svcRepo.findFirst
+      .mockResolvedValueOnce({ id: 'svc-existing', status: 'RUNNING' }) // web exists
+      .mockResolvedValueOnce(null); // db does not
+    svcRepo.update.mockResolvedValue({});
+    svcRepo.create.mockResolvedValue({ id: 'svc-new' });
+
+    const res = await request(app).post('/org-1/gitops-sync').send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body.results).toEqual([
+      { name: 'web', action: 'updated', serviceId: 'svc-existing' },
+    ]);
+    expect(svcRepo.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'svc-existing' },
+        data: expect.objectContaining({ catalogSlug: 'app', config: { image: 'nginx' } }),
+      })
+    );
+    expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('gitops-org-1'), {
+      recursive: true,
+      force: true,
+    });
+  });
+
+  it('POST /:orgId/gitops-sync creates new services and queues deploys', async () => {
+    const getOrgSettings = vi.fn().mockResolvedValue({
+      gitopsRepo: 'https://gitlab.com/acme/homelab.git',
+    });
+    (getConfigService as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ getOrgSettings });
+
+    execFileMock.mockImplementation(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(null, { stdout: '', stderr: '' })
+    );
+    fsMock.readdir.mockImplementation(async (dir: string) => {
+      if (String(dir).endsWith('homelab/services')) return ['db.yaml'];
+      throw new Error('ENOENT');
+    });
+    fsMock.readFile.mockResolvedValue(
+      ['name: db', 'catalogSlug: postgres', 'serverId: srv-1', 'dependsOn:', '  - web'].join('\n')
+    );
+
+    const svcRepo = serviceRepository as any;
+    svcRepo.findFirst.mockResolvedValue(null);
+    svcRepo.create.mockResolvedValue({ id: 'svc-db' });
+
+    const res = await request(app).post('/org-1/gitops-sync').send({});
+
+    expect(res.status).toBe(200);
+    expect(svcRepo.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: 'org-1',
+        serverId: 'srv-1',
+        catalogSlug: 'postgres',
+        name: 'db',
+        status: 'PENDING',
+        dependsOn: ['web'],
+      }),
+    });
+    expect(queueAdd).toHaveBeenCalledWith(
+      'deploy-service',
+      expect.objectContaining({ serviceId: 'svc-db', orgId: 'org-1' })
+    );
+  });
+
+  it('POST /:orgId/gitops-sync reports clone failures and empty repos', async () => {
+    const getOrgSettings = vi.fn().mockResolvedValue({
+      gitopsRepo: 'https://gitlab.com/acme/homelab.git',
+    });
+    (getConfigService as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ getOrgSettings });
+
+    execFileMock.mockImplementation(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(new Error('authentication failed'))
+    );
+    const failed = await request(app).post('/org-1/gitops-sync').send({});
+    expect(failed.status).toBe(500);
+    expect(failed.body.message).toMatch(/authentication failed/);
+
+    execFileMock.mockImplementation(
+      (_c: string, _a: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) =>
+        cb(null, { stdout: '', stderr: '' })
+    );
+    fsMock.readdir.mockRejectedValue(new Error('ENOENT'));
+    const empty = await request(app).post('/org-1/gitops-sync').send({});
+    expect(empty.status).toBe(400);
+    expect(empty.body.error).toMatch(/No service definitions/);
   });
 
   it('POST /:orgId/export queues an org data export job', async () => {
