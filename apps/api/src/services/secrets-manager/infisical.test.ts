@@ -6,6 +6,25 @@ vi.hoisted(() => {
   process.env.INFISICAL_ENVIRONMENT = 'prod';
 });
 
+const configStore = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('../config.js', () => ({
+  getConfigService: () => ({
+    getConfig: async (key: string) => configStore.get(key) ?? null,
+    setConfig: async (key: string, value: unknown) => {
+      configStore.set(key, value);
+    },
+    deleteConfig: async (key: string) => {
+      configStore.delete(key);
+    },
+  }),
+  encryptAsync: vi.fn(),
+  decryptAsync: vi.fn(),
+  ConfigService: class {},
+}));
+
+const execFileMock = vi.hoisted(() => vi.fn());
+vi.mock('child_process', () => ({ execFile: execFileMock }));
+
 import { InfisicalSecretsManager } from './infisical.js';
 
 const fetchMock = vi.fn();
@@ -26,6 +45,21 @@ function manager(): InfisicalSecretsManager {
 describe('InfisicalSecretsManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    configStore.clear();
+    execFileMock.mockImplementation(
+      (
+        _c: string,
+        _a: string[],
+        oOrCb: unknown,
+        maybeCb?: (e: Error | null, v?: unknown) => void
+      ) => {
+        const cb = (typeof oOrCb === 'function' ? oOrCb : maybeCb) as (
+          e: Error | null,
+          v?: unknown
+        ) => void;
+        cb(null, { stdout: '', stderr: '' });
+      }
+    );
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -139,5 +173,137 @@ describe('InfisicalSecretsManager', () => {
     });
     await expect(m.getDatabaseCredential('svc-1', 'db')).resolves.toBeNull();
     await expect(m.rotateToken()).rejects.toThrow(/not supported/);
+  });
+});
+
+describe('agent credential lifecycle', () => {
+  beforeEach(() => {
+    fetchMock.mockReset(); // drop persistent impls from the earlier describes
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  const installParams: any = {
+    serviceId: 'svc-1',
+    serviceSlug: 'apex',
+    vmRole: 'db',
+    vmIp: '10.0.0.5',
+    sshArgs: ['-i', '/key'],
+    templates: [{ name: 'env', field: 'ENV', destination: '/etc/app.env' }],
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), progress: vi.fn() },
+  };
+
+  function json(body: unknown): any {
+    return { ok: true, status: 200, json: async () => body, text: async () => '' };
+  }
+
+  afterEach(() => {
+    delete process.env.INFISICAL_AGENT_CLIENT_ID;
+    delete process.env.INFISICAL_AGENT_CLIENT_SECRET;
+  });
+
+  it('prepareAgentCredentials short-circuits with env credentials', async () => {
+    process.env.INFISICAL_AGENT_CLIENT_ID = 'env-client';
+    process.env.INFISICAL_AGENT_CLIENT_SECRET = 'env-secret';
+
+    const creds = await new InfisicalSecretsManager().prepareAgentCredentials({
+      serviceId: 'svc-1',
+      vmRole: 'db',
+      vmIp: '10.0.0.5',
+    });
+
+    expect(creds).toEqual({
+      clientId: 'env-client',
+      clientSecret: 'env-secret',
+      infisicalAddr: 'https://app.infisical.com',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('creates a machine identity and client secret, persisting the identity id', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ project: { organizationId: 'org-9' } }))
+      .mockResolvedValueOnce(json({ identity: { id: 'ident-1' } }))
+      .mockResolvedValueOnce(json({})) // project membership
+      .mockResolvedValueOnce(json({ clientSecret: 'cs-1' }));
+
+    const creds = await new InfisicalSecretsManager().prepareAgentCredentials({
+      serviceId: 'svc-1',
+      vmRole: 'db',
+      vmIp: '10.0.0.5',
+    });
+
+    expect(creds).toEqual(expect.objectContaining({ clientId: 'ident-1', clientSecret: 'cs-1' }));
+    const [identUrl, identOpts] = fetchMock.mock.calls[1];
+    expect(identUrl).toBe('https://app.infisical.com/api/v1/identities');
+    expect(identOpts.method).toBe('POST');
+    expect(JSON.parse(identOpts.body)).toEqual(
+      expect.objectContaining({ name: 'homelab-agent-svc-1-db', organizationId: 'org-9' })
+    );
+    // identity persisted for later cleanup
+    expect(configStore.get('secrets.infisical.agents.svc-1')).toEqual(
+      expect.objectContaining({ db: 'ident-1' })
+    );
+  });
+
+  it('surfaces identity/secret creation failures', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ project: { organizationId: 'org-9' } }))
+      .mockResolvedValueOnce(json({})); // no identity id
+    await expect(
+      new InfisicalSecretsManager().prepareAgentCredentials({
+        serviceId: 'svc-1',
+        vmRole: 'db',
+        vmIp: '10.0.0.5',
+      })
+    ).rejects.toThrow(/Failed to create Infisical machine identity/);
+
+    fetchMock
+      .mockResolvedValueOnce(json({ project: { organizationId: 'org-9' } }))
+      .mockResolvedValueOnce(json({ identity: { id: 'ident-1' } }))
+      .mockResolvedValueOnce(json({})) // project membership
+      .mockResolvedValueOnce(json({})); // no secret
+    await expect(
+      new InfisicalSecretsManager().prepareAgentCredentials({
+        serviceId: 'svc-1',
+        vmRole: 'db',
+        vmIp: '10.0.0.5',
+      })
+    ).rejects.toThrow(/Failed to create Infisical universal auth client secret/);
+  });
+
+  it('installAgent installs the CLI and pushes agent config over SSH', async () => {
+    process.env.INFISICAL_AGENT_CLIENT_ID = 'env-client';
+    process.env.INFISICAL_AGENT_CLIENT_SECRET = 'env-secret';
+
+    await new InfisicalSecretsManager().installAgent(installParams);
+
+    const commands = execFileMock.mock.calls.map((c) => [c[0], c[1]]);
+    expect(commands[0][0]).toBe('ssh');
+    expect(commands[0][1][commands[0][1].length - 1]).toContain('infisical-cli');
+    expect(commands[0][1]).toContain('deploy@10.0.0.5');
+    // config push + agent start follow
+    expect(commands.length).toBeGreaterThanOrEqual(3);
+    expect(installParams.logger.info).toHaveBeenCalledWith(
+      expect.stringContaining('Infisical Agent installed on db VM')
+    );
+  });
+
+  it('cleanupAgent deletes each recorded identity and the config key', async () => {
+    configStore.set('secrets.infisical.agents.svc-1', { db: 'ident-1', web: 'ident-2' });
+    fetchMock.mockResolvedValue(json({}));
+
+    await new InfisicalSecretsManager().cleanupAgent('svc-1');
+
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      'https://app.infisical.com/api/v1/identities/ident-1',
+      'https://app.infisical.com/api/v1/identities/ident-2',
+    ]);
+    expect(fetchMock.mock.calls.every((c) => c[1]?.method === 'DELETE')).toBe(true);
+    expect(configStore.has('secrets.infisical.agents.svc-1')).toBe(false);
+  });
+
+  it('cleanupAgent without config no-ops', async () => {
+    await new InfisicalSecretsManager().cleanupAgent('svc-unknown');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
