@@ -325,6 +325,10 @@ const ROLE_LEVEL: Record<string, number> = {
   OWNER: 4,
 };
 
+/**
+ * @knipignore — part of the middleware API surface for upcoming scoped
+ * routes; no caller exists yet (knip would flag it as an unused export).
+ */
 export function requireScope(scope: string) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (req.user?.isApiKey) {
@@ -372,6 +376,10 @@ function requestPath(req: Request): string {
   return (req.originalUrl || req.url || req.path || '').split('?')[0];
 }
 
+/**
+ * @knipignore — MFA gate for future routes; org-level MFA enforcement is
+ * currently handled inside authenticate/assertMfaRequired instead.
+ */
 export async function requireMfa(req: Request, _res: Response, next: NextFunction) {
   try {
     if (!req.user) {

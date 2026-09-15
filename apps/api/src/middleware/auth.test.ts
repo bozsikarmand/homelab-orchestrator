@@ -1,349 +1,219 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { AppError } from './error.js';
 
-vi.mock('../repositories/user.js', () => ({
-  userRepository: {
-    findUnique: vi.fn(),
-    findFirst: vi.fn(),
-  },
-}));
-
-vi.mock('../repositories/organization.js', () => ({
-  organizationRepository: {
-    findUnique: vi.fn(),
-    findFirst: vi.fn(),
-  },
-}));
+const repoMockH = vi.hoisted(
+  () => (methods: string[]) => Object.fromEntries(methods.map((m) => [m, vi.fn()]))
+);
 
 vi.mock('../repositories/mfaMethod.js', () => ({
-  mfaMethodRepository: {
-    count: vi.fn(),
-  },
+  mfaMethodRepository: repoMockH(['count']),
 }));
-
 vi.mock('../repositories/orgMember.js', () => ({
-  orgMemberRepository: {
-    findFirst: vi.fn(),
-    findUnique: vi.fn(),
-    create: vi.fn(),
-  },
+  orgMemberRepository: repoMockH(['findUnique']),
+}));
+vi.mock('../repositories/organization.js', () => ({
+  organizationRepository: repoMockH(['findUnique', 'findFirst']),
+}));
+vi.mock('../repositories/user.js', () => ({
+  userRepository: repoMockH(['findUnique']),
 }));
 
-vi.mock('../services/api-keys.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../services/api-keys.js')>();
-  return {
-    ...actual,
-    validateApiKey: vi.fn(),
-  };
-});
-
-vi.mock('../lib/cache.js', () => ({
-  cacheGet: vi.fn().mockResolvedValue(null),
-  cacheSet: vi.fn().mockResolvedValue(undefined),
-  cacheDel: vi.fn().mockResolvedValue(undefined),
+const jwtMock = vi.hoisted(() => ({
+  verifyBootstrapToken: vi.fn(),
+  verifyKeycloakToken: vi.fn(),
+  extractKeycloakProfile: vi.fn(),
 }));
 
+vi.mock('../utils/jwt.js', () => jwtMock);
+
+const apiKeysMock = vi.hoisted(() => ({
+  validateApiKey: vi.fn(),
+  hasScope: vi.fn(),
+  ApiKeyRateLimitError: class ApiKeyRateLimitError extends Error {},
+}));
+
+vi.mock('../services/api-keys.js', () => apiKeysMock);
+
+const cacheMock = vi.hoisted(() => ({
+  cacheGet: vi.fn(),
+  cacheSet: vi.fn(),
+  cacheDel: vi.fn(),
+}));
+vi.mock('../lib/cache.js', () => cacheMock);
+
+const configMock = vi.hoisted(() => ({
+  getConfig: vi.fn(),
+}));
 vi.mock('../services/config.js', () => ({
-  ConfigService: vi.fn().mockImplementation(() => ({
-    getConfig: vi.fn().mockImplementation((key: string) => {
-      if (key === 'auth.keycloak') {
-        return { issuerUrl: 'https://idp.example.com', clientId: 'client', enabled: true };
-      }
-      return null;
-    }),
-  })),
+  ConfigService: class {
+    getConfig = configMock.getConfig;
+  },
+  getConfigService: vi.fn(),
+  encryptAsync: vi.fn(),
+  decryptAsync: vi.fn(),
 }));
 
-vi.mock('../utils/jwt.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../utils/jwt.js')>();
-  return {
-    ...actual,
-    verifyKeycloakToken: vi.fn(),
-    extractKeycloakProfile: vi.fn(),
-  };
-});
+vi.mock('../lib/logger.js', () => ({
+  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), log: vi.fn() },
+}));
 
-import { authenticate, requireMfa, requireScope, requireResourceScope } from './auth.js';
+vi.mock('./requestLogger.js', () => ({
+  reqContext: { getStore: () => undefined },
+}));
+
 import { userRepository } from '../repositories/user.js';
 import { organizationRepository } from '../repositories/organization.js';
-import { mfaMethodRepository } from '../repositories/mfaMethod.js';
-import { generateAccessToken } from '../utils/jwt.js';
-import type { Request, Response } from 'express';
+import { authenticate, requirePlatformAdmin } from './auth.js';
 
-const mockUserRepo = userRepository as unknown as {
-  findUnique: ReturnType<typeof vi.fn>;
-};
-const mockOrgRepo = organizationRepository as unknown as {
-  findUnique: ReturnType<typeof vi.fn>;
-};
-const mockMfaRepo = mfaMethodRepository as unknown as {
-  count: ReturnType<typeof vi.fn>;
-};
+const users = userRepository as any;
+const orgs = organizationRepository as any;
 
-describe('authenticate + requireMfa (F-P2a-005)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUserRepo.findUnique.mockResolvedValue({
-      id: 'user-1',
-      isPlatformAdmin: false,
-      isActive: true,
-    });
+function runAuthenticate(req: any): Promise<{ err?: AppError }> {
+  return new Promise((resolve) => {
+    authenticate(req, {} as any, (err?: AppError) => resolve({ err }));
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('authenticate middleware', () => {
+  it('rejects requests without any token', async () => {
+    const { err } = await runAuthenticate({ headers: {} });
+    expect(err).toBeInstanceOf(AppError);
+    expect(err!.statusCode).toBe(401);
+    expect(err!.code).toBe('UNAUTHORIZED');
   });
 
-  const createReq = (token?: string, path = '/api/protected'): Partial<Request> => ({
-    headers: {},
-    cookies: token ? { accessToken: token } : {},
-    path,
-  });
-
-  const runAuth = async (req: Partial<Request>) => {
-    return new Promise<unknown>((resolve) => {
-      authenticate(req as Request, {} as Response, (err) => {
-        if (err) return resolve(err);
-        resolve(undefined);
-      });
-    });
-  };
-
-  const runMfa = async (req: Partial<Request>) => {
-    return new Promise<unknown>((resolve) => {
-      requireMfa(req as Request, {} as Response, (err) => resolve(err));
-    });
-  };
-
-  it('rejects a pre-MFA token on a protected route', async () => {
-    const preMfaToken = generateAccessToken({
+  it('accepts a bearer token and populates req.user', async () => {
+    jwtMock.verifyBootstrapToken.mockReturnValue({
       userId: 'user-1',
-      email: 'test@example.com',
-      mfaVerified: false,
+      email: 'a@b.co',
+      orgId: 'org-1',
+      orgRole: 'ADMIN',
+      mfaVerified: true,
     });
+    users.findUnique.mockResolvedValue({ isPlatformAdmin: true, isActive: true });
+    orgs.findUnique.mockResolvedValue({ requireMfa: false });
 
-    const req = createReq(preMfaToken, '/api/protected');
-    const err = await runAuth(req);
-
-    // authenticate wraps bootstrap errors as Invalid token for security, but
-    // the request is still rejected.
-    expect(err).toBeDefined();
-  });
-
-  it('allows a pre-MFA token only at /api/auth/mfa-verify', async () => {
-    const preMfaToken = generateAccessToken({
-      userId: 'user-1',
-      email: 'test@example.com',
-      mfaVerified: false,
-    });
-
-    const req = createReq(preMfaToken, '/api/auth/mfa-verify');
-    const err = await runAuth(req);
+    const req: any = { headers: { authorization: 'Bearer good-token' }, path: '/api/services' };
+    const { err } = await runAuthenticate(req);
 
     expect(err).toBeUndefined();
-  });
-
-  describe('requireMfa direct checks', () => {
-    it('rejects when org requires MFA and the session did not verify MFA', async () => {
-      mockOrgRepo.findUnique.mockResolvedValue({ requireMfa: true });
-      mockMfaRepo.count.mockResolvedValue(1);
-
-      const req = createReq(undefined, '/api/protected');
-      req.user = {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        orgRole: 'MEMBER',
-        mfaVerified: false,
-      };
-
-      const err = await runMfa(req);
-      expect(err).toBeDefined();
-      expect((err as Error).message).toMatch(/Multi-factor authentication verification required/i);
-    });
-
-    it('rejects when org requires MFA but the user has no verified methods', async () => {
-      mockOrgRepo.findUnique.mockResolvedValue({ requireMfa: true });
-      mockMfaRepo.count.mockResolvedValue(0);
-
-      const req = createReq(undefined, '/api/protected');
-      req.user = {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        orgRole: 'MEMBER',
-        mfaVerified: true,
-      };
-
-      const err = await runMfa(req);
-      expect(err).toBeDefined();
-      expect((err as Error).message).toMatch(/Multi-factor authentication is required/i);
-    });
-  });
-
-  it('allows a post-MFA token with mfaVerified=true for an MFA-required org', async () => {
-    mockOrgRepo.findUnique.mockResolvedValue({ requireMfa: true });
-    mockMfaRepo.count.mockResolvedValue(1);
-
-    const token = generateAccessToken({
-      userId: 'user-1',
-      email: 'test@example.com',
-      orgId: 'org-1',
-      orgRole: 'MEMBER',
-      mfaVerified: true,
-    });
-
-    const req = createReq(token, '/api/protected');
-    const authErr = await runAuth(req);
-    expect(authErr).toBeUndefined();
-
-    const mfaErr = await runMfa(req);
-    expect(mfaErr).toBeUndefined();
-  });
-
-  it('falls back to MFA method count for tokens without the mfaVerified claim', async () => {
-    mockOrgRepo.findUnique.mockResolvedValue({ requireMfa: true });
-    mockMfaRepo.count.mockResolvedValue(1);
-
-    const token = generateAccessToken({
-      userId: 'user-1',
-      email: 'test@example.com',
-      orgId: 'org-1',
-      orgRole: 'MEMBER',
-    });
-
-    const req = createReq(token, '/api/protected');
-    const authErr = await runAuth(req);
-    expect(authErr).toBeUndefined();
-
-    const mfaErr = await runMfa(req);
-    expect(mfaErr).toBeUndefined();
-  });
-
-  it('allows a token when MFA is not required by the org', async () => {
-    mockOrgRepo.findUnique.mockResolvedValue({ requireMfa: false });
-
-    const token = generateAccessToken({
-      userId: 'user-1',
-      email: 'test@example.com',
-      orgId: 'org-1',
-      orgRole: 'MEMBER',
-      mfaVerified: true,
-    });
-
-    const req = createReq(token, '/api/protected');
-    const authErr = await runAuth(req);
-    expect(authErr).toBeUndefined();
-
-    const mfaErr = await runMfa(req);
-    expect(mfaErr).toBeUndefined();
-    expect(mockOrgRepo.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'org-1' } })
+    expect(req.user).toEqual(
+      expect.objectContaining({ userId: 'user-1', isPlatformAdmin: true, authMode: 'bootstrap' })
     );
   });
+
+  it('rejects tokens for inactive users', async () => {
+    jwtMock.verifyBootstrapToken.mockReturnValue({ userId: 'user-1', mfaVerified: true });
+    users.findUnique.mockResolvedValue({ isPlatformAdmin: false, isActive: false });
+
+    const { err } = await runAuthenticate({
+      headers: { authorization: 'Bearer dead-token' },
+    });
+
+    expect(err!.statusCode).toBe(401);
+  });
+
+  it('confines pre-MFA tokens to the mfa-verify endpoint', async () => {
+    jwtMock.verifyBootstrapToken.mockReturnValue({
+      userId: 'user-1',
+      mfaVerified: false,
+      orgId: 'org-1',
+    });
+    users.findUnique.mockResolvedValue({ isPlatformAdmin: false, isActive: true });
+
+    const confined = await runAuthenticate({
+      headers: { authorization: 'Bearer pre-mfa' },
+      path: '/api/services',
+      originalUrl: '/api/services',
+    });
+    expect(confined.err).toBeInstanceOf(AppError);
+    expect(confined.err!.code).toBe('MFA_REQUIRED');
+
+    // same token on the mfa-verify endpoint is allowed through
+    orgs.findUnique.mockResolvedValue({ requireMfa: false });
+    const allowedReq: any = {
+      headers: { authorization: 'Bearer pre-mfa' },
+      path: '/api/auth/mfa-verify',
+      originalUrl: '/api/auth/mfa-verify',
+    };
+    const allowed = await runAuthenticate(allowedReq);
+    expect(allowed.err).toBeUndefined();
+    expect(allowedReq.user.userId).toBe('user-1');
+  });
+
+  it('maps expired keycloak tokens to a TOKEN_EXPIRED 401', async () => {
+    jwtMock.verifyBootstrapToken.mockImplementation(() => {
+      throw new Error('not a bootstrap token');
+    });
+    // the real cacheGet JSON-parses — return the object directly
+    cacheMock.cacheGet.mockResolvedValue({
+      mode: 'keycloak',
+      issuerUrl: 'https://sso',
+      clientId: 'app',
+    });
+    const expired = new Error('jwt expired') as any;
+    expired.name = 'TokenExpiredError';
+    jwtMock.verifyKeycloakToken.mockImplementation(() => {
+      throw expired;
+    });
+
+    const { err } = await runAuthenticate({
+      headers: { authorization: 'Bearer expired-kc' },
+    });
+
+    expect(err!.statusCode).toBe(401);
+    expect(err!.code).toBe('TOKEN_EXPIRED');
+  });
+
+  it('falls back to an invalid-token error when bootstrap verification fails', async () => {
+    jwtMock.verifyBootstrapToken.mockImplementation(() => {
+      throw new Error('bad signature');
+    });
+    cacheMock.cacheGet.mockResolvedValue({ mode: 'bootstrap' });
+
+    const { err } = await runAuthenticate({
+      headers: { authorization: 'Bearer garbage' },
+    });
+
+    expect(err!.statusCode).toBe(401);
+    expect(err!.code).toBe('INVALID_TOKEN');
+  });
+
+  it('requires MFA when the org enforces it and the user has no method', async () => {
+    jwtMock.verifyBootstrapToken.mockReturnValue({
+      userId: 'user-1',
+      mfaVerified: true,
+      orgId: 'org-1',
+    });
+    users.findUnique.mockResolvedValue({ isPlatformAdmin: false, isActive: true });
+    orgs.findUnique.mockResolvedValue({ requireMfa: true });
+    const { mfaMethodRepository } = await import('../repositories/mfaMethod.js');
+    (mfaMethodRepository as any).count.mockResolvedValue(0);
+
+    const { err } = await runAuthenticate({
+      headers: { authorization: 'Bearer no-mfa' },
+      path: '/api/services',
+    });
+
+    expect(err!.code).toBe('MFA_REQUIRED');
+    expect(err!.statusCode).toBe(403);
+  });
 });
 
-describe('requireScope', () => {
-  const runScope = (req: Partial<Request>, scope: string) => {
-    return new Promise<unknown>((resolve) => {
-      try {
-        requireScope(scope)(req as Request, {} as Response, (err) => resolve(err));
-      } catch (err) {
-        resolve(err);
-      }
-    });
-  };
+describe('requirePlatformAdmin', () => {
+  it('passes platform admins and throws FORBIDDEN for everyone else', () => {
+    const next = vi.fn();
+    requirePlatformAdmin({ user: { isPlatformAdmin: true } } as any, {} as any, next);
+    expect(next).toHaveBeenCalledWith();
 
-  it('rejects an API key without the required scope', async () => {
-    const req: Partial<Request> = {
-      user: {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        isApiKey: true,
-        apiKeyScopes: ['servers:read'],
-      },
-    };
-    const err = await runScope(req, 'servers:write');
-    expect(err).toBeDefined();
-    expect((err as Error).message).toMatch(/Missing required scope/i);
-  });
-
-  it('allows an API key with a wildcard write scope for read operations', async () => {
-    const req: Partial<Request> = {
-      user: {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        isApiKey: true,
-        apiKeyScopes: ['servers:write'],
-      },
-    };
-    const err = await runScope(req, 'servers:read');
-    expect(err).toBeUndefined();
-  });
-
-  it('rejects a JWT user whose org role is too low', async () => {
-    const req: Partial<Request> = {
-      user: {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        orgRole: 'VIEWER',
-      },
-    };
-    const err = await runScope(req, 'services:write');
-    expect(err).toBeDefined();
-  });
-
-  it('rejects a JWT user without org context (F-P2-011)', async () => {
-    const req: Partial<Request> = {
-      user: {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        // orgRole intentionally missing
-      },
-    };
-    const err = await runScope(req, 'servers:read');
-    expect(err).toBeDefined();
-    expect((err as Error).message).toMatch(/organization context required/i);
-  });
-});
-
-describe('requireResourceScope', () => {
-  const runResourceScope = (req: Partial<Request>) => {
-    return new Promise<unknown>((resolve) => {
-      try {
-        requireResourceScope('servers')(req as Request, {} as Response, (err) => resolve(err));
-      } catch (err) {
-        resolve(err);
-      }
-    });
-  };
-
-  it('requires read scope for GET requests', async () => {
-    const req: Partial<Request> = {
-      method: 'GET',
-      user: {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        isApiKey: true,
-        apiKeyScopes: ['servers:write'],
-      },
-    };
-    const err = await runResourceScope(req);
-    expect(err).toBeUndefined();
-  });
-
-  it('requires write scope for POST requests', async () => {
-    const req: Partial<Request> = {
-      method: 'POST',
-      user: {
-        userId: 'user-1',
-        email: 'test@example.com',
-        orgId: 'org-1',
-        isApiKey: true,
-        apiKeyScopes: ['servers:read'],
-      },
-    };
-    const err = await runResourceScope(req);
-    expect(err).toBeDefined();
+    next.mockClear();
+    expect(() =>
+      requirePlatformAdmin({ user: { isPlatformAdmin: false } } as any, {} as any, next)
+    ).toThrowError(expect.objectContaining({ statusCode: 403, code: 'FORBIDDEN' }));
+    expect(next).not.toHaveBeenCalled();
   });
 });

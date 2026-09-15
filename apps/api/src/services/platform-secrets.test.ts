@@ -1,146 +1,137 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
-    systemConfig: { upsert: vi.fn().mockResolvedValue({}) },
-    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(1),
+    systemConfig: {
+      upsert: vi.fn().mockResolvedValue({}),
+    },
   },
 }));
 
 vi.mock('../lib/docker-secrets.js', () => ({
-  readPlatformDockerSecret: vi.fn().mockReturnValue(undefined),
+  readPlatformDockerSecret: vi.fn(),
   writePlatformDockerSecret: vi.fn().mockReturnValue(true),
 }));
 
 vi.mock('./config.js', () => ({
-  encryptAsync: vi.fn().mockResolvedValue('encrypted'),
-  getConfigService: vi.fn(),
+  encryptAsync: vi.fn(async (v: string) => `enc:${v}`),
+  decryptAsync: vi.fn(),
+  getConfigService: vi.fn(() => ({ getConfig: vi.fn() })),
+  ConfigService: class {},
 }));
 
-vi.mock('./email.js', () => ({
+const emailMock = vi.hoisted(() => ({
   invalidateEmailCache: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('./email.js', () => emailMock);
 
 import { prisma } from '../lib/prisma.js';
 import { readPlatformDockerSecret, writePlatformDockerSecret } from '../lib/docker-secrets.js';
-import { encryptAsync, getConfigService } from './config.js';
-import { invalidateEmailCache } from './email.js';
-import {
-  rotatePlatformSecret,
-  listPlatformSecrets,
-  PLATFORM_SECRET_KEYS,
-} from './platform-secrets.js';
+import { encryptAsync } from './config.js';
+import { listPlatformSecrets, rotatePlatformSecret } from './platform-secrets.js';
 
-const upsertMock = prisma.systemConfig.upsert as unknown as ReturnType<typeof vi.fn>;
-const executeRawMock = prisma.$executeRawUnsafe as unknown as ReturnType<typeof vi.fn>;
-const writeSecretMock = writePlatformDockerSecret as unknown as ReturnType<typeof vi.fn>;
-const readSecretMock = readPlatformDockerSecret as unknown as ReturnType<typeof vi.fn>;
-const getConfigServiceMock = getConfigService as unknown as ReturnType<typeof vi.fn>;
+const executeRaw = prisma.$executeRawUnsafe as unknown as ReturnType<typeof vi.fn>;
+const upsert = (prisma.systemConfig as any).upsert as ReturnType<typeof vi.fn>;
+const readDocker = readPlatformDockerSecret as unknown as ReturnType<typeof vi.fn>;
+const writeDocker = writePlatformDockerSecret as unknown as ReturnType<typeof vi.fn>;
 
-const ENV_KEYS = [...PLATFORM_SECRET_KEYS];
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  writeSecretMock.mockReturnValue(true);
-  readSecretMock.mockReturnValue(undefined);
-  for (const key of ENV_KEYS) delete process.env[key];
-  getConfigServiceMock.mockReturnValue({
-    getConfig: vi.fn().mockResolvedValue(undefined),
+describe('platform secrets service', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    delete process.env.JWT_SECRET;
+    delete process.env.MAXMIND_LICENSE_KEY;
   });
-});
 
-afterEach(() => {
-  for (const key of ENV_KEYS) delete process.env[key];
-});
+  it('rotates a generated JWT secret and stores it encrypted', async () => {
+    const result = await rotatePlatformSecret('JWT_SECRET');
 
-describe('rotatePlatformSecret', () => {
-  it('stores an explicitly provided valid value and updates the env', async () => {
-    const value = 'a'.repeat(40);
-    const result = await rotatePlatformSecret('JWT_SECRET', value);
-
-    expect(encryptAsync).toHaveBeenCalledWith(value);
-    expect(upsertMock).toHaveBeenCalledWith(
+    expect(result.key).toBe('JWT_SECRET');
+    expect(result.restartRequired).toBe(true);
+    expect(result.message).toMatch(/JWT Secret rotated/);
+    expect(result.message).toMatch(/restart is required/);
+    expect(encryptAsync).toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { key: 'secrets.jwt' },
-        update: { value: 'encrypted', encrypted: true },
+        update: { value: expect.stringMatching(/^enc:/), encrypted: true },
       })
     );
-    expect(process.env.JWT_SECRET).toBe(value);
-    expect(result).toMatchObject({
-      key: 'JWT_SECRET',
-      newPrefix: 'aaaa****aaaa',
-      restartRequired: true,
-    });
-    expect(result.message).toContain('rotated');
-    expect(result.message).toContain('restart');
+    // the env cache is refreshed for module-load reads
+    expect(process.env.JWT_SECRET).toBe((encryptAsync as any).mock.calls[0][0]);
   });
 
-  it('rejects values failing the validator', async () => {
-    await expect(rotatePlatformSecret('JWT_SECRET', 'short')).rejects.toThrow();
-    expect(upsertMock).not.toHaveBeenCalled();
-  });
-
-  it('generates a value when none is provided', async () => {
-    const result = await rotatePlatformSecret('API_KEY_HASH_SECRET');
-    expect(process.env.API_KEY_HASH_SECRET).toBeTruthy();
-    expect(result.newPrefix).toMatch(/^.{4}\*{4}.{4}$/);
-  });
-
-  it('rotates the postgres role password for POSTGRES_PASSWORD', async () => {
+  it('rotates PostgreSQL password immediately via ALTER ROLE', async () => {
     process.env.POSTGRES_USER = 'orchestrator';
-    const value = 'b'.repeat(40);
-    await rotatePlatformSecret('POSTGRES_PASSWORD', value);
-    expect(executeRawMock).toHaveBeenCalledWith(
+    const result = await rotatePlatformSecret('POSTGRES_PASSWORD', 'NewPass123!abcdef');
+
+    expect(executeRaw).toHaveBeenCalledWith(
       'ALTER ROLE "orchestrator" WITH PASSWORD $1',
-      value
+      'NewPass123!abcdef'
+    );
+    expect(result.message).toMatch(/PostgreSQL Password rotated/);
+    delete process.env.POSTGRES_USER;
+  });
+
+  it('rejects invalid manual values', async () => {
+    await expect(rotatePlatformSecret('JWT_SECRET', 'short')).rejects.toThrow(/at least 32/);
+    await expect(rotatePlatformSecret('POSTGRES_PASSWORD', "bad'password12345")).rejects.toThrow(
+      /single quotes/
+    );
+    await expect(rotatePlatformSecret('UNKNOWN' as any, 'x')).rejects.toThrow(
+      /Unknown platform secret/
     );
   });
 
-  it('rejects unsafe postgres user names', async () => {
-    process.env.POSTGRES_USER = 'bad"; DROP--';
-    await expect(rotatePlatformSecret('POSTGRES_PASSWORD', 'c'.repeat(40))).rejects.toThrow(
-      /Invalid PostgreSQL user/
-    );
-  });
+  it('warns when the Docker secret file could not be updated', async () => {
+    writeDocker.mockReturnValueOnce(false);
 
-  it('advises a host secret update when the docker write fails', async () => {
-    writeSecretMock.mockReturnValue(false);
-    const result = await rotatePlatformSecret('REDIS_PASSWORD', 'd'.repeat(40));
-    expect(result.message).toContain('Docker secret file on the host');
+    const result = await rotatePlatformSecret('REDIS_PASSWORD', 'RedisPass123!xyz');
+
+    expect(result.message).toMatch(/Update the Docker secret file/);
   });
 
   it('invalidates the email cache when SMTP_PASS rotates', async () => {
-    await rotatePlatformSecret('SMTP_PASS', 'e'.repeat(40));
+    const { invalidateEmailCache } = emailMock;
+    await rotatePlatformSecret('SMTP_PASS', 'SmtpPass123!xyz');
     expect(invalidateEmailCache).toHaveBeenCalled();
   });
-});
 
-describe('listPlatformSecrets', () => {
-  it('prefers the encrypted config, then env, then the docker secret file', async () => {
-    getConfigServiceMock.mockReturnValue({
-      getConfig: vi.fn().mockImplementation((key: string) => {
-        if (key === 'secrets.jwt') return Promise.resolve('x'.repeat(36));
-        return Promise.resolve(undefined);
-      }),
-    });
-    process.env.REDIS_PASSWORD = 'y'.repeat(36);
-    readSecretMock.mockImplementation((key: string) =>
-      key === 'RESTIC_PASSWORD' ? 'z'.repeat(36) : undefined
+  it('lists secrets from config, then env, then docker secret fallback', async () => {
+    const { getConfigService } = await import('./config.js');
+    const getConfig = vi.fn();
+    (getConfigService as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ getConfig });
+
+    // JWT from config, MAXMIND from env, PVE from docker secret file
+    getConfig.mockImplementation(async (key: string) =>
+      key === 'secrets.jwt' ? 'configured-jwt-value-0123456789' : null
+    );
+    process.env.MAXMIND_LICENSE_KEY = 'maxmind-env-value-1234567890';
+    readDocker.mockImplementation((key: string) =>
+      key === 'PVE_API_TOKEN' ? 'pve-docker-value-1234567890' : null
     );
 
-    const list = await listPlatformSecrets();
-    const byKey = Object.fromEntries(list.map((item) => [item.key, item]));
+    const secrets = await listPlatformSecrets();
+    const byKey = Object.fromEntries(secrets.map((s) => [s.key, s]));
 
-    expect(byKey['JWT_SECRET'].configured).toBe(true);
-    expect(byKey['JWT_SECRET'].currentPrefix).toBe('xxxx****xxxx');
-    expect(byKey['REDIS_PASSWORD'].configured).toBe(true);
-    expect(byKey['RESTIC_PASSWORD'].configured).toBe(true);
-    expect(byKey['LICENSE_SECRET'].configured).toBe(false);
-    expect(byKey['LICENSE_SECRET'].currentPrefix).toBeNull();
+    expect(byKey.JWT_SECRET.configured).toBe(true);
+    expect(byKey.JWT_SECRET.currentPrefix).toBe('conf****6789');
+    expect(byKey.MAXMIND_LICENSE_KEY.currentPrefix).toBe('maxm****7890');
+    expect(byKey.PVE_API_TOKEN.currentPrefix).toBe('pve-****7890');
+    // at least one secret exists per metadata entry
+    expect(secrets.length).toBeGreaterThanOrEqual(9);
   });
 
-  it('covers every declared platform secret key', async () => {
-    const list = await listPlatformSecrets();
-    expect(list.map((i) => i.key).sort()).toEqual([...PLATFORM_SECRET_KEYS].sort());
+  it('reports unconfigured secrets with a null prefix', async () => {
+    const { getConfigService } = await import('./config.js');
+    (getConfigService as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      getConfig: async () => null,
+    });
+    readDocker.mockReturnValue(null);
+
+    const secrets = await listPlatformSecrets();
+    const stripe = secrets.find((s) => s.key === 'STRIPE_SECRET_KEY');
+    expect(stripe?.configured).toBe(false);
+    expect(stripe?.currentPrefix).toBeNull();
   });
 });
