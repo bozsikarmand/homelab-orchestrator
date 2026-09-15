@@ -25,8 +25,10 @@ vi.mock('../../../providers/registry.js', () => ({
   createProvider: vi.fn(),
 }));
 
+const checkPlanLimitMock = vi.hoisted(() => vi.fn());
+
 vi.mock('../../../services/license.js', () => ({
-  checkPlanLimit: vi.fn().mockResolvedValue(undefined),
+  checkPlanLimit: checkPlanLimitMock,
 }));
 
 vi.mock('../../../lib/queue.js', () => ({
@@ -49,7 +51,15 @@ const repoMockH = vi.hoisted(
 );
 
 vi.mock('../../../repositories/service.js', () => ({
-  serviceRepository: repoMockH(['findUnique', 'findMany', 'update', 'count', 'create', 'delete']),
+  serviceRepository: repoMockH([
+    'findUnique',
+    'findMany',
+    'update',
+    'count',
+    'create',
+    'delete',
+    'findFirst',
+  ]),
 }));
 vi.mock('../../../repositories/server.js', () => ({
   serverRepository: repoMockH(['findUnique', 'findMany', 'update']),
@@ -89,6 +99,9 @@ vi.mock('../../../repositories/serviceCredentialVersion.js', () => ({
 }));
 
 import { serviceRepository } from '../../../repositories/service.js';
+import { serverRepository } from '../../../repositories/server.js';
+import { orgMemberRepository } from '../../../repositories/orgMember.js';
+import { checkPlanLimit } from '../../../services/license.js';
 import { serviceVersionRepository } from '../../../repositories/serviceVersion.js';
 import { jobRepository } from '../../../repositories/job.js';
 import { decryptAsync } from '../../../services/config.js';
@@ -103,6 +116,9 @@ const jobs = jobRepository as any;
 const decrypt = decryptAsync as any;
 const getSecrets = getSecretsManager as any;
 const queueAdd = jobQueue.add as any;
+const servers = serverRepository as any;
+const orgMembers = orgMemberRepository as any;
+const planLimit = checkPlanLimit as unknown as ReturnType<typeof vi.fn>;
 
 function buildApp() {
   const app = express();
@@ -124,6 +140,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   app = buildApp();
   jobs.create.mockResolvedValue({ id: 'job-1' });
+  planLimit.mockResolvedValue({ allowed: true, current: 1, limit: 10 });
+  orgMembers.findUnique.mockResolvedValue({ role: 'MEMBER' });
 });
 
 describe('service core lifecycle routes', () => {
@@ -299,5 +317,92 @@ describe('service core lifecycle routes', () => {
     const stopped = await request(app).post('/svc-1/stop').send({});
     expect(stopped.status).toBe(200);
     expect(queueAdd).toHaveBeenCalledWith('stop-service', { jobId: 'job-1', serviceId: 'svc-1' });
+  });
+});
+
+describe('POST /org/:orgId — service deploy', () => {
+  const validBody = {
+    serverId: 'srv-1',
+    catalogSlug: 'postgres',
+    name: 'db',
+    config: { db_password: 'pw' },
+  };
+
+  function primeHappyPath() {
+    servers.findUnique.mockResolvedValue({ id: 'srv-1', orgId: 'org-1', status: 'READY' });
+    svc.findFirst.mockResolvedValue(null);
+    svc.create.mockResolvedValue({ id: 'svc-9', status: 'PENDING' });
+    svc.update.mockResolvedValue({});
+  }
+
+  it('creates the service and queues the deploy job', async () => {
+    primeHappyPath();
+
+    const res = await request(app).post('/org/org-1').send(validBody);
+
+    expect(res.status).toBe(201);
+    expect(svc.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: 'org-1',
+        serverId: 'srv-1',
+        catalogSlug: 'postgres',
+        name: 'db',
+        status: 'PENDING',
+      }),
+    });
+    expect(queueAdd).toHaveBeenCalledWith(
+      'deploy-service',
+      expect.objectContaining({
+        serviceId: 'svc-9',
+        catalogSlug: 'postgres',
+        config: { db_password: 'pw' },
+      }),
+      { attempts: 1 }
+    );
+    expect(svc.update).toHaveBeenCalledWith({
+      where: { id: 'svc-9' },
+      data: { status: 'DEPLOYING' },
+    });
+  });
+
+  it('rejects non-members', async () => {
+    orgMembers.findUnique.mockResolvedValue(null);
+    const res = await request(app).post('/org/org-1').send(validBody);
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects servers outside the org', async () => {
+    servers.findUnique.mockResolvedValue({ id: 'srv-1', orgId: 'other-org', status: 'READY' });
+    const res = await request(app).post('/org/org-1').send(validBody);
+    expect(res.status).toBe(404);
+  });
+
+  it('rejects when the plan limit is reached', async () => {
+    planLimit.mockResolvedValue({ allowed: false, current: 10, limit: 10 });
+    primeHappyPath();
+    const res = await request(app).post('/org/org-1').send(validBody);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('PLAN_LIMIT_EXCEEDED');
+  });
+
+  it('rejects servers that are not ready', async () => {
+    servers.findUnique.mockResolvedValue({ id: 'srv-1', orgId: 'org-1', status: 'PROVISIONING' });
+    const res = await request(app).post('/org/org-1').send(validBody);
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects concurrent deployments of the same catalog service', async () => {
+    primeHappyPath();
+    svc.findFirst.mockResolvedValue({ id: 'svc-existing' });
+    const res = await request(app).post('/org/org-1').send(validBody);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('DEPLOY_IN_PROGRESS');
+  });
+
+  it('validates the config payload shape', async () => {
+    const res = await request(app)
+      .post('/org/org-1')
+      .send({ ...validBody, config: { nested: { bad: true } } });
+    expect(res.status).toBe(400);
   });
 });
