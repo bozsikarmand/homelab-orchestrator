@@ -16,6 +16,7 @@ import {
   uninstallAllPlugins,
   acceptBluemapDownloadIfPresent,
   waitForServerReady,
+  installPlugin,
 } from './game-plugins.js';
 
 const execFileMock = execFile as unknown as ReturnType<typeof vi.fn>;
@@ -133,5 +134,140 @@ describe('SSH-backed plugin operations', () => {
   it('reports not-ready when the probe window elapses', async () => {
     primeSsh(null, '');
     await expect(waitForServerReady(target, 0)).resolves.toBe(false);
+  });
+});
+
+describe('installPlugin', () => {
+  const target = { ip: '10.0.0.5' };
+  const fetchMock = vi.fn();
+
+  function primeSshDispatch(versionHistory: string | null) {
+    execFileMock.mockImplementation(
+      (cmd: string, args: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) => {
+        if (cmd !== 'ssh') return cb(new Error(`unexpected ${cmd}`));
+        const remote = args[args.length - 1];
+        if (remote.includes('version_history')) {
+          cb(null, { stdout: versionHistory ?? '', stderr: '' });
+        } else {
+          cb(null, { stdout: '', stderr: '' });
+        }
+      }
+    );
+  }
+
+  function jsonResponse(status: number, body: unknown): any {
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('rejects malformed checksums before touching the network', async () => {
+    await expect(installPlugin(target, 'spiget', '1', { sha256: 'not-hex!' })).rejects.toThrow(
+      /Invalid plugin SHA-256/
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(execFileMock).not.toHaveBeenCalled();
+  });
+
+  it('installs a Spiget plugin into plugins/ and restarts the server', async () => {
+    primeSshDispatch(JSON.stringify({ currentVersion: 'git-Paper-1.21.10 (MC: 1.21.10)' }));
+    fetchMock.mockResolvedValue(jsonResponse(200, { id: 42, name: 'EssentialsX' }));
+
+    const result = await installPlugin(target, 'spiget', '42', {
+      sha256: 'A'.repeat(64),
+    });
+
+    expect(result).toEqual({
+      filename: 'EssentialsX-spiget-42.jar',
+      kind: 'plugin',
+      mcVersion: '1.21.10',
+    });
+    const [, args] = execFileMock.mock.calls.at(-1)!;
+    const cmd = args[args.length - 1];
+    expect(cmd).toContain('curl -fsSL');
+    expect(cmd).toContain('api.spiget.org/v2/resources/42/download');
+    expect(cmd).toContain('/opt/game-server/data/plugins/EssentialsX-spiget-42.jar');
+    expect(cmd).toContain('sha256sum -c');
+    expect(cmd).toContain('systemctl --user restart game-server');
+  });
+
+  it('surfaces Spiget lookup failures', async () => {
+    primeSshDispatch(null);
+    fetchMock.mockResolvedValue(jsonResponse(404, {}));
+    await expect(installPlugin(target, 'spiget', '99')).rejects.toThrow(
+      /Spiget lookup failed for 99: 404/
+    );
+  });
+
+  it('routes Modrinth Fabric projects to mods/ and picks the primary file', async () => {
+    primeSshDispatch(null);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { project_type: 'mod', loaders: ['fabric'] }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, [
+          {
+            version_number: '2.0',
+            game_versions: ['1.21'],
+            files: [
+              { filename: 'mod-a.jar', url: 'https://cdn/mod-a.jar', primary: false },
+              { filename: 'mod-b.jar', url: 'https://cdn/mod-b.jar', primary: true },
+            ],
+          },
+        ])
+      );
+
+    const result = await installPlugin(target, 'modrinth', 'sodium', {
+      gameType: 'minecraft-fabric',
+    });
+
+    expect(result.kind).toBe('mod');
+    expect(result.filename).toBe('mod-b.jar');
+    const [, args] = execFileMock.mock.calls.at(-1)!;
+    expect(args[args.length - 1]).toContain('/mods/mod-b.jar');
+  });
+
+  it('falls back through the loader chain to the unfiltered list', async () => {
+    primeSshDispatch(null);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { loaders: ['paper'] }))
+      // strict loader+mc: empty -> loosened loader-only: empty -> unfiltered: hit
+      .mockResolvedValueOnce(jsonResponse(200, []))
+      .mockResolvedValueOnce(
+        jsonResponse(200, [
+          {
+            version_number: '1.0',
+            files: [{ filename: 'universal.jar', url: 'https://x/u.jar', primary: true }],
+          },
+        ])
+      );
+
+    const result = await installPlugin(target, 'modrinth', 'bluemap');
+
+    expect(result.filename).toBe('universal.jar');
+    expect(result.kind).toBe('plugin'); // paper loader -> plugin
+  });
+
+  it('throws when a Modrinth project has no versions at all', async () => {
+    primeSshDispatch(null);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { loaders: ['paper'] }))
+      .mockResolvedValueOnce(jsonResponse(200, []))
+      .mockResolvedValueOnce(jsonResponse(200, []))
+      .mockResolvedValueOnce(jsonResponse(200, []));
+
+    await expect(installPlugin(target, 'modrinth', 'empty')).rejects.toThrow(
+      /has no versions at all/
+    );
   });
 });
