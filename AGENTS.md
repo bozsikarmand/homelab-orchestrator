@@ -87,7 +87,10 @@ systemd timer (homelab-core `provisioner-gitlab-runner`).
 Oracle/APEX testing: utPLSQL suites live in
 `packages/services/apex/terraform/modules/provisioner-db/scripts/sql/ut/`
 (same dir as the LIB packages they test) and run via `scripts/run-utplsql.sh`
-against the APEX DB VM over SSH (CI job `oracle-tests`, allow_failure —
-the homelab DB VM is not always up; needs the `ORACLE_TEST_SSH_KEY` +
-`ORACLE_LIB_PASSWORD` CI variables). APEX UI smoke tests (Playwright) live
-in `packages/services/apex/e2e/` (manual `apex-e2e` CI job).
+against the APEX DB VM over SSH. Clean separation: the framework installs
+into its own UT3 schema, the test packages compile into LIB_TEST (grants +
+synonyms), and the LIB application schema is never modified by the harness
+(CI job `oracle-tests`, allow_failure — the homelab DB VM is not always
+up; needs the `ORACLE_TEST_SSH_KEY` + `ORACLE_LIB_PASSWORD` CI variables).
+APEX UI smoke tests (Playwright) live in `packages/services/apex/e2e/`
+(manual `apex-e2e` CI job).
