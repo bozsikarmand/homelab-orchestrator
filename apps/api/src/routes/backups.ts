@@ -54,20 +54,6 @@ backupsRouter.get('/', async (req, res, next) => {
   }
 });
 
-// Get single backup
-backupsRouter.get('/:id', async (req, res, next) => {
-  try {
-    const backup = await backupRepository.findFirst({
-      where: { id: req.params.id as string, orgId: req.user!.orgId },
-      include: { target: true, schedule: true },
-    });
-    if (!backup) return res.status(404).json({ error: 'Backup not found' });
-    res.json({ backup: { ...backup, sizeBytes: backup.sizeBytes?.toString() ?? null } });
-  } catch (err) {
-    next(err);
-  }
-});
-
 // Trigger manual backup
 backupsRouter.post('/', async (req, res, next) => {
   try {
@@ -560,6 +546,20 @@ backupsRouter.post('/targets/:id/replicate', async (req, res, next) => {
     });
 
     res.json({ success: true, jobId: job.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get single backup
+backupsRouter.get('/:id', async (req, res, next) => {
+  try {
+    const backup = await backupRepository.findFirst({
+      where: { id: req.params.id as string, orgId: req.user!.orgId },
+      include: { target: true, schedule: true },
+    });
+    if (!backup) return res.status(404).json({ error: 'Backup not found' });
+    res.json({ backup: { ...backup, sizeBytes: backup.sizeBytes?.toString() ?? null } });
   } catch (err) {
     next(err);
   }
