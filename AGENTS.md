@@ -83,3 +83,11 @@ first, which prunes the host podman store through the mounted socket when
 per-commit images pile up (prevents "no space left on device" build
 failures); the runner VM additionally has a weekly `runner-storage-prune`
 systemd timer (homelab-core `provisioner-gitlab-runner`).
+
+Oracle/APEX testing: utPLSQL suites live in
+`packages/services/apex/terraform/modules/provisioner-db/scripts/sql/ut/`
+(same dir as the LIB packages they test) and run via `scripts/run-utplsql.sh`
+against the APEX DB VM over SSH (CI job `oracle-tests`, allow_failure —
+the homelab DB VM is not always up; needs the `ORACLE_TEST_SSH_KEY` +
+`ORACLE_LIB_PASSWORD` CI variables). APEX UI smoke tests (Playwright) live
+in `packages/services/apex/e2e/` (manual `apex-e2e` CI job).

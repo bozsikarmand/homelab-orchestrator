@@ -451,6 +451,61 @@ e2e-tests:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
+# utPLSQL suites for the APEX LIB schema, executed on the APEX DB VM over
+# SSH. Requires CI variables: ORACLE_TEST_SSH_KEY (private key, the public
+# half is authorized on the jump host + DB VM) and ORACLE_LIB_PASSWORD.
+# allow_failure: the homelab DB VM may legitimately be offline.
+oracle-tests:
+  stage: test
+  <<: *node-setup
+  needs: []
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - changes:
+        - packages/services/apex/terraform/modules/provisioner-db/scripts/sql/**/*
+      when: always
+    - when: manual
+      allow_failure: true
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - echo "$ORACLE_TEST_SSH_KEY" > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+  script:
+    - SSH_KEY=~/.ssh/id_ed25519 scripts/run-utplsql.sh
+  artifacts:
+    when: always
+    paths:
+      - utplsql-results.xml
+    reports:
+      junit: utplsql-results.xml
+
+# APEX end-to-end smoke tests (Playwright) against a deployed APEX
+# instance. Manual only: needs a reachable APEX (APEX_E2E_BASE_URL) and a
+# test workspace user (APEX_E2E_USER / APEX_E2E_PASSWORD).
+apex-e2e:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.48.0-jammy
+  tags:
+    - homelab
+    - podman
+  needs: []
+  rules:
+    - when: manual
+      allow_failure: true
+  script:
+    - cd packages/services/apex/e2e
+    - npm ci
+    - npx playwright install --with-deps chromium
+    - npx playwright test
+  artifacts:
+    when: always
+    paths:
+      - packages/services/apex/e2e/playwright-report/
+      - packages/services/apex/e2e/test-results/
+
 migration-test:
   stage: test
   <<: *node-setup
