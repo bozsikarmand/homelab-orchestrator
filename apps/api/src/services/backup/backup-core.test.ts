@@ -9,11 +9,26 @@ const fsMock = vi.hoisted(() => ({
   stat: vi.fn(),
   unlink: vi.fn().mockResolvedValue(undefined),
   access: vi.fn().mockResolvedValue(undefined),
+  rm: vi.fn().mockResolvedValue(undefined),
+  readFile: vi.fn(),
+  writeFile: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('fs/promises', () => ({
   ...fsMock,
   default: fsMock,
+  // named re-exports used by backup-service via `import { readdir, stat, unlink }`
+  readdir: fsMock.readdir,
+  stat: fsMock.stat,
+  unlink: fsMock.unlink,
+  readFile: fsMock.readFile,
+  writeFile: fsMock.writeFile,
+  mkdir: fsMock.mkdir,
+  access: fsMock.access,
+  rm: fsMock.rm,
+  copyFile: fsMock.copyFile,
+  readlink: fsMock.readlink,
+  symlink: fsMock.symlink,
 }));
 
 vi.mock('child_process', () => ({
@@ -34,9 +49,29 @@ vi.mock('../../repositories/backupSchedule.js', () => ({
   },
 }));
 
+vi.mock('../../repositories/service.js', () => ({
+  serviceRepository: { findMany: vi.fn(), findFirst: vi.fn() },
+}));
+
+vi.mock('../../repositories/provider.js', () => ({
+  providerRepository: { findFirst: vi.fn() },
+}));
+
+vi.mock('../../providers/registry.js', () => ({
+  createProvider: vi.fn(),
+}));
+
+const getBaoClientMock = vi.hoisted(() => vi.fn());
+vi.mock('../openbao-factory.js', () => ({
+  getOpenBaoClient: getBaoClientMock,
+}));
+
 import { execFile } from 'child_process';
 import { backupRepository } from '../../repositories/backup.js';
 import { backupScheduleRepository } from '../../repositories/backupSchedule.js';
+import { serviceRepository } from '../../repositories/service.js';
+import { providerRepository } from '../../repositories/provider.js';
+import { createProvider } from '../../providers/registry.js';
 import { restic, ensureRepo, RESTIC_REPO } from './restic.js';
 import { copyDir, dirSize, extractSnapshotId } from './utils.js';
 import { BackupService } from './backup-service.js';
@@ -280,5 +315,165 @@ describe('BackupService (restic-backed paths)', () => {
     });
     const forgetCall = execFileMock.mock.calls.find((c) => c[1][0] === 'forget');
     expect(forgetCall[1]).toEqual(['forget', '--keep-within', '30d', '--prune']);
+  });
+});
+
+describe('BackupService database and VM paths', () => {
+  const service = new BackupService();
+  const logger = () => ({
+    info: vi.fn().mockResolvedValue(undefined),
+    warn: vi.fn().mockResolvedValue(undefined),
+    error: vi.fn().mockResolvedValue(undefined),
+    progress: vi.fn().mockResolvedValue(undefined),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.RESTIC_PASSWORD = 'pw';
+    process.env.DATABASE_URL = 'postgres://u:p@db:5432/orchestrator';
+  });
+
+  afterEach(() => {
+    delete process.env.RESTIC_PASSWORD;
+    delete process.env.DATABASE_URL;
+  });
+
+  function primeExec(handlers: Record<string, (args: string[]) => string>) {
+    execFileMock.mockImplementation(
+      (cmd: string, args: string[], _o: unknown, cb: (e: Error | null, v?: unknown) => void) => {
+        if (cmd === 'pg_dump') return cb(null, { stdout: '', stderr: '' });
+        if (cmd === 'ssh') return cb(null, { stdout: Buffer.from('gz-bytes'), stderr: '' });
+        if (cmd !== 'restic') return cb(new Error(`unexpected ${cmd}`));
+        const out = handlers[args[0]]?.(args) ?? '';
+        cb(null, { stdout: out, stderr: '' });
+      }
+    );
+  }
+
+  function primeOpenBaoService() {
+    (serviceRepository as any).findFirst.mockResolvedValue({
+      ipAddress: '10.0.0.2',
+      server: { provider: { credentials: { sshJumpHost: 'jump.example.com' } } },
+    });
+  }
+
+  it('backupPostgres requires DATABASE_URL and dumps via pg_dump', async () => {
+    delete process.env.DATABASE_URL;
+    await expect(service.backupPostgres(logger())).rejects.toThrow(/DATABASE_URL/);
+    process.env.DATABASE_URL = 'postgres://u:p@db:5432/orchestrator';
+
+    fsMock.stat.mockResolvedValue({ size: 4096 });
+    primeExec({
+      snapshots: () => '[]',
+      backup: () => '{"snapshot_id":"snap-pg"}',
+    });
+
+    const result = await service.backupPostgres(logger());
+
+    expect(result).toEqual({
+      snapshotId: 'snap-pg',
+      storagePath: 'restic:snap-pg',
+      sizeBytes: BigInt(4096),
+    });
+    // pg_dump received the connection URL and the tmp output file
+    const dumpCall = execFileMock.mock.calls.find((c) => c[0] === 'pg_dump');
+    expect(dumpCall[1][0]).toBe('postgres://u:p@db:5432/orchestrator');
+    expect(dumpCall[1]).toContain('-Fc');
+    // tmp dir cleaned up
+    expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('pg-backup-'), {
+      recursive: true,
+      force: true,
+    });
+  });
+
+  it('backupOpenBao prefers the raft snapshot API', async () => {
+    getBaoClientMock.mockResolvedValue({
+      request: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer),
+    });
+    fsMock.stat.mockResolvedValue({ size: 3 });
+    primeExec({
+      snapshots: () => '[]',
+      backup: () => '{"snapshot_id":"snap-bao"}',
+    });
+
+    const result = await service.backupOpenBao(logger());
+
+    expect(result.snapshotId).toBe('snap-bao');
+    expect(fsMock.writeFile).toHaveBeenCalledWith(
+      expect.stringContaining('openbao-snapshot.gz'),
+      expect.any(Buffer)
+    );
+  });
+
+  it('backupOpenBao falls back to SSH when the API fails', async () => {
+    const request = vi.fn().mockRejectedValue(new Error('raft not enabled'));
+    getBaoClientMock.mockResolvedValue({ request });
+    primeOpenBaoService();
+    fsMock.stat.mockResolvedValue({ size: 10 });
+    primeExec({
+      snapshots: () => '[]',
+      backup: () => '{"snapshot_id":"snap-bao-ssh"}',
+    });
+
+    const log = logger();
+    const result = await service.backupOpenBao(log);
+
+    expect(result.snapshotId).toBe('snap-bao-ssh');
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('raft not enabled'));
+    // SSH tar stream written to the snapshot file
+    expect(fsMock.writeFile).toHaveBeenCalledWith(
+      expect.stringContaining('openbao-snapshot.gz'),
+      expect.any(Buffer)
+    );
+  });
+
+  it('backupOpenBao uses SSH directly when no client is available', async () => {
+    getBaoClientMock.mockResolvedValue(null);
+    primeOpenBaoService();
+    fsMock.stat.mockResolvedValue({ size: 5 });
+    primeExec({
+      snapshots: () => '[]',
+      backup: () => '{"snapshot_id":"snap-ssh"}',
+    });
+
+    const result = await service.backupOpenBao(logger());
+    expect(result.snapshotId).toBe('snap-ssh');
+  });
+
+  it('backupVmSnapshots snapshots discovered VMs and tolerates failures', async () => {
+    (serviceRepository as any).findMany.mockResolvedValue([{ vmId: 100 }, { vmId: 105 }]);
+    (providerRepository as any).findFirst.mockResolvedValue({
+      type: 'PROXMOX',
+      credentials: {},
+    });
+    const createSnapshot = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('vm locked'));
+    const disconnect = vi.fn();
+    (createProvider as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      createSnapshot,
+      disconnect,
+    });
+
+    const log = logger();
+    const result = await service.backupVmSnapshots(log);
+
+    expect(createSnapshot.mock.calls.map((c) => c[0])).toEqual(['100', '105']);
+    expect(createSnapshot.mock.calls[0][1]).toMatch(/^backup-\d{4}-\d{2}-\d{2}\d{5,6}$/);
+    expect(result.vmSnapshots).toEqual([
+      { vmId: 100, snapshotName: expect.stringMatching(/^backup-/) },
+    ]);
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('vm locked'));
+    expect(disconnect).toHaveBeenCalled();
+  });
+
+  it('backupVmSnapshots guards empty VM lists and missing providers', async () => {
+    (serviceRepository as any).findMany.mockResolvedValue([]);
+    await expect(service.backupVmSnapshots(logger())).rejects.toThrow(/No VMs/);
+
+    (serviceRepository as any).findMany.mockResolvedValue([{ vmId: 100 }]);
+    (providerRepository as any).findFirst.mockResolvedValue(null);
+    await expect(service.backupVmSnapshots(logger())).rejects.toThrow(/No connected Proxmox/);
   });
 });
