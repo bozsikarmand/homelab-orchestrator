@@ -8,6 +8,11 @@ import { audit, getAuditContext } from '../services/audit.js';
 
 export const apiKeysRouter: Router = Router();
 
+// List available scopes
+apiKeysRouter.get('/scopes', authenticate, (_req, res) => {
+  res.json({ scopes: VALID_SCOPES });
+});
+
 // List API keys for an org
 apiKeysRouter.get('/:orgId', authenticate, requireOrg('MEMBER'), async (req, res) => {
   try {
@@ -76,9 +81,4 @@ apiKeysRouter.delete('/:orgId/:keyId', authenticate, requireOrg('ADMIN'), async 
     logger.error('Failed to delete API key:', error);
     res.status(500).json({ error: 'Failed to delete API key' });
   }
-});
-
-// List available scopes
-apiKeysRouter.get('/scopes', authenticate, (_req, res) => {
-  res.json({ scopes: VALID_SCOPES });
 });
