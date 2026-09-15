@@ -441,3 +441,93 @@ describe('service core tfstate routes', () => {
     expect(res.body.error.code).toBe('DEPENDENCY_CYCLE');
   });
 });
+
+describe('POST /:id/sync — VM config from Proxmox', () => {
+  it('requires a VM-backed service', async () => {
+    svc.findUnique.mockResolvedValueOnce(null);
+    expect((await request(app).post('/svc-1/sync').send({})).status).toBe(404);
+
+    svc.findUnique.mockResolvedValue({ id: 'svc-1', vmId: null });
+    expect((await request(app).post('/svc-1/sync').send({})).status).toBe(400);
+  });
+
+  it('snapshots the live VM config into service outputs', async () => {
+    const getVM = vi.fn().mockResolvedValue({
+      status: 'running',
+      config: {
+        cores: 4,
+        sockets: 1,
+        memory: 8192,
+        disks: [
+          { id: 'scsi0', size: 32 },
+          { id: 'scsi1', size: 100 },
+        ],
+      },
+    });
+    const getVMIP = vi.fn().mockResolvedValue('10.0.0.99');
+    const disconnect = vi.fn();
+    createProv.mockReturnValue({ getVM, getVMIP, disconnect });
+    svc.findUnique.mockResolvedValue({
+      id: 'svc-1',
+      vmId: 100,
+      ipAddress: '10.0.0.5',
+      outputs: { app_port_host: 10000 },
+      server: { provider: { type: 'PROXMOX', credentials: { endpoint: 'x' } } },
+    });
+    svc.update.mockResolvedValue({});
+
+    const res = await request(app).post('/svc-1/sync').send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body.vmConfig).toEqual(
+      expect.objectContaining({ cores: 4, memory: 8192, status: 'running', ipAddress: '10.0.0.99' })
+    );
+    expect(svc.update).toHaveBeenCalledWith({
+      where: { id: 'svc-1' },
+      data: {
+        ipAddress: '10.0.0.99',
+        outputs: {
+          app_port_host: 10000,
+          _vmConfig: {
+            cores: 4,
+            memory: 8192,
+            disks: [
+              { id: 'scsi0', size: 32 },
+              { id: 'scsi1', size: 100 },
+            ],
+            status: 'running',
+          },
+        },
+      },
+    });
+    expect(disconnect).toHaveBeenCalled();
+  });
+
+  it('keeps the stored IP when the VM reports none', async () => {
+    const getVM = vi.fn().mockResolvedValue({
+      status: 'stopped',
+      config: { cores: 2, sockets: 1, memory: 4096, disks: [] },
+    });
+    createProv.mockReturnValue({
+      getVM,
+      getVMIP: vi.fn().mockResolvedValue(null),
+      disconnect: vi.fn(),
+    });
+    svc.findUnique.mockResolvedValue({
+      id: 'svc-1',
+      vmId: 101,
+      ipAddress: '10.0.0.5',
+      outputs: {},
+      server: { provider: { type: 'PROXMOX', credentials: {} } },
+    });
+    svc.update.mockResolvedValue({});
+
+    const res = await request(app).post('/svc-1/sync').send({});
+
+    expect(res.status).toBe(200);
+    // no IP reported -> the stored address is left untouched (key absent)
+    const updateData = svc.update.mock.calls[0][0].data;
+    expect(updateData).not.toHaveProperty('ipAddress');
+    expect(updateData.outputs._vmConfig.status).toBe('stopped');
+  });
+});
