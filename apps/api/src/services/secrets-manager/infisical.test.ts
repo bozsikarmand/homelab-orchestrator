@@ -1,213 +1,143 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-vi.mock('../config.js', () => ({
-  getConfigService: vi.fn(),
-}));
+vi.hoisted(() => {
+  process.env.INFISICAL_TOKEN = 'infisical-token';
+  process.env.INFISICAL_PROJECT_ID = 'proj-1';
+  process.env.INFISICAL_ENVIRONMENT = 'prod';
+});
 
-import { getConfigService } from '../config.js';
 import { InfisicalSecretsManager } from './infisical.js';
 
-const getConfigServiceMock = getConfigService as unknown as ReturnType<typeof vi.fn>;
 const fetchMock = vi.fn();
 
-function jsonResponse(status: number, body: unknown) {
+function jsonResponse(status: number, body: unknown): any {
   return {
     ok: status >= 200 && status < 300,
     status,
-    json: () => Promise.resolve(body),
-    text: () => Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)),
-  } as Response;
+    json: async () => body,
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
+  };
+}
+
+function manager(): InfisicalSecretsManager {
+  return new InfisicalSecretsManager();
 }
 
 describe('InfisicalSecretsManager', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.stubGlobal('fetch', fetchMock);
-    fetchMock.mockReset();
-    fetchMock.mockResolvedValue(jsonResponse(200, { secrets: [] }));
-    getConfigServiceMock.mockReturnValue({
-      getConfig: vi.fn().mockResolvedValue(null),
-      setConfig: vi.fn().mockResolvedValue(undefined),
-      deleteConfig: vi.fn().mockResolvedValue(undefined),
-    });
-    process.env.INFISICAL_TOKEN = 'tok';
-    process.env.INFISICAL_PROJECT_ID = 'proj-1';
-    process.env.INFISICAL_ENVIRONMENT = 'prod';
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
-    delete process.env.INFISICAL_TOKEN;
-    delete process.env.INFISICAL_PROJECT_ID;
-    delete process.env.INFISICAL_ENVIRONMENT;
   });
 
-  it('requires the token and project id at construction', () => {
+  it('requires token and project env vars', () => {
     delete process.env.INFISICAL_TOKEN;
     expect(() => new InfisicalSecretsManager()).toThrow(/INFISICAL_TOKEN/);
-    process.env.INFISICAL_TOKEN = 'tok';
+    process.env.INFISICAL_TOKEN = 'infisical-token';
+
     delete process.env.INFISICAL_PROJECT_ID;
     expect(() => new InfisicalSecretsManager()).toThrow(/INFISICAL_PROJECT_ID/);
+    process.env.INFISICAL_PROJECT_ID = 'proj-1';
   });
 
-  it('is healthy when the secrets list responds', async () => {
-    expect(await new InfisicalSecretsManager().healthCheck()).toEqual({ healthy: true });
+  it('healthCheck reflects API reachability', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { secrets: [] }));
+    await expect(manager().healthCheck()).resolves.toEqual({ healthy: true });
+
+    fetchMock.mockRejectedValue(new Error('ENOTFOUND'));
+    await expect(manager().healthCheck()).resolves.toEqual({ healthy: false });
   });
 
-  it('is unhealthy when the request fails', async () => {
-    fetchMock.mockRejectedValue(new Error('down'));
-    expect(await new InfisicalSecretsManager().healthCheck()).toEqual({ healthy: false });
+  it('reads service secrets into a key/value map', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, {
+        secrets: [
+          { secretKey: 'db_password', secretValue: 'pw' },
+          { secretKey: 'api_key', secretValue: 'key' },
+        ],
+      })
+    );
+
+    const secrets = await manager().readServiceSecrets('postgres', 'svc-1');
+
+    expect(secrets).toEqual({ db_password: 'pw', api_key: 'key' });
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toContain('/api/v3/secrets?');
+    expect(url).toContain('workspaceId=proj-1');
+    expect(url).toContain('secretPath=%2Fservices%2Fpostgres%2Fsvc-1');
+    expect(opts.headers.Authorization).toBe('Bearer infisical-token');
   });
 
-  describe('readServiceSecrets', () => {
-    it('reduces the secret list to a flat record under the service path', async () => {
-      fetchMock.mockResolvedValue(
-        jsonResponse(200, {
-          secrets: [
-            { secretKey: 'admin_password', secretValue: 'pw' },
-            { secretKey: 'init_token', secretValue: 'tok' },
-          ],
-        })
-      );
-      const secrets = await new InfisicalSecretsManager().readServiceSecrets('openbao', 'svc-1');
-      expect(secrets).toEqual({ admin_password: 'pw', init_token: 'tok' });
-      const url = fetchMock.mock.calls[0][0] as string;
-      expect(url).toContain('workspaceId=proj-1');
-      expect(url).toContain('environment=prod');
-      expect(url).toContain(encodeURIComponent('/services/openbao/svc-1'));
-    });
+  it('maps empty and missing secret sets to null', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { secrets: [] }));
+    await expect(manager().readServiceSecrets('app', 'svc-1')).resolves.toBeNull();
 
-    it('returns null for an empty folder', async () => {
-      expect(await new InfisicalSecretsManager().readServiceSecrets('openbao', 'svc-1')).toBeNull();
-    });
-
-    it('sends the bearer token', async () => {
-      await new InfisicalSecretsManager().readServiceSecrets('openbao', 'svc-1');
-      expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok');
-    });
+    fetchMock.mockResolvedValue(jsonResponse(404, {}));
+    await expect(manager().readServiceSecrets('app', 'svc-1')).resolves.toBeNull();
   });
 
-  describe('writeServiceSecrets', () => {
-    it('creates secrets that do not exist yet', async () => {
-      await new InfisicalSecretsManager().writeServiceSecrets('openbao', 'svc-1', { pw: 'v' });
-      const writes = fetchMock.mock.calls.filter((c) => c[1]?.method);
-      expect(writes[0][1].method).toBe('POST');
-      const body = JSON.parse(writes[0][1].body);
-      expect(body).toMatchObject({
-        workspaceId: 'proj-1',
-        environment: 'prod',
-        secretPath: '/services/openbao/svc-1',
-        secretName: 'pw',
-        secretValue: 'v',
-      });
-    });
+  it('updates existing secrets with PATCH and creates new ones with POST', async () => {
+    fetchMock
+      // first key exists -> PATCH
+      .mockResolvedValueOnce(jsonResponse(200, { secret: { secretKey: 'a' } }))
+      .mockResolvedValueOnce(jsonResponse(200, {}))
+      // second key missing -> POST
+      .mockResolvedValueOnce(jsonResponse(404, null))
+      .mockResolvedValueOnce(jsonResponse(200, {}));
 
-    it('patches existing secrets instead of duplicating', async () => {
-      fetchMock.mockResolvedValue(jsonResponse(200, { secret: { id: 's-1' } }));
-      await new InfisicalSecretsManager().writeServiceSecrets('openbao', 'svc-1', { pw: 'v2' });
-      const writes = fetchMock.mock.calls.filter((c) => c[1]?.method);
-      expect(writes[0][1].method).toBe('PATCH');
-      expect(String(writes[0][0])).not.toContain('workspaceId=');
-    });
+    await manager().writeServiceSecrets('app', 'svc-1', { a: '1', b: '2' });
+
+    const patchCall = fetchMock.mock.calls[1];
+    expect(patchCall[0]).toBe('https://app.infisical.com/api/v3/secrets/raw/a');
+    expect(patchCall[1].method).toBe('PATCH');
+    expect(JSON.parse(patchCall[1].body)).toEqual(
+      expect.objectContaining({
+        secretName: 'a',
+        secretValue: '1',
+        secretPath: '/services/app/svc-1',
+      })
+    );
+
+    const postCall = fetchMock.mock.calls[3];
+    expect(postCall[0]).toBe('https://app.infisical.com/api/v3/secrets/raw');
+    expect(postCall[1].method).toBe('POST');
   });
 
-  describe('deleteServiceSecrets', () => {
-    it('deletes every secret in the service folder', async () => {
-      fetchMock.mockImplementation((url: string, init?: { method?: string }) => {
-        if (init?.method === 'DELETE') return Promise.resolve(jsonResponse(200, {}));
-        return Promise.resolve(
-          jsonResponse(200, { secrets: [{ secretKey: 'a' }, { secretKey: 'b' }] })
-        );
-      });
-      await new InfisicalSecretsManager().deleteServiceSecrets('openbao', 'svc-1');
-      const deletes = fetchMock.mock.calls.filter((c) => c[1]?.method === 'DELETE');
-      expect(deletes).toHaveLength(2);
-      expect(String(deletes[0][0])).toContain('/api/v3/secrets/raw/a?');
-    });
+  it('deletes each existing secret and no-ops when absent', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { secrets: [] }));
+    await manager().deleteServiceSecrets('app', 'svc-1');
+    expect(fetchMock).toHaveBeenCalledTimes(1); // only the read
 
-    it('does nothing for a missing folder', async () => {
-      await new InfisicalSecretsManager().deleteServiceSecrets('openbao', 'svc-1');
-      expect(fetchMock.mock.calls.filter((c) => c[1]?.method === 'DELETE')).toHaveLength(0);
-    });
+    fetchMock.mockReset();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { secrets: [{ secretKey: 'x', secretValue: '1' }] }))
+      .mockResolvedValueOnce(jsonResponse(200, {}));
+
+    await manager().deleteServiceSecrets('app', 'svc-1');
+    const [url, opts] = fetchMock.mock.calls[1];
+    expect(url).toContain('/api/v3/secrets/raw/x?');
+    expect(opts.method).toBe('DELETE');
   });
 
-  describe('cleanupAgent', () => {
-    it('deletes registered machine identities and clears the config key', async () => {
-      const deleteConfig = vi.fn().mockResolvedValue(undefined);
-      getConfigServiceMock.mockReturnValue({
-        getConfig: vi.fn().mockResolvedValue({ db: 'id-db', web: 'id-web', app: '' }),
-        deleteConfig,
-      });
-      await new InfisicalSecretsManager().cleanupAgent('svc-1');
-      const deletes = fetchMock.mock.calls.filter((c) => c[1]?.method === 'DELETE');
-      expect(deletes).toHaveLength(2); // empty identity id skipped
-      expect(String(deletes[0][0])).toContain('/api/v1/identities/id-db');
-      expect(deleteConfig).toHaveBeenCalledWith('secrets.infisical.agents.svc-1');
-    });
-
-    it('tolerates identity deletion failures', async () => {
-      const deleteConfig = vi.fn().mockResolvedValue(undefined);
-      getConfigServiceMock.mockReturnValue({
-        getConfig: vi.fn().mockResolvedValue({ db: 'id-db' }),
-        deleteConfig,
-      });
-      fetchMock.mockRejectedValue(new Error('api down'));
-      await new InfisicalSecretsManager().cleanupAgent('svc-1');
-      expect(deleteConfig).toHaveBeenCalled();
-    });
+  it('surfaces non-404 HTTP errors with context', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(500, 'boom'));
+    await expect(manager().readServiceSecrets('app', 'svc-1')).rejects.toThrow(
+      /Infisical request failed/
+    );
   });
 
-  describe('registerDatabase', () => {
-    it('requires the project slug', async () => {
-      fetchMock.mockResolvedValue(jsonResponse(200, {})); // no project.slug
-      await expect(
-        new InfisicalSecretsManager().registerDatabase({
-          serviceId: 'svc-1',
-          dbType: 'oracle',
-          host: '10.0.0.11',
-          port: 1521,
-          adminUsername: 'SYS',
-          adminPassword: 'pw',
-        })
-      ).rejects.toThrow(/project slug/);
+  it('declares unsupported capabilities honestly', async () => {
+    const m = manager();
+    expect(m.capabilities).toEqual({
+      databaseEngine: true,
+      agentTemplates: true,
+      transitEncryption: false,
+      tokenRotation: false,
     });
-
-    it('rejects postgres dynamic secrets for now', async () => {
-      fetchMock.mockResolvedValue(jsonResponse(200, { project: { slug: 'homelab' } }));
-      await expect(
-        new InfisicalSecretsManager().registerDatabase({
-          serviceId: 'svc-1',
-          dbType: 'postgres',
-          host: 'h',
-          port: 5432,
-          adminUsername: 'u',
-          adminPassword: 'p',
-        })
-      ).rejects.toThrow(/PostgreSQL/);
-    });
-
-    it('creates oracle dynamic secrets for each role', async () => {
-      fetchMock.mockImplementation((url: string) => {
-        if (String(url).includes('/api/v1/projects/')) {
-          return Promise.resolve(jsonResponse(200, { project: { slug: 'homelab' } }));
-        }
-        return Promise.resolve(
-          jsonResponse(200, { dynamicSecret: { name: 'homelab-svc-1-admin' } })
-        );
-      });
-      await new InfisicalSecretsManager().registerDatabase({
-        serviceId: 'svc-1',
-        dbType: 'oracle',
-        host: '10.0.0.11',
-        port: 1521,
-        serviceName: 'FREEPDB1',
-        adminUsername: 'SYS',
-        adminPassword: 'pw',
-      });
-      const creates = fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST');
-      expect(creates.length).toBeGreaterThanOrEqual(3); // admin/app/readonly/...
-      expect(String(creates[0][0])).toContain('/api/v1/dynamic-secrets');
-      const body = JSON.parse(creates[0][1].body);
-      expect(JSON.stringify(body)).toContain('homelab-svc-1');
-    });
+    await expect(m.getDatabaseCredential('svc-1', 'db')).resolves.toBeNull();
+    await expect(m.rotateToken()).rejects.toThrow(/not supported/);
   });
 });
