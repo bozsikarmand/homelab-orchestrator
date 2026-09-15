@@ -65,11 +65,11 @@ vi.mock('../repositories/service.js', () => ({
 }));
 
 vi.mock('../repositories/orgMember.js', () => ({
-  orgMemberRepository: { findUnique: vi.fn().mockResolvedValue(null) },
+  orgMemberRepository: { findUnique: vi.fn() },
 }));
 
 vi.mock('../repositories/serviceMember.js', () => ({
-  serviceMemberRepository: { findUnique: vi.fn().mockResolvedValue(null) },
+  serviceMemberRepository: { findUnique: vi.fn() },
 }));
 
 vi.mock('../repositories/terminalSession.js', () => ({
@@ -85,10 +85,14 @@ vi.mock('../lib/logger.js', () => ({
 
 import { serviceRepository } from '../repositories/service.js';
 import { terminalSessionRepository } from '../repositories/terminalSession.js';
+import { orgMemberRepository } from '../repositories/orgMember.js';
+import { serviceMemberRepository } from '../repositories/serviceMember.js';
 import { createTerminalSession, closeAllSessions } from './terminal.js';
 
 const findService = serviceRepository.findUnique as unknown as ReturnType<typeof vi.fn>;
 const updateSession = terminalSessionRepository.update as unknown as ReturnType<typeof vi.fn>;
+const findOrgMember = orgMemberRepository.findUnique as unknown as ReturnType<typeof vi.fn>;
+const findServiceMember = serviceMemberRepository.findUnique as unknown as ReturnType<typeof vi.fn>;
 
 const RCOMMAND = 'podman exec -it game-server rcon-cli 2>/dev/null || podman attach game-server';
 
@@ -135,6 +139,8 @@ describe('terminal connection flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     closeAllSessions();
+    findOrgMember.mockResolvedValue(null);
+    findServiceMember.mockResolvedValue(null);
     MockSshClient.instances = [];
     findService.mockResolvedValue({
       id: 'svc-1',
@@ -278,5 +284,120 @@ describe('terminal connection flow', () => {
         data: { endedAt: expect.any(Date) },
       })
     );
+  });
+});
+
+describe('terminal RBAC and transcript paths', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    closeAllSessions();
+    findOrgMember.mockResolvedValue(null);
+    findServiceMember.mockResolvedValue(null);
+    MockSshClient.instances = [];
+    findService.mockResolvedValue({
+      id: 'svc-1',
+      ipAddress: '10.0.0.5',
+      catalogSlug: 'game-server',
+      server: { provider: { credentials: {} } },
+    });
+  });
+
+  function makeWs() {
+    const handlers: Record<string, (...args: any[]) => void> = {};
+    const ws: any = {
+      OPEN: 1,
+      readyState: 1,
+      sent: [],
+      send(data: string) {
+        ws.sent.push(JSON.parse(data));
+      },
+      close: vi.fn(),
+      on: (event: string, cb: (...args: any[]) => void) => {
+        handlers[event] = cb;
+      },
+      emit(event: string, ...args: any[]) {
+        handlers[event]?.(...args);
+      },
+    };
+    return ws;
+  }
+
+  it('denies non-admin org members without service membership', async () => {
+    findOrgMember.mockResolvedValue({ role: 'MEMBER' });
+    findServiceMember.mockResolvedValue(null);
+
+    const before = MockSshClient.instances.length;
+    const ws = makeWs();
+    await createTerminalSession(
+      ws,
+      'svc-1',
+      { userId: 'user-1', isPlatformAdmin: false },
+      undefined
+    );
+    const after = MockSshClient.instances.length;
+
+    expect(ws.sent).toContainEqual({ type: 'error', message: 'Forbidden' });
+    expect(ws.close).toHaveBeenCalled();
+    // no new SSH client may be constructed for a denied session
+    expect(after).toBe(before);
+  });
+
+  it('allows org admins without per-service membership', async () => {
+    findOrgMember.mockResolvedValue({ role: 'ADMIN' });
+
+    const before = MockSshClient.instances.length;
+    const ws = makeWs();
+    await createTerminalSession(
+      ws,
+      'svc-1',
+      { userId: 'user-1', isPlatformAdmin: false },
+      undefined
+    );
+
+    expect(ws.sent).not.toContainEqual({ type: 'error', message: 'Forbidden' });
+    expect(MockSshClient.instances).toHaveLength(before + 1);
+  });
+
+  it('records stream and input transcripts for the session', async () => {
+    const before = MockSshClient.instances.length;
+    const ws = makeWs();
+    await createTerminalSession(ws, 'svc-1', { userId: 'user-1', isPlatformAdmin: true });
+    const ssh = MockSshClient.instances[before];
+    ssh.emit('ready');
+    const stream = makeStream();
+    ssh.execCalls[0].cb(null, stream);
+
+    stream.handlers['data']?.(Buffer.from('out'));
+    ws.emit('message', JSON.stringify({ type: 'input', data: 'aW4=' }));
+
+    expect(updateSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'session-1' },
+        data: { transcript: { push: expect.objectContaining({ dir: 'out' }) } },
+      })
+    );
+    expect(updateSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'session-1' },
+        data: { transcript: { push: expect.objectContaining({ dir: 'in', data: 'aW4=' }) } },
+      })
+    );
+  });
+
+  it('closeAllSessions ends ssh clients and closes sockets', async () => {
+    const before = MockSshClient.instances.length;
+    const ws = makeWs();
+    await createTerminalSession(ws, 'svc-1', { userId: 'user-1', isPlatformAdmin: true });
+    const ssh = MockSshClient.instances[before];
+
+    closeAllSessions();
+
+    expect(ssh.end).toHaveBeenCalled();
+    expect(ws.close).toHaveBeenCalled();
+
+    // sessions map is empty afterwards — a new session is allowed immediately
+    const ws2 = makeWs();
+    await createTerminalSession(ws2, 'svc-1', { userId: 'user-1', isPlatformAdmin: true });
+    expect(MockSshClient.instances.length).toBeGreaterThanOrEqual(2);
   });
 });
