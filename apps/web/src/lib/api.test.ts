@@ -182,13 +182,16 @@ describe('ApiClient', () => {
     fetchMock.mockRejectedValue(abortError);
 
     const promise = api.get('/flaky');
-    // let the 300ms / 600ms retry delays elapse
-    await vi.runAllTimersAsync();
-    await expect(promise).rejects.toMatchObject({
+    // attach the rejection handler BEFORE flushing timers, otherwise the
+    // rejected promise is flagged as unhandled while the retry delays run
+    const assertion = expect(promise).rejects.toMatchObject({
       status: 0,
       code: 'NETWORK_ERROR',
       message: 'Request timed out',
     });
+    // let the 300ms / 600ms retry delays elapse
+    await vi.runAllTimersAsync();
+    await assertion;
     expect(fetchMock).toHaveBeenCalledTimes(3);
     vi.useRealTimers();
   });

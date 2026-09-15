@@ -40,7 +40,9 @@ describe('useJobLogs', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
+    // default: empty REST log list so the SSE-end fallback never crashes
     (api.get as ReturnType<typeof vi.fn>).mockReset();
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValue({ logs: [] });
   });
 
   afterEach(() => {
