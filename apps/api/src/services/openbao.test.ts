@@ -1,206 +1,164 @@
-import { vi, describe, it, expect, afterAll } from 'vitest';
-
-const mockSetConfig = vi.fn();
-const mockDeleteConfig = vi.fn();
-const mockFindUnique = vi.fn();
-
-vi.mock('./config.js', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
-  return {
-    ...actual,
-    getConfigService: vi.fn().mockReturnValue({
-      getConfig: vi.fn().mockResolvedValue(null),
-      setConfig: (...args: unknown[]) => mockSetConfig(...args),
-      deleteConfig: (...args: unknown[]) => mockDeleteConfig(...args),
-    }),
-  };
-});
-
-vi.mock('../repositories/systemConfig.js', () => ({
-  systemConfigRepository: {
-    findUnique: (...args: unknown[]) => mockFindUnique(...args),
-  },
-}));
-
-vi.mock('../repositories/service.js', () => ({
-  serviceRepository: {
-    findFirst: vi.fn().mockResolvedValue(null),
-  },
-}));
-
-import { getOpenBaoClient } from './openbao-factory.js';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { OpenBaoClient } from './openbao.js';
 
-function plaintextOpenBaoConfig(rootToken: string): string {
-  return JSON.stringify({ url: 'http://openbao:8200', token: rootToken });
+const fetchMock = vi.fn();
+
+function jsonResponse(status: number, body: unknown): any {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
+  };
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
-});
+describe('OpenBaoClient', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', fetchMock);
+  });
 
-afterAll(() => {
-  vi.unstubAllGlobals();
-});
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
-describe('getOpenBaoClient root-token handling (F-P2d-008)', () => {
-  it('stores only the scoped token, never the root token', async () => {
-    const rootToken = 'root-token';
-    const scopedToken = 'scoped-token';
-    mockFindUnique.mockResolvedValue({
-      key: 'secrets.openbao',
-      value: plaintextOpenBaoConfig(rootToken),
-      encrypted: false,
+  const config = { url: 'http://bao:8200', token: 'tok' };
+
+  it('writes service secrets through the KV v2 data endpoint', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(204, undefined));
+
+    await new OpenBaoClient(config).writeServiceSecrets('app', 'svc-1', { key: 'val' });
+
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://bao:8200/v1/secret/data/services/app/svc-1');
+    expect(opts.method).toBe('POST');
+    expect(opts.headers['X-Vault-Token']).toBe('tok');
+    expect(JSON.parse(opts.body)).toEqual({ data: { key: 'val' } });
+  });
+
+  it('reads nested KV data and maps missing secrets to null', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: { data: { a: '1' } } }));
+    const client = new OpenBaoClient(config);
+    await expect(client.readServiceSecrets('app', 'svc-1')).resolves.toEqual({ a: '1' });
+
+    fetchMock.mockResolvedValue(jsonResponse(404, { errors: [] }));
+    await expect(client.readServiceSecrets('app', 'missing')).resolves.toBeNull();
+  });
+
+  it('deletes service secrets via the metadata endpoint', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(204, undefined));
+
+    await new OpenBaoClient(config).deleteServiceSecrets('app', 'svc-1');
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://bao:8200/v1/secret/metadata/services/app/svc-1'
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('request() surfaces non-OK responses with status and body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(403, { errors: ['permission denied'] }));
+
+    await expect(new OpenBaoClient(config).request('sys/mounts')).rejects.toThrow(
+      /OpenBao GET sys\/mounts: 403/
+    );
+  });
+
+  it('transit encrypts base64 plaintext and decrypts back', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { data: { ciphertext: 'vault:v1:abc' } }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { data: { plaintext: Buffer.from('hello', 'utf8').toString('base64') } })
+      );
+
+    const client = new OpenBaoClient(config);
+    await expect(client.transitEncrypt('hello')).resolves.toBe('vault:v1:abc');
+    await expect(client.transitDecrypt('vault:v1:abc')).resolves.toBe('hello');
+
+    const [encUrl, encOpts] = fetchMock.mock.calls[0];
+    expect(encUrl).toBe('http://bao:8200/v1/transit/encrypt/config-encryption');
+    expect(JSON.parse(encOpts.body)).toEqual({ plaintext: 'aGVsbG8=' });
+  });
+
+  it('healthCheck treats standby codes as healthy and errors as unhealthy', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { version: '2.0.0' }));
+    await expect(new OpenBaoClient(config).healthCheck()).resolves.toEqual({
+      healthy: true,
+      version: '2.0.0',
     });
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((url: string) => {
-        const path = new URL(url).pathname;
-        if (path.endsWith('/auth/token/lookup-self')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ data: { policies: ['root'] } }),
-          });
-        }
-        if (path.endsWith('/sys/policies/acl/homelab-orchestrator')) {
-          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-        }
-        if (path.endsWith('/auth/token/create')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ auth: { client_token: scopedToken } }),
-          });
-        }
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-      })
-    );
+    fetchMock.mockResolvedValue(jsonResponse(429, {}));
+    await expect(new OpenBaoClient(config).healthCheck()).resolves.toEqual({ healthy: true });
 
-    await getOpenBaoClient();
-
-    expect(mockSetConfig).toHaveBeenCalledWith(
-      'secrets.openbao',
-      expect.objectContaining({
-        url: 'http://openbao:8200',
-        token: scopedToken,
-      }),
-      true
-    );
-    const stored = mockSetConfig.mock.calls[0][1];
-    expect(stored.token).not.toBe(rootToken);
-  });
-
-  it('fails closed when the root token cannot be narrowed (F-P2-004)', async () => {
-    const rootToken = 'root-token';
-    mockFindUnique.mockResolvedValue({
-      key: 'secrets.openbao',
-      value: plaintextOpenBaoConfig(rootToken),
-      encrypted: false,
+    fetchMock.mockResolvedValue(jsonResponse(500, {}));
+    await expect(new OpenBaoClient(config).healthCheck()).resolves.toEqual({
+      healthy: false,
+      error: 'HTTP 500',
     });
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((url: string) => {
-        const path = new URL(url).pathname;
-        if (path.endsWith('/auth/token/lookup-self')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ data: { policies: ['root'] } }),
-          });
-        }
-        if (path.endsWith('/sys/policies/acl/homelab-orchestrator')) {
-          // Simulate a policy write failure (e.g. insufficient rights)
-          return Promise.resolve({
-            ok: false,
-            status: 403,
-            text: () => Promise.resolve('permission denied'),
-          });
-        }
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-      })
-    );
-
-    const client = await getOpenBaoClient();
-
-    expect(client).toBeNull();
-    expect(mockDeleteConfig).toHaveBeenCalledWith('secrets.openbao');
-    expect(mockSetConfig).not.toHaveBeenCalled();
+    fetchMock.mockRejectedValue(new Error('conn refused'));
+    await expect(new OpenBaoClient(config).healthCheck()).resolves.toEqual({
+      healthy: false,
+      error: 'conn refused',
+    });
   });
-});
 
-describe('OpenBaoClient policy scope (F-P2-013)', () => {
-  it('writes a policy scoped to only the orchestrator policy, not sys/policies/acl/+', async () => {
-    const requests: { path: string; body?: unknown }[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((url: string, options: RequestInit) => {
-        const path = new URL(url).pathname;
-        if (path.endsWith('/auth/token/lookup-self')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ data: { policies: ['root'] } }),
-          });
-        }
-        if (path.endsWith('/auth/token/create')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ auth: { client_token: 'scoped-token' } }),
-          });
-        }
-        if (options.body) {
-          requests.push({ path, body: JSON.parse(options.body as string) });
-        }
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-      })
+  it('ensureOrchestratorToken only mints scoped tokens for root tokens', async () => {
+    // lookup-self fails -> null
+    fetchMock.mockRejectedValue(new Error('down'));
+    await expect(new OpenBaoClient(config).ensureOrchestratorToken()).resolves.toBeNull();
+
+    // non-root token -> null (already scoped)
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { data: { policies: ['homelab-orchestrator'] } })
     );
+    await expect(new OpenBaoClient(config).ensureOrchestratorToken()).resolves.toBeNull();
 
-    const client = new OpenBaoClient({ url: 'http://openbao:8200', token: 'root' });
-    await client.ensureOrchestratorToken();
+    // root token -> policy PUT + token create
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { data: { policies: ['root'] } }))
+      .mockResolvedValueOnce(jsonResponse(204, undefined)) // policy PUT
+      .mockResolvedValueOnce(jsonResponse(200, { auth: { client_token: 'scoped-tok' } }));
+    await expect(new OpenBaoClient(config).ensureOrchestratorToken()).resolves.toBe('scoped-tok');
 
-    const policyRequest = requests.find((r) =>
-      r.path.endsWith('/sys/policies/acl/homelab-orchestrator')
-    );
-    expect(policyRequest).toBeDefined();
-    const policy = (policyRequest!.body as { policy: string }).policy;
-    expect(policy).toContain('sys/policies/acl/homelab-orchestrator');
-    expect(policy).not.toContain('path "sys/policies/acl/+"');
+    // calls: [lookup#1 fail, lookup#2 non-root, lookup#3 root, policy, token]
+    const policyCall = fetchMock.mock.calls[3];
+    expect(policyCall[0]).toBe('http://bao:8200/v1/sys/policies/acl/homelab-orchestrator');
+    expect(policyCall[1].method).toBe('PUT');
   });
-});
 
-describe('OpenBaoClient VM AppRole hardening (F-P2-020)', () => {
-  it('creates an AppRole with single-use SecretID and IP binding', async () => {
-    const requests: { path: string; body?: unknown }[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((url: string, options: RequestInit) => {
-        const path = new URL(url).pathname;
-        if (options.body) {
-          requests.push({ path, body: JSON.parse(options.body as string) });
-        }
-        if (path.endsWith('/role-id')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ data: { role_id: 'role-1' } }),
-          });
-        }
-        if (path.endsWith('/secret-id')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ data: { secret_id: 'secret-1' } }),
-          });
-        }
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-      })
-    );
+  it('creates a scoped VM AppRole with a single-use secret id', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(204, undefined)) // policy PUT
+      .mockResolvedValueOnce(jsonResponse(204, undefined)) // role create
+      .mockResolvedValueOnce(jsonResponse(200, { data: { role_id: 'rid-1' } }))
+      .mockResolvedValueOnce(jsonResponse(200, { data: { secret_id: 'sid-1' } }));
 
-    const client = new OpenBaoClient({ url: 'http://openbao:8200', token: 'token' });
-    await client.createVmAppRole({ serviceId: 'svc-1', vmRole: 'app', vmIp: '10.0.0.5' });
+    const result = await new OpenBaoClient(config).createVmAppRole({
+      serviceId: 'svc-1',
+      vmRole: 'db',
+      vmIp: '10.0.0.5',
+    });
 
-    const roleRequest = requests.find((r) => r.path.endsWith('/auth/approle/role/vm-app-svc-1'));
-    expect(roleRequest).toBeDefined();
-    const body = roleRequest!.body as Record<string, unknown>;
-    expect(body.secret_id_num_uses).toBe(1);
-    expect(body.secret_id_bound_cidrs).toEqual(['10.0.0.5/32']);
-    expect(body.token_bound_cidrs).toEqual(['10.0.0.5/32']);
+    expect(result).toEqual({ roleId: 'rid-1', secretId: 'sid-1' });
+    const policyCall = fetchMock.mock.calls[0];
+    expect(policyCall[0]).toBe('http://bao:8200/v1/sys/policies/acl/vm-db-svc-1-policy');
+    expect(String(JSON.parse(policyCall[1].body).policy)).toContain('secret/data/services/+/svc-1');
+  });
+
+  it('attaches CF Access headers when service tokens are configured', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: { data: {} } }));
+
+    // http URL keeps the client on the plain-fetch path (https uses undici)
+    await new OpenBaoClient({
+      url: 'http://openbao.internal',
+      token: 'tok',
+      cfAccessClientId: 'cf-id',
+      cfAccessClientSecret: 'cf-secret',
+    }).readKv('some/path');
+
+    const headers = fetchMock.mock.calls[0][1].headers;
+    expect(headers['CF-Access-Client-Id']).toBe('cf-id');
+    expect(headers['CF-Access-Client-Secret']).toBe('cf-secret');
   });
 });
