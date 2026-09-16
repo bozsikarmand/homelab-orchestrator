@@ -136,4 +136,111 @@ describe('Services page', () => {
       expect(screen.getAllByRole('button', { name: /destroy/i }).length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  it('renders admin links from the org domain and custom hostnames', async () => {
+    mockGet.mockImplementation((path: string) => {
+      if (path === '/orgs/org-1/settings') return Promise.resolve({ domain: 'example.com' });
+      if (path === '/services/org/org-1') {
+        return Promise.resolve({
+          services: [
+            { id: 'svc-1', name: 'nginx', catalogSlug: 'nginx', status: 'RUNNING', tags: [] },
+            {
+              id: 'svc-2',
+              name: 'auth',
+              catalogSlug: 'keycloak',
+              status: 'RUNNING',
+              tags: [],
+              config: { hostname: 'sso' },
+            },
+            {
+              id: 'svc-3',
+              name: 'stopped',
+              catalogSlug: 'grafana',
+              status: 'STOPPED',
+              tags: [],
+            },
+          ],
+        });
+      }
+      if (path.includes('/graph')) return Promise.resolve({ nodes: [], edges: [] });
+      return Promise.resolve({});
+    });
+    renderWithProviders(<Services />);
+
+    // slug-based URL for plain services, custom hostname expansion
+    await screen.findByRole('link', { name: 'nginx' });
+    const adminLinks = screen.getAllByRole('link', { name: 'Admin' });
+    expect(adminLinks[0]).toHaveAttribute('href', 'https://nginx.example.com');
+    expect(adminLinks[1]).toHaveAttribute('href', 'https://sso.example.com');
+    // stopped services get no admin link
+    expect(adminLinks).toHaveLength(2);
+  });
+
+  it('shows the empty state without services', async () => {
+    mockGet.mockImplementation((path: string) => {
+      if (path === '/orgs/org-1/settings') return Promise.resolve({});
+      if (path === '/services/org/org-1') return Promise.resolve({ services: [] });
+      return Promise.resolve({});
+    });
+    renderWithProviders(<Services />);
+    expect(await screen.findByText('No services yet')).toBeInTheDocument();
+  });
+
+  it('deploys the dependency chain from the graph', async () => {
+    mockGet.mockImplementation((path: string) => {
+      if (path === '/orgs/org-1/settings') return Promise.resolve({});
+      if (path === '/services/org/org-1') {
+        return Promise.resolve({
+          services: [
+            { id: 'svc-1', name: 'nginx', catalogSlug: 'nginx', status: 'RUNNING', tags: [] },
+          ],
+        });
+      }
+      if (path.includes('/graph')) {
+        return Promise.resolve({
+          nodes: [{ id: 'svc-1', name: 'nginx' }],
+          edges: [],
+          order: ['svc-1'],
+          cycle: false,
+        });
+      }
+      return Promise.resolve({});
+    });
+    mockPost.mockResolvedValue({ jobIds: ['job-1'] });
+    renderWithProviders(<Services />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Deploy chain' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/services/org/org-1/deploy-chain'));
+  });
+
+  it('shows the dependency graph with startup order and cycle warnings', async () => {
+    mockGet.mockImplementation((path: string) => {
+      if (path === '/orgs/org-1/settings') return Promise.resolve({});
+      if (path === '/services/org/org-1') {
+        return Promise.resolve({
+          services: [
+            { id: 'svc-1', name: 'nginx', catalogSlug: 'nginx', status: 'RUNNING', tags: [] },
+          ],
+        });
+      }
+      if (path.includes('/graph')) {
+        return Promise.resolve({
+          nodes: [
+            { id: 'svc-1', name: 'nginx' },
+            { id: 'svc-2', name: 'db' },
+          ],
+          edges: [{ from: 'svc-2', to: 'svc-1' }],
+          order: ['svc-2', 'svc-1'],
+          cycle: true,
+        });
+      }
+      return Promise.resolve({});
+    });
+    renderWithProviders(<Services />);
+    await screen.findByRole('link', { name: 'nginx' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dependencies' }));
+    expect(await screen.findByText('services.dependencyCycle')).toBeInTheDocument();
+    expect(screen.getByText(/services.startupOrder/)).toBeInTheDocument();
+  });
 });
