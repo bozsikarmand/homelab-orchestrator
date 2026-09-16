@@ -459,8 +459,14 @@ oracle-tests:
   stage: test
   <<: *node-setup
   needs: []
+  # Blocking gate: set ORACLE_TESTS_BLOCKING=true in the project CI settings
+  # to make any test failure fail the pipeline. Until then the job is
+  # informational (the homelab DB VM may legitimately be offline).
   allow_failure: true
   rules:
+    - if: '$ORACLE_TESTS_BLOCKING == "true"'
+      when: always
+      allow_failure: false
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "web"
     - changes:

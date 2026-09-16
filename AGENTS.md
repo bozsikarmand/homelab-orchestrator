@@ -90,7 +90,12 @@ Oracle/APEX testing: utPLSQL suites live in
 against the APEX DB VM over SSH. Clean separation: the framework installs
 into its own UT3 schema, the test packages compile into LIB_TEST (grants +
 synonyms), and the LIB application schema is never modified by the harness
-(CI job `oracle-tests`, allow_failure — the homelab DB VM is not always
-up; needs the `ORACLE_TEST_SSH_KEY` + `ORACLE_LIB_PASSWORD` CI variables).
+(CI job `oracle-tests` — the homelab DB VM is not always up, so the job is
+informational unless the project sets ORACLE_TESTS_BLOCKING=true, which
+makes it a hard gate; needs the `ORACLE_TEST_SSH_KEY` +
+`ORACLE_LIB_PASSWORD` CI variables). The harness supports two database
+executors: UT_EXECUTOR=ssh for the homelab jump-host topology, and
+UT_EXECUTOR=direct for a local sqlplus with direct network access
+(ORACLE_SYS_CONNECT / ORACLE_TEST_CONNECT) — tenant setups.
 APEX UI smoke tests (Playwright) live in `packages/services/apex/e2e/`
 (manual `apex-e2e` CI job).
