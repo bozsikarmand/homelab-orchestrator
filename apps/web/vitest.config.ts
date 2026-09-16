@@ -11,13 +11,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      // Ratchet baseline (measured 2026-09-13: stmts 52.6 / branch 46.5 /
-      // funcs 42.3 / lines 54.6). Raise gradually — never lower.
+      // Ratchet baseline (measured 2026-09-13: stmts 53.4 / branch 47.4 /
+      // funcs 43.0 / lines 55.5). Raise gradually — never lower.
       thresholds: {
-        statements: 52,
-        branches: 46,
+        statements: 53,
+        branches: 47,
         functions: 42,
-        lines: 54,
+        lines: 55,
       },
     },
   },
