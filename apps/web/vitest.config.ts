@@ -11,14 +11,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      // Ratchet baseline (raised 2026-09-19 after the dead-code removal +
-      // auth-flow branch round — measured 70.2 / 65.5 / 56.8 / 72.0).
-      // Raise gradually — never lower.
+      // Ratchet baseline (raised 2026-09-19 after the ServerDetail round —
+      // measured 72.9 / 67.4 / 62.0 / 74.6). Raise gradually — never lower.
       thresholds: {
-        statements: 69,
-        branches: 64,
-        functions: 56,
-        lines: 71,
+        statements: 71,
+        branches: 66,
+        functions: 60,
+        lines: 73,
       },
     },
   },
