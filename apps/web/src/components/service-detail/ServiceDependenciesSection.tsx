@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
@@ -15,6 +15,7 @@ export function ServiceDependenciesSection({
   const toast = useToast();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string[]>([]);
+  const [seeded, setSeeded] = useState(false);
 
   const { data: service } = useQuery({
     queryKey: ['service', serviceId],
@@ -27,9 +28,16 @@ export function ServiceDependenciesSection({
     enabled: !!orgId,
   });
 
-  useState(() => {
-    if (service?.service?.dependsOn) setSelected(service.service.dependsOn);
-  });
+  const dependsOn = service?.service?.dependsOn;
+  useEffect(() => {
+    // Seed the selection once the service query resolves. A useState
+    // initializer ran before the data existed, so saved dependencies were
+    // never pre-checked.
+    if (!seeded && dependsOn) {
+      setSelected(dependsOn);
+      setSeeded(true);
+    }
+  }, [dependsOn, seeded]);
 
   const saveMutation = useMutation({
     mutationFn: (dependsOn: string[]) =>

@@ -43,30 +43,29 @@ describe('ServiceDependenciesSection', () => {
     ]);
   });
 
-  it('lists the other services (self excluded) for selection', async () => {
+  it('lists the other services with the saved selection pre-checked', async () => {
     renderSection();
     await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/services/org/org-1'));
 
-    expect(await screen.findByLabelText('db')).toBeInTheDocument();
-    expect(screen.getByLabelText('cache')).toBeInTheDocument();
+    const db = (await screen.findByLabelText('db')) as HTMLInputElement;
+    const cache = screen.getByLabelText('cache') as HTMLInputElement;
     expect(screen.queryByLabelText('self')).toBeNull(); // self is excluded
-    // NOTE: saved dependsOn is NOT pre-checked — the section seeds its state
-    // via a useState initializer, which runs once before the query resolves.
-    // Encoding current behavior here; the pre-selection is a known quirk.
-    expect((screen.getByLabelText('db') as HTMLInputElement).checked).toBe(false);
+    // saved dependsOn (['svc-2']) is pre-checked once the query resolves
+    await waitFor(() => expect(db.checked).toBe(true));
+    expect(cache.checked).toBe(false);
   });
 
-  it('saves the checked dependencies', async () => {
+  it('saves the edited dependencies', async () => {
     renderSection();
     await screen.findByLabelText('db');
 
-    fireEvent.click(screen.getByLabelText('db')); // check
-    fireEvent.click(screen.getByLabelText('cache')); // check
+    fireEvent.click(screen.getByLabelText('cache')); // check → add
+    fireEvent.click(screen.getByLabelText('db')); // uncheck → remove
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
 
     await waitFor(() => {
       expect(apiMock.patch).toHaveBeenCalledWith('/services/svc-1/dependencies', {
-        dependsOn: ['svc-2', 'svc-3'],
+        dependsOn: ['svc-3'],
       });
       expect(toastMock.success).toHaveBeenCalledWith('Dependencies saved');
     });
