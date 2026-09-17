@@ -104,4 +104,80 @@ describe('ForgotPassword', () => {
       expect(screen.getByText(/password reset successfully/i)).toBeInTheDocument();
     });
   });
+
+  it('shows the server error when the request fails', async () => {
+    mockPost.mockRejectedValue(new Error('mailbox unknown'));
+    render(
+      <MemoryRouter>
+        <ForgotPassword />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'a@b.c' } });
+    fireEvent.click(screen.getByRole('button', { name: /send reset token/i }));
+
+    await waitFor(() => expect(screen.getByText('mailbox unknown')).toBeInTheDocument());
+  });
+
+  it('falls back to the generic message for non-Error rejections', async () => {
+    mockPost.mockRejectedValue('opaque');
+    render(
+      <MemoryRouter>
+        <ForgotPassword />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'a@b.c' } });
+    fireEvent.click(screen.getByRole('button', { name: /send reset token/i }));
+
+    await waitFor(() => expect(screen.getByText('auth.resetRequestFailed')).toBeInTheDocument());
+  });
+
+  it('walks the manual flow: request, then reset with typed token and email', async () => {
+    mockPost.mockResolvedValue({});
+    render(
+      <MemoryRouter>
+        <ForgotPassword />
+      </MemoryRouter>
+    );
+
+    // step 1 — request the token (no URL params → email field reappears on step 2)
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'user@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /send reset token/i }));
+    await waitFor(() => expect(screen.getByText(/reset token sent/i)).toBeInTheDocument());
+
+    // step 2 — token was typed manually, so email + token fields are shown
+    fireEvent.change(screen.getByLabelText(/reset token/i), { target: { value: 'tok-1' } });
+    fireEvent.change(screen.getByLabelText(/new password/i), { target: { value: 'pw-123456' } });
+    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
+
+    await waitFor(() => {
+      expect(mockPost).toHaveBeenCalledWith('/auth/reset-password', {
+        email: 'user@example.com',
+        token: 'tok-1',
+        signature: '',
+        password: 'pw-123456',
+      });
+      expect(screen.getByText(/password reset successfully/i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows the reset error message', async () => {
+    mockPost.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('token expired'));
+    render(
+      <MemoryRouter>
+        <ForgotPassword />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'a@b.c' } });
+    fireEvent.click(screen.getByRole('button', { name: /send reset token/i }));
+    await waitFor(() => expect(screen.getByText(/reset token sent/i)).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/reset token/i), { target: { value: 'tok' } });
+    fireEvent.change(screen.getByLabelText(/new password/i), { target: { value: 'pw-123456' } });
+    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
+
+    await waitFor(() => expect(screen.getByText('token expired')).toBeInTheDocument());
+  });
 });

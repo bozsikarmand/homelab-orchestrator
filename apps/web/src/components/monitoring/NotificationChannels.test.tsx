@@ -136,4 +136,35 @@ describe('NotificationChannels', () => {
     fireEvent.click(testButtons[0]);
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('webhook down'));
   });
+
+  it('surfaces save failures', async () => {
+    apiMock.put.mockRejectedValue(new Error('settings ro'));
+    renderComponent();
+    await waitFor(() => expect(screen.getByDisplayValue('42')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('settings ro'));
+  });
+
+  it('edits webhook row urls and secrets before saving', async () => {
+    renderComponent();
+    await waitFor(() =>
+      expect(screen.getByDisplayValue('https://hooks.example/x')).toBeInTheDocument()
+    );
+
+    fireEvent.change(screen.getByDisplayValue('https://hooks.example/x'), {
+      target: { value: 'https://hooks.example/y' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('HMAC secret (optional)'), {
+      target: { value: 'hmac-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() => {
+      const [, webhooksBody] = apiMock.put.mock.calls.find(
+        ([endpoint]) => endpoint === '/settings/notifications/webhooks'
+      )!;
+      expect(webhooksBody.webhooks).toEqual([{ url: 'https://hooks.example/y', secret: 'hmac-1' }]);
+    });
+  });
 });
