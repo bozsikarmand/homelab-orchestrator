@@ -11,14 +11,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      // Ratchet baseline (raised 2026-09-19 after the game-panel extraction
-      // round — measured 82.0 / 76.0 / 72.9 / 83.7). Raise gradually —
-      // never lower.
+      // Ratchet baseline (raised 2026-09-19 after the ops-sections round —
+      // measured 85.7 / 78.7 / 77.8 / 87.5). Raise gradually — never lower.
       thresholds: {
-        statements: 80,
-        branches: 74,
-        functions: 71,
-        lines: 82,
+        statements: 83,
+        branches: 77,
+        functions: 76,
+        lines: 86,
       },
     },
   },

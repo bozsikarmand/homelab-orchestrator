@@ -97,4 +97,58 @@ describe('GamePluginsPanel', () => {
     expect(await screen.findByText('No plugins installed yet.')).toBeInTheDocument();
     expect(screen.queryByTitle('Remove')).toBeNull();
   });
+
+  it('searches both catalogs when typing and installs from results', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('api.spiget.org/v2/search'))
+        return fetchResponse([{ id: 2121, name: 'LuckPerms', tag: 'permissions' }]);
+      if (url.includes('api.modrinth.com'))
+        return fetchResponse({
+          hits: [{ slug: 'sodium', title: 'Sodium', description: 'rendering' }],
+        });
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<GamePluginsPanel serviceId="svc-1" />);
+    await screen.findByText('EssentialsX.jar');
+
+    fireEvent.click(screen.getByText('Browse & install'));
+    const searchInput = await screen.findByPlaceholderText(
+      'Search Spiget + Modrinth (name or ID)…'
+    );
+    fireEvent.change(searchInput, { target: { value: 'luck' } });
+
+    // both catalogs queried once the 300ms debounce fires
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2));
+    const installButtons = await screen.findAllByRole('button', { name: 'Install' });
+    expect(installButtons.length).toBe(2); // one spiget + one modrinth hit
+
+    fireEvent.click(installButtons[1]);
+    await waitFor(() =>
+      expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/plugins', {
+        source: 'modrinth',
+        id: 'sodium',
+      })
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the no-results state when both catalogs come up empty', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('api.spiget.org/v2/search')) return fetchResponse([]);
+      if (url.includes('api.modrinth.com')) return fetchResponse({ hits: [] });
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<GamePluginsPanel serviceId="svc-1" />);
+    await screen.findByText('EssentialsX.jar');
+
+    fireEvent.click(screen.getByText('Browse & install'));
+    fireEvent.change(await screen.findByPlaceholderText('Search Spiget + Modrinth (name or ID)…'), {
+      target: { value: 'zzz-no-such-plugin' },
+    });
+
+    expect(await screen.findByText('No results')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
 });

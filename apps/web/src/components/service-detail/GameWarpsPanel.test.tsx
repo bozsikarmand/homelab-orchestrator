@@ -102,4 +102,24 @@ describe('GameWarpsPanel', () => {
     expect(screen.queryByTitle('Bluemap preview')).toBeNull();
     expect(screen.getByText(/Install the Bluemap plugin from the panel above/)).toBeInTheDocument();
   });
+
+  it('surfaces refresh errors via toast', async () => {
+    render(<GameWarpsPanel serviceId="svc-1" />);
+    await openPanel();
+    await screen.findByText('base');
+
+    apiMock.get.mockRejectedValue(new Error('rcon unreachable'));
+    fireEvent.click(screen.getByTitle('Refresh'));
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('rcon unreachable'));
+  });
+
+  it('surfaces teleport failures via toast', async () => {
+    apiMock.post.mockRejectedValue(new Error('player offline'));
+    render(<GameWarpsPanel serviceId="svc-1" />);
+    await openPanel();
+    const buttons = await screen.findAllByTitle('Teleport {{player}} here');
+    fireEvent.click(buttons[0]);
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('player offline'));
+  });
 });
