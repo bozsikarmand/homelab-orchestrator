@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ServiceDetail from './ServiceDetail';
@@ -279,5 +279,205 @@ describe('ServiceDetail page', () => {
     renderPage();
     await screen.findByText('db');
     expect(await screen.findByText('app-panel')).toBeInTheDocument();
+  });
+
+  it('saves the cost with parseFloat fallback for garbage input', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    const costInput = screen.getByPlaceholderText('services.monthlyCost');
+    fireEvent.change(costInput, { target: { value: 'abc' } });
+    fireEvent.click(costInput.parentElement!.querySelector('button')!);
+
+    await waitFor(() =>
+      expect(apiMock.patch).toHaveBeenCalledWith('/services/svc-1/cost', {
+        monthlyCost: 0,
+        costCurrency: 'EUR',
+      })
+    );
+    expect(toastMock.success).toHaveBeenCalledWith('services.costSaved');
+  });
+
+  it('saves the autoscale form', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    fireEvent.click(screen.getByLabelText('Enable auto-scaling'));
+    const section = screen.getByText('Auto-scaling').closest('div.rounded-xl')!;
+    fireEvent.click(within(section as HTMLElement).getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() =>
+      expect(apiMock.patch).toHaveBeenCalledWith('/services/svc-1/autoscale', {
+        autoScaleEnabled: true,
+        autoScaleMinReplicas: 1,
+        autoScaleMaxReplicas: 3,
+        autoScaleCpuThreshold: 70,
+        autoScaleMemoryThreshold: 80,
+      })
+    );
+  });
+
+  it('saves an empty health check as nulls', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    const pathInput = screen.getByPlaceholderText('/health');
+    fireEvent.click(pathInput.parentElement!.querySelector('button')!);
+
+    await waitFor(() =>
+      expect(apiMock.patch).toHaveBeenCalledWith('/services/svc-1/health-check', {
+        healthCheckPath: null,
+        healthCheckPort: null,
+      })
+    );
+  });
+
+  it('saves the canary deployment with weight and null color', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    const deploymentSection = screen
+      .getByDisplayValue('Standard')
+      .closest('div.rounded-xl') as HTMLElement;
+    const modeSelect = within(deploymentSection).getByDisplayValue('Standard');
+    fireEvent.change(modeSelect, { target: { value: 'canary' } });
+    fireEvent.change(within(deploymentSection).getByPlaceholderText('Weight %'), {
+      target: { value: '25' },
+    });
+    fireEvent.click(within(deploymentSection).getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() =>
+      expect(apiMock.patch).toHaveBeenCalledWith('/services/svc-1/deployment', {
+        deploymentMode: 'canary',
+        activeColor: null,
+        canaryWeight: 25,
+      })
+    );
+  });
+
+  it('switches the active color for blue-green services', async () => {
+    primeApi({ ...BASE_SERVICE, deploymentMode: 'blue-green', activeColor: 'blue' });
+    renderPage();
+    await screen.findByText('db');
+
+    fireEvent.click(screen.getByRole('button', { name: /Switch color/ }));
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/switch-color'));
+  });
+
+  it('rotates the database root credential', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    fireEvent.click(screen.getAllByText('services.rotateCredentials')[0]);
+    const modal = document.querySelector('.fixed.inset-0') as HTMLElement;
+    fireEvent.click(
+      within(modal).getAllByText('services.rotateCredentials')[1]!.closest('button')!
+    );
+
+    await waitFor(() =>
+      expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/rotate-credentials', {
+        rotationType: 'database-root',
+      })
+    );
+    expect(toastMock.success).toHaveBeenCalledWith('services.rotateStarted');
+  });
+
+  it('rotates a kv secret only after a new value is entered', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    fireEvent.click(screen.getAllByText('services.rotateCredentials')[0]);
+    const modal = document.querySelector('.fixed.inset-0') as HTMLElement;
+    fireEvent.change(within(modal).getByDisplayValue('Database root password'), {
+      target: { value: 'kv-secret' },
+    });
+
+    const submit = within(modal)
+      .getAllByText('services.rotateCredentials')
+      .map((el) => el.closest('button'))
+      .find((b) => b && !b.disabled);
+    expect(submit).toBeUndefined(); // disabled while the value is empty
+
+    fireEvent.change(within(modal).getByPlaceholderText('Paste the new playit secret key'), {
+      target: { value: 'new-secret' },
+    });
+    const enabledSubmit = within(modal)
+      .getAllByText('services.rotateCredentials')
+      .map((el) => el.closest('button'))
+      .find((b) => b && !b.disabled);
+    fireEvent.click(enabledSubmit!);
+
+    await waitFor(() =>
+      expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/rotate-credentials', {
+        rotationType: 'kv-secret',
+        path: 'playit/minecraft',
+        key: 'secret_key',
+        newValue: 'new-secret',
+      })
+    );
+  });
+
+  it('rotates the openbao service token with the policy payload', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    fireEvent.click(screen.getAllByText('services.rotateCredentials')[0]);
+    const modal = document.querySelector('.fixed.inset-0') as HTMLElement;
+    fireEvent.change(within(modal).getByDisplayValue('Database root password'), {
+      target: { value: 'openbao-service-token' },
+    });
+    fireEvent.click(
+      within(modal).getAllByText('services.rotateCredentials')[1]!.closest('button')!
+    );
+
+    await waitFor(() =>
+      expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/rotate-credentials', {
+        rotationType: 'openbao-service-token',
+        policyName: 'playit-minecraft-read',
+        displayName: 'playit-minecraft',
+        tokenFilePath: '/home/deploy/.config/openbao-token',
+      })
+    );
+  });
+
+  it('runs the database migration', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    fireEvent.click(screen.getByRole('button', { name: /Migrate DB/ }));
+    await waitFor(() =>
+      expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/migrate', {
+        command: 'migrate',
+      })
+    );
+  });
+
+  it('starts vulnerability and drift scans', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan now' }));
+    await waitFor(() =>
+      expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/vulnerabilities')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan drift' }));
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/services/svc-1/drift'));
+  });
+
+  it('saves the SLO targets', async () => {
+    renderPage();
+    await screen.findByText('db');
+
+    const section = screen.getByText('SLO / SLI').closest('div.rounded-xl') as HTMLElement;
+    fireEvent.click(within(section).getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() =>
+      expect(apiMock.put).toHaveBeenCalledWith('/services/svc-1/slo', {
+        targetAvailability: 99.9,
+        targetLatencyMs: 500,
+        lookbackDays: 30,
+      })
+    );
   });
 });
