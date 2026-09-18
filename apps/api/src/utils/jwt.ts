@@ -120,6 +120,12 @@ async function getJwks(issuerUrl: string): Promise<ReturnType<typeof createRemot
 
   const now = Date.now();
   let jwksUri = discoveryCache.get(normalizedIssuer)?.jwksUri;
+  // The TTL is only reachable when JWKS construction failed after a
+  // successful discovery — the jwksCache check above short-circuits
+  // every other path, so this looks redundant but is the recovery
+  // mechanism: within the TTL we retry construction from the cached
+  // jwks_uri without hammering discovery; past it we re-fetch, so a
+  // server-side IdP config fix heals without an orchestrator restart.
   if (
     !jwksUri ||
     now - (discoveryCache.get(normalizedIssuer)?.fetchedAt ?? 0) > DISCOVERY_CACHE_TTL
