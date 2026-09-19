@@ -335,18 +335,19 @@ upsert_dns_cname() {
 }
 
 # Destroy all project VMs so a fresh deploy can reuse IPs and VM IDs.
-# Explicitly excluded (kept across destroy+deploy cycles):
-#   100  media LXC
+# Explicitly excluded:
+#   100  media LXC (persistent data)
 #   115  optional Infisical VM (manual, --with-infisical only)
-#   116  GitLab Runner — separate terraform workspace (workspaces/gitlab-runner)
-#        with its own state; the registration token is reused from the secrets
-#        backend so the runner keeps working without re-registration.
-#        Destroy it by hand (qm destroy 116) if it ever needs a full rebuild.
+# The GitLab Runner (116) IS destroyed and re-provisioned by deploy-from-
+# bootstrap.sh on every deploy — the registration token is reused from the
+# secrets backend, so the new runner registers immediately. Note: the old
+# runner entry stays stale in the GitLab runner list (pointing at the
+# destroyed VM); remove it manually in the GitLab UI after a redeploy.
 destroy_existing_vms() {
   local node="$1"
   local bastion_key="$2"
   local pm_host="$3"
-  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 150 199)
+  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 116 150 199)
 
   log_info "Stopping and destroying existing project VMs (excluding media LXC 100)..."
   # Space-separated on purpose: the remote shell word-splits this list. The old

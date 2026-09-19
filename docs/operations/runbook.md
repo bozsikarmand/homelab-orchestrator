@@ -99,7 +99,10 @@ token, storage pools, secrets backend, clone source. Secrets are never printed.
 
 Optional `gitlab_runner` keys (`token`, `url`, `tags`, `description`): when
 `gitlab_runner.token` is set, the bootstrap also provisions the GitLab Runner
-VM (116) and registers it against the given GitLab instance
+VM (116) and registers it against the given GitLab instance. Since the runner
+is part of the `--destroy` list, a redeploy rebuilds it from scratch and
+re-registers with the reused token — remove the stale (old-VM) runner entry
+in the GitLab UI afterwards.
 (default https://gitlab.com). Create the token in GitLab under
 Settings → CI/CD → Runners → New project runner with tags `homelab,podman`.
 The token is stored in the secrets backend (`gitlab_runner_token`) — a config
