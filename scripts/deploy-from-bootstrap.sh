@@ -1363,7 +1363,12 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
     wait_for_ssh "$GITLAB_RUNNER_IP"
 
     log_info "Waiting for the GitLab Runner to register..."
-    if run_on "$GITLAB_RUNNER_IP" "bash -c 'for i in {1..60}; do if systemctl is-active --quiet gitlab-runner && su - deploy -c \"gitlab-runner verify\" >/dev/null 2>&1; then echo registered; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+    # run_on already connects as deploy@, so `gitlab-runner verify` runs with
+    # the right user/config (~/.gitlab-runner) — do NOT wrap it in
+    # `su - deploy`: as non-root su prompts for a password on the deploy tty
+    # and the loop hangs forever with no output (latent since run_on stopped
+    # being root).
+    if run_on "$GITLAB_RUNNER_IP" "bash -c 'for i in {1..60}; do if systemctl is-active --quiet gitlab-runner && gitlab-runner verify >/dev/null 2>&1; then echo registered; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
       log_info "GitLab Runner is registered against ${TF_VAR_gitlab_url} (tags: ${TF_VAR_runner_tags})"
     else
       log_error "GitLab Runner did not register — check the provisioner log on ${GITLAB_RUNNER_IP}"
