@@ -35,12 +35,12 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "@vitest/coverage-v8": "^4.1.10",
+    "@vitest/coverage-v8": "4.1.11",
     "axe-core": "^4.10.2",
     "jsdom": "^26.0.0",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.2",
     "vite": "^8.2.1",
-    "vitest": "^4.1.10"
+    "vitest": "4.1.11"
   }
 }
