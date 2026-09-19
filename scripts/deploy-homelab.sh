@@ -335,7 +335,13 @@ upsert_dns_cname() {
 }
 
 # Destroy all project VMs so a fresh deploy can reuse IPs and VM IDs.
-# The media LXC (ID 100) is explicitly excluded.
+# Explicitly excluded (kept across destroy+deploy cycles):
+#   100  media LXC
+#   115  optional Infisical VM (manual, --with-infisical only)
+#   116  GitLab Runner — separate terraform workspace (workspaces/gitlab-runner)
+#        with its own state; the registration token is reused from the secrets
+#        backend so the runner keeps working without re-registration.
+#        Destroy it by hand (qm destroy 116) if it ever needs a full rebuild.
 destroy_existing_vms() {
   local node="$1"
   local bastion_key="$2"
