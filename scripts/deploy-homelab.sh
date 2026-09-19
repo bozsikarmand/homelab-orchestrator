@@ -77,6 +77,17 @@ load_config_file() {
     env_name=$(echo "$key" | tr '[:lower:]' '[:upper:]')
     export "$env_name=$(jq -r --arg k "$key" '.[$k] // empty' <<< "$json")"
   done
+  # Documented nested form (see docs/operations/runbook.md): a top-level
+  # "gitlab_runner" object with token/url/tags/description. The flattening
+  # above turns it into a GITLAB_RUNNER JSON string the bootstrap cannot use,
+  # so map the fields explicitly. A legacy top-level "gitlab_runner_token"
+  # scalar still wins via the flatten + the :- fallbacks below.
+  if jq -e '.gitlab_runner | type == "object"' <<< "$json" >/dev/null 2>&1; then
+    export GITLAB_RUNNER_TOKEN="${GITLAB_RUNNER_TOKEN:-$(jq -r '.gitlab_runner.token // empty' <<< "$json")}"
+    export GITLAB_RUNNER_URL="${GITLAB_RUNNER_URL:-$(jq -r '.gitlab_runner.url // empty' <<< "$json")}"
+    export GITLAB_RUNNER_TAGS="${GITLAB_RUNNER_TAGS:-$(jq -r '.gitlab_runner.tags // empty' <<< "$json")}"
+    export GITLAB_RUNNER_DESCRIPTION="${GITLAB_RUNNER_DESCRIPTION:-$(jq -r '.gitlab_runner.description // empty' <<< "$json")}"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -1256,6 +1267,14 @@ export VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX}"
 export VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD}"
 export EDGE_IP="${EDGE_IP}"
 export AUTO_CONFIGURE_ORCHESTRATOR="${AUTO_CONFIGURE_ORCHESTRATOR}"
+# GitLab Runner (optional): without these the bootstrap skips the runner VM.
+# On a fresh destroy+deploy the secrets backend is empty, so the config-file
+# token is the only source — it MUST be forwarded (config key per runbook:
+# gitlab_runner.token; legacy top-level gitlab_runner_token also works).
+export GITLAB_RUNNER_TOKEN="${GITLAB_RUNNER_TOKEN:-}"
+export GITLAB_RUNNER_URL="${GITLAB_RUNNER_URL:-}"
+export GITLAB_RUNNER_TAGS="${GITLAB_RUNNER_TAGS:-}"
+export GITLAB_RUNNER_DESCRIPTION="${GITLAB_RUNNER_DESCRIPTION:-}"
 EOF
 
 # ---------------------------------------------------------------------------

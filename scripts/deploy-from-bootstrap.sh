@@ -82,7 +82,8 @@ SKIP_EDGE="${SKIP_EDGE:-false}"
 SKIP_INFISICAL="${SKIP_INFISICAL:-true}"
 
 # GitLab Runner VM deploys automatically when GITLAB_RUNNER_TOKEN is set
-# (deploy config key: gitlab_runner_token). Disabled with --skip-gitlab-runner.
+# (deploy config key: gitlab_runner.token per the runbook; legacy top-level
+# gitlab_runner_token also works). Disabled with --skip-gitlab-runner.
 SKIP_GITLAB_RUNNER="${SKIP_GITLAB_RUNNER:-false}"
 TERRAFORM_ACTION="${TERRAFORM_ACTION:-apply}"
 for i in "${!REDIS_CLUSTER_IPS[@]}"; do
