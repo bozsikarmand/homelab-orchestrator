@@ -1306,7 +1306,7 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
         "podman exec keycloak kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password \"\($ENV.KC_PASS)\" >/dev/null\n" +
         "if podman exec keycloak kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | grep -q .; then\n" +
         "  cid=$(podman exec keycloak kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
-        "  podman exec keycloak kcadm.sh update \"clients/\($cid)\" -r \"\($ENV.KC_REALM)\" -s enabled=true -s secret=\"\($ENV.KC_SECRET)\" >/dev/null\n" +
+        "  podman exec keycloak kcadm.sh update \"clients/$cid\" -r \"\($ENV.KC_REALM)\" -s enabled=true -s secret=\"\($ENV.KC_SECRET)\" >/dev/null\n" +
         "  echo \"updated keycloak client gitlab-ce\"\n" +
         "else\n" +
         "  podman exec keycloak kcadm.sh create clients -r \"\($ENV.KC_REALM)\" \\\n" +
