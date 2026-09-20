@@ -67,6 +67,7 @@ CEPH_RGW_IP="192.168.100.114"
 INFISICAL_IP="192.168.100.101"
 INFISICAL_DOMAIN="infisical.${DOMAIN}"
 GITLAB_RUNNER_IP="192.168.100.115"
+GITLAB_CE_IP="192.168.100.117"
 
 # ---------------------------------------------------------------------------
 # Optional service skip flags (overridden by CLI flags below)
@@ -78,6 +79,7 @@ SKIP_POWERDNS="${SKIP_POWERDNS:-false}"
 SKIP_WIREGUARD="${SKIP_WIREGUARD:-false}"
 SKIP_ARGOCD="${SKIP_ARGOCD:-false}"
 SKIP_CEPH_RGW="${SKIP_CEPH_RGW:-false}"
+SKIP_GITLAB_CE="${SKIP_GITLAB_CE:-false}"
 SKIP_EDGE="${SKIP_EDGE:-false}"
 # Infisical VM is opt-in: the default stack uses OpenBao as the secrets
 # backend. Enable with --with-infisical or INFISICAL_VM=true.
@@ -233,6 +235,7 @@ Options:
   --skip-wireguard         Skip WireGuard deployment
   --skip-argocd            Skip ArgoCD deployment
   --skip-ceph-rgw          Skip Ceph RGW deployment
+  --skip-gitlab-ce         Skip the GitLab CE source-of-truth git server
   --skip-edge              Skip Edge VM deployment
   --with-infisical         Deploy the optional Infisical VM (default: skipped)
   --skip-gitlab-runner     Skip GitLab Runner VM (default: deployed when
@@ -261,6 +264,7 @@ while [[ $# -gt 0 ]]; do
     --skip-wireguard)     SKIP_WIREGUARD=true ;;
     --skip-argocd)        SKIP_ARGOCD=true ;;
     --skip-ceph-rgw)      SKIP_CEPH_RGW=true ;;
+  --skip-gitlab-ce)     SKIP_GITLAB_CE=true ;;
     --skip-edge)          SKIP_EDGE=true ;;
     --with-infisical)     SKIP_INFISICAL=false ;;
     --skip-gitlab-runner) SKIP_GITLAB_RUNNER=true ;;
@@ -1278,6 +1282,89 @@ if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
   fi
 else
   log_info "Skipping Ceph RGW (--skip-ceph-rgw)"
+fi
+
+# ---------------------------------------------------------------------------
+# 14a. GitLab CE (source-of-truth git server)
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
+  log_info "=== Deploying GitLab CE (source-of-truth git server) ==="
+  ensure_secret GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password "openssl rand -base64 24"
+  ensure_secret GITLAB_CE_KEYCLOAK_CLIENT_SECRET gitlab_ce_keycloak_client_secret "openssl rand -base64 32"
+
+  # Confidential OIDC client in Keycloak for GitLab (idempotent: create, or
+  # rotate the secret on the existing client so re-deploys keep working).
+  KEYCLOAK_ADMIN_PASSWORD=$(fetch_secret keycloak_admin_password 2>/dev/null || true)
+  if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" ]]; then
+    kc_script_b64=$(
+      export KC_PASS="$KEYCLOAK_ADMIN_PASSWORD" \
+             KC_SECRET="$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" \
+             KC_REALM="${KEYCLOAK_REALM:-homelab}" \
+             KC_DOMAIN="$DOMAIN"
+      jq -rn '
+        "set -e\n" +
+        "podman exec keycloak kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password \"\($ENV.KC_PASS)\" >/dev/null\n" +
+        "if podman exec keycloak kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | grep -q .; then\n" +
+        "  cid=$(podman exec keycloak kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
+        "  podman exec keycloak kcadm.sh update \"clients/\($cid)\" -r \"\($ENV.KC_REALM)\" -s enabled=true -s secret=\"\($ENV.KC_SECRET)\" >/dev/null\n" +
+        "  echo \"updated keycloak client gitlab-ce\"\n" +
+        "else\n" +
+        "  podman exec keycloak kcadm.sh create clients -r \"\($ENV.KC_REALM)\" \\\n" +
+        "    -s clientId=gitlab-ce -s enabled=true -s publicClient=false \\\n" +
+        "    -s secret=\"\($ENV.KC_SECRET)\" \\\n" +
+        "    -s \"redirectUris=[\\\"https://gitlab.\($ENV.KC_DOMAIN)/users/auth/openid_connect/callback\\\"]\" \\\n" +
+        "    -s \"webOrigins=[\\\"https://gitlab.\($ENV.KC_DOMAIN)\\\"]\" \\\n" +
+        "    -s standardFlowEnabled=true >/dev/null\n" +
+        "  echo \"created keycloak client gitlab-ce\"\n" +
+        "fi"
+      ' | base64 -w0
+    )
+    if ! run_on "$KEYCLOAK_IP" "echo ${kc_script_b64} | base64 -d | bash"; then
+      log_error "Failed to create/update the gitlab-ce Keycloak client"
+      exit 1
+    fi
+  else
+    log_warn "Keycloak admin password unavailable — skipping OIDC client setup (GitLab installs without SSO)"
+  fi
+
+  cd "$TERRAFORM_DIR/workspaces/gitlab-ce"
+  update_workspace_env gitlab-ce
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${GITLAB_CE_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=117
+  export TF_VAR_domain="gitlab.${DOMAIN}"
+  export TF_VAR_registry_domain="registry.gitlab.${DOMAIN}"
+  export TF_VAR_admin_password="${GITLAB_CE_ADMIN_PASSWORD}"
+  export TF_VAR_admin_email="admin@${DOMAIN}"
+  export TF_VAR_keycloak_issuer_url="https://auth.${DOMAIN}/realms/${KEYCLOAK_REALM:-homelab}"
+  export TF_VAR_keycloak_client_id="gitlab-ce"
+  export TF_VAR_keycloak_client_secret="${GITLAB_CE_KEYCLOAK_CLIENT_SECRET}"
+  export TF_VAR_backup_retention_days=7
+  export TF_VAR_software_version="$(jq -r '.["gitlab-ce"] // ""' "$REPO_ROOT/packages/services/versions.json")"
+  if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" || "$TF_VAR_software_version" == "null" ]]; then
+    log_error "No concrete gitlab-ce version pinned in packages/services/versions.json (got: ${TF_VAR_software_version})"
+    exit 1
+  fi
+  terraform_init
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$GITLAB_CE_IP"
+
+    log_info "Waiting for GitLab CE to become healthy (first boot runs migrations, this takes minutes)..."
+    if run_on "$GITLAB_CE_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080/users/sign_in >/dev/null 2>&1; then echo healthy; exit 0; fi; sleep 10; done; echo timeout; exit 1'"; then
+      log_info "GitLab CE is healthy at https://gitlab.${DOMAIN}"
+    else
+      log_error "GitLab CE did not become healthy — check: sudo journalctl -u gitlab-ce --no-pager | tail -50 (on ${GITLAB_CE_IP})"
+      exit 1
+    fi
+  fi
+else
+  log_info "Skipping GitLab CE (--skip-gitlab-ce)"
 fi
 
 # ---------------------------------------------------------------------------

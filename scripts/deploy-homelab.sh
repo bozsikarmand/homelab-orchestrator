@@ -368,7 +368,7 @@ destroy_existing_vms() {
   # TRANSITIONAL: 116 is the old runner slot (runner moved to 115). Kept so
   # the next destroy sweeps the leftover 116 automatically; remove 116 from
   # this list once the fleet has been redeployed on the new numbering.
-  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 150 199)
+  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 150 199)
 
   log_info "Stopping and destroying existing project VMs (excluding media LXC 100)..."
   # Space-separated on purpose: the remote shell word-splits this list. The old
@@ -448,6 +448,7 @@ WIREGUARD_IP="192.168.100.112"
 MONITORING_IP="192.168.100.109"
 ARGOCD_IP="192.168.100.113"
 CEPH_RGW_IP="192.168.100.114"
+GITLAB_CE_IP="192.168.100.117"
 OPENBAO_IP="192.168.100.101"
 
 configure_tunnel_routes() {
@@ -462,12 +463,14 @@ configure_tunnel_routes() {
     --arg rgw "rgw.${domain}" \
     --arg grafana "grafana.${domain}" \
     --arg openbao "openbao.${domain}" \
+    --arg gitlab "gitlab.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
     --arg argocd_service "http://${ARGOCD_IP}:30080" \
     --arg rgw_service "http://${CEPH_RGW_IP}:8080" \
     --arg grafana_service "http://${MONITORING_IP}:3000" \
     --arg openbao_service "https://${OPENBAO_IP}:8200" \
+    --arg gitlab_service "http://${GITLAB_CE_IP}:8080" \
     '{
       config: {
         ingress: [
@@ -477,6 +480,7 @@ configure_tunnel_routes() {
           {hostname: $rgw, service: $rgw_service},
           {hostname: $grafana, service: $grafana_service},
           {hostname: $openbao, service: $openbao_service, originRequest: {noTLSVerify: true}},
+          {hostname: $gitlab, service: $gitlab_service},
           {service: "http_status:404"}
         ]
       }
@@ -842,6 +846,7 @@ create_access_app "$CF_ACCOUNT_ID" "Homelab ArgoCD" "argocd.${DOMAIN}" "$CF_ACCE
 create_access_app "$CF_ACCOUNT_ID" "Homelab RGW" "rgw.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab Grafana" "grafana.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab OpenBao" "openbao.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab GitLab" "gitlab.${DOMAIN}" "$CF_ACCESS_EMAIL"
 
 # Generate VPN secrets
 VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX:-$(openssl rand -hex 32)}"

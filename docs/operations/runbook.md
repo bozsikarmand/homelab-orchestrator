@@ -53,6 +53,7 @@ Baseline operations guide for the Proxmox-based homelab stack deployed by
 | 113     | ArgoCD          | http://192.168.100.113:30080 | argocd.domain       | RHCK kernel (UEK lacks k3s iptables matches)                                                          |
 | 114     | Ceph RGW (demo) | http://192.168.100.114:8080  | rgw.domain          | demo S3; 8GB RAM required                                                                             |
 | 115     | GitLab Runner   | 192.168.100.115 (SSH only)   | no                  | CI runner; deploys when a runner token is resolvable                                                  |
+| 117     | GitLab CE       | http://192.168.100.117:8080  | gitlab.domain       | source-of-truth git server; SSH git on :2222 (VPN-only); registry on :5050 (VPN-only); 8GB RAM        |
 | 101*    | Infisical (opt) | http://192.168.100.101:8080  | no (add manually)   | OPTIONAL alternative to OpenBao (never both) — takes the OpenBao slot; deploy with `--with-infisical` |
 | 150     | Orchestrator    | http://192.168.100.150:3003  | orchestrator.domain | API + web (8082)                                                                                      |
 | 199     | bootstrap       | 192.168.100.199              | n/a                 | temporary; destroyed after deploy                                                                     |

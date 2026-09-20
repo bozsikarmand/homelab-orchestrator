@@ -1,0 +1,97 @@
+# GitLab CE Workspace - Terraform root module
+#
+# Self-hosted GitLab Community Edition as the source-of-truth git server.
+# Deployed by deploy-from-bootstrap.sh as part of the base stack (not via
+# the catalog): fixed VM slot 117 / 192.168.100.117, destroyed and
+# re-provisioned by the deploy lifecycle like every other base VM.
+#
+# Mirrors OUT to gitlab.com/GitHub are configured separately (see
+# docs/operations/source-of-truth-migration.md) — this workspace only
+# builds the VM and installs GitLab.
+
+module "cloud_init_gitlab_ce" {
+  source = "../../../../../homelab-core/infrastructure/terraform/modules/cloud-init-base"
+
+  hostname            = "homelab-gitlab-ce"
+  ssh_authorized_keys = var.ssh_public_keys
+  packages            = ["podman", "podman-compose", "firewalld", "curl", "jq"]
+  runcmd = [
+    "loginctl enable-linger deploy",
+    "systemctl enable --now firewalld",
+    "firewall-cmd --permanent --add-port=8080/tcp",
+    "firewall-cmd --permanent --add-port=5050/tcp",
+    "firewall-cmd --permanent --add-port=2222/tcp",
+    "firewall-cmd --reload",
+    "mkdir -p /opt/gitlab-ce && chown -R deploy:deploy /opt/gitlab-ce",
+    "touch /var/lib/cloud/instance/boot-finished",
+  ]
+}
+
+module "gitlab_ce_vm" {
+  source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
+
+  vm_name               = "homelab-gitlab-ce"
+  vm_id                 = var.vm_id
+  target_node           = var.proxmox_node
+  storage_pool          = var.storage_pool
+  ip_address            = var.ip_address
+  gateway               = var.gateway
+  cloud_init_ssh_keys   = var.ssh_public_keys
+  cloud_init_user_data  = module.cloud_init_gitlab_ce.user_data
+  cpu_cores             = 4
+  memory_mb             = 8192
+  disk_size             = "250G"
+  cloud_image_datastore = var.cloud_image_datastore
+  cloud_init_datastore  = var.cloud_init_datastore
+  ssh_private_key_path  = var.ssh_private_key_path
+  ssh_jump_host         = var.ssh_jump_host
+  ssh_bastion_user      = var.ssh_bastion_user
+  ssh_bastion_key_path  = var.ssh_bastion_key_path
+  network_bridge        = var.network_bridge
+  tags                  = ["homelab", "base-infra", "gitlab-ce", "terraform"]
+}
+
+module "provisioner_gitlab_ce" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-gitlab-ce"
+  depends_on = [module.gitlab_ce_vm]
+
+  ssh_host                 = module.gitlab_ce_vm.ip_address
+  ssh_private_key_path     = var.ssh_private_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
+
+  domain                   = var.domain
+  registry_domain          = var.registry_domain
+  admin_password           = var.admin_password
+  admin_email              = var.admin_email
+  gitlab_version           = var.software_version
+  ssh_shell_port           = 2222
+  web_host_port            = 8080
+  registry_host_port       = 5050
+  keycloak_issuer_url      = var.keycloak_issuer_url
+  keycloak_client_id       = var.keycloak_client_id
+  keycloak_client_secret   = var.keycloak_client_secret
+  smtp_host                = var.smtp_host
+  smtp_port                = var.smtp_port
+  smtp_user                = var.smtp_user
+  smtp_password            = var.smtp_password
+  smtp_domain              = var.smtp_domain
+  backup_retention_days    = var.backup_retention_days
+  restic_repository        = var.restic_repository
+  restic_password          = var.restic_password
+  restic_aws_access_key_id = var.restic_aws_access_key_id
+  restic_aws_secret_access_key = var.restic_aws_secret_access_key
+}
+
+output "vm_ip" {
+  value = module.gitlab_ce_vm.ip_address
+}
+
+output "vm_id" {
+  value = module.gitlab_ce_vm.vm_id
+}
+
+output "web_url" {
+  value = "https://${var.domain}"
+}
