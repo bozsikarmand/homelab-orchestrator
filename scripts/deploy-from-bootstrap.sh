@@ -62,9 +62,11 @@ POWERDNS_IP="192.168.100.111"
 WIREGUARD_IP="192.168.100.112"
 ARGOCD_IP="192.168.100.113"
 CEPH_RGW_IP="192.168.100.114"
-INFISICAL_IP="192.168.100.115"
+# Infisical is an ALTERNATIVE secrets backend to OpenBao (never both), so it
+# takes over the OpenBao slot (101) instead of having its own.
+INFISICAL_IP="192.168.100.101"
 INFISICAL_DOMAIN="infisical.${DOMAIN}"
-GITLAB_RUNNER_IP="192.168.100.116"
+GITLAB_RUNNER_IP="192.168.100.115"
 
 # ---------------------------------------------------------------------------
 # Optional service skip flags (overridden by CLI flags below)
@@ -1291,7 +1293,7 @@ if [[ "$SKIP_INFISICAL" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_vm_id=115
+  export TF_VAR_vm_id=101
   export TF_VAR_infisical_domain="${INFISICAL_DOMAIN}"
   terraform_init
   terraform_run
@@ -1378,7 +1380,7 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_vm_id=116
+  export TF_VAR_vm_id=115
   export TF_VAR_gitlab_url="${GITLAB_RUNNER_URL:-https://gitlab.com}"
   export TF_VAR_runner_token="${GITLAB_RUNNER_TOKEN}"
   export TF_VAR_runner_description="${GITLAB_RUNNER_DESCRIPTION:-homelab-runner}"
