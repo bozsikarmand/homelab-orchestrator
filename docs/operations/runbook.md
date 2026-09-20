@@ -97,9 +97,16 @@ scripts/deploy-homelab.sh --destroy --config ~/.config/homelab/deploy-config.jso
 API token (scoped: Tunnel:Edit, Access:Apps Write, DNS:Edit), Proxmox API
 token, storage pools, secrets backend, clone source. Secrets are never printed.
 
-Optional `gitlab_runner` keys (`token`, `url`, `tags`, `description`): when
-`gitlab_runner.token` is set, the bootstrap also provisions the GitLab Runner
-VM (116) and registers it against the given GitLab instance. Since the runner
+Optional `gitlab_runner` keys (`token`, `url`, `tags`, `description`,
+`api_token`, `project_id`): when a runner token is resolvable, the bootstrap
+also provisions the GitLab Runner VM (116) and registers it against the given
+GitLab instance. Token precedence: `gitlab_runner.token` in this config →
+token file → `gitlab_runner_token` in the secrets backend → **automatic
+provisioning via the GitLab API** (`api_token` = PAT with `api` scope and
+maintainer on the project; `project_id` may be numeric or `namespace/project`)
+— the freshly minted `glrt-` token is stored in the secrets backend, so a
+full destroy+deploy needs no hand-made UI token as long as the PAT is in the
+config. Since the runner
 is part of the `--destroy` list, a redeploy rebuilds it from scratch and
 re-registers with the reused token — remove the stale (old-VM) runner entry
 in the GitLab UI afterwards.

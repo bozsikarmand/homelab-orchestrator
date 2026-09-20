@@ -1315,9 +1315,12 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 14c. GitLab Runner (optional, deploys when GITLAB_RUNNER_TOKEN is set)
+# 14c. GitLab Runner (optional, deploys when a runner token can be resolved)
+# Token precedence: deploy config (gitlab_runner.token) -> token file ->
+# secrets backend (gitlab_runner_token) -> GitLab API provisioning with a
+# PAT (gitlab_runner.api_token + gitlab_runner.project_id).
 # ---------------------------------------------------------------------------
-if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]]; }; then
+if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; }; }; then
   log_info "=== Deploying GitLab Runner ==="
 
   # Fall back to the token file materialized by `bws-secrets.sh fetch`.
@@ -1333,9 +1336,39 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
     echo "Stored gitlab_runner_token in ${SECRETS_BACKEND}"
   else
     GITLAB_RUNNER_TOKEN=$(fetch_secret gitlab_runner_token 2>/dev/null || true)
-    echo "Reusing gitlab_runner_token from ${SECRETS_BACKEND}"
+    if [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+      echo "Reusing gitlab_runner_token from ${SECRETS_BACKEND}"
+    fi
+  fi
+
+  # Last resort: provision a fresh project runner via the GitLab API. Needed
+  # because a full destroy+deploy wipes the secrets backend — without this
+  # every fresh cycle would need a hand-made UI token. Requires a PAT with
+  # api scope + maintainer on the project (config keys gitlab_runner.api_token
+  # and gitlab_runner.project_id, which may be numeric id or "ns/project").
+  if [[ -z "${GITLAB_RUNNER_TOKEN:-}" && -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; then
+    log_info "No stored runner token — creating a project runner via the GitLab API..."
+    encoded_project=$(jq -rn --arg p "$GITLAB_RUNNER_PROJECT_ID" '$p | @uri')
+    runner_resp=$(curl -sfS --request POST \
+      --header "PRIVATE-TOKEN: ${GITLAB_RUNNER_API_TOKEN}" \
+      --data "runner_type=project_type" \
+      --data-urlencode "tag_list=${GITLAB_RUNNER_TAGS:-homelab,podman}" \
+      --data-urlencode "description=${GITLAB_RUNNER_DESCRIPTION:-homelab-runner}" \
+      "${GITLAB_RUNNER_URL:-https://gitlab.com}/api/v4/projects/${encoded_project}/runners" 2>/dev/null || true)
+    GITLAB_RUNNER_TOKEN=$(jq -r '.token // empty' <<< "$runner_resp" 2>/dev/null || true)
+    if [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+      store_secret gitlab_runner_token "$GITLAB_RUNNER_TOKEN"
+      echo "Created runner via the GitLab API and stored gitlab_runner_token in ${SECRETS_BACKEND}"
+    else
+      log_warn "GitLab API runner creation failed (check the PAT's api scope, project access and project id) — skipping the runner VM"
+    fi
   fi
   export GITLAB_RUNNER_TOKEN
+
+  # Without a resolvable token the runner workspace must not run at all.
+  if [[ -z "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+    log_warn "Skipping GitLab Runner VM (no token resolvable)"
+  else
 
   cd "$TERRAFORM_DIR/workspaces/gitlab-runner"
   update_workspace_env gitlab-runner
@@ -1375,8 +1408,9 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
       exit 1
     fi
   fi
+  fi  # token resolved (inner guard around the whole runner workspace)
 else
-  log_info "Skipping GitLab Runner (no gitlab_runner.token in the deploy config or the secrets backend; enable with --skip-gitlab-runner=false once set)"
+  log_info "Skipping GitLab Runner (no token in the deploy config, the secrets backend, or the GitLab API credentials; set gitlab_runner.token / api_token + project_id, or use --skip-gitlab-runner=false once set)"
 fi
 
 # ---------------------------------------------------------------------------
