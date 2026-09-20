@@ -57,12 +57,24 @@ remain the live origin until every phase below is verified.
    - local → GitHub: `scripts/mirror-sync.sh` from cron on the runner VM
      (SSH deploy keys, write, one per GitHub repo; `/etc/homelab/mirror-repos.conf`
      maps `local-group/repo → github-org/repo`).
-4. **Runner re-registration** — register VM 115 against the local instance.
-   From here the deploy config uses
-   `gitlab_runner.url: "https://git.<domain>"` with `group_id` + a
-   **group access token** (free on self-managed) — the `"token"` key leaves
-   the deploy config, the API path in `deploy-from-bootstrap.sh` provisions
-   runners automatically. Delete the stale runner entry on gitlab.com.
+4. **Runner re-registration** — the local token is already provisioned:
+   the deploy flow created an instance runner on the local GitLab and stored
+   its token in OpenBao as `gitlab_local_runner_token`. Flip in the deploy
+   config:
+
+   ```json
+   "gitlab_runner": {
+     "url": "https://gitlab.<domain>",
+     "token": "<the gitlab_local_runner_token from OpenBao>"
+   }
+   ```
+
+   then re-run the deploy (no destroy) so VM 115 re-registers. Remove the
+   `"url": "https://gitlab.com"` default and the old config token. Delete
+   the stale runner entry on gitlab.com. (Instance-wide `gitlab_runner_token`
+   API automation is unnecessary here — the Rails-console token is already
+   in the backend.)
+
 5. **Workflow cutover** — repoint workstation remotes to the local GitLab;
    gitlab.com/GitHub are read-only mirrors from now on.
 6. **Docs** — update the remotes section of each repo's AGENTS.md/CLAUDE.md

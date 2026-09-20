@@ -1362,6 +1362,25 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
       log_error "GitLab CE did not become healthy — check: sudo journalctl -u gitlab-ce --no-pager | tail -50 (on ${GITLAB_CE_IP})"
       exit 1
     fi
+
+    # Pre-provision the LOCAL runner token (instance runner). The runner VM
+    # still registers against gitlab.com until the repo migration flips it —
+    # switching now would leave the gitlab.com repos without CI. Stored under
+    # its own key so the flip is a one-line config change (see
+    # docs/operations/source-of-truth-migration.md phase 4). Reused once
+    # stored so re-deploys do not pile up runner entries in the local GitLab.
+    GITLAB_LOCAL_RUNNER_TOKEN=$(fetch_secret gitlab_local_runner_token 2>/dev/null || true)
+    if [[ -n "$GITLAB_LOCAL_RUNNER_TOKEN" ]]; then
+      echo "Reusing gitlab_local_runner_token from ${SECRETS_BACKEND}"
+    else
+      log_info "Creating the local GitLab runner token (instance runner)..."
+      if GITLAB_LOCAL_RUNNER_TOKEN=$(run_on "$GITLAB_CE_IP" "sudo /opt/install/scripts/create-runner-token.sh homelab-runner" 2>/dev/null); then
+        store_secret gitlab_local_runner_token "$GITLAB_LOCAL_RUNNER_TOKEN"
+        echo "Stored gitlab_local_runner_token in ${SECRETS_BACKEND}"
+      else
+        log_warn "Could not create the local runner token (non-fatal) — retry later with: sudo /opt/install/scripts/create-runner-token.sh homelab-runner (on ${GITLAB_CE_IP})"
+      fi
+    fi
   fi
 else
   log_info "Skipping GitLab CE (--skip-gitlab-ce)"
