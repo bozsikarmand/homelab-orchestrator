@@ -87,10 +87,13 @@ load_config_file() {
     export GITLAB_RUNNER_URL="${GITLAB_RUNNER_URL:-$(jq -r '.gitlab_runner.url // empty' <<< "$json")}"
     export GITLAB_RUNNER_TAGS="${GITLAB_RUNNER_TAGS:-$(jq -r '.gitlab_runner.tags // empty' <<< "$json")}"
     export GITLAB_RUNNER_DESCRIPTION="${GITLAB_RUNNER_DESCRIPTION:-$(jq -r '.gitlab_runner.description // empty' <<< "$json")}"
-    # GitLab API provisioning (PAT with api scope; project id may be numeric
-    # or "namespace/project") — lets a full destroy+deploy mint its own
-    # runner token instead of requiring a hand-made one after every wipe.
+    # GitLab API provisioning (access token with api scope) — lets a full
+    # destroy+deploy mint its own runner token instead of requiring a
+    # hand-made one after every wipe. group_id (namespace) is preferred: the
+    # runner is then shared by all repos in it; project_id binds it to one
+    # repo. A group access token is scoped to the group, unlike a PAT.
     export GITLAB_RUNNER_API_TOKEN="${GITLAB_RUNNER_API_TOKEN:-$(jq -r '.gitlab_runner.api_token // empty' <<< "$json")}"
+    export GITLAB_RUNNER_GROUP_ID="${GITLAB_RUNNER_GROUP_ID:-$(jq -r '.gitlab_runner.group_id // empty' <<< "$json")}"
     export GITLAB_RUNNER_PROJECT_ID="${GITLAB_RUNNER_PROJECT_ID:-$(jq -r '.gitlab_runner.project_id // empty' <<< "$json")}"
   fi
 }
@@ -1283,6 +1286,7 @@ export GITLAB_RUNNER_URL="${GITLAB_RUNNER_URL:-}"
 export GITLAB_RUNNER_TAGS="${GITLAB_RUNNER_TAGS:-}"
 export GITLAB_RUNNER_DESCRIPTION="${GITLAB_RUNNER_DESCRIPTION:-}"
 export GITLAB_RUNNER_API_TOKEN="${GITLAB_RUNNER_API_TOKEN:-}"
+export GITLAB_RUNNER_GROUP_ID="${GITLAB_RUNNER_GROUP_ID:-}"
 export GITLAB_RUNNER_PROJECT_ID="${GITLAB_RUNNER_PROJECT_ID:-}"
 EOF
 

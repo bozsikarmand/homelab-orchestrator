@@ -1319,10 +1319,13 @@ fi
 # ---------------------------------------------------------------------------
 # 14c. GitLab Runner (optional, deploys when a runner token can be resolved)
 # Token precedence: deploy config (gitlab_runner.token) -> token file ->
-# secrets backend (gitlab_runner_token) -> GitLab API provisioning with a
-# PAT (gitlab_runner.api_token + gitlab_runner.project_id).
+# secrets backend (gitlab_runner_token) -> GitLab API provisioning with an
+# access token (gitlab_runner.api_token + gitlab_runner.group_id OR
+# gitlab_runner.project_id). A group runner is shared by every repo in the
+# namespace (homelab-core, -orchestrator, -docs, future repos); a project
+# runner is bound to one repo only.
 # ---------------------------------------------------------------------------
-if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; }; }; then
+if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; } || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; }; }; then
   log_info "=== Deploying GitLab Runner ==="
 
   # Fall back to the token file materialized by `bws-secrets.sh fetch`.
@@ -1343,20 +1346,30 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
     fi
   fi
 
-  # Last resort: provision a fresh project runner via the GitLab API. Needed
-  # because a full destroy+deploy wipes the secrets backend — without this
-  # every fresh cycle would need a hand-made UI token. Requires a PAT with
-  # api scope + maintainer on the project (config keys gitlab_runner.api_token
-  # and gitlab_runner.project_id, which may be numeric id or "ns/project").
-  if [[ -z "${GITLAB_RUNNER_TOKEN:-}" && -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; then
-    log_info "No stored runner token — creating a project runner via the GitLab API..."
-    encoded_project=$(jq -rn --arg p "$GITLAB_RUNNER_PROJECT_ID" '$p | @uri')
+  # Last resort: provision a fresh runner via the GitLab API. Needed because
+  # a full destroy+deploy wipes the secrets backend — without this every fresh
+  # cycle would need a hand-made UI token. Prefer a GROUP runner (group_id =
+  # the namespace, e.g. the personal namespace holding all homelab repos) so
+  # every repo shares it; fall back to a project runner when only project_id
+  # is set. The api_token needs api scope + maintainer on that scope; a group
+  # access token (namespace Settings -> Access Tokens) is scoped to the group
+  # and is the safest fit for a personal-namespace setup.
+  if [[ -z "${GITLAB_RUNNER_TOKEN:-}" && -n "${GITLAB_RUNNER_API_TOKEN:-}" ]] && { [[ -n "${GITLAB_RUNNER_GROUP_ID:-}" ]] || [[ -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; }; then
+    if [[ -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; then
+      log_info "No stored runner token — creating a GROUP runner via the GitLab API (namespace: ${GITLAB_RUNNER_GROUP_ID})..."
+      runner_scope="groups/$(jq -rn --arg p "$GITLAB_RUNNER_GROUP_ID" '$p | @uri')"
+      runner_type="group_type"
+    else
+      log_info "No stored runner token — creating a project runner via the GitLab API..."
+      runner_scope="projects/$(jq -rn --arg p "$GITLAB_RUNNER_PROJECT_ID" '$p | @uri')"
+      runner_type="project_type"
+    fi
     runner_resp=$(curl -sfS --request POST \
       --header "PRIVATE-TOKEN: ${GITLAB_RUNNER_API_TOKEN}" \
-      --data "runner_type=project_type" \
+      --data "runner_type=${runner_type}" \
       --data-urlencode "tag_list=${GITLAB_RUNNER_TAGS:-homelab,podman}" \
       --data-urlencode "description=${GITLAB_RUNNER_DESCRIPTION:-homelab-runner}" \
-      "${GITLAB_RUNNER_URL:-https://gitlab.com}/api/v4/projects/${encoded_project}/runners" 2>/dev/null || true)
+      "${GITLAB_RUNNER_URL:-https://gitlab.com}/api/v4/${runner_scope}/runners" 2>/dev/null || true)
     GITLAB_RUNNER_TOKEN=$(jq -r '.token // empty' <<< "$runner_resp" 2>/dev/null || true)
     if [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
       store_secret gitlab_runner_token "$GITLAB_RUNNER_TOKEN"

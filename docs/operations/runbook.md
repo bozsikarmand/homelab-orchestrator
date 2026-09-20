@@ -99,15 +99,22 @@ API token (scoped: Tunnel:Edit, Access:Apps Write, DNS:Edit), Proxmox API
 token, storage pools, secrets backend, clone source. Secrets are never printed.
 
 Optional `gitlab_runner` keys (`token`, `url`, `tags`, `description`,
-`api_token`, `project_id`): when a runner token is resolvable, the bootstrap
-also provisions the GitLab Runner VM (115) and registers it against the given
-GitLab instance. Token precedence: `gitlab_runner.token` in this config →
-token file → `gitlab_runner_token` in the secrets backend → **automatic
-provisioning via the GitLab API** (`api_token` = PAT with `api` scope and
-maintainer on the project; `project_id` may be numeric or `namespace/project`)
-— the freshly minted `glrt-` token is stored in the secrets backend, so a
-full destroy+deploy needs no hand-made UI token as long as the PAT is in the
-config. Since the runner
+`api_token`, `group_id`, `project_id`): when a runner token is resolvable, the
+bootstrap also provisions the GitLab Runner VM (115) and registers it against
+the given GitLab instance. Token precedence: `gitlab_runner.token` in this
+config → token file → `gitlab_runner_token` in the secrets backend →
+**automatic provisioning via the GitLab API**. For the API path prefer
+`group_id` (the namespace, e.g. the personal namespace holding all homelab
+repos): the runner becomes a **group runner shared by every repo in the
+namespace** — homelab-core, -orchestrator, -docs and any future repo — which
+matches how the hand-made runner works today. `project_id` (numeric or
+`namespace/project`) creates a runner bound to that single repo instead. The
+`api_token` needs `api` scope + maintainer on the chosen scope; a **group
+access token** (namespace Settings → Access Tokens) is scoped to the group —
+unlike a personal access token, which would reach the whole account — and is
+the safest fit here. The freshly minted `glrt-` token is stored in the secrets
+backend, so a full destroy+deploy needs no hand-made UI token as long as an
+access token is in the config. Since the runner
 is part of the `--destroy` list, a redeploy rebuilds it from scratch and
 re-registers with the reused token — remove the stale (old-VM) runner entry
 in the GitLab UI afterwards.
