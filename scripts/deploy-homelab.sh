@@ -362,7 +362,10 @@ destroy_existing_vms() {
   local node="$1"
   local bastion_key="$2"
   local pm_host="$3"
-  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 150 199)
+  # TRANSITIONAL: 116 is the old runner slot (runner moved to 115). Kept so
+  # the next destroy sweeps the leftover 116 automatically; remove 116 from
+  # this list once the fleet has been redeployed on the new numbering.
+  local vm_ids=(101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 150 199)
 
   log_info "Stopping and destroying existing project VMs (excluding media LXC 100)..."
   # Space-separated on purpose: the remote shell word-splits this list. The old
