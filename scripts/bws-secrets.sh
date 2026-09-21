@@ -28,6 +28,10 @@
 #   homelab-ssh-terraform-deploy   persistent VM access key
 #   homelab-ssh-gitlab-deploy-key  git clone key
 #   homelab-cf-tunnel-token        cached Cloudflare tunnel token
+#   homelab-gitlab-runner-token    runner registration token (file form)
+#   homelab-r2-access-key-id       R2 bucket API token id (gitlab-ce backups)
+#   homelab-r2-secret-access-key   R2 bucket API token secret
+#   homelab-gitlab-ce-restic-password  restic repository password
 #
 set -euo pipefail
 
@@ -80,6 +84,9 @@ FILES=(
   "homelab-ssh-gitlab-deploy-key:$HOME/.ssh/gitlab-deploy-key:600"
   "homelab-cf-tunnel-token:$SECRETS_DIR/cf-tunnel-token:600"
   "homelab-gitlab-runner-token:$SECRETS_DIR/gitlab-runner-token:600"
+  "homelab-r2-access-key-id:$SECRETS_DIR/r2-access-key-id:600"
+  "homelab-r2-secret-access-key:$SECRETS_DIR/r2-secret-access-key:600"
+  "homelab-gitlab-ce-restic-password:$SECRETS_DIR/gitlab-ce-restic-password:600"
 )
 
 # key -> secret id lookup from the project listing (JSON: [{id,key,...}])
@@ -123,8 +130,20 @@ case "$CMD" in
     log "push complete"
     ;;
   fetch)
+    # Optional key filter: `fetch homelab-r2-access-key-id ...` syncs only
+    # the named secrets (used by deploy-homelab for the granular secrets
+    # that intentionally do NOT live in the deploy-config blob).
+    WANTED=()
+    if [[ $# -gt 0 ]]; then
+      WANTED=("$@")
+    fi
     for entry in "${FILES[@]}"; do
       key="${entry%%:*}"; rest="${entry#*:}"; path="${rest%:*}"; mode="${rest##*:}"
+      if [[ ${#WANTED[@]} -gt 0 ]]; then
+        skip=1
+        for w in "${WANTED[@]}"; do [[ "$w" == "$key" ]] && skip=0; done
+        [[ $skip -eq 1 ]] && continue
+      fi
       id="$(secret_id_by_key "$key")"
       [[ -n "$id" ]] || { log "skip $key (not in BWS)"; continue; }
       mkdir -p "$(dirname "$path")"

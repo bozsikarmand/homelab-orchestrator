@@ -189,6 +189,23 @@ if [[ -n "$CONFIG_FILE" ]]; then
   load_config_file "$CONFIG_FILE"
 fi
 
+# Granular R2/restic secrets: these intentionally do NOT live in the
+# deploy-config blob — they are their own BWS entries (single source of
+# truth per secret). Fetch them on demand even when a local config exists.
+if [[ -n "${BWS_ACCESS_TOKEN:-}" && -n "${BWS_ORGANIZATION_ID:-}" && -x "$REPO_ROOT/scripts/bws-secrets.sh" ]]; then
+  if [[ ! -s "$SECRETS_DIR/r2-access-key-id" || ! -s "$SECRETS_DIR/r2-secret-access-key" || ! -s "$SECRETS_DIR/gitlab-ce-restic-password" ]]; then
+    "$REPO_ROOT/scripts/bws-secrets.sh" fetch \
+      homelab-r2-access-key-id homelab-r2-secret-access-key homelab-gitlab-ce-restic-password || {
+      log_error "failed to fetch the R2/restic secrets from Bitwarden Secrets Manager"
+      exit 1
+    }
+  fi
+  [[ -s "$SECRETS_DIR/r2-access-key-id" ]] && GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID=$(tr -d '[:space:]' < "$SECRETS_DIR/r2-access-key-id")
+  [[ -s "$SECRETS_DIR/r2-secret-access-key" ]] && GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY=$(tr -d '[:space:]' < "$SECRETS_DIR/r2-secret-access-key")
+  [[ -s "$SECRETS_DIR/gitlab-ce-restic-password" ]] && GITLAB_CE_RESTIC_PASSWORD=$(cat "$SECRETS_DIR/gitlab-ce-restic-password")
+  export GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY GITLAB_CE_RESTIC_PASSWORD
+fi
+
 # Prompt the user on /dev/tty so prompts remain visible even when stdout and
 # stderr are being logged to a file. Fall back to stdin/stdout if no tty.
 # If the target variable is already non-empty (e.g. from --config), skip the prompt.
