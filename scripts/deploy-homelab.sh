@@ -43,9 +43,14 @@ while [[ $# -gt 0 ]]; do
       DESTROY_ONLY=true
       shift
       ;;
+    --destroy-force)
+      DESTROY_ONLY=true
+      DESTROY_FORCE=true
+      shift
+      ;;
     *)
       echo "[ERROR] Unknown argument: $1" >&2
-      echo "Usage: $0 [--config <file>] [--destroy]" >&2
+      echo "Usage: $0 [--config <file>] [--destroy] [--destroy-force]" >&2
       exit 1
       ;;
   esac
@@ -82,6 +87,14 @@ load_config_file() {
   # above turns it into a GITLAB_RUNNER JSON string the bootstrap cannot use,
   # so map the fields explicitly. A legacy top-level "gitlab_runner_token"
   # scalar still wins via the flatten + the :- fallbacks below.
+  # gitlab_ce offsite backup (restic) — the destroy gate and the nightly VM
+  # cron both use these; without them a full destroy is unrecoverable.
+  if jq -e '.gitlab_ce | type == "object"' <<< "$json" >/dev/null 2>&1; then
+    export GITLAB_CE_RESTIC_REPOSITORY="${GITLAB_CE_RESTIC_REPOSITORY:-$(jq -r '.gitlab_ce.restic_repository // empty' <<< "$json")}"
+    export GITLAB_CE_RESTIC_PASSWORD="${GITLAB_CE_RESTIC_PASSWORD:-$(jq -r '.gitlab_ce.restic_password // empty' <<< "$json")}"
+    export GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-$(jq -r '.gitlab_ce.restic_aws_access_key_id // empty' <<< "$json")}"
+    export GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-$(jq -r '.gitlab_ce.restic_aws_secret_access_key // empty' <<< "$json")}"
+  fi
   if jq -e '.gitlab_runner | type == "object"' <<< "$json" >/dev/null 2>&1; then
     export GITLAB_RUNNER_TOKEN="${GITLAB_RUNNER_TOKEN:-$(jq -r '.gitlab_runner.token // empty' <<< "$json")}"
     export GITLAB_RUNNER_URL="${GITLAB_RUNNER_URL:-$(jq -r '.gitlab_runner.url // empty' <<< "$json")}"
@@ -712,11 +725,54 @@ check_cf_tunnel_permissions() {
     exit 1
   fi
 }
+# Gate a full destroy on the freshness of the GitLab CE offsite backup: the
+# VM carries the only copy of the git server data between cycles, so we only
+# destroy it when the restic snapshot is recent. Override with
+# --destroy-force ONLY if you accept unrecoverable GitLab data loss.
+check_gitlab_backup_freshness() {
+  local max_age_hours=26
+  if [[ -z "${GITLAB_CE_RESTIC_REPOSITORY:-}" ]]; then
+    log_warn "gitlab-ce offsite backup is NOT configured — a full destroy makes the GitLab data unrecoverable."
+    log_warn "Set gitlab_ce.restic_repository (+ credentials) in the deploy config, or re-run with --destroy-force."
+    exit 1
+  fi
+  if ! command -v restic >/dev/null 2>&1; then
+    log_error "restic is not installed on this workstation — cannot verify the gitlab-ce backup freshness."
+    log_error "Install restic, or re-run with --destroy-force if you accept the data-loss risk."
+    exit 1
+  fi
+  local latest_ts
+  latest_ts=$(RESTIC_PASSWORD="${GITLAB_CE_RESTIC_PASSWORD:-}" \
+    AWS_ACCESS_KEY_ID="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}" \
+    AWS_SECRET_ACCESS_KEY="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}" \
+    restic -r "${GITLAB_CE_RESTIC_REPOSITORY}" snapshots --json 2>/dev/null | jq -r '[.[] | .time] | max // empty')
+  if [[ -z "$latest_ts" ]]; then
+    log_error "No restic snapshot found in ${GITLAB_CE_RESTIC_REPOSITORY} — refusing to destroy the GitLab data."
+    log_error "Run a backup first (the VM cron runs nightly), or re-run with --destroy-force."
+    exit 1
+  fi
+  local latest_epoch now_epoch age_hours
+  latest_epoch=$(date -d "$latest_ts" +%s 2>/dev/null || echo 0)
+  now_epoch=$(date +%s)
+  age_hours=$(( (now_epoch - latest_epoch) / 3600 ))
+  if (( age_hours > max_age_hours )); then
+    log_error "The newest gitlab-ce backup is ${age_hours}h old (limit ${max_age_hours}h) — refusing to destroy."
+    log_error "Trigger a fresh backup (sudo /opt/gitlab-ce/backup-gitlab.sh on the VM), or use --destroy-force."
+    exit 1
+  fi
+  log_info "gitlab-ce offsite backup is ${age_hours}h old — within the ${max_age_hours}h destroy gate."
+}
+
 # --destroy runs BEFORE any Cloudflare API work: destroying VMs must never
 # depend on the CF API (a transient 524/permission hiccup once aborted the
 # destroy and left the stack half-deleted). Uses the agent-served bastion key
 # (offer the .pub identity so no passphrase prompt is needed).
 if [[ "$DESTROY_ONLY" == "true" ]]; then
+  if [[ "${DESTROY_FORCE:-false}" != "true" ]]; then
+    check_gitlab_backup_freshness
+  else
+    log_warn "--destroy-force: skipping the gitlab-ce backup freshness gate."
+  fi
   EARLY_BASTION="${BASTION_KEY:-$HOME/.ssh/homeserver}"
   EARLY_PM_HOST="${PM_API_URL#https://}"
   EARLY_PM_HOST="${EARLY_PM_HOST%%:*}"
@@ -1290,6 +1346,12 @@ export GITLAB_RUNNER_DESCRIPTION="${GITLAB_RUNNER_DESCRIPTION:-}"
 export GITLAB_RUNNER_API_TOKEN="${GITLAB_RUNNER_API_TOKEN:-}"
 export GITLAB_RUNNER_GROUP_ID="${GITLAB_RUNNER_GROUP_ID:-}"
 export GITLAB_RUNNER_PROJECT_ID="${GITLAB_RUNNER_PROJECT_ID:-}"
+# gitlab-ce offsite backup (restic) — forwarded to the bootstrap so the 14a
+# workspace wires the nightly backup cron on the VM.
+export GITLAB_CE_RESTIC_REPOSITORY="${GITLAB_CE_RESTIC_REPOSITORY:-}"
+export GITLAB_CE_RESTIC_PASSWORD="${GITLAB_CE_RESTIC_PASSWORD:-}"
+export GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}"
+export GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}"
 EOF
 
 # ---------------------------------------------------------------------------

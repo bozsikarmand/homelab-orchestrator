@@ -1351,6 +1351,10 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   export TF_VAR_keycloak_client_id="gitlab-ce"
   export TF_VAR_keycloak_client_secret="${GITLAB_CE_KEYCLOAK_CLIENT_SECRET}"
   export TF_VAR_backup_retention_days=7
+  export TF_VAR_restic_repository="${GITLAB_CE_RESTIC_REPOSITORY:-}"
+  export TF_VAR_restic_password="${GITLAB_CE_RESTIC_PASSWORD:-}"
+  export TF_VAR_restic_aws_access_key_id="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}"
+  export TF_VAR_restic_aws_secret_access_key="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}"
   export TF_VAR_software_version="$(jq -r '.["gitlab-ce"] // ""' "$REPO_ROOT/packages/services/versions.json")"
   if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" || "$TF_VAR_software_version" == "null" ]]; then
     log_error "No concrete gitlab-ce version pinned in packages/services/versions.json (got: ${TF_VAR_software_version})"

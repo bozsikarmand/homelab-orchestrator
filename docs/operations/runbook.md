@@ -125,6 +125,33 @@ The token is stored in the secrets backend (`gitlab_runner_token`) — a config
 token is stored on first deploy; re-deploys without a config token reuse the
 stored one, keeping the same runner registration.
 
+## GitLab CE data protection (destroy gate)
+
+The GitLab CE (116) is **destroyed and rebuilt on every full cycle** like
+every other VM — no exceptions (immutable infrastructure: fresh OS, pinned
+image, rotated secrets). The data survives through **backups, not through
+VM survival**:
+
+- **Nightly backup**: the installer configures a 02:00 cron on the VM
+  (`/opt/gitlab-ce/backup-gitlab.sh`) that runs `gitlab-backup create`,
+  archives `gitlab.rb`/`gitlab-secrets.json`, and syncs everything to a
+  restic repository when one is configured.
+- **Config**: set `gitlab_ce.restic_repository`, `gitlab_ce.restic_password`
+  and (for s3:) `gitlab_ce.restic_aws_access_key_id` /
+  `gitlab_ce.restic_aws_secret_access_key` in the deploy config. The 14a
+  workspace forwards them to the VM.
+- **Destroy gate**: `--destroy` refuses to run unless the newest restic
+  snapshot is younger than 26 hours (freshness check runs on the
+  workstation; restic must be installed). `--destroy-force` skips the gate
+  and accepts unrecoverable GitLab data loss.
+- **Restore** (deliberate, manual): provision the fresh GitLab, then on the
+  VM — `restic restore <snapshot>:/opt/gitlab-ce/backups/archive/latest`
+  into `/opt/gitlab-ce/data/backups/`, copy the archived `gitlab.rb` and
+  `gitlab-secrets.json` back into `/opt/gitlab-ce/config/`, then
+  `podman exec gitlab-ce gitlab-backup restore BACKUP=dump` and reconfigure.
+  Until the repos are migrated in, gitlab.com/GitHub remain the offsite
+  copies of the source code itself.
+
 ## Post-deploy checklist (per environment)
 
 Steps 1, 2 and 4 below are **automated**: `deploy-from-bootstrap.sh` runs
