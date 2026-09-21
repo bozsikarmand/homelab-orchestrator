@@ -31,6 +31,19 @@ variable "keycloak_admin_user" {
   default     = "admin"
 }
 
+variable "orchestrator_admin_email" {
+  description = "Permanent realm admin email (created by the provisioner)"
+  type        = string
+  default     = ""
+}
+
+variable "orchestrator_admin_password" {
+  description = "Permanent realm admin password (from the secrets backend)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "keycloak_admin_password" {
   description = "Admin password"
   type        = string
@@ -189,6 +202,10 @@ module "provisioner_keycloak" {
   domain                   = var.keycloak_hostname
   admin_user               = var.keycloak_admin_user
   admin_password           = var.keycloak_admin_password
+  # Permanent realm admin — Keycloak 26 removes the bootstrap admin after
+  # provisioning, so the provisioner must create this itself.
+  orchestrator_admin_email    = var.orchestrator_admin_email
+  orchestrator_admin_password = var.orchestrator_admin_password
   db_password              = var.keycloak_db_password
   db_host                  = var.keycloak_db_host
   db_port                  = var.keycloak_db_port

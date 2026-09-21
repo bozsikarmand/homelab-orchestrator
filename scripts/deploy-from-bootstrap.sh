@@ -1087,6 +1087,11 @@ export TF_VAR_keycloak_db_port="5433"
 export TF_VAR_keycloak_db_name="keycloak"
 export TF_VAR_keycloak_db_username="keycloak"
 export TF_VAR_keycloak_db_password="${KEYCLOAK_DB_PASSWORD}"
+# Keycloak 26 removes the bootstrap admin once a permanent admin exists — so
+# the keycloak provisioner itself must create the permanent realm admin
+# (used by 14a kcadm and the post-deploy auto-config from here on).
+export TF_VAR_orchestrator_admin_email="${ORCHESTRATOR_ADMIN_EMAIL}"
+export TF_VAR_orchestrator_admin_password="${ORCHESTRATOR_ADMIN_PASSWORD}"
 terraform init -input=false
 terraform_run
 
@@ -1301,16 +1306,20 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
 
   # Confidential OIDC client in Keycloak for GitLab (idempotent: create, or
   # rotate the secret on the existing client so re-deploys keep working).
-  KEYCLOAK_ADMIN_PASSWORD=$(fetch_secret keycloak_admin_password 2>/dev/null || true)
-  if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" ]]; then
+  # Keycloak 26 REMOVES the bootstrap admin (master/admin) once the realm
+  # admin exists — a re-deploy must authenticate as the realm admin instead,
+  # otherwise kcadm fails with invalid_grant on the second run.
+  REALM_ADMIN_PASSWORD=$(fetch_secret orchestrator_admin_password 2>/dev/null || true)
+  if [[ -n "$REALM_ADMIN_PASSWORD" ]]; then
     kc_script_b64=$(
-      export KC_PASS="$KEYCLOAK_ADMIN_PASSWORD" \
+      export KC_PASS="$REALM_ADMIN_PASSWORD" \
+             KC_USER="${ORCHESTRATOR_ADMIN_EMAIL:-admin@${DOMAIN}}" \
              KC_SECRET="$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" \
              KC_REALM="${KEYCLOAK_REALM:-homelab}" \
              KC_DOMAIN="$DOMAIN"
       jq -rn '
         "set -e\n" +
-        "podman exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password \"\($ENV.KC_PASS)\" >/dev/null\n" +
+        "podman exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm \"\($ENV.KC_REALM)\" --user \"\($ENV.KC_USER)\" --password \"\($ENV.KC_PASS)\" >/dev/null\n" +
         "if podman exec keycloak /opt/keycloak/bin/kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | grep -q .; then\n" +
         "  cid=$(podman exec keycloak /opt/keycloak/bin/kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
         "  podman exec keycloak /opt/keycloak/bin/kcadm.sh update \"clients/$cid\" -r \"\($ENV.KC_REALM)\" -s enabled=true -s secret=\"\($ENV.KC_SECRET)\" >/dev/null\n" +
