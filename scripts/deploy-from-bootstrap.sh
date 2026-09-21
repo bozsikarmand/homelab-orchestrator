@@ -1291,6 +1291,13 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   log_info "=== Deploying GitLab CE (source-of-truth git server) ==="
   ensure_secret GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password "openssl rand -base64 24"
   ensure_secret GITLAB_CE_KEYCLOAK_CLIENT_SECRET gitlab_ce_keycloak_client_secret "openssl rand -base64 32"
+  # Diagnostic: lengths only, never the values. An empty secret here means
+  # the failure is upstream of terraform, not in the module plumbing.
+  log_info "gitlab-ce secrets loaded (admin pw len=${#GITLAB_CE_ADMIN_PASSWORD}, keycloak secret len=${#GITLAB_CE_KEYCLOAK_CLIENT_SECRET})"
+  if [[ -z "$GITLAB_CE_ADMIN_PASSWORD" || -z "$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" ]]; then
+    log_error "Empty gitlab-ce secret(s) after ensure_secret — aborting before terraform masks the failure"
+    exit 1
+  fi
 
   # Confidential OIDC client in Keycloak for GitLab (idempotent: create, or
   # rotate the secret on the existing client so re-deploys keep working).
@@ -1350,7 +1357,18 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
     exit 1
   fi
   terraform_init
-  terraform_run
+  # Self-repair: an earlier run may have recorded the provisioner as complete
+  # while the installer actually failed (the masked exit code, now fixed in
+  # the module). If the resource exists in state but GitLab is not installed,
+  # force a provisioner re-run — the VM itself is kept.
+  replace_args=()
+  if [[ "$TERRAFORM_ACTION" == "apply" ]] \
+    && terraform state list 2>/dev/null | grep -q "provisioner_gitlab_ce.null_resource.install_gitlab_ce" \
+    && ! run_on "$GITLAB_CE_IP" "curl -fsS --max-time 5 http://localhost:8080/users/sign_in >/dev/null 2>&1" >/dev/null 2>&1; then
+    log_warn "Provisioner state says complete but GitLab is missing — re-running the installer (-replace)"
+    replace_args=(-replace="module.provisioner_gitlab_ce.null_resource.install_gitlab_ce")
+  fi
+  terraform_run "${replace_args[@]}"
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$GITLAB_CE_IP"
