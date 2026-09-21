@@ -2,7 +2,7 @@
 #
 # Self-hosted GitLab Community Edition as the source-of-truth git server.
 # Deployed by deploy-from-bootstrap.sh as part of the base stack (not via
-# the catalog): fixed VM slot 117 / 192.168.100.117, destroyed and
+# the catalog): fixed VM slot 116 / 192.168.100.116, destroyed and
 # re-provisioned by the deploy lifecycle like every other base VM.
 #
 # Mirrors OUT to gitlab.com/GitHub are configured separately (see

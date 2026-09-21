@@ -88,9 +88,9 @@ variable "proxmox_insecure" {
 # ---------------------------------------------------------------------------
 
 variable "vm_id" {
-  description = "VM ID for GitLab CE"
+  description = "VM ID for GitLab CE (slot 116)"
   type        = number
-  default     = 117
+  default     = 116
 }
 
 variable "ip_address" {

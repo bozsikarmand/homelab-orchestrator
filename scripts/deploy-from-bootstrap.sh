@@ -67,7 +67,7 @@ CEPH_RGW_IP="192.168.100.114"
 INFISICAL_IP="192.168.100.101"
 INFISICAL_DOMAIN="infisical.${DOMAIN}"
 GITLAB_RUNNER_IP="192.168.100.115"
-GITLAB_CE_IP="192.168.100.117"
+GITLAB_CE_IP="192.168.100.116"
 
 # ---------------------------------------------------------------------------
 # Optional service skip flags (overridden by CLI flags below)
@@ -1342,7 +1342,7 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   export TF_VAR_gateway="${GATEWAY}"
   export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
   export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_vm_id=117
+  export TF_VAR_vm_id=116
   export TF_VAR_domain="gitlab.${DOMAIN}"
   export TF_VAR_registry_domain="registry.gitlab.${DOMAIN}"
   export TF_VAR_admin_password="${GITLAB_CE_ADMIN_PASSWORD}"
