@@ -44,6 +44,13 @@ variable "orchestrator_admin_password" {
   default     = ""
 }
 
+variable "keycloak_admin_client_secret" {
+  description = "homelab-deploy-admin service account secret"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "keycloak_admin_password" {
   description = "Admin password"
   type        = string
@@ -204,17 +211,18 @@ module "provisioner_keycloak" {
   admin_password           = var.keycloak_admin_password
   # Permanent realm admin — Keycloak 26 removes the bootstrap admin after
   # provisioning, so the provisioner must create this itself.
-  orchestrator_admin_email    = var.orchestrator_admin_email
-  orchestrator_admin_password = var.orchestrator_admin_password
-  db_password              = var.keycloak_db_password
-  db_host                  = var.keycloak_db_host
-  db_port                  = var.keycloak_db_port
-  db_name                  = var.keycloak_db_name
-  db_username              = var.keycloak_db_username
-  keycloak_version         = var.software_version
-  realm_name               = var.keycloak_realm
-  client_id                = var.keycloak_orchestrator_client_id
-  orchestrator_url         = var.orchestrator_public_url
+  orchestrator_admin_email     = var.orchestrator_admin_email
+  orchestrator_admin_password  = var.orchestrator_admin_password
+  keycloak_admin_client_secret = var.keycloak_admin_client_secret
+  db_password                  = var.keycloak_db_password
+  db_host                      = var.keycloak_db_host
+  db_port                      = var.keycloak_db_port
+  db_name                      = var.keycloak_db_name
+  db_username                  = var.keycloak_db_username
+  keycloak_version             = var.software_version
+  realm_name                   = var.keycloak_realm
+  client_id                    = var.keycloak_orchestrator_client_id
+  orchestrator_url             = var.orchestrator_public_url
   # The OIDC redirect goes back to the ORCHESTRATOR (its /auth/callback
   # endpoint), not to Keycloak itself.
   client_redirect_uris = compact([
