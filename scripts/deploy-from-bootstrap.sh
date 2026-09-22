@@ -1099,6 +1099,7 @@ if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" ||
   log_error "No concrete keycloak version pinned in packages/services/versions.json (got: ${TF_VAR_software_version})"
   exit 1
 fi
+log_info "Keycloak version resolved from versions.json: ${TF_VAR_software_version}"
 terraform init -input=false
 terraform_run
 
