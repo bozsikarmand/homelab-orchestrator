@@ -206,8 +206,12 @@ log "Orchestrator /health/ready: $READY"
 # ---------------------------------------------------------------------------
 # Step 3: Keycloak realm admin + OIDC link
 # ---------------------------------------------------------------------------
-KC_ADMIN_PW="$(bao_secret keycloak_admin_password)"
-[[ -n "$KC_ADMIN_PW" ]] || fail "keycloak_admin_password missing in OpenBao"
+# Authenticate with the homelab-deploy-admin SERVICE ACCOUNT (client
+# credentials): the master bootstrap admin is removed by Keycloak 26 once
+# a permanent admin exists, and realm users cannot pass the realm's
+# mandatory OTP via direct grant.
+KC_CLIENT_SECRET="$(bao_secret keycloak_admin_client_secret)"
+[[ -n "$KC_CLIENT_SECRET" ]] || fail "keycloak_admin_client_secret missing in OpenBao"
 
 # Realm admin temp password: generate once, keep it in OpenBao.
 KC_USER_PW="$(bao_secret keycloak_realm_admin_password)"
@@ -227,8 +231,8 @@ cat > "$KC_WORK/kc-run.sh" <<KCEOF
 set -e
 KC=/opt/keycloak/bin/kcadm.sh
 KC() { podman exec keycloak \$KC "\$@"; }
-KC config credentials --server http://127.0.0.1:8080 --realm master \
-  --user admin --password '$KC_ADMIN_PW' >/dev/null 2>&1 || exit 10
+KC config credentials --server http://127.0.0.1:8080 --realm '$KEYCLOAK_REALM' \
+  --client homelab-deploy-admin --secret '$KC_CLIENT_SECRET' >/dev/null 2>&1 || exit 10
 KUID=\$(KC get users -r '$KEYCLOAK_REALM' -q 'email=$ORCHESTRATOR_ADMIN_EMAIL' \
   --fields id --format csv --noquotes 2>/dev/null | head -n 1 | tr -d '[:space:]')
 if [[ -z "\$KUID" ]]; then
