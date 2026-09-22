@@ -1094,6 +1094,11 @@ export TF_VAR_orchestrator_admin_email="${ORCHESTRATOR_ADMIN_EMAIL}"
 export TF_VAR_orchestrator_admin_password="${ORCHESTRATOR_ADMIN_PASSWORD}"
 ensure_secret KEYCLOAK_ADMIN_CLIENT_SECRET keycloak_admin_client_secret "openssl rand -base64 24"
 export TF_VAR_keycloak_admin_client_secret="${KEYCLOAK_ADMIN_CLIENT_SECRET}"
+export TF_VAR_software_version="$(jq -r '.["keycloak"] // ""' "$REPO_ROOT/packages/services/versions.json")"
+if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" || "$TF_VAR_software_version" == "null" ]]; then
+  log_error "No concrete keycloak version pinned in packages/services/versions.json (got: ${TF_VAR_software_version})"
+  exit 1
+fi
 terraform init -input=false
 terraform_run
 

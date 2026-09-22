@@ -144,9 +144,8 @@ variable "orchestrator_public_url" {
 }
 
 variable "software_version" {
-  description = "Keycloak version"
+  description = "Keycloak version (always injected by the deploy from versions.json — no default, a stale one silently ignores the pin)"
   type        = string
-  default     = "26.0.0"
 }
 
 locals {
