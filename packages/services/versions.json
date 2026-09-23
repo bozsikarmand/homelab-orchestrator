@@ -1,7 +1,7 @@
 {
   "openbao": "2.5.1",
   "traefik": "3.6.11",
-  "keycloak": "25.0.6",
+  "keycloak": "26.0.0",
   "prometheus": "3.10.0",
   "grafana": "12.4.2",
   "alertmanager": "0.31.1",
