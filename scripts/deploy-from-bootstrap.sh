@@ -1092,7 +1092,12 @@ export TF_VAR_keycloak_db_password="${KEYCLOAK_DB_PASSWORD}"
 # (used by 14a kcadm and the post-deploy auto-config from here on).
 export TF_VAR_orchestrator_admin_email="${ORCHESTRATOR_ADMIN_EMAIL}"
 export TF_VAR_orchestrator_admin_password="${ORCHESTRATOR_ADMIN_PASSWORD}"
-ensure_secret KEYCLOAK_ADMIN_CLIENT_SECRET keycloak_admin_client_secret "openssl rand -base64 24"
+# URL-safe alphabet: kcadm 26 does NOT form-encode '+' in --secret on the
+# client-credentials grant — the server decodes a literal '+' as a space and
+# rejects the login with unauthorized_client (curl --data-urlencode with the
+# same secret works; verified 2026-09-24). Same bug class as the admin
+# password below, which is alnum-only for the same reason.
+ensure_secret KEYCLOAK_ADMIN_CLIENT_SECRET keycloak_admin_client_secret "openssl rand -base64 24 | tr '+/' '-_'"
 export TF_VAR_keycloak_admin_client_secret="${KEYCLOAK_ADMIN_CLIENT_SECRET}"
 export TF_VAR_software_version="$(jq -r '.["keycloak"] // ""' "$REPO_ROOT/packages/services/versions.json")"
 if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" || "$TF_VAR_software_version" == "null" ]]; then
@@ -1323,15 +1328,48 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   # grant bypasses OTP). The client is created by configure-keycloak.
   KEYCLOAK_CLIENT_SECRET=$(fetch_secret keycloak_admin_client_secret 2>/dev/null || true)
   if [[ -n "$KEYCLOAK_CLIENT_SECRET" ]]; then
+    # Read-only diagnostics on SA login failure: probe WHY it was rejected
+    # (client missing from the realm? secret drifted from the vault value?)
+    # and log the findings before failing. Never mutates state here — a drift
+    # must be fixed at the layer that introduced it, not masked.
+    KEYCLOAK_ADMIN_PW=$(fetch_secret keycloak_admin_password 2>/dev/null || true)
     kc_script_b64=$(
       export KC_CLIENT_SECRET="$KEYCLOAK_CLIENT_SECRET" \
              KC_SECRET="$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" \
              KC_REALM="${KEYCLOAK_REALM:-homelab}" \
-             KC_DOMAIN="$DOMAIN"
+             KC_DOMAIN="$DOMAIN" \
+             KC_ADMIN_USER="${KEYCLOAK_ADMIN_USER:-admin}" \
+             KC_ADMIN_PW="$KEYCLOAK_ADMIN_PW"
       jq -rn '
         "set -e\n" +
-        "podman exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm \"\($ENV.KC_REALM)\" --client homelab-deploy-admin --secret \"\($ENV.KC_CLIENT_SECRET)\" >/dev/null\n" +
-        "if podman exec keycloak /opt/keycloak/bin/kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | grep -q .; then\n" +
+        "KCA=/opt/keycloak/bin/kcadm.sh\n" +
+        "if ! podman exec keycloak $KCA config credentials --server http://localhost:8080 --realm \"\($ENV.KC_REALM)\" --client homelab-deploy-admin --secret \"\($ENV.KC_CLIENT_SECRET)\" >/dev/null 2>&1; then\n" +
+        "  echo \"DIAG: homelab-deploy-admin login rejected — running read-only probes\"\n" +
+        "  if ! podman exec keycloak $KCA config credentials --server http://localhost:8080 --realm master --user \"\($ENV.KC_ADMIN_USER)\" --password \"\($ENV.KC_ADMIN_PW)\" >/dev/null 2>&1; then\n" +
+        "    echo \"DIAG: master admin login also failed — cannot probe further\"\n" +
+        "    exit 10\n" +
+        "  fi\n" +
+        "  if ! podman exec keycloak $KCA get \"realms/\($ENV.KC_REALM)\" --fields realm,enabled 2>/dev/null | grep -q .; then\n" +
+        "    echo \"DIAG: realm \($ENV.KC_REALM) does not exist or is unreachable\"\n" +
+        "    exit 10\n" +
+        "  fi\n" +
+        "  dcid=$(podman exec keycloak $KCA get clients -r \"\($ENV.KC_REALM)\" -q clientId=homelab-deploy-admin --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
+        "  if [[ -z \"$dcid\" ]]; then\n" +
+        "    echo \"DIAG: client homelab-deploy-admin MISSING from realm \($ENV.KC_REALM) — configure-keycloak create step silently failed\"\n" +
+        "    exit 10\n" +
+        "  fi\n" +
+        "  echo \"DIAG: client exists (id=$dcid)\"\n" +
+        "  cs=$(podman exec keycloak $KCA get \"clients/$dcid\" -r \"\($ENV.KC_REALM)\" --fields secret --format csv --noquotes 2>/dev/null | head -1)\n" +
+        "  vh=$(printf %s \"\($ENV.KC_CLIENT_SECRET)\" | sha256sum | cut -d\" \" -f1)\n" +
+        "  ch=$(printf %s \"$cs\" | sha256sum | cut -d\" \" -f1)\n" +
+        "  if [[ \"$vh\" == \"$ch\" ]]; then\n" +
+        "    echo \"DIAG: client secret MATCHES vault value (len=${#cs}) — login failure is NOT drift\"\n" +
+        "  else\n" +
+        "    echo \"DIAG: client secret DIFFERS from vault (vault len=\($ENV.KC_CLIENT_SECRET | length), client len=${#cs}) — drift between configure-keycloak and this step\"\n" +
+        "  fi\n" +
+        "  exit 10\n" +
+        "fi\n" +
+        "if podman exec keycloak $KCA get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | grep -q .; then\n" +
         "  cid=$(podman exec keycloak /opt/keycloak/bin/kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
         "  podman exec keycloak /opt/keycloak/bin/kcadm.sh update \"clients/$cid\" -r \"\($ENV.KC_REALM)\" -s enabled=true -s secret=\"\($ENV.KC_SECRET)\" >/dev/null\n" +
         "  echo \"updated keycloak client gitlab-ce\"\n" +
