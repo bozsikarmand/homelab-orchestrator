@@ -43,6 +43,20 @@ const WORKSPACE_BASE = resolvedWorkspaceDir;
 // on the same service are serialised by the backend.
 const TF_BACKEND_PG_CONN_STR = process.env.TF_BACKEND_PG_CONN_STR || process.env.DATABASE_URL;
 
+/**
+ * Redact credentials from a command line before it is logged. The real args
+ * passed to the process are never touched — only the human-readable log copy.
+ * Covers pg conn_str URIs, any URI userinfo (user:pass@host) and common
+ * password flags. 2026-09-24: the raw conn_str (with the DB password) was
+ * printed into service deploy logs via `Running: tofu init …`.
+ */
+function sanitizeCommandForLog(executable: string, args: string[]): string {
+  return `${executable} ${args.join(' ')}`
+    .replace(/(:\/\/[^:@/\s]+:)[^@\s]+(@)/g, '$1***$2')
+    .replace(/(--?[a-zA-Z-]*password[=\s]+)\S+/gi, '$1***')
+    .replace(/(-var[\s=]+[\w-]*password[\w-]*=)\S+/gi, '$1***');
+}
+
 // Ensure workspace directory has restrictive permissions (owner-only)
 import { mkdirSync, chmodSync, statSync } from 'fs';
 try {
@@ -310,7 +324,7 @@ export class TerraformRunner extends EventEmitter {
       this.emit('log', {
         timestamp: new Date(),
         level: 'INFO',
-        message: `Running: ${executable} ${args.join(' ')}`,
+        message: `Running: ${sanitizeCommandForLog(executable, args)}`,
       } satisfies LogEntry);
 
       this.process = spawn(executable, args, {

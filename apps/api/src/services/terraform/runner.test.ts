@@ -218,6 +218,24 @@ describe('TerraformRunner', () => {
       expect(runner.running).toBe(false);
     });
 
+    it('masks the pg backend credentials in the logged command line', async () => {
+      const children = primeSpawn();
+      execMock.mockImplementation((_c: string, cb: (e: Error | null) => void) => cb(null));
+      const runner = new TerraformRunner({});
+      const logs: { message: string }[] = [];
+      runner.on('log', (e: { message: string }) => logs.push(e));
+      const promise = runner.init('/ws/org/svc');
+
+      await waitForSpawn();
+      const running = logs.find((l) => l.message.startsWith('Running:'));
+      expect(running).toBeDefined();
+      expect(running!.message).toContain('conn_str=postgres://tf:***@db:5432');
+      expect(running!.message).not.toContain(':tf@db');
+
+      children[0].emit('close', 0);
+      await promise;
+    });
+
     it('emits parsed log lines and a complete event; non-zero exit reports an error', async () => {
       primeSpawn();
       execMock.mockImplementation((_c: string, cb: (e: Error | null) => void) => cb(null));
