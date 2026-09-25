@@ -113,4 +113,54 @@ describe('POST /api/providers (F-P8-007)', () => {
     expect(res.status).toBe(201);
     expect(mockProviderRepo.create).toHaveBeenCalled();
   });
+
+  it('resolves defaultNode from the cluster when a PROXMOX provider omits it', async () => {
+    delete process.env.ALLOWED_PROVIDER_REGIONS;
+    const { createProvider } = await import('../providers/registry.js');
+    (createProvider as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      listNodes: vi.fn().mockResolvedValue([{ name: 'tir' }]),
+      disconnect: vi.fn(),
+    });
+
+    const res = await request(app).post('/providers').send({
+      orgId: 'org-1',
+      type: 'PROXMOX',
+      name: 'pve',
+      credentials: { endpoint: 'https://pve:8006', tokenId: 'x', tokenSecret: 'y' },
+    });
+
+    expect(res.status).toBe(201);
+    expect(mockProviderRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          credentials: expect.objectContaining({ defaultNode: 'tir' }),
+        }),
+      })
+    );
+  });
+
+  it('keeps credentials untouched when the node lookup fails', async () => {
+    delete process.env.ALLOWED_PROVIDER_REGIONS;
+    const { createProvider } = await import('../providers/registry.js');
+    (createProvider as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      listNodes: vi.fn().mockRejectedValue(new Error('unreachable')),
+      disconnect: vi.fn(),
+    });
+
+    const res = await request(app).post('/providers').send({
+      orgId: 'org-1',
+      type: 'PROXMOX',
+      name: 'pve-down',
+      credentials: { endpoint: 'https://pve:8006' },
+    });
+
+    expect(res.status).toBe(201);
+    expect(mockProviderRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          credentials: expect.not.objectContaining({ defaultNode: expect.anything() }),
+        }),
+      })
+    );
+  });
 });

@@ -24,6 +24,32 @@ function getAllowedProviderRegions(): string[] {
     .filter(Boolean);
 }
 
+const credentialsSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
+
+/**
+ * Proxmox node-scoped API calls (storage pools, VM ID allocation, deploys)
+ * need credentials.defaultNode. UI flows can skip it — 2026-09-24 the missing
+ * key surfaced as "No node specified" and killed the first APEX deploy — so
+ * resolve it from the cluster itself before persisting.
+ */
+async function ensureDefaultNode(
+  type: string,
+  credentials: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  if (type !== 'PROXMOX' || credentials.defaultNode) return credentials;
+  const infra = createProvider(type, credentials);
+  try {
+    const nodes = await (infra as { listNodes?: () => Promise<Array<{ name?: string }>> }).listNodes?.();
+    const first = nodes?.[0]?.name;
+    if (first) return { ...credentials, defaultNode: String(first) };
+  } catch {
+    /* leave credentials untouched — the connection test reports the real error */
+  } finally {
+    infra.disconnect();
+  }
+  return credentials;
+}
+
 const createProviderSchema = z
   .object({
     orgId: z.string(),
@@ -31,7 +57,7 @@ const createProviderSchema = z
     name: z.string().min(1).max(100),
     region: z.string().max(50).optional(),
     providerGroup: z.string().max(50).optional(),
-    credentials: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+    credentials: credentialsSchema,
   })
   .refine(
     (data) => {
@@ -126,6 +152,8 @@ providersRouter.post('/', async (req, res) => {
       }
     }
 
+    const resolvedCredentials = await ensureDefaultNode(data.type, data.credentials);
+
     const provider = await providerRepository.create({
       data: {
         orgId: data.orgId,
@@ -133,7 +161,7 @@ providersRouter.post('/', async (req, res) => {
         name: data.name,
         region: data.region,
         providerGroup: data.providerGroup,
-        credentials: data.credentials as any,
+        credentials: resolvedCredentials as any,
       },
     });
 
@@ -295,6 +323,7 @@ providersRouter.put('/:orgId/:providerId', requireOrg('ADMIN'), async (req, res)
         }
         mergedCredentials[key] = value;
       }
+      mergedCredentials = await ensureDefaultNode(provider.type, mergedCredentials);
     }
 
     const updated = await providerRepository.update({
