@@ -453,24 +453,6 @@ ensure_secret() {
   fi
 }
 
-# Initial/human-facing admin secrets are seeded from Bitwarden when available:
-# deploy-homelab pulls them into $INITIAL_<name> (bws-secrets.sh). Only when
-# BWS has no value do we generate one — either way the effective value lands
-# in the configured secrets backend (OpenBao) for the machines to consume.
-ensure_initial_secret() {
-  local var_name="$1"
-  local key="$2"
-  local initial_env="$3"
-  local default_cmd="$4"
-  local initial="${!initial_env:-}"
-  if [[ -n "$initial" ]]; then
-    printf -v "$var_name" '%s' "$initial"
-    store_secret "$key" "$initial"
-    echo "Seeded initial secret from Bitwarden: ${key}"
-  else
-    ensure_secret "$var_name" "$key" "$default_cmd"
-  fi
-}
 
 # ---------------------------------------------------------------------------
 # 2. Platform secrets
@@ -488,7 +470,7 @@ ensure_secret POSTGRESQL_HA_REPL_PASSWORD postgresql_ha_repl_password "openssl r
 ensure_secret POSTGRESQL_HA_ADMIN_PASSWORD postgresql_ha_admin_password "openssl rand -base64 32"
 ensure_secret KEYCLOAK_DB_PASSWORD keycloak_db_password "openssl rand -base64 32"
 ensure_secret ORCHESTRATOR_DB_PASSWORD orchestrator_db_password "openssl rand -base64 32"
-ensure_initial_secret GRAFANA_ADMIN_PASSWORD grafana_admin_password INITIAL_GRAFANA_ADMIN_PASSWORD "openssl rand -base64 24"
+ensure_secret GRAFANA_ADMIN_PASSWORD grafana_admin_password "openssl rand -base64 24"
 ensure_secret STEP_CA_PASSWORD step_ca_password "openssl rand -base64 32"
 ensure_secret STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl rand -base64 32"
 ensure_secret POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
@@ -508,7 +490,7 @@ ensure_secret VPN_WG_EASY_UI_PASSWORD vpn_wg_easy_ui_password "openssl rand -bas
 ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
 ORCHESTRATOR_ADMIN_EMAIL="${ORCHESTRATOR_ADMIN_EMAIL:-admin@${DOMAIN}}"
 ORCHESTRATOR_ORG_NAME="${ORCHESTRATOR_ORG_NAME:-Homelab}"
-ensure_initial_secret ORCHESTRATOR_ADMIN_PASSWORD orchestrator_admin_password INITIAL_ORCHESTRATOR_ADMIN_PASSWORD "openssl rand -base64 24"
+ensure_secret ORCHESTRATOR_ADMIN_PASSWORD orchestrator_admin_password "openssl rand -base64 24"
 ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
 
 # Tokens and identifiers are not generated; store/update them each run.
@@ -1326,7 +1308,7 @@ fi
 # ---------------------------------------------------------------------------
 if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   log_info "=== Deploying GitLab CE (source-of-truth git server) ==="
-  ensure_initial_secret GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password INITIAL_GITLAB_CE_ADMIN_PASSWORD "openssl rand -base64 24"
+  ensure_secret GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password "openssl rand -base64 24"
   ensure_secret GITLAB_CE_KEYCLOAK_CLIENT_SECRET gitlab_ce_keycloak_client_secret "openssl rand -base64 32"
   # Diagnostic: lengths only, never the values. An empty secret here means
   # the failure is upstream of terraform, not in the module plumbing.

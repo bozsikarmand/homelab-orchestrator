@@ -11,19 +11,19 @@ chat üzenetekbe, vagy verziókövetésbe.
 
 ## Két széf modell (2026-09-25-től)
 
-- **Bitwarden (BWS)** = a **kezdeti, ember által kezelt** titkok forrása:
-  admin jelszavak (orchestrator, grafana, gitlab-ce — `bws-secrets.sh`
-  `homelab-*-admin-password` kulcsai) és az egyéb emberi hozzáférések
-  (SSH kulcsok, deploy-config, R2/restic). Ezeket a deploy **pullolja**;
-  hiányuk esetén a deploy generál helyettük (lásd lentebb).
-- **OpenBao** = a **deploy alatt generált gépi titkok** tárolója: szolgáltatás-
-  közti jelszavak, tokenek, SA secretjek. Ezek sosem embereknek szólnak,
-  a `deploy-from-bootstrap.sh` `ensure_secret()` írja őket a ciklus elején.
-- **Indítási sorrend:** `deploy-homelab.sh` a BWS-ből kisynceli a granular
-  titkokat (`bws-secrets.sh fetch`), az `INITIAL_*` változókon továbbítja
-  a bootstrap VM-nek, ahol az `ensure_initial_secret()` Bitwarden-értéket
-  részesít előnyben, de a hatékony érték mindenképp a konfigurált backendbe
-  (OpenBao) kerül.
+- **Bitwarden (BWS)** = **kizárólag a deploy elindításához kellő** bootstrap-kit:
+  SSH kulcsok (`homelab-ssh-*`), a deploy-config blob (`homelab-deploy-config`),
+  Cloudflare tunnel token, GitLab runner token, R2/restic kulcsok. Ez a
+  minimális készlet, ami egy üres gépet deploy-hosttá tesz; a
+  `bws-secrets.sh push/fetch` szinkronizálja (lásd lent).
+- **OpenBao** = **minden egyéb titok**: a deploy által generált gépi
+  jelszavak, tokenek, SA secretjek ÉS az admin jelszavak is (orchestrator,
+  grafana, gitlab-ce, keycloak) — ezeket a rendszer generálja
+  (`ensure_secret`, CSPRNG), és azonnal a backendbe tárolja. Emberi
+  hozzáférésük szükség esetén a vaultból (admin jelszavak) vagy a
+  szolgáltatás saját bejelentkezéséből történik.
+- Szabály: **ha egy titok nem a deploy elindításához kell, Bitwardenben sem
+  tároljuk** — generálódik és OpenBao-ban él.
 
 ## Alapszabályok
 

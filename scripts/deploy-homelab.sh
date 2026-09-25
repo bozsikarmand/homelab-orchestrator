@@ -200,12 +200,6 @@ if [[ -n "${BWS_ACCESS_TOKEN:-}" && -n "${BWS_ORGANIZATION_ID:-}" && -x "$REPO_R
       exit 1
     }
   fi
-  # Initial/human-facing admin secrets (optional): seeded from Bitwarden when
-  # present; deploy-from-bootstrap falls back to generating them and storing
-  # them in OpenBao. Missing keys are skipped, not fatal.
-  "$REPO_ROOT/scripts/bws-secrets.sh" fetch \
-    homelab-orchestrator-admin-password homelab-grafana-admin-password homelab-gitlab-ce-admin-password || \
-    log_warn "optional admin-secret fetch from Bitwarden failed; deploy will generate them"
   [[ -s "$SECRETS_DIR/r2-access-key-id" ]] && GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID=$(tr -d '[:space:]' < "$SECRETS_DIR/r2-access-key-id")
   [[ -s "$SECRETS_DIR/r2-secret-access-key" ]] && GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY=$(tr -d '[:space:]' < "$SECRETS_DIR/r2-secret-access-key")
   [[ -s "$SECRETS_DIR/gitlab-ce-restic-password" ]] && GITLAB_CE_RESTIC_PASSWORD=$(cat "$SECRETS_DIR/gitlab-ce-restic-password")
@@ -1375,12 +1369,6 @@ export GITLAB_CE_RESTIC_REPOSITORY="${GITLAB_CE_RESTIC_REPOSITORY:-}"
 export GITLAB_CE_RESTIC_PASSWORD="${GITLAB_CE_RESTIC_PASSWORD:-}"
 export GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}"
 export GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}"
-# Initial/human-facing admin secrets from Bitwarden (optional — empty when
-# BWS has no value, in which case deploy-from-bootstrap generates them and
-# stores them in OpenBao). Pulled from the local SECRETS_DIR copies.
-export INITIAL_ORCHESTRATOR_ADMIN_PASSWORD="${INITIAL_ORCHESTRATOR_ADMIN_PASSWORD:-$(cat "$SECRETS_DIR/orchestrator-admin-password" 2>/dev/null || true)}"
-export INITIAL_GRAFANA_ADMIN_PASSWORD="${INITIAL_GRAFANA_ADMIN_PASSWORD:-$(cat "$SECRETS_DIR/grafana-admin-password" 2>/dev/null || true)}"
-export INITIAL_GITLAB_CE_ADMIN_PASSWORD="${INITIAL_GITLAB_CE_ADMIN_PASSWORD:-$(cat "$SECRETS_DIR/gitlab-ce-admin-password" 2>/dev/null || true)}"
 EOF
 
 # ---------------------------------------------------------------------------
