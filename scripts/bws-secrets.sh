@@ -87,6 +87,12 @@ FILES=(
   "homelab-r2-access-key-id:$SECRETS_DIR/r2-access-key-id:600"
   "homelab-r2-secret-access-key:$SECRETS_DIR/r2-secret-access-key:600"
   "homelab-gitlab-ce-restic-password:$SECRETS_DIR/gitlab-ce-restic-password:600"
+  # Initial/human-facing admin secrets: the deploy seeds these from
+  # Bitwarden (single source of truth for human-managed credentials);
+  # deploy-generated secrets keep living in OpenBao.
+  "homelab-orchestrator-admin-password:$SECRETS_DIR/orchestrator-admin-password:600"
+  "homelab-grafana-admin-password:$SECRETS_DIR/grafana-admin-password:600"
+  "homelab-gitlab-ce-admin-password:$SECRETS_DIR/gitlab-ce-admin-password:600"
 )
 
 # key -> secret id lookup from the project listing (JSON: [{id,key,...}])
