@@ -68,6 +68,10 @@ services:
       # F-P1-006: homelab-core is no longer bind-mounted from the host source tree.
       # Terraform modules are expected to be baked into the image at /app/homelab-core
       # (build-time COPY) or supplied via an externally managed read-only volume.
+      # Service workspaces resolve ../../..../homelab-core module sources against the
+      # container root (5 levels up from /app/packages/services/<svc>/terraform), so the
+      # runtime layout needs /homelab-core as well — mount the host checkout read-only.
+      - ${HOMELAB_CORE_PATH:-/home/deploy/Projects/homelab-core}:/homelab-core:ro,z
       - ${SSH_KEY_PATH:-~/.ssh/terraform-deploy}:/run/secrets/ssh_key:ro,z
       - ./packages/services:/app/packages/services:ro,z
       - ./packages/applications:/app/packages/applications:ro,z
