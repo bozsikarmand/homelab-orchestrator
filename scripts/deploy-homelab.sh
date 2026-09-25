@@ -1373,13 +1373,39 @@ EOF
 
 # ---------------------------------------------------------------------------
 # Terraform state backup helper
+#
+# States are pulled from the bootstrap VM into a 0700 temp dir and snapshotted
+# into a restic repository on the workstation, then the plaintext temp dir is
+# removed. The previous behaviour rsynced them into
+# infrastructure/terraform/workspaces-state-backup/ on the workstation, which
+# kept live admin passwords etc. in plaintext at rest outside the vaults
+# (audited 2026-09-25). When restic or the repo password is unavailable the
+# backup is SKIPPED — there is deliberately no plaintext fallback.
+# Recovery: restic -r <repo> snapshots / restore.
 # ---------------------------------------------------------------------------
+STATE_BACKUP_REPO="${STATE_BACKUP_REPO:-$HOME/.local/state/homelab/state-backup.repo}"
+
 backup_workspace_states() {
+  command -v restic >/dev/null 2>&1 || return 0
+  local pw_file="$SECRETS_DIR/state-backup-password"
+  if [[ ! -s "$pw_file" ]]; then
+    (umask 077; openssl rand -base64 32 | tr -dc 'a-zA-Z0-9' | head -c 32 > "$pw_file") || return 0
+  fi
+  local tmp
+  tmp=$(mktemp -d) || return 0
+  chmod 700 "$tmp"
   bootstrap_ssh 'mkdir -p /home/deploy/state-backup && \
     cp /home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/*/*.tfstate* \
-       /home/deploy/state-backup/ 2>/dev/null || true' >/dev/null 2>&1 || true
-  mkdir -p "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup"
-  bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$REPO_ROOT/infrastructure/terraform/workspaces-state-backup/" >/dev/null 2>&1 || true
+       /home/deploy/state-backup/ 2>/dev/null || true' >/dev/null 2>&1 || { rm -rf "$tmp"; return 0; }
+  bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$tmp/" >/dev/null 2>&1 || { rm -rf "$tmp"; return 0; }
+  if [[ ! -f "$STATE_BACKUP_REPO/config" ]]; then
+    RESTIC_PASSWORD=$(cat "$pw_file") restic init -r "$STATE_BACKUP_REPO" >/dev/null 2>&1
+  fi
+  RESTIC_PASSWORD=$(cat "$pw_file") restic -r "$STATE_BACKUP_REPO" backup "$tmp" \
+    --cleanup-cache >/dev/null 2>&1 \
+    && log_info "Workspace states snapshot updated (restic, encrypted at rest)" \
+    || log_warn "State snapshot failed — continuing without plaintext fallback"
+  rm -rf "$tmp"
 }
 
 # ---------------------------------------------------------------------------

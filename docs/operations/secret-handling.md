@@ -85,6 +85,22 @@ chmod 600 secrets/pve-ca.crt
 - Backup fájlok ne tartalmazzanak plaintext titkokat, ha lehetséges.
 - Régi backupokat rendszeresen törölni kell.
 
+### Terraform state-ek munkaállomás-mentése (2026-09-25-től)
+
+A `deploy-homelab.sh` a futás alatt 60 másodpercenként menti a workspace
+state-eket a bootstrap VM-ről. **Plaintext mappamentés nincs többé:**
+a state-ek egy `mktemp -d` (0700) ideiglenes könyvtárba érkeznek, onnan a
+`restic` egy titkosított repóba (`~/.local/state/homelab/state-backup.repo`,
+alapértelmezett) snapshotol, majd az ideiglenes könyvtár törlődik. A repó
+jelszava a `$SECRETS_DIR/state-backup-password` fájlban (0600, generálódik
+az első futáskor). Ha a restic vagy a jelszó nem elérhető, a mentés
+**kihagyódik** — szándékosan nincs plaintext tartalék.
+
+- Visszaállítás: `RESTIC_PASSWORD=$(cat /tmp/opencode/state-backup-password) restic -r ~/.local/state/homelab/state-backup.repo restore <snapshot> --target <cel>`
+- A korábbi `infrastructure/terraform/workspaces-state-backup/` plaintext
+  könyvtár (élő admin-jelszavakkal a state-ekben) törölve; egyetlen
+  titkosított snapshot őrzi a történelmét.
+
 ## Ellenőrzőlista új környezet telepítésekor
 
 - [ ] `.env` létrehozva, `0640` jogosultsággal
