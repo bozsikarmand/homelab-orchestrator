@@ -229,8 +229,34 @@ describe('TerraformRunner', () => {
       await waitForSpawn();
       const running = logs.find((l) => l.message.startsWith('Running:'));
       expect(running).toBeDefined();
-      expect(running!.message).toContain('conn_str=postgres://tf:***@db:5432');
-      expect(running!.message).not.toContain(':tf@db');
+      // credentials are stripped from the conn_str entirely (auth moves to
+      // PGUSER/PGPASSWORD in the child env) — neither the raw nor a masked
+      // userinfo may appear in the log
+      expect(running!.message).toContain('conn_str=postgres://db:5432/terraform');
+      expect(running!.message).not.toContain(':tf@');
+      expect(running!.message).not.toContain('tf:***');
+
+      children[0].emit('close', 0);
+      await promise;
+    });
+
+    it('passes PGUSER/PGPASSWORD via the child environment, not argv', async () => {
+      const children = primeSpawn();
+      execMock.mockImplementation((_c: string, cb: (e: Error | null) => void) => cb(null));
+      const runner = new TerraformRunner({});
+      const promise = runner.init('/ws/org/svc');
+
+      await waitForSpawn();
+      expect(spawnMock).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.arrayContaining(['init']),
+        expect.objectContaining({
+          env: expect.objectContaining({ PGUSER: 'tf', PGPASSWORD: 'tf' }),
+        })
+      );
+      // and the password must not be in the argv either
+      const argv = spawnMock.mock.calls[0][1] as string[];
+      expect(argv.join(' ')).not.toContain(':tf@');
 
       children[0].emit('close', 0);
       await promise;

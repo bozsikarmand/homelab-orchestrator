@@ -43,6 +43,33 @@ const WORKSPACE_BASE = resolvedWorkspaceDir;
 // on the same service are serialised by the backend.
 const TF_BACKEND_PG_CONN_STR = process.env.TF_BACKEND_PG_CONN_STR || process.env.DATABASE_URL;
 
+// The pg backend (lib/pq lineage) falls back to the standard PG* environment
+// variables for connection parameters missing from conn_str. We therefore
+// strip the userinfo from the persisted/passed conn_str and authenticate via
+// PGUSER/PGPASSWORD in the child process environment instead — the password
+// no longer lands in argv (visible in ps), in the logged command line, or in
+// .terraform/terraform.tfstate of every service workspace (2026-09-25 audit:
+// plaintext DB password at rest in every workspace).
+function parsePgBackendConn(): {
+  connStr: string;
+  user?: string;
+  password?: string;
+} | null {
+  if (!TF_BACKEND_PG_CONN_STR) return null;
+  try {
+    const u = new URL(TF_BACKEND_PG_CONN_STR);
+    const query = u.search || '';
+    return {
+      connStr: `${u.protocol}//${u.host}${u.pathname}${query}`,
+      user: u.username ? decodeURIComponent(u.username) : undefined,
+      password: u.password ? decodeURIComponent(u.password) : undefined,
+    };
+  } catch {
+    return { connStr: TF_BACKEND_PG_CONN_STR };
+  }
+}
+const PG_BACKEND = parsePgBackendConn();
+
 /**
  * Redact credentials from a command line before it is logged. The real args
  * passed to the process are never touched — only the human-readable log copy.
@@ -258,8 +285,8 @@ export class TerraformRunner extends EventEmitter {
 
   async init(workspacePath: string): Promise<TerraformResult> {
     const args = ['init', '-no-color', '-upgrade'];
-    if (TF_BACKEND_PG_CONN_STR) {
-      args.push(`-backend-config=conn_str=${TF_BACKEND_PG_CONN_STR}`);
+    if (PG_BACKEND) {
+      args.push(`-backend-config=conn_str=${PG_BACKEND.connStr}`);
     }
     return this.run(args, workspacePath);
   }
@@ -329,7 +356,12 @@ export class TerraformRunner extends EventEmitter {
 
       this.process = spawn(executable, args, {
         cwd: workspacePath,
-        env: { ...process.env, ...this.env },
+        env: {
+          ...process.env,
+          ...(PG_BACKEND?.user ? { PGUSER: PG_BACKEND.user } : {}),
+          ...(PG_BACKEND?.password ? { PGPASSWORD: PG_BACKEND.password } : {}),
+          ...this.env,
+        },
       });
 
       this.process.stdout?.on('data', (data: Buffer) => {
