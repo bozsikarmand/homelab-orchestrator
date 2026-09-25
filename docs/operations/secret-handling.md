@@ -119,6 +119,27 @@ az első futáskor). Ha a restic vagy a jelszó nem elérhető, a mentés
   könyvtár (élő admin-jelszavakkal a state-ekben) törölve; egyetlen
   titkosított snapshot őrzi a történelmét.
 
+### At-rest plaintext leltár és kiosztás (2026-09-25 audit)
+
+Cél: titkítatlan jelszó sehol ne pihenjen; köztes fájl csak tmpfs-en (RAM).
+
+| Felület                                    | Állapot                                                                                                                                        |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Munkaállomás SECRETS_DIR (`/tmp/opencode`) | ✅ tmpfs + 0600 — rebootkor elvész                                                                                                             |
+| Orchestrator VM `secrets/` + `.env`        | ✅ 0600; `.env` szándékosan titokmentes                                                                                                        |
+| Bootstrap env + workspace state-ek         | ✅ env 0600; tfstate terraform alap 0600; a gép deploy végén megsemmisül                                                                       |
+| Service state-ek a pg backendben           | ✅ a conn_str jelszó nélküli; hitelesítés `PGUSER/PGPASSWORD` env-ből (a jelszó nem kerül argv-be, logba vagy workspace state-be) — `cfac826b` |
+| State-mentések a munkaállomáson            | ✅ restic-titkosítva, plaintext tartalék nincs                                                                                                 |
+| Deploy-logok                               | ✅ maszkolva (`96babfd4`) + hot-patch az élő containeren                                                                                       |
+
+Kiosztásra vár (tmpfs-render minta: OpenBao agent template → `/run/<svc>/`,
+a szolgáltatás onnan olvas, lemezen sosem jelenik meg):
+
+- [ ] **grafana `admin-credentials.json`** (monitoring VM) — provisioner írja → agent-render
+- [ ] **gitlab-ce `backup.env`** (116) — cron source-olja → boot-time render egység + `/run/gitlab-ce/backup.env`
+- [ ] **wireguard `peers/*.conf`** (112) — kliens privát kulcsok → a szerver oldali privát kulcs törlése átadás után / tárolás OpenBao-ban, render igény szerint
+- [ ] mysql/mongodb modulok — nincsenek telepítve; újratelepítés előtt agent-render mintával
+
 ## Ellenőrzőlista új környezet telepítésekor
 
 - [ ] `.env` létrehozva, `0640` jogosultsággal
