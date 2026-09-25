@@ -7,6 +7,24 @@ A Homelab Orchestrator és a hozzá kapcsolódó infrastruktúra kezelése sorá
 privát kulcsokat vagy más titkokat kinyomtatni** a konzolra, logokba,
 chat üzenetekbe, vagy verziókövetésbe.
 
+## Cél
+
+## Két széf modell (2026-09-25-től)
+
+- **Bitwarden (BWS)** = a **kezdeti, ember által kezelt** titkok forrása:
+  admin jelszavak (orchestrator, grafana, gitlab-ce — `bws-secrets.sh`
+  `homelab-*-admin-password` kulcsai) és az egyéb emberi hozzáférések
+  (SSH kulcsok, deploy-config, R2/restic). Ezeket a deploy **pullolja**;
+  hiányuk esetén a deploy generál helyettük (lásd lentebb).
+- **OpenBao** = a **deploy alatt generált gépi titkok** tárolója: szolgáltatás-
+  közti jelszavak, tokenek, SA secretjek. Ezek sosem embereknek szólnak,
+  a `deploy-from-bootstrap.sh` `ensure_secret()` írja őket a ciklus elején.
+- **Indítási sorrend:** `deploy-homelab.sh` a BWS-ből kisynceli a granular
+  titkokat (`bws-secrets.sh fetch`), az `INITIAL_*` változókon továbbítja
+  a bootstrap VM-nek, ahol az `ensure_initial_secret()` Bitwarden-értéket
+  részesít előnyben, de a hatékony érték mindenképp a konfigurált backendbe
+  (OpenBao) kerül.
+
 ## Alapszabályok
 
 1. **Soha ne írj ki titkot**
