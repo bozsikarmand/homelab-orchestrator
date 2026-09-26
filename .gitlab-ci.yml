@@ -412,7 +412,7 @@ secret-scan-history:
   script:
     - trufflehog git "file://$CI_PROJECT_DIR" --only-verified --json > history-scan.json || true
     - COUNT=$(grep -c . history-scan.json || true)
-    - echo "verified live secrets in full git history: $COUNT"
+    - 'echo "verified live secrets in full git history: $COUNT"'
     - |
       if [ "$COUNT" -gt 0 ]; then
         echo "FAIL: $COUNT verified live secret(s) in history — see the history-scan artifact for detector/commit (values masked only by access control)"
