@@ -59,7 +59,19 @@
       "minutesAgo": "{{count}}m ago",
       "hoursAgo": "{{count}}h ago",
       "daysAgo": "{{count}}d ago"
-    }
+    },
+    "create": "Create",
+    "exporting": "Exporting…",
+    "importing": "Importing…",
+    "never": "Never",
+    "required": "Required",
+    "sending": "Sending…",
+    "view": "View",
+    "refresh": "Refresh",
+    "remove": "Remove",
+    "searching": "Searching…",
+    "installing": "Installing…",
+    "install": "Install"
   },
   "auth": {
     "login": "Sign In",
@@ -95,7 +107,9 @@
     "resetPassword": "Reset password",
     "resetSuccess": "Password reset successfully. You can now sign in.",
     "resetRequestFailed": "Failed to request password reset",
-    "resetFailed": "Failed to reset password"
+    "resetFailed": "Failed to reset password",
+    "backToLogin": "Back to login",
+    "keycloakHint": "Authentication is managed by your identity provider."
   },
   "mfaGate": {
     "title": "Set up two-factor authentication",
@@ -211,7 +225,12 @@
     "errorNextVmid": "Could not fetch next VM ID: {{message}}",
     "errorIpSuggestion": "Could not suggest IP address: {{message}}",
     "errorStoragePools": "Could not fetch storage pools: {{message}}",
-    "selectServerToSeeSummary": "Select a target server"
+    "selectServerToSeeSummary": "Select a target server",
+    "provisioningMode": "Provisioning mode",
+    "vmMode": "Dedicated VM",
+    "containerMode": "Container on shared host",
+    "containerHost": "Container host",
+    "noContainerHost": "No container host available. Deploy a Container Host service first."
   },
   "services": {
     "title": "Services",
@@ -348,7 +367,48 @@
     "rotatePlayitSecret": "playit.gg secret",
     "rotateOpenBaoToken": "OpenBao service token",
     "rotateNewValue": "New secret value",
-    "rotateNewValuePlaceholder": "Paste the new secret value"
+    "rotateNewValuePlaceholder": "Paste the new secret value",
+    "confirmPluginRemove": "Remove this plugin? The server restarts after the change.",
+    "coordsHint": "Click a point on the map to fill the coordinates.",
+    "coordsTeleported": "Teleported to {{name}}",
+    "giveSuccess": "Gave {{count}}× to player",
+    "pluginInstalled": "Plugin installed — restarting…",
+    "warpsTeleport": "Teleport",
+    "warpsTeleported": "Teleported to {{name}}",
+    "giveNoPlayer": "Pick an online player first.",
+    "giveNoItem": "Enter an item ID.",
+    "giveTitle": "Give items",
+    "warpsNoOnline": "no players online",
+    "warpsTeleportAs": "Teleport as:",
+    "giveItem": "Item:",
+    "giveCount": "Count:",
+    "giveButton": "Give",
+    "pluginRemoved": "Removed — restarting…",
+    "confirmPluginRemoveAll": "Remove ALL installed plugins? The server will restart.",
+    "pluginsAllRemoved": "All plugins removed — restarting…",
+    "pluginsTitle": "Plugins / Mods",
+    "installedPlugins": "Installed",
+    "removeAll": "Remove all",
+    "noPlugins": "No plugins installed yet.",
+    "installNew": "Browse & install",
+    "pluginSearchPlaceholder": "Search Spiget + Modrinth (name or ID)…",
+    "popularPlugins": "Most popular — start typing to search the full catalog",
+    "warpsNoPlayer": "Pick an online player first.",
+    "coordsNoMap": "Click a spot on the map first.",
+    "warpsTitle": "Saved locations (EssentialsX warps)",
+    "noWarps": "No warps saved yet. Use /setwarp <name> in-game to save your current location.",
+    "coordsTitle": "Teleport to coordinates",
+    "coordsClickHint": "Click a spot on the map to pick it",
+    "coordsAction": "Teleport here",
+    "bluemapHint": "Install the Bluemap plugin from the panel above to see live map previews next to each warp.",
+    "whitelistEnabled": "Whitelist enforcement enabled",
+    "whitelistDisabled": "Whitelist enforcement disabled",
+    "whitelistTitle": "Whitelist",
+    "whitelistEnforce": "Enforce whitelist",
+    "whitelistEnforcedHint": "Only listed players can join.",
+    "whitelistDisabledHint": "Anyone can join.",
+    "whitelistAddPlaceholder": "Minecraft username",
+    "whitelistEmpty": "No players on the whitelist yet."
   },
   "jobs": {
     "title": "Jobs",
@@ -573,7 +633,35 @@
       "restartRequired": "API restart required to apply new settings",
       "restartApi": "Restart API",
       "restarting": "API restarting..."
-    }
+    },
+    "manualValueRequiredFor": "A manual value is required for {{name}}",
+    "rotateAllExternalWarning": "External system credentials (Cloudflare, Proxmox, SMTP, …) must be updated in the provider console too — rotating here alone breaks the integration.",
+    "rotateAllIrreversibleWarning": "Rotation is irreversible: every consumer picks up the new value and the old one is gone.",
+    "rotationStarted": "Rotation started",
+    "rotationCompleted": "Rotation completed",
+    "rotationFailed": "Rotation failed",
+    "manualValueRequired": "Please enter a value",
+    "typePlatform": "Platform",
+    "typeExternalApi": "External API",
+    "typeOpenBaoRoot": "OpenBao root",
+    "typeKvSecret": "KV secret",
+    "typeManual": "Manual",
+    "secretsTitle": "Secrets",
+    "rotateAll": "Rotate all",
+    "secretsDescription": "Rotate platform secrets, external provider keys, OpenBao tokens and playit.gg secrets from one place.",
+    "rotationInProgress": "Rotation in progress...",
+    "noSecrets": "No rotatable secrets found.",
+    "notConfigured": "Not configured",
+    "restartRequired": "Restart required",
+    "currentValue": "Current",
+    "affectedServices": "Affected services:",
+    "newValuePlaceholder": "Enter new value",
+    "rotate": "Rotate",
+    "rotateAllConfirmTitle": "Rotate all secrets?",
+    "startRotation": "Start rotation",
+    "rotateAllRestartWarning": "At least one rotated secret requires an API container restart to take effect.",
+    "selectSteps": "Steps to rotate",
+    "irreversible": "Irreversible"
   },
   "security": {
     "title": "Security",
@@ -623,7 +711,15 @@
     "1year": "1 year",
     "lastUsed": "Last used: {{date}}",
     "orgMfaRequiredBanner": "Your organization requires two-factor authentication. Set it up to keep full access.",
-    "setupMfa": "Set up MFA"
+    "setupMfa": "Set up MFA",
+    "noSessions": "No active sessions",
+    "orgMfa": "Organization MFA",
+    "orgMfaDescription": "Require two-factor authentication for every member of this organization.",
+    "orgMfaUpdated": "Organization MFA setting updated",
+    "revokeSession": "Revoke session",
+    "sessionRevoked": "Session revoked",
+    "sessions": "Active sessions",
+    "unknownDevice": "Unknown device"
   },
   "billing": {
     "title": "Billing & Plans",
@@ -936,7 +1032,32 @@
     "integrityReports": "Integrity Reports",
     "runIntegrityReport": "Run report",
     "integrityReportStarted": "Integrity report started",
-    "noIntegrityReports": "No integrity reports yet"
+    "noIntegrityReports": "No integrity reports yet",
+    "bulkDeleteMessage": "Delete {{count}} selected backup(s)? This cannot be undone.",
+    "bulkDeleteTitle": "Delete selected backups",
+    "deleteSelected": "Delete selected",
+    "deletedCount": "{{count}} backup(s) deleted",
+    "drillCount": "{{count}} backup(s) selected for restore drill",
+    "drillSelected": "Restore drill selected",
+    "verifiedCount": "{{count}} backup(s) selected for verification",
+    "verifySelected": "Verify selected",
+    "weekday": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
+    },
+    "freq": {
+      "daily": "Daily",
+      "weekly": "Weekly"
+    },
+    "deleteTitle": "Delete backup",
+    "deleteMessage": "This will permanently delete this backup. This action cannot be undone.",
+    "restoreTitle": "Restore backup",
+    "restoreMessage": "This will restore the backup. Existing data may be overwritten. Are you sure?"
   },
   "monitoring": {
     "title": "Monitoring",
@@ -1010,7 +1131,9 @@
       "webhooks": "Custom JSON webhooks",
       "webhookSecret": "HMAC secret (optional)",
       "addWebhook": "Add webhook"
-    }
+    },
+    "disk": "Disk",
+    "services": "Services"
   },
   "terminal": {
     "connected": "Connected",
@@ -1328,5 +1451,38 @@
     "marketingLabel": "Marketing",
     "marketingDescription": "Used for relevant updates and offers.",
     "savePreferences": "Save preferences"
+  },
+  "serviceDetail": {
+    "noVersions": "No versions saved yet",
+    "rollback": "Roll back",
+    "rollbackStarted": "Rollback started",
+    "saveVersion": "Save version",
+    "versionSaved": "Version saved",
+    "versions": "Versions",
+    "builds": "Builds",
+    "noBuilds": "No build statuses yet",
+    "buildLogs": "Logs",
+    "credentialVersionSaved": "Credential snapshot saved",
+    "credentialVersionRestored": "Credential version restored",
+    "credentialVersions": "Credential versions",
+    "saveCredentialVersion": "Save current",
+    "noCredentialVersions": "No saved credential versions",
+    "restoreCredentialVersion": "Restore"
+  },
+  "confirm": {
+    "wrongPassword": "Incorrect password.",
+    "idpError": "Could not verify with identity provider. Please try again.",
+    "verifyFailed": "Password verification failed.",
+    "passwordLabel": "Enter your password to confirm"
+  },
+  "errors": {
+    "renderFailed": "Something went wrong",
+    "tryAgain": "Try again",
+    "loadFailed": "Failed to load servers. Please try again."
+  },
+  "legal": {
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "dpa": "DPA"
   }
 }

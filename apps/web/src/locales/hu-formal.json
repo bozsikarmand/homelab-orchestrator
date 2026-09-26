@@ -59,7 +59,19 @@
       "minutesAgo": "{{count}} perce",
       "hoursAgo": "{{count}} órája",
       "daysAgo": "{{count}} napja"
-    }
+    },
+    "create": "Létrehozás",
+    "exporting": "Exportálás…",
+    "importing": "Importálás…",
+    "never": "Soha",
+    "required": "Kötelező",
+    "sending": "Küldés…",
+    "view": "Megtekintés",
+    "refresh": "Frissítés",
+    "remove": "Eltávolítás",
+    "searching": "Keresés…",
+    "installing": "Telepítés…",
+    "install": "Telepítés"
   },
   "auth": {
     "login": "Bejelentkezés",
@@ -95,7 +107,9 @@
     "resetPassword": "Jelszó visszaállítása",
     "resetSuccess": "Jelszó sikeresen visszaállítva. Most már bejelentkezhet.",
     "resetRequestFailed": "Jelszó-visszaállítási kérelem sikertelen",
-    "resetFailed": "Jelszó visszaállítása sikertelen"
+    "resetFailed": "Jelszó visszaállítása sikertelen",
+    "backToLogin": "Vissza a bejelentkezéshez",
+    "keycloakHint": "A hitelesítést az identitásszolgáltató kezeli."
   },
   "mfaGate": {
     "title": "Kétlépcsős hitelesítés beállítása",
@@ -175,7 +189,12 @@
     "connectAndAdopt": "Csatlakozás és átvétel",
     "selectProvider": "-- Válasszon szolgáltatót --",
     "noProviders": "Nincsenek szolgáltatók konfigurálva. Először adjon hozzá egyet a Beállításokban.",
-    "serverCreated": "A \"{{name}}\" szerver létrehozva. Kattintson az alábbi gombra a kapcsolat teszteléséhez és a szerver adatok lekéréséhez."
+    "serverCreated": "A \"{{name}}\" szerver létrehozva. Kattintson az alábbi gombra a kapcsolat teszteléséhez és a szerver adatok lekéréséhez.",
+    "adoptVm": "VM átvétele",
+    "importVms": "VM-ek importálása",
+    "importVmsTitle": "VM-ek importálása a Proxmoxból",
+    "noVmsToImport": "Nincs importálható VM",
+    "vmAdopted": "VM átvéve"
   },
   "marketplace": {
     "title": "Piactér",
@@ -206,7 +225,12 @@
     "errorNextVmid": "Nem sikerült lekérni a következő VM ID-t: {{message}}",
     "errorIpSuggestion": "Nem sikerült IP-cím javaslatot készíteni: {{message}}",
     "errorStoragePools": "Nem sikerült lekérni a tárolóhelyeket: {{message}}",
-    "selectServerToSeeSummary": "Válasszon célszervert"
+    "selectServerToSeeSummary": "Válasszon célszervert",
+    "provisioningMode": "Kiosztási mód",
+    "vmMode": "VM-üzemmód",
+    "containerMode": "Konténeres üzemmód",
+    "containerHost": "Konténer-gazdagép",
+    "noContainerHost": "Nincs elérhető konténer-gazdagép"
   },
   "services": {
     "title": "Szolgáltatások",
@@ -341,7 +365,50 @@
     "rotatePlayitSecret": "playit.gg kulcs",
     "rotateOpenBaoToken": "OpenBao service token",
     "rotateNewValue": "Új titkos érték",
-    "rotateNewValuePlaceholder": "Illessze be az új titkos értéket"
+    "rotateNewValuePlaceholder": "Illessze be az új titkos értéket",
+    "confirmPluginRemove": "Eltávolítja ezt a plugint? A szerver újraindul a változás után.",
+    "coordsHint": "Kattintson a térképre a koordináták kitöltéséhez.",
+    "coordsTeleported": "Teleportálva: {{name}}",
+    "giveSuccess": "{{count}} db tárgy adva a játékosnak",
+    "pluginInstalled": "Plugin telepítve — újraindítás…",
+    "warpsTeleport": "Teleportálás",
+    "warpsTeleported": "Teleportálva: {{name}}",
+    "giveNoPlayer": "Válasszon játékost",
+    "giveNoItem": "Válasszon tárgyat",
+    "giveTitle": "Tárgy adása",
+    "warpsNoOnline": "Nincs online játékos",
+    "warpsTeleportAs": "Teleportálás mint…",
+    "giveItem": "Tárgy",
+    "giveCount": "Mennyiség",
+    "giveButton": "Adás",
+    "pluginRemoved": "Plugin eltávolítva — újraindítás…",
+    "confirmPluginRemoveAll": "Eltávolítja az összes plugint? A szerver újraindul.",
+    "pluginsAllRemoved": "Összes plugin eltávolítva — újraindítás…",
+    "pluginsTitle": "Pluginek",
+    "installedPlugins": "Telepített pluginek",
+    "removeAll": "Összes eltávolítása",
+    "noPlugins": "Nincsenek telepített pluginek",
+    "installNew": "Új plugin telepítése",
+    "pluginSearchPlaceholder": "Pluginek keresése…",
+    "popularPlugins": "Népszerű pluginek",
+    "warpsNoPlayer": "Válasszon játékost",
+    "coordsNoMap": "A térkép nem érhető el.",
+    "warpsTitle": "Warppontok",
+    "noWarps": "Nincsenek warppontok",
+    "coordsTitle": "Koordináták",
+    "coordsClickHint": "Kattintson a térképre a koordináták kitöltéséhez.",
+    "coordsAction": "Teleportálás",
+    "bluemapHint": "A koordinátá-kattintáshoz BlueMap szükséges a szerveren.",
+    "whitelistEnabled": "A fehérlista be van kapcsolva",
+    "whitelistDisabled": "A fehérlista ki van kapcsolva",
+    "whitelistTitle": "Fehérlista",
+    "whitelistEnforce": "Kényszerítés",
+    "whitelistEnforcedHint": "Ha be van kapcsolva, az engedélyezés nélküli játékosok ki vannak zárva.",
+    "whitelistDisabledHint": "Engedélyezze a fehérlistát, hogy csak az engedélyezett játékosok léphessenek be.",
+    "whitelistAddPlaceholder": "Játékosnév hozzáadása…",
+    "whitelistEmpty": "A fehérlista üres",
+    "remove": "Eltávolítás",
+    "removeImportedConfirm": "Eltávolítja ezt az importált VM-et?"
   },
   "jobs": {
     "title": "Feladatok",
@@ -566,7 +633,35 @@
       "restartRequired": "API újraindítás szükséges az új beállítások alkalmazásához",
       "restartApi": "API újraindítása",
       "restarting": "API újraindítása folyamatban..."
-    }
+    },
+    "manualValueRequiredFor": "Kézi érték szükséges a következőhöz: {{name}}",
+    "rotateAllExternalWarning": "A külső rendszerek hitelesítőadatait (Cloudflare, Proxmox, SMTP, …) a szolgáltató konzoljában is frissíteni kell — csak itt rotálva az integráció elromlik.",
+    "rotateAllIrreversibleWarning": "A rotálás visszavonhatatlan: minden fogyasztó az új értéket kapja, a régi elvész.",
+    "rotationStarted": "A rotálás elindult",
+    "rotationCompleted": "A rotálás befejeződött",
+    "rotationFailed": "A rotálás sikertelen",
+    "manualValueRequired": "Kézi érték szükséges",
+    "typePlatform": "Platform",
+    "typeExternalApi": "Külső API",
+    "typeOpenBaoRoot": "OpenBao root",
+    "typeKvSecret": "KV-titok",
+    "typeManual": "Kézi",
+    "secretsTitle": "Titkok rotálása",
+    "rotateAll": "Összes rotálása",
+    "secretsDescription": "A platform titkainak rotálása és kezelése.",
+    "rotationInProgress": "Rotálás folyamatban…",
+    "noSecrets": "Nincsenek rotálható titkok",
+    "notConfigured": "Nincs beállítva",
+    "restartRequired": "Újraindítás szükséges",
+    "currentValue": "Jelenlegi érték",
+    "affectedServices": "Érintett szolgáltatások",
+    "newValuePlaceholder": "Új érték",
+    "rotate": "Rotálás",
+    "rotateAllConfirmTitle": "Összes titok rotálása",
+    "startRotation": "Rotálás indítása",
+    "rotateAllRestartWarning": "Az érintett szolgáltatások újraindulnak a rotálás során.",
+    "selectSteps": "Válassza ki a lépéseket",
+    "irreversible": "Nem vonható vissza"
   },
   "security": {
     "title": "Biztonság",
@@ -616,7 +711,15 @@
     "1year": "1 év",
     "lastUsed": "Utoljára használva: {{date}}",
     "orgMfaRequiredBanner": "A szervezete kétlépcsős hitelesítést követel meg. A teljes hozzáféréshez állítsa be.",
-    "setupMfa": "MFA beállítása"
+    "setupMfa": "MFA beállítása",
+    "noSessions": "Nincsenek aktív munkamenetek",
+    "orgMfa": "Szervezeti MFA",
+    "orgMfaDescription": "Kétlépcsős azonosítás kötelezővé tétele a szervezet minden tagja számára.",
+    "orgMfaUpdated": "A szervezeti MFA-beállítás frissítve",
+    "revokeSession": "Munkamenet visszavonása",
+    "sessionRevoked": "Munkamenet visszavonva",
+    "sessions": "Aktív munkamenetek",
+    "unknownDevice": "Ismeretlen eszköz"
   },
   "billing": {
     "title": "Számlázás & Csomagok",
@@ -929,7 +1032,32 @@
     "integrityReports": "Integritási jelentések",
     "runIntegrityReport": "Jelentés futtatása",
     "integrityReportStarted": "Integritási jelentés elindítva",
-    "noIntegrityReports": "Még nincs integritási jelentés"
+    "noIntegrityReports": "Még nincs integritási jelentés",
+    "bulkDeleteMessage": "Törli a kiválasztott {{count}} biztonsági mentést? Ez nem vonható vissza.",
+    "bulkDeleteTitle": "Kiválasztott mentések törlése",
+    "deleteSelected": "Kiválasztottak törlése",
+    "deletedCount": "{{count}} mentés törölve",
+    "drillCount": "{{count}} mentés kiválasztva visszaállítási próbához",
+    "drillSelected": "Kiválasztottak próbavisszaállítása",
+    "verifiedCount": "{{count}} mentés kiválasztva ellenőrzésre",
+    "verifySelected": "Kiválasztottak ellenőrzése",
+    "weekday": {
+      "sun": "Vasárnap",
+      "mon": "Hétfő",
+      "tue": "Kedd",
+      "wed": "Szerda",
+      "thu": "Csütörtök",
+      "fri": "Péntek",
+      "sat": "Szombat"
+    },
+    "freq": {
+      "daily": "Naponta",
+      "weekly": "Hetente"
+    },
+    "deleteTitle": "Mentés törlése",
+    "deleteMessage": "Törli ezt a mentést? Ez nem vonható vissza.",
+    "restoreTitle": "Mentés visszaállítása",
+    "restoreMessage": "Visszaállítja ezt a mentést? A jelenlegi adatok felülíródnak."
   },
   "monitoring": {
     "title": "Monitorozás",
@@ -1003,7 +1131,9 @@
       "webhooks": "Egyedi JSON webhook-ok",
       "webhookSecret": "HMAC titok (opcionális)",
       "addWebhook": "Webhook hozzáadása"
-    }
+    },
+    "disk": "Lemez",
+    "services": "Szolgáltatások"
   },
   "terminal": {
     "connected": "Csatlakozva",
@@ -1321,5 +1451,38 @@
     "marketingLabel": "Marketing",
     "marketingDescription": "Releváns frissítések és ajánlatok megjelenítésére szolgál.",
     "savePreferences": "Beállítások mentése"
+  },
+  "serviceDetail": {
+    "noVersions": "Még nincsenek mentett verziók",
+    "rollback": "Visszaállítás",
+    "rollbackStarted": "A visszaállítás elindult",
+    "saveVersion": "Verzió mentése",
+    "versionSaved": "Verzió mentve",
+    "versions": "Verziók",
+    "builds": "Buildek",
+    "noBuilds": "Még nincsenek buildek",
+    "buildLogs": "Build-naplók",
+    "credentialVersionSaved": "Hitelesítőadat-verzió mentve",
+    "credentialVersionRestored": "Hitelesítőadat-verzió visszaállítva",
+    "credentialVersions": "Hitelesítőadat-verziók",
+    "saveCredentialVersion": "Verzió mentése",
+    "noCredentialVersions": "Még nincsenek mentett hitelesítőadat-verziók",
+    "restoreCredentialVersion": "Verzió visszaállítása"
+  },
+  "confirm": {
+    "wrongPassword": "Hibás jelszó.",
+    "idpError": "Hiba történt a személyazonosság-szolgáltatóval való kapcsolat során.",
+    "verifyFailed": "A művelet megerősítése sikertelen.",
+    "passwordLabel": "Jelszó"
+  },
+  "errors": {
+    "renderFailed": "A képernyő megjelenítése nem sikerült.",
+    "tryAgain": "Próbálja újra",
+    "loadFailed": "Az adatok betöltése nem sikerült."
+  },
+  "legal": {
+    "privacy": "Adatkezelési tájékoztató",
+    "terms": "Felhasználási feltételek",
+    "dpa": "Adatfeldolgozási megállapodás"
   }
 }
