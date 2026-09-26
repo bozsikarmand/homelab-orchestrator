@@ -119,6 +119,21 @@ access token is in the config. Since the runner
 is part of the `--destroy` list, a redeploy rebuilds it from scratch and
 re-registers with the reused token — remove the stale (old-VM) runner entry
 in the GitLab UI afterwards.
+
+**Self-hosted instance (2026-09-26+):** when `gitlab_runner.url` points at
+the self-hosted GitLab (anything but gitlab.com — e.g.
+`http://192.168.100.116:8080`), the deploy **self-mints the whole machinery**
+from the GitLab admin password (`gitlab_ce_admin_password` in the vault):
+partial default-branch protection (the GitLab 16+ "fully protected" default
+rejected the first push to a fresh project until 2026-09-26), the `homelab`
+group, the `abozsik` admin user (password stored in the vault, override the
+username/email via `GITLAB_USER_USERNAME` / `GITLAB_USER_EMAIL`, the group
+via `GITLAB_GROUP_NAME`), owner membership, a fresh `ci-runner` group token
+(previous revoked first, also stored as `gitlab_runner_group_token`) and a
+group runner authentication token. No config token / api_token is needed;
+a stale gitlab.com token in the config is ignored with a warning. The
+group/user still need their **SSH keys and the repo pushes by hand once per
+cycle** (the projects live in git, not on the instance).
 (default https://gitlab.com). Create the token in GitLab under
 Settings → CI/CD → Runners → New project runner with tags `homelab,podman`.
 The token is stored in the secrets backend (`gitlab_runner_token`) — a config
