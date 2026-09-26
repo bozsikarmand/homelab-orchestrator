@@ -28,6 +28,6 @@ provider "proxmox" {
   ssh {
     username    = "root"
     agent       = false
-    private_key = file("/home/deploy/.ssh/id_rsa")
+    private_key = file(var.ssh_private_key_path)
   }
 }
