@@ -15,7 +15,9 @@
     "security": "Security",
     "billing": "Billing",
     "services": "Services",
-    "members": "Members"
+    "members": "Members",
+    "applications": "Applications",
+    "section": "Organization"
   },
   "common": {
     "loading": "Loading…",

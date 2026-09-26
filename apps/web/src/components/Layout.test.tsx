@@ -74,8 +74,12 @@ describe('Layout', () => {
 
     const serversLink = screen.getByText('nav.servers').closest('a')!;
     const dashboardLink = screen.getByText('nav.dashboard').closest('a')!;
-    expect(serversLink.className).toContain('bg-accent-50');
-    expect(dashboardLink.className).not.toContain('bg-accent-50');
+    const activeClass = /(^|\s)bg-zinc-100(\s|$)/;
+    // active: zinc wash + accent left bar (see the ui-design skill)
+    expect(serversLink.className).toMatch(activeClass);
+    expect(serversLink.querySelector('span.bg-accent-500')).not.toBeNull();
+    expect(dashboardLink.className).not.toMatch(activeClass);
+    expect(dashboardLink.querySelector('span.bg-accent-500')).toBeNull();
   });
 
   it('switches organisations from the dropdown', async () => {

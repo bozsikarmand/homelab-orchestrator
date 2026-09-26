@@ -40,24 +40,44 @@ export default function Layout() {
   const location = useLocation();
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
 
-  const navItems = [
-    { path: '/', icon: LayoutDashboard, label: t('nav.dashboard') },
-    { path: '/servers', icon: Server, label: t('nav.servers') },
-    { path: '/marketplace', icon: Store, label: t('nav.marketplace') },
-    { path: '/templates', icon: Layers, label: t('nav.templates') },
-    { path: '/services', icon: Boxes, label: t('nav.services') },
-    { path: '/applications', icon: Code, label: 'Applications' },
-    { path: '/jobs', icon: ListTodo, label: t('nav.jobs') },
-    { path: '/monitoring', icon: Activity, label: t('nav.monitoring') },
-    { path: '/topology', icon: Network, label: t('nav.topology') },
-    { path: '/dns', icon: Globe, label: t('nav.dns') },
-    { path: '/backups', icon: Archive, label: t('nav.backups') },
-    { path: '/disaster-recovery', icon: LifeBuoy, label: t('nav.disasterRecovery') },
-    { path: '/audit', icon: Shield, label: t('nav.audit') },
-    { path: '/members', icon: Users, label: t('nav.members') },
-    { path: '/settings', icon: Settings, label: t('nav.settings') },
-    { path: '/settings/security', icon: ShieldCheck, label: t('nav.security') },
-    { path: '/settings/billing', icon: CreditCard, label: t('nav.billing') },
+  const navSections = [
+    {
+      label: t('nav.section.overview'),
+      items: [
+        { path: '/', icon: LayoutDashboard, label: t('nav.dashboard') },
+        { path: '/monitoring', icon: Activity, label: t('nav.monitoring') },
+        { path: '/topology', icon: Network, label: t('nav.topology') },
+      ],
+    },
+    {
+      label: t('nav.section.deployRun'),
+      items: [
+        { path: '/marketplace', icon: Store, label: t('nav.marketplace') },
+        { path: '/applications', icon: Code, label: t('nav.applications') },
+        { path: '/templates', icon: Layers, label: t('nav.templates') },
+        { path: '/services', icon: Boxes, label: t('nav.services') },
+        { path: '/servers', icon: Server, label: t('nav.servers') },
+        { path: '/jobs', icon: ListTodo, label: t('nav.jobs') },
+      ],
+    },
+    {
+      label: t('nav.section.dataNetwork'),
+      items: [
+        { path: '/dns', icon: Globe, label: t('nav.dns') },
+        { path: '/backups', icon: Archive, label: t('nav.backups') },
+        { path: '/disaster-recovery', icon: LifeBuoy, label: t('nav.disasterRecovery') },
+      ],
+    },
+    {
+      label: t('nav.section.organization'),
+      items: [
+        { path: '/audit', icon: Shield, label: t('nav.audit') },
+        { path: '/members', icon: Users, label: t('nav.members') },
+        { path: '/settings', icon: Settings, label: t('nav.settings') },
+        { path: '/settings/security', icon: ShieldCheck, label: t('nav.security') },
+        { path: '/settings/billing', icon: CreditCard, label: t('nav.billing') },
+      ],
+    },
   ];
 
   const isActive = (path: string) => {
@@ -66,29 +86,29 @@ export default function Layout() {
   };
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="flex h-screen bg-zinc-50 dark:bg-zinc-950">
       {/* Sidebar */}
-      <aside className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col">
+      <aside className="w-60 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 flex flex-col">
         {/* Org switcher */}
-        <div className="p-4 border-b border-gray-200 dark:border-gray-800">
+        <div className="p-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="relative">
             <button
               onClick={() => setOrgMenuOpen(!orgMenuOpen)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               <div className="text-left min-w-0">
-                <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                <div className="text-sm font-semibold text-zinc-900 dark:text-white truncate">
                   {currentOrg?.name || 'Homelab'}
                 </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                   {currentOrg?.plan || 'FREE'}
                 </div>
               </div>
-              <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+              <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
             </button>
 
             {orgMenuOpen && orgs.length > 1 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-50">
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-lg z-50">
                 {orgs.map((org) => (
                   <button
                     key={org.id}
@@ -97,10 +117,10 @@ export default function Layout() {
                       setOrgMenuOpen(false);
                     }}
                     className={clsx(
-                      'w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 first:rounded-t-lg last:rounded-b-lg',
+                      'w-full text-left px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700 first:rounded-t-lg last:rounded-b-lg',
                       org.id === currentOrg?.id
                         ? 'text-accent-600 font-medium'
-                        : 'text-gray-700 dark:text-gray-300'
+                        : 'text-zinc-700 dark:text-zinc-300'
                     )}
                   >
                     {org.name}
@@ -112,29 +132,41 @@ export default function Layout() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-3 space-y-1">
-          {navItems.map(({ path, icon: Icon, label }) => (
-            <Link
-              key={path}
-              to={path}
-              className={clsx(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                isActive(path)
-                  ? 'bg-accent-50 text-accent-700 dark:bg-accent-900/30 dark:text-accent-300'
-                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
-              )}
-            >
-              <Icon className="w-5 h-5" />
-              {label}
-            </Link>
+        <nav className="flex-1 overflow-y-auto p-3 space-y-5">
+          {navSections.map(({ label, items }) => (
+            <div key={label}>
+              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                {label}
+              </p>
+              <div className="space-y-0.5">
+                {items.map(({ path, icon: Icon, label: itemLabel }) => (
+                  <Link
+                    key={path}
+                    to={path}
+                    className={clsx(
+                      'relative flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150',
+                      isActive(path)
+                        ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                    )}
+                  >
+                    {isActive(path) && (
+                      <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent-500" />
+                    )}
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {itemLabel}
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 
         {/* Footer */}
-        <div className="p-3 border-t border-gray-200 dark:border-gray-800 space-y-2">
+        <div className="p-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
           <button
             onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             {resolved === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             {resolved === 'dark' ? t('settings.themeLight') : t('settings.themeDark')}
@@ -142,15 +174,15 @@ export default function Layout() {
 
           <div className="flex items-center justify-between px-3 py-2">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+              <p className="text-sm font-medium text-zinc-900 dark:text-white truncate">
                 {user?.name}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user?.email}</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</p>
             </div>
             <AlertBell />
             <button
               onClick={logout}
-              className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+              className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
               title={t('auth.logout')}
             >
               <LogOut className="w-4 h-4" />
@@ -199,7 +231,7 @@ function AlertBell() {
   return (
     <Link
       to="/monitoring"
-      className="relative p-1.5 text-gray-400 hover:text-yellow-500 transition-colors"
+      className="relative p-1.5 text-zinc-400 hover:text-yellow-500 transition-colors"
       title={count > 0 ? t('monitoring.activeAlertsCount', { count }) : t('monitoring.noAlerts')}
     >
       <Bell className="w-4 h-4" />

@@ -15,7 +15,9 @@
     "security": "Biztonság",
     "billing": "Számlázás",
     "services": "Szolgáltatások",
-    "members": "Tagok"
+    "members": "Tagok",
+    "applications": "Alkalmazások",
+    "section": "Szervezet"
   },
   "common": {
     "loading": "Betöltés...",
