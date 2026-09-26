@@ -551,6 +551,19 @@ curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/members" \
   --data-urlencode "user_id=$UIDNEW" --data-urlencode "access_level=50" >/dev/null \
   || true
 
+# SSH key for git-over-ssh pushes (GITLAB_USER_PUBKEY from the deploy host;
+# without it the user's first push fails with Permission denied)
+if [[ -n "${GITLAB_USER_PUBKEY:-}" ]]; then
+  if ! curl -sf -H "PRIVATE-TOKEN: $T" "$API/users/$UIDNEW/keys" \
+      | PUB="$GITLAB_USER_PUBKEY" python3 -c 'import sys,json,os
+sys.exit(0 if any(k.get("key","").split()[:2] == os.environ["PUB"].split()[:2] for k in json.load(sys.stdin)) else 1)' 2>/dev/null; then
+    curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/users/$UIDNEW/keys" \
+      --data-urlencode "title=deploy-host" \
+      --data-urlencode "key=$GITLAB_USER_PUBKEY" >/dev/null \
+      && echo "SSH-KEY-ADDED" || echo "SSH-KEY-FAILED"
+  fi
+fi
+
 # revoke previous ci-runner tokens, mint a fresh one
 for id in $(curl -sf -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/access_tokens" \
   | python3 -c 'import sys,json

@@ -1369,6 +1369,8 @@ export GITLAB_CE_RESTIC_REPOSITORY="${GITLAB_CE_RESTIC_REPOSITORY:-}"
 export GITLAB_CE_RESTIC_PASSWORD="${GITLAB_CE_RESTIC_PASSWORD:-}"
 export GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}"
 export GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}"
+# Self-hosted GitLab: the admin user's SSH key for git-over-ssh pushes.
+export GITLAB_USER_PUBKEY="${GITLAB_USER_PUBKEY:-$(cat "$HOME/.ssh/gitlab-auth.pub" 2>/dev/null || true)}"
 EOF
 
 # ---------------------------------------------------------------------------
