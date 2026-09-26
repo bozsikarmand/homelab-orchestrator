@@ -67,7 +67,7 @@ export default function AddServer() {
   };
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -91,7 +91,7 @@ export default function AddServer() {
             className={clsx(
               'flex-1 rounded-lg p-4 border-2 transition-colors',
               step === s
-                ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/20'
                 : step > s
                   ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
                   : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900'
@@ -190,7 +190,7 @@ export default function AddServer() {
             <button
               type="submit"
               disabled={createMutation.isPending || !form.providerId}
-              className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-6 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {createMutation.isPending ? t('common.loading') : t('common.next')}
             </button>
@@ -218,7 +218,7 @@ export default function AddServer() {
             <button
               type="submit"
               disabled={adoptMutation.isPending}
-              className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-6 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {adoptMutation.isPending ? t('common.loading') : t('servers.adopt')}
             </button>

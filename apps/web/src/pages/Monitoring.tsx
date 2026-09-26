@@ -428,7 +428,7 @@ export default function Monitoring() {
           </div>
           <ProgressBar
             value={summary?.servers?.avgCpu ?? 0}
-            color={summary?.servers?.avgCpu > 0.8 ? 'bg-red-500' : 'bg-brand-500'}
+            color={summary?.servers?.avgCpu > 0.8 ? 'bg-red-500' : 'bg-accent-500'}
           />
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
@@ -438,7 +438,7 @@ export default function Monitoring() {
           </div>
           <ProgressBar
             value={summary?.servers?.avgMemory ?? 0}
-            color={summary?.servers?.avgMemory > 0.8 ? 'bg-red-500' : 'bg-brand-500'}
+            color={summary?.servers?.avgMemory > 0.8 ? 'bg-red-500' : 'bg-accent-500'}
           />
         </div>
         <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
@@ -458,7 +458,7 @@ export default function Monitoring() {
       {/* SSL certificate expiry */}
       <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
-          <Lock className="w-4 h-4 text-brand-600" />
+          <Lock className="w-4 h-4 text-accent-600" />
           <span className="font-medium text-gray-900 dark:text-white">
             {t('monitoring.ssl', { defaultValue: 'SSL Certificates' })}
           </span>
@@ -514,7 +514,7 @@ export default function Monitoring() {
         <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-brand-600" />
+              <Shield className="w-4 h-4 text-accent-600" />
               <span className="font-medium text-gray-900 dark:text-white">
                 {t('monitoring.securityScans', { defaultValue: 'Security Scans' })}
               </span>
@@ -522,7 +522,7 @@ export default function Monitoring() {
             <button
               onClick={() => scanMutation.mutate()}
               disabled={scanMutation.isPending}
-              className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {scanMutation.isPending
                 ? t('common.loading')
@@ -594,7 +594,7 @@ export default function Monitoring() {
             </span>
             <button
               onClick={() => setShowIncidentForm(true)}
-              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+              className="flex items-center gap-1 rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700"
             >
               <Plus className="w-3 h-3" />{' '}
               {t('monitoring.newIncident', { defaultValue: 'New incident' })}
@@ -647,7 +647,7 @@ export default function Monitoring() {
                 <button
                   onClick={() => incidentMutation.mutate()}
                   disabled={!incidentForm.title || incidentMutation.isPending}
-                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                 >
                   {incidentMutation.isPending ? t('common.loading') : t('common.create')}
                 </button>
@@ -716,7 +716,7 @@ export default function Monitoring() {
             <button
               onClick={() => ctMutation.mutate()}
               disabled={!ctDomain || ctMutation.isPending}
-              className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-3 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('common.add')}
             </button>
@@ -758,7 +758,7 @@ export default function Monitoring() {
             </span>
             <button
               onClick={() => setShowFirewallForm(true)}
-              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+              className="flex items-center gap-1 rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700"
             >
               <Plus className="w-3 h-3" />
               {t('monitoring.newFirewallRule', { defaultValue: 'New rule' })}
@@ -836,7 +836,7 @@ export default function Monitoring() {
                     !newFirewallRule.port ||
                     createFirewallMutation.isPending
                   }
-                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                 >
                   {createFirewallMutation.isPending ? t('common.loading') : t('common.create')}
                 </button>
@@ -920,7 +920,7 @@ export default function Monitoring() {
                   className={clsx(
                     'px-2 py-1 text-xs rounded transition-colors',
                     uptimeDays === d
-                      ? 'bg-brand-600 text-white'
+                      ? 'bg-accent-600 text-white'
                       : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                   )}
                 >
@@ -983,7 +983,7 @@ export default function Monitoring() {
                   className={clsx(
                     'px-2 py-1 text-xs rounded transition-colors',
                     resourceHours === h
-                      ? 'bg-brand-600 text-white'
+                      ? 'bg-accent-600 text-white'
                       : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                   )}
                 >
@@ -1054,7 +1054,7 @@ export default function Monitoring() {
                 </div>
                 <button
                   onClick={() => ackMutation.mutate(a.id)}
-                  className="text-xs text-brand-600 hover:text-brand-500"
+                  className="text-xs text-accent-600 hover:text-accent-500"
                 >
                   {t('monitoring.acknowledge')}
                 </button>
@@ -1140,7 +1140,7 @@ export default function Monitoring() {
           </span>
           <button
             onClick={() => setShowRuleForm(true)}
-            className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+            className="flex items-center gap-1 rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700"
           >
             <Plus className="w-3 h-3" />
             {t('monitoring.newRule', { defaultValue: 'New rule' })}
@@ -1212,7 +1212,7 @@ export default function Monitoring() {
               <button
                 onClick={() => createRuleMutation.mutate(newRule)}
                 disabled={!newRule.name || createRuleMutation.isPending}
-                className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
               >
                 {createRuleMutation.isPending ? t('common.loading') : t('common.create')}
               </button>
@@ -1236,7 +1236,7 @@ export default function Monitoring() {
                       className={clsx(
                         'px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors',
                         (r.channels ?? []).includes(ch)
-                          ? 'bg-brand-600 border-brand-600 text-white'
+                          ? 'bg-accent-600 border-accent-600 text-white'
                           : 'border-gray-300 dark:border-gray-600 text-gray-400 hover:border-gray-400'
                       )}
                     >
@@ -1249,7 +1249,7 @@ export default function Monitoring() {
                 onClick={() => toggleRule.mutate({ id: r.id, enabled: !r.enabled })}
                 className={clsx(
                   'relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ml-3',
-                  r.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
+                  r.enabled ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'
                 )}
               >
                 <span
@@ -1281,7 +1281,7 @@ export default function Monitoring() {
             </span>
             <button
               onClick={() => setShowWindowForm(true)}
-              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+              className="flex items-center gap-1 rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700"
             >
               <Plus className="w-3 h-3" />
               {t('monitoring.newWindow', { defaultValue: 'New window' })}
@@ -1315,7 +1315,7 @@ export default function Monitoring() {
                   type="checkbox"
                   checked={newWindow.recurring}
                   onChange={(e) => setNewWindow((w) => ({ ...w, recurring: e.target.checked }))}
-                  className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                  className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
                 />
                 {t('monitoring.recurring', { defaultValue: 'Recurring daily' })}
               </label>
@@ -1334,7 +1334,7 @@ export default function Monitoring() {
                     !newWindow.endsAt ||
                     createWindowMutation.isPending
                   }
-                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                 >
                   {createWindowMutation.isPending ? t('common.loading') : t('common.create')}
                 </button>
@@ -1354,7 +1354,7 @@ export default function Monitoring() {
                       {new Date(w.endsAt).toLocaleString()}
                     </span>
                     {w.recurring && (
-                      <span className="ml-2 text-xs text-brand-600">
+                      <span className="ml-2 text-xs text-accent-600">
                         {t('monitoring.recurring', { defaultValue: 'Recurring daily' })}
                       </span>
                     )}

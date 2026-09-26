@@ -93,7 +93,7 @@ export default function Templates() {
         </div>
         <button
           onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
         >
           <Plus className="w-4 h-4" />
           {t('templates.add')}
@@ -153,7 +153,7 @@ export default function Templates() {
             <button
               onClick={() => createMutation.mutate()}
               disabled={createMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {createMutation.isPending ? t('common.saving') : t('common.save')}
             </button>
@@ -179,7 +179,7 @@ export default function Templates() {
               className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800"
             >
               <div className="flex items-center gap-2 mb-2">
-                <Box className="w-5 h-5 text-brand-600" />
+                <Box className="w-5 h-5 text-accent-600" />
                 <h3 className="font-semibold text-gray-900 dark:text-white">{t.name}</h3>
               </div>
               <p className="text-xs text-gray-500 mb-1">

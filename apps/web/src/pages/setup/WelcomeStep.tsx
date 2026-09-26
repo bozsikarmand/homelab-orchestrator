@@ -17,41 +17,41 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
         <p className="mt-3 text-lg text-gray-600 dark:text-gray-400">{t('setup.welcomeDesc')}</p>
       </div>
 
-      <div className="bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-lg p-6">
-        <h2 className="text-lg font-semibold text-brand-900 dark:text-brand-200 mb-4">
+      <div className="bg-accent-50 dark:bg-accent-900/20 border border-accent-200 dark:border-accent-800 rounded-lg p-6">
+        <h2 className="text-lg font-semibold text-accent-900 dark:text-accent-200 mb-4">
           {t('setup.beforeYouBegin')}
         </h2>
-        <p className="text-brand-800 dark:text-brand-300 mb-4">{t('setup.haveReady')}</p>
+        <p className="text-accent-800 dark:text-accent-300 mb-4">{t('setup.haveReady')}</p>
         <ul className="space-y-3">
           <li className="flex items-start gap-3">
-            <Server className="h-5 w-5 text-brand-600 dark:text-brand-400 mt-0.5 flex-shrink-0" />
+            <Server className="h-5 w-5 text-accent-600 dark:text-accent-400 mt-0.5 flex-shrink-0" />
             <div>
-              <span className="font-medium text-brand-900 dark:text-brand-200">
+              <span className="font-medium text-accent-900 dark:text-accent-200">
                 {t('setup.providerAccess')}
               </span>
-              <p className="text-sm text-brand-700 dark:text-brand-400">
+              <p className="text-sm text-accent-700 dark:text-accent-400">
                 {t('setup.providerAccessDesc')}
               </p>
             </div>
           </li>
           <li className="flex items-start gap-3">
-            <Mail className="h-5 w-5 text-brand-600 dark:text-brand-400 mt-0.5 flex-shrink-0" />
+            <Mail className="h-5 w-5 text-accent-600 dark:text-accent-400 mt-0.5 flex-shrink-0" />
             <div>
-              <span className="font-medium text-brand-900 dark:text-brand-200">
+              <span className="font-medium text-accent-900 dark:text-accent-200">
                 {t('setup.emailOptional')}
               </span>
-              <p className="text-sm text-brand-700 dark:text-brand-400">
+              <p className="text-sm text-accent-700 dark:text-accent-400">
                 {t('setup.emailOptionalDesc')}
               </p>
             </div>
           </li>
           <li className="flex items-start gap-3">
-            <Database className="h-5 w-5 text-brand-600 dark:text-brand-400 mt-0.5 flex-shrink-0" />
+            <Database className="h-5 w-5 text-accent-600 dark:text-accent-400 mt-0.5 flex-shrink-0" />
             <div>
-              <span className="font-medium text-brand-900 dark:text-brand-200">
+              <span className="font-medium text-accent-900 dark:text-accent-200">
                 {t('setup.adminAccount')}
               </span>
-              <p className="text-sm text-brand-700 dark:text-brand-400">
+              <p className="text-sm text-accent-700 dark:text-accent-400">
                 {t('setup.adminAccountDesc')}
               </p>
             </div>
@@ -90,7 +90,7 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
       <div className="flex justify-end pt-4">
         <button
           onClick={onNext}
-          className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700 transition-colors"
+          className="px-6 py-2 bg-accent-600 text-white rounded-lg font-medium hover:bg-accent-700 transition-colors"
         >
           {t('setup.getStarted')}
         </button>

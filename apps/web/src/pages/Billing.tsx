@@ -73,7 +73,7 @@ function CurrentPlan({ planData, orgId }: { planData: any; orgId: string }) {
 
   const planColors: Record<string, string> = {
     FREE: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-    PRO: 'bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300',
+    PRO: 'bg-accent-100 text-accent-700 dark:bg-accent-900/30 dark:text-accent-300',
     ENTERPRISE: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
   };
 
@@ -81,7 +81,7 @@ function CurrentPlan({ planData, orgId }: { planData: any; orgId: string }) {
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <CreditCard className="w-5 h-5 text-brand-600" />
+          <CreditCard className="w-5 h-5 text-accent-600" />
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
             {t('billing.currentPlan')}
           </h2>
@@ -123,7 +123,7 @@ function CurrentPlan({ planData, orgId }: { planData: any; orgId: string }) {
         <button
           onClick={() => portalMutation.mutate()}
           disabled={portalMutation.isPending}
-          className="text-sm text-brand-600 hover:text-brand-500"
+          className="text-sm text-accent-600 hover:text-accent-500"
         >
           {t('billing.manageSubscription')}
         </button>
@@ -185,12 +185,12 @@ function PlanComparison({
               className={clsx(
                 'rounded-lg border p-4 transition-colors',
                 isCurrent
-                  ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10'
+                  ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/10'
                   : 'border-gray-200 dark:border-gray-700'
               )}
             >
               <div className="flex items-center gap-2 mb-2">
-                <Zap className={clsx('w-4 h-4', isCurrent ? 'text-brand-600' : 'text-gray-400')} />
+                <Zap className={clsx('w-4 h-4', isCurrent ? 'text-accent-600' : 'text-gray-400')} />
                 <h3 className="font-semibold text-gray-900 dark:text-white">{plan.plan}</h3>
               </div>
 
@@ -215,12 +215,12 @@ function PlanComparison({
               </ul>
 
               {isCurrent ? (
-                <span className="text-xs font-medium text-brand-600">{t('billing.current')}</span>
+                <span className="text-xs font-medium text-accent-600">{t('billing.current')}</span>
               ) : canUpgrade ? (
                 <button
                   onClick={() => checkoutMutation.mutate(plan.plan)}
                   disabled={checkoutMutation.isPending}
-                  className="w-full rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="w-full rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                 >
                   {t('billing.upgrade')}
                 </button>
@@ -254,7 +254,7 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2 mb-4">
-        <Key className="w-5 h-5 text-brand-600" />
+        <Key className="w-5 h-5 text-accent-600" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
           {t('billing.license')}
         </h2>
@@ -323,7 +323,7 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
             <button
               onClick={() => activateMutation.mutate(licenseKey)}
               disabled={!licenseKey || activateMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {activateMutation.isPending ? t('common.loading') : t('billing.activate')}
             </button>

@@ -66,10 +66,10 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
           {configuredItems.map((item) => (
             <li key={item.label} className="flex items-center gap-3">
               <div
-                className={`p-1.5 rounded-lg ${item.configured ? 'bg-brand-100 dark:bg-brand-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}
+                className={`p-1.5 rounded-lg ${item.configured ? 'bg-accent-100 dark:bg-accent-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}
               >
                 <item.icon
-                  className={`h-5 w-5 ${item.configured ? 'text-brand-600 dark:text-brand-400' : 'text-gray-400'}`}
+                  className={`h-5 w-5 ${item.configured ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400'}`}
                 />
               </div>
               <span
@@ -91,11 +91,11 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
         </ul>
       </div>
 
-      <div className="bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-brand-900 dark:text-brand-200 mb-2">
+      <div className="bg-accent-50 dark:bg-accent-900/20 border border-accent-200 dark:border-accent-800 rounded-lg p-6">
+        <h3 className="text-lg font-semibold text-accent-900 dark:text-accent-200 mb-2">
           {t('setup.whatsNext')}
         </h3>
-        <ul className="space-y-2 text-brand-800 dark:text-brand-300">
+        <ul className="space-y-2 text-accent-800 dark:text-accent-300">
           <li className="flex items-start gap-2">
             <span className="font-medium">1.</span>
             {t('setup.next1')}
@@ -125,7 +125,7 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
         <button
           onClick={handleComplete}
           disabled={completing}
-          className="px-8 py-3 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 text-lg"
+          className="px-8 py-3 bg-accent-600 text-white rounded-lg font-medium hover:bg-accent-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 text-lg"
         >
           {completing ? (
             <>

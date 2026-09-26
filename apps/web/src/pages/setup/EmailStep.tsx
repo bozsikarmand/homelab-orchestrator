@@ -119,7 +119,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
                 setTestResult(null);
               }}
               placeholder="smtp.example.com"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
           <div>
@@ -137,7 +137,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
                 setConfig({ ...config, port: parseInt(e.target.value) || 587 });
                 setTestResult(null);
               }}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
         </div>
@@ -158,7 +158,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setTestResult(null);
             }}
             placeholder="your-email@example.com"
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
@@ -178,7 +178,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setTestResult(null);
             }}
             placeholder={t('setup.emailPasswordPlaceholder')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
@@ -198,7 +198,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setTestResult(null);
             }}
             placeholder="noreply@example.com"
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
@@ -211,7 +211,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setConfig({ ...config, secure: e.target.checked });
               setTestResult(null);
             }}
-            className="h-4 w-4 text-brand-600 focus:ring-brand-500 border-gray-300 dark:border-gray-600 rounded"
+            className="h-4 w-4 text-accent-600 focus:ring-accent-500 border-gray-300 dark:border-gray-600 rounded"
           />
           <label htmlFor="secure" className="text-sm text-gray-700 dark:text-gray-300">
             {t('setup.useSsl')}
@@ -284,7 +284,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
           <button
             onClick={handleSubmit}
             disabled={!testResult || saving}
-            className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-6 py-2 bg-accent-600 text-white rounded-lg font-medium hover:bg-accent-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
             {saving ? (
               <>

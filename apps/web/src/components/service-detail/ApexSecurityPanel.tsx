@@ -143,7 +143,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
                 <button
                   onClick={() => hardenMutation.mutate()}
                   disabled={hardenMutation.isPending}
-                  className="px-3 py-1.5 text-xs bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+                  className="px-3 py-1.5 text-xs bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
                 >
                   {hardenMutation.isPending ? t('common.loading') : t('apex.security.harden')}
                 </button>
@@ -199,7 +199,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
                 <button
                   onClick={() => ssoMutation.mutate()}
                   disabled={ssoMutation.isPending || !workspace.trim()}
-                  className="px-3 py-1.5 text-xs bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+                  className="px-3 py-1.5 text-xs bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
                 >
                   {ssoMutation.isPending ? t('common.loading') : t('apex.security.configure')}
                 </button>
@@ -252,7 +252,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
               <button
                 onClick={() => wafMutation.mutate()}
                 disabled={wafMutation.isPending}
-                className="px-3 py-1.5 text-xs bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+                className="px-3 py-1.5 text-xs bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
               >
                 {wafMutation.isPending ? t('common.loading') : t('common.save')}
               </button>

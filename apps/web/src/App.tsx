@@ -74,7 +74,7 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
           </p>
           <button
             onClick={() => window.location.reload()}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
           >
             Retry
           </button>
@@ -87,7 +87,7 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-600 border-t-transparent" />
         </div>
       </div>
     );
@@ -108,7 +108,7 @@ function ProtectedRoute() {
     return (
       <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-600 border-t-transparent" />
           <span className="text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</span>
         </div>
       </div>

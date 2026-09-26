@@ -142,7 +142,7 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
               <button
                 onClick={() => updateMutation.mutate()}
                 disabled={updateMutation.isPending || !selectedComponent || !targetVersion}
-                className="px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+                className="px-3 py-1.5 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
               >
                 {updateMutation.isPending ? t('common.loading') : t('apex.lifecycle.update')}
               </button>

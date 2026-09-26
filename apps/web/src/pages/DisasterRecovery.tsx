@@ -93,7 +93,7 @@ export default function DisasterRecovery() {
         {/* Step 1: Select backup */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 mb-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 dark:bg-accent-900/40 text-xs font-bold text-accent-700 dark:text-accent-300">
               1
             </div>
             <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.selectBackup')}</h2>
@@ -115,7 +115,7 @@ export default function DisasterRecovery() {
                     }}
                     className={`w-full text-left rounded-lg border p-3 transition-colors ${
                       selectedBackupId === b.id
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                        ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/20'
                         : 'border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
                     }`}
                   >
@@ -143,7 +143,7 @@ export default function DisasterRecovery() {
         {/* Step 2: Select target */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 mb-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 dark:bg-accent-900/40 text-xs font-bold text-accent-700 dark:text-accent-300">
               2
             </div>
             <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.selectTarget')}</h2>
@@ -158,7 +158,7 @@ export default function DisasterRecovery() {
                   onClick={() => setSelectedTargetId(s.id)}
                   className={`w-full text-left rounded-lg border p-3 transition-colors ${
                     selectedTargetId === s.id
-                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                      ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/20'
                       : 'border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
                   }`}
                 >
@@ -175,7 +175,7 @@ export default function DisasterRecovery() {
         {/* Step 3: Actions */}
         <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 mb-4">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/40 text-xs font-bold text-brand-700 dark:text-brand-300">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 dark:bg-accent-900/40 text-xs font-bold text-accent-700 dark:text-accent-300">
               3
             </div>
             <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.actions')}</h2>
@@ -205,7 +205,7 @@ export default function DisasterRecovery() {
                   disabled={
                     restoreMutation.isPending || drillMutation.isPending || !selectedTargetId
                   }
-                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                 >
                   <Play className="w-4 h-4" />
                   {t('dr.restore')}
@@ -241,7 +241,7 @@ export default function DisasterRecovery() {
             <button
               onClick={() => createExecutionMutation.mutate(newRunbookName)}
               disabled={!newRunbookName.trim() || createExecutionMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('dr.startExecution', { defaultValue: 'Start' })}
             </button>

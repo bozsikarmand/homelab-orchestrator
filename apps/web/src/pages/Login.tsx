@@ -63,14 +63,14 @@ export default function Login() {
   };
 
   const inputClass =
-    'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+    'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-950">
       <div className="w-full max-w-md">
         <div className="rounded-xl bg-white dark:bg-gray-900 p-8 shadow-2xl border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-center gap-3 mb-8">
-            <div className="rounded-lg bg-brand-600 p-2">
+            <div className="rounded-lg bg-accent-600 p-2">
               <Server className="h-6 w-6 text-white" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Homelab</h1>
@@ -87,7 +87,7 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => loginWithKeycloak()}
-                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+                className="w-full rounded-lg bg-accent-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-700 transition-colors"
               >
                 {t('auth.signInKeycloak')}
               </button>
@@ -99,7 +99,7 @@ export default function Login() {
             </div>
           ) : mfaChallenge ? (
             <form onSubmit={handleMfaSubmit} className="space-y-4">
-              <div className="flex items-center justify-center gap-2 text-brand-600 mb-2">
+              <div className="flex items-center justify-center gap-2 text-accent-600 mb-2">
                 <ShieldCheck className="w-5 h-5" />
                 <span className="text-sm font-medium">{t('auth.mfaRequired')}</span>
               </div>
@@ -130,7 +130,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading || mfaCode.length !== 6}
-                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 transition-colors"
+                className="w-full rounded-lg bg-accent-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50 transition-colors"
               >
                 {loading ? t('common.loading') : t('auth.verify')}
               </button>
@@ -207,7 +207,7 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50 transition-colors"
+                  className="w-full rounded-lg bg-accent-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 disabled:opacity-50 transition-colors"
                 >
                   {loading
                     ? t('common.loading')
@@ -220,7 +220,7 @@ export default function Login() {
                   <div className="mt-2 text-right">
                     <Link
                       to="/forgot-password"
-                      className="text-xs text-brand-600 hover:text-brand-500"
+                      className="text-xs text-accent-600 hover:text-accent-500"
                     >
                       {t('auth.forgotPassword')}
                     </Link>
@@ -234,7 +234,7 @@ export default function Login() {
                     setIsRegister(!isRegister);
                     setError('');
                   }}
-                  className="text-sm text-brand-600 hover:text-brand-500"
+                  className="text-sm text-accent-600 hover:text-accent-500"
                 >
                   {isRegister ? t('auth.hasAccount') : t('auth.noAccount')}
                 </button>
@@ -243,15 +243,15 @@ export default function Login() {
           )}
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-            <Link to="/privacy" className="hover:text-brand-500">
+            <Link to="/privacy" className="hover:text-accent-500">
               {t('legal.privacy', { defaultValue: 'Privacy Policy' })}
             </Link>
             <span>|</span>
-            <Link to="/terms" className="hover:text-brand-500">
+            <Link to="/terms" className="hover:text-accent-500">
               {t('legal.terms', { defaultValue: 'Terms of Service' })}
             </Link>
             <span>|</span>
-            <Link to="/dpa" className="hover:text-brand-500">
+            <Link to="/dpa" className="hover:text-accent-500">
               {t('legal.dpa', { defaultValue: 'DPA' })}
             </Link>
           </div>

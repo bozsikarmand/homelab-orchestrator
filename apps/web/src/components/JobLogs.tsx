@@ -140,7 +140,7 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
       {!isComplete && (
         <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
           <div
-            className="bg-brand-500 h-2 rounded-full transition-all duration-300"
+            className="bg-accent-500 h-2 rounded-full transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -151,7 +151,7 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
         <div className="flex justify-end">
           <button
             onClick={handleDownload}
-            className="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-medium"
+            className="text-sm text-accent-600 hover:text-accent-700 dark:text-accent-400 dark:hover:text-accent-300 font-medium"
           >
             {t('jobs.downloadLogs')}
           </button>

@@ -54,12 +54,12 @@ describe('JobLogs', () => {
   it('renders the progress bar only while incomplete', () => {
     mockUseJobLogs.mockReturnValue(makeState({ progress: 42, isComplete: false }));
     const { container, rerender } = render(<JobLogs jobId="job-1" />);
-    const bar = container.querySelector('.bg-brand-500') as HTMLElement;
+    const bar = container.querySelector('.bg-accent-500') as HTMLElement;
     expect(bar.style.width).toBe('42%');
 
     mockUseJobLogs.mockReturnValue(makeState({ progress: 100, isComplete: true }));
     rerender(<JobLogs jobId="job-1" />);
-    expect(container.querySelector('.bg-brand-500')).toBeNull();
+    expect(container.querySelector('.bg-accent-500')).toBeNull();
   });
 
   it('renders log rows with level colours and ANSI markup', () => {

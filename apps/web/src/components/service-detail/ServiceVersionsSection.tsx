@@ -43,7 +43,7 @@ export function ServiceVersionsSection({ serviceId }: { serviceId: string }) {
         <button
           onClick={() => snapshotMutation.mutate()}
           disabled={snapshotMutation.isPending}
-          className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          className="rounded-lg bg-accent-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-700 disabled:opacity-50"
         >
           {snapshotMutation.isPending ? t('common.loading') : t('serviceDetail.saveVersion')}
         </button>
@@ -68,7 +68,7 @@ export function ServiceVersionsSection({ serviceId }: { serviceId: string }) {
               <button
                 onClick={() => rollbackMutation.mutate(v.id)}
                 disabled={rollbackMutation.isPending}
-                className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
+                className="text-xs text-accent-600 hover:text-accent-500 disabled:opacity-50"
               >
                 {t('serviceDetail.rollback')}
               </button>

@@ -43,7 +43,7 @@ export function SmtpSection() {
   });
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -95,7 +95,7 @@ export function SmtpSection() {
                 setFrom(config.from || '');
                 setEditing(true);
               }}
-              className="text-xs text-brand-600 hover:text-brand-500"
+              className="text-xs text-accent-600 hover:text-accent-500"
             >
               {t('settings.smtp.edit')}
             </button>
@@ -107,7 +107,7 @@ export function SmtpSection() {
         <div className="flex gap-3">
           <button
             onClick={() => setEditing(true)}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
           >
             {t('settings.smtp.configure')}
           </button>
@@ -194,7 +194,7 @@ export function SmtpSection() {
             <button
               onClick={() => saveMutation.mutate({ host, port, user, pass, from })}
               disabled={saveMutation.isPending || !host || !port || !user || !pass || !from}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {saveMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

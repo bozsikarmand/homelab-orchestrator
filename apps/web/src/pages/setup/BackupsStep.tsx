@@ -39,7 +39,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <Archive className="mx-auto h-12 w-12 text-brand-600 dark:text-brand-400" />
+        <Archive className="mx-auto h-12 w-12 text-accent-600 dark:text-accent-400" />
         <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
           {t('setup.backups.title')}
         </h2>
@@ -61,7 +61,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
         <button
           onClick={() => setEnableBackups(!enableBackups)}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            enableBackups ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
+            enableBackups ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'
           }`}
         >
           <span
@@ -131,7 +131,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          className="rounded-lg bg-accent-600 px-6 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
         >
           {saving
             ? t('common.saving')

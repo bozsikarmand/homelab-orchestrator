@@ -88,13 +88,13 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
         <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden">
           <button
             onClick={() => setMode('aggregated')}
-            className={`px-3 py-1 text-xs ${mode === 'aggregated' ? 'bg-brand-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+            className={`px-3 py-1 text-xs ${mode === 'aggregated' ? 'bg-accent-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
           >
             {t('apex.logs.aggregated')}
           </button>
           <button
             onClick={() => setMode('live')}
-            className={`px-3 py-1 text-xs ${mode === 'live' ? 'bg-brand-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+            className={`px-3 py-1 text-xs ${mode === 'live' ? 'bg-accent-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
           >
             {t('apex.logs.live')}
           </button>

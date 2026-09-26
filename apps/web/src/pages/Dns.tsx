@@ -61,7 +61,7 @@ export default function Dns() {
         </h1>
         <button
           onClick={() => setShowForm(true)}
-          className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+          className="flex items-center gap-1 rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700"
         >
           <Plus className="w-4 h-4" /> {t('dns.newRecord', { defaultValue: 'New record' })}
         </button>
@@ -113,7 +113,7 @@ export default function Dns() {
               type="checkbox"
               checked={form.proxied}
               onChange={(e) => setForm((f) => ({ ...f, proxied: e.target.checked }))}
-              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
             />
             Proxied
           </label>
@@ -127,7 +127,7 @@ export default function Dns() {
             <button
               onClick={() => createMutation.mutate()}
               disabled={!form.zone || !form.name || !form.content || createMutation.isPending}
-              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {createMutation.isPending ? t('common.loading') : t('common.create')}
             </button>

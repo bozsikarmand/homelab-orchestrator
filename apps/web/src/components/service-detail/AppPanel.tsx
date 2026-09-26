@@ -141,7 +141,7 @@ export function AppPanel({
               href={`https://${config.hostname}`}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-1 text-brand-600 hover:text-brand-500 text-xs font-mono"
+              className="flex items-center gap-1 text-accent-600 hover:text-accent-500 text-xs font-mono"
             >
               {config.hostname} <ExternalLink className="w-3 h-3" />
             </a>
@@ -153,7 +153,7 @@ export function AppPanel({
         <button
           onClick={() => redeployMutation.mutate()}
           disabled={redeployMutation.isPending}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${redeployMutation.isPending ? 'animate-spin' : ''}`}
@@ -200,7 +200,7 @@ export function AppPanel({
                     href={`https://${p.hostname}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-1 text-brand-600 hover:text-brand-500 font-mono"
+                    className="flex items-center gap-1 text-accent-600 hover:text-accent-500 font-mono"
                   >
                     {p.hostname} <ExternalLink className="w-3 h-3" />
                   </a>
@@ -275,7 +275,7 @@ export function AppPanel({
             <button
               onClick={() => regenerateMutation.mutate()}
               disabled={regenerateMutation.isPending}
-              className="text-xs text-brand-600 hover:text-brand-500"
+              className="text-xs text-accent-600 hover:text-accent-500"
             >
               {t('app.webhookRegenerate')}
             </button>

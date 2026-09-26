@@ -71,7 +71,7 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
           {!editing && vmConfig && (
             <button
               onClick={() => setEditing(true)}
-              className="text-xs text-brand-600 hover:text-brand-500"
+              className="text-xs text-accent-600 hover:text-accent-500"
             >
               {t('services.edit')}
             </button>
@@ -126,7 +126,7 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
             <button
               onClick={saveResources}
               disabled={saving}
-              className="flex items-center gap-1 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+              className="flex items-center gap-1 px-3 py-1.5 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" /> {saving ? t('common.saving') : t('common.save')}
             </button>

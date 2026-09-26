@@ -196,7 +196,7 @@ function SearchableMultiSelect({
           {selected.map((val) => (
             <span
               key={val}
-              className="inline-flex items-center gap-1 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-800 dark:text-brand-200 text-xs px-2 py-1"
+              className="inline-flex items-center gap-1 rounded-full bg-accent-100 dark:bg-accent-900/40 text-accent-800 dark:text-accent-200 text-xs px-2 py-1"
             >
               {labelCacheStore[val] || val}
               <button type="button" onClick={() => remove(val)} className="hover:text-red-600">
@@ -398,7 +398,7 @@ function UnifiedPluginSearch({
           {allSelected.map(({ source, value }) => (
             <span
               key={`${source}:${value}`}
-              className="inline-flex items-center gap-1 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-800 dark:text-brand-200 text-xs px-2 py-1"
+              className="inline-flex items-center gap-1 rounded-full bg-accent-100 dark:bg-accent-900/40 text-accent-800 dark:text-accent-200 text-xs px-2 py-1"
             >
               {sourceBadge(source)}
               {labelCacheStore[`${source}:${value}`] || value}
@@ -553,7 +553,7 @@ function ConfigField({
                   type="checkbox"
                   checked={selected.has(val)}
                   onChange={() => toggle(val)}
-                  className="rounded border-gray-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
+                  className="rounded border-gray-300 dark:border-gray-600 text-accent-600 focus:ring-accent-500"
                 />
                 <span>{label}</span>
               </label>
@@ -715,7 +715,7 @@ export default function Applications() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={'Search applications...'}
-            className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+            className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
       </div>
@@ -739,8 +739,8 @@ export default function Applications() {
               className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 flex flex-col"
             >
               <div className="flex items-start gap-4 mb-4">
-                <div className="rounded-lg bg-brand-100 dark:bg-brand-900/40 p-3 shrink-0">
-                  <Database className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+                <div className="rounded-lg bg-accent-100 dark:bg-accent-900/40 p-3 shrink-0">
+                  <Database className="h-6 w-6 text-accent-600 dark:text-accent-400" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-semibold text-gray-900 dark:text-white">
@@ -784,7 +784,7 @@ export default function Applications() {
                       config: {},
                     });
                   }}
-                  className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+                  className="rounded-lg bg-accent-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-accent-700 transition-colors"
                 >
                   {t('common.deploy')}
                 </button>
@@ -915,7 +915,7 @@ export default function Applications() {
                 <button
                   type="submit"
                   disabled={deployMutation.isPending}
-                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                 >
                   {deployMutation.isPending ? t('marketplace.deploying') : t('common.deploy')}
                 </button>

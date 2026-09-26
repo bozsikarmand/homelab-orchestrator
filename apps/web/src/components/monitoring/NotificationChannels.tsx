@@ -249,7 +249,7 @@ export function NotificationChannels() {
             onClick={() =>
               setForm((f) => ({ ...f, webhooks: [...f.webhooks, { url: '', secret: '' }] }))
             }
-            className="text-xs text-brand-600 hover:text-brand-500"
+            className="text-xs text-accent-600 hover:text-accent-500"
           >
             + {t('monitoring.notifications.addWebhook', { defaultValue: 'Add webhook' })}
           </button>
@@ -260,7 +260,7 @@ export function NotificationChannels() {
         <button
           onClick={() => saveMutation.mutate()}
           disabled={saveMutation.isPending}
-          className="px-4 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+          className="px-4 py-1.5 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
         >
           {saveMutation.isPending ? t('common.loading') : t('common.save')}
         </button>

@@ -96,7 +96,7 @@ export function CloudflareSection() {
   };
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   if (isLoading) return null;
 
@@ -129,7 +129,7 @@ export function CloudflareSection() {
                 href="https://dash.cloudflare.com/profile/api-tokens"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-brand-600 hover:underline"
+                className="text-accent-600 hover:underline"
               >
                 {t('settings.cloudflare.apiTokenHelpLink')}
               </a>{' '}
@@ -139,7 +139,7 @@ export function CloudflareSection() {
           <button
             onClick={handleConnect}
             disabled={connecting || !apiToken.trim()}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {connecting ? t('settings.cloudflare.connecting') : t('settings.cloudflare.connect')}
           </button>

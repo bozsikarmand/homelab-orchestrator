@@ -157,7 +157,7 @@ export default function Services() {
             className={clsx(
               'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
               showGraph
-                ? 'bg-brand-600 text-white hover:bg-brand-700'
+                ? 'bg-accent-600 text-white hover:bg-accent-700'
                 : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
             )}
           >
@@ -174,7 +174,7 @@ export default function Services() {
           </button>
           <Link
             to="/marketplace"
-            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+            className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 transition-colors"
           >
             {t('common.deploy')}
           </Link>
@@ -213,7 +213,7 @@ export default function Services() {
             className={clsx(
               'px-2 py-1 text-xs rounded-full transition-colors',
               tagFilter === null
-                ? 'bg-brand-600 text-white'
+                ? 'bg-accent-600 text-white'
                 : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
             )}
           >
@@ -226,7 +226,7 @@ export default function Services() {
               className={clsx(
                 'px-2 py-1 text-xs rounded-full transition-colors',
                 tagFilter === tag
-                  ? 'bg-brand-600 text-white'
+                  ? 'bg-accent-600 text-white'
                   : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
               )}
             >
@@ -243,7 +243,7 @@ export default function Services() {
               type="checkbox"
               checked={allSelected}
               onChange={toggleSelectAll}
-              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
             />
             {selected.size > 0
               ? t('services.selected', { count: selected.size })
@@ -270,7 +270,7 @@ export default function Services() {
                 onClick={() =>
                   setConfirmBulkAction({ action: 'restart', ids: Array.from(selected) })
                 }
-                className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700"
+                className="flex items-center gap-1 rounded-lg bg-accent-600 px-3 py-1.5 text-sm text-white hover:bg-accent-700"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 {t('common.restart')}
@@ -303,7 +303,7 @@ export default function Services() {
           </p>
           <Link
             to="/marketplace"
-            className="mt-4 inline-flex items-center gap-2 text-brand-600 hover:text-brand-500"
+            className="mt-4 inline-flex items-center gap-2 text-accent-600 hover:text-accent-500"
           >
             {t('common.deploy')}
           </Link>
@@ -336,11 +336,11 @@ export default function Services() {
                       type="checkbox"
                       checked={selected.has(service.id)}
                       onChange={() => toggleSelect(service.id)}
-                      className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                      className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
                     />
                     <Link
                       to={`/services/${service.id}`}
-                      className="text-lg font-semibold text-gray-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 transition-colors truncate"
+                      className="text-lg font-semibold text-gray-900 dark:text-white hover:text-accent-600 dark:hover:text-accent-400 transition-colors truncate"
                     >
                       {service.name}
                     </Link>
@@ -376,7 +376,7 @@ export default function Services() {
                         className={clsx(
                           'px-2 py-0.5 text-[10px] rounded-full transition-colors',
                           tagFilter === tag
-                            ? 'bg-brand-600 text-white'
+                            ? 'bg-accent-600 text-white'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                         )}
                       >
@@ -409,7 +409,7 @@ export default function Services() {
                 <div className="flex items-center gap-2 mt-auto pt-2 border-t border-gray-100 dark:border-gray-800">
                   <Link
                     to={`/services/${service.id}`}
-                    className="text-sm text-brand-600 hover:text-brand-500 dark:text-brand-400 dark:hover:text-brand-300"
+                    className="text-sm text-accent-600 hover:text-accent-500 dark:text-accent-400 dark:hover:text-accent-300"
                   >
                     {t('services.details')}
                   </Link>
@@ -420,7 +420,7 @@ export default function Services() {
                         href={adminUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm text-white hover:bg-brand-700 transition-colors"
+                        className="flex items-center gap-1 rounded-lg bg-accent-600 px-3 py-1.5 text-sm text-white hover:bg-accent-700 transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         {t('services.admin')}

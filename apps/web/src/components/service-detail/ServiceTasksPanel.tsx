@@ -85,7 +85,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
         </h2>
         <button
           onClick={() => setShowForm(!showForm)}
-          className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-brand-600 text-white rounded-lg hover:bg-brand-700"
+          className="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-accent-600 text-white rounded-lg hover:bg-accent-700"
         >
           <Plus className="w-3.5 h-3.5" /> {t('serviceTasks.new')}
         </button>
@@ -119,7 +119,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
             <button
               onClick={() => createMutation.mutate()}
               disabled={createMutation.isPending || !name.trim() || !command.trim()}
-              className="ml-auto px-3 py-1.5 text-xs bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+              className="ml-auto px-3 py-1.5 text-xs bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
             >
               {createMutation.isPending ? t('common.loading') : t('common.save')}
             </button>
@@ -173,7 +173,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
                 </button>
                 <button
                   onClick={() => toggleMutation.mutate(task)}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${task.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${task.enabled ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'}`}
                 >
                   <span
                     className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${task.enabled ? 'translate-x-4.5' : 'translate-x-0.5'}`}

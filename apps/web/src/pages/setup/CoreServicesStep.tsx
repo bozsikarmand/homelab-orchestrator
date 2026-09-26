@@ -301,9 +301,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               checked={deployOpenBao}
               onChange={(e) => setDeployOpenBao(e.target.checked)}
               disabled={deploying}
-              className="rounded border-gray-300 text-brand-600"
+              className="rounded border-gray-300 text-accent-600"
             />
-            <Shield className="w-5 h-5 text-brand-600 shrink-0" />
+            <Shield className="w-5 h-5 text-accent-600 shrink-0" />
             <div className="flex-1">
               <div className="font-medium text-gray-900 dark:text-white">
                 {t('setup.services.openBaoName')}
@@ -313,7 +313,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               </div>
             </div>
             {openBaoStatus.deploying && (
-              <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />
+              <Loader2 className="w-5 h-5 animate-spin text-accent-500 shrink-0" />
             )}
             {openBaoStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
             {openBaoStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
@@ -366,9 +366,9 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               checked={deployTraefik}
               onChange={(e) => setDeployTraefik(e.target.checked)}
               disabled={deploying}
-              className="rounded border-gray-300 text-brand-600"
+              className="rounded border-gray-300 text-accent-600"
             />
-            <Globe className="w-5 h-5 text-brand-600 shrink-0" />
+            <Globe className="w-5 h-5 text-accent-600 shrink-0" />
             <div className="flex-1">
               <div className="font-medium text-gray-900 dark:text-white">
                 {t('setup.services.traefikName')}
@@ -378,7 +378,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               </div>
             </div>
             {traefikStatus.deploying && (
-              <Loader2 className="w-5 h-5 animate-spin text-brand-500 shrink-0" />
+              <Loader2 className="w-5 h-5 animate-spin text-accent-500 shrink-0" />
             )}
             {traefikStatus.completed && <Check className="w-5 h-5 text-green-500 shrink-0" />}
             {traefikStatus.error && <X className="w-5 h-5 text-red-500 shrink-0" />}
@@ -449,7 +449,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           {!deploying && !allDone && (deployOpenBao || deployTraefik) && (
             <button
               onClick={handleDeploy}
-              className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700"
+              className="px-6 py-2 bg-accent-600 text-white rounded-lg font-medium hover:bg-accent-700"
             >
               {t('setup.services.deploySelected')}
             </button>
@@ -457,7 +457,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           {allDone && (
             <button
               onClick={onNext}
-              className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700"
+              className="px-6 py-2 bg-accent-600 text-white rounded-lg font-medium hover:bg-accent-700"
             >
               {t('setup.services.continue')}
             </button>

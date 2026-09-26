@@ -109,7 +109,7 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
           <button
             onClick={() => backupMutation.mutate()}
             disabled={backupMutation.isPending}
-            className="flex items-center gap-1 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+            className="flex items-center gap-1 px-3 py-1.5 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
           >
             <Play className="w-3.5 h-3.5" />
             {backupMutation.isPending ? t('common.loading') : t('apex.backup.startBackup')}
@@ -160,7 +160,7 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
                         }
                       }}
                       disabled={restoreMutation.isPending}
-                      className="text-sm text-brand-600 hover:text-brand-500"
+                      className="text-sm text-accent-600 hover:text-accent-500"
                     >
                       {t('apex.backup.restore')}
                     </button>

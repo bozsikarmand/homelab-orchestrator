@@ -358,7 +358,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                       key={`${w.world}/${w.name}`}
                       className={`flex items-stretch rounded-lg overflow-hidden transition-colors ${
                         isSelected
-                          ? 'bg-brand-600/20 border border-brand-500'
+                          ? 'bg-accent-600/20 border border-accent-500'
                           : 'bg-gray-50 dark:bg-gray-800 border border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'
                       }`}
                     >
@@ -386,7 +386,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                                 defaultValue: 'Pick an online player first.',
                               })
                         }
-                        className="px-3 flex items-center justify-center text-brand-600 hover:bg-brand-600/10 disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                        className="px-3 flex items-center justify-center text-accent-600 hover:bg-accent-600/10 disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                       >
                         <Play className="w-4 h-4" />
                       </button>
@@ -419,7 +419,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                       type="button"
                       onClick={teleportToCoords}
                       disabled={tpCoords || !selectedPlayer || !mapCoords}
-                      className="ml-auto rounded-lg bg-brand-600 px-3 py-1 text-white hover:bg-brand-700 disabled:bg-gray-300 dark:disabled:bg-gray-700 disabled:cursor-not-allowed"
+                      className="ml-auto rounded-lg bg-accent-600 px-3 py-1 text-white hover:bg-accent-700 disabled:bg-gray-300 dark:disabled:bg-gray-700 disabled:cursor-not-allowed"
                     >
                       {tpCoords
                         ? t('common.loading')

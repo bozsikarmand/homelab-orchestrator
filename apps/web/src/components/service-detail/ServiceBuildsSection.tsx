@@ -59,7 +59,7 @@ export function ServiceBuildsSection({ serviceId }: { serviceId: string }) {
                     href={b.logUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-2 text-xs text-brand-600 hover:underline"
+                    className="ml-2 text-xs text-accent-600 hover:underline"
                   >
                     {t('serviceDetail.buildLogs', { defaultValue: 'Logs' })}
                   </a>

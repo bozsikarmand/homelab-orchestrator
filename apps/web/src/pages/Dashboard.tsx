@@ -158,7 +158,7 @@ export default function Dashboard() {
           </button>
           <Link
             to="/servers/add"
-            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+            className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 transition-colors"
           >
             <Plus className="h-4 w-4" />
             {t('dashboard.addServer')}
@@ -186,7 +186,7 @@ export default function Dashboard() {
                     );
                     widgetMutation.mutate(next);
                   }}
-                  className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                  className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
                 />
                 {t('dashboard.' + w.type, { defaultValue: w.type })}
               </label>
@@ -236,7 +236,7 @@ export default function Dashboard() {
                 </div>
                 <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-brand-600"
+                    className="h-full rounded-full bg-accent-600"
                     style={{ width: `${costByTagPercentages[tag.tag] ?? 0}%` }}
                   />
                 </div>
@@ -346,7 +346,7 @@ export default function Dashboard() {
                   <div
                     className={clsx(
                       'h-full rounded-full',
-                      budgetData.overBudget ? 'bg-red-500' : 'bg-brand-600'
+                      budgetData.overBudget ? 'bg-red-500' : 'bg-accent-600'
                     )}
                     style={{
                       width: `${Math.min(100, (budgetData.currentSpend / Number(budgetData.budget)) * 100)}%`,
@@ -368,7 +368,7 @@ export default function Dashboard() {
             </h2>
             <Link
               to="/servers"
-              className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1"
+              className="text-sm text-accent-600 hover:text-accent-500 flex items-center gap-1"
             >
               {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>
@@ -384,7 +384,7 @@ export default function Dashboard() {
               <p className="mt-2 text-gray-500 dark:text-gray-400">{t('servers.noServers')}</p>
               <Link
                 to="/servers/add"
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
               >
                 <Plus className="w-4 h-4" />
                 {t('dashboard.addServer')}
@@ -396,7 +396,7 @@ export default function Dashboard() {
                 <Link
                   key={server.id}
                   to={`/servers/${server.id}`}
-                  className="block rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
+                  className="block rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800 hover:border-accent-300 dark:hover:border-accent-700 transition-colors"
                 >
                   <div className="flex items-center justify-between">
                     <div>
@@ -420,7 +420,7 @@ export default function Dashboard() {
               </h2>
               <Link
                 to="/jobs"
-                className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1"
+                className="text-sm text-accent-600 hover:text-accent-500 flex items-center gap-1"
               >
                 {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
               </Link>
@@ -470,12 +470,12 @@ export default function Dashboard() {
         <div className="mt-8">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <History className="w-5 h-5 text-brand-600" />
+              <History className="w-5 h-5 text-accent-600" />
               {t('dashboard.activity', { defaultValue: 'Recent activity' })}
             </h2>
             <Link
               to="/audit"
-              className="text-sm text-brand-600 hover:text-brand-500 flex items-center gap-1"
+              className="text-sm text-accent-600 hover:text-accent-500 flex items-center gap-1"
             >
               {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>

@@ -74,8 +74,8 @@ describe('Layout', () => {
 
     const serversLink = screen.getByText('nav.servers').closest('a')!;
     const dashboardLink = screen.getByText('nav.dashboard').closest('a')!;
-    expect(serversLink.className).toContain('bg-brand-50');
-    expect(dashboardLink.className).not.toContain('bg-brand-50');
+    expect(serversLink.className).toContain('bg-accent-50');
+    expect(dashboardLink.className).not.toContain('bg-accent-50');
   });
 
   it('switches organisations from the dropdown', async () => {

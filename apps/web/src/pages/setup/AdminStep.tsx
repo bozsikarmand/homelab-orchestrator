@@ -76,7 +76,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
   };
 
   const inputClass = (field: string) =>
-    `w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
+    `w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500 ${
       fieldErrors[field]
         ? 'border-red-500 dark:border-red-500'
         : 'border-gray-300 dark:border-gray-600'
@@ -85,8 +85,8 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-brand-100 dark:bg-brand-900/30 rounded-lg">
-          <UserCircle className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+        <div className="p-2 bg-accent-100 dark:bg-accent-900/30 rounded-lg">
+          <UserCircle className="h-6 w-6 text-accent-600 dark:text-accent-400" />
         </div>
         <div>
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
@@ -96,8 +96,8 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         </div>
       </div>
 
-      <div className="bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-lg p-4">
-        <p className="text-sm text-brand-800 dark:text-brand-300">{t('setup.adminNote')}</p>
+      <div className="bg-accent-50 dark:bg-accent-900/20 border border-accent-200 dark:border-accent-800 rounded-lg p-4">
+        <p className="text-sm text-accent-800 dark:text-accent-300">{t('setup.adminNote')}</p>
       </div>
 
       <div className="space-y-4">
@@ -244,7 +244,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         <button
           onClick={handleSubmit}
           disabled={saving}
-          className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="px-6 py-2 bg-accent-600 text-white rounded-lg font-medium hover:bg-accent-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {saving ? (
             <>

@@ -827,7 +827,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => costMutation.mutate()}
               disabled={costMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('common.save')}
             </button>
@@ -848,7 +848,7 @@ export default function ServiceDetail() {
               onChange={(e) =>
                 setAutoScaleForm((f) => ({ ...f, autoScaleEnabled: e.target.checked }))
               }
-              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
             />
             {t('services.autoScaleEnabled', { defaultValue: 'Enable auto-scaling' })}
           </label>
@@ -918,7 +918,7 @@ export default function ServiceDetail() {
           <button
             onClick={() => autoScaleMutation.mutate()}
             disabled={autoScaleMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {t('common.save')}
           </button>
@@ -953,7 +953,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => healthCheckMutation.mutate()}
               disabled={healthCheckMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('common.save')}
             </button>
@@ -1035,7 +1035,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => deploymentMutation.mutate()}
               disabled={deploymentMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('common.save')}
             </button>
@@ -1065,7 +1065,7 @@ export default function ServiceDetail() {
                 type="checkbox"
                 checked={meshForm.mtlsEnabled}
                 onChange={(e) => setMeshForm((f) => ({ ...f, mtlsEnabled: e.target.checked }))}
-                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
               />
               {t('services.mtlsEnabled', { defaultValue: 'Require mTLS' })}
             </label>
@@ -1074,7 +1074,7 @@ export default function ServiceDetail() {
                 type="checkbox"
                 checked={meshForm.ingressEnabled}
                 onChange={(e) => setMeshForm((f) => ({ ...f, ingressEnabled: e.target.checked }))}
-                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
               />
               {t('services.ingressEnabled', { defaultValue: 'Allow ingress' })}
             </label>
@@ -1101,7 +1101,7 @@ export default function ServiceDetail() {
                               : f.allowedServices.filter((x) => x !== s.id),
                           }))
                         }
-                        className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                        className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
                       />
                       {s.name}
                     </label>
@@ -1112,7 +1112,7 @@ export default function ServiceDetail() {
           <button
             onClick={() => meshPolicyMutation.mutate()}
             disabled={meshPolicyMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {t('common.save')}
           </button>
@@ -1129,7 +1129,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => createTfStateMutation.mutate()}
               disabled={createTfStateMutation.isPending}
-              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('services.saveTfState', { defaultValue: 'Snapshot state' })}
             </button>
@@ -1152,7 +1152,7 @@ export default function ServiceDetail() {
                       <button
                         onClick={() => unlockTfStateMutation.mutate(s.id)}
                         disabled={unlockTfStateMutation.isPending}
-                        className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
+                        className="text-xs text-accent-600 hover:text-accent-500 disabled:opacity-50"
                       >
                         {t('services.unlockTfState', { defaultValue: 'Unlock' })}
                       </button>
@@ -1160,7 +1160,7 @@ export default function ServiceDetail() {
                       <button
                         onClick={() => lockTfStateMutation.mutate(s.id)}
                         disabled={lockTfStateMutation.isPending}
-                        className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
+                        className="text-xs text-accent-600 hover:text-accent-500 disabled:opacity-50"
                       >
                         {t('services.lockTfState', { defaultValue: 'Lock' })}
                       </button>
@@ -1187,7 +1187,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => vulnerabilityScanMutation.mutate()}
               disabled={vulnerabilityScanMutation.isPending}
-              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('services.scanVulnerabilities', { defaultValue: 'Scan now' })}
             </button>
@@ -1332,7 +1332,7 @@ export default function ServiceDetail() {
           <button
             onClick={() => sloMutation.mutate()}
             disabled={sloMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {t('common.save')}
           </button>
@@ -1349,7 +1349,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => driftScanMutation.mutate()}
               disabled={driftScanMutation.isPending}
-              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {t('services.scanDrift', { defaultValue: 'Scan drift' })}
             </button>

@@ -110,7 +110,7 @@ export function CookieConsent() {
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
         <p className="text-sm text-gray-700 dark:text-gray-300">
           {t('cookieConsent.message')}{' '}
-          <Link to="/privacy" className="text-brand-600 hover:text-brand-500 underline">
+          <Link to="/privacy" className="text-accent-600 hover:text-accent-500 underline">
             {t('cookieConsent.privacyLink', { defaultValue: 'Learn more' })}
           </Link>
         </p>
@@ -132,7 +132,7 @@ export function CookieConsent() {
           <button
             type="button"
             onClick={acceptAll}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
           >
             {t('cookieConsent.accept')}
           </button>
@@ -150,7 +150,7 @@ export function CookieConsent() {
                 type="checkbox"
                 checked
                 disabled
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600"
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent-600"
               />
               <div>
                 <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
@@ -168,7 +168,7 @@ export function CookieConsent() {
                 type="checkbox"
                 checked={analytics}
                 onChange={(e) => setAnalytics(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600"
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent-600"
               />
               <div>
                 <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
@@ -186,7 +186,7 @@ export function CookieConsent() {
                 type="checkbox"
                 checked={marketing}
                 onChange={(e) => setMarketing(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600"
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent-600"
               />
               <div>
                 <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
@@ -203,7 +203,7 @@ export function CookieConsent() {
           <button
             type="button"
             onClick={() => updateCategories({ analytics, marketing })}
-            className="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className="mt-4 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
           >
             {t('cookieConsent.savePreferences', { defaultValue: 'Save preferences' })}
           </button>

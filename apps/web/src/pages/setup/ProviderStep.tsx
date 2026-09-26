@@ -143,7 +143,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 onChange={(e) => updateCredential('endpoint', e.target.value)}
                 placeholder="https://proxmox.local:8006"
 
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
               <label className="flex items-center gap-2 mt-2">
                 <input
@@ -170,7 +170,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.tokenId as string) || ''}
                 onChange={(e) => updateCredential('tokenId', e.target.value)}
                 placeholder="user@pve!token-name"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
@@ -186,7 +186,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.tokenSecret as string) || ''}
                 onChange={(e) => updateCredential('tokenSecret', e.target.value)}
                 placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -215,7 +215,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                       value={(config.credentials.defaultNode as string) || ''}
                       onChange={(e) => updateCredential('defaultNode', e.target.value)}
                       placeholder="pve"
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                     />
                   </div>
                   <div>
@@ -231,7 +231,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                       value={(config.credentials.sshJumpHost as string) || ''}
                       onChange={(e) => updateCredential('sshJumpHost', e.target.value)}
                       placeholder="root@192.168.1.100"
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                     />
                   </div>
                 </div>
@@ -259,7 +259,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               value={(config.credentials.apiToken as string) || ''}
               onChange={(e) => updateCredential('apiToken', e.target.value)}
               placeholder="API token"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
         );
@@ -280,7 +280,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.accessKeyId as string) || ''}
                 onChange={(e) => updateCredential('accessKeyId', e.target.value)}
                 placeholder="AKIA..."
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
@@ -295,7 +295,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 type="password"
                 value={(config.credentials.secretAccessKey as string) || ''}
                 onChange={(e) => updateCredential('secretAccessKey', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
@@ -309,7 +309,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 id="region"
                 value={(config.credentials.region as string) || 'eu-central-1'}
                 onChange={(e) => updateCredential('region', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               >
                 <option value="us-east-1">US East (N. Virginia)</option>
                 <option value="us-west-2">US West (Oregon)</option>
@@ -338,7 +338,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   value={(config.credentials.host as string) || ''}
                   onChange={(e) => updateCredential('host', e.target.value)}
                   placeholder="192.168.1.100"
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                 />
               </div>
               <div>
@@ -353,7 +353,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   type="number"
                   value={(config.credentials.port as number) || 22}
                   onChange={(e) => updateCredential('port', parseInt(e.target.value) || 22)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                 />
               </div>
             </div>
@@ -370,7 +370,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.username as string) || ''}
                 onChange={(e) => updateCredential('username', e.target.value)}
                 placeholder="root"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
@@ -386,7 +386,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.privateKey as string) || ''}
                 onChange={(e) => updateCredential('privateKey', e.target.value)}
                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 font-mono text-xs"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500 font-mono text-xs"
               />
             </div>
           </>
@@ -400,8 +400,8 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-brand-100 dark:bg-brand-900/30 rounded-lg">
-          <Server className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+        <div className="p-2 bg-accent-100 dark:bg-accent-900/30 rounded-lg">
+          <Server className="h-6 w-6 text-accent-600 dark:text-accent-400" />
         </div>
         <div>
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
@@ -427,7 +427,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               setConfig((prev) => ({ ...prev, name: e.target.value }));
             }}
             placeholder={t('setup.provider.namePlaceholder')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
@@ -446,7 +446,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               setTestResult(null);
               setShowInfra(false);
             }}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           >
             {PROVIDER_TYPES.map((pt) => (
               <option key={pt.value} value={pt.value}>
@@ -506,7 +506,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
         <button
           onClick={handleSubmit}
           disabled={!testResult || saving}
-          className="px-6 py-2 bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="px-6 py-2 bg-accent-600 text-white rounded-lg font-medium hover:bg-accent-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {saving ? (
             <>

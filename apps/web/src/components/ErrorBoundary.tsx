@@ -42,7 +42,7 @@ export default class ErrorBoundary extends Component<Props, State> {
         </div>
         <button
           onClick={() => this.setState({ hasError: false, error: undefined })}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
         >
           <RetryText />
         </button>

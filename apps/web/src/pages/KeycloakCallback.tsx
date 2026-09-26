@@ -28,7 +28,7 @@ export default function KeycloakCallback() {
           <p className="text-gray-500 dark:text-gray-400 mb-4">{error}</p>
           <button
             onClick={() => navigate('/login')}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
           >
             {t('common.backToLogin')}
           </button>
@@ -40,7 +40,7 @@ export default function KeycloakCallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-950">
       <div className="text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-brand-500 mx-auto mb-4" />
+        <Loader2 className="h-8 w-8 animate-spin text-accent-500 mx-auto mb-4" />
         <p className="text-gray-400">{t('common.completingAuth')}</p>
       </div>
     </div>

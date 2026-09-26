@@ -62,7 +62,7 @@ describe('ServiceMetricsPanel', () => {
     expect(bars[0]).toHaveClass('bg-red-500'); // cpu 95
     expect(bars[1]).toHaveClass('bg-amber-500'); // mem 71
     expect(bars[2]).toHaveClass('bg-amber-500'); // cpu 70 (>=70)
-    expect(bars[5]).toHaveClass('bg-brand-600'); // mem 69
+    expect(bars[5]).toHaveClass('bg-accent-600'); // mem 69
   });
 
   it('clamps bar width at 100%', async () => {

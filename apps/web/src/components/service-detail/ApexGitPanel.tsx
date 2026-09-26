@@ -188,7 +188,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
               <button
                 onClick={() => exportMutation.mutate()}
                 disabled={exportMutation.isPending}
-                className="flex items-center gap-1 px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+                className="flex items-center gap-1 px-3 py-1.5 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
               >
                 <Upload className="w-3.5 h-3.5" />
                 {exportMutation.isPending ? t('common.exporting') : t('apex.git.export')}

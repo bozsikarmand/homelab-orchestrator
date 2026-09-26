@@ -5,21 +5,27 @@
 @variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-800: #1e40af;
-  --color-brand-900: #1e3a8a;
-  --color-brand-950: #172554;
+  /* Accent: designed teal ramp (see the ui-design skill) — replaces the
+     default Tailwind blue that read as generic AI output. */
+  --color-accent-50: #effdfa;
+  --color-accent-100: #c9fbf2;
+  --color-accent-200: #93f6e6;
+  --color-accent-300: #56ead6;
+  --color-accent-400: #22d3bf;
+  --color-accent-500: #0eb7a4;
+  --color-accent-600: #079283;
+  --color-accent-700: #0a7569;
+  --color-accent-800: #0d5d55;
+  --color-accent-900: #104d47;
+  --color-accent-950: #022f2b;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* No default-blue focus rings anywhere. */
+  --default-ring-color: var(--color-accent-500);
 }
 
 body {
-  @apply bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100;
+  @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100;
 }
 
 /* Checkbox + radio custom styling for dark/light theme.
@@ -51,8 +57,8 @@ input[type='radio'] {
 
 input[type='checkbox']:checked,
 input[type='radio']:checked {
-  background-color: var(--color-brand-600);
-  border-color: var(--color-brand-600);
+  background-color: var(--color-accent-600);
+  border-color: var(--color-accent-600);
 }
 
 input[type='checkbox']:checked::after {
@@ -77,7 +83,7 @@ input[type='radio']:checked::after {
 input[type='checkbox']:focus,
 input[type='radio']:focus {
   outline: none;
-  box-shadow: 0 0 0 2px var(--color-brand-500);
+  box-shadow: 0 0 0 2px var(--color-accent-500);
 }
 
 /* Dark mode */
@@ -89,11 +95,11 @@ input[type='radio']:focus {
 
 .dark input[type='checkbox']:checked,
 .dark input[type='radio']:checked {
-  background-color: var(--color-brand-600);
-  border-color: var(--color-brand-600);
+  background-color: var(--color-accent-600);
+  border-color: var(--color-accent-600);
 }
 
 .dark input[type='checkbox']:focus,
 .dark input[type='radio']:focus {
-  box-shadow: 0 0 0 2px var(--color-brand-400);
+  box-shadow: 0 0 0 2px var(--color-accent-400);
 }

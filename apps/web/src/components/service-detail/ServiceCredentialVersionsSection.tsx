@@ -50,7 +50,7 @@ export function ServiceCredentialVersionsSection({ serviceId }: { serviceId: str
         <button
           onClick={() => saveMutation.mutate()}
           disabled={saveMutation.isPending}
-          className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
         >
           {t('serviceDetail.saveCredentialVersion', { defaultValue: 'Save current' })}
         </button>
@@ -79,7 +79,7 @@ export function ServiceCredentialVersionsSection({ serviceId }: { serviceId: str
               <button
                 onClick={() => restoreMutation.mutate(v.id)}
                 disabled={restoreMutation.isPending}
-                className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
+                className="text-xs text-accent-600 hover:text-accent-500 disabled:opacity-50"
               >
                 {t('serviceDetail.restoreCredentialVersion', { defaultValue: 'Restore' })}
               </button>

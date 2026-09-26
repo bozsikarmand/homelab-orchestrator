@@ -77,7 +77,7 @@ export function ServiceDependenciesSection({
                       e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
                     );
                   }}
-                  className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                  className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
                 />
                 {s.name}
               </label>
@@ -86,7 +86,7 @@ export function ServiceDependenciesSection({
           <button
             onClick={() => saveMutation.mutate(selected)}
             disabled={saveMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {saveMutation.isPending ? t('common.saving') : t('common.save')}
           </button>

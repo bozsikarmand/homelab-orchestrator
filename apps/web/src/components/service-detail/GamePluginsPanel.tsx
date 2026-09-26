@@ -380,7 +380,7 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
                     <button
                       onClick={() => install(r)}
                       disabled={installingId !== null}
-                      className="shrink-0 px-3 py-1 text-xs rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50"
+                      className="shrink-0 px-3 py-1 text-xs rounded-lg bg-accent-600 text-white hover:bg-accent-700 disabled:opacity-50"
                     >
                       {installingId === key
                         ? t('common.installing', { defaultValue: 'Installing…' })

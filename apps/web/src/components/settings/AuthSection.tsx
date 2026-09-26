@@ -137,7 +137,7 @@ export function AuthSection() {
             <button
               onClick={enableKeycloak}
               disabled={saving || !form.issuerUrl}
-              className="px-4 py-2 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50"
+              className="px-4 py-2 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50"
             >
               {saving ? t('settings.auth.connectingKeycloak') : t('settings.auth.enableKeycloak')}
             </button>

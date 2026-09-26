@@ -102,7 +102,7 @@ export default function Jobs() {
                       <div className="flex items-center gap-2">
                         <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
                           <div
-                            className="h-full bg-brand-500 transition-all"
+                            className="h-full bg-accent-500 transition-all"
                             style={{ width: `${job.progress}%` }}
                           />
                         </div>
@@ -119,7 +119,7 @@ export default function Jobs() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setViewingJobId(viewingJobId === job.id ? null : job.id)}
-                        className="p-1 text-gray-400 hover:text-brand-600"
+                        className="p-1 text-gray-400 hover:text-accent-600"
                         title={t('jobs.viewLogs')}
                       >
                         <Eye className="w-4 h-4" />
@@ -136,7 +136,7 @@ export default function Jobs() {
                       {['COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status) && (
                         <button
                           onClick={() => retryMutation.mutate(job.id)}
-                          className="p-1 text-gray-400 hover:text-brand-600"
+                          className="p-1 text-gray-400 hover:text-accent-600"
                           title={t('jobs.retry', { defaultValue: 'Retry' })}
                         >
                           <RotateCcw className="w-4 h-4" />

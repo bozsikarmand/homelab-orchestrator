@@ -415,7 +415,7 @@ export default function Backups() {
                   bulkActionMutation.mutate({ ids: Array.from(selectedIds), action: 'drill' })
                 }
                 disabled={bulkActionMutation.isPending}
-                className="flex items-center gap-1.5 rounded-lg border border-brand-300 dark:border-brand-600 bg-brand-50 dark:bg-brand-900/30 px-3 py-1.5 text-xs font-medium text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50"
+                className="flex items-center gap-1.5 rounded-lg border border-accent-300 dark:border-accent-600 bg-accent-50 dark:bg-accent-900/30 px-3 py-1.5 text-xs font-medium text-accent-700 dark:text-accent-300 hover:bg-accent-100 dark:hover:bg-accent-900/50"
               >
                 <FlaskConical className="w-3.5 h-3.5" />
                 {t('backups.drillSelected', {
@@ -477,7 +477,7 @@ export default function Backups() {
                 setCreatingSchedule(true);
                 setShowSchedules(true);
               }}
-              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+              className="flex items-center gap-1 rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700"
             >
               <Plus className="w-3 h-3" />
               {t('backups.newSchedule', { defaultValue: 'New schedule' })}
@@ -555,7 +555,7 @@ export default function Backups() {
                   <button
                     onClick={() => createSchedule.mutate(newSchedule)}
                     disabled={!newSchedule.name || createSchedule.isPending}
-                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                    className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                   >
                     {createSchedule.isPending ? t('common.loading') : t('common.create')}
                   </button>
@@ -599,7 +599,7 @@ export default function Backups() {
                     onClick={() => toggleSchedule.mutate({ id: s.id, enabled: !s.enabled })}
                     className={clsx(
                       'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                      s.enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
+                      s.enabled ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'
                     )}
                   >
                     <span
@@ -655,7 +655,7 @@ export default function Backups() {
                     {target.type}
                   </span>
                   {target.isDefault && (
-                    <span className="ml-2 text-xs text-brand-600">
+                    <span className="ml-2 text-xs text-accent-600">
                       {t('backups.defaultTarget')}
                     </span>
                   )}
@@ -685,7 +685,7 @@ export default function Backups() {
                   <button
                     onClick={() => replicateMutation.mutate(target.id)}
                     disabled={!target.replicationTargetId || replicateMutation.isPending}
-                    className="rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                    className="rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                   >
                     {t('backups.replicateNow', { defaultValue: 'Replicate now' })}
                   </button>
@@ -706,7 +706,7 @@ export default function Backups() {
                   type="checkbox"
                   checked={backups.length > 0 && selectedIds.size === backups.length}
                   onChange={toggleAll}
-                  className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-brand-600 focus:ring-brand-500 focus:ring-offset-0 dark:focus:ring-offset-gray-900 dark:checked:bg-brand-600"
+                  className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-accent-600 focus:ring-accent-500 focus:ring-offset-0 dark:focus:ring-offset-gray-900 dark:checked:bg-accent-600"
                 />
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
@@ -754,7 +754,7 @@ export default function Backups() {
                     key={b.id}
                     className={clsx(
                       'border-b border-gray-100 dark:border-gray-800 last:border-0',
-                      selectedIds.has(b.id) && 'bg-brand-50 dark:bg-brand-900/10'
+                      selectedIds.has(b.id) && 'bg-accent-50 dark:bg-accent-900/10'
                     )}
                   >
                     <td className="px-4 py-3">
@@ -762,7 +762,7 @@ export default function Backups() {
                         type="checkbox"
                         checked={selectedIds.has(b.id)}
                         onChange={() => toggleSelect(b.id)}
-                        className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-brand-600 focus:ring-brand-500 focus:ring-offset-0 dark:focus:ring-offset-gray-900 dark:checked:bg-brand-600"
+                        className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-accent-600 focus:ring-accent-500 focus:ring-offset-0 dark:focus:ring-offset-gray-900 dark:checked:bg-accent-600"
                       />
                     </td>
                     <td className="px-4 py-3 flex items-center gap-2">
@@ -962,7 +962,7 @@ export default function Backups() {
             <button
               onClick={() => integrityReportMutation.mutate()}
               disabled={integrityReportMutation.isPending || !targetsData?.targets?.length}
-              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               <RefreshCw className="w-3 h-3" />
               {t('backups.runIntegrityReport', { defaultValue: 'Run report' })}
@@ -1033,7 +1033,7 @@ export default function Backups() {
               <button
                 onClick={() => keyRotationMutation.mutate()}
                 disabled={newBackupPassword.length < 8 || keyRotationMutation.isPending}
-                className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="rounded-lg bg-accent-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
               >
                 {keyRotationMutation.isPending
                   ? t('common.loading')

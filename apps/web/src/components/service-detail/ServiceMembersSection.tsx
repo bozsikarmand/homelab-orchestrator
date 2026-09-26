@@ -68,7 +68,7 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
                 <p className="text-xs text-gray-500">{m.user.email}</p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">
+                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-accent-100 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300">
                   {m.role}
                 </span>
                 <button
@@ -110,7 +110,7 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
           <button
             onClick={() => addMutation.mutate()}
             disabled={!userId || addMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {t('common.add')}
           </button>

@@ -26,7 +26,7 @@ export default function Servers() {
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('servers.title')}</h1>
         <Link
           to="/servers/add"
-          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors"
+          className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 transition-colors"
         >
           <Plus className="h-4 w-4" />
           {t('servers.addServer')}
@@ -54,7 +54,7 @@ export default function Servers() {
           </p>
           <Link
             to="/servers/add"
-            className="mt-4 inline-flex items-center gap-2 text-brand-600 hover:text-brand-500"
+            className="mt-4 inline-flex items-center gap-2 text-accent-600 hover:text-accent-500"
           >
             <Plus className="w-4 h-4" />
             {t('servers.addServer')}
@@ -66,7 +66,7 @@ export default function Servers() {
             <Link
               key={server.id}
               to={`/servers/${server.id}`}
-              className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
+              className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 hover:border-accent-300 dark:hover:border-accent-700 transition-colors"
             >
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
@@ -76,7 +76,7 @@ export default function Servers() {
               </div>
               <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">{server.ipAddress}</p>
               {server.region && (
-                <p className="text-xs text-brand-600 dark:text-brand-400 mb-4">{server.region}</p>
+                <p className="text-xs text-accent-600 dark:text-accent-400 mb-4">{server.region}</p>
               )}
               {!server.region && <div className="mb-4" />}
 

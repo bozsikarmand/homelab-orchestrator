@@ -61,14 +61,14 @@ export default function ForgotPassword() {
   };
 
   const inputClass =
-    'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+    'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-950">
       <div className="w-full max-w-md">
         <div className="rounded-xl bg-white dark:bg-gray-900 p-8 shadow-2xl border border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-center gap-3 mb-8">
-            <div className="rounded-lg bg-brand-600 p-2">
+            <div className="rounded-lg bg-accent-600 p-2">
               <Server className="h-6 w-6 text-white" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Homelab</h1>
@@ -85,7 +85,7 @@ export default function ForgotPassword() {
               <p className="text-green-600 dark:text-green-400">{t('auth.resetSuccess')}</p>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500"
+                className="inline-flex items-center gap-1 text-sm text-accent-600 hover:text-accent-500"
               >
                 <ArrowLeft className="w-4 h-4" /> {t('auth.backToLogin')}
               </Link>
@@ -114,14 +114,14 @@ export default function ForgotPassword() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="w-full rounded-lg bg-accent-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
               >
                 {loading ? t('common.loading') : t('auth.sendResetToken')}
               </button>
               <div className="text-center">
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-500"
+                  className="inline-flex items-center gap-1 text-sm text-accent-600 hover:text-accent-500"
                 >
                   <ArrowLeft className="w-4 h-4" /> {t('auth.backToLogin')}
                 </Link>
@@ -173,7 +173,7 @@ export default function ForgotPassword() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="w-full rounded-lg bg-accent-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
               >
                 {loading ? t('common.loading') : t('auth.resetPassword')}
               </button>

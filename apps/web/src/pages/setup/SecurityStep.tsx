@@ -40,7 +40,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
   };
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   const handleSave = async () => {
     setSaving(true);
@@ -60,7 +60,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <Shield className="mx-auto h-12 w-12 text-brand-600 dark:text-brand-400" />
+        <Shield className="mx-auto h-12 w-12 text-accent-600 dark:text-accent-400" />
         <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
           {t('setup.security.title')}
         </h2>
@@ -99,7 +99,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
             <button
               onClick={handleCfConnect}
               disabled={cfConnecting || !cfApiToken.trim()}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50 shrink-0"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50 shrink-0"
             >
               {cfConnecting ? t('setup.security.cfConnecting') : t('setup.security.cfConnect')}
             </button>
@@ -160,7 +160,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-6 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {saving ? t('common.saving') : t('setup.security.saveAndContinue')}
           </button>

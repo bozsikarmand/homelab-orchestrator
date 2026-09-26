@@ -110,7 +110,7 @@ export default function Settings() {
         </h2>
         <button
           onClick={() => setShowForm(true)}
-          className="mb-4 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+          className="mb-4 rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700"
         >
           {t('settings.newWebhookSubscription', { defaultValue: 'New subscription' })}
         </button>
@@ -140,7 +140,7 @@ export default function Settings() {
                     type="checkbox"
                     checked={form.events.includes(event)}
                     onChange={() => toggleEvent(event)}
-                    className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                    className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
                   />
                   {event}
                 </label>
@@ -156,7 +156,7 @@ export default function Settings() {
               <button
                 onClick={() => createMutation.mutate()}
                 disabled={!form.url || form.events.length === 0 || createMutation.isPending}
-                className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
               >
                 {t('common.create')}
               </button>
@@ -293,7 +293,7 @@ export default function Settings() {
               type="checkbox"
               checked={form.enabled}
               onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.checked }))}
-              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
             />
             {t('settings.ldapEnabled', { defaultValue: 'Enable sync' })}
           </label>
@@ -302,7 +302,7 @@ export default function Settings() {
           <button
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {saveMutation.isPending ? t('common.loading') : t('common.save')}
           </button>
@@ -351,7 +351,7 @@ export default function Settings() {
             type="checkbox"
             checked={form.samlEnabled}
             onChange={(e) => setForm((f) => ({ ...f, samlEnabled: e.target.checked }))}
-            className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+            className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
           />
           {t('settings.samlEnabled', { defaultValue: 'Enable SAML' })}
         </label>
@@ -376,7 +376,7 @@ export default function Settings() {
             type="checkbox"
             checked={form.enforceSso}
             onChange={(e) => setForm((f) => ({ ...f, enforceSso: e.target.checked }))}
-            className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+            className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
           />
           {t('settings.enforceSso', { defaultValue: 'Enforce SSO (disable password login)' })}
         </label>
@@ -390,7 +390,7 @@ export default function Settings() {
             })
           }
           disabled={mutation.isPending}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
         >
           {mutation.isPending ? t('common.loading') : t('common.save')}
         </button>
@@ -441,7 +441,7 @@ export default function Settings() {
             type="checkbox"
             checked={form.enabled}
             onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.checked }))}
-            className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+            className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
           />
           {t('settings.quietHoursEnabled', {
             defaultValue: 'Suppress non-critical notifications during quiet hours',
@@ -480,7 +480,7 @@ export default function Settings() {
             })
           }
           disabled={mutation.isPending}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
         >
           {mutation.isPending ? t('common.loading') : t('common.save')}
         </button>
@@ -545,7 +545,7 @@ export default function Settings() {
               })
             }
             disabled={budgetMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {budgetMutation.isPending ? t('common.loading') : t('common.save')}
           </button>
@@ -603,7 +603,7 @@ export default function Settings() {
               type="checkbox"
               checked={form.acmeEnabled}
               onChange={(e) => setForm((f) => ({ ...f, acmeEnabled: e.target.checked }))}
-              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
             />
             {t('settings.acmeEnabled', { defaultValue: 'Enable automatic certificate renewal' })}
           </label>
@@ -611,7 +611,7 @@ export default function Settings() {
             <button
               onClick={() => acmeMutation.mutate(form)}
               disabled={acmeMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {acmeMutation.isPending ? t('common.loading') : t('common.save')}
             </button>
@@ -721,7 +721,7 @@ export default function Settings() {
                 className={clsx(
                   'flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors',
                   theme === value
-                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
+                    ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300'
                     : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
                 )}
               >
@@ -838,7 +838,7 @@ function GitOpsSection({ orgId }: { orgId: string }) {
           <button
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {saveMutation.isPending ? t('common.saving') : t('common.save')}
           </button>

@@ -59,7 +59,7 @@ function SessionsSection() {
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2 mb-4">
-        <Monitor className="w-5 h-5 text-brand-600" />
+        <Monitor className="w-5 h-5 text-accent-600" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
           {t('security.sessions')}
         </h2>
@@ -158,7 +158,7 @@ function MfaSection({ userId }: { userId?: string }) {
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2 mb-4">
-        <ShieldCheck className="w-5 h-5 text-brand-600" />
+        <ShieldCheck className="w-5 h-5 text-accent-600" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('security.mfa')}</h2>
       </div>
 
@@ -208,7 +208,7 @@ function MfaSection({ userId }: { userId?: string }) {
             <button
               onClick={() => verifyMutation.mutate({ methodId: enrollData.methodId, code })}
               disabled={code.length !== 6 || verifyMutation.isPending}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {verifyMutation.isPending ? t('common.loading') : t('auth.verify')}
             </button>
@@ -254,7 +254,7 @@ function MfaSection({ userId }: { userId?: string }) {
           <button
             onClick={() => enrollMutation.mutate()}
             disabled={enrollMutation.isPending}
-            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
             {enrollMutation.isPending ? t('common.loading') : t('security.mfaSetup')}
@@ -304,14 +304,14 @@ function ScopeSelector({
           <button
             type="button"
             onClick={() => setPreset('read')}
-            className="text-xs text-brand-600 hover:underline"
+            className="text-xs text-accent-600 hover:underline"
           >
             {t('security.scopesReadOnly', { defaultValue: 'Read-only' })}
           </button>
           <button
             type="button"
             onClick={() => setPreset('admin')}
-            className="text-xs text-brand-600 hover:underline"
+            className="text-xs text-accent-600 hover:underline"
           >
             {t('security.scopesAll', { defaultValue: 'All' })}
           </button>
@@ -337,13 +337,13 @@ function ScopeSelector({
                   className={clsx(
                     'inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-colors',
                     selected.includes(scope)
-                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'
+                      ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300'
                       : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
                   )}
                 >
                   <input
                     type="checkbox"
-                    className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                    className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
                     checked={selected.includes(scope)}
                     onChange={() => toggle(scope)}
                   />
@@ -411,14 +411,14 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <Key className="w-5 h-5 text-brand-600" />
+          <Key className="w-5 h-5 text-accent-600" />
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
             {t('security.apiKeys')}
           </h2>
         </div>
         <button
           onClick={() => setCreating(true)}
-          className="flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+          className="flex items-center gap-2 rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700"
         >
           <Plus className="w-4 h-4" />
           {t('security.createApiKey')}
@@ -518,7 +518,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
                 })
               }
               disabled={!newKeyName || newKeyScopes.length === 0 || createMutation.isPending}
-              className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {createMutation.isPending ? t('common.loading') : t('security.createApiKey')}
             </button>
@@ -612,7 +612,7 @@ function OrgMfaSection({ orgId }: { orgId: string }) {
           disabled={mutation.isPending}
           className={clsx(
             'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
-            enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
+            enabled ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'
           )}
         >
           <span
@@ -730,7 +730,7 @@ function SsoSection({ orgId }: { orgId: string }) {
               disabled={
                 !form.issuerUrl || !form.clientId || !form.clientSecret || saveMutation.isPending
               }
-              className="rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {saveMutation.isPending ? t('common.loading') : t('common.save')}
             </button>
@@ -742,7 +742,7 @@ function SsoSection({ orgId }: { orgId: string }) {
           <div className="flex gap-2">
             <button
               onClick={() => setEditing(true)}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
             >
               {t('security.ssoSetup')}
             </button>
@@ -812,7 +812,7 @@ function NotificationSection() {
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
       <div className="flex items-center gap-2 mb-4">
-        <Bell className="w-5 h-5 text-brand-600" />
+        <Bell className="w-5 h-5 text-accent-600" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
           {t('security.notifications')}
         </h2>
@@ -828,7 +828,7 @@ function NotificationSection() {
                 type="checkbox"
                 checked={value.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.checked }))}
-                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
               />
               <span className="text-sm text-gray-700 dark:text-gray-300">
                 {t('security.notifyEmail')}
@@ -839,7 +839,7 @@ function NotificationSection() {
                 type="checkbox"
                 checked={value.onJobSuccess}
                 onChange={(e) => setForm((f) => ({ ...f, onJobSuccess: e.target.checked }))}
-                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
               />
               <span className="text-sm text-gray-700 dark:text-gray-300">
                 {t('security.notifyOnSuccess')}
@@ -850,7 +850,7 @@ function NotificationSection() {
                 type="checkbox"
                 checked={value.onJobFailure}
                 onChange={(e) => setForm((f) => ({ ...f, onJobFailure: e.target.checked }))}
-                className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
               />
               <span className="text-sm text-gray-700 dark:text-gray-300">
                 {t('security.notifyOnFailure')}
@@ -912,7 +912,7 @@ function NotificationSection() {
           <button
             onClick={() => saveMutation.mutate(form)}
             disabled={saveMutation.isPending}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
           >
             {saveMutation.isPending ? t('common.saving') : t('common.save')}
           </button>

@@ -71,7 +71,7 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-600 border-t-transparent" />
       </div>
     );
   }
@@ -82,8 +82,8 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
       <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 dark:border-gray-800 dark:bg-gray-900">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 dark:bg-brand-950">
-            <ShieldCheck className="h-6 w-6 text-brand-600" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-50 dark:bg-accent-950">
+            <ShieldCheck className="h-6 w-6 text-accent-600" />
           </div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('mfaGate.title')}</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">{t('mfaGate.description')}</p>
@@ -97,7 +97,7 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
             <button
               onClick={() => enrollMutation.mutate()}
               disabled={enrollMutation.isPending}
-              className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="w-full rounded-lg bg-accent-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {enrollMutation.isPending ? t('common.loading') : t('mfaGate.start')}
             </button>
@@ -154,7 +154,7 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
               <button
                 onClick={() => verifyMutation.mutate({ methodId: enrollData.methodId, code })}
                 disabled={code.length !== 6 || verifyMutation.isPending}
-                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
               >
                 {verifyMutation.isPending ? t('common.loading') : t('auth.verify')}
               </button>

@@ -135,7 +135,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   };
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   return (
     <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
@@ -147,7 +147,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
         {!showForm && (
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-500"
+            className="flex items-center gap-1.5 text-sm font-medium text-accent-600 hover:text-accent-500"
           >
             <Plus className="w-4 h-4" />
             {t('settings.addProvider')}
@@ -185,7 +185,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                 <button
                   onClick={() => testMutation.mutate(p.id)}
                   disabled={testMutation.isPending}
-                  className="text-xs text-brand-600 hover:text-brand-500 disabled:opacity-50"
+                  className="text-xs text-accent-600 hover:text-accent-500 disabled:opacity-50"
                 >
                   {testMutation.isPending ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -193,7 +193,10 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                     t('settings.providerTestConnection')
                   )}
                 </button>
-                <button onClick={() => startEdit(p)} className="text-gray-400 hover:text-brand-500">
+                <button
+                  onClick={() => startEdit(p)}
+                  className="text-gray-400 hover:text-accent-500"
+                >
                   <Pencil className="w-4 h-4" />
                 </button>
                 <button
@@ -297,7 +300,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
             <button
               type="submit"
               disabled={createMutation.isPending || updateMutation.isPending || !name}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               {createMutation.isPending || updateMutation.isPending
                 ? t('common.loading')

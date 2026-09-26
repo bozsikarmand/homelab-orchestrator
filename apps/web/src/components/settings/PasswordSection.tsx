@@ -89,7 +89,7 @@ export function PasswordSection() {
           <button
             type="submit"
             disabled={saving || !form.currentPassword || !form.newPassword || !form.confirmPassword}
-            className="px-4 py-2 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50 transition-colors"
+            className="px-4 py-2 text-sm bg-accent-600 text-white rounded-lg hover:bg-accent-700 disabled:opacity-50 transition-colors"
           >
             {saving ? t('common.saving') : t('settings.password.changeButton')}
           </button>

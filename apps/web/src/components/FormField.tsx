@@ -15,7 +15,7 @@ interface BaseFieldProps {
 }
 
 const baseInputClass =
-  'mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm transition-colors focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+  'mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm transition-colors focus:ring-2 focus:ring-accent-500 focus:border-accent-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
 const normalBorder = 'border-gray-300 dark:border-gray-700';
 const errorBorder = 'border-red-400 dark:border-red-500 focus:ring-red-500 focus:border-red-500';
 

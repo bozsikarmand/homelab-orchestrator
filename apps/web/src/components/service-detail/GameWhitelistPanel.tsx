@@ -125,7 +125,7 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
             <button
               onClick={() => toggleEnabled(!enabled)}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                enabled ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'
+                enabled ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'
               }`}
               role="switch"
               aria-checked={enabled}
@@ -153,7 +153,7 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
             <button
               type="submit"
               disabled={adding || !newName.trim()}
-              className="px-3 py-2 text-sm rounded-lg bg-brand-600 hover:bg-brand-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white flex items-center gap-1"
+              className="px-3 py-2 text-sm rounded-lg bg-accent-600 hover:bg-accent-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white flex items-center gap-1"
             >
               <Plus className="w-4 h-4" />
               {t('common.add', { defaultValue: 'Add' })}

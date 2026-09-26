@@ -242,7 +242,7 @@ export default function ServerDetail() {
             <button
               onClick={() => adoptMutation.mutate()}
               disabled={adoptMutation.isPending}
-              className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             >
               <Play className="w-4 h-4" />
               {t('servers.adopt')}
@@ -264,7 +264,7 @@ export default function ServerDetail() {
           {server.status === 'CONNECTED' && server.provider?.type === 'PROXMOX' && (
             <button
               onClick={() => setShowVmModal(true)}
-              className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
             >
               <PlusCircle className="w-4 h-4" />
               {t('servers.importVms')}
@@ -291,7 +291,7 @@ export default function ServerDetail() {
           <button
             onClick={() => cleanupMutation.mutate()}
             disabled={cleanupMutation.isPending}
-            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
             title={t('servers.cleanupDesc')}
           >
             <Eraser className="w-4 h-4" />
@@ -363,7 +363,7 @@ export default function ServerDetail() {
               <button
                 onClick={() => costMutation.mutate()}
                 disabled={costMutation.isPending}
-                className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
               >
                 {t('common.save')}
               </button>
@@ -412,7 +412,7 @@ export default function ServerDetail() {
             </h2>
             <button
               onClick={() => setShowSnapshotForm(true)}
-              className="flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
+              className="flex items-center gap-1 rounded-lg bg-accent-600 px-2 py-1 text-xs font-medium text-white hover:bg-accent-700"
             >
               <Plus className="w-3 h-3" />{' '}
               {t('servers.newSnapshotSchedule', { defaultValue: 'New schedule' })}
@@ -470,7 +470,7 @@ export default function ServerDetail() {
                     !newSnapshot.cronExpression ||
                     createSnapshotScheduleMutation.isPending
                   }
-                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                 >
                   {createSnapshotScheduleMutation.isPending
                     ? t('common.loading')
@@ -612,7 +612,7 @@ export default function ServerDetail() {
                       })
                     }
                     disabled={adoptVmMutation.isPending}
-                    className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                    className="flex items-center gap-1 rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
                   >
                     <PlusCircle className="w-4 h-4" />
                     {t('servers.adoptVm')}
