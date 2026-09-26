@@ -71,7 +71,11 @@
     "remove": "Eltávolítás",
     "searching": "Keresés…",
     "installing": "Telepítés…",
-    "install": "Telepítés"
+    "install": "Telepítés",
+    "weightPercent": "Súly %",
+    "standard": "Alapértelmezett",
+    "retentionDays": "Megőrzés (nap)",
+    "auto": "Auto"
   },
   "auth": {
     "login": "Bejelentkezés",
@@ -230,7 +234,8 @@
     "vmMode": "VM-üzemmód",
     "containerMode": "Konténeres üzemmód",
     "containerHost": "Konténer-gazdagép",
-    "noContainerHost": "Nincs elérhető konténer-gazdagép"
+    "noContainerHost": "Nincs elérhető konténer-gazdagép",
+    "mostPopular": "Legnépszerűbb"
   },
   "services": {
     "title": "Szolgáltatások",
@@ -719,7 +724,8 @@
     "revokeSession": "Munkamenet visszavonása",
     "sessionRevoked": "Munkamenet visszavonva",
     "sessions": "Aktív munkamenetek",
-    "unknownDevice": "Ismeretlen eszköz"
+    "unknownDevice": "Ismeretlen eszköz",
+    "ssoPlaceholder": "Bejelentkezés céges SSO-val"
   },
   "billing": {
     "title": "Számlázás & Csomagok",

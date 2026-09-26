@@ -109,6 +109,7 @@ function SearchableMultiSelect({
   deployForm: any;
   setDeployForm: any;
 }) {
+  const { t } = useTranslation();
   const raw = (deployForm.config[v.name] ?? v.default ?? '') as string;
   const selected = raw
     .split(',')
@@ -231,11 +232,11 @@ function SearchableMultiSelect({
             )}
             {!query.trim() && popular !== null && popular.length > 0 && (
               <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-gray-400 border-b border-gray-200 dark:border-gray-700">
-                Most popular
+                {t('marketplace.mostPopular')}
               </div>
             )}
             {!loading && query.trim() && results.length === 0 && (
-              <div className="px-3 py-2 text-xs text-gray-500">No results</div>
+              <div className="px-3 py-2 text-xs text-gray-500">{t('common.noResults')}</div>
             )}
             {displayed.map((r) => (
               <button
@@ -270,6 +271,7 @@ function UnifiedPluginSearch({
   deployForm: any;
   setDeployForm: any;
 }) {
+  const { t } = useTranslation();
   type Hit = RemoteOption & { source: 'spiget' | 'modrinth' };
   const targets: Record<string, string> = v.targets || {};
   const spigetKey = targets.spiget || 'spiget_plugins';
@@ -434,11 +436,11 @@ function UnifiedPluginSearch({
             )}
             {!query.trim() && popular !== null && popular.length > 0 && (
               <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-gray-400 border-b border-gray-200 dark:border-gray-700">
-                Most popular (Spiget + Modrinth)
+                {t('marketplace.mostPopular')} (Spiget + Modrinth)
               </div>
             )}
             {!loading && query.trim() && displayed.length === 0 && (
-              <div className="px-3 py-2 text-xs text-gray-500">No results</div>
+              <div className="px-3 py-2 text-xs text-gray-500">{t('common.noResults')}</div>
             )}
             {displayed.map((r) => (
               <button

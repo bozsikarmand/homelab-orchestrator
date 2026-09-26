@@ -714,7 +714,7 @@ function SsoSection({ orgId }: { orgId: string }) {
               value={form.label}
               onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
               className={inputClass}
-              placeholder="Sign in with Corporate SSO"
+              placeholder={t('security.ssoPlaceholder')}
             />
           </div>
 

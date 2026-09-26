@@ -27,7 +27,7 @@
     "back": "Back",
     "next": "Next",
     "search": "Search",
-    "noResults": "No results found",
+    "noResults": "No results",
     "yes": "Yes",
     "no": "No",
     "add": "Add",
@@ -71,7 +71,11 @@
     "remove": "Remove",
     "searching": "Searching…",
     "installing": "Installing…",
-    "install": "Install"
+    "install": "Install",
+    "weightPercent": "Weight %",
+    "standard": "Standard",
+    "retentionDays": "Retention",
+    "auto": "Auto"
   },
   "auth": {
     "login": "Sign In",
@@ -230,7 +234,8 @@
     "vmMode": "Dedicated VM",
     "containerMode": "Container on shared host",
     "containerHost": "Container host",
-    "noContainerHost": "No container host available. Deploy a Container Host service first."
+    "noContainerHost": "No container host available. Deploy a Container Host service first.",
+    "mostPopular": "Most popular"
   },
   "services": {
     "title": "Services",
@@ -719,7 +724,8 @@
     "revokeSession": "Revoke session",
     "sessionRevoked": "Session revoked",
     "sessions": "Active sessions",
-    "unknownDevice": "Unknown device"
+    "unknownDevice": "Unknown device",
+    "ssoPlaceholder": "Sign in with Corporate SSO"
   },
   "billing": {
     "title": "Billing & Plans",

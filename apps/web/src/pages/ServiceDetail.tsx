@@ -1004,7 +1004,7 @@ export default function ServiceDetail() {
               onChange={(e) => setDeploymentForm((f) => ({ ...f, deploymentMode: e.target.value }))}
               className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
             >
-              <option value="standard">Standard</option>
+              <option value="standard">{t('common.standard')}</option>
               <option value="blue-green">Blue/Green</option>
               <option value="canary">Canary</option>
             </select>
@@ -1028,7 +1028,7 @@ export default function ServiceDetail() {
                 onChange={(e) =>
                   setDeploymentForm((f) => ({ ...f, canaryWeight: Number(e.target.value) }))
                 }
-                placeholder="Weight %"
+                placeholder={t('common.weightPercent')}
                 className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
             )}

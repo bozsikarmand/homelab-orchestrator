@@ -447,7 +447,7 @@ export default function ServerDetail() {
                 onChange={(e) =>
                   setNewSnapshot((s) => ({ ...s, retentionCount: Number(e.target.value) }))
                 }
-                placeholder="Retention"
+                placeholder={t('common.retentionDays')}
                 className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
               <div className="col-span-2 flex gap-2 justify-end">

@@ -337,11 +337,11 @@ describe('ServiceDetail page', () => {
     await screen.findByText('db');
 
     const deploymentSection = screen
-      .getByDisplayValue('Standard')
+      .getByDisplayValue('common.standard')
       .closest('div.rounded-xl') as HTMLElement;
-    const modeSelect = within(deploymentSection).getByDisplayValue('Standard');
+    const modeSelect = within(deploymentSection).getByDisplayValue('common.standard');
     fireEvent.change(modeSelect, { target: { value: 'canary' } });
-    fireEvent.change(within(deploymentSection).getByPlaceholderText('Weight %'), {
+    fireEvent.change(within(deploymentSection).getByPlaceholderText('common.weightPercent'), {
       target: { value: '25' },
     });
     fireEvent.click(within(deploymentSection).getByRole('button', { name: 'common.save' }));
