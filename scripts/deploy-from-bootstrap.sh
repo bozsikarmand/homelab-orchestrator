@@ -566,6 +566,15 @@ RTOKEN=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" -H "Content-Type: application/j
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
 [ -n "$RTOKEN" ] || { echo "MINT-FAIL runner token"; exit 1; }
 echo "RTOKEN=$RTOKEN"
+
+# Projects the repos push to — created empty so the first push just works.
+for proj in ${GITLAB_PROJECTS:-homelab-orchestrator homelab-core homelab-docs}; do
+  curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/projects" \
+    --data-urlencode "name=$proj" --data-urlencode "path=$proj" \
+    --data-urlencode "namespace_id=$GID" --data-urlencode "visibility=private" \
+    --data-urlencode "initialize_with_readme=false" >/dev/null \
+    && echo "PROJ-CREATED $proj" || echo "PROJ-EXISTS $proj"
+done
 REMOTE_EOF
 )
   script=${script//__ADMIN_PW__/$admin_pw}
