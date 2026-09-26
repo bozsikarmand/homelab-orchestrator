@@ -147,18 +147,20 @@ export default function Dashboard() {
   return (
     <div>
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('dashboard.title')}</h1>
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+          {t('dashboard.title')}
+        </h1>
         <div className="flex gap-3">
           <button
             onClick={() => setShowWidgetSettings((s) => !s)}
-            className="flex items-center gap-2 rounded-lg bg-white dark:bg-gray-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            className="flex items-center gap-2 rounded-lg bg-white dark:bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
           >
             <Settings2 className="h-4 w-4" />
             {t('dashboard.widgets', { defaultValue: 'Widgets' })}
           </button>
           <Link
             to="/servers/add"
-            className="flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 transition-colors"
+            className="flex items-center gap-2 rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 transition-colors"
           >
             <Plus className="h-4 w-4" />
             {t('dashboard.addServer')}
@@ -167,15 +169,15 @@ export default function Dashboard() {
       </div>
 
       {showWidgetSettings && widgetsData?.widgets && (
-        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
+        <div className="mb-6 rounded-xl bg-white dark:bg-zinc-900 p-4 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-sm font-medium text-zinc-900 dark:text-white mb-3">
             {t('dashboard.visibleWidgets', { defaultValue: 'Visible widgets' })}
           </h2>
           <div className="flex flex-wrap gap-3">
             {widgetsData.widgets.map((w: any) => (
               <label
                 key={w.type}
-                className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300"
               >
                 <input
                   type="checkbox"
@@ -186,7 +188,7 @@ export default function Dashboard() {
                     );
                     widgetMutation.mutate(next);
                   }}
-                  className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+                  className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
                 />
                 {t('dashboard.' + w.type, { defaultValue: w.type })}
               </label>
@@ -219,22 +221,22 @@ export default function Dashboard() {
 
       {/* Cost by tag */}
       {costByTagData && costByTagData.tags.length > 0 && (
-        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mb-6 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('dashboard.costByTag', { defaultValue: 'Cost by tag' })}
           </h2>
           <div className="space-y-3">
             {costByTagData.tags.map((tag: any) => (
               <div key={tag.tag}>
                 <div className="flex justify-between text-sm mb-1">
-                  <span className="text-gray-700 dark:text-gray-300">
+                  <span className="text-zinc-700 dark:text-zinc-300">
                     {tag.tag} ({tag.services})
                   </span>
-                  <span className="text-gray-900 dark:text-white font-medium">
+                  <span className="text-zinc-900 dark:text-white font-medium">
                     {tag.amount.toFixed(2)} {tag.currency}
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                <div className="h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-accent-600"
                     style={{ width: `${costByTagPercentages[tag.tag] ?? 0}%` }}
@@ -249,20 +251,20 @@ export default function Dashboard() {
       {/* Stats */}
       <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {visible('servers') && (
-          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
             <div className="flex items-center gap-4">
-              <div className="rounded-lg bg-blue-100 dark:bg-blue-900/40 p-3">
-                <Server className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+              <div className="rounded-lg bg-accent-100 dark:bg-accent-900/40 p-3">
+                <Server className="h-6 w-6 text-accent-600 dark:text-accent-400" />
               </div>
               <div>
-                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                <div className="text-2xl font-bold text-zinc-900 dark:text-white">
                   {serversLoading ? (
                     <Skeleton className="h-8 w-16" />
                   ) : (
                     `${readyServers}/${servers.length}`
                   )}
                 </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-400">
                   {t('dashboard.servers')} {t('dashboard.serversReady')}
                 </div>
               </div>
@@ -271,20 +273,20 @@ export default function Dashboard() {
         )}
 
         {visible('services') && (
-          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
             <div className="flex items-center gap-4">
               <div className="rounded-lg bg-green-100 dark:bg-green-900/40 p-3">
                 <Box className="h-6 w-6 text-green-600 dark:text-green-400" />
               </div>
               <div>
-                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                <div className="text-2xl font-bold text-zinc-900 dark:text-white">
                   {servicesLoading ? (
                     <Skeleton className="h-8 w-16" />
                   ) : (
                     `${runningServices}/${services.length}`
                   )}
                 </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-400">
                   {t('dashboard.services')} {t('dashboard.servicesRunning')}
                 </div>
               </div>
@@ -293,16 +295,16 @@ export default function Dashboard() {
         )}
 
         {visible('resources') && (
-          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
             <div className="flex items-center gap-4">
               <div className="rounded-lg bg-purple-100 dark:bg-purple-900/40 p-3">
                 <Activity className="h-6 w-6 text-purple-600 dark:text-purple-400" />
               </div>
               <div>
-                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                <div className="text-2xl font-bold text-zinc-900 dark:text-white">
                   {serversLoading ? <Skeleton className="h-8 w-16" /> : `${avgCpu.toFixed(0)}%`}
                 </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-400">
                   {t('dashboard.avgCpu')}
                 </div>
               </div>
@@ -311,16 +313,16 @@ export default function Dashboard() {
         )}
 
         {visible('costs') && (
-          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+          <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
             <div className="flex items-center gap-4">
               <div className="rounded-lg bg-amber-100 dark:bg-amber-900/40 p-3">
                 <Wallet className="h-6 w-6 text-amber-600 dark:text-amber-400" />
               </div>
               <div>
-                <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                <div className="text-2xl font-bold text-zinc-900 dark:text-white">
                   {costsData ? costsData.total.toFixed(2) : <Skeleton className="h-8 w-20" />}
                 </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-400">
                   {costsData
                     ? `${t('dashboard.monthlyCost')} (${costsData.currency})`
                     : t('dashboard.monthlyCost')}
@@ -331,18 +333,18 @@ export default function Dashboard() {
               <div className="mt-4">
                 <div className="flex justify-between text-xs mb-1">
                   <span
-                    className={budgetData.overBudget ? 'text-red-600 font-medium' : 'text-gray-500'}
+                    className={budgetData.overBudget ? 'text-red-600 font-medium' : 'text-zinc-500'}
                   >
                     {budgetData.overBudget
                       ? t('dashboard.overBudget', { defaultValue: 'Over budget' })
                       : t('dashboard.budgetUsed', { defaultValue: 'Budget used' })}
                   </span>
-                  <span className="text-gray-500">
+                  <span className="text-zinc-500">
                     {budgetData.currentSpend.toFixed(2)} / {Number(budgetData.budget).toFixed(2)}{' '}
                     {budgetData.currency}
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                <div className="h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
                   <div
                     className={clsx(
                       'h-full rounded-full',
@@ -363,7 +365,7 @@ export default function Dashboard() {
         {/* Servers */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               {t('dashboard.servers')}
             </h2>
             <Link
@@ -379,12 +381,12 @@ export default function Dashboard() {
               <CardSkeleton />
             </div>
           ) : servers.length === 0 ? (
-            <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
-              <Server className="mx-auto h-10 w-10 text-gray-400 dark:text-gray-600" />
-              <p className="mt-2 text-gray-500 dark:text-gray-400">{t('servers.noServers')}</p>
+            <div className="rounded-xl bg-white dark:bg-zinc-900 p-8 text-center border border-zinc-200 dark:border-zinc-800">
+              <Server className="mx-auto h-10 w-10 text-zinc-400 dark:text-zinc-600" />
+              <p className="mt-2 text-zinc-500 dark:text-zinc-400">{t('servers.noServers')}</p>
               <Link
                 to="/servers/add"
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600"
               >
                 <Plus className="w-4 h-4" />
                 {t('dashboard.addServer')}
@@ -396,12 +398,12 @@ export default function Dashboard() {
                 <Link
                   key={server.id}
                   to={`/servers/${server.id}`}
-                  className="block rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800 hover:border-accent-300 dark:hover:border-accent-700 transition-colors"
+                  className="block rounded-xl bg-white dark:bg-zinc-900 p-4 border border-zinc-200 dark:border-zinc-800 hover:border-accent-300 dark:hover:border-accent-700 transition-colors"
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-medium text-gray-900 dark:text-white">{server.name}</h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">{server.ipAddress}</p>
+                      <h3 className="font-medium text-zinc-900 dark:text-white">{server.name}</h3>
+                      <p className="text-sm text-zinc-500 dark:text-zinc-400">{server.ipAddress}</p>
                     </div>
                     <StatusBadge status={server.status} />
                   </div>
@@ -415,7 +417,7 @@ export default function Dashboard() {
         {visible('jobs') && (
           <div>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 {t('dashboard.recentJobs')}
               </h2>
               <Link
@@ -431,28 +433,28 @@ export default function Dashboard() {
                 <CardSkeleton />
               </div>
             ) : jobs.length === 0 ? (
-              <div className="rounded-xl bg-white dark:bg-gray-900 p-8 text-center border border-gray-200 dark:border-gray-800">
-                <p className="text-gray-500 dark:text-gray-400">{t('jobs.noJobs')}</p>
+              <div className="rounded-xl bg-white dark:bg-zinc-900 p-8 text-center border border-zinc-200 dark:border-zinc-800">
+                <p className="text-zinc-500 dark:text-zinc-400">{t('jobs.noJobs')}</p>
               </div>
             ) : (
               <div className="space-y-3">
                 {jobs.map((job: any) => (
                   <div
                     key={job.id}
-                    className="rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800"
+                    className="rounded-xl bg-white dark:bg-zinc-900 p-4 border border-zinc-200 dark:border-zinc-800"
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-sm font-medium text-gray-900 dark:text-white">
+                        <span className="text-sm font-medium text-zinc-900 dark:text-white">
                           {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
                         </span>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
                           {job.service?.name || job.server?.name || '-'}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
                         <StatusBadge status={job.status} />
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-zinc-400">
                           {formatDistanceToNow(new Date(job.createdAt), t)}
                         </span>
                       </div>
@@ -469,7 +471,7 @@ export default function Dashboard() {
       {visible('activity') && (
         <div className="mt-8">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
               <History className="w-5 h-5 text-accent-600" />
               {t('dashboard.activity', { defaultValue: 'Recent activity' })}
             </h2>
@@ -480,39 +482,39 @@ export default function Dashboard() {
               {t('common.viewAll')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-          <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+          <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
             {!activityData ? (
               <div className="p-4 space-y-3">
                 <CardSkeleton />
                 <CardSkeleton />
               </div>
             ) : activityData?.activity?.length ? (
-              <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+              <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {activityData.activity.map((entry: any) => (
                   <li key={entry.id} className="px-4 py-3 flex items-center justify-between">
                     <div>
-                      <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      <span className="text-sm font-medium text-zinc-900 dark:text-white">
                         {entry.action}
                       </span>
-                      <span className="text-sm text-gray-500">
+                      <span className="text-sm text-zinc-500">
                         {' '}
                         — {entry.resource}
                         {entry.resourceId ? ` (${entry.resourceId.slice(0, 8)})` : ''}
                       </span>
                       {entry.details && Object.keys(entry.details).length > 0 && (
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-zinc-400">
                           {JSON.stringify(entry.details).slice(0, 80)}
                         </p>
                       )}
                     </div>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-zinc-400">
                       {formatDistanceToNow(new Date(entry.createdAt), t)}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              <p className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
                 {t('dashboard.noActivity', { defaultValue: 'No recent activity' })}
               </p>
             )}

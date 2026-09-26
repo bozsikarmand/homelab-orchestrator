@@ -87,25 +87,25 @@ export function NotificationChannels() {
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const inputClass =
-    'w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
-  const labelClass = 'block text-xs text-gray-500 dark:text-gray-400 mb-1';
+    'w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white';
+  const labelClass = 'block text-xs text-zinc-500 dark:text-zinc-400 mb-1';
   const testBtn = (channel: string, configured: boolean) => (
     <button
       type="button"
       onClick={() => testMutation.mutate(channel)}
       disabled={testMutation.isPending || !configured}
       title={t('monitoring.notifications.test')}
-      className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30"
+      className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30"
     >
-      <Send className="w-3.5 h-3.5 text-gray-500" />
+      <Send className="w-3.5 h-3.5 text-zinc-500" />
     </button>
   );
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden mb-6">
-      <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
-        <Bell className="w-4 h-4 text-gray-500" />
-        <span className="font-medium text-gray-900 dark:text-white">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden mb-6">
+      <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-2">
+        <Bell className="w-4 h-4 text-zinc-500" />
+        <span className="font-medium text-zinc-900 dark:text-white">
           {t('monitoring.notifications.title')}
         </span>
       </div>
@@ -196,8 +196,8 @@ export function NotificationChannels() {
         </div>
       </div>
 
-      <div className="px-4 pb-2 border-t border-gray-100 dark:border-gray-800">
-        <h3 className="mt-3 text-sm font-medium text-gray-900 dark:text-white">
+      <div className="px-4 pb-2 border-t border-zinc-100 dark:border-zinc-800">
+        <h3 className="mt-3 text-sm font-medium text-zinc-900 dark:text-white">
           {t('monitoring.notifications.webhooks', { defaultValue: 'Custom JSON webhooks' })}
         </h3>
         <div className="mt-2 space-y-2">

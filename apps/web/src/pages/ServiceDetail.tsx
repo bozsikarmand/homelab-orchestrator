@@ -424,7 +424,7 @@ export default function ServiceDetail() {
   if (isLoading) return <CardSkeleton />;
 
   const service = data?.service;
-  if (!service) return <p className="text-gray-500 dark:text-gray-400">{t('services.notFound')}</p>;
+  if (!service) return <p className="text-zinc-500 dark:text-zinc-400">{t('services.notFound')}</p>;
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -432,7 +432,7 @@ export default function ServiceDetail() {
     <div>
       <Link
         to="/"
-        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 mb-6"
+        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
@@ -440,8 +440,8 @@ export default function ServiceDetail() {
 
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{service.name}</h1>
-          <p className="text-gray-500 dark:text-gray-400">
+          <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{service.name}</h1>
+          <p className="text-zinc-500 dark:text-zinc-400">
             {service.catalogSlug} &middot; {service.ipAddress || t('services.noIp')}
           </p>
         </div>
@@ -458,7 +458,7 @@ export default function ServiceDetail() {
             <>
               <button
                 onClick={() => setShowTerminal(!showTerminal)}
-                className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600"
+                className="flex items-center gap-1 rounded-lg bg-zinc-700 px-3 py-1.5 text-sm text-white hover:bg-zinc-600"
               >
                 <TerminalSquare className="w-4 h-4" /> {t('services.console')}
               </button>
@@ -466,7 +466,7 @@ export default function ServiceDetail() {
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white hover:bg-gray-600 disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-lg bg-zinc-700 px-3 py-1.5 text-sm text-white hover:bg-zinc-600 disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4" />{' '}
                   {uploading ? uploadProgress : t('services.uploadData')}
@@ -514,7 +514,7 @@ export default function ServiceDetail() {
               </button>
               <button
                 onClick={() => actionMutation.mutate({ action: 'restart' })}
-                className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+                className="flex items-center gap-1 rounded-lg bg-accent-500 px-3 py-1.5 text-sm text-white hover:bg-accent-600"
               >
                 <RotateCcw className="w-4 h-4" /> {t('common.restart')}
               </button>
@@ -536,7 +536,7 @@ export default function ServiceDetail() {
                 'flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-white disabled:opacity-50',
                 service.maintenanceMode
                   ? 'bg-amber-600 hover:bg-amber-700'
-                  : 'bg-gray-600 hover:bg-gray-700'
+                  : 'bg-zinc-600 hover:bg-zinc-700'
               )}
               title={
                 service.maintenanceMode
@@ -552,7 +552,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => migrateMutation.mutate()}
               disabled={migrateMutation.isPending}
-              className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg bg-accent-500 px-3 py-1.5 text-sm text-white hover:bg-accent-600 disabled:opacity-50"
             >
               <Database className="w-4 h-4" />{' '}
               {t('services.migrateDatabase', { defaultValue: 'Migrate DB' })}
@@ -573,22 +573,22 @@ export default function ServiceDetail() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Info */}
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-white">
             {t('services.info')}
           </h2>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-gray-500 dark:text-gray-400">{t('services.server')}</dt>
-              <dd className="text-gray-900 dark:text-white">{service.server?.name}</dd>
+              <dt className="text-zinc-500 dark:text-zinc-400">{t('services.server')}</dt>
+              <dd className="text-zinc-900 dark:text-white">{service.server?.name}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-gray-500 dark:text-gray-400">{t('services.vmId')}</dt>
-              <dd className="text-gray-900 dark:text-white">{service.vmId ?? '-'}</dd>
+              <dt className="text-zinc-500 dark:text-zinc-400">{t('services.vmId')}</dt>
+              <dd className="text-zinc-900 dark:text-white">{service.vmId ?? '-'}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-gray-500 dark:text-gray-400">{t('services.ip')}</dt>
-              <dd className="text-gray-900 dark:text-white">{service.ipAddress ?? '-'}</dd>
+              <dt className="text-zinc-500 dark:text-zinc-400">{t('services.ip')}</dt>
+              <dd className="text-zinc-900 dark:text-white">{service.ipAddress ?? '-'}</dd>
             </div>
           </dl>
         </div>
@@ -598,15 +598,15 @@ export default function ServiceDetail() {
 
         {/* Outputs */}
         {outputs && Object.keys(outputs).length > 0 && (
-          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-            <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+          <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+            <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-white">
               {t('services.outputs')}
             </h2>
             <dl className="space-y-3 text-sm">
               {Object.entries(outputs).map(([k, v]) => (
                 <div key={k} className="flex justify-between">
-                  <dt className="text-gray-500 dark:text-gray-400">{k}</dt>
-                  <dd className="text-gray-900 dark:text-white font-mono text-xs">
+                  <dt className="text-zinc-500 dark:text-zinc-400">{k}</dt>
+                  <dd className="text-zinc-900 dark:text-white font-mono text-xs">
                     {typeof v === 'object' ? JSON.stringify((v as any).value ?? v) : String(v)}
                   </dd>
                 </div>
@@ -618,9 +618,9 @@ export default function ServiceDetail() {
 
       {/* Credentials */}
       {service.status === 'RUNNING' && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
               <Key className="w-5 h-5" /> {t('services.credentials')}
               {credentialsBackend === 'openbao' && (
                 <span className="text-xs font-normal text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">
@@ -631,7 +631,7 @@ export default function ServiceDetail() {
             <button
               onClick={fetchCredentials}
               disabled={credentialsLoading}
-              className="flex items-center gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
+              className="flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
             >
               {showCredentials ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               {credentialsLoading
@@ -651,15 +651,15 @@ export default function ServiceDetail() {
               );
 
               const renderCredItem = (key: string, value: any) => (
-                <div key={key} className="rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
+                <div key={key} className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                       {key.replace(/_/g, ' ')}
                     </span>
                     <div className="flex gap-1">
                       <button
                         onClick={() => toggleKeyVisibility(key)}
-                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                        className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-700"
                         title={
                           visibleKeys.has(key)
                             ? t('services.credentialsHide')
@@ -667,9 +667,9 @@ export default function ServiceDetail() {
                         }
                       >
                         {visibleKeys.has(key) ? (
-                          <EyeOff className="w-3.5 h-3.5 text-gray-500" />
+                          <EyeOff className="w-3.5 h-3.5 text-zinc-500" />
                         ) : (
-                          <Eye className="w-3.5 h-3.5 text-gray-500" />
+                          <Eye className="w-3.5 h-3.5 text-zinc-500" />
                         )}
                       </button>
                       <button
@@ -680,14 +680,14 @@ export default function ServiceDetail() {
                               : String(value)
                           )
                         }
-                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                        className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-700"
                         title={t('services.copy')}
                       >
-                        <Copy className="w-3.5 h-3.5 text-gray-500" />
+                        <Copy className="w-3.5 h-3.5 text-zinc-500" />
                       </button>
                     </div>
                   </div>
-                  <pre className="text-xs font-mono text-gray-600 dark:text-gray-400 whitespace-pre-wrap break-all">
+                  <pre className="text-xs font-mono text-zinc-600 dark:text-zinc-400 whitespace-pre-wrap break-all">
                     {visibleKeys.has(key)
                       ? typeof value === 'object'
                         ? JSON.stringify(value, null, 2)
@@ -701,7 +701,7 @@ export default function ServiceDetail() {
                 <div className="space-y-4">
                   {passwords && Object.keys(passwords).length > 0 && (
                     <>
-                      <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                         {t('services.passwords')}
                       </h3>
                       {Object.entries(passwords).map(([k, v]) => renderCredItem(k, v))}
@@ -710,7 +710,7 @@ export default function ServiceDetail() {
                   {Object.keys(postDeployCreds).length > 0 && (
                     <>
                       {passwords && (
-                        <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-4">
+                        <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mt-4">
                           {t('services.serviceData')}
                         </h3>
                       )}
@@ -721,7 +721,7 @@ export default function ServiceDetail() {
               );
             })()}
           {showCredentials && !credentials && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
               {t('services.noCredentials')}
             </p>
           )}
@@ -731,11 +731,11 @@ export default function ServiceDetail() {
       {/* Terminal */}
       {showTerminal && service.status === 'RUNNING' && (
         <div
-          className="mt-6 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800"
+          className="mt-6 rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800"
           style={{ height: '400px' }}
         >
           <Suspense
-            fallback={<div className="p-4 text-gray-400">{t('services.loadingTerminal')}</div>}
+            fallback={<div className="p-4 text-zinc-400">{t('services.loadingTerminal')}</div>}
           >
             <Terminal serviceId={service.id} onClose={() => setShowTerminal(false)} />
           </Suspense>
@@ -802,8 +802,8 @@ export default function ServiceDetail() {
 
       {/* Cost tracking */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('services.cost')}
           </h2>
           <div className="flex gap-2">
@@ -812,7 +812,7 @@ export default function ServiceDetail() {
               step="0.01"
               value={serviceCostForm.monthlyCost}
               onChange={(e) => setServiceCostForm((f) => ({ ...f, monthlyCost: e.target.value }))}
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               placeholder={t('services.monthlyCost')}
             />
             <input
@@ -821,13 +821,13 @@ export default function ServiceDetail() {
               onChange={(e) =>
                 setServiceCostForm((f) => ({ ...f, costCurrency: e.target.value.toUpperCase() }))
               }
-              className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="w-20 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               maxLength={3}
             />
             <button
               onClick={() => costMutation.mutate()}
               disabled={costMutation.isPending}
-              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {t('common.save')}
             </button>
@@ -837,24 +837,24 @@ export default function ServiceDetail() {
 
       {/* Auto-scaling */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('services.autoScale', { defaultValue: 'Auto-scaling' })}
           </h2>
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+          <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 mb-4">
             <input
               type="checkbox"
               checked={autoScaleForm.autoScaleEnabled}
               onChange={(e) =>
                 setAutoScaleForm((f) => ({ ...f, autoScaleEnabled: e.target.checked }))
               }
-              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+              className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
             />
             {t('services.autoScaleEnabled', { defaultValue: 'Enable auto-scaling' })}
           </label>
           <div className="grid grid-cols-2 gap-3 mb-4">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">
+              <label className="block text-xs text-zinc-500 mb-1">
                 {t('services.autoScaleMin', { defaultValue: 'Min replicas' })}
               </label>
               <input
@@ -864,11 +864,11 @@ export default function ServiceDetail() {
                 onChange={(e) =>
                   setAutoScaleForm((f) => ({ ...f, autoScaleMinReplicas: Number(e.target.value) }))
                 }
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">
+              <label className="block text-xs text-zinc-500 mb-1">
                 {t('services.autoScaleMax', { defaultValue: 'Max replicas' })}
               </label>
               <input
@@ -878,11 +878,11 @@ export default function ServiceDetail() {
                 onChange={(e) =>
                   setAutoScaleForm((f) => ({ ...f, autoScaleMaxReplicas: Number(e.target.value) }))
                 }
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">
+              <label className="block text-xs text-zinc-500 mb-1">
                 {t('services.autoScaleCpu', { defaultValue: 'CPU %' })}
               </label>
               <input
@@ -893,11 +893,11 @@ export default function ServiceDetail() {
                 onChange={(e) =>
                   setAutoScaleForm((f) => ({ ...f, autoScaleCpuThreshold: Number(e.target.value) }))
                 }
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">
+              <label className="block text-xs text-zinc-500 mb-1">
                 {t('services.autoScaleMemory', { defaultValue: 'Memory %' })}
               </label>
               <input
@@ -911,14 +911,14 @@ export default function ServiceDetail() {
                     autoScaleMemoryThreshold: Number(e.target.value),
                   }))
                 }
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             </div>
           </div>
           <button
             onClick={() => autoScaleMutation.mutate()}
             disabled={autoScaleMutation.isPending}
-            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
           >
             {t('common.save')}
           </button>
@@ -927,8 +927,8 @@ export default function ServiceDetail() {
 
       {/* Custom health check */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('services.healthCheck', { defaultValue: 'Health check endpoint' })}
           </h2>
           <div className="flex gap-2">
@@ -939,7 +939,7 @@ export default function ServiceDetail() {
                 setHealthCheckForm((f) => ({ ...f, healthCheckPath: e.target.value }))
               }
               placeholder="/health"
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <input
               type="number"
@@ -948,12 +948,12 @@ export default function ServiceDetail() {
                 setHealthCheckForm((f) => ({ ...f, healthCheckPort: e.target.value }))
               }
               placeholder="Port"
-              className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="w-24 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <button
               onClick={() => healthCheckMutation.mutate()}
               disabled={healthCheckMutation.isPending}
-              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {t('common.save')}
             </button>
@@ -963,8 +963,8 @@ export default function ServiceDetail() {
 
       {/* Port forward helper */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('services.portForward', { defaultValue: 'Port forward' })}
           </h2>
           <div className="flex gap-2 mb-3">
@@ -973,18 +973,18 @@ export default function ServiceDetail() {
               value={portForward.localPort}
               onChange={(e) => setPortForward((p) => ({ ...p, localPort: e.target.value }))}
               placeholder={t('services.localPort', { defaultValue: 'Local port' })}
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <input
               type="number"
               value={portForward.remotePort}
               onChange={(e) => setPortForward((p) => ({ ...p, remotePort: e.target.value }))}
               placeholder={t('services.remotePort', { defaultValue: 'Remote port' })}
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
           </div>
           {portForward.localPort && portForward.remotePort && (
-            <code className="block rounded bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-white">
+            <code className="block rounded bg-zinc-100 dark:bg-zinc-800 px-3 py-2 text-xs text-zinc-900 dark:text-white">
               ssh -L {portForward.localPort}:localhost:{portForward.remotePort}{' '}
               {service.server?.sshUser || 'root'}@{service.ipAddress}
             </code>
@@ -994,15 +994,15 @@ export default function ServiceDetail() {
 
       {/* Deployment mode */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('services.deployment', { defaultValue: 'Deployment strategy' })}
           </h2>
           <div className="flex gap-2 mb-3">
             <select
               value={deploymentForm.deploymentMode}
               onChange={(e) => setDeploymentForm((f) => ({ ...f, deploymentMode: e.target.value }))}
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             >
               <option value="standard">{t('common.standard')}</option>
               <option value="blue-green">Blue/Green</option>
@@ -1012,7 +1012,7 @@ export default function ServiceDetail() {
               <select
                 value={deploymentForm.activeColor}
                 onChange={(e) => setDeploymentForm((f) => ({ ...f, activeColor: e.target.value }))}
-                className="w-28 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-28 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               >
                 <option value="">Color</option>
                 <option value="blue">Blue</option>
@@ -1029,13 +1029,13 @@ export default function ServiceDetail() {
                   setDeploymentForm((f) => ({ ...f, canaryWeight: Number(e.target.value) }))
                 }
                 placeholder={t('common.weightPercent')}
-                className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-24 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             )}
             <button
               onClick={() => deploymentMutation.mutate()}
               disabled={deploymentMutation.isPending}
-              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {t('common.save')}
             </button>
@@ -1044,7 +1044,7 @@ export default function ServiceDetail() {
             <button
               onClick={() => switchColorMutation.mutate()}
               disabled={switchColorMutation.isPending}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {t('services.switchColor', { defaultValue: 'Switch color' })} (
               {service.activeColor || 'none'} active)
@@ -1055,31 +1055,31 @@ export default function ServiceDetail() {
 
       {/* Service mesh / mTLS policy */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('services.meshPolicy', { defaultValue: 'Service mesh policy' })}
           </h2>
           <div className="space-y-3 mb-4">
-            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
               <input
                 type="checkbox"
                 checked={meshForm.mtlsEnabled}
                 onChange={(e) => setMeshForm((f) => ({ ...f, mtlsEnabled: e.target.checked }))}
-                className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+                className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
               />
               {t('services.mtlsEnabled', { defaultValue: 'Require mTLS' })}
             </label>
-            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
               <input
                 type="checkbox"
                 checked={meshForm.ingressEnabled}
                 onChange={(e) => setMeshForm((f) => ({ ...f, ingressEnabled: e.target.checked }))}
-                className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+                className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
               />
               {t('services.ingressEnabled', { defaultValue: 'Allow ingress' })}
             </label>
             <div>
-              <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">
+              <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
                 {t('services.allowedServices', { defaultValue: 'Allowed caller services' })}
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -1088,7 +1088,7 @@ export default function ServiceDetail() {
                   .map((s: any) => (
                     <label
                       key={s.id}
-                      className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                      className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300"
                     >
                       <input
                         type="checkbox"
@@ -1101,7 +1101,7 @@ export default function ServiceDetail() {
                               : f.allowedServices.filter((x) => x !== s.id),
                           }))
                         }
-                        className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+                        className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
                       />
                       {s.name}
                     </label>
@@ -1112,7 +1112,7 @@ export default function ServiceDetail() {
           <button
             onClick={() => meshPolicyMutation.mutate()}
             disabled={meshPolicyMutation.isPending}
-            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
           >
             {t('common.save')}
           </button>
@@ -1121,15 +1121,15 @@ export default function ServiceDetail() {
 
       {/* Terraform state snapshots */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               {t('services.tfStateSnapshots', { defaultValue: 'Terraform state snapshots' })}
             </h2>
             <button
               onClick={() => createTfStateMutation.mutate()}
               disabled={createTfStateMutation.isPending}
-              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {t('services.saveTfState', { defaultValue: 'Snapshot state' })}
             </button>
@@ -1139,10 +1139,10 @@ export default function ServiceDetail() {
               tfStateData.snapshots.map((s: any) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                  className="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800"
                 >
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    <span className="text-sm font-medium text-zinc-900 dark:text-white">
                       {new Date(s.createdAt).toLocaleString()}
                     </span>
                     {s.locked && <span className="ml-2 text-xs text-amber-600">locked</span>}
@@ -1169,7 +1169,7 @@ export default function ServiceDetail() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 {t('services.noTfStateSnapshots', { defaultValue: 'No state snapshots' })}
               </p>
             )}
@@ -1179,15 +1179,15 @@ export default function ServiceDetail() {
 
       {/* Vulnerability reports */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               {t('services.vulnerabilityReports', { defaultValue: 'Vulnerability reports' })}
             </h2>
             <button
               onClick={() => vulnerabilityScanMutation.mutate()}
               disabled={vulnerabilityScanMutation.isPending}
-              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {t('services.scanVulnerabilities', { defaultValue: 'Scan now' })}
             </button>
@@ -1195,12 +1195,12 @@ export default function ServiceDetail() {
           <div className="space-y-2">
             {vulnData?.reports && vulnData.reports.length > 0 ? (
               vulnData.reports.map((r: any) => (
-                <div key={r.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div key={r.id} className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    <span className="text-sm font-medium text-zinc-900 dark:text-white">
                       {new Date(r.createdAt).toLocaleString()}
                     </span>
-                    <span className="text-xs text-gray-500">{r.scanner}</span>
+                    <span className="text-xs text-zinc-500">{r.scanner}</span>
                   </div>
                   <div className="flex gap-2 text-xs">
                     {r.critical > 0 && (
@@ -1219,7 +1219,7 @@ export default function ServiceDetail() {
                       </span>
                     )}
                     {r.low > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">
+                      <span className="px-1.5 py-0.5 rounded bg-accent-100 text-accent-700">
                         {r.low} low
                       </span>
                     )}
@@ -1230,7 +1230,7 @@ export default function ServiceDetail() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 {t('services.noVulnerabilityReports', { defaultValue: 'No vulnerability reports' })}
               </p>
             )}
@@ -1240,14 +1240,14 @@ export default function ServiceDetail() {
 
       {/* SLO / SLI */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('services.slo', { defaultValue: 'SLO / SLI' })}
           </h2>
           {sloData?.sli && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">
+              <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
+                <div className="text-xs text-zinc-500">
                   {t('services.availability', { defaultValue: 'Availability' })}
                 </div>
                 <div
@@ -1261,27 +1261,27 @@ export default function ServiceDetail() {
                   {sloData.sli.availability}%
                 </div>
               </div>
-              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">
+              <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
+                <div className="text-xs text-zinc-500">
                   {t('services.avgLatency', { defaultValue: 'Avg latency' })}
                 </div>
-                <div className="text-lg font-semibold text-gray-900 dark:text-white">
+                <div className="text-lg font-semibold text-zinc-900 dark:text-white">
                   {sloData.sli.avgLatency}ms
                 </div>
               </div>
-              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">
+              <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
+                <div className="text-xs text-zinc-500">
                   {t('services.p95Latency', { defaultValue: 'P95 latency' })}
                 </div>
-                <div className="text-lg font-semibold text-gray-900 dark:text-white">
+                <div className="text-lg font-semibold text-zinc-900 dark:text-white">
                   {sloData.sli.p95Latency}ms
                 </div>
               </div>
-              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-                <div className="text-xs text-gray-500">
+              <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
+                <div className="text-xs text-zinc-500">
                   {t('services.checks', { defaultValue: 'Checks' })}
                 </div>
-                <div className="text-lg font-semibold text-gray-900 dark:text-white">
+                <div className="text-lg font-semibold text-zinc-900 dark:text-white">
                   {sloData.sli.up}/{sloData.sli.totalChecks}
                 </div>
               </div>
@@ -1289,7 +1289,7 @@ export default function ServiceDetail() {
           )}
           <div className="grid grid-cols-3 gap-2 mb-3">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">
+              <label className="block text-xs text-zinc-500 mb-1">
                 {t('services.targetAvailability', { defaultValue: 'Target avail. %' })}
               </label>
               <input
@@ -1299,11 +1299,11 @@ export default function ServiceDetail() {
                 onChange={(e) =>
                   setSloForm((f) => ({ ...f, targetAvailability: Number(e.target.value) }))
                 }
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">
+              <label className="block text-xs text-zinc-500 mb-1">
                 {t('services.targetLatency', { defaultValue: 'Target latency ms' })}
               </label>
               <input
@@ -1312,11 +1312,11 @@ export default function ServiceDetail() {
                 onChange={(e) =>
                   setSloForm((f) => ({ ...f, targetLatencyMs: Number(e.target.value) }))
                 }
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">
+              <label className="block text-xs text-zinc-500 mb-1">
                 {t('services.lookbackDays', { defaultValue: 'Lookback days' })}
               </label>
               <input
@@ -1325,14 +1325,14 @@ export default function ServiceDetail() {
                 onChange={(e) =>
                   setSloForm((f) => ({ ...f, lookbackDays: Number(e.target.value) }))
                 }
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               />
             </div>
           </div>
           <button
             onClick={() => sloMutation.mutate()}
             disabled={sloMutation.isPending}
-            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
           >
             {t('common.save')}
           </button>
@@ -1341,15 +1341,15 @@ export default function ServiceDetail() {
 
       {/* Configuration drift */}
       {canRotate && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               {t('services.drift', { defaultValue: 'Config drift' })}
             </h2>
             <button
               onClick={() => driftScanMutation.mutate()}
               disabled={driftScanMutation.isPending}
-              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {t('services.scanDrift', { defaultValue: 'Scan drift' })}
             </button>
@@ -1357,9 +1357,9 @@ export default function ServiceDetail() {
           <div className="space-y-2">
             {driftData?.reports && driftData.reports.length > 0 ? (
               driftData.reports.map((r: any) => (
-                <div key={r.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div key={r.id} className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    <span className="text-sm font-medium text-zinc-900 dark:text-white">
                       {new Date(r.createdAt).toLocaleString()}
                     </span>
                     {r.driftDetected ? (
@@ -1373,7 +1373,7 @@ export default function ServiceDetail() {
                     )}
                   </div>
                   {r.driftDetected && r.diffs && (
-                    <div className="text-xs text-gray-600 dark:text-gray-400">
+                    <div className="text-xs text-zinc-600 dark:text-zinc-400">
                       {(r.diffs as any[]).length}{' '}
                       {t('services.diffs', { defaultValue: 'differences' })}
                     </div>
@@ -1381,7 +1381,7 @@ export default function ServiceDetail() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 {t('services.noDriftReports', { defaultValue: 'No drift reports' })}
               </p>
             )}
@@ -1407,8 +1407,8 @@ export default function ServiceDetail() {
 
       {/* Recent jobs */}
       {service.jobs?.length > 0 && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-white">
             {t('services.recentJobs')}
           </h2>
           <div className="space-y-2">
@@ -1416,9 +1416,9 @@ export default function ServiceDetail() {
               <button
                 key={job.id}
                 onClick={() => setActiveJobId(activeJobId === job.id ? null : job.id)}
-                className="w-full flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left"
+                className="w-full flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-left"
               >
-                <span className="text-sm text-gray-700 dark:text-gray-300">
+                <span className="text-sm text-zinc-700 dark:text-zinc-300">
                   {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
                 </span>
                 <StatusBadge status={job.status} />
@@ -1478,21 +1478,21 @@ export default function ServiceDetail() {
           onClick={() => setRotateModalOpen(false)}
         >
           <div
-            className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl"
+            className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            <h3 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
               {t('services.rotateCredentials')}
             </h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   {t('services.rotateType', { defaultValue: 'Rotation type' })}
                 </label>
                 <select
                   value={rotateType}
                   onChange={(e) => setRotateType(e.target.value as typeof rotateType)}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                  className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
                 >
                   <option value="database-root">
                     {t('services.rotateDatabaseRoot', { defaultValue: 'Database root password' })}
@@ -1507,7 +1507,7 @@ export default function ServiceDetail() {
               </div>
               {rotateType === 'kv-secret' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     {t('services.rotateNewValue', { defaultValue: 'New secret value' })}
                   </label>
                   <input
@@ -1517,7 +1517,7 @@ export default function ServiceDetail() {
                     placeholder={t('services.rotateNewValuePlaceholder', {
                       defaultValue: 'Paste the new playit secret key',
                     })}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                    className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
                   />
                 </div>
               )}
@@ -1525,7 +1525,7 @@ export default function ServiceDetail() {
             <div className="flex justify-end gap-3 mt-6">
               <button
                 onClick={() => setRotateModalOpen(false)}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                className="rounded-lg px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
                 {t('common.cancel')}
               </button>

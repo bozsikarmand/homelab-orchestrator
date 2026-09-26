@@ -67,19 +67,19 @@ export default function AddServer() {
   };
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
+    'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-zinc-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   return (
     <div className="mx-auto max-w-2xl">
       <button
         onClick={() => navigate('/servers')}
-        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 mb-6"
+        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
       </button>
 
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">
+      <h1 className="mb-8 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
         {t('servers.addServer')}
       </h1>
 
@@ -94,13 +94,13 @@ export default function AddServer() {
                 ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/20'
                 : step > s
                   ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900'
+                  : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900'
             )}
           >
-            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
+            <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               {t('setup.step', { step: s })}
             </div>
-            <div className="text-sm font-medium text-gray-900 dark:text-white">
+            <div className="text-sm font-medium text-zinc-900 dark:text-white">
               {s === 1 ? t('servers.serverDetails') : t('servers.connectAndAdopt')}
             </div>
           </div>
@@ -110,10 +110,10 @@ export default function AddServer() {
       {step === 1 && (
         <form
           onSubmit={handleStep1}
-          className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4"
+          className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800 space-y-4"
         >
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('servers.name')}
             </label>
             <input
@@ -126,7 +126,7 @@ export default function AddServer() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('servers.ip')}
             </label>
             <input
@@ -139,7 +139,7 @@ export default function AddServer() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('servers.sshUser')}
             </label>
             <input
@@ -151,7 +151,7 @@ export default function AddServer() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('servers.region', { defaultValue: 'Region' })}
             </label>
             <input
@@ -163,7 +163,7 @@ export default function AddServer() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('servers.provider')}
             </label>
             <select
@@ -201,9 +201,9 @@ export default function AddServer() {
       {step === 2 && (
         <form
           onSubmit={handleStep2}
-          className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 space-y-4"
+          className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800 space-y-4"
         >
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {t('servers.serverCreated', { name: form.name })}
           </p>
 
@@ -211,7 +211,7 @@ export default function AddServer() {
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="text-sm text-gray-500 hover:text-gray-700"
+              className="text-sm text-zinc-500 hover:text-zinc-700"
             >
               {t('common.back')}
             </button>

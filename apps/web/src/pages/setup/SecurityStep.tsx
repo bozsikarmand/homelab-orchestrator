@@ -40,7 +40,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
   };
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
+    'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   const handleSave = async () => {
     setSaving(true);
@@ -61,21 +61,21 @@ export function SecurityStep({ onNext, onBack }: Props) {
     <div className="space-y-6">
       <div className="text-center">
         <Shield className="mx-auto h-12 w-12 text-accent-600 dark:text-accent-400" />
-        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+        <h2 className="mt-4 text-xl font-semibold text-zinc-900 dark:text-white">
           {t('setup.security.title')}
         </h2>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
           {t('setup.security.description')}
         </p>
       </div>
 
       {/* Cloudflare API */}
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
-        <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4 space-y-3">
+        <h3 className="font-medium text-zinc-900 dark:text-white flex items-center gap-2">
           <Cloud className="w-4 h-4" />
           {t('setup.security.cfIntegration')}
         </h3>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
           {t('setup.security.cfDescription')}
         </p>
         {cfConnected ? (
@@ -99,7 +99,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
             <button
               onClick={handleCfConnect}
               disabled={cfConnecting || !cfApiToken.trim()}
-              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50 shrink-0"
+              className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50 shrink-0"
             >
               {cfConnecting ? t('setup.security.cfConnecting') : t('setup.security.cfConnect')}
             </button>
@@ -108,8 +108,8 @@ export function SecurityStep({ onNext, onBack }: Props) {
       </div>
 
       {/* Global SSH Key */}
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
-        <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4 space-y-3">
+        <h3 className="font-medium text-zinc-900 dark:text-white flex items-center gap-2">
           <Key className="w-4 h-4" />
           {t('setup.security.globalSshKey')}
         </h3>
@@ -121,15 +121,15 @@ export function SecurityStep({ onNext, onBack }: Props) {
           </p>
         </div>
 
-        <div className="flex items-start gap-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2">
-          <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
-          <p className="text-xs text-blue-700 dark:text-blue-300">
+        <div className="flex items-start gap-2 rounded-lg bg-accent-50 dark:bg-accent-900/20 border border-accent-200 dark:border-accent-800 px-3 py-2">
+          <Info className="w-4 h-4 text-accent-600 dark:text-accent-400 mt-0.5 shrink-0" />
+          <p className="text-xs text-accent-700 dark:text-accent-300">
             {t('setup.security.sshRecommendation')}
           </p>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
             {t('setup.security.sshLabel')}
           </label>
           <textarea
@@ -146,21 +146,21 @@ export function SecurityStep({ onNext, onBack }: Props) {
       <div className="flex justify-between">
         <button
           onClick={onBack}
-          className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
+          className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
         >
           {t('common.back')}
         </button>
         <div className="flex gap-3">
           <button
             onClick={onNext}
-            className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
+            className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
           >
             {t('setup.skip')}
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-lg bg-accent-600 px-6 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+            className="rounded-lg bg-accent-500 px-6 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
           >
             {saving ? t('common.saving') : t('setup.security.saveAndContinue')}
           </button>

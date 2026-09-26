@@ -186,11 +186,11 @@ function SearchableMultiSelect({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+      <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
         {v.label}
       </label>
       {v.description && (
-        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{v.description}</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">{v.description}</p>
       )}
       {selected.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
@@ -222,21 +222,21 @@ function SearchableMultiSelect({
               ? 'Click to browse popular Modrinth, or type to search…'
               : 'Click to browse popular Spigot, or type to search…'
           }
-          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
         {open && (
-          <div className="absolute z-10 mt-1 w-full max-h-64 overflow-y-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg">
-            {loading && <div className="px-3 py-2 text-xs text-gray-500">Searching…</div>}
+          <div className="absolute z-10 mt-1 w-full max-h-64 overflow-y-auto rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg">
+            {loading && <div className="px-3 py-2 text-xs text-zinc-500">Searching…</div>}
             {!query.trim() && popular === null && (
-              <div className="px-3 py-2 text-xs text-gray-500">Loading popular…</div>
+              <div className="px-3 py-2 text-xs text-zinc-500">Loading popular…</div>
             )}
             {!query.trim() && popular !== null && popular.length > 0 && (
-              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-gray-400 border-b border-gray-200 dark:border-gray-700">
+              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-zinc-400 border-b border-zinc-200 dark:border-zinc-700">
                 {t('marketplace.mostPopular')}
               </div>
             )}
             {!loading && query.trim() && results.length === 0 && (
-              <div className="px-3 py-2 text-xs text-gray-500">{t('common.noResults')}</div>
+              <div className="px-3 py-2 text-xs text-zinc-500">{t('common.noResults')}</div>
             )}
             {displayed.map((r) => (
               <button
@@ -246,10 +246,10 @@ function SearchableMultiSelect({
                   e.preventDefault();
                   add(r.value);
                 }}
-                className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+                className="block w-full text-left px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
               >
-                <div className="text-gray-900 dark:text-white font-medium">{r.label}</div>
-                {r.sub && <div className="text-xs text-gray-500 truncate">{r.sub}</div>}
+                <div className="text-zinc-900 dark:text-white font-medium">{r.label}</div>
+                {r.sub && <div className="text-xs text-zinc-500 truncate">{r.sub}</div>}
               </button>
             ))}
           </div>
@@ -389,11 +389,11 @@ function UnifiedPluginSearch({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+      <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
         {v.label}
       </label>
       {v.description && (
-        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{v.description}</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">{v.description}</p>
       )}
       {allSelected.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
@@ -426,21 +426,21 @@ function UnifiedPluginSearch({
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder="Click to browse popular, or type to search Spiget + Modrinth…"
-          className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
         {open && (
-          <div className="absolute z-10 mt-1 w-full max-h-80 overflow-y-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg">
-            {loading && <div className="px-3 py-2 text-xs text-gray-500">Searching…</div>}
+          <div className="absolute z-10 mt-1 w-full max-h-80 overflow-y-auto rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-lg">
+            {loading && <div className="px-3 py-2 text-xs text-zinc-500">Searching…</div>}
             {!query.trim() && popular === null && (
-              <div className="px-3 py-2 text-xs text-gray-500">Loading popular…</div>
+              <div className="px-3 py-2 text-xs text-zinc-500">Loading popular…</div>
             )}
             {!query.trim() && popular !== null && popular.length > 0 && (
-              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-gray-400 border-b border-gray-200 dark:border-gray-700">
+              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-zinc-400 border-b border-zinc-200 dark:border-zinc-700">
                 {t('marketplace.mostPopular')} (Spiget + Modrinth)
               </div>
             )}
             {!loading && query.trim() && displayed.length === 0 && (
-              <div className="px-3 py-2 text-xs text-gray-500">{t('common.noResults')}</div>
+              <div className="px-3 py-2 text-xs text-zinc-500">{t('common.noResults')}</div>
             )}
             {displayed.map((r) => (
               <button
@@ -450,13 +450,13 @@ function UnifiedPluginSearch({
                   e.preventDefault();
                   add(r);
                 }}
-                className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+                className="block w-full text-left px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700"
               >
                 <div className="flex items-center gap-2">
                   {sourceBadge(r.source)}
-                  <span className="text-gray-900 dark:text-white font-medium">{r.label}</span>
+                  <span className="text-zinc-900 dark:text-white font-medium">{r.label}</span>
                 </div>
-                {r.sub && <div className="text-xs text-gray-500 truncate">{r.sub}</div>}
+                {r.sub && <div className="text-xs text-zinc-500 truncate">{r.sub}</div>}
               </button>
             ))}
           </div>
@@ -478,12 +478,12 @@ function ConfigField({
   t: any;
 }) {
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white';
+    'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white';
 
   if (v.type === 'select') {
     return (
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
           {v.label}
           {v.required && <span className="text-red-500"> *</span>}
         </label>
@@ -536,26 +536,26 @@ function ConfigField({
     };
     return (
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
           {v.label}
         </label>
         {v.description && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{v.description}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">{v.description}</p>
         )}
-        <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 p-2">
+        <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-2">
           {v.options?.map((opt: any) => {
             const val = typeof opt === 'string' ? opt : opt.value;
             const label = typeof opt === 'string' ? opt : opt.label;
             return (
               <label
                 key={val}
-                className="flex items-center gap-2 text-sm text-gray-900 dark:text-white cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded px-1.5 py-1"
+                className="flex items-center gap-2 text-sm text-zinc-900 dark:text-white cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-700/50 rounded px-1.5 py-1"
               >
                 <input
                   type="checkbox"
                   checked={selected.has(val)}
                   onChange={() => toggle(val)}
-                  className="rounded border-gray-300 dark:border-gray-600 text-accent-600 focus:ring-accent-500"
+                  className="rounded border-zinc-300 dark:border-zinc-600 text-accent-600 focus:ring-accent-500"
                 />
                 <span>{label}</span>
               </label>
@@ -569,7 +569,7 @@ function ConfigField({
   if (v.type === 'boolean') {
     return (
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
           {v.label}
         </label>
         <select
@@ -591,7 +591,7 @@ function ConfigField({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+      <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
         {v.label}
         {v.required && <span className="text-red-500"> *</span>}
       </label>
@@ -709,15 +709,15 @@ export default function Applications() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{'Applications'}</h1>
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{'Applications'}</h1>
         <div className="mt-4 relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={'Search applications...'}
-            className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            className="w-full pl-10 pr-4 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
       </div>
@@ -729,28 +729,28 @@ export default function Applications() {
           <CardSkeleton />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
-          <Database className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
-          <p className="mt-3 text-gray-500 dark:text-gray-400">{t('common.noResults')}</p>
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
+          <Database className="mx-auto h-12 w-12 text-zinc-400 dark:text-zinc-600" />
+          <p className="mt-3 text-zinc-500 dark:text-zinc-400">{t('common.noResults')}</p>
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((service: any) => (
             <div
               key={service.slug}
-              className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 flex flex-col"
+              className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800 flex flex-col"
             >
               <div className="flex items-start gap-4 mb-4">
                 <div className="rounded-lg bg-accent-100 dark:bg-accent-900/40 p-3 shrink-0">
                   <Database className="h-6 w-6 text-accent-600 dark:text-accent-400" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-gray-900 dark:text-white">
+                  <h3 className="font-semibold text-zinc-900 dark:text-white">
                     {t(`catalog.${service.slug}.name`, {
                       defaultValue: service.displayName || service.name,
                     })}
                   </h3>
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
+                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400 line-clamp-2">
                     {t(`catalog.${service.slug}.description`, {
                       defaultValue: service.description,
                     })}
@@ -759,7 +759,7 @@ export default function Applications() {
               </div>
 
               {service.resources && (
-                <div className="flex gap-3 text-xs text-gray-500 dark:text-gray-400 mb-4">
+                <div className="flex gap-3 text-xs text-zinc-500 dark:text-zinc-400 mb-4">
                   <span className="flex items-center gap-1">
                     <Cpu className="w-3 h-3" />
                     {service.resources.minCores} {t('marketplace.cores')}
@@ -776,7 +776,7 @@ export default function Applications() {
               )}
 
               <div className="mt-auto flex items-center justify-between">
-                <span className="text-xs text-gray-400">v{service.version}</span>
+                <span className="text-xs text-zinc-400">v{service.version}</span>
                 <button
                   onClick={() => {
                     setDeploySlug(service.slug);
@@ -799,14 +799,14 @@ export default function Applications() {
       {/* Deploy Modal */}
       {deploySlug && deployingService && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 w-full max-w-lg max-h-[90vh] flex flex-col">
+          <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 w-full max-w-lg max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between p-6 pb-0">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
                 {t('common.deploy')} {deployingService.displayName || deployingService.name}
               </h2>
               <button
                 onClick={() => setDeploySlug(null)}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-zinc-400 hover:text-zinc-600"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -840,14 +840,14 @@ export default function Applications() {
             >
               <div className="overflow-y-auto flex-1 p-6 space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     {t('common.name')}
                   </label>
                   <input
                     type="text"
                     value={deployForm.name}
                     onChange={(e) => setDeployForm((f) => ({ ...f, name: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white"
+                    className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-zinc-900 dark:text-white"
                     required
                   />
                 </div>
@@ -856,7 +856,7 @@ export default function Applications() {
 
                 {/* Auto-generated passwords notice */}
                 {autoGenVars.length > 0 && (
-                  <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2 text-sm text-blue-700 dark:text-blue-300">
+                  <div className="rounded-lg bg-accent-50 dark:bg-accent-900/20 border border-accent-200 dark:border-accent-800 px-3 py-2 text-sm text-accent-700 dark:text-accent-300">
                     {t('marketplace.autoGenPasswords', { count: autoGenVars.length })}
                   </div>
                 )}
@@ -878,11 +878,11 @@ export default function Applications() {
 
                 {/* Optional service variables in collapsible section */}
                 {optionalVars.length > 0 && (
-                  <div className="border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="border border-zinc-200 dark:border-zinc-700 rounded-lg">
                     <button
                       type="button"
                       onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+                      className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
                     >
                       <span>{t('marketplace.advanced', { count: optionalVars.length })}</span>
                       <ChevronDown
@@ -906,11 +906,11 @@ export default function Applications() {
                 )}
               </div>
 
-              <div className="flex justify-end gap-3 p-6 pt-4 border-t border-gray-200 dark:border-gray-800">
+              <div className="flex justify-end gap-3 p-6 pt-4 border-t border-zinc-200 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => setDeploySlug(null)}
-                  className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
+                  className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
                 >
                   {t('common.cancel')}
                 </button>

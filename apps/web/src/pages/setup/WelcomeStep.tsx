@@ -11,10 +11,10 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
   return (
     <div className="space-y-8">
       <div className="text-center">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+        <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
           {t('setup.welcomeTitle')}
         </h1>
-        <p className="mt-3 text-lg text-gray-600 dark:text-gray-400">{t('setup.welcomeDesc')}</p>
+        <p className="mt-3 text-lg text-zinc-600 dark:text-zinc-400">{t('setup.welcomeDesc')}</p>
       </div>
 
       <div className="bg-accent-50 dark:bg-accent-900/20 border border-accent-200 dark:border-accent-800 rounded-lg p-6">
@@ -59,11 +59,11 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
         </ul>
       </div>
 
-      <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
+      <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg p-6">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-3">
           {t('setup.whatYouCanDo')}
         </h2>
-        <ul className="space-y-2 text-gray-700 dark:text-gray-300">
+        <ul className="space-y-2 text-zinc-700 dark:text-zinc-300">
           <li className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
             {t('setup.capability1')}

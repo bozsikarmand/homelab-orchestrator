@@ -63,12 +63,12 @@ export function SecretsBackendSection() {
   });
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
+    'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
           <Lock className="w-5 h-5" />
           {t('settings.secrets.title')}
         </h2>
@@ -91,22 +91,22 @@ export function SecretsBackendSection() {
             </span>
           )}
           {!status?.configured && (
-            <span className="text-xs text-gray-500 dark:text-gray-400">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
               {t('settings.secrets.localOnly')}
             </span>
           )}
         </div>
       </div>
 
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
         {t('settings.secrets.description')}
       </p>
 
       {!editing && status?.configured && (
         <div className="text-sm space-y-2">
           <div className="flex justify-between">
-            <span className="text-gray-500 dark:text-gray-400">{t('settings.secrets.url')}</span>
-            <span className="font-mono text-gray-900 dark:text-white">{status.url}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.secrets.url')}</span>
+            <span className="font-mono text-zinc-900 dark:text-white">{status.url}</span>
           </div>
           <div className="flex justify-end gap-2 mt-3">
             <button
@@ -138,7 +138,7 @@ export function SecretsBackendSection() {
           </button>
           <button
             onClick={() => setEditing(true)}
-            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+            className="rounded-lg border border-zinc-300 dark:border-zinc-600 px-4 py-2 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"
           >
             {t('settings.secrets.configureManually')}
           </button>
@@ -146,9 +146,9 @@ export function SecretsBackendSection() {
       )}
 
       {editing && (
-        <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
+        <div className="space-y-3 border-t border-zinc-200 dark:border-zinc-700 pt-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.secrets.openBaoUrl')}
             </label>
             <input
@@ -161,7 +161,7 @@ export function SecretsBackendSection() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.secrets.rootToken')}
             </label>
             <input
@@ -174,12 +174,12 @@ export function SecretsBackendSection() {
             />
           </div>
           <details className="text-sm">
-            <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
+            <summary className="cursor-pointer text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300">
               {t('settings.secrets.cfAccessOptional')}
             </summary>
             <div className="mt-2 space-y-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   {t('settings.secrets.cfAccessClientId')}
                 </label>
                 <input
@@ -191,7 +191,7 @@ export function SecretsBackendSection() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   {t('settings.secrets.cfAccessClientSecret')}
                 </label>
                 <input
@@ -207,7 +207,7 @@ export function SecretsBackendSection() {
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
+              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
             >
               {t('common.cancel')}
             </button>

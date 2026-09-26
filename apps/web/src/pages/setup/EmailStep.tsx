@@ -88,10 +88,10 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
           <Mail className="h-6 w-6 text-green-600 dark:text-green-400" />
         </div>
         <div>
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+          <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
             {t('setup.emailTitle')}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400">{t('setup.emailDesc')}</p>
+          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.emailDesc')}</p>
         </div>
       </div>
 
@@ -106,7 +106,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
           <div>
             <label
               htmlFor="host"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
             >
               {t('setup.smtpHost')}
             </label>
@@ -119,13 +119,13 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
                 setTestResult(null);
               }}
               placeholder="smtp.example.com"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+              className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
           <div>
             <label
               htmlFor="port"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
             >
               {t('setup.smtpPort')}
             </label>
@@ -137,7 +137,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
                 setConfig({ ...config, port: parseInt(e.target.value) || 587 });
                 setTestResult(null);
               }}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+              className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
         </div>
@@ -145,7 +145,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
         <div>
           <label
             htmlFor="user"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('setup.smtpUser')}
           </label>
@@ -158,14 +158,14 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setTestResult(null);
             }}
             placeholder="your-email@example.com"
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
         <div>
           <label
             htmlFor="smtpPassword"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('settings.providerPassword')}
           </label>
@@ -178,14 +178,14 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setTestResult(null);
             }}
             placeholder={t('setup.emailPasswordPlaceholder')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
         <div>
           <label
             htmlFor="from"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('setup.smtpFrom')}
           </label>
@@ -198,7 +198,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setTestResult(null);
             }}
             placeholder="noreply@example.com"
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
@@ -211,9 +211,9 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
               setConfig({ ...config, secure: e.target.checked });
               setTestResult(null);
             }}
-            className="h-4 w-4 text-accent-600 focus:ring-accent-500 border-gray-300 dark:border-gray-600 rounded"
+            className="h-4 w-4 text-accent-600 focus:ring-accent-500 border-zinc-300 dark:border-zinc-600 rounded"
           />
-          <label htmlFor="secure" className="text-sm text-gray-700 dark:text-gray-300">
+          <label htmlFor="secure" className="text-sm text-zinc-700 dark:text-zinc-300">
             {t('setup.useSsl')}
           </label>
         </div>
@@ -223,7 +223,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
         <button
           onClick={handleTest}
           disabled={testing || !isValid}
-          className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="px-4 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {testing ? (
             <>
@@ -256,10 +256,10 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
         </div>
       )}
 
-      <div className="flex justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div className="flex justify-between pt-4 border-t border-zinc-200 dark:border-zinc-700">
         <button
           onClick={onBack}
-          className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+          className="px-4 py-2 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
         >
           {t('common.back')}
         </button>
@@ -267,7 +267,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
           <button
             onClick={handleSkip}
             disabled={skipping}
-            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 flex items-center gap-2"
+            className="px-4 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-50 flex items-center gap-2"
           >
             {skipping ? (
               <>

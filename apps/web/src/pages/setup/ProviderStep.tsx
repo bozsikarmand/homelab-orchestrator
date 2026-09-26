@@ -132,7 +132,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             <div>
               <label
                 htmlFor="endpoint"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.providerEndpoint')}
               </label>
@@ -143,16 +143,16 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 onChange={(e) => updateCredential('endpoint', e.target.value)}
                 placeholder="https://proxmox.local:8006"
 
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
               <label className="flex items-center gap-2 mt-2">
                 <input
                   type="checkbox"
                   checked={config.credentials.insecureTls === true}
                   onChange={(e) => updateCredential('insecureTls', e.target.checked)}
-                  className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
+                  className="rounded border-zinc-300 dark:border-zinc-600 text-accent-600 focus:ring-accent-500"
                 />
-                <span className="text-sm text-gray-600 dark:text-gray-400">
+                <span className="text-sm text-zinc-600 dark:text-zinc-400">
                   {t('settings.skipTlsVerify', 'Skip TLS verification (self-signed certificates)')}
                 </span>
               </label>
@@ -160,7 +160,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             <div>
               <label
                 htmlFor="tokenId"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.tokenId')}
               </label>
@@ -170,13 +170,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.tokenId as string) || ''}
                 onChange={(e) => updateCredential('tokenId', e.target.value)}
                 placeholder="user@pve!token-name"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
               <label
                 htmlFor="tokenSecret"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.tokenSecret')}
               </label>
@@ -186,18 +186,18 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.tokenSecret as string) || ''}
                 onChange={(e) => updateCredential('tokenSecret', e.target.value)}
                 placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               {t('setup.provider.proxmoxApiHelp')}
             </p>
 
             {/* Infrastructure settings (shown after first successful test, persists across re-tests) */}
             {showInfra && (
               <>
-                <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-2">
-                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                <div className="border-t border-zinc-200 dark:border-zinc-700 pt-4 mt-2">
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
                     {t('settings.infraSettings')}
                   </p>
                 </div>
@@ -205,7 +205,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   <div>
                     <label
                       htmlFor="defaultNode"
-                      className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                      className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                     >
                       {t('settings.proxmoxNode')}
                     </label>
@@ -215,13 +215,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                       value={(config.credentials.defaultNode as string) || ''}
                       onChange={(e) => updateCredential('defaultNode', e.target.value)}
                       placeholder="pve"
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                      className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="sshJumpHost"
-                      className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                      className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                     >
                       {t('settings.sshJumpHost')}
                     </label>
@@ -231,11 +231,11 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                       value={(config.credentials.sshJumpHost as string) || ''}
                       onChange={(e) => updateCredential('sshJumpHost', e.target.value)}
                       placeholder="root@192.168.1.100"
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                      className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                     />
                   </div>
                 </div>
-                <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
+                <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-800 p-3 rounded-lg">
                   {t('setup.provider.sshKeysManaged')}
                 </p>
               </>
@@ -249,7 +249,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
           <div>
             <label
               htmlFor="apiToken"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
             >
               {t('settings.providerApiToken')}
             </label>
@@ -259,7 +259,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               value={(config.credentials.apiToken as string) || ''}
               onChange={(e) => updateCredential('apiToken', e.target.value)}
               placeholder="API token"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+              className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
         );
@@ -270,7 +270,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
             <div>
               <label
                 htmlFor="accessKeyId"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.providerAccessKey')}
               </label>
@@ -280,13 +280,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.accessKeyId as string) || ''}
                 onChange={(e) => updateCredential('accessKeyId', e.target.value)}
                 placeholder="AKIA..."
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
               <label
                 htmlFor="secretAccessKey"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.providerSecretKey')}
               </label>
@@ -295,13 +295,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 type="password"
                 value={(config.credentials.secretAccessKey as string) || ''}
                 onChange={(e) => updateCredential('secretAccessKey', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
               <label
                 htmlFor="region"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.providerRegion')}
               </label>
@@ -309,7 +309,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 id="region"
                 value={(config.credentials.region as string) || 'eu-central-1'}
                 onChange={(e) => updateCredential('region', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               >
                 <option value="us-east-1">US East (N. Virginia)</option>
                 <option value="us-west-2">US West (Oregon)</option>
@@ -328,7 +328,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               <div>
                 <label
                   htmlFor="host"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                  className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                 >
                   {t('settings.providerHost')}
                 </label>
@@ -338,13 +338,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   value={(config.credentials.host as string) || ''}
                   onChange={(e) => updateCredential('host', e.target.value)}
                   placeholder="192.168.1.100"
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                  className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                 />
               </div>
               <div>
                 <label
                   htmlFor="port"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                  className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                 >
                   {t('settings.providerPort')}
                 </label>
@@ -353,14 +353,14 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   type="number"
                   value={(config.credentials.port as number) || 22}
                   onChange={(e) => updateCredential('port', parseInt(e.target.value) || 22)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                  className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
                 />
               </div>
             </div>
             <div>
               <label
                 htmlFor="username"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.providerUsername')}
               </label>
@@ -370,13 +370,13 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.username as string) || ''}
                 onChange={(e) => updateCredential('username', e.target.value)}
                 placeholder="root"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
             <div>
               <label
                 htmlFor="privateKey"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
               >
                 {t('settings.providerPrivateKey')}
               </label>
@@ -386,7 +386,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 value={(config.credentials.privateKey as string) || ''}
                 onChange={(e) => updateCredential('privateKey', e.target.value)}
                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500 font-mono text-xs"
+                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500 font-mono text-xs"
               />
             </div>
           </>
@@ -404,10 +404,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
           <Server className="h-6 w-6 text-accent-600 dark:text-accent-400" />
         </div>
         <div>
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+          <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
             {t('setup.providerTitle')}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400">{t('setup.providerDesc')}</p>
+          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.providerDesc')}</p>
         </div>
       </div>
 
@@ -415,7 +415,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
         <div>
           <label
             htmlFor="providerName"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('settings.providerName')}
           </label>
@@ -427,14 +427,14 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               setConfig((prev) => ({ ...prev, name: e.target.value }));
             }}
             placeholder={t('setup.provider.namePlaceholder')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           />
         </div>
 
         <div>
           <label
             htmlFor="providerType"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('settings.providerType')}
           </label>
@@ -446,7 +446,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
               setTestResult(null);
               setShowInfra(false);
             }}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
           >
             {PROVIDER_TYPES.map((pt) => (
               <option key={pt.value} value={pt.value}>
@@ -463,7 +463,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
         <button
           onClick={handleTest}
           disabled={testing || !config.name}
-          className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="px-4 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {testing ? (
             <>
@@ -496,10 +496,10 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
         </div>
       )}
 
-      <div className="flex justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div className="flex justify-between pt-4 border-t border-zinc-200 dark:border-zinc-700">
         <button
           onClick={onBack}
-          className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+          className="px-4 py-2 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
         >
           {t('common.back')}
         </button>

@@ -57,37 +57,37 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
   ];
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white">
           <Package className="w-5 h-5" /> {t('apex.lifecycle.title')}
         </h2>
         <button
           onClick={() => queryClient.invalidateQueries({ queryKey: ['apex-versions', serviceId] })}
           disabled={isLoading}
-          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
-          <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 text-zinc-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {components.map((c) => (
-              <div key={c.id} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+              <div key={c.id} className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                     {c.label}
                   </span>
                   {c.version ? (
-                    <span className="text-sm text-gray-900 dark:text-white flex items-center gap-1">
+                    <span className="text-sm text-zinc-900 dark:text-white flex items-center gap-1">
                       <CheckCircle className="w-3.5 h-3.5 text-green-500" /> {c.version}
                     </span>
                   ) : (
-                    <span className="text-sm text-gray-400 flex items-center gap-1">
+                    <span className="text-sm text-zinc-400 flex items-center gap-1">
                       <AlertTriangle className="w-3.5 h-3.5" /> {t('apex.lifecycle.unknown')}
                     </span>
                   )}
@@ -96,19 +96,19 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
             ))}
           </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+          <div className="border-t border-zinc-200 dark:border-zinc-700 pt-4">
+            <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
               {t('apex.lifecycle.updateComponent')}
             </h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                   {t('apex.lifecycle.component')}
                 </label>
                 <select
                   value={selectedComponent || ''}
                   onChange={(e) => setSelectedComponent(e.target.value as Component)}
-                  className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                  className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
                 >
                   <option value="">{t('apex.lifecycle.selectComponent')}</option>
                   {components.map((c) => (
@@ -119,7 +119,7 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                   {t('apex.lifecycle.targetVersion')}
                 </label>
                 <input
@@ -127,15 +127,15 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
                   value={targetVersion}
                   onChange={(e) => setTargetVersion(e.target.value)}
                   placeholder="e.g. 26.1.2"
-                  className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                  className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
                 />
               </div>
-              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
                 <input
                   type="checkbox"
                   checked={preBackup}
                   onChange={(e) => setPreBackup(e.target.checked)}
-                  className="rounded border-gray-300"
+                  className="rounded border-zinc-300"
                 />
                 {t('apex.lifecycle.createBackupBeforeUpdate')}
               </label>

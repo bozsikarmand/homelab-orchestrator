@@ -70,16 +70,18 @@ export default function Topology() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('topology.title')}</h1>
-        <p className="text-gray-500 dark:text-gray-400">{t('topology.subtitle')}</p>
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+          {t('topology.title')}
+        </h1>
+        <p className="text-zinc-500 dark:text-zinc-400">{t('topology.subtitle')}</p>
       </div>
 
       {isLoading ? (
-        <p className="text-gray-500">{t('common.loading')}</p>
+        <p className="text-zinc-500">{t('common.loading')}</p>
       ) : nodes.length === 0 ? (
-        <p className="text-gray-500">{t('topology.empty')}</p>
+        <p className="text-zinc-500">{t('topology.empty')}</p>
       ) : (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-4 border border-zinc-200 dark:border-zinc-800">
           <svg ref={svgRef} width={size.width} height={size.height} className="w-full">
             {edges.map((e, i) => {
               const from = positions.get(e.from);
@@ -98,7 +100,7 @@ export default function Topology() {
                   <text
                     x={(from.x + to.x) / 2}
                     y={(from.y + to.y) / 2 - 4}
-                    className="text-[10px] fill-gray-500"
+                    className="text-[10px] fill-zinc-500"
                     textAnchor="middle"
                   >
                     {e.label}
@@ -119,7 +121,7 @@ export default function Topology() {
                   <text
                     y="38"
                     textAnchor="middle"
-                    className="text-xs fill-gray-700 dark:fill-gray-300"
+                    className="text-xs fill-zinc-700 dark:fill-zinc-300"
                   >
                     {n.label}
                   </text>

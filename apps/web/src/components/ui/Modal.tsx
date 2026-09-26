@@ -25,13 +25,13 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'md' 
       onClick={onClose}
     >
       <div
-        className={`mx-4 w-full ${maxWidthClasses[maxWidth]} rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl`}
+        className={`mx-4 w-full ${maxWidthClasses[maxWidth]} rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800 shadow-xl`}
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{title}</h3>
+          <h3 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">{title}</h3>
         )}
-        <div className="text-sm text-gray-900 dark:text-white">{children}</div>
+        <div className="text-sm text-zinc-900 dark:text-white">{children}</div>
         {footer && <div className="mt-6 flex justify-end gap-3">{footer}</div>}
       </div>
     </div>

@@ -54,19 +54,19 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
   };
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
           {t('services.resources')}
         </h2>
         <div className="flex gap-2">
           <button
             onClick={syncConfig}
             disabled={syncing}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
             title={t('services.syncFromProxmox')}
           >
-            <RefreshCw className={`w-4 h-4 text-gray-500 ${syncing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-zinc-500 ${syncing ? 'animate-spin' : ''}`} />
           </button>
           {!editing && vmConfig && (
             <button
@@ -79,11 +79,11 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
         </div>
       </div>
       {!vmConfig ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : editing ? (
         <div className="space-y-3">
           <div>
-            <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
+            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 mb-1">
               <Cpu className="w-4 h-4" /> {t('services.cpuCores')}
             </label>
             <input
@@ -92,11 +92,11 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
               max={32}
               value={form.cores}
               onChange={(e) => setForm((f) => ({ ...f, cores: parseInt(e.target.value) || 1 }))}
-              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+              className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
             />
           </div>
           <div>
-            <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
+            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 mb-1">
               <MemoryStick className="w-4 h-4" /> {t('services.memoryMb')}
             </label>
             <input
@@ -106,11 +106,11 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
               step={512}
               value={form.memory}
               onChange={(e) => setForm((f) => ({ ...f, memory: parseInt(e.target.value) || 512 }))}
-              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+              className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
             />
           </div>
           <div>
-            <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
+            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 mb-1">
               <HardDrive className="w-4 h-4" /> {t('services.diskGb')}
             </label>
             <input
@@ -119,7 +119,7 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
               max={2000}
               value={form.diskSize}
               onChange={(e) => setForm((f) => ({ ...f, diskSize: parseInt(e.target.value) || 10 }))}
-              className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+              className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
             />
           </div>
           <div className="flex gap-2 pt-2">
@@ -132,7 +132,7 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
             </button>
             <button
               onClick={() => setEditing(false)}
-              className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700"
+              className="px-3 py-1.5 text-sm text-zinc-500 hover:text-zinc-700"
             >
               {t('common.cancel')}
             </button>
@@ -141,25 +141,25 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
       ) : (
         <dl className="space-y-3 text-sm">
           <div className="flex justify-between">
-            <dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+            <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
               <Cpu className="w-4 h-4" /> {t('services.cpu')}
             </dt>
-            <dd className="text-gray-900 dark:text-white">
+            <dd className="text-zinc-900 dark:text-white">
               {vmConfig.cores} {t('services.cores')}
             </dd>
           </div>
           <div className="flex justify-between">
-            <dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+            <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
               <MemoryStick className="w-4 h-4" /> {t('services.memory')}
             </dt>
-            <dd className="text-gray-900 dark:text-white">{vmConfig.memory} MB</dd>
+            <dd className="text-zinc-900 dark:text-white">{vmConfig.memory} MB</dd>
           </div>
           {vmConfig.disks?.map((d: any) => (
             <div key={d.id} className="flex justify-between">
-              <dt className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+              <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
                 <HardDrive className="w-4 h-4" /> {d.id}
               </dt>
-              <dd className="text-gray-900 dark:text-white">
+              <dd className="text-zinc-900 dark:text-white">
                 {Math.round(d.size / 1073741824)} GB
               </dd>
             </div>

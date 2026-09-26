@@ -35,7 +35,7 @@ export default function Billing() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">
+      <h1 className="mb-8 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
         {t('billing.title')}
       </h1>
 
@@ -72,17 +72,17 @@ function CurrentPlan({ planData, orgId }: { planData: any; orgId: string }) {
   });
 
   const planColors: Record<string, string> = {
-    FREE: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    FREE: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
     PRO: 'bg-accent-100 text-accent-700 dark:bg-accent-900/30 dark:text-accent-300',
     ENTERPRISE: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
   };
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <CreditCard className="w-5 h-5 text-accent-600" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
             {t('billing.currentPlan')}
           </h2>
         </div>
@@ -97,21 +97,21 @@ function CurrentPlan({ planData, orgId }: { planData: any; orgId: string }) {
       </div>
 
       <div className="grid grid-cols-2 gap-4 mb-4">
-        <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t('billing.servers')}</p>
-          <p className="text-lg font-semibold text-gray-900 dark:text-white">
+        <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('billing.servers')}</p>
+          <p className="text-lg font-semibold text-zinc-900 dark:text-white">
             {planData.usage.servers}
-            <span className="text-sm text-gray-500 dark:text-gray-400">
+            <span className="text-sm text-zinc-500 dark:text-zinc-400">
               {' / '}
               {planData.limits.maxServers === -1 ? '∞' : planData.limits.maxServers}
             </span>
           </p>
         </div>
-        <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t('billing.services')}</p>
-          <p className="text-lg font-semibold text-gray-900 dark:text-white">
+        <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('billing.services')}</p>
+          <p className="text-lg font-semibold text-zinc-900 dark:text-white">
             {planData.usage.services}
-            <span className="text-sm text-gray-500 dark:text-gray-400">
+            <span className="text-sm text-zinc-500 dark:text-zinc-400">
               {' / '}
               {planData.limits.maxServices === -1 ? '∞' : planData.limits.maxServices}
             </span>
@@ -169,8 +169,8 @@ function PlanComparison({
   };
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+      <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
         {t('billing.plans')}
       </h2>
 
@@ -186,15 +186,15 @@ function PlanComparison({
                 'rounded-lg border p-4 transition-colors',
                 isCurrent
                   ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/10'
-                  : 'border-gray-200 dark:border-gray-700'
+                  : 'border-zinc-200 dark:border-zinc-700'
               )}
             >
               <div className="flex items-center gap-2 mb-2">
-                <Zap className={clsx('w-4 h-4', isCurrent ? 'text-accent-600' : 'text-gray-400')} />
-                <h3 className="font-semibold text-gray-900 dark:text-white">{plan.plan}</h3>
+                <Zap className={clsx('w-4 h-4', isCurrent ? 'text-accent-600' : 'text-zinc-400')} />
+                <h3 className="font-semibold text-zinc-900 dark:text-white">{plan.plan}</h3>
               </div>
 
-              <div className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+              <div className="text-sm text-zinc-500 dark:text-zinc-400 mb-3">
                 {plan.maxServers === -1 ? t('billing.unlimited') : plan.maxServers}{' '}
                 {t('billing.servers').toLowerCase()}
                 {' / '}
@@ -206,7 +206,7 @@ function PlanComparison({
                 {plan.features.map((f: string) => (
                   <li
                     key={f}
-                    className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400"
+                    className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400"
                   >
                     <Check className="w-3 h-3 text-green-500 shrink-0" />
                     {featureLabels[f] || f}
@@ -252,10 +252,10 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
   });
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center gap-2 mb-4">
         <Key className="w-5 h-5 text-accent-600" />
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
           {t('billing.license')}
         </h2>
       </div>
@@ -269,18 +269,18 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
 
           <dl className="text-sm space-y-2">
             <div className="flex justify-between">
-              <dt className="text-gray-500 dark:text-gray-400">{t('billing.licensePlan')}</dt>
-              <dd className="font-medium text-gray-900 dark:text-white">{licenseData.plan}</dd>
+              <dt className="text-zinc-500 dark:text-zinc-400">{t('billing.licensePlan')}</dt>
+              <dd className="font-medium text-zinc-900 dark:text-white">{licenseData.plan}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-gray-500 dark:text-gray-400">{t('billing.licenseExpires')}</dt>
-              <dd className="font-medium text-gray-900 dark:text-white">
+              <dt className="text-zinc-500 dark:text-zinc-400">{t('billing.licenseExpires')}</dt>
+              <dd className="font-medium text-zinc-900 dark:text-white">
                 {licenseData.expiresAt ? new Date(licenseData.expiresAt).toLocaleDateString() : '-'}
               </dd>
             </div>
             {licenseData.daysRemaining !== null && (
               <div className="flex justify-between">
-                <dt className="text-gray-500 dark:text-gray-400">{t('billing.licenseDaysLeft')}</dt>
+                <dt className="text-zinc-500 dark:text-zinc-400">{t('billing.licenseDaysLeft')}</dt>
                 <dd
                   className={clsx(
                     'font-medium',
@@ -306,7 +306,7 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             {t('billing.licenseDescription')}
           </p>
 
@@ -317,7 +317,7 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
               type="text"
               value={licenseKey}
               onChange={(e) => setLicenseKey(e.target.value)}
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white font-mono"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white font-mono"
               placeholder={t('billing.licensePlaceholder')}
             />
             <button

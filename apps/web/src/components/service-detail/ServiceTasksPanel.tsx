@@ -75,12 +75,12 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
   });
 
   const inputClass =
-    'px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+    'px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white';
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white">
           <CalendarClock className="w-5 h-5" /> {t('serviceTasks.title')}
         </h2>
         <button
@@ -92,7 +92,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {showForm && (
-        <div className="mb-4 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 space-y-2">
+        <div className="mb-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800 space-y-2">
           <input
             type="text"
             value={name}
@@ -115,7 +115,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
               placeholder="0 3 * * *"
               className={`${inputClass} w-40 font-mono`}
             />
-            <span className="text-xs text-gray-400">{t('serviceTasks.cronHint')}</span>
+            <span className="text-xs text-zinc-400">{t('serviceTasks.cronHint')}</span>
             <button
               onClick={() => createMutation.mutate()}
               disabled={createMutation.isPending || !name.trim() || !command.trim()}
@@ -128,20 +128,20 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : tasks && tasks.length > 0 ? (
         <ul className="space-y-2">
           {tasks.map((task) => (
             <li
               key={task.id}
-              className="flex items-center justify-between gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+              className="flex items-center justify-between gap-3 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800"
             >
               <div className="min-w-0">
-                <div className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                <div className="text-sm font-medium text-zinc-900 dark:text-white truncate">
                   {task.name}
                 </div>
-                <div className="text-xs text-gray-500 font-mono truncate">{task.command}</div>
-                <div className="text-xs text-gray-400 mt-0.5">
+                <div className="text-xs text-zinc-500 font-mono truncate">{task.command}</div>
+                <div className="text-xs text-zinc-400 mt-0.5">
                   <span className="font-mono">{task.cronExpression}</span>
                   {task.lastRunAt && (
                     <>
@@ -167,13 +167,13 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
                 <button
                   onClick={() => runMutation.mutate(task.id)}
                   title={t('serviceTasks.runNow')}
-                  className="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700"
+                  className="p-1.5 rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-700"
                 >
-                  <Play className="w-4 h-4 text-gray-500" />
+                  <Play className="w-4 h-4 text-zinc-500" />
                 </button>
                 <button
                   onClick={() => toggleMutation.mutate(task)}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${task.enabled ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${task.enabled ? 'bg-accent-600' : 'bg-zinc-300 dark:bg-zinc-600'}`}
                 >
                   <span
                     className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${task.enabled ? 'translate-x-4.5' : 'translate-x-0.5'}`}
@@ -193,7 +193,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('serviceTasks.noTasks')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceTasks.noTasks')}</p>
       )}
     </div>
   );

@@ -8,7 +8,7 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ className = '', error, children, ...props }, ref) => {
     const base =
-      'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500';
+      'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500';
     const errorCls = error ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : '';
     return (
       <div className="w-full">

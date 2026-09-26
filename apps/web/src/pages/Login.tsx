@@ -63,17 +63,17 @@ export default function Login() {
   };
 
   const inputClass =
-    'block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500';
+    'block w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-zinc-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500';
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-950">
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950">
       <div className="w-full max-w-md">
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-8 shadow-2xl border border-gray-200 dark:border-gray-800">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-8 shadow-2xl border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center justify-center gap-3 mb-8">
             <div className="rounded-lg bg-accent-600 p-2">
               <Server className="h-6 w-6 text-white" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Homelab</h1>
+            <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Homelab</h1>
           </div>
 
           {error && (
@@ -91,7 +91,7 @@ export default function Login() {
               >
                 {t('auth.signInKeycloak')}
               </button>
-              <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
                 {t('auth.keycloakHint', {
                   defaultValue: 'Authentication is managed by your identity provider.',
                 })}
@@ -103,14 +103,14 @@ export default function Login() {
                 <ShieldCheck className="w-5 h-5" />
                 <span className="text-sm font-medium">{t('auth.mfaRequired')}</span>
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center">
                 {t('auth.mfaPrompt')}
               </p>
 
               <div>
                 <label
                   htmlFor="mfaCode"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                  className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                 >
                   {t('auth.mfaCode')}
                 </label>
@@ -142,7 +142,7 @@ export default function Login() {
                   setMfaCode('');
                   setError('');
                 }}
-                className="w-full text-sm text-gray-500 hover:text-gray-700"
+                className="w-full text-sm text-zinc-500 hover:text-zinc-700"
               >
                 {t('common.back')}
               </button>
@@ -154,7 +154,7 @@ export default function Login() {
                   <div>
                     <label
                       htmlFor="name"
-                      className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                      className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                     >
                       {t('auth.name')}
                     </label>
@@ -172,7 +172,7 @@ export default function Login() {
                 <div>
                   <label
                     htmlFor="email"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                    className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                   >
                     {t('auth.email')}
                   </label>
@@ -189,7 +189,7 @@ export default function Login() {
                 <div>
                   <label
                     htmlFor="password"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                    className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
                   >
                     {t('auth.password')}
                   </label>
@@ -242,7 +242,7 @@ export default function Login() {
             </>
           )}
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
             <Link to="/privacy" className="hover:text-accent-500">
               {t('legal.privacy', { defaultValue: 'Privacy Policy' })}
             </Link>

@@ -39,21 +39,21 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
   });
 
   const selectClass =
-    'px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+    'px-2 py-1 text-xs border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white';
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white">
           <ScrollText className="w-5 h-5" /> {t('serviceLogs.title')}
         </h2>
         <button
           onClick={() => queryClient.invalidateQueries({ queryKey: ['service-logs', serviceId] })}
           disabled={logsQuery.isFetching}
-          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           <RefreshCw
-            className={`w-4 h-4 text-gray-500 ${logsQuery.isFetching ? 'animate-spin' : ''}`}
+            className={`w-4 h-4 text-zinc-500 ${logsQuery.isFetching ? 'animate-spin' : ''}`}
           />
         </button>
       </div>
@@ -84,19 +84,19 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {targetsQuery.isLoading ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : targetsQuery.isError ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('serviceLogs.unavailable')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceLogs.unavailable')}</p>
       ) : !selected ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('serviceLogs.noTarget')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceLogs.noTarget')}</p>
       ) : logsQuery.isLoading ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : logsQuery.data && logsQuery.data.length > 0 ? (
-        <pre className="max-h-96 overflow-y-auto rounded-lg bg-gray-50 dark:bg-gray-950 p-3 text-xs font-mono text-gray-800 dark:text-gray-200 whitespace-pre-wrap break-all">
+        <pre className="max-h-96 overflow-y-auto rounded-lg bg-zinc-50 dark:bg-zinc-950 p-3 text-xs font-mono text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap break-all">
           {logsQuery.data.join('\n')}
         </pre>
       ) : (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('serviceLogs.noLogs')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceLogs.noLogs')}</p>
       )}
     </div>
   );

@@ -81,27 +81,27 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
   };
 
   return (
-    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
         <button
           onClick={() => setOpen((v) => !v)}
-          className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white"
+          className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white"
         >
           {open ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
           <UserCheck className="w-5 h-5" />
           {t('services.whitelistTitle', { defaultValue: 'Whitelist' })}
           {players && (
-            <span className="ml-1 text-gray-400 text-sm font-normal">({players.length})</span>
+            <span className="ml-1 text-zinc-400 text-sm font-normal">({players.length})</span>
           )}
         </button>
         {open && (
           <button
             onClick={refresh}
             disabled={loading}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
             title={t('common.refresh', { defaultValue: 'Refresh' })}
           >
-            <RefreshCw className={`w-4 h-4 text-gray-500 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-zinc-500 ${loading ? 'animate-spin' : ''}`} />
           </button>
         )}
       </div>
@@ -109,12 +109,12 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
       {open && (
         <>
           {/* Enforcement toggle */}
-          <div className="flex items-center justify-between mb-4 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+          <div className="flex items-center justify-between mb-4 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
             <div>
-              <div className="font-medium text-gray-900 dark:text-white">
+              <div className="font-medium text-zinc-900 dark:text-white">
                 {t('services.whitelistEnforce', { defaultValue: 'Enforce whitelist' })}
               </div>
-              <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 {enabled
                   ? t('services.whitelistEnforcedHint', {
                       defaultValue: 'Only listed players can join.',
@@ -125,7 +125,7 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
             <button
               onClick={() => toggleEnabled(!enabled)}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                enabled ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'
+                enabled ? 'bg-accent-600' : 'bg-zinc-300 dark:bg-zinc-600'
               }`}
               role="switch"
               aria-checked={enabled}
@@ -147,13 +147,13 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
               placeholder={t('services.whitelistAddPlaceholder', {
                 defaultValue: 'Minecraft username',
               })}
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
               maxLength={32}
             />
             <button
               type="submit"
               disabled={adding || !newName.trim()}
-              className="px-3 py-2 text-sm rounded-lg bg-accent-600 hover:bg-accent-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white flex items-center gap-1"
+              className="px-3 py-2 text-sm rounded-lg bg-accent-600 hover:bg-accent-700 disabled:bg-zinc-400 disabled:cursor-not-allowed text-white flex items-center gap-1"
             >
               <Plus className="w-4 h-4" />
               {t('common.add', { defaultValue: 'Add' })}
@@ -162,21 +162,21 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
 
           {/* Player list */}
           {players === null ? (
-            <p className="text-sm text-gray-400">{t('common.loading')}</p>
+            <p className="text-sm text-zinc-400">{t('common.loading')}</p>
           ) : players.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
               {t('services.whitelistEmpty', { defaultValue: 'No players on the whitelist yet.' })}
             </p>
           ) : (
-            <ul className="divide-y divide-gray-200 dark:divide-gray-800 rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden">
+            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden">
               {players.map((p) => (
                 <li
                   key={p.uuid || p.name}
-                  className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-800/50"
+                  className="flex items-center justify-between px-3 py-2 bg-zinc-50 dark:bg-zinc-800/50"
                 >
                   <div>
-                    <div className="font-medium text-gray-900 dark:text-white">{p.name}</div>
-                    {p.uuid && <div className="text-xs text-gray-400 font-mono">{p.uuid}</div>}
+                    <div className="font-medium text-zinc-900 dark:text-white">{p.name}</div>
+                    {p.uuid && <div className="text-xs text-zinc-400 font-mono">{p.uuid}</div>}
                   </div>
                   <button
                     onClick={() => removePlayer(p.name)}

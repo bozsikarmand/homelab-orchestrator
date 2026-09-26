@@ -48,20 +48,22 @@ export default function Jobs() {
 
   return (
     <div>
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">{t('jobs.title')}</h1>
+      <h1 className="mb-8 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+        {t('jobs.title')}
+      </h1>
 
       {isLoading ? (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <TableSkeleton rows={5} />
         </div>
       ) : jobs.length === 0 ? (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
-          <p className="text-gray-500 dark:text-gray-400">{t('jobs.noJobs')}</p>
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
+          <p className="text-zinc-500 dark:text-zinc-400">{t('jobs.noJobs')}</p>
         </div>
       ) : (
-        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
-            <thead className="bg-gray-50 dark:bg-gray-800/50">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+          <table className="min-w-full divide-y divide-zinc-200 dark:divide-zinc-800">
+            <thead className="bg-zinc-50 dark:bg-zinc-800/50">
               <tr>
                 {[
                   t('common.type'),
@@ -73,25 +75,25 @@ export default function Jobs() {
                 ].map((h) => (
                   <th
                     key={h}
-                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400"
+                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                   >
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {jobs.map((job: any) => (
                 <tr
                   key={job.id}
-                  className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                  className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
                 >
                   <td className="whitespace-nowrap px-6 py-4">
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    <span className="text-sm font-medium text-zinc-900 dark:text-white">
                       {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
                     {job.service?.name || job.server?.name || '-'}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4">
@@ -100,26 +102,26 @@ export default function Jobs() {
                   <td className="whitespace-nowrap px-6 py-4">
                     {job.status === 'RUNNING' && (
                       <div className="flex items-center gap-2">
-                        <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                        <div className="h-2 w-24 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
                           <div
                             className="h-full bg-accent-500 transition-all"
                             style={{ width: `${job.progress}%` }}
                           />
                         </div>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
                           {job.progress}%
                         </span>
                       </div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
                     {formatDistanceToNow(new Date(job.createdAt), t)}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4">
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setViewingJobId(viewingJobId === job.id ? null : job.id)}
-                        className="p-1 text-gray-400 hover:text-accent-600"
+                        className="p-1 text-zinc-400 hover:text-accent-600"
                         title={t('jobs.viewLogs')}
                       >
                         <Eye className="w-4 h-4" />
@@ -127,7 +129,7 @@ export default function Jobs() {
                       {(job.status === 'PENDING' || job.status === 'RUNNING') && (
                         <button
                           onClick={() => cancelMutation.mutate(job.id)}
-                          className="p-1 text-gray-400 hover:text-red-500"
+                          className="p-1 text-zinc-400 hover:text-red-500"
                           title={t('jobs.cancel')}
                         >
                           <XCircle className="w-4 h-4" />
@@ -136,7 +138,7 @@ export default function Jobs() {
                       {['COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status) && (
                         <button
                           onClick={() => retryMutation.mutate(job.id)}
-                          className="p-1 text-gray-400 hover:text-accent-600"
+                          className="p-1 text-zinc-400 hover:text-accent-600"
                           title={t('jobs.retry', { defaultValue: 'Retry' })}
                         >
                           <RotateCcw className="w-4 h-4" />
@@ -155,12 +157,12 @@ export default function Jobs() {
       {viewingJobId && (
         <div className="mt-6">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               {t('jobs.viewLogs')}
             </h2>
             <button
               onClick={() => setViewingJobId(null)}
-              className="text-sm text-gray-400 hover:text-gray-600"
+              className="text-sm text-zinc-400 hover:text-zinc-600"
             >
               {t('jobs.close')}
             </button>

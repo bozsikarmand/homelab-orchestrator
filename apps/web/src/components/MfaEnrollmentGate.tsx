@@ -70,7 +70,7 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
+      <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-600 border-t-transparent" />
       </div>
     );
@@ -79,14 +79,14 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
   if ((methods ?? []).some((m) => m.verified)) return <>{children}</>;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
-      <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 dark:border-gray-800 dark:bg-gray-900">
+    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
+      <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-50 dark:bg-accent-950">
             <ShieldCheck className="h-6 w-6 text-accent-600" />
           </div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('mfaGate.title')}</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t('mfaGate.description')}</p>
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">{t('mfaGate.title')}</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{t('mfaGate.description')}</p>
         </div>
 
         {!enrollData ? (
@@ -103,7 +103,7 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
             </button>
             <button
               onClick={() => logout()}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800"
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
             >
               <LogOut className="h-4 w-4" />
               {t('mfaGate.logout')}
@@ -111,27 +111,27 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-sm text-gray-600 dark:text-gray-400">{t('security.mfaScanQR')}</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">{t('security.mfaScanQR')}</p>
             <div className="flex justify-center">
               <img src={enrollData.qrCode} alt="QR Code" className="h-48 w-48 rounded-lg" />
             </div>
-            <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-              <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">
+            <div className="rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800">
+              <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">
                 {t('security.mfaManualKey')}
               </p>
-              <code className="break-all font-mono text-sm text-gray-900 dark:text-white">
+              <code className="break-all font-mono text-sm text-zinc-900 dark:text-white">
                 {enrollData.secret}
               </code>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 {t('security.mfaEnterCode')}
               </label>
               <input
                 type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-center font-mono text-xl tracking-[0.3em] text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-center font-mono text-xl tracking-[0.3em] text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
                 placeholder="000000"
                 maxLength={6}
                 autoFocus
@@ -147,7 +147,7 @@ export default function MfaEnrollmentGate({ children }: { children: ReactNode })
                   setCode('');
                   setVerifyError('');
                 }}
-                className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 dark:text-gray-400"
+                className="px-4 py-2 text-sm text-zinc-600 hover:text-zinc-800 dark:text-zinc-400"
               >
                 {t('common.cancel')}
               </button>

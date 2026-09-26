@@ -65,14 +65,14 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       'bg-red-50 border-red-200 text-red-800 dark:bg-red-900/30 dark:border-red-800 dark:text-red-300',
     warning:
       'bg-yellow-50 border-yellow-200 text-yellow-800 dark:bg-yellow-900/30 dark:border-yellow-800 dark:text-yellow-300',
-    info: 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-300',
+    info: 'bg-accent-50 border-accent-200 text-accent-800 dark:bg-accent-900/30 dark:border-accent-800 dark:text-accent-300',
   };
 
   const icons: Record<ToastType, ReactNode> = {
     success: <CheckCircle className="w-5 h-5 text-green-500" />,
     error: <XCircle className="w-5 h-5 text-red-500" />,
     warning: <AlertTriangle className="w-5 h-5 text-yellow-500" />,
-    info: <Info className="w-5 h-5 text-blue-500" />,
+    info: <Info className="w-5 h-5 text-accent-500" />,
   };
 
   return (

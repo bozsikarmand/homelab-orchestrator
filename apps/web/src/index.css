@@ -38,7 +38,7 @@ input[type='radio'] {
   appearance: none;
   width: 1rem;
   height: 1rem;
-  border: 1.5px solid rgb(209 213 219); /* gray-300 */
+  border: 1.5px solid rgb(209 213 219); /* zinc-300 */
   background-color: white;
   display: inline-flex;
   align-items: center;
@@ -89,8 +89,8 @@ input[type='radio']:focus {
 /* Dark mode */
 .dark input[type='checkbox'],
 .dark input[type='radio'] {
-  background-color: rgb(55 65 81); /* gray-700 */
-  border-color: rgb(75 85 99); /* gray-600 */
+  background-color: rgb(55 65 81); /* zinc-700 */
+  border-color: rgb(75 85 99); /* zinc-600 */
 }
 
 .dark input[type='checkbox']:checked,

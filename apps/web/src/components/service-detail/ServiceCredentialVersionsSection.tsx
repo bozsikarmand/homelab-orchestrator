@@ -42,9 +42,9 @@ export function ServiceCredentialVersionsSection({ serviceId }: { serviceId: str
   const versions = data?.versions || [];
 
   return (
-    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
           {t('serviceDetail.credentialVersions', { defaultValue: 'Credential versions' })}
         </h2>
         <button
@@ -61,7 +61,7 @@ export function ServiceCredentialVersionsSection({ serviceId }: { serviceId: str
           <CardSkeleton />
         </div>
       ) : versions.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
           {t('serviceDetail.noCredentialVersions', {
             defaultValue: 'No saved credential versions',
           })}
@@ -71,9 +71,9 @@ export function ServiceCredentialVersionsSection({ serviceId }: { serviceId: str
           {versions.map((v: any) => (
             <div
               key={v.id}
-              className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+              className="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800"
             >
-              <span className="text-sm text-gray-700 dark:text-gray-300">
+              <span className="text-sm text-zinc-700 dark:text-zinc-300">
                 {new Date(v.createdAt).toLocaleString()}
               </span>
               <button

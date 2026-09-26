@@ -7,7 +7,7 @@ describe('Skeleton', () => {
     const { container } = render(<Skeleton className="h-4 w-24" />);
     const div = container.firstChild as HTMLElement;
     expect(div).toHaveClass('animate-pulse');
-    expect(div).toHaveClass('bg-gray-200');
+    expect(div).toHaveClass('bg-zinc-200');
     expect(div).toHaveClass('rounded');
     expect(div).toHaveClass('h-4');
     expect(div).toHaveClass('w-24');

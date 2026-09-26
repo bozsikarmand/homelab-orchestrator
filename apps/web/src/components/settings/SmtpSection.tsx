@@ -43,12 +43,12 @@ export function SmtpSection() {
   });
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
+    'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
           <Mail className="w-5 h-5" />
           {t('settings.smtp.title')}
         </h2>
@@ -60,7 +60,7 @@ export function SmtpSection() {
             </span>
           )}
           {!config?.configured && (
-            <span className="flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+            <span className="flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
               <XCircle className="w-3.5 h-3.5" />
               {t('settings.smtp.notConfigured')}
             </span>
@@ -71,20 +71,20 @@ export function SmtpSection() {
       {!editing && config?.configured && (
         <div className="text-sm space-y-2">
           <div className="flex justify-between">
-            <span className="text-gray-500 dark:text-gray-400">{t('settings.smtp.host')}</span>
-            <span className="font-mono text-gray-900 dark:text-white">{config.host}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.host')}</span>
+            <span className="font-mono text-zinc-900 dark:text-white">{config.host}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-gray-500 dark:text-gray-400">{t('settings.smtp.port')}</span>
-            <span className="font-mono text-gray-900 dark:text-white">{config.port}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.port')}</span>
+            <span className="font-mono text-zinc-900 dark:text-white">{config.port}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-gray-500 dark:text-gray-400">{t('settings.smtp.user')}</span>
-            <span className="font-mono text-gray-900 dark:text-white">{config.user}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.user')}</span>
+            <span className="font-mono text-zinc-900 dark:text-white">{config.user}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-gray-500 dark:text-gray-400">{t('settings.smtp.from')}</span>
-            <span className="text-gray-900 dark:text-white">{config.from}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.from')}</span>
+            <span className="text-zinc-900 dark:text-white">{config.from}</span>
           </div>
           <div className="flex justify-end gap-2 mt-3">
             <button
@@ -115,10 +115,10 @@ export function SmtpSection() {
       )}
 
       {editing && (
-        <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
+        <div className="space-y-3 border-t border-zinc-200 dark:border-zinc-700 pt-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.smtp.host')}
               </label>
               <input
@@ -131,7 +131,7 @@ export function SmtpSection() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.smtp.port')}
               </label>
               <input
@@ -145,7 +145,7 @@ export function SmtpSection() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.smtp.user')}
             </label>
             <input
@@ -158,7 +158,7 @@ export function SmtpSection() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.smtp.pass')}
             </label>
             <input
@@ -171,7 +171,7 @@ export function SmtpSection() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.smtp.from')}
             </label>
             <input
@@ -187,7 +187,7 @@ export function SmtpSection() {
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
+              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
             >
               {t('common.cancel')}
             </button>

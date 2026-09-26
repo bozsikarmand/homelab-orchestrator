@@ -1,12 +1,12 @@
 import clsx from 'clsx';
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={clsx('animate-pulse bg-gray-200 dark:bg-gray-700 rounded', className)} />;
+  return <div className={clsx('animate-pulse bg-zinc-200 dark:bg-zinc-700 rounded', className)} />;
 }
 
 export function CardSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+    <div className="bg-white dark:bg-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-700 p-6">
       <Skeleton className="h-5 w-32 mb-4" />
       <Skeleton className="h-4 w-48 mb-2" />
       <Skeleton className="h-4 w-24" />

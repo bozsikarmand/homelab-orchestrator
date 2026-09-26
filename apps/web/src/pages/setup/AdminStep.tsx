@@ -76,10 +76,10 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
   };
 
   const inputClass = (field: string) =>
-    `w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500 ${
+    `w-full px-3 py-2 border rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500 ${
       fieldErrors[field]
         ? 'border-red-500 dark:border-red-500'
-        : 'border-gray-300 dark:border-gray-600'
+        : 'border-zinc-300 dark:border-zinc-600'
     }`;
 
   return (
@@ -89,10 +89,10 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
           <UserCircle className="h-6 w-6 text-accent-600 dark:text-accent-400" />
         </div>
         <div>
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+          <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
             {t('setup.adminTitle')}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400">{t('setup.adminDesc')}</p>
+          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.adminDesc')}</p>
         </div>
       </div>
 
@@ -104,7 +104,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         <div>
           <label
             htmlFor="name"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('auth.name')} <span className="text-red-500">*</span>
           </label>
@@ -127,7 +127,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         <div>
           <label
             htmlFor="email"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('auth.email')} <span className="text-red-500">*</span>
           </label>
@@ -150,7 +150,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         <div>
           <label
             htmlFor="orgName"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('setup.orgName')} <span className="text-red-500">*</span>
           </label>
@@ -173,7 +173,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         <div>
           <label
             htmlFor="password"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('auth.password')} <span className="text-red-500">*</span>
           </label>
@@ -192,7 +192,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
             >
               {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             </button>
@@ -205,7 +205,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         <div>
           <label
             htmlFor="confirmPassword"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
           >
             {t('setup.confirmPassword')} <span className="text-red-500">*</span>
           </label>
@@ -234,10 +234,10 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
         </div>
       )}
 
-      <div className="flex justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div className="flex justify-between pt-4 border-t border-zinc-200 dark:border-zinc-700">
         <button
           onClick={onBack}
-          className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+          className="px-4 py-2 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
         >
           {t('common.back')}
         </button>

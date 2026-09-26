@@ -44,7 +44,7 @@ export function NetworkSection({ orgId }: { orgId: string }) {
   });
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
+    'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   if (isLoading) return null;
 
@@ -54,18 +54,18 @@ export function NetworkSection({ orgId }: { orgId: string }) {
     subnetMask !== (settings?.subnetMask || '/24');
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1 flex items-center gap-2">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+      <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-1 flex items-center gap-2">
         <Globe className="w-5 h-5" />
         {t('settings.network.title')}
       </h2>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
         {t('settings.network.description')}
       </p>
 
       <div className="space-y-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
             {t('settings.network.domain')}
           </label>
           <input
@@ -75,14 +75,14 @@ export function NetworkSection({ orgId }: { orgId: string }) {
             placeholder={t('common.eg', { example: 'example.com' })}
             className={inputClass}
           />
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {t('settings.network.domainHelp')}
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.network.defaultGateway')}
             </label>
             <input
@@ -94,7 +94,7 @@ export function NetworkSection({ orgId }: { orgId: string }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.network.subnet')}
             </label>
             <select

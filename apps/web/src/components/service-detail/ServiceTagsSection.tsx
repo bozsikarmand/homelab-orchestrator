@@ -38,24 +38,24 @@ export function ServiceTagsSection({ serviceId }: { serviceId: string }) {
   };
 
   return (
-    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+    <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+      <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
         {t('services.tags')}
       </h2>
       <div className="flex flex-wrap gap-2 mb-3">
         {tags.map((tag) => (
           <span
             key={tag}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
           >
             {tag}
-            <button onClick={() => removeTag(tag)} className="text-gray-400 hover:text-red-500">
+            <button onClick={() => removeTag(tag)} className="text-zinc-400 hover:text-red-500">
               ×
             </button>
           </span>
         ))}
         {tags.length === 0 && (
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t('services.noTags')}</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('services.noTags')}</p>
         )}
       </div>
       <div className="flex gap-2">
@@ -65,7 +65,7 @@ export function ServiceTagsSection({ serviceId }: { serviceId: string }) {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addTag()}
           placeholder={t('services.tagPlaceholder')}
-          className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
         <button
           onClick={addTag}

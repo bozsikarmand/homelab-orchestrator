@@ -89,14 +89,14 @@ export default function Members() {
 
   if (!currentOrg) {
     return (
-      <div className="text-center py-20 text-gray-500 dark:text-gray-400">{t('members.noOrg')}</div>
+      <div className="text-center py-20 text-zinc-500 dark:text-zinc-400">{t('members.noOrg')}</div>
     );
   }
 
   return (
     <div>
       <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
           <Users className="w-6 h-6" />
           {t('members.title')}
         </h1>
@@ -109,37 +109,37 @@ export default function Members() {
       </div>
 
       {/* Pending Invites */}
-      <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+      <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+        <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
             {t('members.pendingInvites')}
           </h2>
         </div>
 
         {loading ? (
-          <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+          <div className="px-6 py-12 text-center text-zinc-500 dark:text-zinc-400">
             {t('common.loading')}
           </div>
         ) : invites.length === 0 ? (
-          <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+          <div className="px-6 py-12 text-center text-zinc-500 dark:text-zinc-400">
             <Mail className="w-10 h-10 mx-auto mb-3 opacity-50" />
             <p>{t('members.noInvites')}</p>
           </div>
         ) : (
-          <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {invites.map((invite) => (
               <li key={invite.id} className="px-6 py-4 flex items-center justify-between">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-gray-400" />
-                    <span className="font-medium text-gray-900 dark:text-white truncate">
+                    <Mail className="w-4 h-4 text-zinc-400" />
+                    <span className="font-medium text-zinc-900 dark:text-white truncate">
                       {invite.email}
                     </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-accent-100 text-accent-800 dark:bg-accent-900 dark:text-accent-200">
                       {invite.role}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400">
+                  <div className="mt-1 flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {t('members.expires')}: {formatDate(invite.expiresAt)}
@@ -183,7 +183,7 @@ export default function Members() {
             </div>
           )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('members.emailLabel')}
             </label>
             <Input
@@ -195,7 +195,7 @@ export default function Members() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('members.roleLabel')}
             </label>
             <Select value={role} onChange={(e) => setRole(e.target.value)}>
@@ -279,14 +279,14 @@ function TeamQuotas({ orgId, isAdmin }: { orgId?: string; isAdmin: boolean }) {
 
   return (
     <div className="mt-8">
-      <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+      <h2 className="mb-4 text-xl font-bold text-zinc-900 dark:text-white flex items-center gap-2">
         <Gauge className="w-5 h-5" />
         {t('members.teamQuotas', { defaultValue: 'Team quotas' })}
       </h2>
       {loading ? (
-        <p className="text-sm text-gray-500">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : teams.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
           {t('members.noTeams', { defaultValue: 'No teams' })}
         </p>
       ) : (
@@ -294,9 +294,9 @@ function TeamQuotas({ orgId, isAdmin }: { orgId?: string; isAdmin: boolean }) {
           {teams.map((team) => (
             <div
               key={team.id}
-              className="rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800"
+              className="rounded-xl bg-white dark:bg-zinc-900 p-4 border border-zinc-200 dark:border-zinc-800"
             >
-              <div className="font-medium text-gray-900 dark:text-white mb-3">{team.name}</div>
+              <div className="font-medium text-zinc-900 dark:text-white mb-3">{team.name}</div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
                 <Input
                   type="number"

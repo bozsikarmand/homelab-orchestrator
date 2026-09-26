@@ -68,10 +68,10 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
   };
 
   return (
-    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white"
+        className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white"
       >
         {open ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
         <Gift className="w-5 h-5" />
@@ -81,19 +81,19 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
       {open && (
         <div className="mt-4 space-y-3">
           {onlinePlayers.length === 0 ? (
-            <p className="text-sm text-gray-400 italic">
+            <p className="text-sm text-zinc-400 italic">
               {t('services.warpsNoOnline', { defaultValue: 'no players online' })}
             </p>
           ) : (
             <>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-500 dark:text-gray-400">
+                <span className="text-sm text-zinc-500 dark:text-zinc-400">
                   {t('services.warpsTeleportAs', { defaultValue: 'Player:' })}
                 </span>
                 <select
                   value={selectedPlayer}
                   onChange={(e) => setSelectedPlayer(e.target.value)}
-                  className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white"
+                  className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1 text-zinc-900 dark:text-white"
                 >
                   {onlinePlayers.map((p) => (
                     <option key={p} value={p}>
@@ -104,7 +104,7 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-500 dark:text-gray-400">
+                <span className="text-sm text-zinc-500 dark:text-zinc-400">
                   {t('services.giveItem', { defaultValue: 'Item:' })}
                 </span>
                 <input
@@ -112,12 +112,12 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
                   value={item}
                   onChange={(e) => setItem(e.target.value)}
                   placeholder="minecraft:diamond_sword"
-                  className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white text-sm"
+                  className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1 text-zinc-900 dark:text-white text-sm"
                 />
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-500 dark:text-gray-400">
+                <span className="text-sm text-zinc-500 dark:text-zinc-400">
                   {t('services.giveCount', { defaultValue: 'Count:' })}
                 </span>
                 <input
@@ -128,14 +128,14 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
                   onChange={(e) =>
                     setCount(Math.min(64, Math.max(1, parseInt(e.target.value, 10) || 1)))
                   }
-                  className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-900 dark:text-white text-sm"
+                  className="w-20 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1 text-zinc-900 dark:text-white text-sm"
                 />
               </div>
 
               <button
                 onClick={give}
                 disabled={giving || !selectedPlayer || !item.trim()}
-                className="mt-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white text-sm font-medium transition-colors"
+                className="mt-2 px-4 py-2 rounded-lg bg-accent-600 hover:bg-accent-600 disabled:bg-zinc-400 text-white text-sm font-medium transition-colors"
               >
                 {giving ? t('common.loading') : t('services.giveButton', { defaultValue: 'Give' })}
               </button>

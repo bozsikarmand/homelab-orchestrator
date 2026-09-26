@@ -48,24 +48,24 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
   );
 
   return (
-    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+    <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+      <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
         {t('services.members')}
       </h2>
       {members.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t('services.noMembers')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">{t('services.noMembers')}</p>
       ) : (
         <ul className="space-y-2 mb-4">
           {members.map((m: any) => (
             <li
               key={m.id}
-              className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-gray-800 p-3"
+              className="flex items-center justify-between rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3"
             >
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-white">
+                <p className="text-sm font-medium text-zinc-900 dark:text-white">
                   {m.user.name || m.user.email}
                 </p>
-                <p className="text-xs text-gray-500">{m.user.email}</p>
+                <p className="text-xs text-zinc-500">{m.user.email}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-accent-100 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300">
@@ -74,7 +74,7 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
                 <button
                   onClick={() => removeMutation.mutate(m.userId)}
                   disabled={removeMutation.isPending}
-                  className="text-gray-400 hover:text-red-500 disabled:opacity-50"
+                  className="text-zinc-400 hover:text-red-500 disabled:opacity-50"
                 >
                   {t('common.delete')}
                 </button>
@@ -89,7 +89,7 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
           <select
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
-            className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           >
             <option value="">{t('services.selectUser')}</option>
             {eligibleUsers.map((m: any) => (
@@ -101,7 +101,7 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as any)}
-            className="w-28 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-28 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           >
             <option value="VIEWER">VIEWER</option>
             <option value="MEMBER">MEMBER</option>

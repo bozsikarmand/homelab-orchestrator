@@ -241,28 +241,28 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
   };
 
   return (
-    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white">
           <Puzzle className="w-5 h-5" />{' '}
           {t('services.pluginsTitle', { defaultValue: 'Plugins / Mods' })}
         </h2>
         <button
           onClick={refresh}
           disabled={loadingList}
-          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
           title={t('common.refresh', { defaultValue: 'Refresh' })}
         >
-          <RefreshCw className={`w-4 h-4 text-gray-500 ${loadingList ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 text-zinc-500 ${loadingList ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {/* Installed list */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             {t('services.installedPlugins', { defaultValue: 'Installed' })}
-            {installed && <span className="ml-1 text-gray-400">({installed.length})</span>}
+            {installed && <span className="ml-1 text-zinc-400">({installed.length})</span>}
           </h3>
           {installed && installed.length > 0 && (
             <button
@@ -275,9 +275,9 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
           )}
         </div>
         {installed === null ? (
-          <p className="text-sm text-gray-400">{t('common.loading')}</p>
+          <p className="text-sm text-zinc-400">{t('common.loading')}</p>
         ) : installed.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             {t('services.noPlugins', { defaultValue: 'No plugins installed yet.' })}
           </p>
         ) : (
@@ -285,11 +285,11 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
             {installed.map((p) => (
               <li
                 key={p.filename}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm text-gray-900 dark:text-white truncate">{p.filename}</div>
-                  <div className="text-xs text-gray-500">{(p.sizeBytes / 1024).toFixed(0)} KB</div>
+                  <div className="text-sm text-zinc-900 dark:text-white truncate">{p.filename}</div>
+                  <div className="text-xs text-zinc-500">{(p.sizeBytes / 1024).toFixed(0)} KB</div>
                 </div>
                 <button
                   onClick={() => uninstall(p.filename)}
@@ -308,7 +308,7 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
       <div>
         <button
           onClick={() => setSearchOpen((v) => !v)}
-          className="flex items-center gap-1 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white mb-2"
+          className="flex items-center gap-1 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white mb-2"
         >
           {searchOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           {t('services.installNew', { defaultValue: 'Browse & install' })}
@@ -316,7 +316,7 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
         {searchOpen && (
           <>
             <div className="relative mb-3">
-              <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
               <input
                 type="text"
                 value={query}
@@ -324,19 +324,19 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
                 placeholder={t('services.pluginSearchPlaceholder', {
                   defaultValue: 'Search Spiget + Modrinth (name or ID)…',
                 })}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
               />
               {query && (
                 <button
                   onClick={() => setQuery('')}
-                  className="absolute right-2 top-2.5 text-gray-400 hover:text-gray-600"
+                  className="absolute right-2 top-2.5 text-zinc-400 hover:text-zinc-600"
                 >
                   <X className="w-4 h-4" />
                 </button>
               )}
             </div>
             {!query.trim() && (
-              <p className="text-xs text-gray-500 mb-2">
+              <p className="text-xs text-zinc-500 mb-2">
                 {popularLoading
                   ? t('common.loading')
                   : t('services.popularPlugins', {
@@ -345,12 +345,12 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
               </p>
             )}
             {searching && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-zinc-500">
                 {t('common.searching', { defaultValue: 'Searching…' })}
               </p>
             )}
             {!searching && query.trim() && displayed.length === 0 && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-zinc-500">
                 {t('common.noResults', { defaultValue: 'No results' })}
               </p>
             )}
@@ -360,7 +360,7 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
                 return (
                   <li
                     key={key}
-                    className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800"
+                    className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-800"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -369,12 +369,12 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
                         >
                           {r.source}
                         </span>
-                        <span className="text-sm text-gray-900 dark:text-white font-medium">
+                        <span className="text-sm text-zinc-900 dark:text-white font-medium">
                           {r.label}
                         </span>
                       </div>
                       {r.sub && (
-                        <div className="text-xs text-gray-500 line-clamp-2 mt-0.5">{r.sub}</div>
+                        <div className="text-xs text-zinc-500 line-clamp-2 mt-0.5">{r.sub}</div>
                       )}
                     </div>
                     <button

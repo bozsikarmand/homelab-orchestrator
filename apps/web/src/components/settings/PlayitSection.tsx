@@ -37,9 +37,9 @@ export function PlayitSection() {
   const configured = !!(currentConfig?.value || saved);
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-2">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
           {t('settings.playit.title')}
         </h2>
         {configured && (
@@ -48,7 +48,7 @@ export function PlayitSection() {
           </span>
         )}
       </div>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
         {t('settings.playit.description')} {t('settings.playit.getKey')}{' '}
         <a
           href="https://playit.gg/account/setup/wizard/new-account/docker/docker-name"
@@ -73,7 +73,7 @@ export function PlayitSection() {
               ? t('settings.playit.placeholderConfigured')
               : t('settings.playit.placeholderNew')
           }
-          className="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+          className="flex-1 px-3 py-2 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
         />
         <button
           onClick={save}

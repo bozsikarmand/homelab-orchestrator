@@ -96,7 +96,7 @@ export function ConfirmModal({
       onClick={handleClose}
     >
       <div
-        className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800 shadow-xl"
+        className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 mb-4">
@@ -107,16 +107,16 @@ export function ConfirmModal({
               <AlertTriangle className={`h-5 w-5 ${iconColor}`} />
             )}
           </div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h3>
+          <h3 className="text-lg font-semibold text-zinc-900 dark:text-white">{title}</h3>
         </div>
 
-        <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">{message}</p>
+        <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">{message}</p>
 
         {requirePassword && (
           <div className="mb-6">
             <label
               htmlFor="confirm-password"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1"
             >
               {t('confirm.passwordLabel', { defaultValue: 'Enter your password to confirm' })}
             </label>
@@ -129,7 +129,7 @@ export function ConfirmModal({
                 setError('');
               }}
               placeholder={t('auth.password', { defaultValue: 'Password' })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500"
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500"
               autoFocus
               autoComplete="current-password"
               onKeyDown={(e) => {
@@ -143,7 +143,7 @@ export function ConfirmModal({
         <div className="flex justify-end gap-3">
           <button
             onClick={handleClose}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            className="rounded-lg px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             {t('common.cancel')}
           </button>

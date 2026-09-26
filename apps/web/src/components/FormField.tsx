@@ -15,8 +15,8 @@ interface BaseFieldProps {
 }
 
 const baseInputClass =
-  'mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm transition-colors focus:ring-2 focus:ring-accent-500 focus:border-accent-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
-const normalBorder = 'border-gray-300 dark:border-gray-700';
+  'mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm transition-colors focus:ring-2 focus:ring-accent-500 focus:border-accent-500 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white';
+const normalBorder = 'border-zinc-300 dark:border-zinc-700';
 const errorBorder = 'border-red-400 dark:border-red-500 focus:ring-red-500 focus:border-red-500';
 
 interface InputFieldProps
@@ -35,10 +35,10 @@ export function InputField({
 }: InputFieldProps) {
   return (
     <div>
-      <label htmlFor={name} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+      <label htmlFor={name} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
         {required && <span className="text-red-500 ml-1">*</span>}
-        {hint && <span className="ml-2 text-xs text-gray-400 font-normal">{hint}</span>}
+        {hint && <span className="ml-2 text-xs text-zinc-400 font-normal">{hint}</span>}
       </label>
       <input
         id={name}
@@ -75,10 +75,10 @@ export function SelectField({
 }: SelectFieldProps) {
   return (
     <div>
-      <label htmlFor={name} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+      <label htmlFor={name} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
         {required && <span className="text-red-500 ml-1">*</span>}
-        {hint && <span className="ml-2 text-xs text-gray-400 font-normal">{hint}</span>}
+        {hint && <span className="ml-2 text-xs text-zinc-400 font-normal">{hint}</span>}
       </label>
       <select
         id={name}
@@ -118,10 +118,10 @@ export function TextareaField({
 }: TextareaFieldProps) {
   return (
     <div>
-      <label htmlFor={name} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+      <label htmlFor={name} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
         {required && <span className="text-red-500 ml-1">*</span>}
-        {hint && <span className="ml-2 text-xs text-gray-400 font-normal">{hint}</span>}
+        {hint && <span className="ml-2 text-xs text-zinc-400 font-normal">{hint}</span>}
       </label>
       <textarea
         id={name}

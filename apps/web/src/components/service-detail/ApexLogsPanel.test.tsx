@@ -77,7 +77,7 @@ describe('ApexLogsPanel', () => {
     const { container } = renderPanel();
     await screen.findByText('ORA-01653');
     expect(container.querySelector('.bg-red-100')).toHaveTextContent('ERROR');
-    expect(container.querySelector('.bg-blue-100')).toHaveTextContent('INFO');
+    expect(container.querySelector('.bg-accent-100')).toHaveTextContent('INFO');
   });
 
   it('switches to the live tail and stops querying the aggregated view', async () => {

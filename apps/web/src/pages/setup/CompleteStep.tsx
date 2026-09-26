@@ -52,31 +52,31 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
         <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full mb-4">
           <CheckCircle className="h-10 w-10 text-green-600 dark:text-green-400" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+        <h2 className="text-2xl font-bold text-zinc-900 dark:text-white">
           {t('setup.completeTitle')}
         </h2>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">{t('setup.completeDesc')}</p>
+        <p className="mt-2 text-zinc-600 dark:text-zinc-400">{t('setup.completeDesc')}</p>
       </div>
 
-      <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg p-6">
+        <h3 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
           {t('setup.configSummary')}
         </h3>
         <ul className="space-y-3">
           {configuredItems.map((item) => (
             <li key={item.label} className="flex items-center gap-3">
               <div
-                className={`p-1.5 rounded-lg ${item.configured ? 'bg-accent-100 dark:bg-accent-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}
+                className={`p-1.5 rounded-lg ${item.configured ? 'bg-accent-100 dark:bg-accent-900/30' : 'bg-zinc-100 dark:bg-zinc-800'}`}
               >
                 <item.icon
-                  className={`h-5 w-5 ${item.configured ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400'}`}
+                  className={`h-5 w-5 ${item.configured ? 'text-accent-600 dark:text-accent-400' : 'text-zinc-400'}`}
                 />
               </div>
               <span
                 className={
                   item.configured
-                    ? 'text-gray-900 dark:text-white'
-                    : 'text-gray-500 dark:text-gray-400'
+                    ? 'text-zinc-900 dark:text-white'
+                    : 'text-zinc-500 dark:text-zinc-400'
                 }
               >
                 {item.label}
@@ -84,7 +84,7 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
               {item.configured ? (
                 <CheckCircle className="h-5 w-5 text-green-500 ml-auto" />
               ) : item.optional ? (
-                <span className="text-sm text-gray-400 ml-auto">{t('setup.skipped')}</span>
+                <span className="text-sm text-zinc-400 ml-auto">{t('setup.skipped')}</span>
               ) : null}
             </li>
           ))}

@@ -105,10 +105,10 @@ export function CookieConsent() {
     <div
       role="region"
       aria-label={t('cookieConsent.title')}
-      className="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white p-4 shadow-lg dark:border-gray-800 dark:bg-gray-950"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-200 bg-white p-4 shadow-lg dark:border-zinc-800 dark:bg-zinc-950"
     >
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
-        <p className="text-sm text-gray-700 dark:text-gray-300">
+        <p className="text-sm text-zinc-700 dark:text-zinc-300">
           {t('cookieConsent.message')}{' '}
           <Link to="/privacy" className="text-accent-600 hover:text-accent-500 underline">
             {t('cookieConsent.privacyLink', { defaultValue: 'Learn more' })}
@@ -118,14 +118,14 @@ export function CookieConsent() {
           <button
             type="button"
             onClick={() => setShowPreferences((s) => !s)}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
           >
             {t('cookieConsent.manage', { defaultValue: 'Manage preferences' })}
           </button>
           <button
             type="button"
             onClick={declineAll}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
           >
             {t('cookieConsent.decline')}
           </button>
@@ -140,8 +140,8 @@ export function CookieConsent() {
       </div>
 
       {showPreferences && (
-        <fieldset className="mx-auto mt-4 max-w-7xl rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-          <legend className="text-sm font-medium text-gray-900 dark:text-gray-100">
+        <fieldset className="mx-auto mt-4 max-w-7xl rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+          <legend className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
             {t('cookieConsent.preferencesTitle', { defaultValue: 'Cookie preferences' })}
           </legend>
           <div className="mt-2 space-y-3">
@@ -150,13 +150,13 @@ export function CookieConsent() {
                 type="checkbox"
                 checked
                 disabled
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent-600"
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-accent-600"
               />
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {t('cookieConsent.essentialLabel', { defaultValue: 'Essential' })}
                 </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   {t('cookieConsent.essentialDescription', {
                     defaultValue: 'Required for login, language, and theme.',
                   })}
@@ -168,13 +168,13 @@ export function CookieConsent() {
                 type="checkbox"
                 checked={analytics}
                 onChange={(e) => setAnalytics(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent-600"
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-accent-600"
               />
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {t('cookieConsent.analyticsLabel', { defaultValue: 'Analytics' })}
                 </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   {t('cookieConsent.analyticsDescription', {
                     defaultValue: 'Helps us improve the platform.',
                   })}
@@ -186,13 +186,13 @@ export function CookieConsent() {
                 type="checkbox"
                 checked={marketing}
                 onChange={(e) => setMarketing(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent-600"
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-accent-600"
               />
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {t('cookieConsent.marketingLabel', { defaultValue: 'Marketing' })}
                 </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   {t('cookieConsent.marketingDescription', {
                     defaultValue: 'Used for relevant updates and offers.',
                   })}

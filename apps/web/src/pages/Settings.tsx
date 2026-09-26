@@ -103,8 +103,8 @@ export default function Settings() {
     };
 
     return (
-      <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+      <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
           <Webhook className="w-4 h-4" />
           {t('settings.webhookSubscriptions', { defaultValue: 'Event webhooks' })}
         </h2>
@@ -121,26 +121,26 @@ export default function Settings() {
               value={form.url}
               onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
               placeholder="https://example.com/webhook"
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <input
               type="text"
               value={form.label}
               onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
               placeholder={t('settings.webhookLabel', { defaultValue: 'Label' })}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <div className="grid grid-cols-2 gap-2">
               {WEBHOOK_EVENTS.map((event) => (
                 <label
                   key={event}
-                  className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                  className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300"
                 >
                   <input
                     type="checkbox"
                     checked={form.events.includes(event)}
                     onChange={() => toggleEvent(event)}
-                    className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+                    className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
                   />
                   {event}
                 </label>
@@ -149,7 +149,7 @@ export default function Settings() {
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setShowForm(false)}
-                className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
+                className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
               >
                 {t('common.cancel')}
               </button>
@@ -168,18 +168,18 @@ export default function Settings() {
             data.subscriptions.map((sub: any) => (
               <div
                 key={sub.id}
-                className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                className="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800"
               >
                 <div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-white">
+                  <span className="text-sm font-medium text-zinc-900 dark:text-white">
                     {sub.label || sub.url}
                   </span>
-                  <span className="ml-2 text-xs text-gray-500">{sub.events.join(', ')}</span>
+                  <span className="ml-2 text-xs text-zinc-500">{sub.events.join(', ')}</span>
                 </div>
                 <button
                   onClick={() => deleteMutation.mutate(sub.id)}
                   disabled={deleteMutation.isPending}
-                  className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                  className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
                   title={t('common.delete')}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -187,7 +187,7 @@ export default function Settings() {
               </div>
             ))
           ) : (
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
               {t('settings.noWebhookSubscriptions', { defaultValue: 'No webhook subscriptions' })}
             </p>
           )}
@@ -247,8 +247,8 @@ export default function Settings() {
     });
 
     return (
-      <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+      <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
           <Server className="w-4 h-4" />
           {t('settings.ldap', { defaultValue: 'LDAP directory sync' })}
         </h2>
@@ -258,42 +258,42 @@ export default function Settings() {
             value={form.url}
             onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
             placeholder="ldaps://ldap.example.com"
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
           <input
             type="text"
             value={form.bindDn}
             onChange={(e) => setForm((f) => ({ ...f, bindDn: e.target.value }))}
             placeholder="cn=admin,dc=example,dc=com"
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
           <input
             type="password"
             value={form.bindPassword}
             onChange={(e) => setForm((f) => ({ ...f, bindPassword: e.target.value }))}
             placeholder={t('settings.ldapBindPassword', { defaultValue: 'Bind password' })}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
           <input
             type="text"
             value={form.baseDn}
             onChange={(e) => setForm((f) => ({ ...f, baseDn: e.target.value }))}
             placeholder="ou=users,dc=example,dc=com"
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
           <input
             type="text"
             value={form.groupFilter}
             onChange={(e) => setForm((f) => ({ ...f, groupFilter: e.target.value }))}
             placeholder={t('settings.ldapGroupFilter', { defaultValue: 'Group filter (optional)' })}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
             <input
               type="checkbox"
               checked={form.enabled}
               onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.checked }))}
-              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+              className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
             />
             {t('settings.ldapEnabled', { defaultValue: 'Enable sync' })}
           </label>
@@ -309,7 +309,7 @@ export default function Settings() {
           <button
             onClick={() => syncMutation.mutate()}
             disabled={syncMutation.isPending}
-            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="rounded-lg border border-zinc-300 dark:border-zinc-600 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50"
           >
             {syncMutation.isPending
               ? t('common.loading')
@@ -342,16 +342,16 @@ export default function Settings() {
     });
 
     return (
-      <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
           {t('settings.saml', { defaultValue: 'SAML / SSO' })}
         </h2>
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 mb-4">
           <input
             type="checkbox"
             checked={form.samlEnabled}
             onChange={(e) => setForm((f) => ({ ...f, samlEnabled: e.target.checked }))}
-            className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+            className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
           />
           {t('settings.samlEnabled', { defaultValue: 'Enable SAML' })}
         </label>
@@ -361,22 +361,22 @@ export default function Settings() {
             value={form.samlEntityId}
             onChange={(e) => setForm((f) => ({ ...f, samlEntityId: e.target.value }))}
             placeholder={t('settings.samlEntityId', { defaultValue: 'Entity ID' })}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
           <input
             type="url"
             value={form.samlMetadataUrl}
             onChange={(e) => setForm((f) => ({ ...f, samlMetadataUrl: e.target.value }))}
             placeholder={t('settings.samlMetadataUrl', { defaultValue: 'Metadata URL' })}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 mb-4">
           <input
             type="checkbox"
             checked={form.enforceSso}
             onChange={(e) => setForm((f) => ({ ...f, enforceSso: e.target.checked }))}
-            className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+            className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
           />
           {t('settings.enforceSso', { defaultValue: 'Enforce SSO (disable password login)' })}
         </label>
@@ -431,17 +431,17 @@ export default function Settings() {
     });
 
     return (
-      <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+      <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
           <MoonIcon className="w-4 h-4" />
           {t('settings.quietHours', { defaultValue: 'Notification quiet hours' })}
         </h2>
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
+        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 mb-4">
           <input
             type="checkbox"
             checked={form.enabled}
             onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.checked }))}
-            className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+            className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
           />
           {t('settings.quietHoursEnabled', {
             defaultValue: 'Suppress non-critical notifications during quiet hours',
@@ -449,25 +449,25 @@ export default function Settings() {
         </label>
         <div className="flex items-end gap-3 max-w-md mb-4">
           <div>
-            <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
               {t('settings.quietHoursStart', { defaultValue: 'Start' })}
             </label>
             <input
               type="time"
               value={form.start}
               onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
               {t('settings.quietHoursEnd', { defaultValue: 'End' })}
             </label>
             <input
               type="time"
               value={form.end}
               onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
           </div>
         </div>
@@ -509,14 +509,14 @@ export default function Settings() {
     });
 
     return (
-      <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+      <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
           <Wallet className="w-4 h-4" />
           {t('settings.budget', { defaultValue: 'Monthly budget' })}
         </h2>
         <div className="flex items-end gap-3 max-w-md">
           <div className="flex-1">
-            <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
               {t('settings.monthlyBudget', { defaultValue: 'Budget amount' })}
             </label>
             <input
@@ -525,7 +525,7 @@ export default function Settings() {
               step="0.01"
               value={form.monthlyBudget}
               onChange={(e) => setForm((f) => ({ ...f, monthlyBudget: e.target.value }))}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
           </div>
           <input
@@ -535,7 +535,7 @@ export default function Settings() {
             onChange={(e) =>
               setForm((f) => ({ ...f, budgetCurrency: e.target.value.toUpperCase() }))
             }
-            className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-24 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
           <button
             onClick={() =>
@@ -580,14 +580,14 @@ export default function Settings() {
     });
 
     return (
-      <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+      <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
           <Lock className="w-4 h-4" />
           {t('settings.acme', { defaultValue: "ACME / Let's Encrypt" })}
         </h2>
         <div className="space-y-4 max-w-xl">
           <div>
-            <label className="block text-sm text-gray-500 dark:text-gray-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
               {t('settings.acmeEmail', { defaultValue: 'ACME email' })}
             </label>
             <input
@@ -595,15 +595,15 @@ export default function Settings() {
               value={form.acmeEmail}
               onChange={(e) => setForm((f) => ({ ...f, acmeEmail: e.target.value }))}
               placeholder="admin@example.com"
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
           </div>
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
             <input
               type="checkbox"
               checked={form.acmeEnabled}
               onChange={(e) => setForm((f) => ({ ...f, acmeEnabled: e.target.checked }))}
-              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+              className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
             />
             {t('settings.acmeEnabled', { defaultValue: 'Enable automatic certificate renewal' })}
           </label>
@@ -618,7 +618,7 @@ export default function Settings() {
             <button
               onClick={() => renewMutation.mutate()}
               disabled={renewMutation.isPending || !form.acmeEnabled}
-              className="rounded-lg bg-gray-600 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+              className="rounded-lg bg-zinc-600 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
             >
               {renewMutation.isPending
                 ? t('common.loading')
@@ -632,29 +632,29 @@ export default function Settings() {
 
   return (
     <div>
-      <h1 className="mb-8 text-2xl font-bold text-gray-900 dark:text-white">
+      <h1 className="mb-8 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
         {t('settings.title')}
       </h1>
 
       <div className="space-y-6 max-w-2xl">
         {/* Organization */}
         {currentOrg && (
-          <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+          <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
               {t('settings.general')}
             </h2>
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <dt className="text-gray-500 dark:text-gray-400">{t('common.organization')}</dt>
-                <dd className="text-gray-900 dark:text-white font-medium">{currentOrg.name}</dd>
+                <dt className="text-zinc-500 dark:text-zinc-400">{t('common.organization')}</dt>
+                <dd className="text-zinc-900 dark:text-white font-medium">{currentOrg.name}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-gray-500 dark:text-gray-400">{t('common.slug')}</dt>
-                <dd className="text-gray-900 dark:text-white font-mono">{currentOrg.slug}</dd>
+                <dt className="text-zinc-500 dark:text-zinc-400">{t('common.slug')}</dt>
+                <dd className="text-zinc-900 dark:text-white font-mono">{currentOrg.slug}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-gray-500 dark:text-gray-400">{t('common.plan')}</dt>
-                <dd className="text-gray-900 dark:text-white">{currentOrg.plan}</dd>
+                <dt className="text-zinc-500 dark:text-zinc-400">{t('common.plan')}</dt>
+                <dd className="text-zinc-900 dark:text-white">{currentOrg.plan}</dd>
               </div>
             </dl>
           </div>
@@ -709,8 +709,8 @@ export default function Settings() {
         <PlayitSection />
 
         {/* Theme */}
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('settings.theme')}
           </h2>
           <div className="flex gap-3">
@@ -722,7 +722,7 @@ export default function Settings() {
                   'flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors',
                   theme === value
                     ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300'
-                    : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+                    : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                 )}
               >
                 <Icon className="w-4 h-4" />
@@ -733,8 +733,8 @@ export default function Settings() {
         </div>
 
         {/* Language */}
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
             <Globe className="w-5 h-5" />
             {t('settings.language')}
           </h2>
@@ -742,7 +742,7 @@ export default function Settings() {
             <select
               value={i18n.language}
               onChange={(e) => changeLanguage(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             >
               {LANGUAGES.map(({ code, label }) => (
                 <option key={code} value={code}>
@@ -793,44 +793,44 @@ function GitOpsSection({ orgId }: { orgId: string }) {
   });
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+      <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
         <GitBranch className="w-5 h-5" />
         {t('settings.gitops')}
       </h2>
       <div className="space-y-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
             {t('settings.gitopsRepo')}
           </label>
           <input
             type="url"
             value={form.gitopsRepo || settings?.gitopsRepo || ''}
             onChange={(e) => setForm((f) => ({ ...f, gitopsRepo: e.target.value }))}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             placeholder="https://github.com/org/homelab-gitops"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
             {t('settings.gitopsBranch')}
           </label>
           <input
             type="text"
             value={form.gitopsBranch || settings?.gitopsBranch || 'main'}
             onChange={(e) => setForm((f) => ({ ...f, gitopsBranch: e.target.value }))}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
             {t('settings.gitopsToken')}
           </label>
           <input
             type="password"
             value={form.gitopsToken}
             onChange={(e) => setForm((f) => ({ ...f, gitopsToken: e.target.value }))}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             placeholder={settings?.gitopsToken ? '••••••••' : ''}
           />
         </div>
@@ -845,7 +845,7 @@ function GitOpsSection({ orgId }: { orgId: string }) {
           <button
             onClick={() => syncMutation.mutate()}
             disabled={syncMutation.isPending}
-            className="flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-50"
           >
             <RefreshCw className={clsx('w-4 h-4', syncMutation.isPending && 'animate-spin')} />
             {syncMutation.isPending ? t('common.loading') : t('settings.gitopsSync')}

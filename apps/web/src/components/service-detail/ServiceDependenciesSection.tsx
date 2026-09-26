@@ -53,12 +53,12 @@ export function ServiceDependenciesSection({
   const available = (servicesData?.services || []).filter((s: any) => s.id !== serviceId);
 
   return (
-    <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+    <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+      <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
         {t('services.dependencies')}
       </h2>
       {available.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
           {t('services.noDependenciesAvailable', { defaultValue: 'No other services available' })}
         </p>
       ) : (
@@ -67,7 +67,7 @@ export function ServiceDependenciesSection({
             {available.map((s: any) => (
               <label
                 key={s.id}
-                className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300"
               >
                 <input
                   type="checkbox"
@@ -77,7 +77,7 @@ export function ServiceDependenciesSection({
                       e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
                     );
                   }}
-                  className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+                  className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
                 />
                 {s.name}
               </label>

@@ -85,23 +85,23 @@ export default function DisasterRecovery() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('dr.title')}</h1>
-        <p className="text-gray-500 dark:text-gray-400">{t('dr.subtitle')}</p>
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t('dr.title')}</h1>
+        <p className="text-zinc-500 dark:text-zinc-400">{t('dr.subtitle')}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Step 1: Select backup */}
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2 mb-4">
             <div className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 dark:bg-accent-900/40 text-xs font-bold text-accent-700 dark:text-accent-300">
               1
             </div>
-            <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.selectBackup')}</h2>
+            <h2 className="font-semibold text-zinc-900 dark:text-white">{t('dr.selectBackup')}</h2>
           </div>
           {backupsLoading ? (
-            <p className="text-sm text-gray-500">{t('common.loading')}</p>
+            <p className="text-sm text-zinc-500">{t('common.loading')}</p>
           ) : backups.length === 0 ? (
-            <p className="text-sm text-gray-500">{t('dr.noBackups')}</p>
+            <p className="text-sm text-zinc-500">{t('dr.noBackups')}</p>
           ) : (
             <div className="space-y-2 max-h-80 overflow-auto">
               {backups.map((b: any) => {
@@ -116,16 +116,16 @@ export default function DisasterRecovery() {
                     className={`w-full text-left rounded-lg border p-3 transition-colors ${
                       selectedBackupId === b.id
                         ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/20'
-                        : 'border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
+                        : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <Icon className="w-4 h-4 text-gray-400" />
-                      <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      <Icon className="w-4 h-4 text-zinc-400" />
+                      <span className="text-sm font-medium text-zinc-900 dark:text-white">
                         {b.type}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-zinc-500 mt-1">
                       {new Date(b.createdAt).toLocaleString()}
                     </p>
                     {b.verificationStatus === 'OK' && (
@@ -141,15 +141,15 @@ export default function DisasterRecovery() {
         </div>
 
         {/* Step 2: Select target */}
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2 mb-4">
             <div className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 dark:bg-accent-900/40 text-xs font-bold text-accent-700 dark:text-accent-300">
               2
             </div>
-            <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.selectTarget')}</h2>
+            <h2 className="font-semibold text-zinc-900 dark:text-white">{t('dr.selectTarget')}</h2>
           </div>
           {services.length === 0 ? (
-            <p className="text-sm text-gray-500">{t('dr.noTargets')}</p>
+            <p className="text-sm text-zinc-500">{t('dr.noTargets')}</p>
           ) : (
             <div className="space-y-2 max-h-80 overflow-auto">
               {services.map((s: any) => (
@@ -159,11 +159,11 @@ export default function DisasterRecovery() {
                   className={`w-full text-left rounded-lg border p-3 transition-colors ${
                     selectedTargetId === s.id
                       ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/20'
-                      : 'border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
+                      : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                   }`}
                 >
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-sm font-medium text-zinc-900 dark:text-white">{s.name}</p>
+                  <p className="text-xs text-zinc-500">
                     {s.catalogSlug} · {s.status}
                   </p>
                 </button>
@@ -173,20 +173,20 @@ export default function DisasterRecovery() {
         </div>
 
         {/* Step 3: Actions */}
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2 mb-4">
             <div className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 dark:bg-accent-900/40 text-xs font-bold text-accent-700 dark:text-accent-300">
               3
             </div>
-            <h2 className="font-semibold text-gray-900 dark:text-white">{t('dr.actions')}</h2>
+            <h2 className="font-semibold text-zinc-900 dark:text-white">{t('dr.actions')}</h2>
           </div>
 
           {selectedBackup ? (
             <div className="space-y-4">
-              <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-sm">
-                <p className="text-gray-500 dark:text-gray-400">{t('dr.selectedBackup')}</p>
-                <p className="font-medium text-gray-900 dark:text-white">{selectedBackup.type}</p>
-                <p className="text-xs text-gray-500">
+              <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3 text-sm">
+                <p className="text-zinc-500 dark:text-zinc-400">{t('dr.selectedBackup')}</p>
+                <p className="font-medium text-zinc-900 dark:text-white">{selectedBackup.type}</p>
+                <p className="text-xs text-zinc-500">
                   {new Date(selectedBackup.createdAt).toLocaleString()}
                 </p>
               </div>
@@ -219,15 +219,15 @@ export default function DisasterRecovery() {
               )}
             </div>
           ) : (
-            <p className="text-sm text-gray-500">{t('dr.selectBackupFirst')}</p>
+            <p className="text-sm text-zinc-500">{t('dr.selectBackupFirst')}</p>
           )}
         </div>
       </div>
 
       {/* Runbook execution history */}
       {orgId && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="font-semibold text-zinc-900 dark:text-white mb-4">
             {t('dr.runbookExecutions', { defaultValue: 'Runbook Executions' })}
           </h2>
           <div className="flex gap-2 mb-4">
@@ -236,7 +236,7 @@ export default function DisasterRecovery() {
               value={newRunbookName}
               onChange={(e) => setNewRunbookName(e.target.value)}
               placeholder={t('dr.runbookName', { defaultValue: 'Runbook name' })}
-              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <button
               onClick={() => createExecutionMutation.mutate(newRunbookName)}
@@ -251,13 +251,13 @@ export default function DisasterRecovery() {
               executionsData.executions.map((e: any) => (
                 <div
                   key={e.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800"
+                  className="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800"
                 >
                   <div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    <span className="text-sm font-medium text-zinc-900 dark:text-white">
                       {e.name}
                     </span>
-                    <span className="ml-2 text-xs text-gray-500">
+                    <span className="ml-2 text-xs text-zinc-500">
                       {new Date(e.startedAt).toLocaleString()}
                     </span>
                   </div>
@@ -268,7 +268,7 @@ export default function DisasterRecovery() {
                         ? 'bg-green-50 text-green-700'
                         : e.status === 'FAILED'
                           ? 'bg-red-50 text-red-700'
-                          : 'bg-blue-50 text-blue-700'
+                          : 'bg-accent-50 text-accent-700'
                     )}
                   >
                     {e.status}
@@ -276,7 +276,7 @@ export default function DisasterRecovery() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 {t('dr.noExecutions', { defaultValue: 'No runbook executions yet' })}
               </p>
             )}
@@ -285,8 +285,8 @@ export default function DisasterRecovery() {
       )}
 
       {activeJobId && (
-        <div className="mt-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="font-semibold text-gray-900 dark:text-white mb-4">{t('dr.jobLog')}</h2>
+        <div className="mt-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="font-semibold text-zinc-900 dark:text-white mb-4">{t('dr.jobLog')}</h2>
           <JobLogs jobId={activeJobId} />
         </div>
       )}

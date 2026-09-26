@@ -45,19 +45,21 @@ export default function Audit() {
   return (
     <div>
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('audit.title')}</h1>
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+          {t('audit.title')}
+        </h1>
         <div className="flex items-center gap-2">
           <a
             href={`/api/audit/${orgId}/export?format=json`}
             download
-            className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+            className="flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 px-3 py-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"
           >
             <Download className="w-4 h-4" /> JSON
           </a>
           <a
             href={`/api/audit/${orgId}/export?format=csv`}
             download
-            className="flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+            className="flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 px-3 py-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"
           >
             <Download className="w-4 h-4" /> CSV
           </a>
@@ -80,7 +82,7 @@ export default function Audit() {
             )
           }
           placeholder={t('audit.filterAction', { defaultValue: 'Action' })}
-          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
         <input
           type="text"
@@ -97,7 +99,7 @@ export default function Audit() {
             )
           }
           placeholder={t('audit.filterUser', { defaultValue: 'User ID' })}
-          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
         <input
           type="text"
@@ -114,7 +116,7 @@ export default function Audit() {
             )
           }
           placeholder={t('audit.filterResource', { defaultValue: 'Resource' })}
-          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
         <input
           type="date"
@@ -130,7 +132,7 @@ export default function Audit() {
               }) => ({ ...f, startDate: e.target.value })
             )
           }
-          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
         <input
           type="date"
@@ -146,22 +148,22 @@ export default function Audit() {
               }) => ({ ...f, endDate: e.target.value })
             )
           }
-          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
         />
       </div>
 
       {isLoading ? (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
           <TableSkeleton rows={8} />
         </div>
       ) : logs.length === 0 ? (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
-          <p className="text-gray-500 dark:text-gray-400">{t('common.noResults')}</p>
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
+          <p className="text-zinc-500 dark:text-zinc-400">{t('common.noResults')}</p>
         </div>
       ) : (
-        <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
-            <thead className="bg-gray-50 dark:bg-gray-800/50">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+          <table className="min-w-full divide-y divide-zinc-200 dark:divide-zinc-800">
+            <thead className="bg-zinc-50 dark:bg-zinc-800/50">
               <tr>
                 {[
                   t('audit.action'),
@@ -171,31 +173,31 @@ export default function Audit() {
                 ].map((h) => (
                   <th
                     key={h}
-                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400"
+                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                   >
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {logs.map((log: any) => (
-                <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                <tr key={log.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                   <td className="whitespace-nowrap px-6 py-4">
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    <span className="text-sm font-medium text-zinc-900 dark:text-white">
                       {t('auditActions.' + log.action, {
                         defaultValue: log.action.replace(/_/g, ' '),
                       })}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
                     {log.userEmail || '-'}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
                     {log.resource}
                     {log.resourceId ? ` (${log.resourceId.slice(0, 8)}...)` : ''}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
                     {formatDistanceToNow(new Date(log.createdAt), t)}
                   </td>
                 </tr>

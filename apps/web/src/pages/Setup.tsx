@@ -55,8 +55,8 @@ export default function Setup() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
-        <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400">
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+        <div className="flex items-center gap-3 text-zinc-500 dark:text-zinc-400">
           <Loader2 className="h-6 w-6 animate-spin" />
           <span>{t('setup.loadingSetup')}</span>
         </div>
@@ -89,13 +89,13 @@ export default function Setup() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto">
         <div className="flex justify-end mb-2">
           <select
             value={i18n.language}
             onChange={(e) => changeLanguage(e.target.value)}
-            className="text-xs rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-gray-700 dark:text-gray-300"
+            className="text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1 text-zinc-700 dark:text-zinc-300"
           >
             {LANGUAGES.map(({ code, label }) => (
               <option key={code} value={code}>
@@ -105,10 +105,10 @@ export default function Setup() {
           </select>
         </div>
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
             {t('setup.welcomeTitle')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400">{t('setup.initialSetup')}</p>
+          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.initialSetup')}</p>
         </div>
 
         <div className="mb-8">
@@ -119,7 +119,7 @@ export default function Setup() {
           />
         </div>
 
-        <div className="bg-white dark:bg-gray-800 shadow-lg rounded-xl p-8">
+        <div className="bg-white dark:bg-zinc-800 shadow-lg rounded-xl p-8">
           {steps.map(({ id, el }, index) => {
             // Only mount steps up to current (lazy) — preserves state for visited, avoids premature mount
             if (index > currentIndex) return null;

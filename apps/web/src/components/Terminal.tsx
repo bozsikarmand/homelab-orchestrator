@@ -159,7 +159,7 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-4 py-2 bg-gray-900 border-b border-gray-700">
+      <div className="flex items-center justify-between px-4 py-2 bg-zinc-900 border-b border-zinc-700">
         <div className="flex items-center gap-2">
           <div
             className={`w-2 h-2 rounded-full ${
@@ -169,10 +169,10 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
                   ? 'bg-yellow-500 animate-pulse'
                   : status === 'error'
                     ? 'bg-red-500'
-                    : 'bg-gray-500'
+                    : 'bg-zinc-500'
             }`}
           />
-          <span className="text-sm text-gray-300">
+          <span className="text-sm text-zinc-300">
             {status === 'connected'
               ? t('terminal.connected')
               : status === 'connecting'
@@ -185,12 +185,12 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
         <div className="flex items-center gap-3">
           <button
             onClick={() => xtermRef.current?.clear()}
-            className="text-gray-400 hover:text-white text-sm"
+            className="text-zinc-400 hover:text-white text-sm"
           >
             {t('common.clear')}
           </button>
           {onClose && (
-            <button onClick={onClose} className="text-gray-400 hover:text-white text-sm">
+            <button onClick={onClose} className="text-zinc-400 hover:text-white text-sm">
               {t('jobs.close')}
             </button>
           )}

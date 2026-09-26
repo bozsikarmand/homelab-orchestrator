@@ -150,7 +150,9 @@ export default function Services() {
   return (
     <div>
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('services.title')}</h1>
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+          {t('services.title')}
+        </h1>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowGraph((s) => !s)}
@@ -158,7 +160,7 @@ export default function Services() {
               'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
               showGraph
                 ? 'bg-accent-600 text-white hover:bg-accent-700'
-                : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
+                : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800'
             )}
           >
             <GitBranch className="w-4 h-4" />
@@ -167,7 +169,7 @@ export default function Services() {
           <button
             onClick={() => deployChainMutation.mutate()}
             disabled={deployChainMutation.isPending || graphData?.cycle}
-            className="flex items-center gap-2 rounded-lg bg-white dark:bg-gray-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-white dark:bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50"
           >
             <PlayCircle className="w-4 h-4" />
             {t('services.deployChain', { defaultValue: 'Deploy chain' })}
@@ -182,9 +184,9 @@ export default function Services() {
       </div>
 
       {showGraph && graphData && (
-        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-4 border border-gray-200 dark:border-gray-800">
+        <div className="mb-6 rounded-xl bg-white dark:bg-zinc-900 p-4 border border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-medium text-gray-900 dark:text-white">
+            <h2 className="text-sm font-medium text-zinc-900 dark:text-white">
               {t('services.dependencyGraph')}
             </h2>
             {graphData.cycle && (
@@ -195,7 +197,7 @@ export default function Services() {
           </div>
           <DependencyGraph nodes={graphData.nodes} edges={graphData.edges} />
           {graphData.order && (
-            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
               {t('services.startupOrder')}:{' '}
               {graphData.order
                 .map((id) => graphData.nodes.find((n) => n.id === id)?.name || id)
@@ -207,14 +209,14 @@ export default function Services() {
 
       {allTags.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-gray-500 dark:text-gray-400">{t('services.tags')}:</span>
+          <span className="text-sm text-zinc-500 dark:text-zinc-400">{t('services.tags')}:</span>
           <button
             onClick={() => setTagFilter(null)}
             className={clsx(
               'px-2 py-1 text-xs rounded-full transition-colors',
               tagFilter === null
                 ? 'bg-accent-600 text-white'
-                : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
             )}
           >
             {t('common.all')}
@@ -227,7 +229,7 @@ export default function Services() {
                 'px-2 py-1 text-xs rounded-full transition-colors',
                 tagFilter === tag
                   ? 'bg-accent-600 text-white'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               )}
             >
               {tag}
@@ -237,13 +239,13 @@ export default function Services() {
       )}
 
       {filteredServices.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-white dark:bg-gray-900 p-3 border border-gray-200 dark:border-gray-800">
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-white dark:bg-zinc-900 p-3 border border-zinc-200 dark:border-zinc-800">
+          <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
             <input
               type="checkbox"
               checked={allSelected}
               onChange={toggleSelectAll}
-              className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+              className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
             />
             {selected.size > 0
               ? t('services.selected', { count: selected.size })
@@ -296,9 +298,9 @@ export default function Services() {
           <CardSkeleton />
         </div>
       ) : filteredServices.length === 0 ? (
-        <div className="rounded-xl bg-white dark:bg-gray-900 p-12 text-center border border-gray-200 dark:border-gray-800">
-          <Boxes className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
-          <p className="mt-3 text-gray-500 dark:text-gray-400">
+        <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
+          <Boxes className="mx-auto h-12 w-12 text-zinc-400 dark:text-zinc-600" />
+          <p className="mt-3 text-zinc-500 dark:text-zinc-400">
             {tagFilter ? t('services.noServicesForTag') : t('services.noServices')}
           </p>
           <Link
@@ -328,7 +330,7 @@ export default function Services() {
             return (
               <div
                 key={service.id}
-                className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800"
+                className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800"
               >
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2 min-w-0">
@@ -336,11 +338,11 @@ export default function Services() {
                       type="checkbox"
                       checked={selected.has(service.id)}
                       onChange={() => toggleSelect(service.id)}
-                      className="rounded border-gray-300 text-accent-600 focus:ring-accent-500"
+                      className="rounded border-zinc-300 text-accent-600 focus:ring-accent-500"
                     />
                     <Link
                       to={`/services/${service.id}`}
-                      className="text-lg font-semibold text-gray-900 dark:text-white hover:text-accent-600 dark:hover:text-accent-400 transition-colors truncate"
+                      className="text-lg font-semibold text-zinc-900 dark:text-white hover:text-accent-600 dark:hover:text-accent-400 transition-colors truncate"
                     >
                       {service.name}
                     </Link>
@@ -350,7 +352,7 @@ export default function Services() {
                     {hasLogs && (
                       <button
                         onClick={toggleLogs}
-                        className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                        className="p-1 rounded-md text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                         title={t('services.logs')}
                       >
                         {isExpanded ? (
@@ -363,7 +365,7 @@ export default function Services() {
                   </div>
                 </div>
 
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-1">
                   {service.catalogSlug}
                 </p>
 
@@ -377,7 +379,7 @@ export default function Services() {
                           'px-2 py-0.5 text-[10px] rounded-full transition-colors',
                           tagFilter === tag
                             ? 'bg-accent-600 text-white'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
                         )}
                       >
                         {tag}
@@ -387,14 +389,14 @@ export default function Services() {
                 )}
 
                 {service.ipAddress && (
-                  <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 mb-4">
+                  <div className="flex items-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-400 mb-4">
                     <Globe className="w-3.5 h-3.5" />
                     {service.ipAddress}
                   </div>
                 )}
 
                 {service.server && (
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">
+                  <p className="text-xs text-zinc-400 dark:text-zinc-500 mb-4">
                     {service.server.name}
                   </p>
                 )}
@@ -406,7 +408,7 @@ export default function Services() {
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 mt-auto pt-2 border-t border-gray-100 dark:border-gray-800">
+                <div className="flex items-center gap-2 mt-auto pt-2 border-t border-zinc-100 dark:border-zinc-800">
                   <Link
                     to={`/services/${service.id}`}
                     className="text-sm text-accent-600 hover:text-accent-500 dark:text-accent-400 dark:hover:text-accent-300"
@@ -536,8 +538,8 @@ function DependencyGraph({
         const pos = nodePositions.get(n.id)!;
         return (
           <g key={n.id} transform={`translate(${pos.x},${pos.y})`}>
-            <circle r="8" className={n.status === 'RUNNING' ? 'fill-green-500' : 'fill-gray-400'} />
-            <text x="12" y="4" className="text-xs fill-gray-700 dark:fill-gray-300">
+            <circle r="8" className={n.status === 'RUNNING' ? 'fill-green-500' : 'fill-zinc-400'} />
+            <text x="12" y="4" className="text-xs fill-zinc-700 dark:fill-zinc-300">
               {n.name}
             </text>
           </g>

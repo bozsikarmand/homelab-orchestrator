@@ -5,8 +5,8 @@ import { useJobLogs } from '../hooks/useJobLogs';
 import clsx from 'clsx';
 
 const levelColors: Record<string, string> = {
-  DEBUG: 'text-gray-400',
-  INFO: 'text-gray-600 dark:text-gray-300',
+  DEBUG: 'text-zinc-400',
+  INFO: 'text-zinc-600 dark:text-zinc-300',
   WARN: 'text-yellow-600 dark:text-yellow-400',
   ERROR: 'text-red-600 dark:text-red-400',
 };
@@ -16,15 +16,15 @@ const levelColors: Record<string, string> = {
 // eslint-disable-next-line no-control-regex
 const ANSI_REGEX = /\u001b\[((?:\d+;?)*)m/g;
 const ANSI_TO_TW: Record<string, string> = {
-  '0;30': 'text-gray-700',
+  '0;30': 'text-zinc-700',
   '0;31': 'text-red-500',
   '0;32': 'text-green-500',
   '0;33': 'text-yellow-500',
   '0;34': 'text-blue-400',
   '0;35': 'text-fuchsia-500',
   '0;36': 'text-cyan-400',
-  '0;37': 'text-gray-200',
-  '1;30': 'text-gray-500 font-bold',
+  '0;37': 'text-zinc-200',
+  '1;30': 'text-zinc-500 font-bold',
   '1;31': 'text-red-400 font-bold',
   '1;32': 'text-green-400 font-bold',
   '1;33': 'text-yellow-400 font-bold',
@@ -95,11 +95,11 @@ const Row = memo(
     const rendered = useMemo(() => renderAnsi(log.message), [log.message]);
     return (
       <div className="flex gap-2">
-        <span className="text-gray-500 shrink-0 text-xs mt-0.5">{time}</span>
+        <span className="text-zinc-500 shrink-0 text-xs mt-0.5">{time}</span>
         <span className={clsx('text-xs font-bold w-12 shrink-0', levelColors[log.level])}>
           [{log.level}]
         </span>
-        <span className="text-gray-200 whitespace-pre-wrap break-all">{rendered}</span>
+        <span className="text-zinc-200 whitespace-pre-wrap break-all">{rendered}</span>
       </div>
     );
   },
@@ -138,7 +138,7 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
     <div className="flex flex-col gap-2">
       {/* Progress bar */}
       {!isComplete && (
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+        <div className="w-full bg-zinc-200 dark:bg-zinc-700 rounded-full h-2">
           <div
             className="bg-accent-500 h-2 rounded-full transition-all duration-300"
             style={{ width: `${progress}%` }}
@@ -159,9 +159,9 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
       )}
 
       {/* Log output */}
-      <div className="bg-gray-900 rounded-lg p-4 font-mono text-sm">
+      <div className="bg-zinc-900 rounded-lg p-4 font-mono text-sm">
         {logs.length === 0 && !isComplete ? (
-          <p className="text-gray-500">{t('jobs.waitingForLogs')}</p>
+          <p className="text-zinc-500">{t('jobs.waitingForLogs')}</p>
         ) : (
           <Virtuoso
             ref={virtuosoRef}

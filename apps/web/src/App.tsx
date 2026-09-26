@@ -63,13 +63,13 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
 
   if (apiError) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
+      <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="text-4xl">&#x26A0;</div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
             API Unreachable
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             Cannot connect to the backend API. Please check that the server is running.
           </p>
           <button
@@ -85,7 +85,7 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
 
   if (setupComplete === null) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
+      <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-600 border-t-transparent" />
         </div>
@@ -106,10 +106,10 @@ function ProtectedRoute() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
+      <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-600 border-t-transparent" />
-          <span className="text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</span>
+          <span className="text-sm text-zinc-500 dark:text-zinc-400">{t('common.loading')}</span>
         </div>
       </div>
     );

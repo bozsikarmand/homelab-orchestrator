@@ -40,28 +40,28 @@ export function BackupsStep({ onNext, onBack }: Props) {
     <div className="space-y-6">
       <div className="text-center">
         <Archive className="mx-auto h-12 w-12 text-accent-600 dark:text-accent-400" />
-        <h2 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+        <h2 className="mt-4 text-xl font-semibold text-zinc-900 dark:text-white">
           {t('setup.backups.title')}
         </h2>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
           {t('setup.backups.description')}
         </p>
       </div>
 
       {/* Enable toggle */}
-      <div className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+      <div className="flex items-center justify-between rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
         <div>
-          <h3 className="font-medium text-gray-900 dark:text-white">
+          <h3 className="font-medium text-zinc-900 dark:text-white">
             {t('setup.backups.enableBackups')}
           </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             {t('setup.backups.recommended')}
           </p>
         </div>
         <button
           onClick={() => setEnableBackups(!enableBackups)}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            enableBackups ? 'bg-accent-600' : 'bg-gray-300 dark:bg-gray-600'
+            enableBackups ? 'bg-accent-600' : 'bg-zinc-300 dark:bg-zinc-600'
           }`}
         >
           <span
@@ -75,8 +75,8 @@ export function BackupsStep({ onNext, onBack }: Props) {
       {enableBackups && (
         <>
           {/* Retention */}
-          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
               {t('setup.backups.retentionPeriod')}
             </label>
             <div className="flex items-center gap-3">
@@ -88,25 +88,25 @@ export function BackupsStep({ onNext, onBack }: Props) {
                 onChange={(e) => setRetentionDays(Number(e.target.value))}
                 className="flex-1"
               />
-              <span className="text-sm font-medium text-gray-900 dark:text-white w-16 text-right">
+              <span className="text-sm font-medium text-zinc-900 dark:text-white w-16 text-right">
                 {t('setup.backups.retentionDays', { count: retentionDays })}
               </span>
             </div>
           </div>
 
           {/* Schedule overview */}
-          <div className="rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 divide-y divide-zinc-200 dark:divide-zinc-700">
             {SCHEDULE_KEYS.map((key) => (
               <div key={key} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-white">
+                  <span className="text-sm font-medium text-zinc-900 dark:text-white">
                     {t(`setup.backups.schedules.${key}.label`)}
                   </span>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {t(`setup.backups.schedules.${key}.desc`)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                   <Clock className="w-3 h-3" />
                   {key === 'vmsnapshots' ? t('setup.backups.weekly') : t('setup.backups.daily')}
                 </div>
@@ -114,7 +114,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
             ))}
           </div>
 
-          <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center">
             {t('setup.backups.customizeNote')}
           </p>
         </>
@@ -124,7 +124,7 @@ export function BackupsStep({ onNext, onBack }: Props) {
       <div className="flex justify-between">
         <button
           onClick={onBack}
-          className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
+          className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
         >
           {t('common.back')}
         </button>

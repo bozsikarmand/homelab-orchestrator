@@ -135,12 +135,12 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
   };
 
   const inputClass =
-    'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
+    'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white focus:border-accent-500 focus:ring-1 focus:ring-accent-500';
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
           <Server className="w-5 h-5" />
           {t('settings.providers')}
         </h2>
@@ -157,7 +157,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
 
       {/* Provider list */}
       {providers.length === 0 && !showForm && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('settings.noProviders')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('settings.noProviders')}</p>
       )}
 
       {providers.length > 0 && (
@@ -165,12 +165,12 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
           {providers.map((p: any) => (
             <div
               key={p.id}
-              className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-3"
+              className="flex items-center justify-between rounded-lg border border-zinc-200 dark:border-zinc-700 p-3"
             >
               <div className="flex items-center gap-3">
                 <div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">{p.name}</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400">
+                  <div className="text-sm font-medium text-zinc-900 dark:text-white">{p.name}</div>
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400">
                     {PROVIDER_LABELS[p.type] || p.type}
                     {p.region && ` · ${p.region}`}
                     {p.providerGroup && ` · ${p.providerGroup}`}
@@ -195,14 +195,14 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
                 </button>
                 <button
                   onClick={() => startEdit(p)}
-                  className="text-gray-400 hover:text-accent-500"
+                  className="text-zinc-400 hover:text-accent-500"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => deleteMutation.mutate(p.id)}
                   disabled={deleteMutation.isPending}
-                  className="text-gray-400 hover:text-red-500 disabled:opacity-50"
+                  className="text-zinc-400 hover:text-red-500 disabled:opacity-50"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -216,11 +216,11 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-4"
+          className="space-y-4 border-t border-zinc-200 dark:border-zinc-700 pt-4"
         >
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.providerName')}
               </label>
               <input
@@ -233,7 +233,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.providerType')}
               </label>
               <select
@@ -256,7 +256,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.providerRegion')}
               </label>
               <input
@@ -268,7 +268,7 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.providerGroup')}
               </label>
               <input
@@ -293,14 +293,14 @@ export function ProvidersSection({ orgId }: { orgId: string }) {
             <button
               type="button"
               onClick={resetForm}
-              className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
+              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={createMutation.isPending || updateMutation.isPending || !name}
-              className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+              className="rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 disabled:opacity-50"
             >
               {createMutation.isPending || updateMutation.isPending
                 ? t('common.loading')
@@ -333,7 +333,7 @@ function CredentialFields({
       return (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.providerEndpoint')}
             </label>
             <input
@@ -349,16 +349,16 @@ function CredentialFields({
                 type="checkbox"
                 checked={credentials.insecureTls === true}
                 onChange={(e) => onChange('insecureTls', e.target.checked)}
-                className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
+                className="rounded border-zinc-300 dark:border-zinc-600 text-accent-600 focus:ring-accent-500"
               />
-              <span className="text-sm text-gray-600 dark:text-gray-400">
+              <span className="text-sm text-zinc-600 dark:text-zinc-400">
                 {t('settings.skipTlsVerify', 'Skip TLS verification (self-signed certificates)')}
               </span>
             </label>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.tokenId')}
               </label>
               <input
@@ -371,7 +371,7 @@ function CredentialFields({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.tokenSecret')}
               </label>
               <input
@@ -385,13 +385,13 @@ function CredentialFields({
             </div>
           </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-2">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+          <div className="border-t border-zinc-200 dark:border-zinc-700 pt-4 mt-2">
+            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
               {t('settings.infraSettings')}
             </p>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   {t('settings.proxmoxNode')}
                 </label>
                 <input
@@ -404,7 +404,7 @@ function CredentialFields({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   {t('settings.sshJumpHost')}
                 </label>
                 <input
@@ -417,15 +417,15 @@ function CredentialFields({
               </div>
             </div>
 
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mt-3 mb-2">
+            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mt-3 mb-2">
               {t('settings.hostSsh')}
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-3">
               {t('settings.hostSshDesc')}
             </p>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   {t('settings.providerUsername')}
                 </label>
                 <input
@@ -438,7 +438,7 @@ function CredentialFields({
               </div>
             </div>
             <div className="mt-3">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.providerPrivateKey')}
               </label>
               <textarea
@@ -449,7 +449,7 @@ function CredentialFields({
                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
               />
             </div>
-            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
               {t('settings.sshKeysAutoGenerated')}
             </p>
           </div>
@@ -460,7 +460,7 @@ function CredentialFields({
     case 'DIGITALOCEAN':
       return (
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
             {t('settings.providerApiToken')}
           </label>
           <input
@@ -477,7 +477,7 @@ function CredentialFields({
       return (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.providerAccessKey')}
             </label>
             <input
@@ -490,7 +490,7 @@ function CredentialFields({
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.providerSecretKey')}
             </label>
             <input
@@ -502,7 +502,7 @@ function CredentialFields({
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.providerRegion')}
             </label>
             <select
@@ -525,7 +525,7 @@ function CredentialFields({
         <>
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.providerHost')}
               </label>
               <input
@@ -538,7 +538,7 @@ function CredentialFields({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 {t('settings.providerPort')}
               </label>
               <input
@@ -550,7 +550,7 @@ function CredentialFields({
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.providerUsername')}
             </label>
             <input
@@ -563,7 +563,7 @@ function CredentialFields({
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.providerPrivateKey')}
             </label>
             <textarea
@@ -575,9 +575,9 @@ function CredentialFields({
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               {t('settings.providerPassword')}
-              <span className="ml-1 text-xs text-gray-400">(alt.)</span>
+              <span className="ml-1 text-xs text-zinc-400">(alt.)</span>
             </label>
             <input
               type="password"

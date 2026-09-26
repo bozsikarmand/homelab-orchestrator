@@ -103,37 +103,37 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
   });
 
   const inputClass =
-    'px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white';
+    'px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white';
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white">
           <ShieldCheck className="w-5 h-5" /> {t('apex.security.title')}
         </h2>
         <button
           onClick={invalidate}
           disabled={isLoading}
-          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
-          <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 text-zinc-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : (
         <div className="space-y-5">
           {/* SSL */}
           <div>
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white mb-1">
+            <div className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white mb-1">
               <Lock className="w-4 h-4" /> {t('apex.security.ssl')}
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
               {t('apex.security.sslDesc')}
             </p>
             <div className="flex items-center justify-between">
-              <div className="text-xs text-gray-600 dark:text-gray-300">
+              <div className="text-xs text-zinc-600 dark:text-zinc-300">
                 REQUIRE_HTTPS:{' '}
                 <span className="font-medium">
                   {security?.ssl.requireHttps ?? t('apex.security.unknown')}
@@ -152,16 +152,16 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
           </div>
 
           {/* SSO */}
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white mb-1">
+          <div className="border-t border-zinc-200 dark:border-zinc-700 pt-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white mb-1">
               <KeyRound className="w-4 h-4" /> {t('apex.security.sso')}
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
               {t('apex.security.ssoDesc')}
             </p>
             {security?.sso ? (
               <div className="space-y-2">
-                <div className="text-xs text-gray-600 dark:text-gray-300 space-y-0.5">
+                <div className="text-xs text-zinc-600 dark:text-zinc-300 space-y-0.5">
                   <div>
                     {t('apex.workspaces.workspaceName')}:{' '}
                     <span className="font-medium">{security.sso.workspace}</span>
@@ -208,26 +208,26 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
           </div>
 
           {/* WAF */}
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white mb-1">
+          <div className="border-t border-zinc-200 dark:border-zinc-700 pt-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white mb-1">
               <ShieldAlert className="w-4 h-4" /> {t('apex.security.waf')}
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
               {t('apex.security.wafDesc')}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
                 <input
                   type="checkbox"
                   checked={wafEnabled}
                   onChange={(e) => setWafEnabled(e.target.checked)}
-                  className="rounded border-gray-300"
+                  className="rounded border-zinc-300"
                 />
                 {t('apex.security.wafEnabled')}
               </label>
               {wafEnabled && (
                 <>
-                  <label className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                  <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
                     {t('apex.security.average')}
                     <input
                       type="number"
@@ -237,7 +237,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
                       className={`${inputClass} w-20`}
                     />
                   </label>
-                  <label className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                  <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
                     {t('apex.security.burst')}
                     <input
                       type="number"

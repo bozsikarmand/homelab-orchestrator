@@ -38,27 +38,27 @@ export function ServiceMetricsPanel({ serviceId }: { serviceId: string }) {
   }
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-      <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white mb-4">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white mb-4">
         <Gauge className="w-5 h-5" /> {t('serviceMetrics.title')}
       </h2>
 
       {isLoading ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : (
         <div className="space-y-3">
           {data!.map((c) => (
-            <div key={c.name} className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-              <div className="text-sm font-medium text-gray-900 dark:text-white mb-2 font-mono">
+            <div key={c.name} className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
+              <div className="text-sm font-medium text-zinc-900 dark:text-white mb-2 font-mono">
                 {c.name}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                     <span>CPU</span>
                     <span>{c.cpuPct.toFixed(1)}%</span>
                   </div>
-                  <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                     <div
                       className={clsx('h-full rounded-full', barColor(c.cpuPct))}
                       style={{ width: `${Math.min(c.cpuPct, 100)}%` }}
@@ -66,11 +66,11 @@ export function ServiceMetricsPanel({ serviceId }: { serviceId: string }) {
                   </div>
                 </div>
                 <div>
-                  <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                     <span>MEM</span>
                     <span title={c.memUsage}>{c.memPct.toFixed(1)}%</span>
                   </div>
-                  <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                     <div
                       className={clsx('h-full rounded-full', barColor(c.memPct))}
                       style={{ width: `${Math.min(c.memPct, 100)}%` }}

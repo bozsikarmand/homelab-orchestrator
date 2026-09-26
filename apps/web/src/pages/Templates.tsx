@@ -86,10 +86,10 @@ export default function Templates() {
     <div>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
             {t('templates.title')}
           </h1>
-          <p className="text-gray-500 dark:text-gray-400">{t('templates.subtitle')}</p>
+          <p className="text-zinc-500 dark:text-zinc-400">{t('templates.subtitle')}</p>
         </div>
         <button
           onClick={() => setShowForm(true)}
@@ -101,8 +101,8 @@ export default function Templates() {
       </div>
 
       {showForm && (
-        <div className="mb-6 rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="mb-6 rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
             {t('templates.new')}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 mb-4">
@@ -111,42 +111,42 @@ export default function Templates() {
               value={form.slug}
               onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
               placeholder={t('templates.slug')}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <input
               type="text"
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder={t('templates.name')}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <input
               type="text"
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
               placeholder={t('templates.category')}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
             <input
               type="text"
               value={form.version}
               onChange={(e) => setForm((f) => ({ ...f, version: e.target.value }))}
               placeholder={t('templates.version')}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white"
             />
           </div>
           <textarea
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             placeholder={t('templates.description')}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white mb-4"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-white mb-4"
             rows={2}
           />
           <textarea
             value={form.definition}
             onChange={(e) => setForm((f) => ({ ...f, definition: e.target.value }))}
             placeholder={t('templates.definition')}
-            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm font-mono text-gray-900 dark:text-white mb-4"
+            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm font-mono text-zinc-900 dark:text-white mb-4"
             rows={12}
           />
           <div className="flex gap-2">
@@ -159,7 +159,7 @@ export default function Templates() {
             </button>
             <button
               onClick={() => setShowForm(false)}
-              className="rounded-lg px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800"
+              className="rounded-lg px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
             >
               {t('common.cancel')}
             </button>
@@ -168,32 +168,32 @@ export default function Templates() {
       )}
 
       {isLoading ? (
-        <p className="text-gray-500">{t('common.loading')}</p>
+        <p className="text-zinc-500">{t('common.loading')}</p>
       ) : templates.length === 0 ? (
-        <p className="text-gray-500">{t('templates.empty')}</p>
+        <p className="text-zinc-500">{t('templates.empty')}</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {templates.map((t: any) => (
             <div
               key={t.id}
-              className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800"
+              className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800"
             >
               <div className="flex items-center gap-2 mb-2">
                 <Box className="w-5 h-5 text-accent-600" />
-                <h3 className="font-semibold text-gray-900 dark:text-white">{t.name}</h3>
+                <h3 className="font-semibold text-zinc-900 dark:text-white">{t.name}</h3>
               </div>
-              <p className="text-xs text-gray-500 mb-1">
+              <p className="text-xs text-zinc-500 mb-1">
                 {t.slug} · {t.category}
               </p>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
                 {t.description || '-'}
               </p>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-400">v{t.version}</span>
+                <span className="text-xs text-zinc-400">v{t.version}</span>
                 <button
                   onClick={() => deleteMutation.mutate(t.id)}
                   disabled={deleteMutation.isPending}
-                  className="text-gray-400 hover:text-red-500 disabled:opacity-50"
+                  className="text-zinc-400 hover:text-red-500 disabled:opacity-50"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

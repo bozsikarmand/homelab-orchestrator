@@ -185,9 +185,9 @@ export function SecretsSection() {
   };
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
           <Shield className="w-5 h-5" />
           {t('settings.secretsTitle', { defaultValue: 'Secrets' })}
         </h2>
@@ -204,7 +204,7 @@ export function SecretsSection() {
         </div>
       </div>
 
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
         {t('settings.secretsDescription', {
           defaultValue:
             'Rotate platform secrets, external provider keys, OpenBao tokens and playit.gg secrets from one place.',
@@ -229,9 +229,9 @@ export function SecretsSection() {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('common.loading')}</p>
       ) : targets.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
           {t('settings.noSecrets', { defaultValue: 'No rotatable secrets found.' })}
         </p>
       ) : (
@@ -239,15 +239,15 @@ export function SecretsSection() {
           {targets.map((target) => (
             <div
               key={target.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 p-4"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-zinc-200 dark:border-zinc-800 p-4"
             >
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Key className="w-4 h-4 text-gray-400" />
-                  <h3 className="text-sm font-medium text-gray-900 dark:text-white">
+                  <Key className="w-4 h-4 text-zinc-400" />
+                  <h3 className="text-sm font-medium text-zinc-900 dark:text-white">
                     {target.name}
                   </h3>
-                  <span className="text-xs rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 dark:bg-gray-800 dark:text-gray-300">
+                  <span className="text-xs rounded-full bg-zinc-100 text-zinc-700 px-2 py-0.5 dark:bg-zinc-800 dark:text-zinc-300">
                     {getTypeLabel(target.type)}
                   </span>
                   {!target.configured && (
@@ -261,17 +261,17 @@ export function SecretsSection() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                   {target.description}
                 </p>
                 {target.currentPrefix && (
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 font-mono">
+                  <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1 font-mono">
                     {t('settings.currentValue', { defaultValue: 'Current' })}:{' '}
                     {target.currentPrefix}
                   </p>
                 )}
                 {target.affectedServices && target.affectedServices.length > 0 && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                     {t('settings.affectedServices', { defaultValue: 'Affected services:' })}{' '}
                     {target.affectedServices.map((s) => s.name).join(', ')}
                   </p>
@@ -289,7 +289,7 @@ export function SecretsSection() {
                     placeholder={t('settings.newValuePlaceholder', {
                       defaultValue: 'Enter new value',
                     })}
-                    className="w-full sm:w-64 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-900 dark:text-white font-mono"
+                    className="w-full sm:w-64 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-1.5 text-sm text-zinc-900 dark:text-white font-mono"
                   />
                 )}
                 <button
@@ -325,7 +325,7 @@ export function SecretsSection() {
             <button
               onClick={() => setConfirmOpen(false)}
               disabled={rotateMutation.isPending}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+              className="rounded-lg border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50"
             >
               {t('common.cancel')}
             </button>
@@ -379,24 +379,24 @@ export function SecretsSection() {
           )}
 
           <div>
-            <h4 className="text-sm font-medium text-gray-900 dark:text-white mb-2">
+            <h4 className="text-sm font-medium text-zinc-900 dark:text-white mb-2">
               {t('settings.selectSteps', { defaultValue: 'Steps to rotate' })}
             </h4>
             <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
               {targets.map((target) => (
                 <label
                   key={target.id}
-                  className="flex items-start gap-3 rounded-lg border border-gray-200 dark:border-gray-800 p-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800"
+                  className="flex items-start gap-3 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
                 >
                   <input
                     type="checkbox"
                     checked={selectedSteps.has(target.id)}
                     onChange={() => toggleStep(target.id)}
-                    className="mt-1 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                    className="mt-1 h-4 w-4 rounded border-zinc-300 text-purple-600 focus:ring-purple-500"
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      <span className="text-sm font-medium text-zinc-900 dark:text-white">
                         {target.name}
                       </span>
                       {target.irreversible && (
@@ -405,7 +405,7 @@ export function SecretsSection() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{target.description}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">{target.description}</p>
                   </div>
                 </label>
               ))}

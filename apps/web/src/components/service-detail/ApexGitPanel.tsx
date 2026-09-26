@@ -77,41 +77,41 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
   };
 
   return (
-    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 border border-gray-200 dark:border-gray-800">
+    <div className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900 dark:text-white">
           <GitBranch className="w-5 h-5" /> {t('apex.git.title')}
         </h2>
         <button
           onClick={refreshStatus}
           disabled={isLoading}
-          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
-          <RefreshCw className={`w-4 h-4 text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 text-zinc-500 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-gray-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
       ) : !status?.repoUrl ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t('apex.git.noRepoConfigured')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('apex.git.noRepoConfigured')}</p>
       ) : (
         <div className="space-y-4">
           <div className="text-sm space-y-1">
             <div className="flex justify-between">
-              <span className="text-gray-500 dark:text-gray-400">{t('apex.git.repo')}</span>
-              <span className="text-gray-900 dark:text-white truncate max-w-[60%]">
+              <span className="text-zinc-500 dark:text-zinc-400">{t('apex.git.repo')}</span>
+              <span className="text-zinc-900 dark:text-white truncate max-w-[60%]">
                 {status.repoUrl}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500 dark:text-gray-400">{t('apex.git.branch')}</span>
-              <span className="text-gray-900 dark:text-white">{status.branch}</span>
+              <span className="text-zinc-500 dark:text-zinc-400">{t('apex.git.branch')}</span>
+              <span className="text-zinc-900 dark:text-white">{status.branch}</span>
             </div>
             {status.lastCommit && (
               <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">{t('apex.git.lastCommit')}</span>
-                <span className="text-gray-900 dark:text-white flex items-center gap-1">
+                <span className="text-zinc-500 dark:text-zinc-400">{t('apex.git.lastCommit')}</span>
+                <span className="text-zinc-900 dark:text-white flex items-center gap-1">
                   <GitCommit className="w-3.5 h-3.5" />
                   <span className="truncate max-w-[200px]">{status.lastCommit}</span>
                 </span>
@@ -124,10 +124,10 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
             )}
           </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+          <div className="border-t border-zinc-200 dark:border-zinc-700 pt-4">
             <button
               onClick={() => setShowConfig((v) => !v)}
-              className="flex items-center gap-1 text-sm font-medium text-gray-700 dark:text-gray-300 mb-3"
+              className="flex items-center gap-1 text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3"
             >
               {showConfig ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               {t('apex.git.syncOptions')}
@@ -136,7 +136,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
             {showConfig && (
               <div className="space-y-3 mb-4">
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                     {t('apex.git.appIds')}
                   </label>
                   <input
@@ -144,33 +144,33 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                     value={appIds}
                     onChange={(e) => setAppIds(e.target.value)}
                     placeholder="100, 101, 103"
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                     {t('apex.git.workspace')}
                   </label>
                   <input
                     type="text"
                     value={workspace}
                     onChange={(e) => setWorkspace(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                     {t('apex.git.branch')}
                   </label>
                   <input
                     type="text"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
                     {t('apex.git.commitMessage')}
                   </label>
                   <input
@@ -178,7 +178,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder={t('apex.git.commitMessagePlaceholder')}
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    className="w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -196,7 +196,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
               <button
                 onClick={() => importMutation.mutate()}
                 disabled={importMutation.isPending}
-                className="flex items-center gap-1 px-3 py-1.5 text-sm bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50"
+                className="flex items-center gap-1 px-3 py-1.5 text-sm bg-zinc-600 text-white rounded-lg hover:bg-zinc-700 disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
                 {importMutation.isPending ? t('common.importing') : t('apex.git.import')}
