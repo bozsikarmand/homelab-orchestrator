@@ -491,9 +491,15 @@ selfhost_gitlab_bootstrap() {
   log_info "Self-hosted GitLab bootstrap on ${GITLAB_RUNNER_URL}: group '${ggroup}', user '${guser}', runner token"
 
   # Wait for the GitLab API (migrations finish long after the container is up).
-  local i
+  # Readiness = the API ANSWERS at all: on instances with "Require
+  # authentication for /api" the version endpoint returns 401, which still
+  # proves migrations are done (a too-early instance refuses the connection
+  # instead). 2026-09-26: a strict -sf check on /version timed out for 10
+  # minutes against exactly such an instance and the whole bootstrap aborted.
+  local i code
   for i in {1..60}; do
-    if curl -sf -o /dev/null --max-time 5 "${GITLAB_RUNNER_URL}/api/v4/version" 2>/dev/null; then break; fi
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${GITLAB_RUNNER_URL}/api/v4/version" 2>/dev/null || echo 000)
+    if [[ "$code" == "200" || "$code" == "401" ]]; then break; fi
     sleep 10
     [[ "$i" -eq 60 ]] && { log_error "GitLab API did not become ready on ${GITLAB_RUNNER_URL}"; return 1; }
   done
