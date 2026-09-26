@@ -453,6 +453,140 @@ ensure_secret() {
   fi
 }
 
+# ---------------------------------------------------------------------------
+# Self-hosted GitLab bootstrap (self-minting runner machinery)
+#
+# A full cycle rebuilds the self-hosted GitLab from scratch: empty instance,
+# no group, no access tokens, no runner. When GITLAB_RUNNER_URL points at the
+# self-hosted instance (anything but gitlab.com), mint everything from the
+# GitLab admin password (stored in the vault by the gitlab-ce section) so no
+# manual UI steps are needed per cycle. Idempotent: re-running revokes the
+# previous ci-runner group token and mints fresh ones.
+# ---------------------------------------------------------------------------
+gitlab_selfhost_target() {
+  local url="${GITLAB_RUNNER_URL:-}"
+  [[ -n "$url" && "$url" != *gitlab.com* ]]
+}
+
+selfhost_gitlab_bootstrap() {
+  gitlab_selfhost_target || return 0
+  local admin_pw
+  admin_pw=$(fetch_secret gitlab_ce_admin_password 2>/dev/null || true)
+  if [[ -z "$admin_pw" ]]; then
+    log_warn "Self-hosted GitLab target but gitlab_ce_admin_password unavailable — skipping runner bootstrap"
+    return 0
+  fi
+  # A config/stored token minted for gitlab.com must not be replayed against
+  # the self-hosted instance.
+  if [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+    log_warn "Ignoring existing gitlab_runner_token (target is the self-hosted instance; minting a fresh one)"
+    GITLAB_RUNNER_TOKEN=""
+  fi
+
+  local guser gemail ggroup
+  guser="${GITLAB_USER_USERNAME:-abozsik}"
+  gemail="${GITLAB_USER_EMAIL:-abozsik@${DOMAIN}}"
+  ggroup="${GITLAB_GROUP_NAME:-homelab}"
+
+  log_info "Self-hosted GitLab bootstrap on ${GITLAB_RUNNER_URL}: group '${ggroup}', user '${guser}', runner token"
+
+  # Wait for the GitLab API (migrations finish long after the container is up).
+  local i
+  for i in {1..60}; do
+    if curl -sf -o /dev/null --max-time 5 "${GITLAB_RUNNER_URL}/api/v4/version" 2>/dev/null; then break; fi
+    sleep 10
+    [[ "$i" -eq 60 ]] && { log_error "GitLab API did not become ready on ${GITLAB_RUNNER_URL}"; return 1; }
+  done
+
+  local script out user_pw gtoken rtoken
+  script=$(cat <<'REMOTE_EOF'
+set -euo pipefail
+export APW='__ADMIN_PW__'
+API="http://localhost:8080/api/v4"
+GUSER='__GUSER__'
+GEMAIL='__GEMAIL__'
+GGROUP='__GGROUP__'
+
+T=$(sudo podman exec gitlab-ce gitlab-rails runner '
+u = User.admins.first
+t = u.personal_access_tokens.build(name: "deploy-bootstrap", scopes: [:api])
+t.set_token("glpat-" + SecureRandom.hex(20))
+t.expires_at = 2.days.from_now
+t.save!
+puts t.token
+' | tail -1)
+[ -n "$T" ] || { echo "MINT-FAIL root PAT"; exit 1; }
+
+# New projects get partial default-branch protection so the owner's first
+# push to a fresh project is not rejected (GitLab 16+ default = fully
+# protected, which blocked the migration on 2026-09-26).
+curl -sf -X PUT -H "PRIVATE-TOKEN: $T" "$API/application/settings" \
+  --data-urlencode "default_branch_protection=1" >/dev/null
+
+GID=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/groups" \
+  --data-urlencode "name=$GGROUP" --data-urlencode "path=$GGROUP" \
+  --data-urlencode "visibility=private" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' \
+  || curl -sf -H "PRIVATE-TOKEN: $T" "$API/groups?search=$GGROUP" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')
+[ -n "$GID" ] || { echo "MINT-FAIL group"; exit 1; }
+echo "GID=$GID"
+
+USERPW=$(openssl rand -base64 24 | tr -dc 'a-zA-Z0-9' | head -c 24)
+UIDNEW=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/users" \
+  --data-urlencode "username=$GUSER" --data-urlencode "name=$GUSER" \
+  --data-urlencode "email=$GEMAIL" --data-urlencode "password=$USERPW" \
+  --data-urlencode "admin=true" --data-urlencode "skip_confirmation=true" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' \
+  || curl -sf -H "PRIVATE-TOKEN: $T" "$API/users?username=$GUSER" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')
+[ -n "$UIDNEW" ] || { echo "MINT-FAIL user"; exit 1; }
+echo "USERPW=$USERPW"
+
+# ensure group membership (owner) — instance admins are NOT implicit members
+curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/members" \
+  --data-urlencode "user_id=$UIDNEW" --data-urlencode "access_level=50" >/dev/null \
+  || true
+
+# revoke previous ci-runner tokens, mint a fresh one
+for id in $(curl -sf -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/access_tokens" \
+  | python3 -c 'import sys,json
+for t in json.load(sys.stdin):
+    if t.get("name") == "ci-runner" and t.get("active"):
+        print(t["id"])'); do
+  curl -sf -X DELETE -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/access_tokens/$id" || true
+done
+GTOKEN=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/access_tokens" \
+  --data-urlencode "name=ci-runner" --data-urlencode "scopes[]=api" \
+  --data-urlencode "role=owner" --data-urlencode "expires_at=$(date -d '+90 days' +%Y-%m-%d)" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+[ -n "$GTOKEN" ] || { echo "MINT-FAIL group token"; exit 1; }
+echo "GTOKEN=$GTOKEN"
+
+RTOKEN=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" -H "Content-Type: application/json" \
+  "$API/user/runners" \
+  -d "{\"runner_type\":\"group_type\",\"group_id\":$GID,\"tag_list\":\"${GITLAB_RUNNER_TAGS:-homelab,podman}\",\"run_untagged\":true,\"locked\":false}" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+[ -n "$RTOKEN" ] || { echo "MINT-FAIL runner token"; exit 1; }
+echo "RTOKEN=$RTOKEN"
+REMOTE_EOF
+)
+  script=${script//__ADMIN_PW__/$admin_pw}
+  script=${script//__GUSER__/$guser}
+  script=${script//__GEMAIL__/$gemail}
+  script=${script//__GGROUP__/$ggroup}
+
+  out=$(run_on "$GITLAB_CE_IP" 'bash -s' <<<"$script") || { log_error "Self-hosted GitLab bootstrap failed: $out"; return 1; }
+  user_pw=$(awk -F= '/^USERPW=/{print $2}' <<<"$out")
+  gtoken=$(awk -F= '/^GTOKEN=/{print $2}' <<<"$out")
+  rtoken=$(awk -F= '/^RTOKEN=/{print $2}' <<<"$out")
+  if [[ -z "$user_pw" || -z "$gtoken" || -z "$rtoken" ]]; then
+    log_error "Self-hosted GitLab bootstrap incomplete: $(grep -v '=' <<<"$out" | tail -2)"
+    return 1
+  fi
+  store_secret "gitlab_user_${guser}_password" "$user_pw"
+  store_secret gitlab_runner_group_token "$gtoken"
+  GITLAB_RUNNER_TOKEN="$rtoken"
+  log_info "Self-hosted GitLab bootstrap complete (group token + runner token minted, user password in ${SECRETS_BACKEND})"
+}
+
 
 # ---------------------------------------------------------------------------
 # 2. Platform secrets
@@ -1512,8 +1646,13 @@ fi
 # namespace (homelab-core, -orchestrator, -docs, future repos); a project
 # runner is bound to one repo only.
 # ---------------------------------------------------------------------------
-if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; } || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; }; }; then
+if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; } || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; } || gitlab_selfhost_target; }; then
   log_info "=== Deploying GitLab Runner ==="
+
+  # Self-hosted instance: the fresh cycle wiped everything — mint the group,
+  # user, group token and runner token from the GitLab admin password before
+  # the usual token fallbacks run (they would reuse a gitlab.com token).
+  selfhost_gitlab_bootstrap || true
 
   # Fall back to the token file materialized by `bws-secrets.sh fetch`.
   if [[ -z "${GITLAB_RUNNER_TOKEN:-}" && -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]]; then
