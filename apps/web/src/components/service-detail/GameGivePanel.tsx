@@ -81,13 +81,13 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
       {open && (
         <div className="mt-4 space-y-3">
           {onlinePlayers.length === 0 ? (
-            <p className="text-sm text-zinc-400 italic">
+            <p className="text-sm text-zinc-500 italic">
               {t('services.warpsNoOnline', { defaultValue: 'no players online' })}
             </p>
           ) : (
             <>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                <span className="text-sm text-zinc-500 dark:text-zinc-500">
                   {t('services.warpsTeleportAs', { defaultValue: 'Player:' })}
                 </span>
                 <select
@@ -104,7 +104,7 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                <span className="text-sm text-zinc-500 dark:text-zinc-500">
                   {t('services.giveItem', { defaultValue: 'Item:' })}
                 </span>
                 <input
@@ -117,7 +117,7 @@ export function GameGivePanel({ serviceId }: { serviceId: string }) {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                <span className="text-sm text-zinc-500 dark:text-zinc-500">
                   {t('services.giveCount', { defaultValue: 'Count:' })}
                 </span>
                 <input

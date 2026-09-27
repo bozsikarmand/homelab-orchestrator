@@ -86,7 +86,7 @@ export default function Layout() {
   };
 
   return (
-    <div className="flex h-screen bg-zinc-50 dark:bg-zinc-950">
+    <div className="flex h-dvh bg-zinc-50 dark:bg-zinc-950">
       {/* Sidebar */}
       <aside className="w-60 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 flex flex-col">
         {/* Org switcher */}
@@ -100,11 +100,11 @@ export default function Layout() {
                 <div className="text-sm font-semibold text-zinc-900 dark:text-white truncate">
                   {currentOrg?.name || 'Homelab'}
                 </div>
-                <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                <div className="text-xs text-zinc-500 dark:text-zinc-500 truncate">
                   {currentOrg?.plan || 'FREE'}
                 </div>
               </div>
-              <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
+              <ChevronDown className="w-4 h-4 text-zinc-500 shrink-0" />
             </button>
 
             {orgMenuOpen && orgs.length > 1 && (
@@ -135,7 +135,7 @@ export default function Layout() {
         <nav className="flex-1 overflow-y-auto p-3 space-y-5">
           {navSections.map(({ label, items }) => (
             <div key={label}>
-              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-500">
                 {label}
               </p>
               <div className="space-y-0.5">
@@ -147,7 +147,7 @@ export default function Layout() {
                       'relative flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150',
                       isActive(path)
                         ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                        : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                     )}
                   >
                     {isActive(path) && (
@@ -166,7 +166,7 @@ export default function Layout() {
         <div className="p-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
           <button
             onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-600 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             {resolved === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             {resolved === 'dark' ? t('settings.themeLight') : t('settings.themeDark')}
@@ -177,12 +177,12 @@ export default function Layout() {
               <p className="text-sm font-medium text-zinc-900 dark:text-white truncate">
                 {user?.name}
               </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-500 truncate">{user?.email}</p>
             </div>
             <AlertBell />
             <button
               onClick={logout}
-              className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+              className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
               title={t('auth.logout')}
             >
               <LogOut className="w-4 h-4" />
@@ -231,7 +231,7 @@ function AlertBell() {
   return (
     <Link
       to="/monitoring"
-      className="relative p-1.5 text-zinc-400 hover:text-yellow-500 transition-colors"
+      className="relative p-1.5 text-zinc-500 hover:text-yellow-500 transition-colors"
       title={count > 0 ? t('monitoring.activeAlertsCount', { count }) : t('monitoring.noAlerts')}
     >
       <Bell className="w-4 h-4" />

@@ -28,6 +28,17 @@ body {
   @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100;
 }
 
+/* Accessibility: honor reduced-motion preferences globally. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Checkbox + radio custom styling for dark/light theme.
    Native browser checkboxes ignore background-color unless appearance
    is reset. We strip the native look and rebuild with CSS so both

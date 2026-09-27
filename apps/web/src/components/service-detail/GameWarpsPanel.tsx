@@ -286,7 +286,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
           <MapPin className="w-5 h-5" />
           {t('services.warpsTitle', { defaultValue: 'Saved locations (EssentialsX warps)' })}
           {warps && (
-            <span className="ml-1 text-zinc-400 text-sm font-normal">({warps.length})</span>
+            <span className="ml-1 text-zinc-500 text-sm font-normal">({warps.length})</span>
           )}
         </button>
         {open && (
@@ -304,9 +304,9 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
       {open && (
         <>
           {warps === null ? (
-            <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+            <p className="text-sm text-zinc-500">{t('common.loading')}</p>
           ) : warps.length === 0 ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">
               {t('services.noWarps', {
                 defaultValue:
                   'No warps saved yet. Use /setwarp <name> in-game to save your current location.',
@@ -328,11 +328,11 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                   online; the warp Teleport buttons fall through to a
                   toast in that case. */}
               <div className="mb-3 flex items-center gap-2 text-sm">
-                <span className="text-zinc-500 dark:text-zinc-400">
+                <span className="text-zinc-500 dark:text-zinc-500">
                   {t('services.warpsTeleportAs', { defaultValue: 'Teleport as:' })}
                 </span>
                 {onlinePlayers.length === 0 ? (
-                  <span className="text-zinc-400 italic">
+                  <span className="text-zinc-500 italic">
                     {t('services.warpsNoOnline', { defaultValue: 'no players online' })}
                   </span>
                 ) : (
@@ -368,7 +368,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                         className="flex-1 text-left p-3"
                       >
                         <div className="font-medium text-zinc-900 dark:text-white">{w.name}</div>
-                        <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                        <div className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
                           {w.world} · {w.x.toFixed(0)} / {w.y.toFixed(0)} / {w.z.toFixed(0)}
                         </div>
                       </button>
@@ -386,7 +386,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                                 defaultValue: 'Pick an online player first.',
                               })
                         }
-                        className="px-3 flex items-center justify-center text-accent-600 hover:bg-accent-600/10 disabled:text-zinc-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                        className="px-3 flex items-center justify-center text-accent-600 hover:bg-accent-600/10 disabled:text-zinc-500 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                       >
                         <Play className="w-4 h-4" />
                       </button>
@@ -409,7 +409,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                         {worldToDimension(mapCoords.world)} · {mapCoords.x}, {mapCoords.z}
                       </span>
                     ) : (
-                      <span className="text-zinc-400 italic">
+                      <span className="text-zinc-500 italic">
                         {t('services.coordsClickHint', {
                           defaultValue: 'Click a spot on the map to pick it',
                         })}
@@ -426,7 +426,7 @@ export function GameWarpsPanel({ serviceId }: { serviceId: string }) {
                         : t('services.coordsAction', { defaultValue: 'Teleport here' })}
                     </button>
                   </div>
-                  <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-500">
                     {t('services.coordsHint', {
                       defaultValue:
                         "Click a spot on the map — the marker's position appears here. Lands on the highest solid block, never inside a wall.",

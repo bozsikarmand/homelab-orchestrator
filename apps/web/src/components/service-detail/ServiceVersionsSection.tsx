@@ -51,7 +51,7 @@ export function ServiceVersionsSection({ serviceId }: { serviceId: string }) {
       {isLoading ? (
         <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : versions.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceDetail.noVersions')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('serviceDetail.noVersions')}</p>
       ) : (
         <ul className="space-y-2">
           {versions.map((v: any) => (

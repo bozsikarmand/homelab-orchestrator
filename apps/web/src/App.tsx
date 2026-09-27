@@ -69,7 +69,7 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
             API Unreachable
           </h2>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-500">
             Cannot connect to the backend API. Please check that the server is running.
           </p>
           <button
@@ -109,7 +109,7 @@ function ProtectedRoute() {
       <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-600 border-t-transparent" />
-          <span className="text-sm text-zinc-500 dark:text-zinc-400">{t('common.loading')}</span>
+          <span className="text-sm text-zinc-500 dark:text-zinc-500">{t('common.loading')}</span>
         </div>
       </div>
     );

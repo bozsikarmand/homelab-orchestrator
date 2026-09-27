@@ -79,7 +79,7 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : (
         <div className="space-y-4">
           {workspaces && workspaces.length > 0 ? (
@@ -110,7 +110,7 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">
               {t('apex.workspaces.noWorkspaces')}
             </p>
           )}
@@ -121,7 +121,7 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
             </h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                   {t('apex.workspaces.workspaceName')}
                 </label>
                 <input
@@ -133,7 +133,7 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                   {t('apex.workspaces.devUsername')}
                 </label>
                 <input
@@ -145,7 +145,7 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                   {t('apex.workspaces.devPassword')}
                 </label>
                 <input
@@ -157,7 +157,7 @@ export function ApexWorkspacesPanel({ serviceId }: { serviceId: string }) {
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                   {t('apex.workspaces.devEmail')}
                 </label>
                 <input

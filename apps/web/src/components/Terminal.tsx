@@ -185,12 +185,12 @@ export function Terminal({ serviceId, command, onClose }: TerminalProps) {
         <div className="flex items-center gap-3">
           <button
             onClick={() => xtermRef.current?.clear()}
-            className="text-zinc-400 hover:text-white text-sm"
+            className="text-zinc-500 hover:text-white text-sm"
           >
             {t('common.clear')}
           </button>
           {onClose && (
-            <button onClick={onClose} className="text-zinc-400 hover:text-white text-sm">
+            <button onClick={onClose} className="text-zinc-500 hover:text-white text-sm">
               {t('jobs.close')}
             </button>
           )}

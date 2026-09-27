@@ -73,7 +73,7 @@ export default function Topology() {
         <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
           {t('topology.title')}
         </h1>
-        <p className="text-zinc-500 dark:text-zinc-400">{t('topology.subtitle')}</p>
+        <p className="text-zinc-500 dark:text-zinc-500">{t('topology.subtitle')}</p>
       </div>
 
       {isLoading ? (

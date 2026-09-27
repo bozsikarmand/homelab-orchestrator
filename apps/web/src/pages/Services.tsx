@@ -197,7 +197,7 @@ export default function Services() {
           </div>
           <DependencyGraph nodes={graphData.nodes} edges={graphData.edges} />
           {graphData.order && (
-            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-500">
               {t('services.startupOrder')}:{' '}
               {graphData.order
                 .map((id) => graphData.nodes.find((n) => n.id === id)?.name || id)
@@ -209,14 +209,14 @@ export default function Services() {
 
       {allTags.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-zinc-500 dark:text-zinc-400">{t('services.tags')}:</span>
+          <span className="text-sm text-zinc-500 dark:text-zinc-500">{t('services.tags')}:</span>
           <button
             onClick={() => setTagFilter(null)}
             className={clsx(
               'px-2 py-1 text-xs rounded-full transition-colors',
               tagFilter === null
                 ? 'bg-accent-600 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700'
             )}
           >
             {t('common.all')}
@@ -229,7 +229,7 @@ export default function Services() {
                 'px-2 py-1 text-xs rounded-full transition-colors',
                 tagFilter === tag
                   ? 'bg-accent-600 text-white'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               )}
             >
               {tag}
@@ -299,8 +299,8 @@ export default function Services() {
         </div>
       ) : filteredServices.length === 0 ? (
         <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
-          <Boxes className="mx-auto h-12 w-12 text-zinc-400 dark:text-zinc-600" />
-          <p className="mt-3 text-zinc-500 dark:text-zinc-400">
+          <Boxes className="mx-auto h-12 w-12 text-zinc-500 dark:text-zinc-600" />
+          <p className="mt-3 text-zinc-500 dark:text-zinc-500">
             {tagFilter ? t('services.noServicesForTag') : t('services.noServices')}
           </p>
           <Link
@@ -352,7 +352,7 @@ export default function Services() {
                     {hasLogs && (
                       <button
                         onClick={toggleLogs}
-                        className="p-1 rounded-md text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                        className="p-1 rounded-md text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                         title={t('services.logs')}
                       >
                         {isExpanded ? (
@@ -365,7 +365,7 @@ export default function Services() {
                   </div>
                 </div>
 
-                <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+                <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-1">
                   {service.catalogSlug}
                 </p>
 
@@ -379,7 +379,7 @@ export default function Services() {
                           'px-2 py-0.5 text-[10px] rounded-full transition-colors',
                           tagFilter === tag
                             ? 'bg-accent-600 text-white'
-                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700'
                         )}
                       >
                         {tag}
@@ -389,14 +389,14 @@ export default function Services() {
                 )}
 
                 {service.ipAddress && (
-                  <div className="flex items-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+                  <div className="flex items-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-500 mb-4">
                     <Globe className="w-3.5 h-3.5" />
                     {service.ipAddress}
                   </div>
                 )}
 
                 {service.server && (
-                  <p className="text-xs text-zinc-400 dark:text-zinc-500 mb-4">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-4">
                     {service.server.name}
                   </p>
                 )}

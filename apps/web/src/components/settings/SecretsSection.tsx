@@ -204,7 +204,7 @@ export function SecretsSection() {
         </div>
       </div>
 
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-4">
         {t('settings.secretsDescription', {
           defaultValue:
             'Rotate platform secrets, external provider keys, OpenBao tokens and playit.gg secrets from one place.',
@@ -229,9 +229,9 @@ export function SecretsSection() {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('common.loading')}</p>
       ) : targets.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">
           {t('settings.noSecrets', { defaultValue: 'No rotatable secrets found.' })}
         </p>
       ) : (
@@ -243,7 +243,7 @@ export function SecretsSection() {
             >
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Key className="w-4 h-4 text-zinc-400" />
+                  <Key className="w-4 h-4 text-zinc-500" />
                   <h3 className="text-sm font-medium text-zinc-900 dark:text-white">
                     {target.name}
                   </h3>
@@ -261,17 +261,17 @@ export function SecretsSection() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
                   {target.description}
                 </p>
                 {target.currentPrefix && (
-                  <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1 font-mono">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1 font-mono">
                     {t('settings.currentValue', { defaultValue: 'Current' })}:{' '}
                     {target.currentPrefix}
                   </p>
                 )}
                 {target.affectedServices && target.affectedServices.length > 0 && (
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
                     {t('settings.affectedServices', { defaultValue: 'Affected services:' })}{' '}
                     {target.affectedServices.map((s) => s.name).join(', ')}
                   </p>
@@ -405,7 +405,7 @@ export function SecretsSection() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">{target.description}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-500">{target.description}</p>
                   </div>
                 </label>
               ))}

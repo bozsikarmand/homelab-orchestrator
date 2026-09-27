@@ -82,7 +82,7 @@ function MetricChart({
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between text-xs mb-1">
-        <span className="text-zinc-500 dark:text-zinc-400">{label}</span>
+        <span className="text-zinc-500 dark:text-zinc-500">{label}</span>
         <span className="font-medium text-zinc-900 dark:text-white">{last.toFixed(1)}%</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-16 overflow-visible">
@@ -381,7 +381,7 @@ export default function Monitoring() {
   if (isLoading) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
+        <Loader2 className="w-6 h-6 animate-spin text-zinc-500" />
       </div>
     );
   }
@@ -419,7 +419,7 @@ export default function Monitoring() {
           <div className="text-2xl font-bold text-zinc-900 dark:text-white">
             {summary?.services?.up ?? 0}/{summary?.services?.total ?? 0}
           </div>
-          <div className="text-xs text-zinc-400">{t('monitoring.up')}</div>
+          <div className="text-xs text-zinc-500">{t('monitoring.up')}</div>
         </div>
         <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4">
           <div className="text-xs text-zinc-500 mb-1">{t('monitoring.cpu')}</div>
@@ -451,7 +451,7 @@ export default function Monitoring() {
           >
             {alerts.length}
           </div>
-          <div className="text-xs text-zinc-400">{t('monitoring.firing')}</div>
+          <div className="text-xs text-zinc-500">{t('monitoring.firing')}</div>
         </div>
       </div>
 
@@ -466,7 +466,7 @@ export default function Monitoring() {
         <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {sslLoading ? (
             <div className="px-4 py-6 text-center">
-              <Loader2 className="w-5 h-5 animate-spin mx-auto text-zinc-400" />
+              <Loader2 className="w-5 h-5 animate-spin mx-auto text-zinc-500" />
             </div>
           ) : sslData?.checks && sslData.checks.length > 0 ? (
             sslData.checks.map((check: any) => (
@@ -502,7 +502,7 @@ export default function Monitoring() {
               </div>
             ))
           ) : (
-            <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+            <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
               {t('monitoring.noSsl', { defaultValue: 'No SSL checks available' })}
             </div>
           )}
@@ -577,7 +577,7 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('monitoring.noScans', { defaultValue: 'No security scans yet' })}
               </div>
             )}
@@ -640,7 +640,7 @@ export default function Monitoring() {
               <div className="flex gap-2 justify-end">
                 <button
                   onClick={() => setShowIncidentForm(false)}
-                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
                 >
                   {t('common.cancel')}
                 </button>
@@ -681,7 +681,7 @@ export default function Monitoring() {
                   <button
                     onClick={() => deleteIncidentMutation.mutate(inc.id)}
                     disabled={deleteIncidentMutation.isPending}
-                    className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                    className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                     title={t('common.delete')}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -689,7 +689,7 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('monitoring.noIncidents', { defaultValue: 'No incidents' })}
               </div>
             )}
@@ -741,7 +741,7 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('monitoring.noCtLogs', { defaultValue: 'No CT log monitors' })}
               </div>
             )}
@@ -823,7 +823,7 @@ export default function Monitoring() {
               <div className="flex gap-2 justify-end">
                 <button
                   onClick={() => setShowFirewallForm(false)}
-                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
                 >
                   {t('common.cancel')}
                 </button>
@@ -869,7 +869,7 @@ export default function Monitoring() {
                   <button
                     onClick={() => deleteFirewallMutation.mutate(rule.id)}
                     disabled={deleteFirewallMutation.isPending}
-                    className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                    className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                     title={t('common.delete')}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -877,7 +877,7 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('monitoring.noFirewallRules', { defaultValue: 'No firewall rules' })}
               </div>
             )}
@@ -921,7 +921,7 @@ export default function Monitoring() {
                     'px-2 py-1 text-xs rounded transition-colors',
                     uptimeDays === d
                       ? 'bg-accent-600 text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700'
                   )}
                 >
                   {d}d
@@ -960,7 +960,7 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('monitoring.noUptime', { defaultValue: 'No uptime data yet' })}
               </div>
             )}
@@ -984,7 +984,7 @@ export default function Monitoring() {
                     'px-2 py-1 text-xs rounded transition-colors',
                     resourceHours === h
                       ? 'bg-accent-600 text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700'
                   )}
                 >
                   {h >= 24 ? `${h / 24}d` : `${h}h`}
@@ -1205,7 +1205,7 @@ export default function Monitoring() {
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setShowRuleForm(false)}
-                className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
               >
                 {t('common.cancel')}
               </button>
@@ -1227,7 +1227,7 @@ export default function Monitoring() {
                   <span className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
                     {r.name}
                   </span>
-                  <span className="shrink-0 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                  <span className="shrink-0 font-mono text-xs text-zinc-500 dark:text-zinc-500">
                     {r.metric} {r.operator} {r.threshold} · {t('monitoring.cooldown')}{' '}
                     {r.cooldownMinutes}m
                   </span>
@@ -1241,7 +1241,7 @@ export default function Monitoring() {
                         'h-4 rounded border px-1.5 text-[10px] font-medium transition-colors',
                         (r.channels ?? []).includes(ch)
                           ? 'border-accent-300 bg-accent-50 text-accent-700 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-300'
-                          : 'border-zinc-200 text-zinc-400 hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-500 dark:hover:border-zinc-600'
+                          : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-500 dark:hover:border-zinc-600'
                       )}
                     >
                       {ch}
@@ -1266,7 +1266,7 @@ export default function Monitoring() {
               <button
                 onClick={() => deleteRuleMutation.mutate(r.id)}
                 disabled={deleteRuleMutation.isPending}
-                className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                 title={t('common.delete')}
               >
                 <Trash2 className="w-4 h-4" />
@@ -1326,7 +1326,7 @@ export default function Monitoring() {
               <div className="flex gap-2 justify-end">
                 <button
                   onClick={() => setShowWindowForm(false)}
-                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
                 >
                   {t('common.cancel')}
                 </button>
@@ -1366,7 +1366,7 @@ export default function Monitoring() {
                   <button
                     onClick={() => deleteWindowMutation.mutate(w.id)}
                     disabled={deleteWindowMutation.isPending}
-                    className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                    className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                     title={t('common.delete')}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1374,7 +1374,7 @@ export default function Monitoring() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('monitoring.noWindows', { defaultValue: 'No maintenance windows' })}
               </div>
             )}

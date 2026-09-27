@@ -88,7 +88,7 @@ export function NotificationChannels() {
 
   const inputClass =
     'w-full px-3 py-1.5 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white';
-  const labelClass = 'block text-xs text-zinc-500 dark:text-zinc-400 mb-1';
+  const labelClass = 'block text-xs text-zinc-500 dark:text-zinc-500 mb-1';
   const testBtn = (channel: string, configured: boolean) => (
     <button
       type="button"

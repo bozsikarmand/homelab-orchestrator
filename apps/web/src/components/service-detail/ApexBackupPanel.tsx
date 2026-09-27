@@ -85,7 +85,7 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
       <div className="space-y-4">
         <div className="space-y-3">
           <div>
-            <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
               {t('apex.backup.method')}
             </label>
             <select
@@ -136,7 +136,7 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
             {t('apex.backup.recentBackups')}
           </h3>
           {isLoading ? (
-            <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+            <p className="text-sm text-zinc-500">{t('common.loading')}</p>
           ) : backups && backups.length > 0 ? (
             <ul className="space-y-2">
               {backups.map((b) => (
@@ -169,7 +169,7 @@ export function ApexBackupPanel({ serviceId }: { serviceId: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('apex.backup.noBackups')}</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('apex.backup.noBackups')}</p>
           )}
         </div>
       </div>

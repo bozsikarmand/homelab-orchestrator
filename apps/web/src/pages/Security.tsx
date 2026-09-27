@@ -66,9 +66,9 @@ function SessionsSection() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('common.loading')}</p>
       ) : sessions.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('security.noSessions')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('security.noSessions')}</p>
       ) : (
         <div className="space-y-3">
           {sessions.map((session: any) => (
@@ -80,14 +80,14 @@ function SessionsSection() {
                 <p className="text-sm font-medium text-zinc-900 dark:text-white">
                   {session.userAgent || t('security.unknownDevice')}
                 </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs text-zinc-500 dark:text-zinc-500">
                   {session.ipAddress || '-'} · {new Date(session.createdAt).toLocaleString()}
                 </p>
               </div>
               <button
                 onClick={() => revokeMutation.mutate(session.id)}
                 disabled={revokeMutation.isPending}
-                className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                 title={t('security.revokeSession')}
               >
                 <Trash2 className="w-4 h-4" />
@@ -164,14 +164,14 @@ function MfaSection({ userId }: { userId?: string }) {
 
       {enrolling && enrollData ? (
         <div className="space-y-4">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{t('security.mfaScanQR')}</p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-500">{t('security.mfaScanQR')}</p>
 
           <div className="flex justify-center">
             <img src={enrollData.qrCode} alt="QR Code" className="w-48 h-48 rounded-lg" />
           </div>
 
           <div className="bg-zinc-50 dark:bg-zinc-800 rounded-lg p-3">
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+            <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-1">
               {t('security.mfaManualKey')}
             </p>
             <code className="text-sm font-mono text-zinc-900 dark:text-white break-all">
@@ -201,7 +201,7 @@ function MfaSection({ userId }: { userId?: string }) {
                 setEnrollData(null);
                 setCode('');
               }}
-              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
+              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-500 hover:text-zinc-800"
             >
               {t('common.cancel')}
             </button>
@@ -227,7 +227,7 @@ function MfaSection({ userId }: { userId?: string }) {
                     <p className="text-sm font-medium text-zinc-900 dark:text-white">
                       {method.name}
                     </p>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-500">
                       TOTP — {t('security.mfaAdded')}{' '}
                       {new Date(method.createdAt).toLocaleDateString()}
                     </p>
@@ -235,7 +235,7 @@ function MfaSection({ userId }: { userId?: string }) {
                   <button
                     onClick={() => removeMutation.mutate(method.id)}
                     disabled={removeMutation.isPending}
-                    className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                    className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -246,7 +246,7 @@ function MfaSection({ userId }: { userId?: string }) {
               </p>
             </>
           ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">
               {t('security.mfaNotEnabled')}
             </p>
           )}
@@ -327,7 +327,7 @@ function ScopeSelector({
       <div className="space-y-3 max-h-60 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 p-3">
         {Object.entries(byResource).map(([resource, resourceScopes]) => (
           <div key={resource}>
-            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-500 mb-1">
               {resource}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -338,7 +338,7 @@ function ScopeSelector({
                     'inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-colors',
                     selected.includes(scope)
                       ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300'
-                      : 'border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                      : 'border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                   )}
                 >
                   <input
@@ -505,7 +505,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
           <div className="flex gap-2">
             <button
               onClick={() => setCreating(false)}
-              className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+              className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
             >
               {t('common.cancel')}
             </button>
@@ -528,7 +528,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
 
       {/* Key list */}
       {apiKeys.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('security.noApiKeys')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('security.noApiKeys')}</p>
       ) : (
         <div className="space-y-2">
           {apiKeys.map((key: any) => (
@@ -538,7 +538,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-zinc-900 dark:text-white">{key.name}</p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-500 flex flex-wrap items-center gap-1">
                   <code>{key.keyPrefix}...</code>
                   {key.lastUsedAt && (
                     <span>
@@ -563,7 +563,7 @@ function ApiKeysSection({ orgId }: { orgId: string }) {
               <button
                 onClick={() => deleteMutation.mutate(key.id)}
                 disabled={deleteMutation.isPending}
-                className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -603,7 +603,7 @@ function OrgMfaSection({ orgId }: { orgId: string }) {
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
             {t('security.orgMfa')}
           </h2>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-500">
             {t('security.orgMfaDescription')}
           </p>
         </div>
@@ -721,7 +721,7 @@ function SsoSection({ orgId }: { orgId: string }) {
           <div className="flex gap-2 pt-2">
             <button
               onClick={() => setEditing(false)}
-              className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+              className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
             >
               {t('common.cancel')}
             </button>
@@ -738,7 +738,7 @@ function SsoSection({ orgId }: { orgId: string }) {
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('security.ssoDescription')}</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('security.ssoDescription')}</p>
           <div className="flex gap-2">
             <button
               onClick={() => setEditing(true)}
@@ -819,7 +819,7 @@ function NotificationSection() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('common.loading')}</p>
       ) : (
         <div className="space-y-4">
           <div className="space-y-2">

@@ -58,7 +58,7 @@ export function ServiceDependenciesSection({
         {t('services.dependencies')}
       </h2>
       {available.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">
           {t('services.noDependenciesAvailable', { defaultValue: 'No other services available' })}
         </p>
       ) : (

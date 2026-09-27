@@ -92,7 +92,7 @@ export default function ForgotPassword() {
             </div>
           ) : step === 'request' ? (
             <form onSubmit={handleRequest} className="space-y-4">
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-500">
                 {t('auth.resetInstructions')}
               </p>
               <div>

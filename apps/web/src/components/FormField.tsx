@@ -38,7 +38,7 @@ export function InputField({
       <label htmlFor={name} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
         {required && <span className="text-red-500 ml-1">*</span>}
-        {hint && <span className="ml-2 text-xs text-zinc-400 font-normal">{hint}</span>}
+        {hint && <span className="ml-2 text-xs text-zinc-500 font-normal">{hint}</span>}
       </label>
       <input
         id={name}
@@ -78,7 +78,7 @@ export function SelectField({
       <label htmlFor={name} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
         {required && <span className="text-red-500 ml-1">*</span>}
-        {hint && <span className="ml-2 text-xs text-zinc-400 font-normal">{hint}</span>}
+        {hint && <span className="ml-2 text-xs text-zinc-500 font-normal">{hint}</span>}
       </label>
       <select
         id={name}
@@ -121,7 +121,7 @@ export function TextareaField({
       <label htmlFor={name} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
         {required && <span className="text-red-500 ml-1">*</span>}
-        {hint && <span className="ml-2 text-xs text-zinc-400 font-normal">{hint}</span>}
+        {hint && <span className="ml-2 text-xs text-zinc-500 font-normal">{hint}</span>}
       </label>
       <textarea
         id={name}

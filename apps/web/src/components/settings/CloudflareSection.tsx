@@ -106,7 +106,7 @@ export function CloudflareSection() {
         <Cloud className="w-5 h-5" />
         {t('settings.cloudflare.title')}
       </h2>
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-4">
         {t('settings.cloudflare.description')}
       </p>
 
@@ -123,7 +123,7 @@ export function CloudflareSection() {
               placeholder={t('settings.cloudflare.apiTokenPlaceholder')}
               className={inputClass}
             />
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-500">
               {t('settings.cloudflare.apiTokenHelp')}{' '}
               <a
                 href="https://dash.cloudflare.com/profile/api-tokens"
@@ -216,16 +216,16 @@ export function CloudflareSection() {
                   <div key={i} className="flex items-center justify-between px-3 py-2">
                     <span className="text-zinc-900 dark:text-white font-mono">
                       {rule.hostname || (
-                        <span className="text-zinc-400 italic">
+                        <span className="text-zinc-500 italic">
                           {t('settings.cloudflare.catchAll')}
                         </span>
                       )}
                     </span>
-                    <span className="text-zinc-500 dark:text-zinc-400">{rule.service}</span>
+                    <span className="text-zinc-500 dark:text-zinc-500">{rule.service}</span>
                   </div>
                 ))}
               </div>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-500">
                 {t('settings.cloudflare.ingressManaged')}
               </p>
             </div>

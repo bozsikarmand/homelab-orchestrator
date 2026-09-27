@@ -98,20 +98,20 @@ function CurrentPlan({ planData, orgId }: { planData: any; orgId: string }) {
 
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('billing.servers')}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-500">{t('billing.servers')}</p>
           <p className="text-lg font-semibold text-zinc-900 dark:text-white">
             {planData.usage.servers}
-            <span className="text-sm text-zinc-500 dark:text-zinc-400">
+            <span className="text-sm text-zinc-500 dark:text-zinc-500">
               {' / '}
               {planData.limits.maxServers === -1 ? '∞' : planData.limits.maxServers}
             </span>
           </p>
         </div>
         <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('billing.services')}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-500">{t('billing.services')}</p>
           <p className="text-lg font-semibold text-zinc-900 dark:text-white">
             {planData.usage.services}
-            <span className="text-sm text-zinc-500 dark:text-zinc-400">
+            <span className="text-sm text-zinc-500 dark:text-zinc-500">
               {' / '}
               {planData.limits.maxServices === -1 ? '∞' : planData.limits.maxServices}
             </span>
@@ -190,11 +190,11 @@ function PlanComparison({
               )}
             >
               <div className="flex items-center gap-2 mb-2">
-                <Zap className={clsx('w-4 h-4', isCurrent ? 'text-accent-600' : 'text-zinc-400')} />
+                <Zap className={clsx('w-4 h-4', isCurrent ? 'text-accent-600' : 'text-zinc-500')} />
                 <h3 className="font-semibold text-zinc-900 dark:text-white">{plan.plan}</h3>
               </div>
 
-              <div className="text-sm text-zinc-500 dark:text-zinc-400 mb-3">
+              <div className="text-sm text-zinc-500 dark:text-zinc-500 mb-3">
                 {plan.maxServers === -1 ? t('billing.unlimited') : plan.maxServers}{' '}
                 {t('billing.servers').toLowerCase()}
                 {' / '}
@@ -206,7 +206,7 @@ function PlanComparison({
                 {plan.features.map((f: string) => (
                   <li
                     key={f}
-                    className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400"
+                    className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-500"
                   >
                     <Check className="w-3 h-3 text-green-500 shrink-0" />
                     {featureLabels[f] || f}
@@ -269,18 +269,18 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
 
           <dl className="text-sm space-y-2">
             <div className="flex justify-between">
-              <dt className="text-zinc-500 dark:text-zinc-400">{t('billing.licensePlan')}</dt>
+              <dt className="text-zinc-500 dark:text-zinc-500">{t('billing.licensePlan')}</dt>
               <dd className="font-medium text-zinc-900 dark:text-white">{licenseData.plan}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-zinc-500 dark:text-zinc-400">{t('billing.licenseExpires')}</dt>
+              <dt className="text-zinc-500 dark:text-zinc-500">{t('billing.licenseExpires')}</dt>
               <dd className="font-medium text-zinc-900 dark:text-white">
                 {licenseData.expiresAt ? new Date(licenseData.expiresAt).toLocaleDateString() : '-'}
               </dd>
             </div>
             {licenseData.daysRemaining !== null && (
               <div className="flex justify-between">
-                <dt className="text-zinc-500 dark:text-zinc-400">{t('billing.licenseDaysLeft')}</dt>
+                <dt className="text-zinc-500 dark:text-zinc-500">{t('billing.licenseDaysLeft')}</dt>
                 <dd
                   className={clsx(
                     'font-medium',
@@ -306,7 +306,7 @@ function LicenseSection({ licenseData, orgId }: { licenseData: any; orgId: strin
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-500">
             {t('billing.licenseDescription')}
           </p>
 

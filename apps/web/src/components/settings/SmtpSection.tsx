@@ -60,7 +60,7 @@ export function SmtpSection() {
             </span>
           )}
           {!config?.configured && (
-            <span className="flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-500">
               <XCircle className="w-3.5 h-3.5" />
               {t('settings.smtp.notConfigured')}
             </span>
@@ -71,19 +71,19 @@ export function SmtpSection() {
       {!editing && config?.configured && (
         <div className="text-sm space-y-2">
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.host')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('settings.smtp.host')}</span>
             <span className="font-mono text-zinc-900 dark:text-white">{config.host}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.port')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('settings.smtp.port')}</span>
             <span className="font-mono text-zinc-900 dark:text-white">{config.port}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.user')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('settings.smtp.user')}</span>
             <span className="font-mono text-zinc-900 dark:text-white">{config.user}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.smtp.from')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('settings.smtp.from')}</span>
             <span className="text-zinc-900 dark:text-white">{config.from}</span>
           </div>
           <div className="flex justify-end gap-2 mt-3">
@@ -187,7 +187,7 @@ export function SmtpSection() {
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
+              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-500 hover:text-zinc-800"
             >
               {t('common.cancel')}
             </button>

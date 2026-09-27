@@ -91,7 +91,7 @@ export function EmailStep({ onNext, onBack }: EmailStepProps) {
           <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
             {t('setup.emailTitle')}
           </h2>
-          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.emailDesc')}</p>
+          <p className="text-zinc-600 dark:text-zinc-500">{t('setup.emailDesc')}</p>
         </div>
       </div>
 

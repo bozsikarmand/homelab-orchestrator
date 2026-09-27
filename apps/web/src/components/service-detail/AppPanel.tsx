@@ -114,7 +114,7 @@ export function AppPanel({
       <div className="space-y-2 text-sm">
         {config.git_repo_url && (
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('app.repo')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('app.repo')}</span>
             <span className="font-mono text-xs text-zinc-900 dark:text-white">
               {config.git_repo_url} ({config.git_branch || 'main'})
             </span>
@@ -122,13 +122,13 @@ export function AppPanel({
         )}
         {sha && (
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('app.currentCommit')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('app.currentCommit')}</span>
             <span className="font-mono text-xs text-zinc-900 dark:text-white">{sha}</span>
           </div>
         )}
         {outputs.app_port_host && (
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('app.hostPort')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('app.hostPort')}</span>
             <span className="font-mono text-xs text-zinc-900 dark:text-white">
               {outputs.app_port_host}
             </span>
@@ -136,7 +136,7 @@ export function AppPanel({
         )}
         {config.hostname && (
           <div className="flex justify-between items-center">
-            <span className="text-zinc-500 dark:text-zinc-400">URL</span>
+            <span className="text-zinc-500 dark:text-zinc-500">URL</span>
             <a
               href={`https://${config.hostname}`}
               target="_blank"
@@ -184,7 +184,7 @@ export function AppPanel({
             {outputs.previews.map((p) => (
               <li key={p.pr} className="flex items-center justify-between text-xs">
                 <span className="text-zinc-600 dark:text-zinc-300">
-                  PR #{p.pr} <span className="font-mono text-zinc-400">({p.sha.slice(0, 8)})</span>
+                  PR #{p.pr} <span className="font-mono text-zinc-500">({p.sha.slice(0, 8)})</span>
                 </span>
                 <div className="flex items-center gap-2">
                   {p.jobId && (
@@ -223,11 +223,11 @@ export function AppPanel({
               </div>
               <div className="max-h-48 overflow-y-auto font-mono text-[10px] text-zinc-700 dark:text-zinc-300 space-y-0.5">
                 {previewLogs.logs.length === 0 ? (
-                  <span className="text-zinc-400">{t('app.noLogs')}</span>
+                  <span className="text-zinc-500">{t('app.noLogs')}</span>
                 ) : (
                   previewLogs.logs.map((log) => (
                     <div key={log.id}>
-                      <span className="text-zinc-400">
+                      <span className="text-zinc-500">
                         [{new Date(log.createdAt).toLocaleTimeString()}]
                       </span>{' '}
                       <span
@@ -256,7 +256,7 @@ export function AppPanel({
         <div className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white mb-1">
           <Webhook className="w-4 h-4" /> {t('app.webhook')}
         </div>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">{t('app.webhookDesc')}</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2">{t('app.webhookDesc')}</p>
         {webhookPath ? (
           <div className="flex items-center gap-2">
             <code className="flex-1 text-xs font-mono bg-zinc-50 dark:bg-zinc-800 rounded px-2 py-1.5 truncate text-zinc-800 dark:text-zinc-200">

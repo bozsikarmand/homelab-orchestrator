@@ -158,7 +158,7 @@ export default function Audit() {
         </div>
       ) : logs.length === 0 ? (
         <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
-          <p className="text-zinc-500 dark:text-zinc-400">{t('common.noResults')}</p>
+          <p className="text-zinc-500 dark:text-zinc-500">{t('common.noResults')}</p>
         </div>
       ) : (
         <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
@@ -173,7 +173,7 @@ export default function Audit() {
                 ].map((h) => (
                   <th
                     key={h}
-                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-500"
                   >
                     {h}
                   </th>
@@ -190,14 +190,14 @@ export default function Audit() {
                       })}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-500">
                     {log.userEmail || '-'}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-500">
                     {log.resource}
                     {log.resourceId ? ` (${log.resourceId.slice(0, 8)}...)` : ''}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-500">
                     {formatDistanceToNow(new Date(log.createdAt), t)}
                   </td>
                 </tr>

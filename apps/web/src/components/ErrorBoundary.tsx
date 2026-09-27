@@ -36,7 +36,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
             <ErrorBoundaryText />
           </h2>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-500">
             {this.state.error?.message}
           </p>
         </div>

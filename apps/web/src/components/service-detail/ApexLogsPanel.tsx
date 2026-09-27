@@ -16,7 +16,7 @@ const LEVEL_COLORS: Record<string, string> = {
   ERROR: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
   WARN: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
   INFO: 'bg-accent-100 text-accent-700 dark:bg-accent-900/40 dark:text-accent-400',
-  DEBUG: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400',
+  DEBUG: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-500',
 };
 
 export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
@@ -138,16 +138,16 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {activeQuery.isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : mode === 'aggregated' ? (
         logsQuery.data && logsQuery.data.length > 0 ? (
           <div className="max-h-96 overflow-y-auto space-y-1">
             {logsQuery.data.map((log) => (
               <div key={log.id} className="flex items-start gap-2 text-xs font-mono">
-                <span className="shrink-0 text-zinc-400">
+                <span className="shrink-0 text-zinc-500">
                   {new Date(log.loggedAt).toLocaleString()}
                 </span>
-                <span className="shrink-0 px-1.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+                <span className="shrink-0 px-1.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500">
                   {log.source}
                 </span>
                 <span
@@ -160,14 +160,14 @@ export function ApexLogsPanel({ serviceId }: { serviceId: string }) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('apex.logs.noLogs')}</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('apex.logs.noLogs')}</p>
         )
       ) : liveQuery.data && liveQuery.data.length > 0 ? (
         <pre className="max-h-96 overflow-y-auto rounded-lg bg-zinc-50 dark:bg-zinc-950 p-3 text-xs font-mono text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap break-all">
           {liveQuery.data.join('\n')}
         </pre>
       ) : (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('apex.logs.noLogs')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('apex.logs.noLogs')}</p>
       )}
     </div>
   );

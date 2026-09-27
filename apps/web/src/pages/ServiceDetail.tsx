@@ -424,7 +424,7 @@ export default function ServiceDetail() {
   if (isLoading) return <CardSkeleton />;
 
   const service = data?.service;
-  if (!service) return <p className="text-zinc-500 dark:text-zinc-400">{t('services.notFound')}</p>;
+  if (!service) return <p className="text-zinc-500 dark:text-zinc-500">{t('services.notFound')}</p>;
 
   const outputs = service.outputs as Record<string, any> | null;
 
@@ -432,7 +432,7 @@ export default function ServiceDetail() {
     <div>
       <Link
         to="/"
-        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 mb-6"
+        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-500 hover:text-zinc-700 mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
@@ -441,7 +441,7 @@ export default function ServiceDetail() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{service.name}</h1>
-          <p className="text-zinc-500 dark:text-zinc-400">
+          <p className="text-zinc-500 dark:text-zinc-500">
             {service.catalogSlug} &middot; {service.ipAddress || t('services.noIp')}
           </p>
         </div>
@@ -579,15 +579,15 @@ export default function ServiceDetail() {
           </h2>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-zinc-500 dark:text-zinc-400">{t('services.server')}</dt>
+              <dt className="text-zinc-500 dark:text-zinc-500">{t('services.server')}</dt>
               <dd className="text-zinc-900 dark:text-white">{service.server?.name}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-zinc-500 dark:text-zinc-400">{t('services.vmId')}</dt>
+              <dt className="text-zinc-500 dark:text-zinc-500">{t('services.vmId')}</dt>
               <dd className="text-zinc-900 dark:text-white">{service.vmId ?? '-'}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-zinc-500 dark:text-zinc-400">{t('services.ip')}</dt>
+              <dt className="text-zinc-500 dark:text-zinc-500">{t('services.ip')}</dt>
               <dd className="text-zinc-900 dark:text-white">{service.ipAddress ?? '-'}</dd>
             </div>
           </dl>
@@ -605,7 +605,7 @@ export default function ServiceDetail() {
             <dl className="space-y-3 text-sm">
               {Object.entries(outputs).map(([k, v]) => (
                 <div key={k} className="flex justify-between">
-                  <dt className="text-zinc-500 dark:text-zinc-400">{k}</dt>
+                  <dt className="text-zinc-500 dark:text-zinc-500">{k}</dt>
                   <dd className="text-zinc-900 dark:text-white font-mono text-xs">
                     {typeof v === 'object' ? JSON.stringify((v as any).value ?? v) : String(v)}
                   </dd>
@@ -687,7 +687,7 @@ export default function ServiceDetail() {
                       </button>
                     </div>
                   </div>
-                  <pre className="text-xs font-mono text-zinc-600 dark:text-zinc-400 whitespace-pre-wrap break-all">
+                  <pre className="text-xs font-mono text-zinc-600 dark:text-zinc-500 whitespace-pre-wrap break-all">
                     {visibleKeys.has(key)
                       ? typeof value === 'object'
                         ? JSON.stringify(value, null, 2)
@@ -701,7 +701,7 @@ export default function ServiceDetail() {
                 <div className="space-y-4">
                   {passwords && Object.keys(passwords).length > 0 && (
                     <>
-                      <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                      <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-500 uppercase tracking-wider">
                         {t('services.passwords')}
                       </h3>
                       {Object.entries(passwords).map(([k, v]) => renderCredItem(k, v))}
@@ -710,7 +710,7 @@ export default function ServiceDetail() {
                   {Object.keys(postDeployCreds).length > 0 && (
                     <>
                       {passwords && (
-                        <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mt-4">
+                        <h3 className="text-sm font-medium text-zinc-500 dark:text-zinc-500 uppercase tracking-wider mt-4">
                           {t('services.serviceData')}
                         </h3>
                       )}
@@ -721,7 +721,7 @@ export default function ServiceDetail() {
               );
             })()}
           {showCredentials && !credentials && (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">
               {t('services.noCredentials')}
             </p>
           )}
@@ -735,7 +735,7 @@ export default function ServiceDetail() {
           style={{ height: '400px' }}
         >
           <Suspense
-            fallback={<div className="p-4 text-zinc-400">{t('services.loadingTerminal')}</div>}
+            fallback={<div className="p-4 text-zinc-500">{t('services.loadingTerminal')}</div>}
           >
             <Terminal serviceId={service.id} onClose={() => setShowTerminal(false)} />
           </Suspense>
@@ -1079,7 +1079,7 @@ export default function ServiceDetail() {
               {t('services.ingressEnabled', { defaultValue: 'Allow ingress' })}
             </label>
             <div>
-              <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-sm text-zinc-500 dark:text-zinc-500 mb-1">
                 {t('services.allowedServices', { defaultValue: 'Allowed caller services' })}
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -1169,7 +1169,7 @@ export default function ServiceDetail() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-500">
                 {t('services.noTfStateSnapshots', { defaultValue: 'No state snapshots' })}
               </p>
             )}
@@ -1230,7 +1230,7 @@ export default function ServiceDetail() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-500">
                 {t('services.noVulnerabilityReports', { defaultValue: 'No vulnerability reports' })}
               </p>
             )}
@@ -1373,7 +1373,7 @@ export default function ServiceDetail() {
                     )}
                   </div>
                   {r.driftDetected && r.diffs && (
-                    <div className="text-xs text-zinc-600 dark:text-zinc-400">
+                    <div className="text-xs text-zinc-600 dark:text-zinc-500">
                       {(r.diffs as any[]).length}{' '}
                       {t('services.diffs', { defaultValue: 'differences' })}
                     </div>
@@ -1381,7 +1381,7 @@ export default function ServiceDetail() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-500">
                 {t('services.noDriftReports', { defaultValue: 'No drift reports' })}
               </p>
             )}

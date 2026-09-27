@@ -61,7 +61,7 @@ export function ServiceCredentialVersionsSection({ serviceId }: { serviceId: str
           <CardSkeleton />
         </div>
       ) : versions.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">
           {t('serviceDetail.noCredentialVersions', {
             defaultValue: 'No saved credential versions',
           })}

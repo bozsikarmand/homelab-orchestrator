@@ -91,7 +91,7 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
           <UserCheck className="w-5 h-5" />
           {t('services.whitelistTitle', { defaultValue: 'Whitelist' })}
           {players && (
-            <span className="ml-1 text-zinc-400 text-sm font-normal">({players.length})</span>
+            <span className="ml-1 text-zinc-500 text-sm font-normal">({players.length})</span>
           )}
         </button>
         {open && (
@@ -114,7 +114,7 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
               <div className="font-medium text-zinc-900 dark:text-white">
                 {t('services.whitelistEnforce', { defaultValue: 'Enforce whitelist' })}
               </div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              <div className="text-xs text-zinc-500 dark:text-zinc-500 mt-0.5">
                 {enabled
                   ? t('services.whitelistEnforcedHint', {
                       defaultValue: 'Only listed players can join.',
@@ -162,9 +162,9 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
 
           {/* Player list */}
           {players === null ? (
-            <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+            <p className="text-sm text-zinc-500">{t('common.loading')}</p>
           ) : players.length === 0 ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">
               {t('services.whitelistEmpty', { defaultValue: 'No players on the whitelist yet.' })}
             </p>
           ) : (
@@ -176,7 +176,7 @@ export function GameWhitelistPanel({ serviceId }: { serviceId: string }) {
                 >
                   <div>
                     <div className="font-medium text-zinc-900 dark:text-white">{p.name}</div>
-                    {p.uuid && <div className="text-xs text-zinc-400 font-mono">{p.uuid}</div>}
+                    {p.uuid && <div className="text-xs text-zinc-500 font-mono">{p.uuid}</div>}
                   </div>
                   <button
                     onClick={() => removePlayer(p.name)}

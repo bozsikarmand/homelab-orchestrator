@@ -84,19 +84,19 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {targetsQuery.isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : targetsQuery.isError ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceLogs.unavailable')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('serviceLogs.unavailable')}</p>
       ) : !selected ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceLogs.noTarget')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('serviceLogs.noTarget')}</p>
       ) : logsQuery.isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : logsQuery.data && logsQuery.data.length > 0 ? (
         <pre className="max-h-96 overflow-y-auto rounded-lg bg-zinc-50 dark:bg-zinc-950 p-3 text-xs font-mono text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap break-all">
           {logsQuery.data.join('\n')}
         </pre>
       ) : (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceLogs.noLogs')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('serviceLogs.noLogs')}</p>
       )}
     </div>
   );

@@ -227,7 +227,7 @@ function SearchableMultiSelect({
         {v.label}
       </label>
       {v.description && (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">{v.description}</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2">{v.description}</p>
       )}
       {selected.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
@@ -268,7 +268,7 @@ function SearchableMultiSelect({
               <div className="px-3 py-2 text-xs text-zinc-500">Loading popular…</div>
             )}
             {!query.trim() && popular !== null && popular.length > 0 && (
-              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-zinc-400 border-b border-zinc-200 dark:border-zinc-700">
+              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-zinc-500 border-b border-zinc-200 dark:border-zinc-700">
                 {t('marketplace.mostPopular')}
               </div>
             )}
@@ -430,7 +430,7 @@ function UnifiedPluginSearch({
         {v.label}
       </label>
       {v.description && (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">{v.description}</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2">{v.description}</p>
       )}
       {allSelected.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
@@ -472,7 +472,7 @@ function UnifiedPluginSearch({
               <div className="px-3 py-2 text-xs text-zinc-500">Loading popular…</div>
             )}
             {!query.trim() && popular !== null && popular.length > 0 && (
-              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-zinc-400 border-b border-zinc-200 dark:border-zinc-700">
+              <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-zinc-500 border-b border-zinc-200 dark:border-zinc-700">
                 {t('marketplace.mostPopular')} (Spiget + Modrinth)
               </div>
             )}
@@ -577,7 +577,7 @@ function ConfigField({
           {v.label}
         </label>
         {v.description && (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">{v.description}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2">{v.description}</p>
         )}
         <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-2">
           {v.options?.map((opt: any) => {
@@ -875,7 +875,7 @@ export default function Marketplace() {
           {t('marketplace.title')}
         </h1>
         <div className="mt-4 relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
           <input
             type="text"
             value={search}
@@ -894,8 +894,8 @@ export default function Marketplace() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
-          <Database className="mx-auto h-12 w-12 text-zinc-400 dark:text-zinc-600" />
-          <p className="mt-3 text-zinc-500 dark:text-zinc-400">{t('common.noResults')}</p>
+          <Database className="mx-auto h-12 w-12 text-zinc-500 dark:text-zinc-600" />
+          <p className="mt-3 text-zinc-500 dark:text-zinc-500">{t('common.noResults')}</p>
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -914,7 +914,7 @@ export default function Marketplace() {
                       defaultValue: service.displayName || service.name,
                     })}
                   </h3>
-                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-500 line-clamp-2">
                     {t(`catalog.${service.slug}.description`, {
                       defaultValue: service.description,
                     })}
@@ -923,7 +923,7 @@ export default function Marketplace() {
               </div>
 
               {service.resources && (
-                <div className="flex gap-3 text-xs text-zinc-500 dark:text-zinc-400 mb-4">
+                <div className="flex gap-3 text-xs text-zinc-500 dark:text-zinc-500 mb-4">
                   <span className="flex items-center gap-1">
                     <Cpu className="w-3 h-3" />
                     {service.resources.minCores} {t('marketplace.cores')}
@@ -940,7 +940,7 @@ export default function Marketplace() {
               )}
 
               <div className="mt-auto flex items-center justify-between">
-                <span className="text-xs text-zinc-400">v{service.version}</span>
+                <span className="text-xs text-zinc-500">v{service.version}</span>
                 <button
                   onClick={() => {
                     setDeploySlug(service.slug);
@@ -972,7 +972,7 @@ export default function Marketplace() {
               </h2>
               <button
                 onClick={() => setDeploySlug(null)}
-                className="text-zinc-400 hover:text-zinc-600"
+                className="text-zinc-500 hover:text-zinc-600"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1232,7 +1232,7 @@ export default function Marketplace() {
                       )}
                     </div>
                     <details className="text-sm">
-                      <summary className="cursor-pointer text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300">
+                      <summary className="cursor-pointer text-zinc-500 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
                         {t('marketplace.advancedInfra')} (
                         {[
                           deployForm.config.gateway
@@ -1248,7 +1248,7 @@ export default function Marketplace() {
                       </summary>
                       <div className="mt-2 grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                          <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-500 mb-1">
                             {t('marketplace.gateway')}
                           </label>
                           <input
@@ -1267,7 +1267,7 @@ export default function Marketplace() {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                          <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-500 mb-1">
                             {t('marketplace.vmIdLabel')}
                           </label>
                           <input
@@ -1291,7 +1291,7 @@ export default function Marketplace() {
                 {/* SSH Public Key(s) for debug access */}
                 {deployForm.serverId && deployForm.provisioningMode === 'vm' && (
                   <details className="text-sm">
-                    <summary className="cursor-pointer text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300">
+                    <summary className="cursor-pointer text-zinc-500 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
                       {vmPrefixes.length >= 2
                         ? t('marketplace.sshPublicKeys')
                         : t('marketplace.sshPublicKey')}
@@ -1300,7 +1300,7 @@ export default function Marketplace() {
                       {vmPrefixes.length >= 2 ? (
                         vmPrefixes.map((prefix) => (
                           <div key={prefix}>
-                            <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                            <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-500 mb-1">
                               {prefix.toUpperCase()} VM
                             </label>
                             <textarea
@@ -1368,7 +1368,7 @@ export default function Marketplace() {
                     <button
                       type="button"
                       onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
+                      className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
                     >
                       <span>{t('marketplace.advanced', { count: optionalVars.length })}</span>
                       <ChevronDown
@@ -1393,7 +1393,7 @@ export default function Marketplace() {
               </div>
 
               <div className="sticky bottom-0 bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 p-4 space-y-3">
-                <div className="text-sm text-zinc-600 dark:text-zinc-400">
+                <div className="text-sm text-zinc-600 dark:text-zinc-500">
                   <span className="font-medium text-zinc-900 dark:text-white">
                     {t('marketplace.summary', { defaultValue: 'Deploy summary' })}:
                   </span>{' '}
@@ -1411,7 +1411,7 @@ export default function Marketplace() {
                       )}
                     </>
                   ) : (
-                    <span className="text-zinc-400">
+                    <span className="text-zinc-500">
                       {t('marketplace.selectServerToSeeSummary', {
                         defaultValue: 'Select a target server',
                       })}
@@ -1422,7 +1422,7 @@ export default function Marketplace() {
                   <button
                     type="button"
                     onClick={() => setDeploySlug(null)}
-                    className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
+                    className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-500 hover:text-zinc-800"
                   >
                     {t('common.cancel')}
                   </button>

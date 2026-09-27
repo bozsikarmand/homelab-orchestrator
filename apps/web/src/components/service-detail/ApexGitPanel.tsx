@@ -92,25 +92,25 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : !status?.repoUrl ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('apex.git.noRepoConfigured')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('apex.git.noRepoConfigured')}</p>
       ) : (
         <div className="space-y-4">
           <div className="text-sm space-y-1">
             <div className="flex justify-between">
-              <span className="text-zinc-500 dark:text-zinc-400">{t('apex.git.repo')}</span>
+              <span className="text-zinc-500 dark:text-zinc-500">{t('apex.git.repo')}</span>
               <span className="text-zinc-900 dark:text-white truncate max-w-[60%]">
                 {status.repoUrl}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-zinc-500 dark:text-zinc-400">{t('apex.git.branch')}</span>
+              <span className="text-zinc-500 dark:text-zinc-500">{t('apex.git.branch')}</span>
               <span className="text-zinc-900 dark:text-white">{status.branch}</span>
             </div>
             {status.lastCommit && (
               <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">{t('apex.git.lastCommit')}</span>
+                <span className="text-zinc-500 dark:text-zinc-500">{t('apex.git.lastCommit')}</span>
                 <span className="text-zinc-900 dark:text-white flex items-center gap-1">
                   <GitCommit className="w-3.5 h-3.5" />
                   <span className="truncate max-w-[200px]">{status.lastCommit}</span>
@@ -136,7 +136,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
             {showConfig && (
               <div className="space-y-3 mb-4">
                 <div>
-                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                     {t('apex.git.appIds')}
                   </label>
                   <input
@@ -148,7 +148,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                     {t('apex.git.workspace')}
                   </label>
                   <input
@@ -159,7 +159,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                     {t('apex.git.branch')}
                   </label>
                   <input
@@ -170,7 +170,7 @@ export function ApexGitPanel({ serviceId }: { serviceId: string }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                  <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                     {t('apex.git.commitMessage')}
                   </label>
                   <input

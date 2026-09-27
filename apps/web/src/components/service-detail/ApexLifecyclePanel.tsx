@@ -72,7 +72,7 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -87,7 +87,7 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
                       <CheckCircle className="w-3.5 h-3.5 text-green-500" /> {c.version}
                     </span>
                   ) : (
-                    <span className="text-sm text-zinc-400 flex items-center gap-1">
+                    <span className="text-sm text-zinc-500 flex items-center gap-1">
                       <AlertTriangle className="w-3.5 h-3.5" /> {t('apex.lifecycle.unknown')}
                     </span>
                   )}
@@ -102,7 +102,7 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
             </h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                   {t('apex.lifecycle.component')}
                 </label>
                 <select
@@ -119,7 +119,7 @@ export function ApexLifecyclePanel({ serviceId }: { serviceId: string }) {
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                   {t('apex.lifecycle.targetVersion')}
                 </label>
                 <input

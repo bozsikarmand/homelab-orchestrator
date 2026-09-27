@@ -91,7 +91,7 @@ export default function Login() {
               >
                 {t('auth.signInKeycloak')}
               </button>
-              <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-center text-xs text-zinc-500 dark:text-zinc-500">
                 {t('auth.keycloakHint', {
                   defaultValue: 'Authentication is managed by your identity provider.',
                 })}
@@ -103,7 +103,7 @@ export default function Login() {
                 <ShieldCheck className="w-5 h-5" />
                 <span className="text-sm font-medium">{t('auth.mfaRequired')}</span>
               </div>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center">
+              <p className="text-sm text-zinc-500 dark:text-zinc-500 text-center">
                 {t('auth.mfaPrompt')}
               </p>
 
@@ -242,7 +242,7 @@ export default function Login() {
             </>
           )}
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-500 dark:text-zinc-500">
             <Link to="/privacy" className="hover:text-accent-500">
               {t('legal.privacy', { defaultValue: 'Privacy Policy' })}
             </Link>

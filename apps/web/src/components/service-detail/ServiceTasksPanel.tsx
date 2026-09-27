@@ -115,7 +115,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
               placeholder="0 3 * * *"
               className={`${inputClass} w-40 font-mono`}
             />
-            <span className="text-xs text-zinc-400">{t('serviceTasks.cronHint')}</span>
+            <span className="text-xs text-zinc-500">{t('serviceTasks.cronHint')}</span>
             <button
               onClick={() => createMutation.mutate()}
               disabled={createMutation.isPending || !name.trim() || !command.trim()}
@@ -128,7 +128,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : tasks && tasks.length > 0 ? (
         <ul className="space-y-2">
           {tasks.map((task) => (
@@ -141,7 +141,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
                   {task.name}
                 </div>
                 <div className="text-xs text-zinc-500 font-mono truncate">{task.command}</div>
-                <div className="text-xs text-zinc-400 mt-0.5">
+                <div className="text-xs text-zinc-500 mt-0.5">
                   <span className="font-mono">{task.cronExpression}</span>
                   {task.lastRunAt && (
                     <>
@@ -193,7 +193,7 @@ export function ServiceTasksPanel({ serviceId }: { serviceId: string }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('serviceTasks.noTasks')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('serviceTasks.noTasks')}</p>
       )}
     </div>
   );

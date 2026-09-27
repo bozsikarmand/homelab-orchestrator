@@ -216,7 +216,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
         <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
           {t('setup.services.title')}
         </h2>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">{t('setup.services.description')}</p>
+        <p className="mt-1 text-zinc-600 dark:text-zinc-500">{t('setup.services.description')}</p>
       </div>
 
       {/* Org-level network config */}
@@ -226,12 +226,12 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
             <Network className="w-4 h-4" />
             {t('setup.services.networkConfig')}
           </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-500">
             {t('setup.services.networkConfigDesc')}
           </p>
           <div className="flex gap-3 flex-wrap">
             <div>
-              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 {t('setup.services.domain')}
               </label>
               <input
@@ -243,7 +243,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               />
             </div>
             <div>
-              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 {t('setup.services.defaultGateway')}
               </label>
               <input
@@ -255,7 +255,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               />
             </div>
             <div>
-              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 {t('setup.services.subnet')}
               </label>
               <select
@@ -272,7 +272,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           </div>
           {storagePools.length > 0 && (
             <div>
-              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 {t('marketplace.storagePool')}
               </label>
               <select
@@ -308,7 +308,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               <div className="font-medium text-zinc-900 dark:text-white">
                 {t('setup.services.openBaoName')}
               </div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="text-xs text-zinc-500 dark:text-zinc-500">
                 {t('setup.services.openBaoDesc')}
               </div>
             </div>
@@ -324,7 +324,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
                   e.preventDefault();
                   setOpenBaoLogsOpen((v) => !v);
                 }}
-                className="p-1 rounded-md text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+                className="p-1 rounded-md text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
                 title={t('services.logs')}
               >
                 {openBaoLogsOpen ? (
@@ -337,7 +337,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           </label>
           {deployOpenBao && !deploying && (
             <div className="px-4 pb-3 ml-8">
-              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 {t('setup.services.vmIpAddress')}
               </label>
               <input
@@ -373,7 +373,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
               <div className="font-medium text-zinc-900 dark:text-white">
                 {t('setup.services.traefikName')}
               </div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="text-xs text-zinc-500 dark:text-zinc-500">
                 {t('setup.services.traefikDesc')}
               </div>
             </div>
@@ -389,7 +389,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
                   e.preventDefault();
                   setTraefikLogsOpen((v) => !v);
                 }}
-                className="p-1 rounded-md text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+                className="p-1 rounded-md text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
                 title={t('services.logs')}
               >
                 {traefikLogsOpen ? (
@@ -402,7 +402,7 @@ export function CoreServicesStep({ onNext, onBack }: CoreServicesStepProps) {
           </label>
           {deployTraefik && !deploying && (
             <div className="px-4 pb-3 ml-8">
-              <label className="block text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <label className="block text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 {t('setup.services.vmIpAddress')}
               </label>
               <input

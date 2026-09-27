@@ -92,7 +92,7 @@ export function AdminStep({ onNext, onBack }: AdminStepProps) {
           <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
             {t('setup.adminTitle')}
           </h2>
-          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.adminDesc')}</p>
+          <p className="text-zinc-600 dark:text-zinc-500">{t('setup.adminDesc')}</p>
         </div>
       </div>
 

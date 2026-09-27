@@ -28,7 +28,7 @@ const sizeClasses: Record<ButtonSize, string> = {
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'primary', size = 'md', className = '', ...props }, ref) => {
     const base =
-      'inline-flex items-center justify-center rounded-lg font-medium transition-colors disabled:cursor-not-allowed';
+      'inline-flex items-center justify-center rounded-lg font-medium transition active:scale-[0.96] disabled:cursor-not-allowed';
     return (
       <button
         ref={ref}

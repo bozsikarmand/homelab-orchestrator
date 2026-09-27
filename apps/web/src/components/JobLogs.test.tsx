@@ -96,7 +96,7 @@ describe('JobLogs', () => {
       })
     );
     render(<JobLogs jobId="job-1" />);
-    expect(screen.getByText('[DEBUG]')).toHaveClass('text-zinc-400');
+    expect(screen.getByText('[DEBUG]')).toHaveClass('text-zinc-500');
     expect(screen.getByText('[INFO]')).toHaveClass('text-zinc-600');
     expect(screen.getByText('[WARN]')).toHaveClass('text-yellow-600');
     expect(screen.getByText('[ERROR]')).toHaveClass('text-red-600');

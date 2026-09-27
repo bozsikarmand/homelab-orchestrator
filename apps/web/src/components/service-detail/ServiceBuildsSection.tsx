@@ -23,7 +23,7 @@ export function ServiceBuildsSection({ serviceId }: { serviceId: string }) {
       case 'RUNNING':
         return 'bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300';
       default:
-        return 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400';
+        return 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500';
     }
   };
 
@@ -39,7 +39,7 @@ export function ServiceBuildsSection({ serviceId }: { serviceId: string }) {
           <CardSkeleton />
         </div>
       ) : builds.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">
           {t('serviceDetail.noBuilds', { defaultValue: 'No build statuses yet' })}
         </p>
       ) : (

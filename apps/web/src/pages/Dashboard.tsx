@@ -264,7 +264,7 @@ export default function Dashboard() {
                     `${readyServers}/${servers.length}`
                   )}
                 </div>
-                <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-500">
                   {t('dashboard.servers')} {t('dashboard.serversReady')}
                 </div>
               </div>
@@ -286,7 +286,7 @@ export default function Dashboard() {
                     `${runningServices}/${services.length}`
                   )}
                 </div>
-                <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-500">
                   {t('dashboard.services')} {t('dashboard.servicesRunning')}
                 </div>
               </div>
@@ -304,7 +304,7 @@ export default function Dashboard() {
                 <div className="text-2xl font-bold text-zinc-900 dark:text-white">
                   {serversLoading ? <Skeleton className="h-8 w-16" /> : `${avgCpu.toFixed(0)}%`}
                 </div>
-                <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-500">
                   {t('dashboard.avgCpu')}
                 </div>
               </div>
@@ -322,7 +322,7 @@ export default function Dashboard() {
                 <div className="text-2xl font-bold text-zinc-900 dark:text-white">
                   {costsData ? costsData.total.toFixed(2) : <Skeleton className="h-8 w-20" />}
                 </div>
-                <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                <div className="text-sm text-zinc-500 dark:text-zinc-500">
                   {costsData
                     ? `${t('dashboard.monthlyCost')} (${costsData.currency})`
                     : t('dashboard.monthlyCost')}
@@ -382,8 +382,8 @@ export default function Dashboard() {
             </div>
           ) : servers.length === 0 ? (
             <div className="rounded-xl bg-white dark:bg-zinc-900 p-8 text-center border border-zinc-200 dark:border-zinc-800">
-              <Server className="mx-auto h-10 w-10 text-zinc-400 dark:text-zinc-600" />
-              <p className="mt-2 text-zinc-500 dark:text-zinc-400">{t('servers.noServers')}</p>
+              <Server className="mx-auto h-10 w-10 text-zinc-500 dark:text-zinc-600" />
+              <p className="mt-2 text-zinc-500 dark:text-zinc-500">{t('servers.noServers')}</p>
               <Link
                 to="/servers/add"
                 className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600"
@@ -403,7 +403,7 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-medium text-zinc-900 dark:text-white">{server.name}</h3>
-                      <p className="text-sm text-zinc-500 dark:text-zinc-400">{server.ipAddress}</p>
+                      <p className="text-sm text-zinc-500 dark:text-zinc-500">{server.ipAddress}</p>
                     </div>
                     <StatusBadge status={server.status} />
                   </div>
@@ -434,7 +434,7 @@ export default function Dashboard() {
               </div>
             ) : jobs.length === 0 ? (
               <div className="rounded-xl bg-white dark:bg-zinc-900 p-8 text-center border border-zinc-200 dark:border-zinc-800">
-                <p className="text-zinc-500 dark:text-zinc-400">{t('jobs.noJobs')}</p>
+                <p className="text-zinc-500 dark:text-zinc-500">{t('jobs.noJobs')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -448,13 +448,13 @@ export default function Dashboard() {
                         <span className="text-sm font-medium text-zinc-900 dark:text-white">
                           {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
                         </span>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-500">
                           {job.service?.name || job.server?.name || '-'}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
                         <StatusBadge status={job.status} />
-                        <span className="text-xs text-zinc-400">
+                        <span className="text-xs text-zinc-500">
                           {formatDistanceToNow(new Date(job.createdAt), t)}
                         </span>
                       </div>
@@ -502,19 +502,19 @@ export default function Dashboard() {
                         {entry.resourceId ? ` (${entry.resourceId.slice(0, 8)})` : ''}
                       </span>
                       {entry.details && Object.keys(entry.details).length > 0 && (
-                        <p className="text-xs text-zinc-400">
+                        <p className="text-xs text-zinc-500">
                           {JSON.stringify(entry.details).slice(0, 80)}
                         </p>
                       )}
                     </div>
-                    <span className="text-xs text-zinc-400">
+                    <span className="text-xs text-zinc-500">
                       {formatDistanceToNow(new Date(entry.createdAt), t)}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('dashboard.noActivity', { defaultValue: 'No recent activity' })}
               </p>
             )}

@@ -14,7 +14,7 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
         <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">
           {t('setup.welcomeTitle')}
         </h1>
-        <p className="mt-3 text-lg text-zinc-600 dark:text-zinc-400">{t('setup.welcomeDesc')}</p>
+        <p className="mt-3 text-lg text-zinc-600 dark:text-zinc-500">{t('setup.welcomeDesc')}</p>
       </div>
 
       <div className="bg-accent-50 dark:bg-accent-900/20 border border-accent-200 dark:border-accent-800 rounded-lg p-6">

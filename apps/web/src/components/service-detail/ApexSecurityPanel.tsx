@@ -121,7 +121,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : (
         <div className="space-y-5">
           {/* SSL */}
@@ -129,7 +129,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
             <div className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white mb-1">
               <Lock className="w-4 h-4" /> {t('apex.security.ssl')}
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
+            <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2">
               {t('apex.security.sslDesc')}
             </p>
             <div className="flex items-center justify-between">
@@ -156,7 +156,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
             <div className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white mb-1">
               <KeyRound className="w-4 h-4" /> {t('apex.security.sso')}
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
+            <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2">
               {t('apex.security.ssoDesc')}
             </p>
             {security?.sso ? (
@@ -212,7 +212,7 @@ export function ApexSecurityPanel({ serviceId }: { serviceId: string }) {
             <div className="flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-white mb-1">
               <ShieldAlert className="w-4 h-4" /> {t('apex.security.waf')}
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
+            <p className="text-xs text-zinc-500 dark:text-zinc-500 mb-2">
               {t('apex.security.wafDesc')}
             </p>
             <div className="flex flex-wrap items-center gap-3">

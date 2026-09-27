@@ -49,9 +49,9 @@ export default function Servers() {
         </div>
       ) : servers.length === 0 ? (
         <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
-          <Server className="mx-auto h-12 w-12 text-zinc-400 dark:text-zinc-600" />
-          <p className="mt-3 text-zinc-500 dark:text-zinc-400">{t('servers.noServers')}</p>
-          <p className="mt-1 text-sm text-zinc-400 dark:text-zinc-500">
+          <Server className="mx-auto h-12 w-12 text-zinc-500 dark:text-zinc-600" />
+          <p className="mt-3 text-zinc-500 dark:text-zinc-500">{t('servers.noServers')}</p>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-500">
             {t('servers.noServersDesc')}
           </p>
           <Link
@@ -76,7 +76,7 @@ export default function Servers() {
                 </h3>
                 <StatusBadge status={server.status} />
               </div>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-2">{server.ipAddress}</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-2">{server.ipAddress}</p>
               {server.region && (
                 <p className="text-xs text-accent-600 dark:text-accent-400 mb-4">{server.region}</p>
               )}
@@ -85,36 +85,36 @@ export default function Servers() {
               {server.cpuCores && (
                 <div className="grid grid-cols-3 gap-3 text-center text-sm">
                   <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-2">
-                    <Cpu className="w-4 h-4 mx-auto text-zinc-400 mb-1" />
+                    <Cpu className="w-4 h-4 mx-auto text-zinc-500 mb-1" />
                     <div className="font-medium text-zinc-900 dark:text-white">
                       {server.cpuCores}
                     </div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs text-zinc-500 dark:text-zinc-500">
                       {t('servers.cores')}
                     </div>
                   </div>
                   <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-2">
-                    <MemoryStick className="w-4 h-4 mx-auto text-zinc-400 mb-1" />
+                    <MemoryStick className="w-4 h-4 mx-auto text-zinc-500 mb-1" />
                     <div className="font-medium text-zinc-900 dark:text-white">
                       {Math.round((server.memoryMB || 0) / 1024)}G
                     </div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs text-zinc-500 dark:text-zinc-500">
                       {t('servers.memory')}
                     </div>
                   </div>
                   <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-2">
-                    <HardDrive className="w-4 h-4 mx-auto text-zinc-400 mb-1" />
+                    <HardDrive className="w-4 h-4 mx-auto text-zinc-500 mb-1" />
                     <div className="font-medium text-zinc-900 dark:text-white">
                       {server.diskGB}G
                     </div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs text-zinc-500 dark:text-zinc-500">
                       {t('servers.disk')}
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="mt-4 text-sm text-zinc-400 dark:text-zinc-500">
+              <div className="mt-4 text-sm text-zinc-500 dark:text-zinc-500">
                 {server._count?.services || 0} {t('servers.services').toLowerCase()}
               </div>
             </Link>

@@ -55,8 +55,8 @@ export default function Setup() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
-        <div className="flex items-center gap-3 text-zinc-500 dark:text-zinc-400">
+      <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+        <div className="flex items-center gap-3 text-zinc-500 dark:text-zinc-500">
           <Loader2 className="h-6 w-6 animate-spin" />
           <span>{t('setup.loadingSetup')}</span>
         </div>
@@ -89,7 +89,7 @@ export default function Setup() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-dvh bg-zinc-50 dark:bg-zinc-950 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto">
         <div className="flex justify-end mb-2">
           <select
@@ -108,7 +108,7 @@ export default function Setup() {
           <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
             {t('setup.welcomeTitle')}
           </h1>
-          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.initialSetup')}</p>
+          <p className="text-zinc-600 dark:text-zinc-500">{t('setup.initialSetup')}</p>
         </div>
 
         <div className="mb-8">

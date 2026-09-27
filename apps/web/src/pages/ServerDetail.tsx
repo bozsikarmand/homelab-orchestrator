@@ -219,14 +219,14 @@ export default function ServerDetail() {
 
   const server = data?.server;
   if (!server) {
-    return <p className="text-zinc-500 dark:text-zinc-400">{t('servers.notFound')}</p>;
+    return <p className="text-zinc-500 dark:text-zinc-500">{t('servers.notFound')}</p>;
   }
 
   return (
     <div>
       <Link
         to="/servers"
-        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 mb-6"
+        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
@@ -235,7 +235,7 @@ export default function ServerDetail() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{server.name}</h1>
-          <p className="text-zinc-500 dark:text-zinc-400">{server.ipAddress}</p>
+          <p className="text-zinc-500 dark:text-zinc-500">{server.ipAddress}</p>
         </div>
         <div className="flex items-center gap-3">
           {server.status === 'PENDING' && (
@@ -333,14 +333,14 @@ export default function ServerDetail() {
                 : []),
             ].map(([label, value]) => (
               <div key={String(label)} className="flex justify-between">
-                <dt className="text-sm text-zinc-500 dark:text-zinc-400">{label}</dt>
+                <dt className="text-sm text-zinc-500 dark:text-zinc-500">{label}</dt>
                 <dd className="text-sm font-medium text-zinc-900 dark:text-white">{value}</dd>
               </div>
             ))}
           </dl>
 
           <div className="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-            <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-500 mb-1">
               {t('servers.costPerHour')}
             </label>
             <div className="flex gap-2">
@@ -377,7 +377,7 @@ export default function ServerDetail() {
             {t('servers.services')}
           </h2>
           {!server.services?.length ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('services.noServices')}</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('services.noServices')}</p>
           ) : (
             <ul className="space-y-2">
               {server.services.map((svc: any) => (
@@ -390,7 +390,7 @@ export default function ServerDetail() {
                       <div className="text-sm font-medium text-zinc-900 dark:text-white">
                         {svc.name}
                       </div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                      <div className="text-xs text-zinc-500 dark:text-zinc-500">
                         {svc.ipAddress || svc.catalogSlug}
                       </div>
                     </div>
@@ -453,7 +453,7 @@ export default function ServerDetail() {
               <div className="col-span-2 flex gap-2 justify-end">
                 <button
                   onClick={() => setShowSnapshotForm(false)}
-                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                  className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
                 >
                   {t('common.cancel')}
                 </button>
@@ -497,7 +497,7 @@ export default function ServerDetail() {
                   <button
                     onClick={() => deleteSnapshotScheduleMutation.mutate(s.id)}
                     disabled={deleteSnapshotScheduleMutation.isPending}
-                    className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                    className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                     title={t('common.delete')}
                   >
                     <Trash2 className="w-4 h-4" />
@@ -505,7 +505,7 @@ export default function ServerDetail() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-500">
                 {t('servers.noSnapshotSchedules', { defaultValue: 'No snapshot schedules' })}
               </p>
             )}
@@ -547,7 +547,7 @@ export default function ServerDetail() {
             <CardSkeleton />
           </div>
         ) : !vmsData?.vms?.length ? (
-          <p className="text-zinc-500 dark:text-zinc-400">{t('servers.noVmsToImport')}</p>
+          <p className="text-zinc-500 dark:text-zinc-500">{t('servers.noVmsToImport')}</p>
         ) : (
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {vmsData.vms.map((vm: any) => (
@@ -556,10 +556,10 @@ export default function ServerDetail() {
                 className="flex items-center justify-between rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3"
               >
                 <div className="flex items-center gap-3">
-                  <Server className="w-5 h-5 text-zinc-400" />
+                  <Server className="w-5 h-5 text-zinc-500" />
                   <div>
                     <div className="font-medium text-zinc-900 dark:text-white">{vm.name}</div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <div className="text-xs text-zinc-500 dark:text-zinc-500">
                       VMID: {vm.id} · {vm.type} · {vm.cores} cores ·{' '}
                       {Math.round((vm.memoryMB || 0) / 1024)} GB
                     </div>

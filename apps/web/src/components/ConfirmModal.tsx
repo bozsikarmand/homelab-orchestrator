@@ -110,7 +110,7 @@ export function ConfirmModal({
           <h3 className="text-lg font-semibold text-zinc-900 dark:text-white">{title}</h3>
         </div>
 
-        <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">{message}</p>
+        <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-500">{message}</p>
 
         {requirePassword && (
           <div className="mb-6">

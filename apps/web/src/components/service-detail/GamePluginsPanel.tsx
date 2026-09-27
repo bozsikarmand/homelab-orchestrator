@@ -262,7 +262,7 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             {t('services.installedPlugins', { defaultValue: 'Installed' })}
-            {installed && <span className="ml-1 text-zinc-400">({installed.length})</span>}
+            {installed && <span className="ml-1 text-zinc-500">({installed.length})</span>}
           </h3>
           {installed && installed.length > 0 && (
             <button
@@ -275,9 +275,9 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
           )}
         </div>
         {installed === null ? (
-          <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+          <p className="text-sm text-zinc-500">{t('common.loading')}</p>
         ) : installed.length === 0 ? (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-500">
             {t('services.noPlugins', { defaultValue: 'No plugins installed yet.' })}
           </p>
         ) : (
@@ -316,7 +316,7 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
         {searchOpen && (
           <>
             <div className="relative mb-3">
-              <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-400" />
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
               <input
                 type="text"
                 value={query}
@@ -329,7 +329,7 @@ export function GamePluginsPanel({ serviceId }: { serviceId: string }) {
               {query && (
                 <button
                   onClick={() => setQuery('')}
-                  className="absolute right-2 top-2.5 text-zinc-400 hover:text-zinc-600"
+                  className="absolute right-2 top-2.5 text-zinc-500 hover:text-zinc-600"
                 >
                   <X className="w-4 h-4" />
                 </button>

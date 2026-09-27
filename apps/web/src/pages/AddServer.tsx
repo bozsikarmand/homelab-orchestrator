@@ -73,7 +73,7 @@ export default function AddServer() {
     <div className="mx-auto max-w-2xl">
       <button
         onClick={() => navigate('/servers')}
-        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 mb-6"
+        className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-500 hover:text-zinc-700 mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
         {t('common.back')}
@@ -97,7 +97,7 @@ export default function AddServer() {
                   : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900'
             )}
           >
-            <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+            <div className="text-xs font-medium text-zinc-500 dark:text-zinc-500">
               {t('setup.step', { step: s })}
             </div>
             <div className="text-sm font-medium text-zinc-900 dark:text-white">
@@ -203,7 +203,7 @@ export default function AddServer() {
           onSubmit={handleStep2}
           className="rounded-xl bg-white dark:bg-zinc-900 p-6 border border-zinc-200 dark:border-zinc-800 space-y-4"
         >
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-zinc-600 dark:text-zinc-500">
             {t('servers.serverCreated', { name: form.name })}
           </p>
 

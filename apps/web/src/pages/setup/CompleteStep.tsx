@@ -55,7 +55,7 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
         <h2 className="text-2xl font-bold text-zinc-900 dark:text-white">
           {t('setup.completeTitle')}
         </h2>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">{t('setup.completeDesc')}</p>
+        <p className="mt-2 text-zinc-600 dark:text-zinc-500">{t('setup.completeDesc')}</p>
       </div>
 
       <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg p-6">
@@ -69,14 +69,14 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
                 className={`p-1.5 rounded-lg ${item.configured ? 'bg-accent-100 dark:bg-accent-900/30' : 'bg-zinc-100 dark:bg-zinc-800'}`}
               >
                 <item.icon
-                  className={`h-5 w-5 ${item.configured ? 'text-accent-600 dark:text-accent-400' : 'text-zinc-400'}`}
+                  className={`h-5 w-5 ${item.configured ? 'text-accent-600 dark:text-accent-400' : 'text-zinc-500'}`}
                 />
               </div>
               <span
                 className={
                   item.configured
                     ? 'text-zinc-900 dark:text-white'
-                    : 'text-zinc-500 dark:text-zinc-400'
+                    : 'text-zinc-500 dark:text-zinc-500'
                 }
               >
                 {item.label}
@@ -84,7 +84,7 @@ export function CompleteStep({ onComplete }: CompleteStepProps) {
               {item.configured ? (
                 <CheckCircle className="h-5 w-5 text-green-500 ml-auto" />
               ) : item.optional ? (
-                <span className="text-sm text-zinc-400 ml-auto">{t('setup.skipped')}</span>
+                <span className="text-sm text-zinc-500 ml-auto">{t('setup.skipped')}</span>
               ) : null}
             </li>
           ))}

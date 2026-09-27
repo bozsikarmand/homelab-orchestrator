@@ -64,7 +64,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
         <h2 className="mt-4 text-xl font-semibold text-zinc-900 dark:text-white">
           {t('setup.security.title')}
         </h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-500">
           {t('setup.security.description')}
         </p>
       </div>
@@ -75,7 +75,7 @@ export function SecurityStep({ onNext, onBack }: Props) {
           <Cloud className="w-4 h-4" />
           {t('setup.security.cfIntegration')}
         </h3>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="text-xs text-zinc-500 dark:text-zinc-500">
           {t('setup.security.cfDescription')}
         </p>
         {cfConnected ? (
@@ -146,14 +146,14 @@ export function SecurityStep({ onNext, onBack }: Props) {
       <div className="flex justify-between">
         <button
           onClick={onBack}
-          className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
+          className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-500 hover:text-zinc-800 dark:hover:text-white"
         >
           {t('common.back')}
         </button>
         <div className="flex gap-3">
           <button
             onClick={onNext}
-            className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
+            className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-500 hover:text-zinc-800 dark:hover:text-white"
           >
             {t('setup.skip')}
           </button>

@@ -5,7 +5,7 @@ import { useJobLogs } from '../hooks/useJobLogs';
 import clsx from 'clsx';
 
 const levelColors: Record<string, string> = {
-  DEBUG: 'text-zinc-400',
+  DEBUG: 'text-zinc-500',
   INFO: 'text-zinc-600 dark:text-zinc-300',
   WARN: 'text-yellow-600 dark:text-yellow-400',
   ERROR: 'text-red-600 dark:text-red-400',

@@ -53,7 +53,7 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
         {t('services.members')}
       </h2>
       {members.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">{t('services.noMembers')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-4">{t('services.noMembers')}</p>
       ) : (
         <ul className="space-y-2 mb-4">
           {members.map((m: any) => (
@@ -74,7 +74,7 @@ export function ServiceMembersSection({ serviceId, orgId }: { serviceId: string;
                 <button
                   onClick={() => removeMutation.mutate(m.userId)}
                   disabled={removeMutation.isPending}
-                  className="text-zinc-400 hover:text-red-500 disabled:opacity-50"
+                  className="text-zinc-500 hover:text-red-500 disabled:opacity-50"
                 >
                   {t('common.delete')}
                 </button>

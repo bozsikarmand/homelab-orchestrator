@@ -48,7 +48,7 @@ export function PlayitSection() {
           </span>
         )}
       </div>
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-4">
         {t('settings.playit.description')} {t('settings.playit.getKey')}{' '}
         <a
           href="https://playit.gg/account/setup/wizard/new-account/docker/docker-name"

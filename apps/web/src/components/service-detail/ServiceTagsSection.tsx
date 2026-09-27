@@ -49,13 +49,13 @@ export function ServiceTagsSection({ serviceId }: { serviceId: string }) {
             className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
           >
             {tag}
-            <button onClick={() => removeTag(tag)} className="text-zinc-400 hover:text-red-500">
+            <button onClick={() => removeTag(tag)} className="text-zinc-500 hover:text-red-500">
               ×
             </button>
           </span>
         ))}
         {tags.length === 0 && (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('services.noTags')}</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('services.noTags')}</p>
         )}
       </div>
       <div className="flex gap-2">

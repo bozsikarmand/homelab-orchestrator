@@ -18,7 +18,7 @@ export function Stepper({ steps, currentStep }: StepperProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex justify-between text-xs text-zinc-400">
+      <div className="flex justify-between text-xs text-zinc-500">
         <span>{t('common.stepOf', { current: currentIndex + 1, total: steps.length })}</span>
         <span className="text-accent-500 font-medium">{steps[currentIndex]?.label}</span>
       </div>

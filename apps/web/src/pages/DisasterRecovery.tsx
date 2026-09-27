@@ -86,7 +86,7 @@ export default function DisasterRecovery() {
     <div>
       <div className="mb-8">
         <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t('dr.title')}</h1>
-        <p className="text-zinc-500 dark:text-zinc-400">{t('dr.subtitle')}</p>
+        <p className="text-zinc-500 dark:text-zinc-500">{t('dr.subtitle')}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -120,7 +120,7 @@ export default function DisasterRecovery() {
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <Icon className="w-4 h-4 text-zinc-400" />
+                      <Icon className="w-4 h-4 text-zinc-500" />
                       <span className="text-sm font-medium text-zinc-900 dark:text-white">
                         {b.type}
                       </span>
@@ -184,7 +184,7 @@ export default function DisasterRecovery() {
           {selectedBackup ? (
             <div className="space-y-4">
               <div className="rounded-lg bg-zinc-50 dark:bg-zinc-800 p-3 text-sm">
-                <p className="text-zinc-500 dark:text-zinc-400">{t('dr.selectedBackup')}</p>
+                <p className="text-zinc-500 dark:text-zinc-500">{t('dr.selectedBackup')}</p>
                 <p className="font-medium text-zinc-900 dark:text-white">{selectedBackup.type}</p>
                 <p className="text-xs text-zinc-500">
                   {new Date(selectedBackup.createdAt).toLocaleString()}
@@ -276,7 +276,7 @@ export default function DisasterRecovery() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-500">
                 {t('dr.noExecutions', { defaultValue: 'No runbook executions yet' })}
               </p>
             )}

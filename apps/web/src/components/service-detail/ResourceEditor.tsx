@@ -79,11 +79,11 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
         </div>
       </div>
       {!vmConfig ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : editing ? (
         <div className="space-y-3">
           <div>
-            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-500 mb-1">
               <Cpu className="w-4 h-4" /> {t('services.cpuCores')}
             </label>
             <input
@@ -96,7 +96,7 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
             />
           </div>
           <div>
-            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-500 mb-1">
               <MemoryStick className="w-4 h-4" /> {t('services.memoryMb')}
             </label>
             <input
@@ -110,7 +110,7 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
             />
           </div>
           <div>
-            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-500 mb-1">
               <HardDrive className="w-4 h-4" /> {t('services.diskGb')}
             </label>
             <input
@@ -141,7 +141,7 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
       ) : (
         <dl className="space-y-3 text-sm">
           <div className="flex justify-between">
-            <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+            <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-500">
               <Cpu className="w-4 h-4" /> {t('services.cpu')}
             </dt>
             <dd className="text-zinc-900 dark:text-white">
@@ -149,14 +149,14 @@ export function ResourceEditor({ serviceId }: { serviceId: string }) {
             </dd>
           </div>
           <div className="flex justify-between">
-            <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+            <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-500">
               <MemoryStick className="w-4 h-4" /> {t('services.memory')}
             </dt>
             <dd className="text-zinc-900 dark:text-white">{vmConfig.memory} MB</dd>
           </div>
           {vmConfig.disks?.map((d: any) => (
             <div key={d.id} className="flex justify-between">
-              <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+              <dt className="flex items-center gap-2 text-zinc-500 dark:text-zinc-500">
                 <HardDrive className="w-4 h-4" /> {d.id}
               </dt>
               <dd className="text-zinc-900 dark:text-white">

@@ -44,7 +44,7 @@ export function ServiceMetricsPanel({ serviceId }: { serviceId: string }) {
       </h2>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : (
         <div className="space-y-3">
           {data!.map((c) => (
@@ -54,7 +54,7 @@ export function ServiceMetricsPanel({ serviceId }: { serviceId: string }) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                  <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                     <span>CPU</span>
                     <span>{c.cpuPct.toFixed(1)}%</span>
                   </div>
@@ -66,7 +66,7 @@ export function ServiceMetricsPanel({ serviceId }: { serviceId: string }) {
                   </div>
                 </div>
                 <div>
-                  <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+                  <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                     <span>MEM</span>
                     <span title={c.memUsage}>{c.memPct.toFixed(1)}%</span>
                   </div>

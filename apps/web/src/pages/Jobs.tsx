@@ -58,7 +58,7 @@ export default function Jobs() {
         </div>
       ) : jobs.length === 0 ? (
         <div className="rounded-xl bg-white dark:bg-zinc-900 p-12 text-center border border-zinc-200 dark:border-zinc-800">
-          <p className="text-zinc-500 dark:text-zinc-400">{t('jobs.noJobs')}</p>
+          <p className="text-zinc-500 dark:text-zinc-500">{t('jobs.noJobs')}</p>
         </div>
       ) : (
         <div className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
@@ -75,7 +75,7 @@ export default function Jobs() {
                 ].map((h) => (
                   <th
                     key={h}
-                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                    className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-500"
                   >
                     {h}
                   </th>
@@ -93,7 +93,7 @@ export default function Jobs() {
                       {t('jobTypes.' + job.type, { defaultValue: job.type.replace(/_/g, ' ') })}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-500">
                     {job.service?.name || job.server?.name || '-'}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4">
@@ -108,20 +108,20 @@ export default function Jobs() {
                             style={{ width: `${job.progress}%` }}
                           />
                         </div>
-                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-500">
                           {job.progress}%
                         </span>
                       </div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-400">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-zinc-500 dark:text-zinc-500">
                     {formatDistanceToNow(new Date(job.createdAt), t)}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4">
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setViewingJobId(viewingJobId === job.id ? null : job.id)}
-                        className="p-1 text-zinc-400 hover:text-accent-600"
+                        className="p-1 text-zinc-500 hover:text-accent-600"
                         title={t('jobs.viewLogs')}
                       >
                         <Eye className="w-4 h-4" />
@@ -129,7 +129,7 @@ export default function Jobs() {
                       {(job.status === 'PENDING' || job.status === 'RUNNING') && (
                         <button
                           onClick={() => cancelMutation.mutate(job.id)}
-                          className="p-1 text-zinc-400 hover:text-red-500"
+                          className="p-1 text-zinc-500 hover:text-red-500"
                           title={t('jobs.cancel')}
                         >
                           <XCircle className="w-4 h-4" />
@@ -138,7 +138,7 @@ export default function Jobs() {
                       {['COMPLETED', 'FAILED', 'CANCELLED'].includes(job.status) && (
                         <button
                           onClick={() => retryMutation.mutate(job.id)}
-                          className="p-1 text-zinc-400 hover:text-accent-600"
+                          className="p-1 text-zinc-500 hover:text-accent-600"
                           title={t('jobs.retry', { defaultValue: 'Retry' })}
                         >
                           <RotateCcw className="w-4 h-4" />
@@ -162,7 +162,7 @@ export default function Jobs() {
             </h2>
             <button
               onClick={() => setViewingJobId(null)}
-              className="text-sm text-zinc-400 hover:text-zinc-600"
+              className="text-sm text-zinc-500 hover:text-zinc-600"
             >
               {t('jobs.close')}
             </button>

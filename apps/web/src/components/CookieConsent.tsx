@@ -156,7 +156,7 @@ export function CookieConsent() {
                 <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {t('cookieConsent.essentialLabel', { defaultValue: 'Essential' })}
                 </p>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                <p className="text-xs text-zinc-600 dark:text-zinc-500">
                   {t('cookieConsent.essentialDescription', {
                     defaultValue: 'Required for login, language, and theme.',
                   })}
@@ -174,7 +174,7 @@ export function CookieConsent() {
                 <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {t('cookieConsent.analyticsLabel', { defaultValue: 'Analytics' })}
                 </p>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                <p className="text-xs text-zinc-600 dark:text-zinc-500">
                   {t('cookieConsent.analyticsDescription', {
                     defaultValue: 'Helps us improve the platform.',
                   })}
@@ -192,7 +192,7 @@ export function CookieConsent() {
                 <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {t('cookieConsent.marketingLabel', { defaultValue: 'Marketing' })}
                 </p>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                <p className="text-xs text-zinc-600 dark:text-zinc-500">
                   {t('cookieConsent.marketingDescription', {
                     defaultValue: 'Used for relevant updates and offers.',
                   })}

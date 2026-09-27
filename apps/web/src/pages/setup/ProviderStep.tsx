@@ -152,7 +152,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                   onChange={(e) => updateCredential('insecureTls', e.target.checked)}
                   className="rounded border-zinc-300 dark:border-zinc-600 text-accent-600 focus:ring-accent-500"
                 />
-                <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                <span className="text-sm text-zinc-600 dark:text-zinc-500">
                   {t('settings.skipTlsVerify', 'Skip TLS verification (self-signed certificates)')}
                 </span>
               </label>
@@ -189,7 +189,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                 className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
               />
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-500">
               {t('setup.provider.proxmoxApiHelp')}
             </p>
 
@@ -235,7 +235,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
                     />
                   </div>
                 </div>
-                <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-800 p-3 rounded-lg">
+                <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-500 bg-zinc-50 dark:bg-zinc-800 p-3 rounded-lg">
                   {t('setup.provider.sshKeysManaged')}
                 </p>
               </>
@@ -407,7 +407,7 @@ export function ProviderStep({ onNext, onBack }: ProviderStepProps) {
           <h2 className="text-xl font-semibold text-zinc-900 dark:text-white">
             {t('setup.providerTitle')}
           </h2>
-          <p className="text-zinc-600 dark:text-zinc-400">{t('setup.providerDesc')}</p>
+          <p className="text-zinc-600 dark:text-zinc-500">{t('setup.providerDesc')}</p>
         </div>
       </div>
 

@@ -28,7 +28,7 @@ export default function LegalDocumentPage({
   }, [endpoint]);
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+    <div className="min-h-dvh bg-zinc-50 dark:bg-zinc-950">
       <div className="mx-auto max-w-3xl px-4 py-12">
         <div className="mb-8 flex items-center gap-3">
           <div className="rounded-lg bg-accent-600 p-2">

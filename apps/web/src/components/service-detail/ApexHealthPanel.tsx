@@ -90,14 +90,14 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-zinc-400">{t('common.loading')}</p>
+        <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : !health || !checks ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('apex.health.noData')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{t('apex.health.noData')}</p>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 <Database className="w-3.5 h-3.5" /> {t('apex.health.db')}
               </div>
               <span
@@ -107,7 +107,7 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               </span>
             </div>
             <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 <Users className="w-3.5 h-3.5" /> {t('apex.health.sessions')}
               </div>
               <span className="text-sm font-medium text-zinc-900 dark:text-white">
@@ -115,7 +115,7 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               </span>
             </div>
             <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 <HardDrive className="w-3.5 h-3.5" /> {t('apex.health.tablespace')}
               </div>
               <span className="text-sm font-medium text-zinc-900 dark:text-white">
@@ -123,7 +123,7 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               </span>
             </div>
             <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 <Radio className="w-3.5 h-3.5" /> {t('apex.health.listener')}
               </div>
               <span
@@ -133,7 +133,7 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               </span>
             </div>
             <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 <Globe className="w-3.5 h-3.5" /> {t('apex.health.ords')}
               </div>
               <span
@@ -143,7 +143,7 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               </span>
             </div>
             <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-500 mb-1">
                 <MemoryStick className="w-3.5 h-3.5" /> {t('apex.health.tomcatMem')}
               </div>
               <span className="text-sm font-medium text-zinc-900 dark:text-white">
@@ -152,7 +152,7 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
             </div>
           </div>
 
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-zinc-500">
             {t('apex.health.checkedAt')}: {new Date(health.checkedAt).toLocaleString()}
           </p>
 
@@ -161,7 +161,7 @@ export function ApexHealthPanel({ serviceId }: { serviceId: string }) {
               <div className="text-sm font-medium text-zinc-900 dark:text-white">
                 {t('apex.emExpress.title')}
               </div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="text-xs text-zinc-500 dark:text-zinc-500">
                 {emExpress
                   ? emExpress.enabled
                     ? t('apex.emExpress.enabled')

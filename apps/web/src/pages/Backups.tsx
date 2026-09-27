@@ -42,7 +42,7 @@ const STATUS_STYLES: Record<string, string> = {
   COMPLETED: 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300',
   RUNNING: 'bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300',
   FAILED: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300',
-  PENDING: 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400',
+  PENDING: 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-500',
   EXPIRED: 'bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300',
 };
 
@@ -484,7 +484,7 @@ export default function Backups() {
             </button>
             <ChevronDown
               className={clsx(
-                'w-4 h-4 text-zinc-400 transition-transform',
+                'w-4 h-4 text-zinc-500 transition-transform',
                 showSchedules && 'rotate-180'
               )}
             />
@@ -548,7 +548,7 @@ export default function Backups() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setCreatingSchedule(false)}
-                    className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                    className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
                   >
                     {t('common.cancel')}
                   </button>
@@ -571,11 +571,11 @@ export default function Backups() {
                   <span className="text-sm font-medium text-zinc-900 dark:text-white">
                     {s.name}
                   </span>
-                  <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-500">
                     {t(`backupTypes.${s.type}`, { defaultValue: s.type })}
                   </span>
                   {s.target && (
-                    <span className="ml-2 text-xs text-zinc-400">→ {s.target.name}</span>
+                    <span className="ml-2 text-xs text-zinc-500">→ {s.target.name}</span>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
@@ -611,7 +611,7 @@ export default function Backups() {
                   </button>
                   <button
                     onClick={() => deleteSchedule.mutate(s.id)}
-                    className="p-1 text-zinc-400 hover:text-red-500"
+                    className="p-1 text-zinc-500 hover:text-red-500"
                     title={t('common.delete')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -635,7 +635,7 @@ export default function Backups() {
           </span>
           <ChevronDown
             className={clsx(
-              'w-4 h-4 text-zinc-400 transition-transform',
+              'w-4 h-4 text-zinc-500 transition-transform',
               showTargets && 'rotate-180'
             )}
           />
@@ -651,7 +651,7 @@ export default function Backups() {
                   <span className="text-sm font-medium text-zinc-900 dark:text-white">
                     {target.name}
                   </span>
-                  <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-500">
                     {target.type}
                   </span>
                   {target.isDefault && (
@@ -766,10 +766,10 @@ export default function Backups() {
                       />
                     </td>
                     <td className="px-4 py-3 flex items-center gap-2">
-                      <Icon className="w-4 h-4 text-zinc-400" />
+                      <Icon className="w-4 h-4 text-zinc-500" />
                       <span className="text-zinc-900 dark:text-white">{typeLabel}</span>
                       {b.schedule && (
-                        <span className="text-xs text-zinc-400">({b.schedule.name})</span>
+                        <span className="text-xs text-zinc-500">({b.schedule.name})</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -782,13 +782,13 @@ export default function Backups() {
                         {b.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-500">
                       {formatSize(b.sizeBytes)}
                     </td>
-                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-500">
                       {formatDate(b.createdAt)}
                     </td>
-                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-500">
                       {formatDate(b.expiresAt)}
                     </td>
                     <td className="px-4 py-3">
@@ -804,7 +804,7 @@ export default function Backups() {
                           {b.verificationStatus}
                         </span>
                       ) : b.verifiedAt ? (
-                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-500">
                           {formatDate(b.verifiedAt)}
                         </span>
                       ) : (
@@ -817,7 +817,7 @@ export default function Backups() {
                           (b.checksum || b.metadata?.resticSnapshotId) && (
                             <button
                               onClick={() => verifyMutation.mutate(b.id)}
-                              className="p-1 text-zinc-400 hover:text-accent-600"
+                              className="p-1 text-zinc-500 hover:text-accent-600"
                               title={t('backups.verifyChecksum')}
                             >
                               {b.verifiedAt ? (
@@ -830,7 +830,7 @@ export default function Backups() {
                         {b.status === 'COMPLETED' && (
                           <button
                             onClick={() => setRestoreModal({ id: b.id })}
-                            className="p-1 text-zinc-400 hover:text-yellow-600"
+                            className="p-1 text-zinc-500 hover:text-yellow-600"
                             title={t('backups.restore')}
                           >
                             <Play className="w-4 h-4" />
@@ -848,7 +848,7 @@ export default function Backups() {
                             <button
                               onClick={() => drillMutation.mutate(b.id)}
                               disabled={drillMutation.isPending}
-                              className="p-1 text-zinc-400 hover:text-purple-600 disabled:opacity-50"
+                              className="p-1 text-zinc-500 hover:text-purple-600 disabled:opacity-50"
                               title={t('backups.drill', { defaultValue: 'Restore drill' })}
                             >
                               <FlaskConical className="w-4 h-4" />
@@ -861,7 +861,7 @@ export default function Backups() {
                               : lockMutation.mutate({ id: b.id, days: 30 })
                           }
                           disabled={lockMutation.isPending || unlockMutation.isPending}
-                          className="p-1 text-zinc-400 hover:text-amber-600 disabled:opacity-50"
+                          className="p-1 text-zinc-500 hover:text-amber-600 disabled:opacity-50"
                           title={
                             b.lockedUntil
                               ? t('backups.lockedUntil', {
@@ -879,7 +879,7 @@ export default function Backups() {
                         </button>
                         <button
                           onClick={() => setDeleteModal({ ids: [b.id] })}
-                          className="p-1 text-zinc-400 hover:text-red-600"
+                          className="p-1 text-zinc-500 hover:text-red-600"
                           title={t('common.delete')}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -995,7 +995,7 @@ export default function Backups() {
                 </div>
               ))
             ) : (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <div className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-500">
                 {t('backups.noIntegrityReports', { defaultValue: 'No integrity reports yet' })}
               </div>
             )}
@@ -1010,7 +1010,7 @@ export default function Backups() {
             <h3 className="text-lg font-semibold text-zinc-900 dark:text-white mb-2">
               {t('backups.rotateKeyTitle', { defaultValue: 'Rotate backup encryption key' })}
             </h3>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+            <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-4">
               {t('backups.rotateKeyDesc', {
                 defaultValue:
                   'Enter a new password for the restic repository. This will update the key used to access backups.',
@@ -1026,7 +1026,7 @@ export default function Backups() {
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setKeyRotationModal(false)}
-                className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
               >
                 {t('common.cancel')}
               </button>

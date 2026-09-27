@@ -87,12 +87,12 @@ export function AuthSection() {
           </span>
         )}
         {authConfig && !authConfig.configured && (
-          <span className="text-sm text-zinc-500 dark:text-zinc-400">
+          <span className="text-sm text-zinc-500 dark:text-zinc-500">
             {t('settings.auth.bootstrapMode')}
           </span>
         )}
       </div>
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-4">
         {t('settings.auth.description')}
       </p>
       <div className="space-y-3">

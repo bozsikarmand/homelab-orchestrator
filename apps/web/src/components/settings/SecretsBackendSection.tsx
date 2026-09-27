@@ -91,21 +91,21 @@ export function SecretsBackendSection() {
             </span>
           )}
           {!status?.configured && (
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs text-zinc-500 dark:text-zinc-500">
               {t('settings.secrets.localOnly')}
             </span>
           )}
         </div>
       </div>
 
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+      <p className="text-sm text-zinc-500 dark:text-zinc-500 mb-4">
         {t('settings.secrets.description')}
       </p>
 
       {!editing && status?.configured && (
         <div className="text-sm space-y-2">
           <div className="flex justify-between">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('settings.secrets.url')}</span>
+            <span className="text-zinc-500 dark:text-zinc-500">{t('settings.secrets.url')}</span>
             <span className="font-mono text-zinc-900 dark:text-white">{status.url}</span>
           </div>
           <div className="flex justify-end gap-2 mt-3">
@@ -174,7 +174,7 @@ export function SecretsBackendSection() {
             />
           </div>
           <details className="text-sm">
-            <summary className="cursor-pointer text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300">
+            <summary className="cursor-pointer text-zinc-500 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
               {t('settings.secrets.cfAccessOptional')}
             </summary>
             <div className="mt-2 space-y-3">
@@ -207,7 +207,7 @@ export function SecretsBackendSection() {
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-800"
+              className="px-4 py-2 text-sm text-zinc-600 dark:text-zinc-500 hover:text-zinc-800"
             >
               {t('common.cancel')}
             </button>

@@ -89,7 +89,7 @@ export default function Members() {
 
   if (!currentOrg) {
     return (
-      <div className="text-center py-20 text-zinc-500 dark:text-zinc-400">{t('members.noOrg')}</div>
+      <div className="text-center py-20 text-zinc-500 dark:text-zinc-500">{t('members.noOrg')}</div>
     );
   }
 
@@ -117,11 +117,11 @@ export default function Members() {
         </div>
 
         {loading ? (
-          <div className="px-6 py-12 text-center text-zinc-500 dark:text-zinc-400">
+          <div className="px-6 py-12 text-center text-zinc-500 dark:text-zinc-500">
             {t('common.loading')}
           </div>
         ) : invites.length === 0 ? (
-          <div className="px-6 py-12 text-center text-zinc-500 dark:text-zinc-400">
+          <div className="px-6 py-12 text-center text-zinc-500 dark:text-zinc-500">
             <Mail className="w-10 h-10 mx-auto mb-3 opacity-50" />
             <p>{t('members.noInvites')}</p>
           </div>
@@ -131,7 +131,7 @@ export default function Members() {
               <li key={invite.id} className="px-6 py-4 flex items-center justify-between">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-zinc-400" />
+                    <Mail className="w-4 h-4 text-zinc-500" />
                     <span className="font-medium text-zinc-900 dark:text-white truncate">
                       {invite.email}
                     </span>
@@ -139,7 +139,7 @@ export default function Members() {
                       {invite.role}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+                  <div className="mt-1 flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-500">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {t('members.expires')}: {formatDate(invite.expiresAt)}
@@ -286,7 +286,7 @@ function TeamQuotas({ orgId, isAdmin }: { orgId?: string; isAdmin: boolean }) {
       {loading ? (
         <p className="text-sm text-zinc-500">{t('common.loading')}</p>
       ) : teams.length === 0 ? (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">
           {t('members.noTeams', { defaultValue: 'No teams' })}
         </p>
       ) : (

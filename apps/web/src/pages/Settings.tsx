@@ -149,7 +149,7 @@ export default function Settings() {
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setShowForm(false)}
-                className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400"
+                className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-500"
               >
                 {t('common.cancel')}
               </button>
@@ -179,7 +179,7 @@ export default function Settings() {
                 <button
                   onClick={() => deleteMutation.mutate(sub.id)}
                   disabled={deleteMutation.isPending}
-                  className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                  className="p-1.5 text-zinc-500 hover:text-red-500 transition-colors"
                   title={t('common.delete')}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -187,7 +187,7 @@ export default function Settings() {
               </div>
             ))
           ) : (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="text-sm text-zinc-500 dark:text-zinc-500">
               {t('settings.noWebhookSubscriptions', { defaultValue: 'No webhook subscriptions' })}
             </p>
           )}
@@ -449,7 +449,7 @@ export default function Settings() {
         </label>
         <div className="flex items-end gap-3 max-w-md mb-4">
           <div>
-            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-500 mb-1">
               {t('settings.quietHoursStart', { defaultValue: 'Start' })}
             </label>
             <input
@@ -460,7 +460,7 @@ export default function Settings() {
             />
           </div>
           <div>
-            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-500 mb-1">
               {t('settings.quietHoursEnd', { defaultValue: 'End' })}
             </label>
             <input
@@ -516,7 +516,7 @@ export default function Settings() {
         </h2>
         <div className="flex items-end gap-3 max-w-md">
           <div className="flex-1">
-            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-500 mb-1">
               {t('settings.monthlyBudget', { defaultValue: 'Budget amount' })}
             </label>
             <input
@@ -587,7 +587,7 @@ export default function Settings() {
         </h2>
         <div className="space-y-4 max-w-xl">
           <div>
-            <label className="block text-sm text-zinc-500 dark:text-zinc-400 mb-1">
+            <label className="block text-sm text-zinc-500 dark:text-zinc-500 mb-1">
               {t('settings.acmeEmail', { defaultValue: 'ACME email' })}
             </label>
             <input
@@ -645,15 +645,15 @@ export default function Settings() {
             </h2>
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <dt className="text-zinc-500 dark:text-zinc-400">{t('common.organization')}</dt>
+                <dt className="text-zinc-500 dark:text-zinc-500">{t('common.organization')}</dt>
                 <dd className="text-zinc-900 dark:text-white font-medium">{currentOrg.name}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-zinc-500 dark:text-zinc-400">{t('common.slug')}</dt>
+                <dt className="text-zinc-500 dark:text-zinc-500">{t('common.slug')}</dt>
                 <dd className="text-zinc-900 dark:text-white font-mono">{currentOrg.slug}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-zinc-500 dark:text-zinc-400">{t('common.plan')}</dt>
+                <dt className="text-zinc-500 dark:text-zinc-500">{t('common.plan')}</dt>
                 <dd className="text-zinc-900 dark:text-white">{currentOrg.plan}</dd>
               </div>
             </dl>
@@ -722,7 +722,7 @@ export default function Settings() {
                   'flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors',
                   theme === value
                     ? 'border-accent-500 bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300'
-                    : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                    : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                 )}
               >
                 <Icon className="w-4 h-4" />
