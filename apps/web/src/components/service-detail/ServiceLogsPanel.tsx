@@ -67,7 +67,7 @@ export function ServiceLogsPanel({ serviceId }: { serviceId: string }) {
           <option value="">{t('serviceLogs.selectTarget')}</option>
           {(targetsQuery.data ?? []).map((tgt) => (
             <option key={`${tgt.source}:${tgt.name}`} value={`${tgt.source}:${tgt.name}`}>
-              {tgt.source === 'docker' ? '🐳' : tgt.source === 'podman' ? '🦭' : '📋'} {tgt.name}
+              {tgt.name} ({tgt.source})
             </option>
           ))}
         </select>
