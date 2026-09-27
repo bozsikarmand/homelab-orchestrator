@@ -1,6 +1,7 @@
 import { alertRepository } from '../repositories/alert.js';
 import { alertRuleRepository } from '../repositories/alertRule.js';
 import { backupRepository } from '../repositories/backup.js';
+import { providerRepository } from '../repositories/provider.js';
 import { backupScheduleRepository } from '../repositories/backupSchedule.js';
 import { healthCheckResultRepository } from '../repositories/healthCheckResult.js';
 import { serverRepository } from '../repositories/server.js';
@@ -520,7 +521,48 @@ export class MonitorService {
       });
     }
 
-    // 6. Certificate expiry
+    // 6. VM thin pool utilisation (Proxmox storage API)
+    // Thin pools overcommit: guest discards return space only while Data%
+    // stays low, so growth here is the early-warning signal for the whole
+    // platform. Queried through the default PROXMOX provider's API token —
+    // no SSH, no new credentials.
+    try {
+      const provider = await providerRepository.findFirst({
+        where: { type: 'PROXMOX' },
+        select: { credentials: true },
+      });
+      const creds = (provider?.credentials ?? {}) as Record<string, unknown>;
+      const endpoint = String(creds.endpoint ?? '').replace(/\/$/, '');
+      const node = String(creds.defaultNode ?? '');
+      if (provider && endpoint && node && creds.tokenId && creds.tokenSecret) {
+        const pools = await pveGetJson(
+          endpoint,
+          node,
+          String(creds.tokenId),
+          String(creds.tokenSecret),
+          Boolean(creds.insecureTls)
+        );
+        for (const pool of pools) {
+          const pct = Math.round((pool.used_fraction ?? 0) * 1000) / 10;
+          results.push({
+            targetType: 'ORCHESTRATOR',
+            targetId: `thinpool-${pool.storage}`,
+            targetName: `Thin pool ${pool.storage}`,
+            status: pct > 90 ? 'DOWN' : pct > 75 ? 'DEGRADED' : 'UP',
+            latencyMs: null,
+            statusCode: null,
+            error: null,
+            metadata: { thinPoolUsedPct: pct } as any,
+            checkedAt: new Date(),
+          });
+        }
+      }
+    } catch {
+      // Pre-provider installs and transient API errors: no storage row
+      // this round — the alert rule simply has nothing to match.
+    }
+
+    // 7. Certificate expiry
     for (const service of services) {
       if (!service.ipAddress) continue;
 
@@ -641,6 +683,8 @@ export class MonitorService {
         return meta?.memoryUsage ?? null;
       case 'disk':
         return meta?.diskUsage ?? null;
+      case 'thin_pool_used_pct':
+        return meta?.thinPoolUsedPct ?? null;
       case 'queue_depth':
         return meta?.depth ?? null;
       case 'backup_age':
@@ -707,6 +751,16 @@ export class MonitorService {
         severity: 'WARNING' as const,
         cooldownMinutes: 60,
         channels: ['in_app'],
+      },
+      {
+        name: 'Thin Pool > 80%',
+        targetType: 'ORCHESTRATOR' as const,
+        metric: 'thin_pool_used_pct',
+        operator: 'GT' as const,
+        threshold: 80,
+        severity: 'CRITICAL' as const,
+        cooldownMinutes: 60,
+        channels: ['email', 'in_app'],
       },
       {
         name: 'Server Disk > 85%',
@@ -851,4 +905,42 @@ export class MonitorService {
 
     return count;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Proxmox storage listing (thin pool utilisation)
+// ---------------------------------------------------------------------------
+interface PveStorageEntry {
+  storage: string;
+  type: string;
+  used_fraction?: number;
+}
+
+async function pveGetJson(
+  endpoint: string,
+  node: string,
+  tokenId: string,
+  tokenSecret: string,
+  insecureTls: boolean
+): Promise<PveStorageEntry[]> {
+  const url = `${endpoint}/api2/json/nodes/${node}/storage`;
+  const body = await new Promise<string>((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        headers: { Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}` },
+        rejectUnauthorized: !insecureTls,
+        timeout: 8000,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => (data += chunk));
+        res.on('end', () => resolve(data));
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+  });
+  const parsed = JSON.parse(body) as { data?: PveStorageEntry[] };
+  return (parsed.data ?? []).filter((p) => typeof p.used_fraction === 'number');
 }
