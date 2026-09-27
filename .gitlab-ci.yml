@@ -254,6 +254,20 @@ container-api:
     - cosign sign --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
     - cosign attest --predicate provenance.json --type slsaprovenance --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
 
+verify-provenance:
+  stage: security
+  <<: *container-build
+  needs: [container-api]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    # Prove the produced attestation is consumable: verify signature +
+    # slsaprovenance against this repo's GitLab keyless identity. When the
+    # deploy later switches to digest-pinned pulls, this is the exact
+    # command the consumer runs before trusting an image.
+    - REGISTRY_USER=$CI_REGISTRY_USER REGISTRY_PASSWORD=$CI_REGISTRY_PASSWORD
+      scripts/verify-image-provenance.sh $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+
 container-web:
   <<: *container-build
   needs: [build-web]
