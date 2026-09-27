@@ -44,6 +44,12 @@ lint:
     - pnpm --filter @homelab/api lint
     - pnpm --filter @homelab/web lint
 
+script-lint:
+  stage: validate
+  image: alpine:3.21
+  script:
+    - scripts/ci-script-lint.sh
+
 typecheck:
   stage: validate
   <<: *node-setup

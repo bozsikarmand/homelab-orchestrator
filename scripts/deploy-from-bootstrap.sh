@@ -664,7 +664,9 @@ store_secret proxmox_token_secret "$PM_API_TOKEN_SECRET"
 store_secret cloudflare_api_token "${CF_API_TOKEN:-}"
 # Optional transactional email (Resend): keeps the API key across redeploys so
 # post-deploy can wire SMTP automatically. Config key: smtp_api_key.
-[[ -n "${SMTP_API_KEY:-}" ]] && store_secret smtp_pass "$SMTP_API_KEY" || true
+if [[ -n "${SMTP_API_KEY:-}" ]]; then
+  store_secret smtp_pass "$SMTP_API_KEY" || log_warn "smtp_pass could not be stored in ${SECRETS_BACKEND}"
+fi
 # SMTP sender address for post-deploy (only used when smtp_api_key is set).
 export SMTP_FROM="${SMTP_FROM:-noreply@${DOMAIN}}"
 store_secret orchestrator_admin_email "$ORCHESTRATOR_ADMIN_EMAIL"
