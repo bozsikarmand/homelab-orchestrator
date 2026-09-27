@@ -490,6 +490,7 @@ configure_tunnel_routes() {
     --arg rgw "rgw.${domain}" \
     --arg grafana "grafana.${domain}" \
     --arg openbao "openbao.${domain}" \
+    --arg vpn "vpn.${domain}" \
     --arg gitlab "gitlab.${domain}" \
     --arg orch_service "http://${ORCHESTRATOR_IP}:8082" \
     --arg auth_service "http://${KEYCLOAK_IP}:8080" \
@@ -497,6 +498,7 @@ configure_tunnel_routes() {
     --arg rgw_service "http://${CEPH_RGW_IP}:8080" \
     --arg grafana_service "http://${MONITORING_IP}:3000" \
     --arg openbao_service "https://${OPENBAO_IP}:8200" \
+    --arg vpn_service "http://${WIREGUARD_IP}:8080" \
     --arg gitlab_service "http://${GITLAB_CE_IP}:8080" \
     '{
       config: {
@@ -507,6 +509,7 @@ configure_tunnel_routes() {
           {hostname: $rgw, service: $rgw_service},
           {hostname: $grafana, service: $grafana_service},
           {hostname: $openbao, service: $openbao_service, originRequest: {noTLSVerify: true}},
+          {hostname: $vpn, service: $vpn_service},
           {hostname: $gitlab, service: $gitlab_service},
           {service: "http_status:404"}
         ]
@@ -827,6 +830,7 @@ upsert_dns_cname "$CF_ZONE_ID" "argocd.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com
 upsert_dns_cname "$CF_ZONE_ID" "rgw.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "grafana.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "openbao.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "vpn.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "gitlab.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 
 create_access_app() {
@@ -1367,6 +1371,7 @@ export PROXMOX_NODE="${PM_NODE}"
 export STORAGE_POOL="${STORAGE_POOL}"
 export FILE_STORAGE_POOL="${FILE_STORAGE_POOL}"
 export VPN_WSTUNNEL_PREFIX="${VPN_WSTUNNEL_PREFIX}"
+export TF_VAR_wstunnel_prefix="${VPN_WSTUNNEL_PREFIX:-}"
 export VPN_WG_EASY_UI_PASSWORD="${VPN_WG_EASY_UI_PASSWORD}"
 export EDGE_IP="${EDGE_IP}"
 export AUTO_CONFIGURE_ORCHESTRATOR="${AUTO_CONFIGURE_ORCHESTRATOR}"
