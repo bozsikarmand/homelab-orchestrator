@@ -491,23 +491,27 @@ export default function Dashboard() {
             ) : activityData?.activity?.length ? (
               <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {activityData.activity.map((entry: any) => (
-                  <li key={entry.id} className="px-4 py-3 flex items-center justify-between">
-                    <div>
-                      <span className="text-sm font-medium text-zinc-900 dark:text-white">
-                        {entry.action}
+                  <li key={entry.id} className="flex items-center justify-between px-4 py-2.5">
+                    <div className="min-w-0">
+                      <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                        {t('auditActions.' + entry.action, {
+                          defaultValue: String(entry.action).replace(/_/g, ' '),
+                        })}
                       </span>
-                      <span className="text-sm text-zinc-500">
-                        {' '}
-                        — {entry.resource}
-                        {entry.resourceId ? ` (${entry.resourceId.slice(0, 8)})` : ''}
+                      <span className="ml-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                        {entry.resource}
+                        {entry.resourceId ? ` · ${entry.resourceId.slice(0, 8)}` : ''}
                       </span>
                       {entry.details && Object.keys(entry.details).length > 0 && (
-                        <p className="text-xs text-zinc-500">
-                          {JSON.stringify(entry.details).slice(0, 80)}
+                        <p className="mt-0.5 truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                          {Object.entries(entry.details)
+                            .filter(([k]) => !/^(ip|userAgent)$/i.test(k))
+                            .map(([k, v]) => `${k}: ${String(v)}`)
+                            .join(' · ')}
                         </p>
                       )}
                     </div>
-                    <span className="text-xs text-zinc-500">
+                    <span className="shrink-0 pl-3 text-xs text-zinc-500">
                       {formatDistanceToNow(new Date(entry.createdAt), t)}
                     </span>
                   </li>
