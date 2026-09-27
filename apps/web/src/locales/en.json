@@ -17,7 +17,12 @@
     "services": "Services",
     "members": "Members",
     "applications": "Applications",
-    "section": "Organization"
+    "section": {
+      "overview": "Overview",
+      "deployRun": "Deploy & run",
+      "dataNetwork": "Data & network",
+      "organization": "Organization"
+    }
   },
   "common": {
     "loading": "Loading…",

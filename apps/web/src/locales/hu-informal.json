@@ -17,7 +17,12 @@
     "services": "Szolgáltatások",
     "members": "Tagok",
     "applications": "Alkalmazások",
-    "section": "Szervezet"
+    "section": {
+      "overview": "Áttekintés",
+      "deployRun": "Üzembe helyezés",
+      "dataNetwork": "Adat és hálózat",
+      "organization": "Szervezet"
+    }
   },
   "common": {
     "loading": "Betöltés...",
