@@ -15,12 +15,13 @@ REPO="${REPO:-$HOME/Projects/homelab-orchestrator}"
 CORE_REPO="$HOME/Projects/homelab-core"
 WHAT="${1:-web}" # web | api | both
 
-SSH_OPTS=(-o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -o ProxyCommand="ssh -i $HOME/.ssh/homeserver -W %h:%p root@192.168.1.156" -i "$HOME/.ssh/terraform-deploy" -o BatchMode=yes)
+SSH_OPTS=(-o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -o "ProxyCommand=ssh -i $HOME/.ssh/homeserver -W %h:%p root@192.168.1.156" -i "$HOME/.ssh/terraform-deploy" -o BatchMode=yes)
+RSYNC_RSH="ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -o 'ProxyCommand=ssh -i $HOME/.ssh/homeserver -W %h:%p root@192.168.1.156' -i $HOME/.ssh/terraform-deploy -o BatchMode=yes"
 
 EXCLUDES=(--exclude=.git --exclude=node_modules --exclude=.terraform --exclude='*.tfstate*' --exclude=.env --exclude=dist --exclude=secrets --exclude=docker-compose.override.yml)
 
 echo ">> syncing homelab-orchestrator to $VM (no --delete, live-state excluded)"
-rsync -az "${EXCLUDES[@]}" -e "ssh ${SSH_OPTS[*]}" "$REPO/" "$VM:/home/deploy/Projects/homelab-orchestrator/"
+rsync -az "${EXCLUDES[@]}" -e "$RSYNC_RSH" "$REPO/" "$VM:/home/deploy/Projects/homelab-orchestrator/"
 
 if [[ "$WHAT" == "api" || "$WHAT" == "both" ]]; then
   echo ">> syncing homelab-core (api image bakes its modules)"
