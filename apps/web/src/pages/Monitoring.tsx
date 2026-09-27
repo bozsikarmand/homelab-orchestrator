@@ -1221,23 +1221,27 @@ export default function Monitoring() {
         )}
         <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {rules.map((r: any) => (
-            <div key={r.id} className="px-4 py-3 flex items-center justify-between">
-              <div>
-                <span className="text-sm font-medium text-zinc-900 dark:text-white">{r.name}</span>
-                <span className="ml-2 text-xs text-zinc-400">
-                  {r.metric} {r.operator} {r.threshold} — {t('monitoring.cooldown')}{' '}
-                  {r.cooldownMinutes}m
-                </span>
-                <div className="flex flex-wrap gap-1 mt-1.5">
+            <div key={r.id} className="flex items-center gap-3 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                    {r.name}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                    {r.metric} {r.operator} {r.threshold} · {t('monitoring.cooldown')}{' '}
+                    {r.cooldownMinutes}m
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1">
                   {RULE_CHANNELS.map((ch) => (
                     <button
                       key={ch}
                       onClick={() => toggleChannel(r, ch)}
                       className={clsx(
-                        'px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors',
+                        'h-4 rounded border px-1.5 text-[10px] font-medium transition-colors',
                         (r.channels ?? []).includes(ch)
-                          ? 'bg-accent-600 border-accent-600 text-white'
-                          : 'border-zinc-300 dark:border-zinc-600 text-zinc-400 hover:border-zinc-400'
+                          ? 'border-accent-300 bg-accent-50 text-accent-700 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-300'
+                          : 'border-zinc-200 text-zinc-400 hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-500 dark:hover:border-zinc-600'
                       )}
                     >
                       {ch}
@@ -1248,7 +1252,7 @@ export default function Monitoring() {
               <button
                 onClick={() => toggleRule.mutate({ id: r.id, enabled: !r.enabled })}
                 className={clsx(
-                  'relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ml-3',
+                  'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors',
                   r.enabled ? 'bg-accent-600' : 'bg-zinc-300 dark:bg-zinc-600'
                 )}
               >
