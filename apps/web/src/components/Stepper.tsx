@@ -24,7 +24,7 @@ export function Stepper({ steps, currentStep }: StepperProps) {
       </div>
       <div className="h-1.5 bg-zinc-700 rounded-full">
         <div
-          className="h-1.5 bg-accent-600 rounded-full transition-all duration-500"
+          className="h-1.5 bg-accent-600 rounded-full transition-colors duration-150"
           style={{ width: `${progress}%` }}
         />
       </div>

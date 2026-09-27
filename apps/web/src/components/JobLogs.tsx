@@ -140,7 +140,7 @@ export function JobLogs({ jobId }: { jobId: string | null }) {
       {!isComplete && (
         <div className="w-full bg-zinc-200 dark:bg-zinc-700 rounded-full h-2">
           <div
-            className="bg-accent-500 h-2 rounded-full transition-all duration-300"
+            className="bg-accent-500 h-2 rounded-full transition-colors duration-150"
             style={{ width: `${progress}%` }}
           />
         </div>

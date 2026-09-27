@@ -104,7 +104,7 @@ export default function Jobs() {
                       <div className="flex items-center gap-2">
                         <div className="h-2 w-24 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
                           <div
-                            className="h-full bg-accent-500 transition-all"
+                            className="h-full bg-accent-500 transition-colors"
                             style={{ width: `${job.progress}%` }}
                           />
                         </div>
