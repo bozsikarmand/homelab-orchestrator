@@ -140,6 +140,15 @@ a szolgáltatás onnan olvas, lemezen sosem jelenik meg):
 - [ ] **wireguard `peers/*.conf`** (112) — kliens privát kulcsok → a szerver oldali privát kulcs törlése átadás után / tárolás OpenBao-ban, render igény szerint
 - [ ] mysql/mongodb modulok — nincsenek telepítve; újratelepítés előtt agent-render mintával
 
+**Implementációs terv (a deploy adja az AppRole-t a VM-eknek):** a
+`deploy-from-bootstrap.sh` már rendelkezik az OpenBao AppRole
+hitelesítőkkel az orchestrator számára — ugyanaz a két fájl kerül a
+gitlab/monitoring/wg VM-ekre is (`run_on` + printf, 600), minden modul
+kap egy boot-time render-egységet (agent template → `/run/<svc>/`), a
+cron/systemd pedig onnan olvas. A `wg-refresh` ezután a laptop-configot
+a vaultból tölti le, nem a VM-ről. Ciklus-validálással: egy friss deploy
+után ellenőrizni, hogy a fájlok csak tmpfs-en léteznek.
+
 ## Ellenőrzőlista új környezet telepítésekor
 
 - [ ] `.env` létrehozva, `0640` jogosultsággal
