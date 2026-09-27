@@ -962,9 +962,17 @@ ORIGINAL_SSH_PUBLIC_KEY="$SSH_PUBLIC_KEY"
 DEPLOY_KEY_PREFIX="$SECRETS_DIR/homelab-deploy"
 
 log_info "Generating a temporary unencrypted deploy key pair..."
-rm -f "${DEPLOY_KEY_PREFIX}" "${DEPLOY_KEY_PREFIX}.pub"
-ssh-keygen -t ed25519 -N "" -C "homelab-deploy-temp" -f "$DEPLOY_KEY_PREFIX" >/dev/null
-chmod 600 "${DEPLOY_KEY_PREFIX}"
+# Regenerate ONLY when absent: a re-run after a failed bootstrap apply keeps
+# the existing VM, whose authorized_keys carries the previous run's temp pub.
+# Re-keying here made the workspace provisioner's private key disagree with
+# the VM and every retry died with 'SSH authentication failed' (2026-09-27).
+if [[ ! -f "${DEPLOY_KEY_PREFIX}" ]]; then
+  rm -f "${DEPLOY_KEY_PREFIX}" "${DEPLOY_KEY_PREFIX}.pub"
+  ssh-keygen -t ed25519 -N "" -C "homelab-deploy-temp" -f "$DEPLOY_KEY_PREFIX" >/dev/null
+  chmod 600 "${DEPLOY_KEY_PREFIX}"
+else
+  log_info "Reusing the existing temporary deploy key (re-run within the same cycle)"
+fi
 
 PUBLIC_KEYS_JSON=$(
   jq -n \
