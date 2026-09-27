@@ -1301,10 +1301,19 @@ case "$ARCH" in
   aarch64) TF_ARCH=linux_arm64 ;;
   *) log_error "Unsupported architecture: $ARCH"; exit 1 ;;
 esac
-TF_VERSION="$(curl -fsS --retry 3 https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r .current_version)"
+# HashiCorp connectivity is flaky from both the VM and the workstation
+# (throttled CDN, empty replies — 2026-09-24..27). Resolve the version with
+# a fallback chain: live API -> newest cached zip -> pinned default; and
+# download with retry-all-errors.
+TF_VERSION="$(curl -fsS --max-time 15 --retry 2 --retry-all-errors https://checkpoint-api.hashicorp.com/v1/check/terraform 2>/dev/null | jq -r .current_version 2>/dev/null || true)"
+if [[ -z "$TF_VERSION" || "$TF_VERSION" == "null" ]]; then
+  TF_VERSION="$(ls "$SECRETS_DIR"/terraform_*_"${TF_ARCH}".zip 2>/dev/null | sed -E 's/.*terraform_([0-9.]+)_.*/\1/' | sort -V | tail -1)"
+fi
+[[ -n "$TF_VERSION" ]] || TF_VERSION="1.16.4"
+log_info "Terraform version for the bootstrap VM: ${TF_VERSION}"
 TF_ZIP="$SECRETS_DIR/terraform_${TF_VERSION}_${TF_ARCH}.zip"
 if [[ ! -f "$TF_ZIP" ]]; then
-  curl -fsSL --retry 3 --retry-delay 2 "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_${TF_ARCH}.zip" -o "$TF_ZIP"
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_${TF_ARCH}.zip" -o "$TF_ZIP"
 fi
 bootstrap_rsync "$TF_ZIP" "bootstrap:/tmp/terraform.zip"
 bootstrap_ssh 'sudo unzip -o /tmp/terraform.zip -d /usr/local/bin && sudo chmod +x /usr/local/bin/terraform && rm -f /tmp/terraform.zip && terraform -version'
