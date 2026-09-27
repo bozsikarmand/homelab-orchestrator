@@ -108,6 +108,7 @@ function MfaSection({ userId }: { userId?: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { refreshUser } = useAuth();
   const [enrolling, setEnrolling] = useState(false);
   const [enrollData, setEnrollData] = useState<{
     methodId: string;
@@ -133,21 +134,26 @@ function MfaSection({ userId }: { userId?: string }) {
 
   const verifyMutation = useMutation({
     mutationFn: (data: { methodId: string; code: string }) => api.post('/mfa/totp/verify', data),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success(t('security.mfaEnabled'));
       setEnrolling(false);
       setEnrollData(null);
       setCode('');
       queryClient.invalidateQueries({ queryKey: ['mfa-methods'] });
+      // Flip mfaEnrolled in the auth context immediately — with a stale
+      // false the org-MFA gate never fires and data requests 403
+      // (MFA_REQUIRED), which presented as a dead session until re-login.
+      await refreshUser();
     },
     onError: (err) => toast.error(err.message),
   });
 
   const removeMutation = useMutation({
     mutationFn: (methodId: string) => api.delete(`/mfa/${methodId}`),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success(t('security.mfaRemoved'));
       queryClient.invalidateQueries({ queryKey: ['mfa-methods'] });
+      await refreshUser();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -583,13 +589,18 @@ function OrgMfaSection({ orgId }: { orgId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const { currentOrg } = useAuth();
+  const { currentOrg, refreshUser } = useAuth();
 
   const mutation = useMutation({
     mutationFn: (requireMfa: boolean) => api.patch(`/orgs/${orgId}/require-mfa`, { requireMfa }),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success(t('security.orgMfaUpdated'));
       queryClient.invalidateQueries({ queryKey: ['auth-me'] });
+      // AuthProvider keeps the user in local state — only refreshUser merges
+      // the new requireMfa into it. Without this the org-MFA gate never
+      // engages after enabling, and every data request 403s (the reported
+      // "session died after MFA setup").
+      await refreshUser();
     },
     onError: (err) => toast.error(err.message),
   });
