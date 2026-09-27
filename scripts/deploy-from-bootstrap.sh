@@ -551,15 +551,17 @@ curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/members" \
   --data-urlencode "user_id=$UIDNEW" --data-urlencode "access_level=50" >/dev/null \
   || true
 
-# SSH key for git-over-ssh pushes (GITLAB_USER_PUBKEY from the deploy host;
-# without it the user's first push fails with Permission denied)
-if [[ -n "${GITLAB_USER_PUBKEY:-}" ]]; then
+# SSH key for git-over-ssh pushes. __PUBKEY__ is interpolated LOCALLY —
+# run_on does not forward the environment, so a plain $GITLAB_USER_PUBKEY
+# reference here would always be empty and the upload silently skipped
+# (found 2026-09-27: fresh instance, user had zero keys, Permission denied).
+if [[ -n '__PUBKEY__' ]]; then
   if ! curl -sf -H "PRIVATE-TOKEN: $T" "$API/users/$UIDNEW/keys" \
-      | PUB="$GITLAB_USER_PUBKEY" python3 -c 'import sys,json,os
+      | PUB='__PUBKEY__' python3 -c 'import sys,json,os
 sys.exit(0 if any(k.get("key","").split()[:2] == os.environ["PUB"].split()[:2] for k in json.load(sys.stdin)) else 1)' 2>/dev/null; then
     curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/users/$UIDNEW/keys" \
       --data-urlencode "title=deploy-host" \
-      --data-urlencode "key=$GITLAB_USER_PUBKEY" >/dev/null \
+      --data-urlencode "key=__PUBKEY__" >/dev/null \
       && echo "SSH-KEY-ADDED" || echo "SSH-KEY-FAILED"
   fi
 fi
@@ -597,6 +599,7 @@ done
 REMOTE_EOF
 )
   script=${script//__ADMIN_PW__/$admin_pw}
+  script=${script//__PUBKEY__/${GITLAB_USER_PUBKEY:-}}
   script=${script//__GUSER__/$guser}
   script=${script//__GEMAIL__/$gemail}
   script=${script//__GGROUP__/$ggroup}
