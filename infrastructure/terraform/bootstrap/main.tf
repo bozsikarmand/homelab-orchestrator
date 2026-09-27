@@ -103,10 +103,12 @@ resource "null_resource" "provision_bootstrap" {
       "chmod 644 /home/deploy/.ssh/id_rsa.pub",
       "chmod 600 /home/deploy/.env",
       "grep -q 'source /home/deploy/.env' /home/deploy/.bashrc || echo 'source /home/deploy/.env' >> /home/deploy/.bashrc",
-      "sudo dnf install -y dnf-plugins-core",
-      "sudo dnf config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo",
-      "sudo dnf install -y terraform",
-      "terraform -version",
+      # NOTE: terraform is intentionally NOT installed here. The VM egress to
+      # the HashiCorp CDN is throttled (~33 kB/s), so the dnf download
+      # deterministically timed out on the first provision of every fresh
+      # cycle (2026-09-24/26/27). deploy-homelab.sh ships the workstation
+      # build via /tmp/terraform.zip right after this apply and installs it
+      # to /usr/local/bin before anything on the bootstrap needs it.
     ]
   }
 }
