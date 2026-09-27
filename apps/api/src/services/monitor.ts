@@ -1,6 +1,7 @@
 import { alertRepository } from '../repositories/alert.js';
 import { alertRuleRepository } from '../repositories/alertRule.js';
 import { backupRepository } from '../repositories/backup.js';
+import { backupScheduleRepository } from '../repositories/backupSchedule.js';
 import { healthCheckResultRepository } from '../repositories/healthCheckResult.js';
 import { serverRepository } from '../repositories/server.js';
 import { serviceRepository } from '../repositories/service.js';
@@ -457,6 +458,18 @@ export class MonitorService {
         ? (Date.now() - latest.completedAt.getTime()) / (1000 * 60 * 60)
         : Infinity;
 
+      // Fresh cycles have no backups until their first cron window — flag the
+      // gap as PENDING (metadata) instead of DOWN for the first 24h so a brand
+      // new install does not scream UNHEALTHY all day.
+      let pending = false;
+      if (ageHours === Infinity) {
+        const schedule = await backupScheduleRepository.findFirst({
+          where: { type: bt },
+          select: { createdAt: true },
+        });
+        pending = !!schedule && Date.now() - schedule.createdAt.getTime() < 24 * 60 * 60 * 1000;
+      }
+
       results.push({
         targetType: 'BACKUP',
         targetId: bt,
@@ -464,10 +477,16 @@ export class MonitorService {
         status: ageHours > 48 ? 'DOWN' : ageHours > 26 ? 'DEGRADED' : 'UP',
         latencyMs: null,
         statusCode: null,
-        error: ageHours === Infinity ? 'No backup found' : null,
+        error:
+          ageHours === Infinity
+            ? pending
+              ? 'Awaiting the first scheduled backup run'
+              : 'No backup found'
+            : null,
         metadata: {
           ageHours: Math.round(ageHours * 10) / 10,
           lastBackup: latest?.completedAt?.toISOString() ?? null,
+          pending,
         } as any,
         checkedAt: new Date(),
       });

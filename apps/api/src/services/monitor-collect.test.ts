@@ -12,6 +12,9 @@ vi.mock('../repositories/serviceLog.js', () => ({
   serviceLogRepository: { count: vi.fn() },
 }));
 
+vi.mock('../repositories/backupSchedule.js', () => ({
+  backupScheduleRepository: { findFirst: vi.fn() },
+}));
 vi.mock('../repositories/backup.js', () => ({
   backupRepository: { findFirst: vi.fn() },
 }));
