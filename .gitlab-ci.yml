@@ -67,6 +67,11 @@ supply-chain-pinning:
     - homelab
     - podman
   script:
+    # The shell-script half of verify-pinning scans ../homelab-core; without
+    # the checkout it silently skips (that is how the k3s curl|sh survived
+    # the gate — 2026-09-28 audit). Requires homelab-core → Settings → CI/CD
+    # → Job token permissions → allow homelab-orchestrator.
+    - git clone --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_URL#https://}/homelab/homelab-core.git" ../homelab-core
     - node scripts/verify-pinning.mjs
 
 openapi-sync:
