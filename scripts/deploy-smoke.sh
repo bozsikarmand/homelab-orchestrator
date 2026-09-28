@@ -22,15 +22,25 @@ rssh() {
 
 echo "== deploy smoke =="
 
-# 1. Public edge: CF Access challenge present on the main apps
-for app in orchestrator gitlab; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 "https://${app}.${DOMAIN}/" 2>/dev/null)
-  if [[ "$code" =~ ^(200|302|303|403)$ ]]; then
-    ok "edge ${app}.${DOMAIN} answers ($code)"
+# 1. Public edge. Password-only apps MUST sit behind CF Access: an
+#    unauthenticated request has to bounce to the Access login (302 to
+#    cloudflareaccess.com) or be denied (403) — a bare 200/401 means the
+#    app is exposed in front of the policy. The orchestrator has its own
+#    TOTP MFA, so a 200 there is expected (it serves its login page).
+for app in gitlab monitoring traefik; do
+  read -r code loc < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 12 "https://${app}.${DOMAIN}/" 2>/dev/null)
+  if [[ "$code" == "403" || ( "$code" == "302" && "$loc" == *cloudflareaccess.com* ) ]]; then
+    ok "edge ${app}.${DOMAIN} behind CF Access ($code)"
   else
-    bad "edge ${app}.${DOMAIN} unreachable (HTTP $code)"
+    bad "edge ${app}.${DOMAIN} NOT behind CF Access (HTTP $code -> ${loc:-no redirect})"
   fi
 done
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 "https://orchestrator.${DOMAIN}/" 2>/dev/null)
+if [[ "$code" =~ ^(200|302|303)$ ]]; then
+  ok "edge orchestrator.${DOMAIN} answers ($code, own MFA login)"
+else
+  bad "edge orchestrator.${DOMAIN} unreachable (HTTP $code)"
+fi
 
 # 2. GitLab: API answers, the admin user exists with the deploy-host key
 GL="deploy@192.168.100.116"

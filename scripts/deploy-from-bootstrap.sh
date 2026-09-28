@@ -614,6 +614,13 @@ if [[ -n "$CORE_ID" && -n "$ORCH_ID" ]]; then
     *) echo "JOBTOKEN-ALLOWLIST WARN ($code) — pinning clone will fail until set" ;;
   esac
 fi
+
+# 2FA for every GitLab account: without it the local password-only login
+# (root, fallback accounts) bypasses the Keycloak IdP's mandatory OTP.
+# Enrolled on first interactive login; API/PAT flows are unaffected.
+curl -sf -X PUT -H "PRIVATE-TOKEN: $T" "$API/application/settings" \
+  --data-urlencode "require_two_factor_authentication=true" >/dev/null \
+  && echo "GITLAB-2FA enforced" || echo "GITLAB-2FA WARN (setting failed)"
 REMOTE_EOF
 )
   script=${script//__ADMIN_PW__/$admin_pw}
