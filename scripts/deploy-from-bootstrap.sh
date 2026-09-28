@@ -596,6 +596,24 @@ for proj in ${GITLAB_PROJECTS:-homelab-orchestrator homelab-core homelab-docs}; 
     --data-urlencode "initialize_with_readme=false" >/dev/null \
     && echo "PROJ-CREATED $proj" || echo "PROJ-EXISTS $proj"
 done
+
+# CI job-token allowlist: the orchestrator pipeline clones homelab-core with
+# CI_JOB_TOKEN (supply-chain-pinning job). On a fresh instance this entry
+# does not exist and the clone fails hard — set it while the admin PAT and
+# both projects are guaranteed to exist. Idempotent: 409 = already allowed.
+CORE_ID=$(curl -sf -H "PRIVATE-TOKEN: $T" "$API/projects/homelab%2Fhomelab-core" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' || true)
+ORCH_ID=$(curl -sf -H "PRIVATE-TOKEN: $T" "$API/projects/homelab%2Fhomelab-orchestrator" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' || true)
+if [[ -n "$CORE_ID" && -n "$ORCH_ID" ]]; then
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "PRIVATE-TOKEN: $T" \
+    "$API/projects/$CORE_ID/job_token_scope/allowed_projects" \
+    --data-urlencode "project_id=$ORCH_ID")
+  case "$code" in
+    201|409) echo "JOBTOKEN-ALLOWLIST ok ($code)" ;;
+    *) echo "JOBTOKEN-ALLOWLIST WARN ($code) — pinning clone will fail until set" ;;
+  esac
+fi
 REMOTE_EOF
 )
   script=${script//__ADMIN_PW__/$admin_pw}
