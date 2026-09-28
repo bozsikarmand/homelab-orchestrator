@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /* global console, process */
 /* eslint-disable no-console */
+// yara:allow pipe_to_shell — this file DETECTS the pattern; the strings below
+// are the detection regexes, not live installs.
 /**
  * Verify that the service catalogue and core provisioning scripts do not use
  * floating container image tags or unpinned remote installers.

@@ -1552,6 +1552,9 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
         "fi"
       ' | base64 -w0
     )
+    # The base64 payload is generated in-line two lines above (Keycloak CLI
+    # commands), not fetched from the network — this is self-scripting, not
+    # pipe-from-remote. yara:allow encoded_payload_exec
     if ! run_on "$KEYCLOAK_IP" "echo ${kc_script_b64} | base64 -d | bash"; then
       log_error "Failed to create/update the gitlab-ce Keycloak client"
       exit 1

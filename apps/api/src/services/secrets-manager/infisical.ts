@@ -19,6 +19,22 @@ import type {
 
 const execFileAsync = promisify(execFile);
 
+// Checksum-verified CLI install (same policy as the k3s provisioning fix,
+// 2026-09-28 audit): release tarball + sha256 from the GitHub release assets.
+// Bump both the version and, if the asset naming scheme changes, the URL.
+const INFISICAL_CLI_VERSION = '0.43.137';
+const INFISICAL_CLI_TARBALL = `cli_${INFISICAL_CLI_VERSION}_linux_amd64.tar.gz`;
+const INFISICAL_CLI_RELEASE_URL = `https://github.com/Infisical/cli/releases/download/v${INFISICAL_CLI_VERSION}`;
+const INFISICAL_CLI_INSTALL_CMD = [
+  'set -e;',
+  `TMP=$(mktemp -d) && cd "$TMP";`,
+  `curl -fsSL -O ${INFISICAL_CLI_RELEASE_URL}/${INFISICAL_CLI_TARBALL} -O ${INFISICAL_CLI_RELEASE_URL}/checksums.txt;`,
+  `grep " ${INFISICAL_CLI_TARBALL}$" checksums.txt | sha256sum -c -;`,
+  `tar -xzf ${INFISICAL_CLI_TARBALL};`,
+  'sudo install -m 0755 infisical /usr/local/bin/infisical;',
+  'rm -rf "$TMP"',
+].join(' ');
+
 interface InfisicalSecret {
   secretKey: string;
   secretValue: string;
@@ -212,16 +228,10 @@ export class InfisicalSecretsManager implements SecretsManager {
   async installAgent(params: InstallAgentParams): Promise<void> {
     const target = `deploy@${params.vmIp}`;
 
-    // Install official Infisical CLI
-    await execFileAsync(
-      'ssh',
-      [
-        ...params.sshArgs,
-        target,
-        'curl -fsSL https://infisical-cli.s3.amazonaws.com/get.sh | bash',
-      ],
-      { timeout: 120000 }
-    );
+    // Install official Infisical CLI (checksum-verified release binary).
+    await execFileAsync('ssh', [...params.sshArgs, target, INFISICAL_CLI_INSTALL_CMD], {
+      timeout: 120000,
+    });
 
     // Resolve credentials: use pre-created universal auth if available
     let clientId = this.agentClientId;

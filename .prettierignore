@@ -13,3 +13,5 @@ packages/*/dist
 packages/services/game-server/terraform/cloud-init.yaml
 sbom.json
 apps/api/src/openapi.json
+*.yar
+*.yara

@@ -74,6 +74,19 @@ supply-chain-pinning:
     - git clone --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_URL#https://}/homelab/homelab-core.git" ../homelab-core
     - node scripts/verify-pinning.mjs
 
+# Malware gate: repo-local YARA-X ruleset (security/yara/) over the checkout.
+# High-signal rules only; reviewed by-design matches carry a `yara:allow`
+# pragma in-file (see scripts/malware-scan.py).
+malware-scan:
+  stage: validate
+  image: python:3.14-alpine@sha256:4677924bcc0e94505a3270e87cb1601c2af54cd92d021b8dc306618a14333bbe
+  tags:
+    - homelab
+    - podman
+  script:
+    - pip install --no-cache-dir yara-x==1.20.0
+    - python3 scripts/malware-scan.py
+
 openapi-sync:
   stage: validate
   image: node:${NODE_VERSION}-alpine@sha256:76789712cd1ae89a1225eac9077010d68987a423588042dac30446f502f1858c
