@@ -279,7 +279,11 @@ describe('agent credential lifecycle', () => {
 
     const commands = execFileMock.mock.calls.map((c) => [c[0], c[1]]);
     expect(commands[0][0]).toBe('ssh');
-    expect(commands[0][1][commands[0][1].length - 1]).toContain('infisical-cli');
+    // checksum-verified release install (2026-09-28 audit fix), not curl|bash
+    const remoteCmd = commands[0][1][commands[0][1].length - 1] as string;
+    expect(remoteCmd).toContain('Infisical/cli/releases/download');
+    expect(remoteCmd).toContain('sha256sum -c');
+    expect(remoteCmd).not.toContain('| bash');
     expect(commands[0][1]).toContain('deploy@10.0.0.5');
     // config push + agent start follow
     expect(commands.length).toBeGreaterThanOrEqual(3);
