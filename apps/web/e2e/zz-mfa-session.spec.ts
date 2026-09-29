@@ -98,6 +98,12 @@ test.describe('MFA enrollment keeps the session (regression fce2f53e)', () => {
 
     // Login through the real UI
     await page.goto('/login');
+    // The cookie-consent overlay covers the submit button — dismiss it
+    // first (found 2026-09-30: the sign-in click timed out behind it).
+    const acceptAll = page.getByRole('button', { name: /accept all/i });
+    if (await acceptAll.isVisible().catch(() => false)) {
+      await acceptAll.click();
+    }
     await page.getByLabel(/email/i).fill(ADMIN.email);
     await page.getByLabel(/password/i).fill(ADMIN.password);
     await page.getByRole('button', { name: /sign in|log in/i }).click();
