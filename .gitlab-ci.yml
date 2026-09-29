@@ -28,6 +28,9 @@ variables:
     - homelab
     - podman
   before_script:
+    # cpu-features (optional ssh2 dep) has no musl prebuilt — node-gyp needs
+    # a toolchain or the install hard-fails on alpine (2026-09-30).
+    - apk add --no-cache python3 make g++
     - corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
     - pnpm config set store-dir .pnpm-store
     - pnpm install --frozen-lockfile
@@ -76,7 +79,7 @@ supply-chain-pinning:
     # → Job token permissions → allow homelab-orchestrator. The node-alpine
     # image ships no git — install it first (first real run 2026-09-30).
     - apk add --no-cache git
-    - git clone --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_URL#https://}/homelab/homelab-core.git" ../homelab-core
+    - git clone --depth 1 "http://gitlab-ci-token:${CI_JOB_TOKEN}@${HL_INTERNAL_GITLAB:?set by deploy bootstrap}/homelab/homelab-core.git" ../homelab-core
     - node scripts/verify-pinning.mjs
 
 # Malware gate: repo-local YARA-X ruleset (security/yara/) over the checkout.
@@ -84,7 +87,7 @@ supply-chain-pinning:
 # pragma in-file (see scripts/malware-scan.py).
 malware-scan:
   stage: validate
-  image: python:3.13-alpine@sha256:f3ebba2ace255c93267a0278da88c7f1044432991abc4e6ad20d22e34dd0f8ee
+  image: python:3.13-slim@sha256:37134a49d21d2120e4c4d73bb76f8a4ab9ef31f096f7ec2ead48c2feead4332
   tags:
     - homelab
     - podman

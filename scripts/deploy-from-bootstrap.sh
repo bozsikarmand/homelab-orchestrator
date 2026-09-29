@@ -645,30 +645,39 @@ for proj in ${GITLAB_PROJECTS:-homelab-orchestrator homelab-core homelab-docs}; 
     && echo "PROJ-CREATED $proj" || echo "PROJ-EXISTS $proj"
 done
 
+# The three settings below go through gitlab-rails runner, NOT the REST API
+# with a minted PAT: rails-minted PATs returned 401 on every API call on the
+# 2026-09-30 instance (root may not be admin on a restored DB; admins.first
+# mints fine but the token is still rejected) — the REST steps ran, printed
+# ok-ish markers via swallowed output, and silently did nothing. Rails
+# touches the same DB directly and cannot 401.
+
 # CI job-token allowlist: the orchestrator pipeline clones homelab-core with
 # CI_JOB_TOKEN (supply-chain-pinning job). On a fresh instance this entry
-# does not exist and the clone fails hard — set it while the admin PAT and
-# both projects are guaranteed to exist. Idempotent: 409 = already allowed.
-CORE_ID=$(curl -sf -H "PRIVATE-TOKEN: $T" "$API/projects/homelab%2Fhomelab-core" \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' || true)
-ORCH_ID=$(curl -sf -H "PRIVATE-TOKEN: $T" "$API/projects/homelab%2Fhomelab-orchestrator" \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' || true)
-if [[ -n "$CORE_ID" && -n "$ORCH_ID" ]]; then
-  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "PRIVATE-TOKEN: $T" \
-    "$API/projects/$CORE_ID/job_token_scope/allowed_projects" \
-    --data-urlencode "project_id=$ORCH_ID")
-  case "$code" in
-    201|409) echo "JOBTOKEN-ALLOWLIST ok ($code)" ;;
-    *) echo "JOBTOKEN-ALLOWLIST WARN ($code) — pinning clone will fail until set" ;;
-  esac
+# does not exist and the clone fails hard. Idempotent.
+if sudo podman exec gitlab-ce gitlab-rails runner "o = Project.find_by_full_path(%q{homelab/homelab-orchestrator}); c = Project.find_by_full_path(%q{homelab/homelab-core}); raise %q{projects missing} unless o && c; Ci::JobToken::ProjectScopeLink.find_or_create_by!(source_project: o, target_project: c); puts %q{JOBTOKEN-ALLOWLIST ok}" 2>/dev/null | grep -q "JOBTOKEN-ALLOWLIST ok"; then
+  echo "JOBTOKEN-ALLOWLIST ok"
+else
+  echo "JOBTOKEN-ALLOWLIST WARN — pinning clone will fail until set"
 fi
 
 # 2FA for every GitLab account: without it the local password-only login
 # (root, fallback accounts) bypasses the Keycloak IdP's mandatory OTP.
 # Enrolled on first interactive login; API/PAT flows are unaffected.
-curl -sf -X PUT -H "PRIVATE-TOKEN: $T" "$API/application/settings" \
-  --data-urlencode "require_two_factor_authentication=true" >/dev/null \
-  && echo "GITLAB-2FA enforced" || echo "GITLAB-2FA WARN (setting failed)"
+if sudo podman exec gitlab-ce gitlab-rails runner "ApplicationSetting.current.update!(require_two_factor_authentication: true); raise %q{not set} unless ApplicationSetting.current.require_two_factor_authentication; puts %q{GITLAB-2FA enforced}" 2>/dev/null | grep -q "GITLAB-2FA enforced"; then
+  echo "GITLAB-2FA enforced"
+else
+  echo "GITLAB-2FA WARN (setting failed)"
+fi
+
+# CI variable with the INTERNAL gitlab address: the supply-chain-pinning job
+# clones homelab-core, and the public clone host sits behind Cloudflare
+# Access where git dies at the login (exit 128, found 2026-09-30).
+if [[ -n "__INTERNAL_GITLAB__" ]] && sudo podman exec gitlab-ce gitlab-rails runner "p = Project.find_by_full_path(%q{homelab/homelab-orchestrator}); raise %q{project missing} unless p; v = p.variables.find_or_initialize_by(key: %q{HL_INTERNAL_GITLAB}); v.value = %q{__INTERNAL_GITLAB__}; v.save!; puts %q{CI-VAR ok}" 2>/dev/null | grep -q "CI-VAR ok"; then
+  echo "CI-VAR HL_INTERNAL_GITLAB ok"
+else
+  echo "CI-VAR WARN — pinning clone will fail until set"
+fi
 REMOTE_EOF
 )
   script=${script//__ADMIN_PW__/$admin_pw}
@@ -676,6 +685,8 @@ REMOTE_EOF
   script=${script//__GUSER__/$guser}
   script=${script//__GEMAIL__/$gemail}
   script=${script//__GGROUP__/$ggroup}
+  # strip scheme for the CI clone variable (host:port form)
+  script=${script//__INTERNAL_GITLAB__/${GITLAB_RUNNER_URL#http*://}}
 
   out=$(run_on "$GITLAB_CE_IP" 'bash -s' <<<"$script") || { log_error "Self-hosted GitLab bootstrap failed: $out"; return 1; }
   # The remote script's step markers are swallowed into `out` — surface the
