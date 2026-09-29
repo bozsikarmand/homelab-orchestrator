@@ -678,6 +678,17 @@ if [[ -n "__INTERNAL_GITLAB__" ]] && sudo podman exec gitlab-ce gitlab-rails run
 else
   echo "CI-VAR WARN — pinning clone will fail until set"
 fi
+
+# CI clone credentials for the homelab-core checkout in the pinning job.
+# GitLab 19 has no REST API for the job-token allowlist and a bare
+# ProjectScopeLink still 403'd the clone — a group deploy token
+# (read_repository) is the version-proof path. Recreated every cycle with a
+# fresh token; the old one is revoked first.
+if sudo podman exec gitlab-ce gitlab-rails runner "g = Group.find_by_full_path(%q{__GGROUP__}); raise %q{group missing} unless g; g.deploy_tokens.select { |t| t.name == %q{ci-core-clone} }.each(&:destroy); dt = DeployToken.new(name: %q{ci-core-clone}, username: %q{ci-core-clone}, read_repository: true, deploy_token_type: :group_type, group_id: g.id); dt.set_token(SecureRandom.hex(20)); dt.save!; p = Project.find_by_full_path(%q{__GGROUP__/homelab-orchestrator}); raise %q{project missing} unless p; v = p.variables.find_or_initialize_by(key: %q{CORE_CLONE_CREDENTIALS}); v.value = %q{ci-core-clone:#{dt.token}}; v.masked = true; v.save!; puts %q{CLONE-TOKEN ok}" 2>/dev/null | grep -q "CLONE-TOKEN ok"; then
+  echo "CLONE-TOKEN ok"
+else
+  echo "CLONE-TOKEN WARN — pinning clone will fail until set"
+fi
 REMOTE_EOF
 )
   script=${script//__ADMIN_PW__/$admin_pw}
