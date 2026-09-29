@@ -518,6 +518,8 @@ e2e-tests:
     E2E_BASE_URL: 'http://localhost:8080'
     E2E_API_URL: 'http://localhost:3001'
   before_script:
+    # same musl native-build toolchain as the node-setup anchor
+    - apk add --no-cache python3 make g++
     - corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
     - pnpm config set store-dir .pnpm-store
     - pnpm install --frozen-lockfile
