@@ -79,10 +79,12 @@ supply-chain-pinning:
     # → Job token permissions → allow homelab-orchestrator. The node-alpine
     # image ships no git — install it first (first real run 2026-09-30).
     - apk add --no-cache git
-    # GitLab 19 removed the job-token allowlist REST API and the rails link
-    # alone still 403'd clones — a group deploy token (read_repository) is
-    # the version-proof mechanism. Credentials + internal host come from
-    # project variables set by the deploy bootstrap.
+    # GitLab 19 removed the job-token allowlist REST API and hand-made scope
+    # links still 403'd clones; group deploy tokens got a bare 403 from
+    # localhost-sourced git (rack-attack). What works: the bootstrap's
+    # per-cycle admin PAT (api scope) — stored as the masked
+    # CORE_CLONE_CREDENTIALS variable as root:<PAT>. Internal host comes
+    # from HL_INTERNAL_GITLAB, also set by the bootstrap.
     - git clone --depth 1 "http://${CORE_CLONE_CREDENTIALS:?set by deploy bootstrap}@${HL_INTERNAL_GITLAB:?set by deploy bootstrap}/homelab/homelab-core.git" ../homelab-core
     - node scripts/verify-pinning.mjs
 

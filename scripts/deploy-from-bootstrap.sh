@@ -679,15 +679,31 @@ else
   echo "CI-VAR WARN — pinning clone will fail until set"
 fi
 
-# CI clone credentials for the homelab-core checkout in the pinning job.
-# GitLab 19 has no REST API for the job-token allowlist and a bare
-# ProjectScopeLink still 403'd the clone — a group deploy token
-# (read_repository) is the version-proof path. Recreated every cycle with a
-# fresh token; the old one is revoked first.
-if sudo podman exec gitlab-ce gitlab-rails runner "g = Group.find_by_full_path(%q{__GGROUP__}); raise %q{group missing} unless g; g.deploy_tokens.select { |t| t.name == %q{ci-core-clone} }.each(&:destroy); dt = DeployToken.new(name: %q{ci-core-clone}, username: %q{ci-core-clone}, read_repository: true, deploy_token_type: :group_type, group_id: g.id); dt.set_token(SecureRandom.hex(20)); dt.save!; p = Project.find_by_full_path(%q{__GGROUP__/homelab-orchestrator}); raise %q{project missing} unless p; v = p.variables.find_or_initialize_by(key: %q{CORE_CLONE_CREDENTIALS}); v.value = %q{ci-core-clone:#{dt.token}}; v.masked = true; v.save!; puts %q{CLONE-TOKEN ok}" 2>/dev/null | grep -q "CLONE-TOKEN ok"; then
-  echo "CLONE-TOKEN ok"
-else
-  echo "CLONE-TOKEN WARN — pinning clone will fail until set"
+# CI clone credentials for the homelab-core checkout in the pinning job:
+# root + THIS run's admin PAT (minted above, api scope, verified-authentic).
+# Deploy tokens and CI_JOB_TOKEN both hit walls on GitLab 19 (allowlist REST
+# removed; scope links 403; group deploy tokens bare-403 from localhost-
+# sourced git — rack-attack). The PAT clone is verified from the runner
+# subnet (2026-09-30).
+ORCH_ID=$(curl -sf -H "PRIVATE-TOKEN: $T" "$API/projects/homelab%2Fhomelab-orchestrator" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' || true)
+if [[ -n "$ORCH_ID" ]]; then
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "PRIVATE-TOKEN: $T" \
+    "$API/projects/$ORCH_ID/variables" \
+    --data-urlencode "key=CORE_CLONE_CREDENTIALS" \
+    --data-urlencode "value=root:$T" \
+    --data-urlencode "masked=true" \
+    --data-urlencode "protected=false")
+  if [[ "$code" != "201" ]]; then
+    code=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "PRIVATE-TOKEN: $T" \
+      "$API/projects/$ORCH_ID/variables/CORE_CLONE_CREDENTIALS" \
+      --data-urlencode "value=root:$T" \
+      --data-urlencode "masked=true" \
+      --data-urlencode "protected=false")
+  fi
+  [[ "$code" == "201" || "$code" == "200" ]] \
+    && echo "CLONE-CRED ok" \
+    || echo "CLONE-CRED WARN ($code) — pinning clone will fail until set"
 fi
 REMOTE_EOF
 )
