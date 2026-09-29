@@ -115,7 +115,7 @@ module "provisioner_proxy" {
   traefik_version           = var.software_version
   cloudflare_tunnel_enabled = false
   cloudflare_tunnel_token   = ""
-  http_provider_url         = var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/traefik/config" : ""
+  http_provider_url         = var.orchestrator_api_url != "" ? "${var.orchestrator_api_url}/api/traefik/config" : ""
   warp_access_enabled       = true
   wstunnel_enabled          = false
 }

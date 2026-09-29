@@ -105,7 +105,13 @@ services:
       retries: 3
       start_period: 30s
     ports:
-      - '127.0.0.1:3003:3001'
+      # LAN-published on purpose: the proxy VM's traefik polls the HTTP
+      # provider at http://<orchestrator-ip>:3003/traefik/config, and the
+      # localhost-only bind silently broke every dynamic router (2026-09-30,
+      # dashboard 404 behind the edge). The endpoint enforces Bearer auth
+      # only when TRAEFIK_PROVIDER_SECRET is set (traefik cannot send one),
+      # so keep this VM's firewall as the boundary.
+      - '3003:3001'
     networks:
       - internal
 

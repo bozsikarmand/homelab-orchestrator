@@ -27,7 +27,7 @@ echo "== deploy smoke =="
 #    cloudflareaccess.com) or be denied (403) — a bare 200/401 means the
 #    app is exposed in front of the policy. The orchestrator has its own
 #    TOTP MFA, so a 200 there is expected (it serves its login page).
-for app in gitlab monitoring traefik; do
+for app in gitlab grafana traefik; do
   read -r code loc < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 12 "https://${app}.${DOMAIN}/" 2>/dev/null)
   if [[ "$code" == "403" || ( "$code" == "302" && "$loc" == *cloudflareaccess.com* ) ]]; then
     ok "edge ${app}.${DOMAIN} behind CF Access ($code)"

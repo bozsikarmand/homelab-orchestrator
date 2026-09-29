@@ -489,6 +489,7 @@ configure_tunnel_routes() {
     --arg argocd "argocd.${domain}" \
     --arg rgw "rgw.${domain}" \
     --arg grafana "grafana.${domain}" \
+    --arg traefik "traefik.${domain}" \
     --arg openbao "openbao.${domain}" \
     --arg vpn "vpn.${domain}" \
     --arg gitlab "gitlab.${domain}" \
@@ -497,6 +498,7 @@ configure_tunnel_routes() {
     --arg argocd_service "http://${ARGOCD_IP}:30080" \
     --arg rgw_service "http://${CEPH_RGW_IP}:8080" \
     --arg grafana_service "http://${MONITORING_IP}:3000" \
+    --arg traefik_service "https://${TRAEFIK_IP}:443" \
     --arg openbao_service "https://${OPENBAO_IP}:8200" \
     --arg vpn_service "http://${WIREGUARD_IP}:8080" \
     --arg gitlab_service "http://${GITLAB_CE_IP}:8080" \
@@ -508,6 +510,7 @@ configure_tunnel_routes() {
           {hostname: $argocd, service: $argocd_service},
           {hostname: $rgw, service: $rgw_service},
           {hostname: $grafana, service: $grafana_service},
+          {hostname: $traefik, service: $traefik_service, originRequest: {noTLSVerify: true}},
           {hostname: $openbao, service: $openbao_service, originRequest: {noTLSVerify: true}},
           {hostname: $vpn, service: $vpn_service},
           {hostname: $gitlab, service: $gitlab_service},
@@ -829,6 +832,7 @@ upsert_dns_cname "$CF_ZONE_ID" "auth.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "argocd.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "rgw.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "grafana.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
+upsert_dns_cname "$CF_ZONE_ID" "traefik.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "openbao.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "vpn.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
 upsert_dns_cname "$CF_ZONE_ID" "gitlab.${DOMAIN}" "${TUNNEL_ID}.cfargotunnel.com"
@@ -920,6 +924,7 @@ create_access_app "$CF_ACCOUNT_ID" "Homelab Auth" "auth.${DOMAIN}" "$CF_ACCESS_E
 create_access_app "$CF_ACCOUNT_ID" "Homelab ArgoCD" "argocd.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab RGW" "rgw.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab Grafana" "grafana.${DOMAIN}" "$CF_ACCESS_EMAIL"
+create_access_app "$CF_ACCOUNT_ID" "Homelab Traefik" "traefik.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab OpenBao" "openbao.${DOMAIN}" "$CF_ACCESS_EMAIL"
 create_access_app "$CF_ACCOUNT_ID" "Homelab GitLab" "gitlab.${DOMAIN}" "$CF_ACCESS_EMAIL"
 
