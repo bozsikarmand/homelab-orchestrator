@@ -80,6 +80,7 @@ SKIP_WIREGUARD="${SKIP_WIREGUARD:-false}"
 SKIP_ARGOCD="${SKIP_ARGOCD:-false}"
 SKIP_CEPH_RGW="${SKIP_CEPH_RGW:-false}"
 SKIP_GITLAB_CE="${SKIP_GITLAB_CE:-false}"
+LOCAL_BUILD="${LOCAL_BUILD:-false}"
 SKIP_EDGE="${SKIP_EDGE:-false}"
 # Infisical VM is opt-in: the default stack uses OpenBao as the secrets
 # backend. Enable with --with-infisical or INFISICAL_VM=true.
@@ -269,6 +270,11 @@ while [[ $# -gt 0 ]]; do
     --with-infisical)     SKIP_INFISICAL=false ;;
     --skip-gitlab-runner) SKIP_GITLAB_RUNNER=true ;;
     --plan|--dry-run)     TERRAFORM_ACTION=plan ;;
+    # Build the orchestrator api/web images ON the target VM from source
+    # instead of pulling digest-pinned, cosign-verified CI images from the
+    # internal registry. Escape hatch for bootstrap-style recoveries where
+    # the registry/pipeline is unavailable.
+    --local-build)        LOCAL_BUILD=true ;;
     --help)               ;; # handled above
     *) log_warn "Unknown argument: $1" ;;
   esac
@@ -679,6 +685,29 @@ else
   echo "CI-VAR WARN — pinning clone will fail until set"
 fi
 
+# Registry CI variable (host:port of the container registry on this VM).
+if [[ -n "__INTERNAL_REGISTRY__" ]] && sudo podman exec gitlab-ce gitlab-rails runner "p = Project.find_by_full_path(%q{homelab/homelab-orchestrator}); raise %q{project missing} unless p; v = p.variables.find_or_initialize_by(key: %q{HL_INTERNAL_REGISTRY}); v.value = %q{__INTERNAL_REGISTRY__}; v.save!; puts %q{REG-VAR ok}" 2>/dev/null | grep -q "REG-VAR ok"; then
+  echo "CI-VAR HL_INTERNAL_REGISTRY ok"
+else
+  echo "REG-VAR WARN — image jobs will fail until set"
+fi
+
+# Registry token realm: LAN machines cannot follow the default realm
+# (https://gitlab.<domain>/jwt/auth redirects into Cloudflare Access via
+# public DNS). Pointing it at the internal URL makes podman/docker registry
+# auth work for CI pushes and deploy pulls (found 2026-09-30).
+if sudo podman exec gitlab-ce gitlab-rails runner "raise %q{realm already internal} if File.read(%q{/opt/gitlab-ce/config/gitlab.rb}).include?(%q{token_realm}); File.write(%q{/opt/gitlab-ce/config/gitlab.rb}, File.read(%q{/opt/gitlab-ce/config/gitlab.rb}) + %q{\nregistry[\"token_realm\"] = \"http://__INTERNAL_GITLAB__\";\n}); puts %q{REALM-STAGED}" 2>/dev/null | grep -q "REALM-STAGED"; then
+  sudo gitlab-ctl reconfigure >/dev/null 2>&1 && echo "REGISTRY-REALM ok" || echo "REGISTRY-REALM WARN (reconfigure failed — run by hand)"
+else
+  echo "REGISTRY-REALM ok (already set)"
+fi
+
+# Deploy-time registry credentials: project access token (read_api +
+# read_registry) minted per cycle with the proven single-line %q{} rails
+# pattern (deeply nested quoting mints broken tokens). Echoed out; the
+# caller stores it in openbao as registry_pull_credentials.
+sudo podman exec gitlab-ce gitlab-rails runner "u = User.admins.first; t = u.personal_access_tokens.build(name: %q{registry-pull}, scopes: [:read_api, :read_registry]); t.set_token(%q{glpat-} + SecureRandom.hex(20)); t.expires_at = 30.days.from_now; t.save!; puts %q{REGPULL=#{u.username}:#{t.token}}" 2>/dev/null | grep -E '^REGPULL=' || echo "REGPULL-WARN"
+
 # CI clone credentials for the homelab-core checkout in the pinning job:
 # root + THIS run's admin PAT (minted above, api scope, verified-authentic).
 # Deploy tokens and CI_JOB_TOKEN both hit walls on GitLab 19 (allowlist REST
@@ -714,13 +743,14 @@ REMOTE_EOF
   script=${script//__GGROUP__/$ggroup}
   # strip scheme for the CI clone variable (host:port form)
   script=${script//__INTERNAL_GITLAB__/${GITLAB_RUNNER_URL#http*://}}
+  script=${script//__INTERNAL_REGISTRY__/${GITLAB_RUNNER_URL#http*://}:${GITLAB_REGISTRY_PORT:-5050}}
 
   out=$(run_on "$GITLAB_CE_IP" 'bash -s' <<<"$script") || { log_error "Self-hosted GitLab bootstrap failed: $out"; return 1; }
   # The remote script's step markers are swallowed into `out` — surface the
   # security-relevant ones so a silently skipped step is visible in the
   # deploy log (2026-09-30: allowlist + 2FA ran but their effect was missing
   # and the log gave no clue where they stopped).
-  grep -E 'JOBTOKEN|GITLAB-2FA|PROJ-|MINT-FAIL' <<<"$out" | while IFS= read -r marker; do
+  grep -E 'JOBTOKEN|GITLAB-2FA|PROJ-|MINT-FAIL|REG-VAR|REGISTRY-REALM|REGPULL-WARN|CLONE-CRED' <<<"$out" | while IFS= read -r marker; do
     log_info "gitlab-bootstrap: $marker"
   done
   user_pw=$(awk -F= '/^USERPW=/{print $2}' <<<"$out")
@@ -732,6 +762,12 @@ REMOTE_EOF
   fi
   store_secret "gitlab_user_${guser}_password" "$user_pw"
   store_secret gitlab_runner_group_token "$gtoken"
+  regpull=$(awk -F= '/^REGPULL=/{print $2}' <<<"$out" | tail -1)
+  if [[ -n "$regpull" ]]; then
+    store_secret registry_pull_credentials "$regpull"
+  else
+    log_warn "gitlab-bootstrap: REGPULL missing — deploy registry pulls will fail"
+  fi
   GITLAB_RUNNER_TOKEN="$rtoken"
   log_info "Self-hosted GitLab bootstrap complete (group token + runner token minted, user password in ${SECRETS_BACKEND})"
 }
@@ -1273,17 +1309,54 @@ elif [[ "$FREE_GB" =~ ^[0-9]+$ ]]; then
   log_info "${FREE_GB}GB free on orchestrator root"
 fi
 
-log_info "Removing old orchestrator images..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest localhost/homelab-orchestrator_web:latest 2>/dev/null || true"
-log_info "Building orchestrator API image (this may take several minutes)..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
-log_info "Building orchestrator web image..."
-run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/web/Dockerfile -t localhost/homelab-orchestrator_web:latest ."
-# Every --no-cache build orphans the previous image's layers. Without a prune
-# the VM disk fills up over successive deploys (observed: 288 dangling images,
-# 23.5 GB, build failed with "no space left on device").
-log_info "Pruning dangling build images..."
-run_on "$ORCHESTRATOR_IP" "podman image prune -f"
+if [[ "$LOCAL_BUILD" == "true" ]]; then
+  log_info "LOCAL_BUILD: building orchestrator images on the target VM from source"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest localhost/homelab-orchestrator_web:latest 2>/dev/null || true"
+  log_info "Building orchestrator API image (this may take several minutes)..."
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
+  log_info "Building orchestrator web image..."
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/web/Dockerfile -t localhost/homelab-orchestrator_web:latest ."
+  # Every --no-cache build orphans the previous image's layers. Without a
+  # prune the VM disk fills up over successive deploys (observed: 288
+  # dangling images, 23.5 GB, build failed with "no space left on device").
+  log_info "Pruning dangling build images..."
+  run_on "$ORCHESTRATOR_IP" "podman image prune -f"
+else
+  # Real-CI flow: consume the exact artifacts the pipeline built. Resolve
+  # the digests from the last green main pipeline's dotenv artifacts,
+  # cosign-verify them (api: signature + SLSA attestation; web: signature),
+  # then digest-pull on the target VM. What CI tested is what runs.
+  log_info "Resolving CI image digests from the last green main pipeline..."
+  REG_CREDS=$(get_kv registry_pull_credentials)
+  GT=$(get_kv gitlab_runner_group_token)
+  [[ -n "$REG_CREDS" && -n "$GT" ]] || { log_error "registry_pull_credentials / gitlab_runner_group_token missing from openbao"; exit 1; }
+  GITLAB_API="${GITLAB_RUNNER_URL:-http://${GITLAB_CE_IP}:8080}/api/v4"
+  ORCH_PROJ_ENC=$(python3 -c "import urllib.parse;print(urllib.parse.quote('homelab/homelab-orchestrator',safe=''))")
+  PIPE_ID=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/pipelines?ref=main&status=success&per_page=1" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")')
+  [[ -n "$PIPE_ID" ]] || { log_error "no successful main pipeline found"; exit 1; }
+  JOBS_JSON=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/pipelines/$PIPE_ID/jobs?per_page=100&scope[]=success")
+  API_JOB=$(printf '%s' "$JOBS_JSON" | python3 -c 'import sys,json;print(next((str(j["id"]) for j in json.load(sys.stdin) if j["name"]=="container-api"),""))')
+  WEB_JOB=$(printf '%s' "$JOBS_JSON" | python3 -c 'import sys,json;print(next((str(j["id"]) for j in json.load(sys.stdin) if j["name"]=="container-web"),""))')
+  [[ -n "$API_JOB" && -n "$WEB_JOB" ]] || { log_error "container-api/container-web job not found in pipeline $PIPE_ID"; exit 1; }
+  API_IMAGE_DIGEST=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/jobs/$API_JOB/artifacts/image-digests.env" | awk -F= '/^API_IMAGE_DIGEST=/{print $2}' | tr -d '[:space:]')
+  WEB_IMAGE_DIGEST=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/jobs/$WEB_JOB/artifacts/image-digests.env" | awk -F= '/^WEB_IMAGE_DIGEST=/{print $2}' | tr -d '[:space:]')
+  [[ "$API_IMAGE_DIGEST" == sha256:* && "$WEB_IMAGE_DIGEST" == sha256:* ]] || { log_error "image digests missing in pipeline $PIPE_ID artifacts"; exit 1; }
+  REGISTRY_INTERNAL="${GITLAB_RUNNER_URL#http*://}:${GITLAB_REGISTRY_PORT:-5050}"
+  log_info "Verifying image provenance (cosign, keyless identity)..."
+  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" ALLOW_INSECURE_REGISTRY=true     "$REPO_ROOT/scripts/verify-image-provenance.sh" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST"
+  COSIGN_BIN="${COSIGN_BIN:-/tmp/opencode/cosign}"
+  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" "$COSIGN_BIN" verify     --certificate-identity-regexp "${CERT_IDENTITY:-https://gitlab\.armands\.dev/homelab/homelab-orchestrator//\.gitlab-ci\.yml@.*}"     --certificate-oidc-issuer "${CERT_OIDC_ISSUER:-https://gitlab.armands.dev}"     --allow-insecure-registry "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST"
+  log_info "Pulling digest-pinned images on the orchestrator VM..."
+  run_on "$ORCHESTRATOR_IP" "sudo mkdir -p /etc/containers/registries.conf.d && printf '[[registry]]\nlocation = \"$REGISTRY_INTERNAL\"\ninsecure = true\n' | sudo tee /etc/containers/registries.conf.d/homelab-internal.conf >/dev/null"
+  run_on "$ORCHESTRATOR_IP" 'umask 077; cat > /tmp/.regcred' < <(printf '%s' "$REG_CREDS")
+  run_on "$ORCHESTRATOR_IP" "podman login --username '${REG_CREDS%%:*}' --password-stdin $REGISTRY_INTERNAL < /tmp/.regcred && rm -f /tmp/.regcred \\
+    && podman pull $REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST \\
+    && podman pull $REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST \\
+    && podman tag $REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST localhost/homelab-orchestrator_api:latest \\
+    && podman tag $REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST localhost/homelab-orchestrator_web:latest"
+  run_on "$ORCHESTRATOR_IP" "podman rmi -f localhost/orchestrator_api:latest 2>/dev/null || true"
+  log_info "CI-verified images pulled: api@$API_IMAGE_DIGEST web@$WEB_IMAGE_DIGEST (pipeline $PIPE_ID)"
+fi
 log_info "Stopping old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
 log_info "Removing old orchestrator containers..."

@@ -32,15 +32,23 @@ if [[ -n "${REGISTRY_USER:-}" ]]; then
     "$(echo "$IMAGE" | cut -d/ -f1)" >/dev/null 2>&1 || true
 fi
 
+# Plain-HTTP registry (LAN-internal address): set ALLOW_INSECURE_REGISTRY=true.
+COSIGN_INSECURE=()
+if [[ "${ALLOW_INSECURE_REGISTRY:-}" == "true" ]]; then
+  COSIGN_INSECURE=(--allow-insecure-registry)
+fi
+
 echo "== cosign verify (signature): $IMAGE"
 "$COSIGN_BIN" verify "$IMAGE" \
   --certificate-identity-regexp "$CERT_IDENTITY" \
-  --certificate-oidc-issuer "$CERT_OIDC_ISSUER"
+  --certificate-oidc-issuer "$CERT_OIDC_ISSUER" \
+  "${COSIGN_INSECURE[@]}"
 
 echo "== cosign verify-attestation (slsaprovenance): $IMAGE"
 "$COSIGN_BIN" verify-attestation "$IMAGE" \
   --type slsaprovenance \
   --certificate-identity-regexp "$CERT_IDENTITY" \
-  --certificate-oidc-issuer "$CERT_OIDC_ISSUER"
+  --certificate-oidc-issuer "$CERT_OIDC_ISSUER" \
+  "${COSIGN_INSECURE[@]}"
 
 echo "PROVENANCE-VERIFIED: $IMAGE"

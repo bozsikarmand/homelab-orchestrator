@@ -280,11 +280,20 @@ container-api:
     # exist inside the build context for the Dockerfile COPY.
     - mkdir -p homelab-core/infrastructure/terraform
     - cp -a ../homelab-core/infrastructure/terraform/modules homelab-core/infrastructure/terraform/modules
-    - docker build --load -t $CI_REGISTRY_IMAGE/api:latest -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
-    - docker push $CI_REGISTRY_IMAGE/api:latest
-    - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-    - cosign sign --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-    - cosign attest --predicate provenance.json --type slsaprovenance --yes $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+    # Push through the LAN-internal registry address: the public registry
+    # name sits behind CF Access, which machines cannot pass. The deploy
+    # pulls these digests back over the same address and cosign-verifies
+    # them (2026-09-30) — no floating tags, digest is the artifact.
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$HL_INTERNAL_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+    - docker build --load -t $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
+    - docker push $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA 2>&1 | tee /tmp/push-api.log
+    - echo "API_IMAGE_DIGEST=$(grep -o 'digest: sha256:[a-f0-9]*' /tmp/push-api.log | tail -1 | cut -d' ' -f2)" >> image-digests.env
+    - cosign sign --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
+    - cosign attest --predicate provenance.json --type slsaprovenance --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
+  artifacts:
+    when: always
+    reports:
+      dotenv: image-digests.env
 
 verify-provenance:
   stage: security
@@ -298,7 +307,8 @@ verify-provenance:
     # deploy later switches to digest-pinned pulls, this is the exact
     # command the consumer runs before trusting an image.
     - REGISTRY_USER=$CI_REGISTRY_USER REGISTRY_PASSWORD=$CI_REGISTRY_PASSWORD
-      scripts/verify-image-provenance.sh $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+      ALLOW_INSECURE_REGISTRY=true
+      scripts/verify-image-provenance.sh $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
 
 container-web:
   <<: *container-build
@@ -307,10 +317,15 @@ container-web:
     SIGSTORE_ID_TOKEN:
       aud: sigstore
   script:
-    - docker build --load -t $CI_REGISTRY_IMAGE/web:latest -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
-    - docker push $CI_REGISTRY_IMAGE/web:latest
-    - docker push $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
-    - cosign sign --yes $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$HL_INTERNAL_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+    - docker build --load -t $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
+    - docker push $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA 2>&1 | tee /tmp/push-web.log
+    - echo "WEB_IMAGE_DIGEST=$(grep -o 'digest: sha256:[a-f0-9]*' /tmp/push-web.log | tail -1 | cut -d' ' -f2)" >> image-digests.env
+    - cosign sign --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
+  artifacts:
+    when: always
+    reports:
+      dotenv: image-digests.env
 
 # ---------------------------------------------------------------------------
 # Stage: security (weekly + manual)
