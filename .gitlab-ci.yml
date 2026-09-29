@@ -249,14 +249,18 @@ build-web:
     - curl -fsSL "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64" -o /usr/local/bin/cosign
     - chmod +x /usr/local/bin/cosign
     - cosign version
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    # Registry auth for push/pull/sign: the LAN-internal address (the
+    # public registry name does not resolve on LAN — CF Access edge only).
+    # The job scripts re-login where needed; this seeds the daemon creds.
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD "$HL_INTERNAL_REGISTRY"
     # The API image bakes in the homelab-core terraform modules
     # (COPY homelab-core/infrastructure/terraform/modules; F-P1-006). The
     # repo is separate and private — fetch it next to this checkout the way
-    # scripts/build-api.sh expects. Requires homelab-core → Settings →
-    # CI/CD → Job token permissions → allow homelab-orchestrator.
+    # scripts/build-api.sh expects. Internal gitlab: the public clone host
+    # sits behind CF Access; CORE_CLONE_CREDENTIALS is set by the deploy
+    # bootstrap (project access token, read_api).
     - rm -rf ../homelab-core
-    - git clone --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/homelab3964716/homelab-core.git" ../homelab-core
+    - git clone --depth 1 "http://${CORE_CLONE_CREDENTIALS:?set by deploy bootstrap}@${HL_INTERNAL_GITLAB:?set by deploy bootstrap}/homelab/homelab-core.git" ../homelab-core
 
 provenance:
   stage: build
