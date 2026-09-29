@@ -337,11 +337,59 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   fi
 fi
 
+# The scoped userpass reader for vault-read.sh on workstations. NOT part of
+# the openbao terraform config — it used to be minted by hand, and the first
+# destroy+deploy cycle silently removed it (every vault-read 403'd, found
+# 2026-09-30). Source of truth for the password: BWS. Password and payloads
+# travel via temp files, never argv. Tolerant by design: a failure here must
+# not abort the deploy, but it must be loud.
+ensure_openbao_reader() {
+  [[ -n "${BWS_ACCESS_TOKEN:-}" && -n "${BWS_PROJECT_ID:-}" ]] \
+    || { echo "READER-WARN: BWS not configured — set homelab-reader by hand"; return 0; }
+  local secret_id pw d polf userf
+  secret_id=$(curl -fsS -H "Authorization: Bearer ${BWS_ACCESS_TOKEN}" \
+    "${BWS_API_URL%/}/api/v1/secrets?projectId=${BWS_PROJECT_ID}" \
+    | python3 -c 'import sys,json
+try:
+    for s in json.load(sys.stdin):
+        if s.get("key") == "homelab-openbao-reader-password":
+            print(s["id"]); break
+except Exception:
+    pass' || true)
+  [[ -n "$secret_id" ]] || { echo "READER-WARN: homelab-openbao-reader-password not in BWS"; return 0; }
+  pw=$(curl -fsS -H "Authorization: Bearer ${BWS_ACCESS_TOKEN}" \
+    "${BWS_API_URL%/}/api/v1/secrets/${secret_id}" | jq -r '.value // empty' || true)
+  [[ -n "$pw" ]] || { echo "READER-WARN: empty reader password in BWS"; return 0; }
+
+  d=$(mktemp -d); chmod 700 "$d"
+  polf="$d/pol.json"; userf="$d/user.json"
+  jq -n '{policy: "path \"secret/data/orchestrator/*\" { capabilities = [\"read\"] }"}' > "$polf"
+  jq -n --arg pw "$pw" '{password: $pw, token_policies: ["homelab-reader"], token_ttl: "1h"}' > "$userf"
+
+  # Enable the userpass mount if missing — configure-openbao.sh attempts
+  # this but swallows failures ('|| true'); on 2026-09-30's fresh instance
+  # the mount was absent entirely (users 404'd, logins 403'd).
+  if ! curl -fsS --cacert "$OPENBAO_CA" -H "X-Vault-Token: ${ROOT_TOKEN}" \
+      "${OPENBAO_URL}/v1/sys/auth" | jq -e '.data | has("userpass/")' >/dev/null; then
+    curl -fsS --cacert "$OPENBAO_CA" -H "X-Vault-Token: ${ROOT_TOKEN}" -X POST \
+      -d '{"type": "userpass"}' "${OPENBAO_URL}/v1/sys/auth/userpass" \
+      || echo "READER-WARN: userpass mount enable failed"
+  fi
+  curl -fsS --cacert "$OPENBAO_CA" -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    -X PUT -d @"$polf" "${OPENBAO_URL}/v1/sys/policy/homelab-reader" \
+    || echo "READER-WARN: policy write failed"
+  curl -fsS --cacert "$OPENBAO_CA" -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    -X POST -d @"$userf" "${OPENBAO_URL}/v1/auth/userpass/users/homelab-reader" \
+    && echo "READER-OK" || echo "READER-WARN: user write failed"
+  rm -rf "$d"
+}
+
 if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   ROOT_TOKEN=$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')
   OPENBAO_CA="/tmp/openbao-ca.crt"
   run_on "$OPENBAO_IP" 'cat /opt/openbao/certs/openbao.crt' > "$OPENBAO_CA"
   chmod 600 "$OPENBAO_CA"
+  ensure_openbao_reader
 fi
 
 put_kv() {
