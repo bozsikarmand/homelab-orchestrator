@@ -249,7 +249,11 @@ build-web:
     - curl -fsSL "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64" -o /usr/local/bin/cosign
     - chmod +x /usr/local/bin/cosign
     - cosign version
-    # Registry auth for push/pull/sign: the LAN-internal address (the
+    # Registry TLS trust: the step-ca root arrives as the REGISTRY_CA_CRT
+    # FILE variable (set by the deploy bootstrap); job images carry stock
+    # CA bundles, so the internal CA must be added explicitly.
+    - echo "$REGISTRY_CA_CRT" | sudo tee /etc/ssl/certs/step-ca-root.crt >/dev/null && (sudo update-ca-certificates >/dev/null 2>&1 || true)
+    # Registry auth for push/pull/sign: the LAN-internal TLS name (the
     # public registry name does not resolve on LAN — CF Access edge only).
     # The job scripts re-login where needed; this seeds the daemon creds.
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD "$HL_INTERNAL_REGISTRY"
@@ -311,8 +315,8 @@ verify-provenance:
     # slsaprovenance against this repo's GitLab keyless identity. When the
     # deploy later switches to digest-pinned pulls, this is the exact
     # command the consumer runs before trusting an image.
+    - echo "$REGISTRY_CA_CRT" | sudo tee /etc/ssl/certs/step-ca-root.crt >/dev/null && (sudo update-ca-certificates >/dev/null 2>&1 || true)
     - REGISTRY_USER=$CI_REGISTRY_USER REGISTRY_PASSWORD=$CI_REGISTRY_PASSWORD
-      ALLOW_INSECURE_REGISTRY=true
       scripts/verify-image-provenance.sh $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
 
 container-web:

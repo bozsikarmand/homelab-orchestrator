@@ -685,7 +685,8 @@ else
   echo "CI-VAR WARN — pinning clone will fail until set"
 fi
 
-# Registry CI variable (host:port of the container registry on this VM).
+# Registry CI variable: the LAN-facing TLS name (cert issued by step-ca
+# before the gitlab workspace; consumers get hosts entries + the CA root).
 if [[ -n "__INTERNAL_REGISTRY__" ]] && sudo podman exec gitlab-ce gitlab-rails runner "p = Project.find_by_full_path(%q{homelab/homelab-orchestrator}); raise %q{project missing} unless p; v = p.variables.find_or_initialize_by(key: %q{HL_INTERNAL_REGISTRY}); v.value = %q{__INTERNAL_REGISTRY__}; v.save!; puts %q{REG-VAR ok}" 2>/dev/null | grep -q "REG-VAR ok"; then
   echo "CI-VAR HL_INTERNAL_REGISTRY ok"
 else
@@ -743,7 +744,7 @@ REMOTE_EOF
   script=${script//__GGROUP__/$ggroup}
   # strip scheme for the CI clone variable (host:port form)
   script=${script//__INTERNAL_GITLAB__/${GITLAB_RUNNER_URL#http*://}}
-  script=${script//__INTERNAL_REGISTRY__/${GITLAB_RUNNER_URL#http*://}:${GITLAB_REGISTRY_PORT:-5050}}
+  script=${script//__INTERNAL_REGISTRY__/registry.gitlab.${DOMAIN}:5050}
 
   out=$(run_on "$GITLAB_CE_IP" 'bash -s' <<<"$script") || { log_error "Self-hosted GitLab bootstrap failed: $out"; return 1; }
   # The remote script's step markers are swallowed into `out` — surface the
@@ -767,6 +768,31 @@ REMOTE_EOF
     store_secret registry_pull_credentials "$regpull"
   else
     log_warn "gitlab-bootstrap: REGPULL missing — deploy registry pulls will fail"
+  fi
+
+  # Registry TLS trust chain: step-ca root into openbao (deploy consumers
+  # read it back) and into the CI as a FILE variable so job containers
+  # (docker:27 / playwright images) verify the registry cert.
+  ca_root=$(run_on "$STEP_CA_IP" 'sudo cat /opt/step-ca/certs/root_ca.crt' 2>/dev/null || true)
+  if [[ -n "$ca_root" ]]; then
+    store_secret step_ca_root_crt "$ca_root"
+    ca_rb=$(mktemp)
+    cat > "$ca_rb" <<'RB'
+p = Project.find_by_full_path('homelab/homelab-orchestrator')
+v = p.variables.find_or_initialize_by(key: "REGISTRY_CA_CRT")
+v.variable_type = :file
+v.value = STDIN.read
+v.save!
+puts "CA-VAR ok"
+RB
+    if run_on "$GITLAB_CE_IP" 'cat > /tmp/ca-var.rb' < "$ca_rb" && run_on "$GITLAB_CE_IP" 'sudo podman cp /tmp/ca-var.rb gitlab-ce:/tmp/ && sudo podman exec -i gitlab-ce sh -c "gitlab-rails runner /tmp/ca-var.rb" 2>/dev/null; sudo rm -f /tmp/ca-var.rb' <<< "$ca_root" 2>/dev/null | grep -q "CA-VAR ok"; then
+      log_info "gitlab-bootstrap: REGISTRY_CA_CRT file variable set"
+    else
+      log_warn "gitlab-bootstrap: REGISTRY_CA_CRT could not be set"
+    fi
+    rm -f "$ca_rb"
+  else
+    log_warn "step-ca root cert unavailable — registry TLS consumers will fail"
   fi
   GITLAB_RUNNER_TOKEN="$rtoken"
   log_info "Self-hosted GitLab bootstrap complete (group token + runner token minted, user password in ${SECRETS_BACKEND})"
@@ -1341,13 +1367,26 @@ else
   API_IMAGE_DIGEST=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/jobs/$API_JOB/artifacts/image-digests.env" | awk -F= '/^API_IMAGE_DIGEST=/{print $2}' | tr -d '[:space:]')
   WEB_IMAGE_DIGEST=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/jobs/$WEB_JOB/artifacts/image-digests.env" | awk -F= '/^WEB_IMAGE_DIGEST=/{print $2}' | tr -d '[:space:]')
   [[ "$API_IMAGE_DIGEST" == sha256:* && "$WEB_IMAGE_DIGEST" == sha256:* ]] || { log_error "image digests missing in pipeline $PIPE_ID artifacts"; exit 1; }
-  REGISTRY_INTERNAL="${GITLAB_RUNNER_URL#http*://}:${GITLAB_REGISTRY_PORT:-5050}"
+  REGISTRY_INTERNAL="registry.gitlab.${DOMAIN}:5050"
+  CA_ROOT=$(get_kv step_ca_root_crt)
+  [[ -n "$CA_ROOT" ]] || { log_error "step_ca_root_crt missing from openbao"; exit 1; }
+  # LAN name resolution + step-ca trust on every consumer (VMs resolve via
+  # public DNS, so the internal registry name needs a hosts entry).
+  distribute_registry_ca() {
+    local host_ip="$1"
+    run_on "$host_ip" "grep -q 'registry.gitlab.${DOMAIN}' /etc/hosts || echo '${GITLAB_CE_IP} registry.gitlab.${DOMAIN}' | sudo tee -a /etc/hosts >/dev/null"
+    run_on "$host_ip" 'cat > /tmp/.step-ca-root.crt' <<< "$CA_ROOT"
+    run_on "$host_ip" 'sudo cp /tmp/.step-ca-root.crt /etc/pki/ca-trust/source/anchors/step-ca-root.crt && sudo update-ca-trust && rm -f /tmp/.step-ca-root.crt'
+  }
+  distribute_registry_ca "$ORCHESTRATOR_IP"
+  distribute_registry_ca "$GITLAB_RUNNER_IP"
   log_info "Verifying image provenance (cosign, keyless identity)..."
-  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" ALLOW_INSECURE_REGISTRY=true     "$REPO_ROOT/scripts/verify-image-provenance.sh" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST"
+  CA_FILE=$(mktemp); chmod 600 "$CA_FILE"; printf '%s' "$CA_ROOT" > "$CA_FILE"
+  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" "$REPO_ROOT/scripts/verify-image-provenance.sh" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST"
   COSIGN_BIN="${COSIGN_BIN:-/tmp/opencode/cosign}"
-  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" "$COSIGN_BIN" verify     --certificate-identity-regexp "${CERT_IDENTITY:-https://gitlab\.armands\.dev/homelab/homelab-orchestrator//\.gitlab-ci\.yml@.*}"     --certificate-oidc-issuer "${CERT_OIDC_ISSUER:-https://gitlab.armands.dev}"     --allow-insecure-registry "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST"
+  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" "$COSIGN_BIN" verify --certificate-identity-regexp "${CERT_IDENTITY:-https://gitlab\.armands\.dev/homelab/homelab-orchestrator//\.gitlab-ci\.yml@.*}" --certificate-oidc-issuer "${CERT_OIDC_ISSUER:-https://gitlab.armands.dev}" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST"
+  rm -f "$CA_FILE"
   log_info "Pulling digest-pinned images on the orchestrator VM..."
-  run_on "$ORCHESTRATOR_IP" "sudo mkdir -p /etc/containers/registries.conf.d && printf '[[registry]]\nlocation = \"$REGISTRY_INTERNAL\"\ninsecure = true\n' | sudo tee /etc/containers/registries.conf.d/homelab-internal.conf >/dev/null"
   run_on "$ORCHESTRATOR_IP" 'umask 077; cat > /tmp/.regcred' < <(printf '%s' "$REG_CREDS")
   run_on "$ORCHESTRATOR_IP" "podman login --username '${REG_CREDS%%:*}' --password-stdin $REGISTRY_INTERNAL < /tmp/.regcred && rm -f /tmp/.regcred \\
     && podman pull $REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST \\
@@ -1662,6 +1701,32 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# Registry TLS for the LAN-facing registry name. The docker CLI in CI job
+# containers only falls back to plain HTTP for localhost, so CI pushes need
+# a real cert; step-ca (deployed earlier in this run) signs it. Runs BEFORE
+# the gitlab-ce workspace: install-gitlab-ce.sh references the cert paths in
+# gitlab.rb, so the files must exist before its reconfigure. The CA private
+# key never leaves the step-ca VM; only the CSR crosses.
+issue_registry_cert() {
+  [[ "$SKIP_STEP_CA" == "true" || "$SKIP_GITLAB_CE" == "true" ]] && return 0
+  local reg_name="registry.gitlab.${DOMAIN}"
+  local cert_dir="/opt/gitlab-ce/config/registry-certs"
+  if run_on "$GITLAB_CE_IP" "sudo test -s $cert_dir/registry.crt" 2>/dev/null; then
+    log_info "Registry TLS cert already present"
+    return 0
+  fi
+  log_info "Issuing registry TLS cert for $reg_name (step-ca)..."
+  run_on "$GITLAB_CE_IP" "sudo bash -c 'umask 077; mkdir -p $cert_dir; openssl genrsa -out $cert_dir/registry.key 2048 >/dev/null 2>&1; printf "%s\n" "[req]" "distinguished_name = dn" "req_extensions = ext" "prompt = no" "[dn]" "CN = $reg_name" "O = Homelab" "C = HU" "[ext]" "subjectAltName = DNS:$reg_name" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth" > /tmp/registry.cnf; openssl req -new -key $cert_dir/registry.key -out /tmp/registry.csr -config /tmp/registry.cnf' && sudo cat /tmp/registry.csr" > /tmp/registry.csr.$$ || { log_error "registry CSR generation failed"; return 1; }
+  run_on "$STEP_CA_IP" 'umask 077; cat > /tmp/registry.csr' < /tmp/registry.csr.$$ || { rm -f /tmp/registry.csr.$$; log_error "CSR transfer to step-ca failed"; return 1; }
+  rm -f /tmp/registry.csr.$$
+  run_on "$STEP_CA_IP" "sudo bash -c 'openssl x509 -req -in /tmp/registry.csr -CA /opt/step-ca/certs/intermediate_ca.crt -CAkey /opt/step-ca/secrets/intermediate_ca_key -passin file:/opt/step-ca/secrets/password -CAcreateserial -out /tmp/registry.crt -days 730 -extensions ext -extfile <(printf "%s\n" "[ext]" "subjectAltName = DNS:$reg_name" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth")' && cat /tmp/registry.crt" > /tmp/registry.crt.$$ || { log_error "registry cert signing failed"; return 1; }
+  # chain: leaf + intermediate, so LAN clients verify with only the root
+  run_on "$STEP_CA_IP" 'sudo cat /opt/step-ca/certs/intermediate_ca.crt' >> /tmp/registry.crt.$$
+  run_on "$GITLAB_CE_IP" 'umask 077; cat > /tmp/registry.chain' < /tmp/registry.crt.$$ || { rm -f /tmp/registry.crt.$$; log_error "cert transfer failed"; return 1; }
+  rm -f /tmp/registry.crt.$$
+  run_on "$GITLAB_CE_IP" "sudo cp /tmp/registry.chain $cert_dir/registry.crt && sudo chmod 600 $cert_dir/registry.key && rm -f /tmp/registry.chain /tmp/registry.csr /tmp/registry.cnf" && log_info "Registry TLS cert installed"
+}
+
 # 14a. GitLab CE (source-of-truth git server)
 # ---------------------------------------------------------------------------
 if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
@@ -1753,6 +1818,8 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   else
     log_warn "Keycloak admin password unavailable — skipping OIDC client setup (GitLab installs without SSO)"
   fi
+
+  issue_registry_cert
 
   cd "$TERRAFORM_DIR/workspaces/gitlab-ce"
   update_workspace_env gitlab-ce
