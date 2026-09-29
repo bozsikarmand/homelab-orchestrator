@@ -33,7 +33,7 @@
   // (pnpm-workspace based) must not analyze it. Exclude its files outright:
   // modern knip rejects non-workspace entries in ignoreWorkspaces (the
   // "Remove from ignoreWorkspaces" config hint fails CI, 2026-09-30).
-  "ignore": ["packages/services/apex/e2e/**"],
+  "ignore": ["packages/services/apex/e2e/**", "apps/web/e2e/proxmox-stub.mjs"],
   // Ratchet: report files/dependencies now; unused exports/types cleanup is
   // tracked as a follow-up and will be enabled here once the backlog is gone.
   // Ratchet: all issue types are enforced. Do not remove categories — clean
