@@ -533,6 +533,10 @@ e2e-tests:
     # tsc does not copy the generated spec into dist (the Dockerfile does);
     # without it the docs route would serve the fallback empty spec.
     - cp apps/api/src/openapi.json apps/api/dist/openapi.json
+    # Proxmox stub: /api/setup/provider validates connectivity, so the
+    # e2e provider must point at something that answers /api2/json/nodes.
+    - node apps/web/e2e/proxmox-stub.mjs &
+    - sleep 1
     # Start API in background
     - API_HOST=0.0.0.0 node apps/api/dist/index.js &
     - sleep 3

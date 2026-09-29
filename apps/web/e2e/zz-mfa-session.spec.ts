@@ -73,7 +73,7 @@ async function ensureSetupComplete(): Promise<void> {
     name: 'e2e-provider',
     region: 'homelab',
     credentials: {
-      endpoint: 'https://pve.invalid:8006',
+      endpoint: 'http://127.0.0.1:18006',
       tokenId: 'e2e',
       tokenSecret: 'e2e',
       insecureTls: true,
