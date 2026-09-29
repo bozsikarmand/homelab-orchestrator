@@ -66,8 +66,9 @@ async function ensureSetupComplete(): Promise<void> {
   const status = await statusRes.json();
   if (status.isComplete) return;
 
-  await post('/api/setup/welcome');
-  await post('/api/setup/provider', {
+  const welcomeRes = await post('/api/setup/welcome');
+  if (!welcomeRes.ok) throw new Error(`setup welcome failed: ${await welcomeRes.text()}`);
+  const providerRes = await post('/api/setup/provider', {
     type: 'PROXMOX',
     name: 'e2e-provider',
     region: 'homelab',
@@ -78,6 +79,7 @@ async function ensureSetupComplete(): Promise<void> {
       insecureTls: true,
     },
   });
+  if (!providerRes.ok) throw new Error(`setup provider failed: ${await providerRes.text()}`);
   const adminRes = await post('/api/setup/admin', ADMIN);
   const adminBody = await adminRes.text();
   // Tolerate a resumed partial setup: a previous attempt may have created
