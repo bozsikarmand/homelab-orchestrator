@@ -85,6 +85,7 @@ supply-chain-pinning:
     # per-cycle admin PAT (api scope) — stored as the masked
     # CORE_CLONE_CREDENTIALS variable as root:<PAT>. Internal host comes
     # from HL_INTERNAL_GITLAB, also set by the bootstrap.
+    - rm -rf ../homelab-core
     - git clone --depth 1 "http://${CORE_CLONE_CREDENTIALS:?set by deploy bootstrap}@${HL_INTERNAL_GITLAB:?set by deploy bootstrap}/homelab/homelab-core.git" ../homelab-core
     - node scripts/verify-pinning.mjs
 
