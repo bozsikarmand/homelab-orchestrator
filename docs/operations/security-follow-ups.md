@@ -51,6 +51,15 @@ _password, registry_pull_credentials, postgres passwords):
   policy limited to the platform subtree; move infra keys at the same
   commit (get_kv/put_kv callers take the new path).
 
+## Active bugs (non-security, found by the first real e2e runs)
+
+- **e2e MFA spec: setup-created admin 401s at UI login.** /api/setup/admin
+  returns 200 (argon2 ~196ms, real creation), the UI POST /api/auth/login
+  one second later hits the dummy-hash path — user not found. The user row
+  disappears between the two calls (not audit-logged; not deleted by
+  setup/complete). e2e-tests is allow_failure:true until this is fixed;
+  REVERT that when closing this bug.
+
 ## Fixed in the 2026-09-30 round (for the record)
 
 - YARA-X CI gate (`malware-scan`), ClamAV weekly on the gitlab VM, Falco
