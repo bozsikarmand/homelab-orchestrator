@@ -287,7 +287,7 @@ container-api:
     - echo "$CI_REGISTRY_PASSWORD" | docker login "$HL_INTERNAL_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
     - docker build --load -t $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
     - docker push $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA 2>&1 | tee /tmp/push-api.log
-    - echo "API_IMAGE_DIGEST=$(grep -o 'digest: sha256:[a-f0-9]*' /tmp/push-api.log | tail -1 | cut -d' ' -f2)" >> image-digests.env
+    - echo "API_IMAGE_DIGEST=$(awk '/digest/ {print $2}' /tmp/push-api.log | tail -1)" >> image-digests.env
     - cosign sign --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
     - cosign attest --predicate provenance.json --type slsaprovenance --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
   artifacts:
@@ -320,7 +320,7 @@ container-web:
     - echo "$CI_REGISTRY_PASSWORD" | docker login "$HL_INTERNAL_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
     - docker build --load -t $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
     - docker push $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA 2>&1 | tee /tmp/push-web.log
-    - echo "WEB_IMAGE_DIGEST=$(grep -o 'digest: sha256:[a-f0-9]*' /tmp/push-web.log | tail -1 | cut -d' ' -f2)" >> image-digests.env
+    - echo "WEB_IMAGE_DIGEST=$(awk '/digest/ {print $2}' /tmp/push-web.log | tail -1)" >> image-digests.env
     - cosign sign --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
   artifacts:
     when: always
