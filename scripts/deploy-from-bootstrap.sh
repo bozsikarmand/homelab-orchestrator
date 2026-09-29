@@ -655,7 +655,7 @@ done
 # CI job-token allowlist: the orchestrator pipeline clones homelab-core with
 # CI_JOB_TOKEN (supply-chain-pinning job). On a fresh instance this entry
 # does not exist and the clone fails hard. Idempotent.
-if sudo podman exec gitlab-ce gitlab-rails runner "o = Project.find_by_full_path(%q{homelab/homelab-orchestrator}); c = Project.find_by_full_path(%q{homelab/homelab-core}); raise %q{projects missing} unless o && c; Ci::JobToken::ProjectScopeLink.find_or_create_by!(source_project: o, target_project: c); puts %q{JOBTOKEN-ALLOWLIST ok}" 2>/dev/null | grep -q "JOBTOKEN-ALLOWLIST ok"; then
+if sudo podman exec gitlab-ce gitlab-rails runner "o = Project.find_by_full_path(%q{homelab/homelab-orchestrator}); c = Project.find_by_full_path(%q{homelab/homelab-core}); raise %q{projects missing} unless o && c; l = Ci::JobToken::ProjectScopeLink.find_or_initialize_by(source_project: o, target_project: c, direction: :inbound); l.added_by = User.admins.first; l.save!; puts %q{JOBTOKEN-ALLOWLIST ok}" 2>/dev/null | grep -q "JOBTOKEN-ALLOWLIST ok"; then
   echo "JOBTOKEN-ALLOWLIST ok"
 else
   echo "JOBTOKEN-ALLOWLIST WARN — pinning clone will fail until set"

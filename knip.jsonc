@@ -30,8 +30,10 @@
   },
   // The APEX e2e package is deliberately NOT a pnpm workspace — the manual
   // apex-e2e job runs it via npx inside the mcr playwright image, so knip
-  // (pnpm-workspace based) must not analyze it.
-  "ignoreWorkspaces": ["packages/services/apex/e2e"],
+  // (pnpm-workspace based) must not analyze it. Exclude its files outright:
+  // modern knip rejects non-workspace entries in ignoreWorkspaces (the
+  // "Remove from ignoreWorkspaces" config hint fails CI, 2026-09-30).
+  "ignore": ["packages/services/apex/e2e/**"],
   // Ratchet: report files/dependencies now; unused exports/types cleanup is
   // tracked as a follow-up and will be enabled here once the backlog is gone.
   // Ratchet: all issue types are enforced. Do not remove categories — clean
