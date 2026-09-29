@@ -678,6 +678,13 @@ REMOTE_EOF
   script=${script//__GGROUP__/$ggroup}
 
   out=$(run_on "$GITLAB_CE_IP" 'bash -s' <<<"$script") || { log_error "Self-hosted GitLab bootstrap failed: $out"; return 1; }
+  # The remote script's step markers are swallowed into `out` — surface the
+  # security-relevant ones so a silently skipped step is visible in the
+  # deploy log (2026-09-30: allowlist + 2FA ran but their effect was missing
+  # and the log gave no clue where they stopped).
+  grep -E 'JOBTOKEN|GITLAB-2FA|PROJ-|MINT-FAIL' <<<"$out" | while IFS= read -r marker; do
+    log_info "gitlab-bootstrap: $marker"
+  done
   user_pw=$(awk -F= '/^USERPW=/{print $2}' <<<"$out")
   gtoken=$(awk -F= '/^GTOKEN=/{print $2}' <<<"$out")
   rtoken=$(awk -F= '/^RTOKEN=/{print $2}' <<<"$out")
