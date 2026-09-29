@@ -53,12 +53,17 @@ _password, registry_pull_credentials, postgres passwords):
 
 ## Active bugs (non-security, found by the first real e2e runs)
 
-- **e2e MFA spec: setup-created admin 401s at UI login.** /api/setup/admin
-  returns 200 (argon2 ~196ms, real creation), the UI POST /api/auth/login
-  one second later hits the dummy-hash path — user not found. The user row
-  disappears between the two calls (not audit-logged; not deleted by
-  setup/complete). e2e-tests is allow_failure:true until this is fixed;
-  REVERT that when closing this bug.
+- **e2e MFA spec: /settings/security renders blank after fresh
+  setup + login.** Reproduced locally (repro: fresh postgres + redis +
+  proxmox-stub + vite preview + `npx playwright test zz-mfa`). Fixed on
+  the way here: setup idempotency (admin-exists tolerance), loud
+  welcome/provider steps, the proxmox-stub (provider validates
+  connectivity), musl/apt toolchain, and the cookie-consent overlay that
+  covered the Sign In button. CURRENT STATE: login succeeds, then
+  `/settings/security` is a white page (test-failed-1.png is blank) —
+  likely a client-side crash in the security page for a fresh admin
+  without MFA. Debug with browser devtools console. e2e-tests stays
+  allow_failure:true until this closes; REVERT that flag afterwards.
 
 ## Fixed in the 2026-09-30 round (for the record)
 
