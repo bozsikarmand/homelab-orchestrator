@@ -48,6 +48,9 @@ script-lint:
   stage: validate
   image: alpine:3.21
   script:
+    # alpine has no bash — the script's shebang would fail with
+    # "not found" (127) on the very first real run (2026-09-30).
+    - apk add --no-cache bash
     - scripts/ci-script-lint.sh
 
 typecheck:
@@ -70,7 +73,9 @@ supply-chain-pinning:
     # The shell-script half of verify-pinning scans ../homelab-core; without
     # the checkout it silently skips (that is how the k3s curl|sh survived
     # the gate — 2026-09-28 audit). Requires homelab-core → Settings → CI/CD
-    # → Job token permissions → allow homelab-orchestrator.
+    # → Job token permissions → allow homelab-orchestrator. The node-alpine
+    # image ships no git — install it first (first real run 2026-09-30).
+    - apk add --no-cache git
     - git clone --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_URL#https://}/homelab/homelab-core.git" ../homelab-core
     - node scripts/verify-pinning.mjs
 
@@ -79,7 +84,7 @@ supply-chain-pinning:
 # pragma in-file (see scripts/malware-scan.py).
 malware-scan:
   stage: validate
-  image: python:3.14-alpine@sha256:4677924bcc0e94505a3270e87cb1601c2af54cd92d021b8dc306618a14333bbe
+  image: python:3.13-alpine@sha256:f3ebba2ace255c93267a0278da88c7f1044432991abc4e6ad20d22e34dd0f8ee
   tags:
     - homelab
     - podman
