@@ -79,7 +79,13 @@ async function ensureSetupComplete(): Promise<void> {
     },
   });
   const adminRes = await post('/api/setup/admin', ADMIN);
-  if (!adminRes.ok) throw new Error(`setup admin failed: ${await adminRes.text()}`);
+  const adminBody = await adminRes.text();
+  // Tolerate a resumed partial setup: a previous attempt may have created
+  // the admin already while /api/setup/status still reports incomplete
+  // (observed on the self-hosted runner's first real e2e run, 2026-09-30).
+  if (!adminRes.ok && !adminBody.includes('Admin user already exists')) {
+    throw new Error(`setup admin failed: ${adminBody}`);
+  }
   const completeRes = await post('/api/setup/complete');
   if (!completeRes.ok) throw new Error(`setup complete failed: ${await completeRes.text()}`);
 }
