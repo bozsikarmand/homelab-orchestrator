@@ -2,24 +2,27 @@
 
 Status snapshot: full security audit passed except items below; CF Access
 covers every public admin hostname; Keycloak TOTP is REQUIRED with
-brute-force protection ON; GitLab enforces 2FA; SSH is key-only on all 17
-VMs; dnf-automatic (security-only) runs on 16/17 VMs.
+brute-force protection ON; GitLab enforces 2FA; SSH is key-only on all 18
+VMs; dnf-automatic (security-only) runs on 17/18 VMs (the build runner VM
+117 awaits its harden-server job, same as any fresh VM).
 
-## 1. Dedicated build runner (isolates the podman socket)
+## 1. Dedicated build runner (isolates the podman socket) — IMPLEMENTED 2026-09-30
 
-The single gitlab-runner bind-mounts the host's rootless podman socket into
-EVERY job container as /var/run/docker.sock — any CI job (e.g. a
-compromised dependency install script) is root-equivalent on the runner VM
-for the job's duration. Accepted-by-design today; the isolation step is a
-second runner VM:
+The general runner VM (115, tags `homelab,podman`) bind-mounts the host's
+rootless podman socket into every job container. The jobs that combine that
+socket with registry push + cosign signing credentials now run on a dedicated
+build runner VM (117, tags `homelab,podman,build`, `run_untagged=false`,
+workspace `gitlab-runner-build/` mirroring `gitlab-runner/`):
 
-- New workspace mirroring `gitlab-runner/` with tag `build` only.
-- Route image-building / cosign / trivy jobs (container-api, container-web,
-  verify-provenance, trivy-*) to it via `tags: [homelab, podman, build]`.
-- Keep the current runner for pure validate jobs (lint, tests, scans) with
-  the socket mount; the build runner keeps the socket only because it must
-  push — evaluate rootless-docker-in-docker or kaniko/skopeo-copy-only
-  setups to drop the socket there too.
+- `container-api`, `container-web`, `verify-provenance`, `trivy-*` carry
+  `tags: [homelab, podman, build]` and can only be picked up by VM 117.
+- VM 115 keeps lint/test/scan jobs; without the `build` tag it can no longer
+  receive the credential-bearing build jobs.
+- Remaining hardening (deferred): the build runner keeps the socket because
+  it must push — evaluate rootless-docker-in-docker or kaniko/skopeo-copy-only
+  to drop it; and dependency-install scripts on the validate runner are still
+  the socket-exposure class to eliminate there (drop the socket mount from
+  VM 115 once no validate job needs it).
 
 ## 2. Encrypted (TPM/LUKS) VMs on Proxmox
 

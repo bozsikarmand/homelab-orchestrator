@@ -81,8 +81,17 @@ GitHub repo is a mirror — CI lives on GitLab.
 Runner storage guard: container build jobs run `scripts/ci-storage-guard.sh`
 first, which prunes the host podman store through the mounted socket when
 per-commit images pile up (prevents "no space left on device" build
-failures); the runner VM additionally has a weekly `runner-storage-prune`
-systemd timer (homelab-core `provisioner-gitlab-runner`).
+failures); both runner VMs (general 115 + dedicated build 117) additionally
+have a weekly `runner-storage-prune` systemd timer (homelab-core
+`provisioner-gitlab-runner`).
+
+Runner isolation (security-follow-ups #1, 2026-09-30): the socket-mounting,
+credential-bearing jobs (`container-api`, `container-web`,
+`verify-provenance`, `trivy-*`) are routed to the dedicated build runner VM
+(117) via `tags: [homelab, podman, build]`; the general runner (115) only
+receives jobs without the `build` tag. A new runner must register tags
+`homelab,podman,build` (and `run_untagged=false`) or every build job stalls
+pending.
 
 Oracle/APEX testing: utPLSQL suites live in
 `packages/services/apex/terraform/modules/provisioner-db/scripts/sql/ut/`

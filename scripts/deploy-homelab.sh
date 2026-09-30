@@ -109,6 +109,13 @@ load_config_file() {
     export GITLAB_RUNNER_GROUP_ID="${GITLAB_RUNNER_GROUP_ID:-$(jq -r '.gitlab_runner.group_id // empty' <<< "$json")}"
     export GITLAB_RUNNER_PROJECT_ID="${GITLAB_RUNNER_PROJECT_ID:-$(jq -r '.gitlab_runner.project_id // empty' <<< "$json")}"
   fi
+  # Dedicated build runner token (security-followups #1). Optional: when
+  # absent, the self-hosted bootstrap mints one and stores it in the secrets
+  # backend (gitlab_runner_build_token), so a full destroy+deploy needs no
+  # hand-made token here either.
+  if jq -e '.gitlab_runner_build | type == "object"' <<< "$json" >/dev/null 2>&1; then
+    export GITLAB_RUNNER_BUILD_TOKEN="${GITLAB_RUNNER_BUILD_TOKEN:-$(jq -r '.gitlab_runner_build.token // empty' <<< "$json")}"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -1391,6 +1398,7 @@ export GITLAB_RUNNER_DESCRIPTION="${GITLAB_RUNNER_DESCRIPTION:-}"
 export GITLAB_RUNNER_API_TOKEN="${GITLAB_RUNNER_API_TOKEN:-}"
 export GITLAB_RUNNER_GROUP_ID="${GITLAB_RUNNER_GROUP_ID:-}"
 export GITLAB_RUNNER_PROJECT_ID="${GITLAB_RUNNER_PROJECT_ID:-}"
+export GITLAB_RUNNER_BUILD_TOKEN="${GITLAB_RUNNER_BUILD_TOKEN:-}"
 # gitlab-ce offsite backup (restic) — forwarded to the bootstrap so the 14a
 # workspace wires the nightly backup cron on the VM.
 export GITLAB_CE_RESTIC_REPOSITORY="${GITLAB_CE_RESTIC_REPOSITORY:-}"

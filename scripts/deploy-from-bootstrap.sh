@@ -68,6 +68,11 @@ INFISICAL_IP="192.168.100.101"
 INFISICAL_DOMAIN="infisical.${DOMAIN}"
 GITLAB_RUNNER_IP="192.168.100.115"
 GITLAB_CE_IP="192.168.100.116"
+# Dedicated build runner (security-follow-ups.md #1): image build / cosign /
+# trivy jobs run here so the podman socket + registry push credentials are
+# never exposed to validate-job dependency-install scripts on the general
+# runner VM.
+GITLAB_RUNNER_BUILD_IP="192.168.100.117"
 
 # ---------------------------------------------------------------------------
 # Optional service skip flags (overridden by CLI flags below)
@@ -536,6 +541,10 @@ selfhost_gitlab_bootstrap() {
     log_warn "Ignoring existing gitlab_runner_token (target is the self-hosted instance; minting a fresh one)"
     GITLAB_RUNNER_TOKEN=""
   fi
+  if [[ -n "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
+    log_warn "Ignoring existing gitlab_runner_build_token (target is the self-hosted instance; minting a fresh one)"
+    GITLAB_RUNNER_BUILD_TOKEN=""
+  fi
 
   local guser gemail ggroup
   guser="${GITLAB_USER_USERNAME:-abozsik}"
@@ -641,6 +650,17 @@ RTOKEN=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" -H "Content-Type: application/j
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
 [ -n "$RTOKEN" ] || { echo "MINT-FAIL runner token"; exit 1; }
 echo "RTOKEN=$RTOKEN"
+
+# Dedicated build runner (security-follow-ups #1): image build / cosign /
+# trivy jobs get their own VM. run_untagged=false so it never absorbs
+# validate jobs from the general runner's queue; the `build` tag routes the
+# build jobs to it exclusively.
+RTOKEN2=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" -H "Content-Type: application/json" \
+  "$API/user/runners" \
+  -d "{\"runner_type\":\"group_type\",\"group_id\":$GID,\"tag_list\":\"homelab,podman,build\",\"run_untagged\":false,\"locked\":false}" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+[ -n "$RTOKEN2" ] || { echo "MINT-FAIL build runner token"; exit 1; }
+echo "RTOKEN2=$RTOKEN2"
 
 # Projects the repos push to — created empty so the first push just works.
 for proj in ${GITLAB_PROJECTS:-homelab-orchestrator homelab-core homelab-docs}; do
@@ -757,12 +777,14 @@ REMOTE_EOF
   user_pw=$(awk -F= '/^USERPW=/{print $2}' <<<"$out")
   gtoken=$(awk -F= '/^GTOKEN=/{print $2}' <<<"$out")
   rtoken=$(awk -F= '/^RTOKEN=/{print $2}' <<<"$out")
-  if [[ -z "$user_pw" || -z "$gtoken" || -z "$rtoken" ]]; then
+  rtoken2=$(awk -F= '/^RTOKEN2=/{print $2}' <<<"$out")
+  if [[ -z "$user_pw" || -z "$gtoken" || -z "$rtoken" || -z "$rtoken2" ]]; then
     log_error "Self-hosted GitLab bootstrap incomplete: $(grep -v '=' <<<"$out" | tail -2)"
     return 1
   fi
   store_secret "gitlab_user_${guser}_password" "$user_pw"
   store_secret gitlab_runner_group_token "$gtoken"
+  store_secret gitlab_runner_build_token "$rtoken2"
   regpull=$(awk -F= '/^REGPULL=/{print $2}' <<<"$out" | tail -1)
   if [[ -n "$regpull" ]]; then
     store_secret registry_pull_credentials "$regpull"
@@ -795,7 +817,8 @@ RB
     log_warn "step-ca root cert unavailable — registry TLS consumers will fail"
   fi
   GITLAB_RUNNER_TOKEN="$rtoken"
-  log_info "Self-hosted GitLab bootstrap complete (group token + runner token minted, user password in ${SECRETS_BACKEND})"
+  GITLAB_RUNNER_BUILD_TOKEN="$rtoken2"
+  log_info "Self-hosted GitLab bootstrap complete (group token + runner tokens minted, user password in ${SECRETS_BACKEND})"
 }
 
 
@@ -1997,6 +2020,24 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
     else
       log_warn "GitLab API runner creation failed (check the PAT's api scope, project access and project id) — skipping the runner VM"
     fi
+    # Same API path for the dedicated build runner (security-followups #1):
+    # extra `build` tag, never runs untagged jobs.
+    if [[ -z "${GITLAB_RUNNER_BUILD_TOKEN:-}" && -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+      build_runner_resp=$(curl -sfS --request POST \
+        --header "PRIVATE-TOKEN: ${GITLAB_RUNNER_API_TOKEN}" \
+        --data "runner_type=${runner_type}" \
+        --data-urlencode "tag_list=homelab,podman,build" \
+        --data-urlencode "description=homelab-runner-build" \
+        --data-urlencode "run_untagged=false" \
+        "${GITLAB_RUNNER_URL:-https://gitlab.com}/api/v4/${runner_scope}/runners" 2>/dev/null || true)
+      GITLAB_RUNNER_BUILD_TOKEN=$(jq -r '.token // empty' <<< "$build_runner_resp" 2>/dev/null || true)
+      if [[ -n "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
+        store_secret gitlab_runner_build_token "$GITLAB_RUNNER_BUILD_TOKEN"
+        echo "Created build runner via the GitLab API and stored gitlab_runner_build_token in ${SECRETS_BACKEND}"
+      else
+        log_warn "GitLab API build-runner creation failed — the build runner VM will be skipped"
+      fi
+    fi
   fi
   export GITLAB_RUNNER_TOKEN
 
@@ -2046,6 +2087,67 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
   fi  # token resolved (inner guard around the whole runner workspace)
 else
   log_info "Skipping GitLab Runner (no token in the deploy config, the secrets backend, or the GitLab API credentials; set gitlab_runner.token / api_token + project_id, or use --skip-gitlab-runner=false once set)"
+fi
+
+# ---------------------------------------------------------------------------
+# 14d. GitLab build runner — dedicated VM for the jobs that bind-mount the
+# podman socket AND hold registry push / cosign credentials (container-api,
+# container-web, verify-provenance, trivy-*), routed via the `build` tag.
+# See security-follow-ups.md #1. Token precedence mirrors 14c: deploy config
+# (gitlab_runner_build.token) -> token file -> secrets backend
+# (gitlab_runner_build_token, also where the self-hosted bootstrap stores the
+# freshly minted one). Deploys only together with the general runner so the
+# CI tag routing never points at a missing runner.
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
+  if [[ -z "${GITLAB_RUNNER_BUILD_TOKEN:-}" && -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-build-token" ]]; then
+    GITLAB_RUNNER_BUILD_TOKEN=$(cat "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-build-token")
+  fi
+  if [[ -z "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
+    GITLAB_RUNNER_BUILD_TOKEN=$(fetch_secret gitlab_runner_build_token 2>/dev/null || true)
+    if [[ -n "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
+      echo "Reusing gitlab_runner_build_token from ${SECRETS_BACKEND}"
+    fi
+  fi
+
+  if [[ -z "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
+    log_warn "Skipping GitLab build runner VM (no build runner token resolvable)"
+  else
+
+  cd "$TERRAFORM_DIR/workspaces/gitlab-runner-build"
+  update_workspace_env gitlab-runner-build
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${GITLAB_RUNNER_BUILD_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=117
+  export TF_VAR_gitlab_url="${GITLAB_RUNNER_URL:-https://gitlab.com}"
+  export TF_VAR_runner_token="${GITLAB_RUNNER_BUILD_TOKEN}"
+  export TF_VAR_runner_description="homelab-runner-build"
+  export TF_VAR_runner_tags="homelab,podman,build"
+  export TF_VAR_docker_default_image="${GITLAB_RUNNER_DEFAULT_IMAGE:-alpine:latest}"
+  export TF_VAR_software_version="$(jq -r '.["gitlab-runner"] // ""' "$REPO_ROOT/packages/services/versions.json")"
+  if [[ -z "$TF_VAR_software_version" ]]; then
+    log_error "No gitlab-runner version pinned in packages/services/versions.json"
+    exit 1
+  fi
+  terraform_init
+  terraform_run
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$GITLAB_RUNNER_BUILD_IP"
+
+    log_info "Waiting for the GitLab build runner to register..."
+    if run_on "$GITLAB_RUNNER_BUILD_IP" "bash -c 'for i in {1..60}; do if systemctl is-active --quiet gitlab-runner && gitlab-runner verify >/dev/null 2>&1; then echo registered; exit 0; fi; if (( i % 10 == 0 )); then echo \"waiting \$((i*5))s\"; fi; sleep 5; done; echo timeout; exit 1'"; then
+      log_info "GitLab build runner is registered against ${TF_VAR_gitlab_url} (tags: ${TF_VAR_runner_tags})"
+    else
+      log_error "GitLab build runner did not register — check the provisioner log on ${GITLAB_RUNNER_BUILD_IP}"
+      exit 1
+    fi
+  fi
+  fi  # build runner token resolved
 fi
 
 # ---------------------------------------------------------------------------

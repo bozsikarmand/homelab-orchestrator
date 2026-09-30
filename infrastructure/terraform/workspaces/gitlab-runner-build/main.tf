@@ -1,0 +1,75 @@
+# GitLab Build Runner Service - Terraform Workspace
+#
+# Dedicated build runner (security-follow-ups.md #1): isolates the jobs that
+# bind-mount the host's rootless podman socket AND hold registry push +
+# cosign signing credentials (container-api, container-web, verify-provenance,
+# trivy-*) onto their own VM. The general runner (gitlab-runner workspace,
+# tags homelab,podman) keeps lint/test/scan jobs.
+#
+# Mirrors the gitlab-runner workspace; only the hostname, VM identity and the
+# default tag list (extra `build` tag) differ.
+
+module "cloud_init_gitlab_runner_build" {
+  source = "../../../../../homelab-core/infrastructure/terraform/modules/cloud-init-base"
+
+  hostname            = "homelab-gitlab-runner-build"
+  ssh_authorized_keys = var.ssh_public_keys
+  packages            = ["podman", "podman-compose", "firewalld", "curl", "jq", "git"]
+  runcmd = [
+    "loginctl enable-linger deploy",
+    "systemctl enable --now firewalld",
+    "mkdir -p /opt/gitlab-runner && chown -R deploy:deploy /opt/gitlab-runner",
+    "touch /var/lib/cloud/instance/boot-finished",
+  ]
+}
+
+module "gitlab_runner_build_vm" {
+  source = "../../../../../homelab-core/infrastructure/terraform/modules/proxmox-vm"
+
+  vm_name               = "homelab-gitlab-runner-build"
+  vm_id                 = var.vm_id
+  target_node           = var.proxmox_node
+  storage_pool          = var.storage_pool
+  ip_address            = var.ip_address
+  gateway               = var.gateway
+  cloud_init_ssh_keys   = var.ssh_public_keys
+  cloud_init_user_data  = module.cloud_init_gitlab_runner_build.user_data
+  cpu_cores             = 4
+  memory_mb             = 8192
+  disk_size             = "200G"
+  cloud_image_datastore = var.cloud_image_datastore
+  cloud_init_datastore  = var.cloud_init_datastore
+  ssh_private_key_path  = var.ssh_private_key_path
+  ssh_jump_host         = var.ssh_jump_host
+  ssh_bastion_user      = var.ssh_bastion_user
+  ssh_bastion_key_path  = var.ssh_bastion_key_path
+  network_bridge        = var.network_bridge
+  tags                  = ["homelab", "base-infra", "gitlab-runner", "build", "terraform"]
+}
+
+module "provisioner_gitlab_runner_build" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-gitlab-runner"
+  depends_on = [module.gitlab_runner_build_vm]
+
+  ssh_host                 = module.gitlab_runner_build_vm.ip_address
+  ssh_private_key_path     = var.ssh_private_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
+
+  gitlab_url           = var.gitlab_url
+  runner_token         = var.runner_token
+  runner_description   = var.runner_description
+  runner_tags          = var.runner_tags
+  runner_run_untagged  = false
+  docker_default_image = var.docker_default_image
+  runner_version       = var.software_version
+}
+
+output "vm_ip" {
+  value = module.gitlab_runner_build_vm.ip_address
+}
+
+output "vm_id" {
+  value = module.gitlab_runner_build_vm.vm_id
+}

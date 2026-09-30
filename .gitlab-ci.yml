@@ -223,8 +223,13 @@ build-web:
   # docker:27
   image: docker:27@sha256:f649ef046008ca7f926a2571c32b0ac22e5c59eb61b959617f9acc2a4c638cf5
   tags:
+    # The extra `build` tag pins these jobs to the dedicated build runner VM
+    # (security-follow-ups.md #1): image builds, cosign signing and registry
+    # pushes hold push credentials + the signing identity, so they must never
+    # share a VM with dependency-install scripts from validate jobs.
     - homelab
     - podman
+    - build
   needs: [build-api]
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
@@ -398,8 +403,12 @@ trivy-api:
     name: ghcr.io/aquasecurity/trivy:latest@sha256:ee940acbf1f58ebadb42d01434ce4609530bf1b52536afbd1eee66cd7123c5c9
     entrypoint: ['']
   tags:
+    # Same build-runner isolation as the container jobs: the scan pulls the
+    # freshly pushed image with the registry credentials, which must not be
+    # exposed on the validate runner VM.
     - homelab
     - podman
+    - build
   needs: [container-api]
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
@@ -422,6 +431,7 @@ trivy-web:
   tags:
     - homelab
     - podman
+    - build
   needs: [container-web]
   rules:
     - if: $CI_COMMIT_BRANCH == "main"

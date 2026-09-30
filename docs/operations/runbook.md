@@ -38,25 +38,26 @@ Baseline operations guide for the Proxmox-based homelab stack deployed by
 
 ## Service inventory
 
-| VM      | Service         | Internal addr                | Public              | Notes                                                                                                 |
-| ------- | --------------- | ---------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------- |
-| 101     | OpenBao         | https://192.168.100.101:8200 | no                  | Shamir-unsealed, auto-unseal on boot                                                                  |
-| 102     | Keycloak        | http://192.168.100.102:8080  | auth.domain         | mgmt port 9000                                                                                        |
-| 103     | Traefik         | 192.168.100.103              | no                  | dashboard via SSH tunnel only                                                                         |
-| 104     | Edge (tunnel)   | 192.168.100.104              | n/a                 | cloudflared systemd service                                                                           |
-| 105     | PostgreSQL HA   | 192.168.100.105:5433         | no                  | Patroni; 5433 primary, 5434 read                                                                      |
-| 106-108 | Redis Cluster   | .106-.108:6379               | no                  | auth required                                                                                         |
-| 109     | Monitoring      | http://192.168.100.109:3000  | grafana.domain      | Grafana admin pw in OpenBao                                                                           |
-| 110     | Step-CA         | https://192.168.100.110:9000 | no                  | root CA at /opt/step-ca/certs                                                                         |
-| 111     | PowerDNS        | http://192.168.100.111:8081  | no                  | API key in OpenBao                                                                                    |
-| 112     | WireGuard       | 192.168.100.112:51820        | no                  | wg-easy UI password in OpenBao                                                                        |
-| 113     | ArgoCD          | http://192.168.100.113:30080 | argocd.domain       | RHCK kernel (UEK lacks k3s iptables matches)                                                          |
-| 114     | Ceph RGW (demo) | http://192.168.100.114:8080  | rgw.domain          | demo S3; 8GB RAM required                                                                             |
-| 115     | GitLab Runner   | 192.168.100.115 (SSH only)   | no                  | CI runner; deploys when a runner token is resolvable                                                  |
-| 116     | GitLab CE       | http://192.168.100.116:8080  | gitlab.domain       | source-of-truth git server; SSH git on :2222 (VPN-only); registry on :5050 (VPN-only); 8GB RAM        |
-| 101*    | Infisical (opt) | http://192.168.100.101:8080  | no (add manually)   | OPTIONAL alternative to OpenBao (never both) — takes the OpenBao slot; deploy with `--with-infisical` |
-| 150     | Orchestrator    | http://192.168.100.150:3003  | orchestrator.domain | API + web (8082)                                                                                      |
-| 199     | bootstrap       | 192.168.100.199              | n/a                 | temporary; destroyed after deploy                                                                     |
+| VM      | Service             | Internal addr                | Public              | Notes                                                                                                 |
+| ------- | ------------------- | ---------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------- |
+| 101     | OpenBao             | https://192.168.100.101:8200 | no                  | Shamir-unsealed, auto-unseal on boot                                                                  |
+| 102     | Keycloak            | http://192.168.100.102:8080  | auth.domain         | mgmt port 9000                                                                                        |
+| 103     | Traefik             | 192.168.100.103              | no                  | dashboard via SSH tunnel only                                                                         |
+| 104     | Edge (tunnel)       | 192.168.100.104              | n/a                 | cloudflared systemd service                                                                           |
+| 105     | PostgreSQL HA       | 192.168.100.105:5433         | no                  | Patroni; 5433 primary, 5434 read                                                                      |
+| 106-108 | Redis Cluster       | .106-.108:6379               | no                  | auth required                                                                                         |
+| 109     | Monitoring          | http://192.168.100.109:3000  | grafana.domain      | Grafana admin pw in OpenBao                                                                           |
+| 110     | Step-CA             | https://192.168.100.110:9000 | no                  | root CA at /opt/step-ca/certs                                                                         |
+| 111     | PowerDNS            | http://192.168.100.111:8081  | no                  | API key in OpenBao                                                                                    |
+| 112     | WireGuard           | 192.168.100.112:51820        | no                  | wg-easy UI password in OpenBao                                                                        |
+| 113     | ArgoCD              | http://192.168.100.113:30080 | argocd.domain       | RHCK kernel (UEK lacks k3s iptables matches)                                                          |
+| 114     | Ceph RGW (demo)     | http://192.168.100.114:8080  | rgw.domain          | demo S3; 8GB RAM required                                                                             |
+| 115     | GitLab Runner       | 192.168.100.115 (SSH only)   | no                  | CI runner (validate jobs); deploys when a runner token is resolvable                                  |
+| 116     | GitLab CE           | http://192.168.100.116:8080  | gitlab.domain       | source-of-truth git server; SSH git on :2222 (VPN-only); registry on :5050 (VPN-only); 8GB RAM        |
+| 117     | GitLab Build Runner | 192.168.100.117 (SSH only)   | no                  | dedicated build runner (tags homelab,podman,build); image build / cosign / trivy jobs only            |
+| 101*    | Infisical (opt)     | http://192.168.100.101:8080  | no (add manually)   | OPTIONAL alternative to OpenBao (never both) — takes the OpenBao slot; deploy with `--with-infisical` |
+| 150     | Orchestrator        | http://192.168.100.150:3003  | orchestrator.domain | API + web (8082)                                                                                      |
+| 199     | bootstrap           | 192.168.100.199              | n/a                 | temporary; destroyed after deploy                                                                     |
 
 ## Access model
 
@@ -120,6 +121,22 @@ is part of the `--destroy` list, a redeploy rebuilds it from scratch and
 re-registers with the reused token — remove the stale (old-VM) runner entry
 in the GitLab UI afterwards.
 
+**Dedicated build runner (2026-09-30+, security-follow-ups #1):** the
+bootstrap also provisions a second runner VM (117,
+`homelab-gitlab-runner-build`, workspace `gitlab-runner-build/` mirroring
+`gitlab-runner/`), registered with tags `homelab,podman,build` and
+`run_untagged=false`. CI routes the podman-socket + credential-bearing jobs
+(`container-api`, `container-web`, `verify-provenance`, `trivy-*`) to it via
+`tags: [homelab, podman, build]`; the general runner (115) keeps
+lint/test/scan jobs and, lacking the `build` tag, can no longer pick up build
+jobs. Token precedence mirrors the general runner: `gitlab_runner_build.token`
+in the deploy config → `gitlab-runner-build-token` file →
+`gitlab_runner_build_token` in the secrets backend; on the self-hosted
+instance the bootstrap mints it alongside the general runner token (the
+config token is ignored with a warning there). Full cycles rebuild both VMs
+and mint fresh tokens — delete the stale runner entries in the GitLab UI
+(Settings → CI/CD → Runners) afterwards.
+
 **Self-hosted instance (2026-09-26+):** when `gitlab_runner.url` points at
 the self-hosted GitLab (anything but gitlab.com — e.g.
 `http://192.168.100.116:8080`), the deploy **self-mints the whole machinery**
@@ -129,8 +146,11 @@ rejected the first push to a fresh project until 2026-09-26), the `homelab`
 group, the `abozsik` admin user (password stored in the vault, override the
 username/email via `GITLAB_USER_USERNAME` / `GITLAB_USER_EMAIL`, the group
 via `GITLAB_GROUP_NAME`), owner membership, a fresh `ci-runner` group token
-(previous revoked first, also stored as `gitlab_runner_group_token`) and a
-group runner authentication token. No config token / api_token is needed;
+(previous revoked first, also stored as `gitlab_runner_group_token`) and TWO
+group runner authentication tokens: the general runner
+(`gitlab_runner_token`, tags `homelab,podman`) and the dedicated build runner
+(`gitlab_runner_build_token`, tags `homelab,podman,build`). No config token /
+api_token is needed;
 a stale gitlab.com token in the config is ignored with a warning. The
 group/user still need their **SSH keys and the repo pushes by hand once per
 cycle** (the projects live in git, not on the instance).
