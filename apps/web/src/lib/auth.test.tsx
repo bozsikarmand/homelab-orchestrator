@@ -22,7 +22,9 @@ const USER: User = {
 const ORG_A: Org = { id: 'org-a', name: 'Acme', slug: 'acme', plan: 'FREE', role: 'OWNER' };
 const ORG_B: Org = { id: 'org-b', name: 'Beta', slug: 'beta', plan: 'PRO', role: 'ADMIN' };
 
-const ME = { ...USER, orgs: [ORG_A, ORG_B] };
+// /auth/me returns the envelope { user, orgs, currentOrg } — AuthProvider
+// unwraps it (d6c99380); the fixture must match the real contract.
+const ME = { user: USER, orgs: [ORG_A, ORG_B], currentOrg: ORG_A };
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return <AuthProvider>{children}</AuthProvider>;
@@ -174,7 +176,7 @@ describe('AuthProvider', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    apiMock.get.mockResolvedValue({ ...USER, name: 'Renamed', orgs: [ORG_B] });
+    apiMock.get.mockResolvedValue({ user: { ...USER, name: 'Renamed' }, orgs: [ORG_B] });
     await act(() => result.current.refreshUser());
 
     expect(result.current.user?.name).toBe('Renamed');
