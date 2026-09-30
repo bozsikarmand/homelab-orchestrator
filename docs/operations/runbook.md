@@ -159,6 +159,13 @@ api_token is needed;
 a stale gitlab.com token in the config is ignored with a warning. The
 group/user still need their **SSH keys and the repo pushes by hand once per
 cycle** (the projects live in git, not on the instance).
+The registry TLS cert (step-ca, `issue_registry_cert`) carries SANs for BOTH
+`registry.gitlab.<domain>` AND the internal IP: CI jobs push/pull as
+`192.168.100.116:5050` (the public name resolves only to the CF Access
+edge), and Go registry clients fail TLS on an IP without an IP SAN. The
+step-ca root reaches job containers via the `REGISTRY_CA_CRT` FILE variable
+(append to the CA bundle — job images have no sudo) and the runner/orchestrator
+hosts via `distribute_registry_ca` (system trust store + /etc/hosts).
 (default https://gitlab.com). Create the token in GitLab under
 Settings → CI/CD → Runners → New project runner with tags `homelab,podman`.
 The token is stored in the secrets backend (`gitlab_runner_token`) — a config

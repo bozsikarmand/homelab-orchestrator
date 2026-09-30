@@ -269,9 +269,12 @@ build-web:
     - chmod +x /usr/local/bin/cosign
     - cosign version
     # Registry TLS trust: the step-ca root arrives as the REGISTRY_CA_CRT
-    # FILE variable (set by the deploy bootstrap); job images carry stock
-    # CA bundles, so the internal CA must be added explicitly.
-    - echo "$REGISTRY_CA_CRT" | sudo tee /etc/ssl/certs/step-ca-root.crt >/dev/null && (sudo update-ca-certificates >/dev/null 2>&1 || true)
+    # FILE variable (set by the deploy bootstrap). Job containers run as
+    # user-namespaced root, so no sudo (alpine job images ship none at
+    # all — first-real-run failure 2026-09-30); appending to the bundle is
+    # enough for the Go TLS clients (docker CLI registry ping, cosign) and
+    # curl/openssl.
+    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
     # Registry auth for push/pull/sign: the LAN-internal TLS name (the
     # public registry name does not resolve on LAN — CF Access edge only).
     # The job scripts re-login where needed; this seeds the daemon creds.
@@ -334,7 +337,9 @@ verify-provenance:
     # slsaprovenance against this repo's GitLab keyless identity. When the
     # deploy later switches to digest-pinned pulls, this is the exact
     # command the consumer runs before trusting an image.
-    - echo "$REGISTRY_CA_CRT" | sudo tee /etc/ssl/certs/step-ca-root.crt >/dev/null && (sudo update-ca-certificates >/dev/null 2>&1 || true)
+    # Trust the step-ca root (same bundle-append as the container-build
+    # anchor; no sudo in these images either).
+    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
     - REGISTRY_USER=$CI_REGISTRY_USER REGISTRY_PASSWORD=$CI_REGISTRY_PASSWORD
       scripts/verify-image-provenance.sh $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
 
@@ -429,12 +434,18 @@ trivy-api:
   variables:
     TRIVY_USERNAME: $CI_REGISTRY_USER
     TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+  before_script:
+    # Pull over the LAN-internal registry address: the public registry name
+    # does not resolve on LAN (CF Access edge only), and the internal
+    # address is IP-based — the cert needs the step-ca root appended here
+    # plus the IP SAN (see deploy-from-bootstrap issue_registry_cert).
+    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
   script:
     # Full HIGH+CRITICAL report; the gate fails only on CRITICAL until the
     # remaining dependency upgrades land (tar 6->7 major, pnpm 10,
     # deepmerge-ts 8). TODO(security): restore --exit-code on the report line.
-    - trivy image --severity CRITICAL,HIGH --ignore-unfixed $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
-    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA
+    - trivy image --severity CRITICAL,HIGH --ignore-unfixed $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
+    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
 
 trivy-web:
   stage: security
@@ -453,9 +464,12 @@ trivy-web:
   variables:
     TRIVY_USERNAME: $CI_REGISTRY_USER
     TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+  before_script:
+    # Same internal-registry trust as trivy-api.
+    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
   script:
-    - trivy image --severity CRITICAL,HIGH --ignore-unfixed $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
-    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA
+    - trivy image --severity CRITICAL,HIGH --ignore-unfixed $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
+    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
 
 sast:
   stage: security
