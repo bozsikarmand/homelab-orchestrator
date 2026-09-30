@@ -1404,11 +1404,11 @@ else
   distribute_registry_ca "$ORCHESTRATOR_IP"
   distribute_registry_ca "$GITLAB_RUNNER_IP"
   distribute_registry_ca "$GITLAB_RUNNER_BUILD_IP"
-  log_info "Verifying image provenance (cosign, keyless identity)..."
+  log_info "Verifying image provenance (cosign, static repo key security/cosign.pub)..."
   CA_FILE=$(mktemp); chmod 600 "$CA_FILE"; printf '%s' "$CA_ROOT" > "$CA_FILE"
   REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" "$REPO_ROOT/scripts/verify-image-provenance.sh" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST"
   COSIGN_BIN="${COSIGN_BIN:-/tmp/opencode/cosign}"
-  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" "$COSIGN_BIN" verify --certificate-identity-regexp "${CERT_IDENTITY:-https://gitlab\.armands\.dev/homelab/homelab-orchestrator//\.gitlab-ci\.yml@.*}" --certificate-oidc-issuer "${CERT_OIDC_ISSUER:-https://gitlab.armands.dev}" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST"
+  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" COSIGN_PUBLIC_KEY="$REPO_ROOT/security/cosign.pub" "$COSIGN_BIN" verify --key "$REPO_ROOT/security/cosign.pub" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST"
   rm -f "$CA_FILE"
   log_info "Pulling digest-pinned images on the orchestrator VM..."
   run_on "$ORCHESTRATOR_IP" 'umask 077; cat > /tmp/.regcred' < <(printf '%s' "$REG_CREDS")

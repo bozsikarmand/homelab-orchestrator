@@ -248,8 +248,10 @@ build-web:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
   variables:
-    # Cosign keyless signing uses the id_tokens OIDC block below (the
-    # CI_JOB_JWT_V2 shortcut is Premium-only and is empty on free tier).
+    # Signing uses a static cosign keypair (protected CI vars
+    # COSIGN_PRIVATE_KEY/COSIGN_PASSWORD, public half in security/cosign.pub):
+    # public Fulcio does not trust the self-hosted GitLab OIDC issuer, so
+    # keyless would need a self-hosted Fulcio/Rekor (security-follow-ups).
     COSIGN_VERSION: '2.4.1'
     # The docker:27 image defaults to DOCKER_HOST=tcp://docker:2375
     # (docker-in-docker service convention). On this runner the daemon is
@@ -303,9 +305,6 @@ provenance:
 container-api:
   <<: *container-build
   needs: [build-api, provenance]
-  id_tokens:
-    SIGSTORE_ID_TOKEN:
-      aud: sigstore
   script:
     # Same context preparation as scripts/build-api.sh: the modules must
     # exist inside the build context for the Dockerfile COPY.
@@ -319,8 +318,13 @@ container-api:
     - docker build --load -t $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA -f apps/api/Dockerfile .
     - docker push $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA 2>&1 | tee /tmp/push-api.log
     - echo "API_IMAGE_DIGEST=$(awk '/digest/ {print $2}' /tmp/push-api.log | tail -1)" >> image-digests.env
-    - cosign sign --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
-    - cosign attest --predicate provenance.json --type slsaprovenance --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
+    # Static-key signing: public Fulcio does not trust the self-hosted
+    # GitLab OIDC issuer (allowlisted issuers only — keyless would need a
+    # self-hosted Fulcio/Rekor; see security-follow-ups). The private key is
+    # the protected+file CI variable COSIGN_PRIVATE_KEY, decrypted via the
+    # protected COSIGN_PASSWORD; the public half is security/cosign.pub.
+    - cosign sign --yes --key "$COSIGN_PRIVATE_KEY" $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
+    - cosign attest --predicate provenance.json --type slsaprovenance --yes --key "$COSIGN_PRIVATE_KEY" $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
   artifacts:
     when: always
     reports:
@@ -346,15 +350,13 @@ verify-provenance:
 container-web:
   <<: *container-build
   needs: [build-web]
-  id_tokens:
-    SIGSTORE_ID_TOKEN:
-      aud: sigstore
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login "$HL_INTERNAL_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
     - docker build --load -t $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA -f apps/web/Dockerfile .
     - docker push $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA 2>&1 | tee /tmp/push-web.log
     - echo "WEB_IMAGE_DIGEST=$(awk '/digest/ {print $2}' /tmp/push-web.log | tail -1)" >> image-digests.env
-    - cosign sign --yes --allow-insecure-registry $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
+    # Static key, same rationale as container-api.
+    - cosign sign --yes --key "$COSIGN_PRIVATE_KEY" $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
   artifacts:
     when: always
     reports:

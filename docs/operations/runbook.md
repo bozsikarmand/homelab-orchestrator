@@ -63,6 +63,11 @@ Baseline operations guide for the Proxmox-based homelab stack deployed by
 
 1. **Cloudflare Access** (public web UIs): e-mail OTP + TOTP MFA, 24h session.
    Managed per app under Zero Trust → Access → Applications.
+   Two extra path-scoped apps on `gitlab.<domain>` bypass Access for
+   `/.well-known/openid-configuration` and `/oauth/discovery/keys` (public
+   OIDC metadata — required for cosign keyless discovery; harmless while
+   static-key signing is in use, but do NOT delete them: re-creating them is
+   easy to forget when keyless is revived — see security-follow-ups #4).
 2. **WireGuard VPN** (everything else): `wg-easy` on 112, peers configured at
    deploy (laptop, phone). Gives full internal reachability.
 3. **SSH**: key-only. From the admin workstation always go through the Proxmox

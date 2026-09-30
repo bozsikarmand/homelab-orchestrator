@@ -58,6 +58,18 @@ _password, registry_pull_credentials, postgres passwords):
   policy limited to the platform subtree; move infra keys at the same
   commit (get_kv/put_kv callers take the new path).
 
+## 4. Cosign keyless needs self-hosted Fulcio/Rekor
+
+Static-key cosign signing (private key in protected CI vars, public key in
+`security/cosign.pub`) is live since 2026-09-30 — images are signed in CI and
+verified at deploy. Keyless remains blocked: public Fulcio only trusts
+allowlisted OIDC issuers (gitlab.com, …), not this self-hosted GitLab (first
+live attempt: `signingCert … "error processing the identity token"`). To
+return to keyless: self-host Fulcio + Rekor (and optionally keep Rekor
+entries), or get the issuer allowlisted. Note the CF Access apps bypassing
+`/.well-known/openid-configuration` + `/oauth/discovery/keys` (created
+2026-09-30) must be re-created per cycle if keyless is revived.
+
 ## Fixed in the 2026-09-30 round (for the record)
 
 - **e2e MFA spec (6 layers, spec green 10/10 locally):** the auth context
