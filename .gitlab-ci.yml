@@ -13,6 +13,15 @@ variables:
   PNPM_VERSION: '9'
 
 # Cache pnpm store across jobs
+#
+# Runner topology (security-follow-ups.md #1): two runner VMs, split by tags.
+#   - general runner (VM 115): tags homelab,podman,ci, run_untagged=true
+#   - build runner   (VM 117): tags homelab,podman,build, run_untagged=false
+# GitLab matches job tags as a SUBSET of the runner's tags, so the build
+# runner would also accept [homelab,podman] jobs. The extra `ci` tag on every
+# non-build job is what keeps validate jobs off the build VM: a compromised
+# dependency-install script must never reach the podman store that later
+# produces the images CI pushes and signs (poisoned-cache supply chain).
 .pnpm-cache: &pnpm-cache
   cache:
     key:
@@ -27,6 +36,7 @@ variables:
   tags:
     - homelab
     - podman
+    - ci
   before_script:
     # cpu-features (optional ssh2 dep) has no musl prebuilt — node-gyp needs
     # a toolchain or the install hard-fails on alpine (2026-09-30).
@@ -72,6 +82,7 @@ supply-chain-pinning:
   tags:
     - homelab
     - podman
+    - ci
   script:
     # The shell-script half of verify-pinning scans ../homelab-core; without
     # the checkout it silently skips (that is how the k3s curl|sh survived
@@ -98,6 +109,7 @@ malware-scan:
   tags:
     - homelab
     - podman
+    - ci
   script:
     - pip install --no-cache-dir yara-x==1.20.0
     - python3 scripts/malware-scan.py
@@ -108,6 +120,7 @@ openapi-sync:
   tags:
     - homelab
     - podman
+    - ci
   before_script:
     # The sync check shells out to `git diff`; the node-alpine image has no git.
     - apk add --no-cache git
@@ -179,6 +192,7 @@ sonarqube:
   tags:
     - homelab
     - podman
+    - ci
   needs: [unit-tests]
   script:
     - sonar-scanner
@@ -429,6 +443,7 @@ trivy-web:
     name: ghcr.io/aquasecurity/trivy:latest@sha256:ee940acbf1f58ebadb42d01434ce4609530bf1b52536afbd1eee66cd7123c5c9
     entrypoint: ['']
   tags:
+    # Same build-runner isolation as trivy-api.
     - homelab
     - podman
     - build
@@ -452,6 +467,7 @@ sast:
   tags:
     - homelab
     - podman
+    - ci
   script:
     # F-P4-005: block main/MRs on Semgrep ERROR-severity findings.
     - semgrep scan --config=auto --severity=ERROR --include='*.ts' --include='*.tsx' --include='*.js' --include='*.tf' --exclude='**/node_modules/**' --exclude='**/dist/**' --exclude='**/generated/**' --json --output=semgrep-findings.json .
@@ -474,6 +490,7 @@ secret-scan:
   tags:
     - homelab
     - podman
+    - ci
   script:
     - trufflehog filesystem "$CI_PROJECT_DIR" --only-verified
   rules:
@@ -495,6 +512,7 @@ secret-scan-history:
   tags:
     - homelab
     - podman
+    - ci
   script:
     - trufflehog git "file://$CI_PROJECT_DIR" --only-verified --json > history-scan.json || true
     - COUNT=$(grep -c . history-scan.json || true)
@@ -520,6 +538,7 @@ e2e-tests:
   tags:
     - homelab
     - podman
+    - ci
   services:
     # postgres:16-alpine
     - postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
@@ -627,6 +646,7 @@ apex-e2e:
   tags:
     - homelab
     - podman
+    - ci
   needs: []
   rules:
     - when: manual
@@ -682,6 +702,7 @@ renovate:
   tags:
     - homelab
     - podman
+    - ci
   variables:
     RENOVATE_PLATFORM: gitlab
     RENOVATE_ENDPOINT: $CI_API_V4_URL

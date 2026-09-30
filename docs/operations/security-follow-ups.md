@@ -8,16 +8,20 @@ VMs; dnf-automatic (security-only) runs on 17/18 VMs (the build runner VM
 
 ## 1. Dedicated build runner (isolates the podman socket) — IMPLEMENTED 2026-09-30
 
-The general runner VM (115, tags `homelab,podman`) bind-mounts the host's
-rootless podman socket into every job container. The jobs that combine that
-socket with registry push + cosign signing credentials now run on a dedicated
-build runner VM (117, tags `homelab,podman,build`, `run_untagged=false`,
-workspace `gitlab-runner-build/` mirroring `gitlab-runner/`):
+The general runner VM (115, tags `homelab,podman,ci`, `run_untagged=true`)
+bind-mounts the host's rootless podman socket into every job container. The
+jobs that combine that socket with registry push + cosign signing
+credentials now run on a dedicated build runner VM (117, tags
+`homelab,podman,build`, `run_untagged=false`, workspace
+`gitlab-runner-build/` mirroring `gitlab-runner/`):
 
 - `container-api`, `container-web`, `verify-provenance`, `trivy-*` carry
   `tags: [homelab, podman, build]` and can only be picked up by VM 117.
-- VM 115 keeps lint/test/scan jobs; without the `build` tag it can no longer
-  receive the credential-bearing build jobs.
+- Every other job carries `tags: [homelab, podman, ci]` (GitLab subset tag
+  matching would otherwise let the build runner absorb validate jobs) — so
+  VM 115 runs lint/test/scan only, and a compromised dependency-install
+  script can no longer poison the podman store that produces the images CI
+  pushes and signs.
 - Remaining hardening (deferred): the build runner keeps the socket because
   it must push — evaluate rootless-docker-in-docker or kaniko/skopeo-copy-only
   to drop it; and dependency-install scripts on the validate runner are still

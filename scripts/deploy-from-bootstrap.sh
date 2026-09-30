@@ -1964,6 +1964,14 @@ fi
 # runner is bound to one repo only.
 # ---------------------------------------------------------------------------
 if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; } || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; } || gitlab_selfhost_target; }; then
+  # The general runner must carry the `ci` tag: every non-build CI job is
+  # tagged [homelab,podman,ci] so it can never land on the build runner
+  # (subset tag matching would otherwise schedule validate jobs there).
+  # Append it to a config-provided tag list that lacks it.
+  case ",${GITLAB_RUNNER_TAGS:-}," in
+    *,ci,*) ;;
+    *) GITLAB_RUNNER_TAGS="${GITLAB_RUNNER_TAGS:+$GITLAB_RUNNER_TAGS,}ci" ;;
+  esac
   log_info "=== Deploying GitLab Runner ==="
 
   # Self-hosted instance: the fresh cycle wiped everything — mint the group,
@@ -2058,7 +2066,7 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
   export TF_VAR_gitlab_url="${GITLAB_RUNNER_URL:-https://gitlab.com}"
   export TF_VAR_runner_token="${GITLAB_RUNNER_TOKEN}"
   export TF_VAR_runner_description="${GITLAB_RUNNER_DESCRIPTION:-homelab-runner}"
-  export TF_VAR_runner_tags="${GITLAB_RUNNER_TAGS:-homelab,podman}"
+  export TF_VAR_runner_tags="${GITLAB_RUNNER_TAGS:-homelab,podman,ci}"
   export TF_VAR_docker_default_image="${GITLAB_RUNNER_DEFAULT_IMAGE:-alpine:latest}"
   export TF_VAR_software_version="$(jq -r '.["gitlab-runner"] // ""' "$REPO_ROOT/packages/services/versions.json")"
   if [[ -z "$TF_VAR_software_version" ]]; then

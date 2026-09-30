@@ -127,13 +127,18 @@ bootstrap also provisions a second runner VM (117,
 `gitlab-runner/`), registered with tags `homelab,podman,build` and
 `run_untagged=false`. CI routes the podman-socket + credential-bearing jobs
 (`container-api`, `container-web`, `verify-provenance`, `trivy-*`) to it via
-`tags: [homelab, podman, build]`; the general runner (115) keeps
-lint/test/scan jobs and, lacking the `build` tag, can no longer pick up build
-jobs. Token precedence mirrors the general runner: `gitlab_runner_build.token`
+`tags: [homelab, podman, build]`. GitLab matches job tags as a SUBSET of the
+runner's tags, so the build runner would also accept plain
+`[homelab, podman]` jobs — every OTHER job therefore carries a third tag,
+`ci` (`tags: [homelab, podman, ci]`), and the general runner (115) registers
+`homelab,podman,ci`. That keeps validate jobs off the build VM for good: a
+compromised dependency-install script must not reach the podman store that
+later produces the images CI pushes and signs. Token precedence mirrors the
+general runner: `gitlab_runner_build.token`
 in the deploy config → `gitlab-runner-build-token` file →
 `gitlab_runner_build_token` in the secrets backend; on the self-hosted
 instance the bootstrap mints it alongside the general runner token (the
-config token is ignored with a warning there). Full cycles rebuild both VMs
+config token is ignored with a warning). Full cycles rebuild both VMs
 and mint fresh tokens — delete the stale runner entries in the GitLab UI
 (Settings → CI/CD → Runners) afterwards.
 
@@ -148,7 +153,7 @@ username/email via `GITLAB_USER_USERNAME` / `GITLAB_USER_EMAIL`, the group
 via `GITLAB_GROUP_NAME`), owner membership, a fresh `ci-runner` group token
 (previous revoked first, also stored as `gitlab_runner_group_token`) and TWO
 group runner authentication tokens: the general runner
-(`gitlab_runner_token`, tags `homelab,podman`) and the dedicated build runner
+(`gitlab_runner_token`, tags `homelab,podman,ci`) and the dedicated build runner
 (`gitlab_runner_build_token`, tags `homelab,podman,build`). No config token /
 api_token is needed;
 a stale gitlab.com token in the config is ignored with a warning. The

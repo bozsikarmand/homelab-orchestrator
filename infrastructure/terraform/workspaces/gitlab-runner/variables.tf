@@ -125,9 +125,9 @@ variable "runner_description" {
 }
 
 variable "runner_tags" {
-  description = "Comma-separated tags for the runner"
+  description = "Comma-separated tags for the runner (must include `ci`: every non-build CI job is tagged [homelab,podman,ci] so it can never land on the build runner)"
   type        = string
-  default     = "homelab,podman"
+  default     = "homelab,podman,ci"
 }
 
 variable "docker_default_image" {

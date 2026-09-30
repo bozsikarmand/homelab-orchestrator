@@ -85,13 +85,15 @@ failures); both runner VMs (general 115 + dedicated build 117) additionally
 have a weekly `runner-storage-prune` systemd timer (homelab-core
 `provisioner-gitlab-runner`).
 
-Runner isolation (security-follow-ups #1, 2026-09-30): the socket-mounting,
-credential-bearing jobs (`container-api`, `container-web`,
-`verify-provenance`, `trivy-*`) are routed to the dedicated build runner VM
-(117) via `tags: [homelab, podman, build]`; the general runner (115) only
-receives jobs without the `build` tag. A new runner must register tags
-`homelab,podman,build` (and `run_untagged=false`) or every build job stalls
-pending.
+Runner isolation (security-follow-ups #1, 2026-09-30): two runner VMs, split
+by tags — the general runner (115) runs `tags: [homelab, podman, ci]` jobs
+(plus untagged), the build runner (117, `run_untagged=false`) runs only
+`tags: [homelab, podman, build]` jobs (`container-api`, `container-web`,
+`verify-provenance`, `trivy-*`). The `ci` tag matters: GitLab matches job
+tags as a SUBSET of runner tags, so without it the build runner would also
+absorb validate jobs. When touching job tags, keep the two sets disjoint. A
+new runner must register exactly the tags its job class carries or those
+jobs stall pending.
 
 Oracle/APEX testing: utPLSQL suites live in
 `packages/services/apex/terraform/modules/provisioner-db/scripts/sql/ut/`
