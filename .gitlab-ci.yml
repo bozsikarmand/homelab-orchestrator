@@ -346,8 +346,11 @@ verify-provenance:
     # anchor; REGISTRY_CA_CRT is a FILE variable → path → cat; no sudo in
     # these images either).
     - cat "$REGISTRY_CA_CRT" >> /etc/ssl/certs/ca-certificates.crt
+    # The verify script is bash (arrays/BASH_SOURCE) and docker:27 ships no
+    # bash (alpine) — same first-real-run class as script-lint.
+    - apk add --no-cache bash
     - REGISTRY_USER=$CI_REGISTRY_USER REGISTRY_PASSWORD=$CI_REGISTRY_PASSWORD
-      scripts/verify-image-provenance.sh $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
+      bash scripts/verify-image-provenance.sh $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
 
 container-web:
   <<: *container-build
