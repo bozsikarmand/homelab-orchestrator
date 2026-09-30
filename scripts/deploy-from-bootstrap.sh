@@ -644,10 +644,25 @@ GTOKEN=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/groups/$GID/access_tokens
 [ -n "$GTOKEN" ] || { echo "MINT-FAIL group token"; exit 1; }
 echo "GTOKEN=$GTOKEN"
 
-RTOKEN=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" -H "Content-Type: application/json" \
-  "$API/user/runners" \
-  -d "{\"runner_type\":\"group_type\",\"group_id\":$GID,\"tag_list\":\"${GITLAB_RUNNER_TAGS:-homelab,podman}\",\"run_untagged\":true,\"locked\":false}" \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+# Mint a group runner token. The REST path (PAT + /user/runners) is primary;
+# on 2026-09-30 it intermittently failed with Fulcio-style "Token is expired"
+# responses (PAT digest not yet visible to the API). Fallback: create the
+# runner straight in rails — group_type needs the namespace assigned BEFORE
+# save and an explicit organization_id (GitLab 19 validation).
+# Usage: mint_runner_token <tag-list> <run_untagged>
+mint_runner_token() {
+  local tags="$1" untagged="$2" tok
+  tok=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" -H "Content-Type: application/json" \
+    "$API/user/runners" \
+    -d "{\"runner_type\":\"group_type\",\"group_id\":$GID,\"tag_list\":\"$tags\",\"run_untagged\":$untagged,\"locked\":false}" \
+    | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])' 2>/dev/null || true)
+  if [ -z "$tok" ]; then
+    tok=$(sudo podman exec gitlab-ce gitlab-rails runner "g = Group.find_by_id($GID); raise %q{group missing} unless g; r = Ci::Runner.new(runner_type: %q{group_type}, active: true, run_untagged: $untagged, locked: false, access_level: %q{not_protected}, tag_list: %q{$tags}.split(%q{,}), organization_id: g.organization.id); r.runner_namespaces.build(namespace: g); r.save!; puts r.token" 2>/dev/null | tail -1)
+  fi
+  printf '%s' "$tok"
+}
+
+RTOKEN=$(mint_runner_token "${GITLAB_RUNNER_TAGS:-homelab,podman,ci}" true)
 [ -n "$RTOKEN" ] || { echo "MINT-FAIL runner token"; exit 1; }
 echo "RTOKEN=$RTOKEN"
 
@@ -655,10 +670,7 @@ echo "RTOKEN=$RTOKEN"
 # trivy jobs get their own VM. run_untagged=false so it never absorbs
 # validate jobs from the general runner's queue; the `build` tag routes the
 # build jobs to it exclusively.
-RTOKEN2=$(curl -sf -X POST -H "PRIVATE-TOKEN: $T" -H "Content-Type: application/json" \
-  "$API/user/runners" \
-  -d "{\"runner_type\":\"group_type\",\"group_id\":$GID,\"tag_list\":\"homelab,podman,build\",\"run_untagged\":false,\"locked\":false}" \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+RTOKEN2=$(mint_runner_token "homelab,podman,build" false)
 [ -n "$RTOKEN2" ] || { echo "MINT-FAIL build runner token"; exit 1; }
 echo "RTOKEN2=$RTOKEN2"
 
