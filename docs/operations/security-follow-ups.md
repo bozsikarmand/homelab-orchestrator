@@ -53,17 +53,20 @@ _password, registry_pull_credentials, postgres passwords):
 
 ## Active bugs (non-security, found by the first real e2e runs)
 
-- **e2e MFA spec: /settings/security renders blank after fresh
-  setup + login.** Reproduced locally (repro: fresh postgres + redis +
-  proxmox-stub + vite preview + `npx playwright test zz-mfa`). Fixed on
-  the way here: setup idempotency (admin-exists tolerance), loud
-  welcome/provider steps, the proxmox-stub (provider validates
-  connectivity), musl/apt toolchain, and the cookie-consent overlay that
-  covered the Sign In button. CURRENT STATE: login succeeds, then
-  `/settings/security` is a white page (test-failed-1.png is blank) —
-  likely a client-side crash in the security page for a fresh admin
-  without MFA. Debug with browser devtools console. e2e-tests stays
-  allow_failure:true until this closes; REVERT that flag afterwards.
+- **e2e MFA spec: session-cookie timing + email assertion.** Fixed on the
+  way here (all verified locally, repro = fresh pg + redis + proxmox-stub
+  - openbao-stub + vite preview + `npx playwright test`): setup
+    idempotency, loud welcome/provider steps, proxmox-stub, musl/apt
+    toolchain, cookie-consent overlay, and the OpenBao Transit stub
+    (enroll/verify now 200, method verified in DB). CURRENT REMAINDER:
+    early /api/auth/me calls return 401 for ~10s after a successful login
+    (then 200 — the refresh flow converges); the auth context has org but
+    no user for that window, so MfaSection stays disabled (no GET /api/mfa)
+    and the layout shows no email — the spec's email assertion fails.
+    Likely the accessToken cookie is not sent/accepted on first shell load;
+    debug with browser devtools (Application > Cookies + network timing).
+    e2e-tests stays allow_failure:true until this closes; REVERT that flag
+    afterwards.
 
 ## Fixed in the 2026-09-30 round (for the record)
 
