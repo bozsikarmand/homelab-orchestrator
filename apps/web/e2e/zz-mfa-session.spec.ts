@@ -124,6 +124,13 @@ test.describe('MFA enrollment keeps the session (regression fce2f53e)', () => {
     // Enter the current TOTP and confirm
     await page.getByPlaceholder('000000').fill(totp(secret));
     await page.getByRole('button', { name: /verify|confirm|activate/i }).click();
+    // Wait for the verify-success toast ('MFA has been enabled') — it fires
+    // ONLY in the verify mutation's onSuccess, i.e. after the server
+    // committed. Both earlier waits raced: the negative 'No MFA methods'
+    // text is hidden while the enroll dialog is open, and getByText is
+    // case-insensitive — the dialog's help text ('...your authenticator
+    // app...') matched 'Authenticator' before the verify round-trip.
+    await expect(page.getByText(/MFA has been enabled/i)).toBeVisible({ timeout: 15000 });
 
     // --- the regression assertions: the session must stay alive -------------
     // 1. no redirect to /login, still on the security page
@@ -131,10 +138,11 @@ test.describe('MFA enrollment keeps the session (regression fce2f53e)', () => {
     // 2. the layout still knows the user (footer shows the email)
     await expect(page.getByText(ADMIN.email).first()).toBeVisible({ timeout: 15000 });
     // 3. the server-side session is intact
+    // /auth/me returns the { user, orgs, currentOrg, mfaEnrolled } envelope.
     const me = await page.request.get(`${API_URL}/api/auth/me`);
     expect(me.status()).toBe(200);
     const meBody = await me.json();
-    expect(meBody.email).toBe(ADMIN.email);
+    expect(meBody.user?.email).toBe(ADMIN.email);
     expect(meBody.mfaEnrolled).toBe(true);
     // 4. a full reload keeps us logged in (fresh /me would 401 to /login
     //    had the enrollment invalidated the session)

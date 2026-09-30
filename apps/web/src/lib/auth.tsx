@@ -120,16 +120,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Check existing session via cookie (no token in JS needed)
       try {
-        const user = await api.get<User & { orgs: Org[] }>('/auth/me');
+        // /auth/me returns { user, orgs, ... } — see loginWithTokens for why
+        // the envelope must be unwrapped here.
+        const data = await api.get<{ user: User; orgs: Org[]; currentOrg?: Org }>('/auth/me');
         if (cancelled) return;
         api.setAuthenticated(true);
-        const orgs = user.orgs;
+        const orgs = data.orgs;
         const savedOrgId = api.getCurrentOrgId();
         const currentOrg = orgs.find((o) => o.id === savedOrgId) ?? orgs[0] ?? null;
         if (currentOrg) api.setCurrentOrg(currentOrg.id);
 
         setState({
-          user,
+          user: data.user,
           orgs,
           currentOrg,
           isAuthenticated: true,
@@ -209,14 +211,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginWithTokens = useCallback(async (_accessToken: string, _refreshToken: string) => {
     api.setAuthenticated(true);
 
-    const user = await api.get<User & { orgs: Org[] }>('/auth/me');
-    const orgs = user.orgs;
+    // /auth/me returns { user, orgs, currentOrg, mfaEnrolled } — storing the
+    // whole envelope as `user` left user.id undefined, which disabled every
+    // userId-gated query (e.g. the security page's MFA section never fetched
+    // /api/mfa) and hid the user email from the layout (found by the first
+    // real e2e run, 2026-09-30).
+    const data = await api.get<{ user: User; orgs: Org[]; currentOrg?: Org }>('/auth/me');
+    const orgs = data.orgs;
     const savedOrgId = api.getCurrentOrgId();
     const currentOrg = orgs.find((o) => o.id === savedOrgId) ?? orgs[0] ?? null;
     if (currentOrg) api.setCurrentOrg(currentOrg.id);
 
     setState({
-      user,
+      user: data.user,
       orgs,
       currentOrg,
       isAuthenticated: true,
@@ -376,8 +383,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const data = await api.get<User & { orgs: Org[] }>('/auth/me');
-      setState((prev) => ({ ...prev, user: data, orgs: data.orgs ?? prev.orgs }));
+      // /auth/me returns { user, orgs, ... } — unwrap; storing the envelope
+      // breaks every user?.id consumer (MFA section query, layout email).
+      const data = await api.get<{ user: User; orgs: Org[] }>('/auth/me');
+      setState((prev) => ({ ...prev, user: data.user, orgs: data.orgs ?? prev.orgs }));
     } catch {
       // Session lost or API unreachable — keep current state; auth guards
       // will redirect on the next navigation if the session is really gone.

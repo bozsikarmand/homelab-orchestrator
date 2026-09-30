@@ -505,13 +505,6 @@ secret-scan-history:
 
 e2e-tests:
   stage: test
-  # TEMPORARY allow_failure (2026-09-30): the spec never ran anywhere before
-  # the self-hosted runner existed, and it surfaced a REAL bug — the setup-
-  # created admin gets a 401 'user not found' at UI login 1s after a 200
-  # creation (user vanishes; root cause under investigation). Blocking every
-  # image build on it costs more than a loud red-but-nonblocking e2e.
-  # TODO: fix the login bug, then remove this allow_failure.
-  allow_failure: true
   # mcr.microsoft.com/playwright:v1.52.0-noble
   image: mcr.microsoft.com/playwright:v1.55.1-noble@sha256:2f29369043d81d6d69a815ceb80760f55e85f5020371ad06a4d996f18503ad1c
   tags:
