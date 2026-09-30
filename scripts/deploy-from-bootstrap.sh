@@ -551,6 +551,13 @@ selfhost_gitlab_bootstrap() {
   gemail="${GITLAB_USER_EMAIL:-abozsik@${DOMAIN}}"
   ggroup="${GITLAB_GROUP_NAME:-homelab}"
 
+  # Previous cycle's runner tokens: every full cycle mints FRESH tokens, which
+  # creates NEW runner entries — delete the old ones after the mint so the
+  # GitLab UI does not accumulate dead runners (was a manual step).
+  local old_rt old_rt2
+  old_rt=$(fetch_secret gitlab_runner_token 2>/dev/null || true)
+  old_rt2=$(fetch_secret gitlab_runner_build_token 2>/dev/null || true)
+
   log_info "Self-hosted GitLab bootstrap on ${GITLAB_RUNNER_URL}: group '${ggroup}', user '${guser}', runner token"
 
   # Wait for the GitLab API (migrations finish long after the container is up).
@@ -674,6 +681,15 @@ RTOKEN2=$(mint_runner_token "homelab,podman,build" false)
 [ -n "$RTOKEN2" ] || { echo "MINT-FAIL build runner token"; exit 1; }
 echo "RTOKEN2=$RTOKEN2"
 
+# Delete the PREVIOUS cycle's runner entries: fresh tokens were minted above,
+# so the old ones authenticate destroyed VMs. Matching by token deletes
+# exactly the old entries, never the just-minted ones.
+for ot in '__OLD_RTOKEN2__' '__OLD_RTOKEN__'; do
+  if [ -n "$ot" ] && [ "$ot" != "null" ]; then
+    sudo podman exec gitlab-ce gitlab-rails runner "r = Ci::Runner.find_by(token: %q{$ot}); puts(%q{STALE-CLEANED } + r.id.to_s) if r&.destroy" 2>/dev/null | grep -q STALE-CLEANED && echo "stale-runner-removed"
+  fi
+done
+
 # Projects the repos push to — created empty so the first push just works.
 for proj in ${GITLAB_PROJECTS:-homelab-orchestrator homelab-core homelab-docs}; do
   curl -sf -X POST -H "PRIVATE-TOKEN: $T" "$API/projects" \
@@ -770,6 +786,8 @@ fi
 REMOTE_EOF
 )
   script=${script//__ADMIN_PW__/$admin_pw}
+  script=${script//__OLD_RTOKEN__/${old_rt:-null}}
+  script=${script//__OLD_RTOKEN2__/${old_rt2:-null}}
   script=${script//__PUBKEY__/${GITLAB_USER_PUBKEY:-}}
   script=${script//__GUSER__/$guser}
   script=${script//__GEMAIL__/$gemail}

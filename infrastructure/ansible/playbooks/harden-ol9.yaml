@@ -23,9 +23,13 @@
     ssh_allowed_users: 'deploy'
     ssh_max_auth_tries: 6
 
-    # Allowed sources for SSH (orchestrator + Tailscale VPN)
+    # Allowed sources for SSH. The Proxmox/jump host is the source of EVERY
+    # admin/scripted SSH session into this network, and the VMs see it as
+    # its vmbr1 address (192.168.100.1) — without it the first real harden
+    # run locks the operators out (2026-09-30).
     ssh_allowed_sources:
       - '192.168.100.100/32'
+      - '192.168.100.1/32'
       - '100.64.0.0/10'
 
     # Fail2Ban Configuration
@@ -292,6 +296,8 @@
         state: restarted
 
     - name: Restart Auditd
-      ansible.builtin.systemd:
-        name: auditd
-        state: restarted
+      # OL9 units set RefuseManualStart=yes, so the systemd restart is
+      # refused (first real harden run, 2026-09-30); the init script
+      # bypasses the refusal.
+      ansible.builtin.command: /sbin/service auditd restart
+      changed_when: true

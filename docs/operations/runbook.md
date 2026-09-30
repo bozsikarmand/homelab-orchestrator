@@ -123,8 +123,9 @@ the safest fit here. The freshly minted `glrt-` token is stored in the secrets
 backend, so a full destroy+deploy needs no hand-made UI token as long as an
 access token is in the config. Since the runner
 is part of the `--destroy` list, a redeploy rebuilds it from scratch and
-re-registers with the reused token — remove the stale (old-VM) runner entry
-in the GitLab UI afterwards.
+re-registers with the reused token; on the self-hosted instance fresh tokens
+are minted every cycle and the previous cycle's runner entries are deleted
+automatically (matched by their old tokens).
 
 **Dedicated build runner (2026-09-30+, security-follow-ups #1):** the
 bootstrap also provisions a second runner VM (117,
@@ -144,8 +145,9 @@ in the deploy config → `gitlab-runner-build-token` file →
 `gitlab_runner_build_token` in the secrets backend; on the self-hosted
 instance the bootstrap mints it alongside the general runner token (the
 config token is ignored with a warning). Full cycles rebuild both VMs
-and mint fresh tokens — delete the stale runner entries in the GitLab UI
-(Settings → CI/CD → Runners) afterwards.
+and mint fresh tokens; the stale runner entries of the previous cycle are
+deleted automatically (matched by old token), so no manual UI cleanup is
+needed.
 
 **Self-hosted instance (2026-09-26+):** when `gitlab_runner.url` points at
 the self-hosted GitLab (anything but gitlab.com — e.g.

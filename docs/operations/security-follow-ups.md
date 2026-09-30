@@ -3,8 +3,8 @@
 Status snapshot: full security audit passed except items below; CF Access
 covers every public admin hostname; Keycloak TOTP is REQUIRED with
 brute-force protection ON; GitLab enforces 2FA; SSH is key-only on all 18
-VMs; dnf-automatic (security-only) runs on 17/18 VMs (the build runner VM
-117 awaits its harden-server job, same as any fresh VM).
+VMs; dnf-automatic (security-only) runs on all 18 VMs (the build runner VM
+117 received its harden-server run 2026-09-30).
 
 ## 1. Dedicated build runner (isolates the podman socket) — IMPLEMENTED 2026-09-30
 
