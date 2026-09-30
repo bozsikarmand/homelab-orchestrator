@@ -828,6 +828,52 @@ RB
   else
     log_warn "step-ca root cert unavailable — registry TLS consumers will fail"
   fi
+
+  # Cosign static signing key (security-follow-ups #4): the project CI
+  # variables die with the GitLab VM on every full cycle, so the keypair
+  # lives in the secrets backend and is re-published as CI variables on
+  # every bootstrap. Rotation: delete cosign_private_key/cosign_password
+  # from the vault and re-run; replace security/cosign.pub in the repo in
+  # the same commit.
+  cosign_key=$(fetch_secret cosign_private_key 2>/dev/null || true)
+  cosign_pw=$(fetch_secret cosign_password 2>/dev/null || true)
+  if [[ -z "$cosign_key" || -z "$cosign_pw" ]]; then
+    log_info "gitlab-bootstrap: no cosign keypair in the vault — generating one"
+    if [[ ! -x /tmp/opencode/cosign ]]; then
+      mkdir -p /tmp/opencode
+      curl -fsSL "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64" -o /tmp/opencode/cosign \
+        && chmod +x /tmp/opencode/cosign
+    fi
+    cosign_pw=$(openssl rand -base64 24 | tr -dc 'a-zA-Z0-9' | head -c 32)
+    (cd /tmp/opencode && rm -f cosign.key cosign.pub && COSIGN_PASSWORD="$cosign_pw" ./cosign generate-key-pair)
+    cosign_key=$(cat /tmp/opencode/cosign.key)
+    store_secret cosign_private_key "$cosign_key"
+    store_secret cosign_password "$cosign_pw"
+    log_warn "gitlab-bootstrap: NEW cosign keypair generated — commit /tmp/opencode/cosign.pub as security/cosign.pub (rotation), then remove the temp files"
+  fi
+  cosign_rb=$(mktemp)
+  cat > "$cosign_rb" <<'RB'
+p = Project.find_by_full_path('homelab/homelab-orchestrator')
+key, pw = STDIN.read.split("\x00", 2)
+v = p.variables.find_or_initialize_by(key: "COSIGN_PRIVATE_KEY")
+v.variable_type = :file
+v.value = key
+v.protected = true
+v.masked = false
+v.save!
+v2 = p.variables.find_or_initialize_by(key: "COSIGN_PASSWORD")
+v2.value = pw
+v2.protected = true
+v2.masked = true
+v2.save!
+puts "COSIGN-VARS ok"
+RB
+  if run_on "$GITLAB_CE_IP" 'cat > /tmp/cosign-var.rb' < "$cosign_rb" && run_on "$GITLAB_CE_IP" 'sudo podman cp /tmp/cosign-var.rb gitlab-ce:/tmp/ && sudo podman exec -i gitlab-ce sh -c "gitlab-rails runner /tmp/cosign-var.rb" 2>/dev/null; sudo rm -f /tmp/cosign-var.rb' < <(printf '%s\0%s' "$cosign_key" "$cosign_pw") 2>/dev/null | grep -q "COSIGN-VARS ok"; then
+    log_info "gitlab-bootstrap: cosign CI variables set"
+  else
+    log_warn "gitlab-bootstrap: cosign CI variables could not be set — container signing will fail"
+  fi
+  rm -f "$cosign_rb"
   GITLAB_RUNNER_TOKEN="$rtoken"
   GITLAB_RUNNER_BUILD_TOKEN="$rtoken2"
   log_info "Self-hosted GitLab bootstrap complete (group token + runner tokens minted, user password in ${SECRETS_BACKEND})"
