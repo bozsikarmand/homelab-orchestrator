@@ -271,12 +271,13 @@ build-web:
     - chmod +x /usr/local/bin/cosign
     - cosign version
     # Registry TLS trust: the step-ca root arrives as the REGISTRY_CA_CRT
-    # FILE variable (set by the deploy bootstrap). Job containers run as
+    # FILE variable (set by the deploy bootstrap) — a file variable exposes
+    # the PATH to a job-local temp file, so cat it. Job containers run as
     # user-namespaced root, so no sudo (alpine job images ship none at
     # all — first-real-run failure 2026-09-30); appending to the bundle is
     # enough for the Go TLS clients (docker CLI registry ping, cosign) and
     # curl/openssl.
-    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
+    - cat "$REGISTRY_CA_CRT" >> /etc/ssl/certs/ca-certificates.crt
     # Registry auth for push/pull/sign: the LAN-internal TLS name (the
     # public registry name does not resolve on LAN — CF Access edge only).
     # The job scripts re-login where needed; this seeds the daemon creds.
@@ -342,8 +343,9 @@ verify-provenance:
     # deploy later switches to digest-pinned pulls, this is the exact
     # command the consumer runs before trusting an image.
     # Trust the step-ca root (same bundle-append as the container-build
-    # anchor; no sudo in these images either).
-    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
+    # anchor; REGISTRY_CA_CRT is a FILE variable → path → cat; no sudo in
+    # these images either).
+    - cat "$REGISTRY_CA_CRT" >> /etc/ssl/certs/ca-certificates.crt
     - REGISTRY_USER=$CI_REGISTRY_USER REGISTRY_PASSWORD=$CI_REGISTRY_PASSWORD
       scripts/verify-image-provenance.sh $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/api:$CI_COMMIT_SHORT_SHA
 
@@ -441,7 +443,8 @@ trivy-api:
     # does not resolve on LAN (CF Access edge only), and the internal
     # address is IP-based — the cert needs the step-ca root appended here
     # plus the IP SAN (see deploy-from-bootstrap issue_registry_cert).
-    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
+    # REGISTRY_CA_CRT is a FILE variable: cat the path it exposes.
+    - cat "$REGISTRY_CA_CRT" >> /etc/ssl/certs/ca-certificates.crt
   script:
     # Full HIGH+CRITICAL report; the gate fails only on CRITICAL until the
     # remaining dependency upgrades land (tar 6->7 major, pnpm 10,
@@ -467,8 +470,8 @@ trivy-web:
     TRIVY_USERNAME: $CI_REGISTRY_USER
     TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
   before_script:
-    # Same internal-registry trust as trivy-api.
-    - echo "$REGISTRY_CA_CRT" | tee -a /etc/ssl/certs/ca-certificates.crt >/dev/null
+    # Same internal-registry trust as trivy-api (FILE variable → cat path).
+    - cat "$REGISTRY_CA_CRT" >> /etc/ssl/certs/ca-certificates.crt
   script:
     - trivy image --severity CRITICAL,HIGH --ignore-unfixed $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
     - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 $HL_INTERNAL_REGISTRY/homelab/homelab-orchestrator/web:$CI_COMMIT_SHORT_SHA
