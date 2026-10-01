@@ -75,10 +75,13 @@ disk-level backups without the tpmstate stay protected. Closed by the
 deferred host layer (hw TPM → unattended host FDE) or by storing tpmstate
 separately.
 
-Fleet adoption: opt in per service at (re)deploy time with
-`fde_enabled = true` in the service's `proxmox-vm` module call; existing
-VMs get it at their next destroy+redeploy (no in-place conversion of running
-production VMs was done).
+Fleet adoption: FDE is wired into ALL infra workspaces
+(`infrastructure/terraform/workspaces/*`, argocd first as wave-0 validation)
+— the next full-chain destroy+deploy encrypts every fleet VM as part of the
+pipeline. The `packages/services/` catalog services opt in the same way when
+they get dedicated VMs. Stateful-workspace caveats for the chain run are
+documented in the runbook FDE section (OpenBao reseed from BWS, GitLab
+restic restore, PostgreSQL PITR, Step-CA root rotation).
 
 ## 3. OpenBao reader scope split
 

@@ -40,6 +40,7 @@ module "gitlab_runner_vm" {
   ssh_bastion_key_path  = var.ssh_bastion_key_path
   network_bridge        = var.network_bridge
   tags                  = ["homelab", "base-infra", "gitlab-runner", "terraform"]
+  fde_enabled           = true
 }
 
 module "provisioner_gitlab_runner" {
@@ -66,4 +67,37 @@ output "vm_ip" {
 
 output "vm_id" {
   value = module.gitlab_runner_vm.vm_id
+}
+
+# Full-disk encryption (ADR-005): runs LAST — it copies the finished system
+# into the LUKS root. Recovery passphrase is escrowed to OpenBao
+# (orchestrator/infra/fde/gitlab-runner) after the first verified encrypted boot;
+# mirror it to BWS with scripts/fde-keys.sh pull-openbao gitlab-runner.
+resource "random_password" "fde_recovery" {
+  length  = 40
+  special = false
+}
+
+module "provisioner_fde" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-fde"
+  depends_on = [module.provisioner_gitlab_runner]
+
+  ssh_host                 = module.gitlab_runner_vm.ip_address
+  ssh_private_key_path     = var.ssh_private_key_path
+  bastion_host             = var.ssh_jump_host
+  bastion_user             = var.ssh_bastion_user
+  bastion_private_key_path = var.ssh_bastion_key_path
+  proxmox_host             = var.ssh_jump_host
+  proxmox_ssh_user         = var.ssh_bastion_user
+  proxmox_ssh_key_path     = var.ssh_bastion_key_path
+  vm_id                    = var.vm_id
+  vm_name                  = "gitlab-runner"
+  recovery_passphrase      = random_password.fde_recovery.result
+  openbao_addr             = "https://192.168.100.101:8200"
+  openbao_token_ssh_target = "deploy@192.168.100.101"
+}
+
+output "fde_recovery_sha256" {
+  value     = sha256(random_password.fde_recovery.result)
+  sensitive = true
 }
