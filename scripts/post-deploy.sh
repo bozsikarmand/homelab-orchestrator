@@ -320,3 +320,16 @@ fi
 log "Post-deploy complete."
 log "  Orchestrator admin:  $ORCHESTRATOR_ADMIN_EMAIL"
 log "  Keycloak temp password for that user is in OpenBao: keycloak_realm_admin_password (forces change at first login)"
+
+# ---------------------------------------------------------------------------
+# FDE recovery-key escrow mirror (ADR-005): OpenBao -> local -> BWS for every
+# FDE-enabled workspace. Tolerant on purpose — a failure here must not abort
+# the post-deploy, but it must be loud (the keys only exist in OpenBao until
+# this runs; re-run scripts/fde-keys.sh sync-openbao any time).
+# ---------------------------------------------------------------------------
+log "Mirroring FDE recovery keys to BWS (fde-keys.sh sync-openbao)..."
+if "$REPO_ROOT/scripts/fde-keys.sh" sync-openbao; then
+  log "FDE recovery-key mirror complete"
+else
+  log "WARN: FDE recovery-key mirror incomplete — run scripts/fde-keys.sh sync-openbao manually"
+fi

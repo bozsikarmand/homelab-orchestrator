@@ -369,11 +369,11 @@ disk luks-…` prompt.
 - **Recovery-key escrow**: with `openbao_addr` + `vm_name` set on
   `provisioner-fde`, the deploy stores the passphrase in OpenBao at
   `orchestrator/infra/fde/<vm>` after the first verified encrypted boot
-  (length/sha256 only in logs). Operator-side break-glass copy in BWS:
-  `scripts/fde-keys.sh pull-openbao <vm>` (OpenBao → local
-  `~/.config/homelab/fde-keys/<vm>.key` → BWS as `homelab-fde-<vm>`);
-  `fde-keys.sh list|fetch|push` manage the sync afterwards. Never store
-  these keys in the git repos or terraform vars files.
+  (length/sha256 only in logs). The post-deploy script mirrors every key to
+  BWS automatically (`fde-keys.sh sync-openbao`, derived from the workspace
+  `vm_name` values); run it manually any time to re-sync. Single VM:
+  `scripts/fde-keys.sh pull-openbao <vm>`. Never store these keys in the
+  git repos or terraform vars files.
 - **Rotation** (e.g. after a suspected leak, or on schedule): run
   `homelab-core/.../provisioner-fde/scripts/rotate-recovery-key.sh` on the
   VM over SSH as root with `FDE_OLD_KEY_B64=<current>`; it validates the
