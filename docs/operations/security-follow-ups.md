@@ -28,22 +28,53 @@ credentials now run on a dedicated build runner VM (117, tags
   the socket-exposure class to eliminate there (drop the socket mount from
   VM 115 once no validate job needs it).
 
-## 2. Encrypted (TPM/LUKS) VMs on Proxmox
+## 2. Encrypted (TPM/LUKS) VMs on Proxmox — IMPLEMENTED (per-VM layer) 2026-10-01
 
-Workstation + email 2FA are done; the Proxmox host is TOTP-protected with
-no port forwards. Next step: VM disks are currently plaintext qcow2 on the
-host storage. Options to spec:
+Threat model decided with the operator: defend against **both** a host-local
+attacker and host-storage/backup exposure, with unattended reboots as a hard
+requirement (manual-passphrase FDE is excluded — it would break CI runners
+and overnight recovery).
 
-- TPM-backed full-disk encryption (systemd-cryptenroll with TPM2 PCRs) in
-  cloud-init-base / proxmox-vm — VMs bind to the host TPM and unlock
-  unattended; protects against disk/theft or host-storage exfiltration.
-- Proxmox-native encrypted storage (ZFS with encryption=on on the
-  datastore) — simpler, one boundary, but unlock is host-wide.
-- Manual LUKS passphrase via QEMU agent at boot — strongest but breaks
-  unattended reboots.
+Host-layer facts (measured on PVE 9.2.11): no hardware TPM, no ZFS (LVM-thin
+VG 99.9 % allocated) → host-wide encryption would need a manual passphrase at
+every host boot. **Deferred** until a hardware TPM is installed (BIOS);
+tracked here so it is not lost.
 
-Decision needed on the threat model: host-local attacker vs
-host-storage-backup exposure.
+Implemented in homelab-core (see orchestrator ADR-005):
+
+- `proxmox-vm` module: `fde_enabled` + `fde_disk_size` +
+  `tpm_state_datastore` — provisions a second boot disk and a vTPM 2.0.
+- New `provisioner-fde` module: converts the running VM to a TPM-bound
+  LUKS2 root (ESP + unencrypted `/boot` + LUKS root; rsync; dracut with
+  `crypt`/`tpm2-tss` + `/etc/crypttab` in the initramfs; enrolls the vTPM),
+  flips the Proxmox boot order, requires **two verified unattended reboots**,
+  then detaches and frees the plaintext cloud-image disk.
+- Verified end-to-end on a throwaway pilot VM (2026-10-01): fresh deploy →
+  conversion → two unattended TPM unlocks → plaintext disk wiped. Pilot
+  destroyed.
+- Recovery passphrase: generated per VM by the caller, stored in OpenBao
+  (`orchestrator/infra/fde/<vm>` convention), break-glass via noVNC console.
+
+Measured platform traps encoded in the module (do not regress — details in
+ADR-005): OVMF measures boot-entry state into PCR 7 (a PCR-7 seal breaks on
+the first boot after conversion), `systemd-cryptenroll` defaults to PCR 7
+when `--tpm2-pcrs` is omitted, cryptenroll hangs without
+`--unlock-key-file`, `rd.luks.uuid` in the kernel cmdline races the crypttab
+unit (root device never appears), OVMF garbage-collects EFI entries for
+disks not in the PVE boot order, and OL9's `grub2-install` needs `--force`
+on EFI (Secure Boot disabled).
+
+Residual gap (accepted, documented in ADR-005): the vTPM state volume is
+co-located with the encrypted disk on host storage — an attacker stealing
+both can emulate the vTPM and unlock. Disk-only copies, moved volumes and
+disk-level backups without the tpmstate stay protected. Closed by the
+deferred host layer (hw TPM → unattended host FDE) or by storing tpmstate
+separately.
+
+Fleet adoption: opt in per service at (re)deploy time with
+`fde_enabled = true` in the service's `proxmox-vm` module call; existing
+VMs get it at their next destroy+redeploy (no in-place conversion of running
+production VMs was done).
 
 ## 3. OpenBao reader scope split
 

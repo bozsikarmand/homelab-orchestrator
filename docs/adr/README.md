@@ -10,6 +10,7 @@ This directory records significant architectural decisions made in the Homelab O
 | ADR-002 | Secret storage          | Accepted | 2026-08-15 | —             |
 | ADR-003 | Multi-tenancy           | Accepted | 2026-08-15 | —             |
 | ADR-004 | Deployment architecture | Accepted | 2026-08-15 | —             |
+| ADR-005 | Per-VM disk encryption  | Accepted | 2026-09-30 | —             |
 
 ## How to add a new ADR
 
