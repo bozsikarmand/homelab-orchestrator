@@ -1300,6 +1300,9 @@ if [[ -d "$LOCAL_PLUGIN_CACHE/registry.terraform.io" ]]; then
   bootstrap_ssh 'mkdir -p /home/deploy/.terraform.d/plugin-cache'
   bootstrap_rsync "$LOCAL_PLUGIN_CACHE/" "bootstrap:/home/deploy/.terraform.d/plugin-cache/"
   for lock in "$REPO_ROOT"/infrastructure/terraform/workspaces/*/.terraform.lock.hcl; do
+    # unmatched glob stays literal when no workspace has a lockfile (they are
+    # not tracked in git) — skip instead of rsyncing a bogus '*' path
+    [[ -e "$lock" ]] || continue
     ws=$(basename "$(dirname "$lock")")
     bootstrap_rsync "$lock" "bootstrap:/home/deploy/Projects/homelab-orchestrator/infrastructure/terraform/workspaces/${ws}/.terraform.lock.hcl"
   done
