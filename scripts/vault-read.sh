@@ -9,10 +9,15 @@
 # read their bodies/headers from files (-d @file, -H @file) — no secret
 # ever appears in any process argv, on either side.
 #
-# Usage: scripts/vault-read.sh <key>   e.g. scripts/vault-read.sh grafana_admin_password
+# Usage: scripts/vault-read.sh <key> [subtree]   e.g. scripts/vault-read.sh grafana_admin_password
+#        subtree: platform (default) | infra — see security-follow-ups #3 for
+#        the planned reader-scope split; until then the scoped reader can
+#        read both.
 set -euo pipefail
 
-KEY="${1:?usage: vault-read.sh <key>}"
+KEY="${1:?usage: vault-read.sh <key> [subtree]}"
+SUBTREE="${2:-platform}"
+[[ "$SUBTREE" =~ ^(platform|infra)$ ]] || { echo "subtree must be 'platform' or 'infra'" >&2; exit 1; }
 SECRETS_DIR="${SECRETS_DIR:-/tmp/opencode}"
 PW_FILE="$SECRETS_DIR/openbao-reader-password"
 [[ -s "$PW_FILE" ]] || { echo "reader password missing: $PW_FILE (fetch via bws-secrets.sh)" >&2; exit 1; }
@@ -29,9 +34,10 @@ TOK=$(curl -fsSk -X POST https://localhost:8200/v1/auth/userpass/login/homelab-r
   -d @"$BODYF" | jq -r ".auth.client_token")
 printf "X-Vault-Token: %s" "$TOK" > "$HDRF"
 exec curl -fsSk -H @"$HDRF" \
-  "https://localhost:8200/v1/secret/data/orchestrator/platform/__KEY__" | jq -r ".data.data.value"
+  "https://localhost:8200/v1/secret/data/orchestrator/__SUBTREE__/__KEY__" | jq -r ".data.data.value"
 '
 REMOTE="${REMOTE//__KEY__/$KEY}"
+REMOTE="${REMOTE//__SUBTREE__/$SUBTREE}"
 
 exec ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null \
   -o ProxyCommand="ssh -i $HOME/.ssh/homeserver -W %h:%p root@192.168.1.156" \

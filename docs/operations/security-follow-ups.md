@@ -52,8 +52,12 @@ Implemented in homelab-core (see orchestrator ADR-005):
 - Verified end-to-end on a throwaway pilot VM (2026-10-01): fresh deploy →
   conversion → two unattended TPM unlocks → plaintext disk wiped. Pilot
   destroyed.
-- Recovery passphrase: generated per VM by the caller, stored in OpenBao
-  (`orchestrator/infra/fde/<vm>` convention), break-glass via noVNC console.
+- Recovery passphrase: generated per VM by the caller, escrowed to OpenBao
+  at `orchestrator/infra/fde/<vm>` by provisioner-fde's store step (after
+  the first verified encrypted boot), mirrored to BWS as `homelab-fde-<vm>`
+  via `scripts/fde-keys.sh` (operator break-glass). Rotation without reboot:
+  `provisioner-fde/scripts/rotate-recovery-key.sh` on the VM, then
+  `fde-keys.sh push` + `scripts/vault-write.sh` (runbook FDE section).
 
 Measured platform traps encoded in the module (do not regress — details in
 ADR-005): OVMF measures boot-entry state into PCR 7 (a PCR-7 seal breaks on

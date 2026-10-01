@@ -366,6 +366,23 @@ Operational notes:
 - **Break-glass**: if the vTPM ever fails to unlock, open the noVNC console
   and enter the recovery passphrase at the `Please enter passphrase for
 disk luks-…` prompt.
+- **Recovery-key escrow**: with `openbao_addr` + `vm_name` set on
+  `provisioner-fde`, the deploy stores the passphrase in OpenBao at
+  `orchestrator/infra/fde/<vm>` after the first verified encrypted boot
+  (length/sha256 only in logs). Operator-side break-glass copy in BWS:
+  `scripts/fde-keys.sh pull-openbao <vm>` (OpenBao → local
+  `~/.config/homelab/fde-keys/<vm>.key` → BWS as `homelab-fde-<vm>`);
+  `fde-keys.sh list|fetch|push` manage the sync afterwards. Never store
+  these keys in the git repos or terraform vars files.
+- **Rotation** (e.g. after a suspected leak, or on schedule): run
+  `homelab-core/.../provisioner-fde/scripts/rotate-recovery-key.sh` on the
+  VM over SSH as root with `FDE_OLD_KEY_B64=<current>`; it validates the
+  old key, adds a freshly generated one, removes the old one, and prints
+  the new key once. Save it immediately to
+  `~/.config/homelab/fde-keys/<vm>.key` (600), then
+  `scripts/fde-keys.sh push <vm>` (BWS) and
+  `scripts/vault-write.sh orchestrator/infra/fde/<vm> <file>` (OpenBao).
+  Rotation does NOT require a reboot and does not touch the TPM token.
 - **Rollback before the wipe gate**: the conversion keeps the original disk
   attached until both verified reboots pass; pick the old entry ("Oracle
   Linux") in the OVMF Boot Manager (Esc at the Proxmox BIOS splash) to boot
