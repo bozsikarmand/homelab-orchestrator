@@ -140,7 +140,7 @@ print(json.load(sys.stdin)['value'], end='')
     vm="${2:?usage: fde-keys.sh pull-openbao <vm>}"
     valid_vm "$vm" || fail "invalid vm name: $vm"
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    value="$("$SCRIPT_DIR/vault-read.sh" "$vm" infra)" \
+    value="$("$SCRIPT_DIR/vault-read.sh" "fde/$vm" infra)" \
       || fail "could not read orchestrator/infra/fde/$vm from OpenBao"
     [[ -n "$value" ]] || fail "empty value at orchestrator/infra/fde/$vm"
     mkdir -p "$FDE_KEYS_DIR"; chmod 700 "$FDE_KEYS_DIR"
