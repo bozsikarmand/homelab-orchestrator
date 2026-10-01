@@ -196,9 +196,13 @@ module "provisioner_fde" {
   bastion_host             = var.ssh_jump_host
   bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
-  proxmox_host             = var.ssh_jump_host
-  proxmox_ssh_user         = var.ssh_bastion_user
-  proxmox_ssh_key_path     = var.ssh_bastion_key_path
+  # host-side steps (boot flip / reboot / wipe) run ON the bootstrap VM: the
+  # chain copies the bastion key there and authorizes it on Proxmox root for
+  # the deploy duration (ssh_jump_host is null in this context - the 100.x
+  # net is directly reachable, so VM-side SSH needs no jump either)
+  proxmox_host             = "192.168.1.156"
+  proxmox_ssh_user         = "root"
+  proxmox_ssh_key_path     = "/home/deploy/.ssh/homeserver"
   vm_id                    = var.vm_id
   vm_name                  = "openbao"
   recovery_passphrase      = random_password.fde_recovery.result
