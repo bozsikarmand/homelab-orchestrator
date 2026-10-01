@@ -3,6 +3,9 @@
 # vault-write — write a secret value into OpenBao from a FILE (never argv).
 # Infra-path writes (orchestrator/infra/*) need the root token: read on the
 # OpenBao VM over SSH (post-deploy.sh pattern), sent as a header file.
+# The value travels to the OpenBao VM on ssh STDIN and the curl runs THERE
+# against localhost:8200 — the workstation cannot route to the 100.x VM
+# network directly.
 #
 # Usage: scripts/vault-write.sh <path-under-orchestrator> <file-with-value>
 #   e.g. scripts/vault-write.sh infra/fde/gitlab-ce ~/.config/homelab/fde-keys/gitlab-ce.key
@@ -18,7 +21,6 @@ VALUE_FILE="${2:?usage: vault-write.sh <path-under-orchestrator> <file>}"
 [[ "$SUBPATH" != *".."* ]] || { echo "invalid path: $SUBPATH" >&2; exit 1; }
 [[ -s "$VALUE_FILE" ]] || { echo "value file missing or empty: $VALUE_FILE" >&2; exit 1; }
 
-OPENBAO_ADDR="${OPENBAO_ADDR:-https://192.168.100.101:8200}"
 OPENBAO_TOKEN_SSH_TARGET="${OPENBAO_TOKEN_SSH_TARGET:-deploy@192.168.100.101}"
 SSH_PRIVATE_KEY_PATH="${SSH_PRIVATE_KEY_PATH:-$HOME/.ssh/terraform-deploy}"
 SSH_JUMP_HOST="${SSH_JUMP_HOST:-192.168.1.156}"
@@ -37,25 +39,36 @@ if [[ -n "$SSH_JUMP_HOST" ]]; then
   SSH_OPTS+=(-o "ProxyCommand=ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i $SSH_BASTION_KEY_PATH -W %h:%p $SSH_BASTION_USER@$SSH_JUMP_HOST")
 fi
 
-ROOT_TOKEN=$(ssh "${SSH_OPTS[@]}" "$OPENBAO_TOKEN_SSH_TARGET" \
-  'jq -r .root_token /home/deploy/.openbao/init-output.json' 2>/dev/null)
-[[ -n "$ROOT_TOKEN" && "$ROOT_TOKEN" != "null" ]] || { echo "could not read OpenBao root token" >&2; exit 1; }
-
+# Everything secret happens on the OpenBao VM. The remote script (with the
+# value embedded as base64 — no shell metacharacters, so safe to inline)
+# travels on ssh stdin; the value never appears in any argv.
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 chmod 700 "$WORK"
-printf 'X-Vault-Token: %s' "$ROOT_TOKEN" > "$WORK/hdr"
+{
+  printf 'SUBPATH=%q\n' "$SUBPATH"
+  printf 'FDE_VALUE_B64=%q\n' "$(base64 -w0 < "$VALUE_FILE")"
+  cat <<'REMOTE'
+set -euo pipefail
+umask 077
+VF=$(mktemp); HDRF=$(mktemp); BODYF=$(mktemp)
+trap "rm -f $VF $HDRF $BODYF" EXIT
+printf '%s' "$FDE_VALUE_B64" | base64 -d > "$VF"
+unset FDE_VALUE_B64
+
+ROOT_TOKEN=$(jq -r .root_token /home/deploy/.openbao/init-output.json)
+[[ -n "$ROOT_TOKEN" && "$ROOT_TOKEN" != "null" ]] || { echo "could not read OpenBao root token" >&2; exit 1; }
+printf 'X-Vault-Token: %s' "$ROOT_TOKEN" > "$HDRF"
 unset ROOT_TOKEN
-python3 - "$VALUE_FILE" > "$WORK/body" <<'PY'
-import json, sys
-with open(sys.argv[1], "r", encoding="utf-8") as fh:
-    value = fh.read()
-print(json.dumps({"data": {"value": value}}))
-PY
 
-curl -fsS -X POST -H @"$WORK/hdr" -H "Content-Type: application/json" \
-  -d @"$WORK/body" \
-  "$OPENBAO_ADDR/v1/secret/data/orchestrator/$SUBPATH" >/dev/null
-
-LEN=$(curl -fsS -H @"$WORK/hdr" "$OPENBAO_ADDR/v1/secret/data/orchestrator/$SUBPATH" \
-  | python3 -c "import sys,json; print(len(json.load(sys.stdin)['data']['data']['value']))")
+jq -n --arg v "$(cat "$VF")" '{data: {value: $v}}' > "$BODYF"
+curl -fsSk --connect-timeout 10 -X POST -H @"$HDRF" -H "Content-Type: application/json" \
+  -d @"$BODYF" "https://localhost:8200/v1/secret/data/orchestrator/$SUBPATH" >/dev/null
+LEN=$(curl -fsSk --connect-timeout 10 -H @"$HDRF" \
+  "https://localhost:8200/v1/secret/data/orchestrator/$SUBPATH" \
+  | jq -r '.data.data.value | length')
 echo "vault-write: orchestrator/$SUBPATH stored (length $LEN, verified)"
+REMOTE
+} > "$WORK/remote.sh"
+chmod 600 "$WORK/remote.sh"
+
+ssh "${SSH_OPTS[@]}" "$OPENBAO_TOKEN_SSH_TARGET" 'bash -s' < "$WORK/remote.sh"
