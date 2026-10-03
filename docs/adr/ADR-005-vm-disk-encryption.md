@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted — **revised 2026-10-02: install-time encryption model** (the
+original post-hoc conversion model was abandoned after five live-found
+defects, see "Revision" below).
 
 ## Context
 
@@ -113,3 +115,40 @@ unlock. The initramfs contains no secrets.
 - Host-level encryption (ZFS-native or dm-crypt under the PV, unattended via
   hardware TPM) remains open and is the documented complement once a TPM is
   installed; until then the co-located-vTPM-theft caveat above applies.
+
+## Revision 2026-10-02: install-time encryption via kickstart (supersedes the conversion model)
+
+**Decision.** VMs are installed onto LUKS **by Anaconda**, not converted
+after the fact. `proxmox-vm` gains `install_mode = "kickstart"`: the VM is
+created stopped with a vTPM 2.0 attached; a host-side step attaches the
+Oracle Linux boot ISO (ide2) and a per-VM OEMDRV ISO (ide3, volume label
+`OEMDRV`) whose `ks.cfg` partitions the disk (ESP + `/boot` + LUKS2 PV),
+installs a minimal OS with cloud-init (the existing per-service cloud-init
+user-data flow is unchanged), and enrolls the vTPM in `%post`
+(`systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=` — explicit empty PCR
+list, same rationale as above). A new `provisioner-fde-finalize` module then
+verifies (LUKS root, systemd-tpm2 token, no enrollment-failure marker,
+passphrase comment scrubbed from `/root/anaconda-ks.cfg`), flips the boot
+order to disk-only, **ejects and deletes the OEMDRV ISO (it carries the
+passphrase)**, proves one unattended reboot, and escrows the recovery key.
+
+The boot path from here on is the **standard RHEL LUKS path**: Anaconda
+writes `rd.luks.uuid=` on the kernel cmdline and the crypttab; systemd's
+cryptsetup generator in the hostonly initramfs unlocks via the TPM token.
+No custom initramfs content, no dracut hooks, no unit-graph guards.
+
+**Why the conversion model was abandoned.** It reached five verified-boot
+VMs end-to-end, but every full-chain run surfaced a new last-mile defect in
+the hand-assembled boot chain (bootstrap-context credentials, vault startup
+timing, live-file churn during rsync, premature unmount, and finally an
+intermittent `sysroot.mount` deactivation in the initramfs unit graph that
+made the boot nondeterministic). Each was fixed in the module, but the
+pattern was clear: we were re-deriving, by hand and at deploy time, what
+Anaconda + dracut already do as their core tested path. The measured
+platform facts below (OVMF boot-entry measurements into PCR 7, the
+cryptenroll defaults, OVMF boot-order GC) remain valid and are honoured by
+the new model.
+
+**Costs of the revision.** Kickstart installs take ~10-20 min per VM
+(longer than the ~2 min conversion) and require the per-VM OEMDRV ISO build;
+the finalize step deletes it. The fleet chain runtime grows accordingly.

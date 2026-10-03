@@ -30,7 +30,10 @@ module "powerdns_vm" {
   ssh_bastion_key_path  = var.ssh_bastion_key_path
   network_bridge        = var.network_bridge
   tags                  = ["homelab", "base-infra", "powerdns", "terraform"]
-  fde_enabled           = true
+  install_mode          = "kickstart"
+  tpm_state_enabled     = true
+  oemdrv_iso_name       = "powerdns-oemdrv.iso"
+  fde_recovery_passphrase = random_password.fde_recovery.result
 }
 
 module "provisioner_powerdns" {
@@ -66,17 +69,19 @@ output "dns_endpoint" {
   value = "${module.powerdns_vm.ip_address}:53"
 }
 
-# Full-disk encryption (ADR-005): runs LAST — it copies the finished system
-# into the LUKS root. Recovery passphrase is escrowed to OpenBao
-# (orchestrator/infra/fde/powerdns) after the first verified encrypted boot;
-# mirror it to BWS with scripts/fde-keys.sh pull-openbao powerdns.
+
+# Full-disk encryption (ADR-005, install-time model): Anaconda installs onto
+# LUKS via the OEMDRV kickstart, the vTPM is enrolled in %post. This module
+# verifies, finalizes the boot (ejects the passphrase-bearing OEMDRV ISO),
+# proves an unattended reboot, and escrows the recovery key to OpenBao
+# (mirror to BWS with scripts/fde-keys.sh pull-openbao powerdns).
 resource "random_password" "fde_recovery" {
   length  = 40
   special = false
 }
 
-module "provisioner_fde" {
-  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-fde"
+module "provisioner_fde_finalize" {
+  source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-fde-finalize"
   depends_on = [module.provisioner_powerdns]
 
   ssh_host                 = module.powerdns_vm.ip_address
@@ -84,15 +89,12 @@ module "provisioner_fde" {
   bastion_host             = var.ssh_jump_host
   bastion_user             = var.ssh_bastion_user
   bastion_private_key_path = var.ssh_bastion_key_path
-  # host-side steps (boot flip / reboot / wipe) run ON the bootstrap VM: the
-  # chain copies the bastion key there and authorizes it on Proxmox root for
-  # the deploy duration (ssh_jump_host is null in this context - the 100.x
-  # net is directly reachable, so VM-side SSH needs no jump either)
   proxmox_host             = "192.168.1.156"
   proxmox_ssh_user         = "root"
   proxmox_ssh_key_path     = "/home/deploy/.ssh/homeserver"
   vm_id                    = var.vm_id
   vm_name                  = "powerdns"
+  oemdrv_iso               = "local:iso/powerdns-oemdrv.iso"
   recovery_passphrase      = random_password.fde_recovery.result
   openbao_addr             = "https://192.168.100.101:8200"
   openbao_token_ssh_target = "deploy@192.168.100.101"

@@ -28,7 +28,7 @@ credentials now run on a dedicated build runner VM (117, tags
   the socket-exposure class to eliminate there (drop the socket mount from
   VM 115 once no validate job needs it).
 
-## 2. Encrypted (TPM/LUKS) VMs on Proxmox — IMPLEMENTED (per-VM layer) 2026-10-01
+## 2. Encrypted (TPM/LUKS) VMs on Proxmox — IMPLEMENTED (install-time model) 2026-10-02
 
 Threat model decided with the operator: defend against **both** a host-local
 attacker and host-storage/backup exposure, with unattended reboots as a hard
@@ -59,14 +59,12 @@ Implemented in homelab-core (see orchestrator ADR-005):
   `provisioner-fde/scripts/rotate-recovery-key.sh` on the VM, then
   `fde-keys.sh push` + `scripts/vault-write.sh` (runbook FDE section).
 
-Measured platform traps encoded in the module (do not regress — details in
-ADR-005): OVMF measures boot-entry state into PCR 7 (a PCR-7 seal breaks on
-the first boot after conversion), `systemd-cryptenroll` defaults to PCR 7
-when `--tpm2-pcrs` is omitted, cryptenroll hangs without
-`--unlock-key-file`, `rd.luks.uuid` in the kernel cmdline races the crypttab
-unit (root device never appears), OVMF garbage-collects EFI entries for
-disks not in the PVE boot order, and OL9's `grub2-install` needs `--force`
-on EFI (Secure Boot disabled).
+Measured platform traps still honoured by the new model (details in
+ADR-005): OVMF measures boot-entry state into PCR 7 (hence the explicitly
+empty `--tpm2-pcrs=`), `systemd-cryptenroll` defaults to PCR 7 when the flag
+is omitted (it is passed explicitly in the kickstart %post), and OVMF
+garbage-collects EFI entries for disks not in the PVE boot order (the
+finalize step owns the boot order).
 
 Residual gap (accepted, documented in ADR-005): the vTPM state volume is
 co-located with the encrypted disk on host storage — an attacker stealing

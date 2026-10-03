@@ -348,54 +348,39 @@ Treat as break-glass; the orchestrator runs on a scoped token.
 
 ## VM full-disk encryption (FDE, ADR-005)
 
-Per-VM TPM-bound LUKS for VMs provisioned through homelab-core. Opt in per
-service at (re)deploy time: set `fde_enabled = true` on the service's
-`proxmox-vm` module call and invoke the `provisioner-fde` module **last**
-(after all other provisioners — it copies the finished system). The caller
-generates a per-VM random recovery passphrase (e.g. `random_password`),
-passes it as the sensitive `recovery_passphrase` variable, and stores it in
-OpenBao (`orchestrator/infra/fde/<vm-name>`; length/hash only in logs).
-
-What the conversion does (all unattended): partitions the FDE disk
-(ESP + `/boot` + LUKS2 root), copies the system, enrolls the vTPM (no PCR
-binding — see ADR-005 for why), flips the Proxmox boot order, requires two
-verified reboots, then detaches and frees the plaintext cloud-image disk.
+Install-time model (revised 2026-10-02): VMs are installed onto LUKS by
+Anaconda. `proxmox-vm` with `install_mode = "kickstart"` creates the VM
+stopped with a vTPM 2.0; a host-side step attaches the OL9 boot ISO (ide2)
+and a per-VM OEMDRV ISO (ide3) whose `ks.cfg` drives the install (ESP +
+`/boot` + LUKS2 PV, minimal OS + cloud-init, TPM enrollment in `%post` with
+an explicitly empty PCR list). `provisioner-fde-finalize` then verifies,
+flips the boot to disk-only, ejects and deletes the passphrase-bearing
+OEMDRV ISO, proves one unattended reboot, and escrows the recovery key.
+The per-service cloud-init user-data flow is unchanged.
 
 Operational notes:
 
-- **Break-glass**: if the vTPM ever fails to unlock, open the noVNC console
-  and enter the recovery passphrase at the `Please enter passphrase for
-disk luks-…` prompt.
-- **Recovery-key escrow**: with `openbao_addr` + `vm_name` set on
-  `provisioner-fde`, the deploy stores the passphrase in OpenBao at
-  `orchestrator/infra/fde/<vm>` after the first verified encrypted boot
-  (length/sha256 only in logs). The post-deploy script mirrors every key to
-  BWS automatically (`fde-keys.sh sync-openbao`, derived from the workspace
-  `vm_name` values); run it manually any time to re-sync. Single VM:
-  `scripts/fde-keys.sh pull-openbao <vm>`. Never store these keys in the
-  git repos or terraform vars files.
-- **Rotation** (e.g. after a suspected leak, or on schedule): run
-  `homelab-core/.../provisioner-fde/scripts/rotate-recovery-key.sh` on the
-  VM over SSH as root with `FDE_OLD_KEY_B64=<current>`; it validates the
-  old key, adds a freshly generated one, removes the old one, and prints
-  the new key once. Save it immediately to
-  `~/.config/homelab/fde-keys/<vm>.key` (600), then
-  `scripts/fde-keys.sh push <vm>` (BWS) and
-  `scripts/vault-write.sh orchestrator/infra/fde/<vm> <file>` (OpenBao).
-  Rotation does NOT require a reboot and does not touch the TPM token.
-- **Rollback before the wipe gate**: the conversion keeps the original disk
-  attached until both verified reboots pass; pick the old entry ("Oracle
-  Linux") in the OVMF Boot Manager (Esc at the Proxmox BIOS splash) to boot
-  the plaintext system. After the wipe the only rollback is redeploy.
-- **Do not re-add `rd.luks.*` to the kernel cmdline** and do not remove
-  `/etc/crypttab` from the dracut config — both break the boot (see ADR-005).
-- Kernel updates work normally (BLS + kernel-install carry the LUKS root
-  args; dracut config `90-fde.conf` persists). The FDE layout has **no
-  swap** — size VM memory accordingly.
+- **Break-glass**: open the noVNC console and enter the recovery passphrase
+  at the `Please enter passphrase for disk luks-…` prompt.
+- **Recovery-key escrow**: stored to OpenBao `orchestrator/infra/fde/<vm>`
+  by the finalize step (length/sha256 only in logs). The deploy chain
+  mirrors every key to BWS automatically (`fde-keys.sh sync-openbao`);
+  single VM: `scripts/fde-keys.sh pull-openbao <vm>`.
+- **Rotation** (suspected leak or schedule): run
+  `homelab-core/.../provisioner-fde-finalize/scripts/rotate-recovery-key.sh`
+  on the VM over SSH as root with `FDE_OLD_KEY_B64=<current>`; it validates
+  the old key, adds a fresh one, removes the old one, prints the new key
+  once. Store it: `~/.config/homelab/fde-keys/<vm>.key` →
+  `fde-keys.sh push <vm>` and `vault-write.sh orchestrator/infra/fde/<vm> <file>`.
+  No reboot needed; the TPM token is untouched.
+- **Do not** reattach the OEMDRV ISO or edit the kickstart-generated
+  crypttab/cmdline — the boot is the standard RHEL LUKS path.
+- The layout has **no swap** — size VM memory accordingly.
 - Host-level disk backups/snapshots of an FDE VM are ciphertext; restoring
-  them onto a different VM requires the original vTPM state volume, else use
-  the recovery passphrase at the console.
-- Restic in-guest backups are unaffected (they read the live filesystem).
+  them onto a different VM requires the original vTPM state volume, else the
+  recovery passphrase at the console. Restic in-guest backups are unaffected.
+- Kernel updates work normally (standard RHEL path; dracut hostonly keeps
+  the cryptsetup stack).
 
 ## Client deployments
 
