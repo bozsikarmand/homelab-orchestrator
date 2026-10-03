@@ -766,6 +766,15 @@ check_gitlab_backup_freshness() {
     log_warn "Set gitlab_ce.restic_repository (+ credentials) in the deploy config, or re-run with --destroy-force."
     exit 1
   fi
+  # The credentials come from BWS (fetched at chain start); if that fetch
+  # silently produced nothing, the gitlab-ce restore would fail far down the
+  # chain (observed 2026-10-03: empty values written to the bootstrap .env,
+  # discovered only at the orchestrator phase). Fail early instead.
+  if [[ -z "${GITLAB_CE_RESTIC_PASSWORD:-}" || -z "${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}" || -z "${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}" ]]; then
+    log_error "gitlab-ce restic credentials are EMPTY (BWS fetch failed?) — refusing to destroy without a verifiable backup path."
+    log_error "Re-run scripts/bws-secrets.sh fetch and check $SECRETS_DIR/r2-* and gitlab-ce-restic-password, then retry."
+    exit 1
+  fi
   if ! command -v restic >/dev/null 2>&1; then
     log_error "restic is not installed on this workstation — cannot verify the gitlab-ce backup freshness."
     log_error "Install restic, or re-run with --destroy-force if you accept the data-loss risk."
