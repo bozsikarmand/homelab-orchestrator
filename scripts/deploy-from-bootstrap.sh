@@ -214,6 +214,13 @@ export TF_VAR_ssh_public_key_path="/home/deploy/.ssh/id_rsa.pub"
 export TF_VAR_ssh_public_keys='${TF_VAR_ssh_public_keys:-}'
 
 export TF_VAR_cloudflare_tunnel_token="${TF_VAR_cloudflare_tunnel_token:-}"
+
+# Provider cache: without this every workspace init downloads from
+# registry.terraform.io, which has repeatedly stalled mid-deploy
+# (connection resets, 5x retry exhausted — observed 2026-10-03). The cache
+# is seeded by deploy-homelab right after bootstrap creation; with the env
+# set, inits resolve offline from it.
+export TF_PLUGIN_CACHE_DIR=/home/deploy/.terraform.d/plugin-cache
 EOF
   chmod 600 "$env_file"
 }
