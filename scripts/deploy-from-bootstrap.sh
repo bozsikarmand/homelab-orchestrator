@@ -1212,6 +1212,175 @@ else
   log_info "Skipping PowerDNS (--skip-powerdns)"
 fi
 
+
+# 7a. GitLab CE (source-of-truth git server)
+# ---------------------------------------------------------------------------
+if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
+  log_info "=== Deploying GitLab CE (source-of-truth git server) ==="
+  ensure_secret GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password "openssl rand -base64 24"
+  ensure_secret GITLAB_CE_KEYCLOAK_CLIENT_SECRET gitlab_ce_keycloak_client_secret "openssl rand -base64 32"
+  # Diagnostic: lengths only, never the values. An empty secret here means
+  # the failure is upstream of terraform, not in the module plumbing.
+  log_info "gitlab-ce secrets loaded (admin pw len=${#GITLAB_CE_ADMIN_PASSWORD}, keycloak secret len=${#GITLAB_CE_KEYCLOAK_CLIENT_SECRET})"
+  if [[ -z "$GITLAB_CE_ADMIN_PASSWORD" || -z "$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" ]]; then
+    log_error "Empty gitlab-ce secret(s) after ensure_secret — aborting before terraform masks the failure"
+    exit 1
+  fi
+
+  # Confidential OIDC client in Keycloak for GitLab (idempotent: create, or
+  # rotate the secret on the existing client so re-deploys keep working).
+  # Keycloak 26 REMOVES the bootstrap admin (master/admin) once the realm
+  # admin exists — a re-deploy must authenticate as the realm admin instead,
+  # otherwise kcadm fails with invalid_grant on the second run.
+  # Realm users can never authenticate here: the realm REQUIRES OTP, and a
+  # direct-grant login without OTP fails with invalid_grant. Deploy-time
+  # kcadm uses the homelab-deploy-admin SERVICE ACCOUNT (client credentials
+  # grant bypasses OTP). The client is created by configure-keycloak.
+  KEYCLOAK_CLIENT_SECRET=$(fetch_secret keycloak_admin_client_secret 2>/dev/null || true)
+  if [[ -n "$KEYCLOAK_CLIENT_SECRET" ]]; then
+    # Read-only diagnostics on SA login failure: probe WHY it was rejected
+    # (client missing from the realm? secret drifted from the vault value?)
+    # and log the findings before failing. Never mutates state here — a drift
+    # must be fixed at the layer that introduced it, not masked.
+    KEYCLOAK_ADMIN_PW=$(fetch_secret keycloak_admin_password 2>/dev/null || true)
+    kc_script_b64=$(
+      export KC_CLIENT_SECRET="$KEYCLOAK_CLIENT_SECRET" \
+             KC_SECRET="$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" \
+             KC_REALM="${KEYCLOAK_REALM:-homelab}" \
+             KC_DOMAIN="$DOMAIN" \
+             KC_ADMIN_USER="${KEYCLOAK_ADMIN_USER:-admin}" \
+             KC_ADMIN_PW="$KEYCLOAK_ADMIN_PW"
+      jq -rn '
+        "set -e\n" +
+        "KCA=/opt/keycloak/bin/kcadm.sh\n" +
+        "if ! podman exec keycloak $KCA config credentials --server http://localhost:8080 --realm \"\($ENV.KC_REALM)\" --client homelab-deploy-admin --secret \"\($ENV.KC_CLIENT_SECRET)\" >/dev/null 2>&1; then\n" +
+        "  echo \"DIAG: homelab-deploy-admin login rejected — running read-only probes\"\n" +
+        "  if ! podman exec keycloak $KCA config credentials --server http://localhost:8080 --realm master --user \"\($ENV.KC_ADMIN_USER)\" --password \"\($ENV.KC_ADMIN_PW)\" >/dev/null 2>&1; then\n" +
+        "    echo \"DIAG: master admin login also failed — cannot probe further\"\n" +
+        "    exit 10\n" +
+        "  fi\n" +
+        "  if ! podman exec keycloak $KCA get \"realms/\($ENV.KC_REALM)\" --fields realm,enabled 2>/dev/null | grep -q .; then\n" +
+        "    echo \"DIAG: realm \($ENV.KC_REALM) does not exist or is unreachable\"\n" +
+        "    exit 10\n" +
+        "  fi\n" +
+        "  dcid=$(podman exec keycloak $KCA get clients -r \"\($ENV.KC_REALM)\" -q clientId=homelab-deploy-admin --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
+        "  if [[ -z \"$dcid\" ]]; then\n" +
+        "    echo \"DIAG: client homelab-deploy-admin MISSING from realm \($ENV.KC_REALM) — configure-keycloak create step silently failed\"\n" +
+        "    exit 10\n" +
+        "  fi\n" +
+        "  echo \"DIAG: client exists (id=$dcid)\"\n" +
+        "  cs=$(podman exec keycloak $KCA get \"clients/$dcid\" -r \"\($ENV.KC_REALM)\" --fields secret --format csv --noquotes 2>/dev/null | head -1)\n" +
+        "  vh=$(printf %s \"\($ENV.KC_CLIENT_SECRET)\" | sha256sum | cut -d\" \" -f1)\n" +
+        "  ch=$(printf %s \"$cs\" | sha256sum | cut -d\" \" -f1)\n" +
+        "  if [[ \"$vh\" == \"$ch\" ]]; then\n" +
+        "    echo \"DIAG: client secret MATCHES vault value (len=${#cs}) — login failure is NOT drift\"\n" +
+        "  else\n" +
+        "    echo \"DIAG: client secret DIFFERS from vault (vault len=\($ENV.KC_CLIENT_SECRET | length), client len=${#cs}) — drift between configure-keycloak and this step\"\n" +
+        "  fi\n" +
+        "  exit 10\n" +
+        "fi\n" +
+        "if podman exec keycloak $KCA get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | grep -q .; then\n" +
+        "  cid=$(podman exec keycloak /opt/keycloak/bin/kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
+        "  podman exec keycloak /opt/keycloak/bin/kcadm.sh update \"clients/$cid\" -r \"\($ENV.KC_REALM)\" -s enabled=true -s secret=\"\($ENV.KC_SECRET)\" >/dev/null\n" +
+        "  echo \"updated keycloak client gitlab-ce\"\n" +
+        "else\n" +
+        "  podman exec keycloak /opt/keycloak/bin/kcadm.sh create clients -r \"\($ENV.KC_REALM)\" \\\n" +
+        "    -s clientId=gitlab-ce -s enabled=true -s publicClient=false \\\n" +
+        "    -s secret=\"\($ENV.KC_SECRET)\" \\\n" +
+        "    -s \"redirectUris=[\\\"https://gitlab.\($ENV.KC_DOMAIN)/users/auth/openid_connect/callback\\\"]\" \\\n" +
+        "    -s \"webOrigins=[\\\"https://gitlab.\($ENV.KC_DOMAIN)\\\"]\" \\\n" +
+        "    -s standardFlowEnabled=true >/dev/null\n" +
+        "  echo \"created keycloak client gitlab-ce\"\n" +
+        "fi"
+      ' | base64 -w0
+    )
+    # The base64 payload is generated in-line two lines above (Keycloak CLI
+    # commands), not fetched from the network — this is self-scripting, not
+    # pipe-from-remote. yara:allow encoded_payload_exec
+    if ! run_on "$KEYCLOAK_IP" "echo ${kc_script_b64} | base64 -d | bash"; then
+      log_error "Failed to create/update the gitlab-ce Keycloak client"
+      exit 1
+    fi
+  else
+    log_warn "Keycloak admin password unavailable — skipping OIDC client setup (GitLab installs without SSO)"
+  fi
+
+  issue_registry_cert
+
+  cd "$TERRAFORM_DIR/workspaces/gitlab-ce"
+  update_workspace_env gitlab-ce
+  # shellcheck source=/dev/null
+  source .env
+  export TF_VAR_ip_address="${GITLAB_CE_IP}/24"
+  export TF_VAR_gateway="${GATEWAY}"
+  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
+  export TF_VAR_vm_id=116
+  export TF_VAR_domain="gitlab.${DOMAIN}"
+  export TF_VAR_registry_domain="registry.gitlab.${DOMAIN}"
+  export TF_VAR_admin_password="${GITLAB_CE_ADMIN_PASSWORD}"
+  export TF_VAR_admin_email="admin@${DOMAIN}"
+  export TF_VAR_keycloak_issuer_url="https://auth.${DOMAIN}/realms/${KEYCLOAK_REALM:-homelab}"
+  export TF_VAR_keycloak_client_id="gitlab-ce"
+  export TF_VAR_keycloak_client_secret="${GITLAB_CE_KEYCLOAK_CLIENT_SECRET}"
+  export TF_VAR_backup_retention_days=7
+  export TF_VAR_restic_repository="${GITLAB_CE_RESTIC_REPOSITORY:-}"
+  export TF_VAR_restic_password="${GITLAB_CE_RESTIC_PASSWORD:-}"
+  export TF_VAR_restic_aws_access_key_id="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}"
+  export TF_VAR_restic_aws_secret_access_key="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}"
+  export TF_VAR_software_version="$(jq -r '.["gitlab-ce"] // ""' "$REPO_ROOT/packages/services/versions.json")"
+  if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" || "$TF_VAR_software_version" == "null" ]]; then
+    log_error "No concrete gitlab-ce version pinned in packages/services/versions.json (got: ${TF_VAR_software_version})"
+    exit 1
+  fi
+  terraform_init
+  # Self-repair: an earlier run may have recorded the provisioner as complete
+  # while the installer actually failed (the masked exit code, now fixed in
+  # the module). If the resource exists in state but GitLab is not installed,
+  # force a provisioner re-run — the VM itself is kept.
+  replace_args=()
+  if [[ "$TERRAFORM_ACTION" == "apply" ]] \
+    && terraform state list 2>/dev/null | grep -q "provisioner_gitlab_ce.null_resource.install_gitlab_ce" \
+    && ! run_on "$GITLAB_CE_IP" "curl -fsS --max-time 5 http://localhost:8080/users/sign_in >/dev/null 2>&1" >/dev/null 2>&1; then
+    log_warn "Provisioner state says complete but GitLab is missing — re-running the installer (-replace)"
+    replace_args=(-replace="module.provisioner_gitlab_ce.null_resource.install_gitlab_ce")
+  fi
+  terraform_run "${replace_args[@]}"
+
+  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
+    wait_for_ssh "$GITLAB_CE_IP"
+
+    log_info "Waiting for GitLab CE to become healthy (first boot runs migrations, this takes minutes)..."
+    if run_on "$GITLAB_CE_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080/users/sign_in >/dev/null 2>&1; then echo healthy; exit 0; fi; sleep 10; done; echo timeout; exit 1'"; then
+      log_info "GitLab CE is healthy at https://gitlab.${DOMAIN}"
+    else
+      log_error "GitLab CE did not become healthy — check: sudo journalctl -u gitlab-ce --no-pager | tail -50 (on ${GITLAB_CE_IP})"
+      exit 1
+    fi
+
+    # Pre-provision the LOCAL runner token (instance runner). The runner VM
+    # still registers against gitlab.com until the repo migration flips it —
+    # switching now would leave the gitlab.com repos without CI. Stored under
+    # its own key so the flip is a one-line config change (see
+    # docs/operations/source-of-truth-migration.md phase 4). Reused once
+    # stored so re-deploys do not pile up runner entries in the local GitLab.
+    GITLAB_LOCAL_RUNNER_TOKEN=$(fetch_secret gitlab_local_runner_token 2>/dev/null || true)
+    if [[ -n "$GITLAB_LOCAL_RUNNER_TOKEN" ]]; then
+      echo "Reusing gitlab_local_runner_token from ${SECRETS_BACKEND}"
+    else
+      log_info "Creating the local GitLab runner token (instance runner)..."
+      if GITLAB_LOCAL_RUNNER_TOKEN=$(run_on "$GITLAB_CE_IP" "sudo /opt/install/scripts/create-runner-token.sh homelab-runner" 2>/dev/null); then
+        store_secret gitlab_local_runner_token "$GITLAB_LOCAL_RUNNER_TOKEN"
+        echo "Stored gitlab_local_runner_token in ${SECRETS_BACKEND}"
+      else
+        log_warn "Could not create the local runner token (non-fatal) — retry later with: sudo /opt/install/scripts/create-runner-token.sh homelab-runner (on ${GITLAB_CE_IP})"
+      fi
+    fi
+  fi
+else
+  log_info "Skipping GitLab CE (--skip-gitlab-ce)"
+fi
+
 # ---------------------------------------------------------------------------
 # 8. Orchestrator
 # ---------------------------------------------------------------------------
@@ -1839,173 +2008,6 @@ issue_registry_cert() {
   run_on "$GITLAB_CE_IP" "sudo cp /tmp/registry.chain $cert_dir/registry.crt && sudo chmod 600 $cert_dir/registry.key && rm -f /tmp/registry.chain /tmp/registry.csr /tmp/registry.cnf" && log_info "Registry TLS cert installed"
 }
 
-# 14a. GitLab CE (source-of-truth git server)
-# ---------------------------------------------------------------------------
-if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
-  log_info "=== Deploying GitLab CE (source-of-truth git server) ==="
-  ensure_secret GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password "openssl rand -base64 24"
-  ensure_secret GITLAB_CE_KEYCLOAK_CLIENT_SECRET gitlab_ce_keycloak_client_secret "openssl rand -base64 32"
-  # Diagnostic: lengths only, never the values. An empty secret here means
-  # the failure is upstream of terraform, not in the module plumbing.
-  log_info "gitlab-ce secrets loaded (admin pw len=${#GITLAB_CE_ADMIN_PASSWORD}, keycloak secret len=${#GITLAB_CE_KEYCLOAK_CLIENT_SECRET})"
-  if [[ -z "$GITLAB_CE_ADMIN_PASSWORD" || -z "$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" ]]; then
-    log_error "Empty gitlab-ce secret(s) after ensure_secret — aborting before terraform masks the failure"
-    exit 1
-  fi
-
-  # Confidential OIDC client in Keycloak for GitLab (idempotent: create, or
-  # rotate the secret on the existing client so re-deploys keep working).
-  # Keycloak 26 REMOVES the bootstrap admin (master/admin) once the realm
-  # admin exists — a re-deploy must authenticate as the realm admin instead,
-  # otherwise kcadm fails with invalid_grant on the second run.
-  # Realm users can never authenticate here: the realm REQUIRES OTP, and a
-  # direct-grant login without OTP fails with invalid_grant. Deploy-time
-  # kcadm uses the homelab-deploy-admin SERVICE ACCOUNT (client credentials
-  # grant bypasses OTP). The client is created by configure-keycloak.
-  KEYCLOAK_CLIENT_SECRET=$(fetch_secret keycloak_admin_client_secret 2>/dev/null || true)
-  if [[ -n "$KEYCLOAK_CLIENT_SECRET" ]]; then
-    # Read-only diagnostics on SA login failure: probe WHY it was rejected
-    # (client missing from the realm? secret drifted from the vault value?)
-    # and log the findings before failing. Never mutates state here — a drift
-    # must be fixed at the layer that introduced it, not masked.
-    KEYCLOAK_ADMIN_PW=$(fetch_secret keycloak_admin_password 2>/dev/null || true)
-    kc_script_b64=$(
-      export KC_CLIENT_SECRET="$KEYCLOAK_CLIENT_SECRET" \
-             KC_SECRET="$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" \
-             KC_REALM="${KEYCLOAK_REALM:-homelab}" \
-             KC_DOMAIN="$DOMAIN" \
-             KC_ADMIN_USER="${KEYCLOAK_ADMIN_USER:-admin}" \
-             KC_ADMIN_PW="$KEYCLOAK_ADMIN_PW"
-      jq -rn '
-        "set -e\n" +
-        "KCA=/opt/keycloak/bin/kcadm.sh\n" +
-        "if ! podman exec keycloak $KCA config credentials --server http://localhost:8080 --realm \"\($ENV.KC_REALM)\" --client homelab-deploy-admin --secret \"\($ENV.KC_CLIENT_SECRET)\" >/dev/null 2>&1; then\n" +
-        "  echo \"DIAG: homelab-deploy-admin login rejected — running read-only probes\"\n" +
-        "  if ! podman exec keycloak $KCA config credentials --server http://localhost:8080 --realm master --user \"\($ENV.KC_ADMIN_USER)\" --password \"\($ENV.KC_ADMIN_PW)\" >/dev/null 2>&1; then\n" +
-        "    echo \"DIAG: master admin login also failed — cannot probe further\"\n" +
-        "    exit 10\n" +
-        "  fi\n" +
-        "  if ! podman exec keycloak $KCA get \"realms/\($ENV.KC_REALM)\" --fields realm,enabled 2>/dev/null | grep -q .; then\n" +
-        "    echo \"DIAG: realm \($ENV.KC_REALM) does not exist or is unreachable\"\n" +
-        "    exit 10\n" +
-        "  fi\n" +
-        "  dcid=$(podman exec keycloak $KCA get clients -r \"\($ENV.KC_REALM)\" -q clientId=homelab-deploy-admin --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
-        "  if [[ -z \"$dcid\" ]]; then\n" +
-        "    echo \"DIAG: client homelab-deploy-admin MISSING from realm \($ENV.KC_REALM) — configure-keycloak create step silently failed\"\n" +
-        "    exit 10\n" +
-        "  fi\n" +
-        "  echo \"DIAG: client exists (id=$dcid)\"\n" +
-        "  cs=$(podman exec keycloak $KCA get \"clients/$dcid\" -r \"\($ENV.KC_REALM)\" --fields secret --format csv --noquotes 2>/dev/null | head -1)\n" +
-        "  vh=$(printf %s \"\($ENV.KC_CLIENT_SECRET)\" | sha256sum | cut -d\" \" -f1)\n" +
-        "  ch=$(printf %s \"$cs\" | sha256sum | cut -d\" \" -f1)\n" +
-        "  if [[ \"$vh\" == \"$ch\" ]]; then\n" +
-        "    echo \"DIAG: client secret MATCHES vault value (len=${#cs}) — login failure is NOT drift\"\n" +
-        "  else\n" +
-        "    echo \"DIAG: client secret DIFFERS from vault (vault len=\($ENV.KC_CLIENT_SECRET | length), client len=${#cs}) — drift between configure-keycloak and this step\"\n" +
-        "  fi\n" +
-        "  exit 10\n" +
-        "fi\n" +
-        "if podman exec keycloak $KCA get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | grep -q .; then\n" +
-        "  cid=$(podman exec keycloak /opt/keycloak/bin/kcadm.sh get clients -r \"\($ENV.KC_REALM)\" -q clientId=gitlab-ce --fields id --format csv --noquotes 2>/dev/null | head -1)\n" +
-        "  podman exec keycloak /opt/keycloak/bin/kcadm.sh update \"clients/$cid\" -r \"\($ENV.KC_REALM)\" -s enabled=true -s secret=\"\($ENV.KC_SECRET)\" >/dev/null\n" +
-        "  echo \"updated keycloak client gitlab-ce\"\n" +
-        "else\n" +
-        "  podman exec keycloak /opt/keycloak/bin/kcadm.sh create clients -r \"\($ENV.KC_REALM)\" \\\n" +
-        "    -s clientId=gitlab-ce -s enabled=true -s publicClient=false \\\n" +
-        "    -s secret=\"\($ENV.KC_SECRET)\" \\\n" +
-        "    -s \"redirectUris=[\\\"https://gitlab.\($ENV.KC_DOMAIN)/users/auth/openid_connect/callback\\\"]\" \\\n" +
-        "    -s \"webOrigins=[\\\"https://gitlab.\($ENV.KC_DOMAIN)\\\"]\" \\\n" +
-        "    -s standardFlowEnabled=true >/dev/null\n" +
-        "  echo \"created keycloak client gitlab-ce\"\n" +
-        "fi"
-      ' | base64 -w0
-    )
-    # The base64 payload is generated in-line two lines above (Keycloak CLI
-    # commands), not fetched from the network — this is self-scripting, not
-    # pipe-from-remote. yara:allow encoded_payload_exec
-    if ! run_on "$KEYCLOAK_IP" "echo ${kc_script_b64} | base64 -d | bash"; then
-      log_error "Failed to create/update the gitlab-ce Keycloak client"
-      exit 1
-    fi
-  else
-    log_warn "Keycloak admin password unavailable — skipping OIDC client setup (GitLab installs without SSO)"
-  fi
-
-  issue_registry_cert
-
-  cd "$TERRAFORM_DIR/workspaces/gitlab-ce"
-  update_workspace_env gitlab-ce
-  # shellcheck source=/dev/null
-  source .env
-  export TF_VAR_ip_address="${GITLAB_CE_IP}/24"
-  export TF_VAR_gateway="${GATEWAY}"
-  export TF_VAR_cloud_image_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_cloud_init_datastore="${FILE_STORAGE_POOL:-local}"
-  export TF_VAR_vm_id=116
-  export TF_VAR_domain="gitlab.${DOMAIN}"
-  export TF_VAR_registry_domain="registry.gitlab.${DOMAIN}"
-  export TF_VAR_admin_password="${GITLAB_CE_ADMIN_PASSWORD}"
-  export TF_VAR_admin_email="admin@${DOMAIN}"
-  export TF_VAR_keycloak_issuer_url="https://auth.${DOMAIN}/realms/${KEYCLOAK_REALM:-homelab}"
-  export TF_VAR_keycloak_client_id="gitlab-ce"
-  export TF_VAR_keycloak_client_secret="${GITLAB_CE_KEYCLOAK_CLIENT_SECRET}"
-  export TF_VAR_backup_retention_days=7
-  export TF_VAR_restic_repository="${GITLAB_CE_RESTIC_REPOSITORY:-}"
-  export TF_VAR_restic_password="${GITLAB_CE_RESTIC_PASSWORD:-}"
-  export TF_VAR_restic_aws_access_key_id="${GITLAB_CE_RESTIC_AWS_ACCESS_KEY_ID:-}"
-  export TF_VAR_restic_aws_secret_access_key="${GITLAB_CE_RESTIC_AWS_SECRET_ACCESS_KEY:-}"
-  export TF_VAR_software_version="$(jq -r '.["gitlab-ce"] // ""' "$REPO_ROOT/packages/services/versions.json")"
-  if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" || "$TF_VAR_software_version" == "null" ]]; then
-    log_error "No concrete gitlab-ce version pinned in packages/services/versions.json (got: ${TF_VAR_software_version})"
-    exit 1
-  fi
-  terraform_init
-  # Self-repair: an earlier run may have recorded the provisioner as complete
-  # while the installer actually failed (the masked exit code, now fixed in
-  # the module). If the resource exists in state but GitLab is not installed,
-  # force a provisioner re-run — the VM itself is kept.
-  replace_args=()
-  if [[ "$TERRAFORM_ACTION" == "apply" ]] \
-    && terraform state list 2>/dev/null | grep -q "provisioner_gitlab_ce.null_resource.install_gitlab_ce" \
-    && ! run_on "$GITLAB_CE_IP" "curl -fsS --max-time 5 http://localhost:8080/users/sign_in >/dev/null 2>&1" >/dev/null 2>&1; then
-    log_warn "Provisioner state says complete but GitLab is missing — re-running the installer (-replace)"
-    replace_args=(-replace="module.provisioner_gitlab_ce.null_resource.install_gitlab_ce")
-  fi
-  terraform_run "${replace_args[@]}"
-
-  if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
-    wait_for_ssh "$GITLAB_CE_IP"
-
-    log_info "Waiting for GitLab CE to become healthy (first boot runs migrations, this takes minutes)..."
-    if run_on "$GITLAB_CE_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080/users/sign_in >/dev/null 2>&1; then echo healthy; exit 0; fi; sleep 10; done; echo timeout; exit 1'"; then
-      log_info "GitLab CE is healthy at https://gitlab.${DOMAIN}"
-    else
-      log_error "GitLab CE did not become healthy — check: sudo journalctl -u gitlab-ce --no-pager | tail -50 (on ${GITLAB_CE_IP})"
-      exit 1
-    fi
-
-    # Pre-provision the LOCAL runner token (instance runner). The runner VM
-    # still registers against gitlab.com until the repo migration flips it —
-    # switching now would leave the gitlab.com repos without CI. Stored under
-    # its own key so the flip is a one-line config change (see
-    # docs/operations/source-of-truth-migration.md phase 4). Reused once
-    # stored so re-deploys do not pile up runner entries in the local GitLab.
-    GITLAB_LOCAL_RUNNER_TOKEN=$(fetch_secret gitlab_local_runner_token 2>/dev/null || true)
-    if [[ -n "$GITLAB_LOCAL_RUNNER_TOKEN" ]]; then
-      echo "Reusing gitlab_local_runner_token from ${SECRETS_BACKEND}"
-    else
-      log_info "Creating the local GitLab runner token (instance runner)..."
-      if GITLAB_LOCAL_RUNNER_TOKEN=$(run_on "$GITLAB_CE_IP" "sudo /opt/install/scripts/create-runner-token.sh homelab-runner" 2>/dev/null); then
-        store_secret gitlab_local_runner_token "$GITLAB_LOCAL_RUNNER_TOKEN"
-        echo "Stored gitlab_local_runner_token in ${SECRETS_BACKEND}"
-      else
-        log_warn "Could not create the local runner token (non-fatal) — retry later with: sudo /opt/install/scripts/create-runner-token.sh homelab-runner (on ${GITLAB_CE_IP})"
-      fi
-    fi
-  fi
-else
-  log_info "Skipping GitLab CE (--skip-gitlab-ce)"
-fi
 
 # ---------------------------------------------------------------------------
 # 14b. Infisical (optional, opt-in)
