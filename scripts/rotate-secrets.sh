@@ -348,14 +348,33 @@ except Exception:
 
   local tmp; tmp="$(mktemp -d)"; chmod 700 "$tmp"
 
-  log "guided path: CF dashboard -> Manage R2 -> Manage R2 API Tokens -> Create (Object Read & Write, the restic bucket)"
-  log "        name it homelab-r2-restic so the automated path finds it next time"
-  log "        then:  R2_ACCESS_KEY=... R2_SECRET=... $0 r2"
+  log "guided path:"
+  log "  1. CF dashboard -> Manage R2 -> Manage R2 API Tokens -> Create"
+  log "     (Object Read & Write on the homelab-gitlab-backup bucket; any name)"
+  log "  2. store the new pair in BWS as STAGING items (web UI or 'bws secret create'):"
+  log "       homelab-r2-access-key-id-staging      = <Access Key ID>"
+  log "       homelab-r2-secret-access-key-staging  = <Secret Access Key>"
+  log "  3. re-run: $0 r2   (the staging items are consumed and deleted on success)"
   local ka="${R2_ACCESS_KEY:-}" ks="${R2_SECRET:-}"
   if [[ -z "$ka" || -z "$ks" ]]; then
-    log "no new pair supplied — stopping after preflight (nothing changed)"
+    # BWS staging input (preferred — no argv/env exposure)
+    local sid_id sid_sec
+    sid_id="$(bws_secret_id homelab-r2-access-key-id-staging 2>/dev/null || true)"
+    sid_sec="$(bws_secret_id homelab-r2-secret-access-key-staging 2>/dev/null || true)"
+    if [[ -n "$sid_id" && -n "$sid_sec" ]]; then
+      ka="$(BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret get "$sid_id" 2>/dev/null | python3 -c "import sys,json
+try: print(json.load(sys.stdin).get('value',''))
+except Exception: pass" || true)"
+      ks="$(BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret get "$sid_sec" 2>/dev/null | python3 -c "import sys,json
+try: print(json.load(sys.stdin).get('value',''))
+except Exception: pass" || true)"
+    fi
+  fi
+  if [[ -z "$ka" || -z "$ks" ]]; then
+    log "no new pair supplied (env or BWS staging) — stopping after preflight (nothing changed)"
     rm -rf "$tmp"; return 0
   fi
+  local staged="${sid_id:-}"
   printf '%s' "$ka" > "$tmp/ka"; printf '%s' "$ks" > "$tmp/ks"
   log "verify: new pair against the repo (retry up to 3 min for edge propagation)"
   verified=0
@@ -400,6 +419,11 @@ except Exception:
     fi
   else
     log "revoke: CF dashboard -> delete the OLD R2 token (no manager token configured)"
+  fi
+  if [[ -n "${staged:-}" ]]; then
+    for sid in ${sid_id:-} ${sid_sec:-}; do
+      BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret delete "$sid" >/dev/null 2>&1 && log "staging item deleted" || true
+    done
   fi
   rm -rf "$tmp"
   log "DONE r2"
