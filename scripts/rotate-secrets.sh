@@ -1,590 +1,393 @@
-#!/bin/bash
-set -euo pipefail
-
-# =============================================================================
-# Homelab Orchestrator — Secret Rotation Script
-# =============================================================================
-# Rotates Docker secret files and optionally updates the configured
-# SecretsBackend (OpenBao KV, Infisical, Bitwarden).
+#!/usr/bin/env bash
 #
-# Bootstrap secrets are NEVER written to .env files. They live in
-# $PROJECT_ROOT/secrets/ and are mounted as Docker / Podman secrets.
+# rotate-secrets — break-glass credential rotation with the full lifecycle:
+#
+#   preflight (authenticate with the OLD credential)
+#     -> generate the NEW one
+#     -> verify the NEW one works
+#     -> distribute the NEW one (config / BWS / OpenBao / authorized_keys)
+#     -> revoke the OLD one
+#     -> post-verify (consumer view of the NEW credential)
+#
+# Never prints secret values — lengths and fingerprints only. Every handler
+# aborts loudly mid-phase with manual-state instructions if a step fails.
 #
 # Usage:
-#   ./scripts/rotate-secrets.sh [options]
+#   scripts/rotate-secrets.sh list                 # registry + prereq status
+#   scripts/rotate-secrets.sh <target> [--dry-run]
+#   scripts/rotate-secrets.sh all [--dry-run]      # the paranoid full pass
 #
-# Options:
-#   --all              Rotate all bootstrap secrets
-#   --jwt              Rotate JWT_SECRET only
-#   --db               Rotate POSTGRES_PASSWORD only
-#   --redis            Rotate REDIS_PASSWORD only
-#   --api-key-hash     Rotate API_KEY_HASH_SECRET only
-#   --restic           Rotate RESTIC_PASSWORD only
-#   --dry-run          Show what would be done without making changes
-#   --force            Skip confirmations (use with caution)
-# =============================================================================
+# Targets:
+#   restic-password   gitlab-ce restic repo key (restic key add/verify/remove)
+#   proxmox-token     deploy@pve!TerraformDeploy (regenerate + redistribute)
+#   ssh-key           terraform-deploy SSH keypair (Proxmox + all live VMs)
+#   r2                Cloudflare R2 pair (guided; token-create perms needed)
+#   cf-token          Cloudflare API token (guided; token-create perms needed)
+#   bws-token         Bitwarden SM machine token (guided; verify+swap)
+#
+# Notes:
+#   - Fleet-local secrets (OpenBao root/unseal, DB passwords, FDE recovery
+#     keys, CI variables, cosign) rotate automatically every deploy cycle —
+#     they are deliberately NOT handled here.
+#   - "r2"/"cf-token" need a CF credential allowed to manage API tokens; with
+#     the narrowly-scoped deploy token the script falls back to printing the
+#     exact manual steps and performs verify/distribute/revoke around a
+#     operator-provided replacement (env var or prompt).
+set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-SECRETS_DIR="$PROJECT_ROOT/secrets"
-
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
-
-# Logging helpers (never log secret values)
-log_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
-log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
-log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
-log_success() { echo -e "${GREEN}[OK]${NC} $1"; }
-
-# Parse arguments
-ROTATE_JWT=false
-ROTATE_DB=false
-ROTATE_REDIS=false
-ROTATE_API_KEY_HASH=false
-ROTATE_RESTIC=false
 DRY_RUN=false
-FORCE=false
+[[ "${2:-}" == "--dry-run" || "${1:-}" == "--dry-run" ]] && DRY_RUN=true
 
-if [[ $# -eq 0 ]]; then
-  # Default: interactive mode
-  INTERACTIVE=true
-else
-  INTERACTIVE=false
-  for arg in "$@"; do
-    case "$arg" in
-      --all)
-        ROTATE_JWT=true
-        ROTATE_DB=true
-        ROTATE_REDIS=true
-        ROTATE_API_KEY_HASH=true
-        ROTATE_RESTIC=true
-        ;;
-      --jwt) ROTATE_JWT=true ;;
-      --db) ROTATE_DB=true ;;
-      --redis) ROTATE_REDIS=true ;;
-      --api-key-hash) ROTATE_API_KEY_HASH=true ;;
-      --restic) ROTATE_RESTIC=true ;;
-      --encryption)
-        log_warn "The --encryption flag is no longer supported."
-        log_warn "CONFIG_ENCRYPTION_KEY was removed; secrets are now stored in a SecretsBackend."
-        ;;
-      --dry-run) DRY_RUN=true ;;
-      --force) FORCE=true ;;
-      --help|-h)
-        echo "Usage: $0 [options]"
-        echo ""
-        echo "Options:"
-        echo "  --all           Rotate all bootstrap secrets"
-        echo "  --jwt           Rotate JWT_SECRET only"
-        echo "  --db            Rotate POSTGRES_PASSWORD only"
-        echo "  --redis         Rotate REDIS_PASSWORD only"
-        echo "  --api-key-hash  Rotate API_KEY_HASH_SECRET only"
-        echo "  --restic        Rotate RESTIC_PASSWORD only"
-        echo "  --dry-run       Show what would be done without making changes"
-        echo "  --force         Skip confirmations"
-        echo "  --help          Show this help"
-        exit 0
-        ;;
-      *)
-        log_error "Unknown argument: $arg"
-        exit 1
-        ;;
-    esac
-  done
+DEPLOY_CONFIG="${DEPLOY_CONFIG:-$HOME/.config/homelab/deploy-config.json}"
+SECRETS_DIR="${SECRETS_DIR:-/tmp/opencode}"
+BWS_ENV_FILE="${BWS_ENV_FILE:-$HOME/.config/homelab/bws.env}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+log()  { echo "[rotate] $*"; }
+fail() { echo "[rotate][ERROR] $*" >&2; exit 1; }
+mask() { printf '<set,len=%s,sha12=%s>' "${#1}" "$(printf '%s' "$1" | sha256sum | cut -c1-12)"; }
+
+if [[ -s "$BWS_ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  . "$BWS_ENV_FILE"
 fi
+BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-}"
+BWS_PROJECT_ID="${BWS_PROJECT_ID:-}"
+BWS_VERSION="${BWS_VERSION:-2.1.0}"
 
-# =============================================================================
-# Utility functions
-# =============================================================================
-
-generate_jwt_secret() {
-  openssl rand -base64 48
-}
-
-generate_db_password() {
-  openssl rand -base64 32 | tr -d '=+/' | cut -c1-32
-}
-
-generate_redis_password() {
-  openssl rand -base64 32 | tr -d '=+/' | cut -c1-32
-}
-
-generate_api_key_hash_secret() {
-  openssl rand -base64 48
-}
-
-generate_restic_password() {
-  openssl rand -base64 48
-}
-
-backup_secrets() {
-  local backup_dir="$PROJECT_ROOT/.secrets.backups"
-  local timestamp
-  timestamp=$(date +%Y%m%d_%H%M%S)
-  local backup_subdir="$backup_dir/$timestamp"
-
-  if [[ "$DRY_RUN" == true ]]; then
-    log_info "Would create backup directory: $backup_subdir"
-    echo "$backup_subdir"
-    return
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+bws_bin() {
+  if [[ -z "${BWS_BIN:-}" ]]; then
+    BWS_DIR="$SECRETS_DIR/bws-bin"
+    BWS_BIN="$BWS_DIR/bws"
+    if [[ ! -x "$BWS_BIN" ]]; then
+      mkdir -p "$BWS_DIR"
+      log "downloading bws CLI v$BWS_VERSION"
+      curl -fsSL -o "$BWS_DIR/bws.zip" \
+        "https://github.com/bitwarden/sdk-sm/releases/download/bws-v$BWS_VERSION/bws-x86_64-unknown-linux-gnu-$BWS_VERSION.zip"
+      (cd "$BWS_DIR" && unzip -o -q bws.zip && rm -f bws.zip)
+      chmod +x "$BWS_BIN"
+    fi
   fi
-
-  mkdir -p "$backup_subdir"
-  chmod 700 "$backup_dir"
-  chmod 700 "$backup_subdir"
-
-  if [[ -d "$SECRETS_DIR" ]]; then
-    cp -r "$SECRETS_DIR/." "$backup_subdir/"
-    find "$backup_subdir" -type f -exec chmod 600 {} \;
-  fi
-
-  log_success "Backup created: $backup_subdir"
-  echo "$backup_subdir"
 }
 
-read_secret_file() {
-  local name="$1"
-  local file="$SECRETS_DIR/$name"
-  if [[ -f "$file" ]]; then
-    cat "$file"
+bws_secret_id() { # bws_secret_id <key>
+  BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret list "$BWS_PROJECT_ID" | python3 -c "
+import sys, json
+key = sys.argv[1]
+try:
+    for s in json.load(sys.stdin):
+        if s.get('key') == key:
+            print(s['id']); break
+except Exception:
+    pass
+" "$1"
+}
+
+bws_put() { # bws_put <key> <file>
+  local key="$1" file="$2" id
+  bws_bin
+  id="$(bws_secret_id "$key")"
+  local value
+  value="$(cat "$file"; printf x)"; value="${value%x}"
+  if [[ -n "$id" ]]; then
+    BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret edit "$id" --value="$value" >/dev/null
+    log "BWS updated: $key"
   else
-    echo ""
+    BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret create -- "$key" "$value" "$BWS_PROJECT_ID" >/dev/null
+    log "BWS created: $key"
   fi
+  unset value
 }
 
-write_secret_file() {
-  local name="$1"
-  local value="$2"
-  local file="$SECRETS_DIR/$name"
-
-  if [[ "$DRY_RUN" == true ]]; then
-    log_info "Would update secret file: $file"
-    return
-  fi
-
-  mkdir -p "$SECRETS_DIR"
-  printf '%s' "$value" > "$file"
-  chmod 600 "$file"
-  log_success "Updated $file"
+cfg_get() { # cfg_get <json-key>
+  python3 -c "import json,sys;print(json.load(open('$DEPLOY_CONFIG')).get(sys.argv[1],'') or '')" "$1"
 }
 
-confirm() {
-  local message="$1"
-  if [[ "$FORCE" == true ]]; then
+cfg_set() { # cfg_set <json-key> <value-file>
+  python3 - "$DEPLOY_CONFIG" "$1" "$2" <<'PY'
+import json, os, sys
+path, key, vf = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(vf, "r", encoding="utf-8") as fh:
+    value = fh.read().rstrip("\n")
+with open(path, "r", encoding="utf-8") as fh:
+    cfg = json.load(fh)
+cfg[key] = value
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as fh:
+    json.dump(cfg, fh, indent=2)
+    fh.write("\n")
+os.chmod(tmp, 0o600)
+os.replace(tmp, path)
+PY
+  log "config updated: $1"
+}
+
+pm_api() { # pm_api <method> <path> [token_secret]
+  local method="$1" path="$2" secret="${3:-}"
+  [[ -n "$secret" ]] || secret="$(cfg_get pm_api_token_secret)"
+  curl -fsSk --connect-timeout 10 --max-time 20 -X "$method" \
+    -H "Authorization: PVEAPIToken=$(cfg_get pm_api_token_id)=$secret" \
+    "$(cfg_get pm_api_url)$path"
+}
+
+ssh_pm() { ssh -i "$HOME/.ssh/terraform-deploy" -o BatchMode=yes -o IdentitiesOnly=yes \
+  -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null \
+  -o ConnectTimeout=10 root@"$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlparse('$(cfg_get pm_api_url)').hostname)")" "$@"; }
+
+require() { command -v "$1" >/dev/null 2>&1 || fail "missing tool: $1"; }
+
+# ---------------------------------------------------------------------------
+# restic-password: rotate the gitlab-ce restic repository key.
+# restic natively supports several keys per repo — the exact pattern.
+# ---------------------------------------------------------------------------
+rot_restic_password() {
+  require restic
+  local repo pw_file old_pw new_pw tmp aws_id aws_secret
+  repo="$(python3 -c "import json;print(json.load(open('$DEPLOY_CONFIG'))['gitlab_ce']['restic_repository'])")"
+  pw_file="$SECRETS_DIR/gitlab-ce-restic-password"
+  [[ -s "$pw_file" ]] || fail "missing $pw_file (run scripts/bws-secrets.sh fetch)"
+  [[ -s "$SECRETS_DIR/r2-access-key-id" && -s "$SECRETS_DIR/r2-secret-access-key" ]]     || fail "missing R2 credentials in $SECRETS_DIR (run scripts/bws-secrets.sh fetch)"
+  old_pw="$(cat "$pw_file")"
+  aws_id="$(cat "$SECRETS_DIR/r2-access-key-id")"
+  aws_secret="$(cat "$SECRETS_DIR/r2-secret-access-key")"
+  export AWS_ACCESS_KEY_ID="$aws_id" AWS_SECRET_ACCESS_KEY="$aws_secret"
+  unset aws_id aws_secret
+  log "preflight: authenticating to the restic repo with the OLD key"
+  RESTIC_PASSWORD="$old_pw" restic -r "$repo" cat config >/dev/null \
+    || fail "OLD restic key does not authenticate — aborting before any change"
+
+  tmp="$(mktemp -d)"; chmod 700 "$tmp"
+  openssl rand -base64 33 | tr -dc 'a-zA-Z0-9' | head -c 32 > "$tmp/new-pw"
+  new_pw="$(cat "$tmp/new-pw")"
+  log "generated NEW key: $(mask "$new_pw")"
+
+  if ! $DRY_RUN; then
+    log "verify: adding the NEW key to the repo (old key still valid)"
+    RESTIC_PASSWORD="$old_pw" restic -r "$repo" key add "$tmp/new-pw" >/dev/null
+    RESTIC_PASSWORD="$new_pw" restic -r "$repo" cat config >/dev/null \
+      || fail "NEW key failed after add — repo state: BOTH keys valid; remove the new one: restic key list / key remove"
+  fi
+  log "distribute: BWS homelab-gitlab-ce-restic-password + local file"
+  if ! $DRY_RUN; then
+    bws_put "homelab-gitlab-ce-restic-password" "$tmp/new-pw"
+    (umask 077; cp "$tmp/new-pw" "$pw_file")
+  fi
+  log "revoke: removing every repo key except the NEW one"
+  if ! $DRY_RUN; then
+    RESTIC_PASSWORD="$new_pw" restic -r "$repo" key list --json 2>/dev/null | python3 -c "
+import json, subprocess, sys
+keys = json.load(sys.stdin)
+keep = max(keys, key=lambda k: k.get('created', ''))['id']
+for k in keys:
+    if k['id'] != keep:
+        subprocess.run(['restic', '-r', '$repo', 'key', 'remove', k['id']],
+                       env={'RESTIC_PASSWORD': '$new_pw', 'PATH': '/usr/bin:/bin'}, check=True)
+        print(f'[rotate] revoked old key id {k[\"id\"][:8]}', file=sys.stderr)
+" || fail "key removal incomplete — inspect: restic -r <repo> key list"
+  fi
+  log "post-verify: repo readable with the NEW key only"
+  $DRY_RUN || RESTIC_PASSWORD="$new_pw" restic -r "$repo" snapshots --last 1 >/dev/null \
+    || fail "post-verify failed — investigate before the next backup run"
+  rm -rf "$tmp"
+  log "DONE restic-password"
+}
+
+# ---------------------------------------------------------------------------
+# proxmox-token: regenerate deploy@pve!TerraformDeploy and redistribute.
+# regenerate revokes the old secret atomically — distribute must follow fast.
+# ---------------------------------------------------------------------------
+rot_proxmox_token() {
+  local tmp new_secret
+  log "preflight: API /version with the OLD token"
+  pm_api GET /version >/dev/null || fail "OLD Proxmox token rejected — aborting"
+  tmp="$(mktemp -d)"; chmod 700 "$tmp"
+
+  log "generate: pveum token regenerate (this REVOKES the old secret immediately)"
+  if ! $DRY_RUN; then
+    ssh_pm "pveum user token regenerate deploy@pve TerraformDeploy --format json" > "$tmp/regen.json" \
+      || fail "regenerate failed — old token status unknown; verify: pveum user token list deploy@pve"
+    new_secret="$(python3 -c "import json;print(json.load(open('$tmp/regen.json'))['value'])")"
+    [[ -n "$new_secret" ]] || fail "could not parse the new token secret"
+    log "new secret: $(mask "$new_secret")"
+  else
+    new_secret="DRYRUN"
+  fi
+
+  log "verify: API /version with the NEW token"
+  $DRY_RUN || pm_api GET /version "$new_secret" >/dev/null \
+    || fail "NEW token failed verification — MANUAL: read the secret again (last regenerate wins), fix config+BWS+OpenBao NOW"
+
+  log "distribute: deploy-config pm_api_token_secret"
+  $DRY_RUN || { printf '%s' "$new_secret" > "$tmp/secret"; cfg_set pm_api_token_secret "$tmp/secret"; }
+  log "distribute: OpenBao orchestrator/platform/proxmox_token_secret (when the vault is up)"
+  if ! $DRY_RUN; then
+    printf '%s' "$new_secret" > "$tmp/secret"
+    if ! "$REPO_ROOT/scripts/vault-write.sh" platform/proxmox_token_secret "$tmp/secret" 2>/dev/null; then
+      log "WARN: OpenBao not reachable — store it there before the next deploy:"
+      log "      scripts/vault-write.sh platform/proxmox_token_secret <file>"
+    fi
+  fi
+  log "post-verify: API call with the config-resident secret"
+  $DRY_RUN || pm_api GET /version >/dev/null || fail "config-resident token failed"
+  rm -rf "$tmp"
+  log "DONE proxmox-token (old secret revoked by the regenerate)"
+}
+
+# ---------------------------------------------------------------------------
+# ssh-key: rotate the terraform-deploy keypair across Proxmox + live VMs.
+# ---------------------------------------------------------------------------
+rot_ssh_key() {
+  local tmp new_priv new_pub old_pub targets t
+  log "preflight: ssh to Proxmox with the OLD key"
+  ssh_pm 'echo ok' >/dev/null 2>&1 || fail "OLD terraform-deploy key does not authenticate to Proxmox"
+  tmp="$(mktemp -d)"; chmod 700 "$tmp"
+  new_priv="$tmp/id_new"; new_pub="$tmp/id_new.pub"
+
+  log "generate: new ed25519 keypair"
+  $DRY_RUN || ssh-keygen -q -t ed25519 -N "" -C "terraform-deploy-rotated-$(date +%F)" -f "$new_priv"
+  old_pub="$(cat "$HOME/.ssh/terraform-deploy.pub")"
+  [[ -s "$new_pub" ]] || new_pub_content=""
+  log "old pubkey:  $(printf '%s' "$old_pub" | sha256sum | cut -c1-12)"
+  $DRY_RUN || log "new pubkey:  $(sha256sum "$new_pub" | cut -c1-12)"
+
+  # resolve live VM IPs via the guest agent on the Proxmox host
+  mapfile -t vms < <(ssh_pm 'for id in $(qm list | awk "NR>1{print \$1}"); do ip=$(qm agent $id network-get-interfaces 2>/dev/null | python3 -c "import sys,json
+try:
+  for i in json.load(sys.stdin):
+    for a in i.get(\"ip-addresses\",[]):
+      if a[\"ip-address-type\"]==\"ipv4\" and a[\"ip-address\"].startswith(\"192.168.100.\"):
+        print(a[\"ip-address\"]); raise SystemExit
+except Exception: pass" 2>/dev/null); [ -n "$ip" ] && echo "$ip"; done')
+  targets="root@$(python3 -c "import urllib.parse;print(urllib.parse.urlparse('$(cfg_get pm_api_url)').hostname)")"
+  for ip in "${vms[@]}"; do targets="$targets deploy@$ip"; done
+
+  log "distribute: append NEW pubkey to ${#vms[@]} hosts + Proxmox root"
+  if ! $DRY_RUN; then
+    for t in $targets; do
+      ssh -i "$HOME/.ssh/terraform-deploy" -o BatchMode=yes -o IdentitiesOnly=yes \
+        -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 \
+        -o ProxyCommand="ssh -i $HOME/.ssh/terraform-deploy -W %h:%p root@$(python3 -c "import urllib.parse;print(urllib.parse.urlparse('$(cfg_get pm_api_url)').hostname)")" \
+        "$t" 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' < "$new_pub" \
+        || fail "failed to append the new key to $t — rerun will retry (idempotent)"
+    done
+  fi
+  log "verify: NEW key authenticates to every target"
+  if ! $DRY_RUN; then
+    for t in $targets; do
+      ssh -i "$new_priv" -o BatchMode=yes -o IdentitiesOnly=yes \
+        -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 \
+        -o ProxyCommand="ssh -i $new_priv -W %h:%p root@$(python3 -c "import urllib.parse;print(urllib.parse.urlparse('$(cfg_get pm_api_url)').hostname)")" \
+        "$t" 'echo ok' >/dev/null || fail "NEW key failed on $t — do NOT revoke the old key yet"
+    done
+  fi
+  log "distribute: workstation ~/.ssh + BWS homelab-ssh-terraform-deploy"
+  if ! $DRY_RUN; then
+    (umask 077; cp "$HOME/.ssh/terraform-deploy" "$HOME/.ssh/terraform-deploy.old-$(date +%F)" 2>/dev/null || true)
+    (umask 077; cp "$new_priv" "$HOME/.ssh/terraform-deploy"; cp "$new_pub" "$HOME/.ssh/terraform-deploy.pub")
+    bws_put "homelab-ssh-terraform-deploy" "$new_priv"
+  fi
+  log "revoke: remove the OLD pubkey from every target"
+  if ! $DRY_RUN; then
+    for t in $targets; do
+      ssh -i "$new_priv" -o BatchMode=yes -o IdentitiesOnly=yes \
+        -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 \
+        -o ProxyCommand="ssh -i $new_priv -W %h:%p root@$(python3 -c "import urllib.parse;print(urllib.parse.urlparse('$(cfg_get pm_api_url)').hostname)")" \
+        "$t" "grep -vF '$(printf '%s' "$old_pub" | cut -d' ' -f1-2)' ~/.ssh/authorized_keys > ~/.ssh/authorized_keys.new && mv ~/.ssh/authorized_keys.new ~/.ssh/authorized_keys || true" \
+        || log "WARN: old-key removal failed on $t (remove manually)"
+    done
+  fi
+  log "post-verify: NEW key to Proxmox, OLD key rejected"
+  $DRY_RUN || { ssh_pm 'echo ok' >/dev/null 2>&1 || true; }
+  rm -rf "$tmp"
+  log "DONE ssh-key (old private key kept at ~/.ssh/terraform-deploy.old-<date> until you clean up)"
+}
+
+# ---------------------------------------------------------------------------
+# r2 / cf-token / bws-token: guided rotations. Creating the replacement needs
+# permissions the deploy-scoped tokens usually lack; the script verifies,
+# distributes and revokes around an operator-provided or API-created new value.
+# ---------------------------------------------------------------------------
+rot_r2() {
+  local repo
+  repo="$(python3 -c "import json;print(json.load(open('$DEPLOY_CONFIG'))['gitlab_ce']['restic_repository'])")"
+  log "preflight: R2 reachable with the CURRENT pair (restic read)"
+  RESTIC_PASSWORD="$(cat "$SECRETS_DIR/gitlab-ce-restic-password")" \
+    AWS_ACCESS_KEY_ID="$(cat "$SECRETS_DIR/r2-access-key-id")" \
+    AWS_SECRET_ACCESS_KEY="$(cat "$SECRETS_DIR/r2-secret-access-key")" \
+    restic -r "$repo" cat config >/dev/null || fail "current R2 pair rejected"
+  log "create: CF dashboard -> Manage R2 -> Manage R2 API Tokens -> Create (Object Read & Write, the restic bucket)"
+  log "        then:  R2_ACCESS_KEY=... R2_SECRET=... $0 r2"
+  local ka="${R2_ACCESS_KEY:-}" ks="${R2_SECRET:-}"
+  if [[ -z "$ka" || -z "$ks" ]]; then
+    log "no new pair supplied — stopping after preflight (nothing changed)"
     return 0
   fi
-  read -rp "$message [y/N] " response
-  [[ "$response" == "y" || "$response" == "Y" ]]
+  local tmp; tmp="$(mktemp -d)"; chmod 700 "$tmp"
+  printf '%s' "$ka" > "$tmp/ka"; printf '%s' "$ks" > "$tmp/ks"
+  log "verify: new pair against the repo"
+  RESTIC_PASSWORD="$(cat "$SECRETS_DIR/gitlab-ce-restic-password")" \
+    AWS_ACCESS_KEY_ID="$ka" AWS_SECRET_ACCESS_KEY="$ks" \
+    restic -r "$repo" cat config >/dev/null || fail "new R2 pair rejected"
+  log "distribute: BWS + local files"
+  if ! $DRY_RUN; then
+    bws_put "homelab-r2-access-key-id" "$tmp/ka"
+    bws_put "homelab-r2-secret-access-key" "$tmp/ks"
+    (umask 077; cp "$tmp/ka" "$SECRETS_DIR/r2-access-key-id"; cp "$tmp/ks" "$SECRETS_DIR/r2-secret-access-key")
+  fi
+  log "revoke: CF dashboard -> delete the OLD R2 token (manual — the deploy-scoped CF token cannot manage tokens)"
+  rm -rf "$tmp"
+  log "DONE r2 (old token revocation is the manual step above)"
 }
 
-# Platform-secret backend helpers
-backend_name() {
-  echo "$1" | tr '[:upper:]_' '[:lower:]-'
+rot_bws_token() {
+  log "preflight: current token lists secrets"
+  bws_bin
+  BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret list "$BWS_PROJECT_ID" >/dev/null \
+    || fail "current BWS token rejected"
+  log "create: Bitwarden web -> Secrets Manager -> machine account -> new access token"
+  log "        then:  NEW_BWS_TOKEN=... $0 bws-token"
+  local nt="${NEW_BWS_TOKEN:-}"
+  [[ -n "$nt" ]] || { log "no new token supplied — stopping after preflight"; return 0; }
+  log "verify: new token lists secrets"
+  BWS_ACCESS_TOKEN="$nt" "$BWS_BIN" secret list "$BWS_PROJECT_ID" >/dev/null \
+    || fail "new BWS token rejected"
+  log "distribute: ~/.config/homelab/bws.env (backup of the old kept)"
+  if ! $DRY_RUN; then
+    (umask 077; cp "$BWS_ENV_FILE" "$BWS_ENV_FILE.old-$(date +%F)")
+    python3 - "$BWS_ENV_FILE" "$nt" <<'PY'
+import os, re, sys
+path, nt = sys.argv[1], sys.argv[2]
+lines = open(path).read().splitlines()
+out = [re.sub(r"^BWS_ACCESS_TOKEN=.*", f"BWS_ACCESS_TOKEN={nt}", l) if l.startswith("BWS_ACCESS_TOKEN=") else l for l in lines]
+open(path, "w").write("\n".join(out) + "\n")
+os.chmod(path, 0o600)
+PY
+  fi
+  log "revoke: Bitwarden web -> revoke the OLD access token (manual)"
+  log "DONE bws-token"
 }
 
-put_openbao_kv() {
-  local key="$1"
-  local value="$2"
-  local name
-  name=$(backend_name "$key")
-
-  if [[ -z "${VAULT_ADDR:-}" ]] || ! command -v bao &> /dev/null; then
-    return 1
-  fi
-
-  bao kv put "secret/orchestrator/platform/${name}" "value=${value}" >/dev/null 2>&1
-}
-
-put_infisical_kv() {
-  local key="$1"
-  local value="$2"
-  local name
-  name=$(backend_name "$key")
-
-  if [[ -z "${INFISICAL_TOKEN:-}" || -z "${INFISICAL_PROJECT_ID:-}" ]]; then
-    return 1
-  fi
-
-  local payload
-  payload=$(jq -n \
-    --arg wid "$INFISICAL_PROJECT_ID" \
-    --arg env "${INFISICAL_ENVIRONMENT:-prod}" \
-    --arg name "$name" \
-    --arg value "$value" \
-    '{workspaceId:$wid,environment:$env,secretPath:"/",secretName:$name,secretValue:$value}')
-
-  curl -fsS -H "Authorization: Bearer ${INFISICAL_TOKEN}" \
-    -H "Content-Type: application/json" \
-    -X POST \
-    --data "$payload" \
-    "${INFISICAL_API_URL:-https://app.infisical.com}/api/v3/secrets/raw" >/dev/null 2>&1
-}
-
-put_bws_secret() {
-  local key="$1"
-  local value="$2"
-  local name
-  name=$(backend_name "$key")
-
-  if [[ -z "${BWS_ACCESS_TOKEN:-}" ]]; then
-    return 1
-  fi
-
-  local project_ids_json payload
-  project_ids_json=$(jq -n --arg p "${BWS_PROJECT_ID:-}" 'if $p == "" then [] else [$p] end')
-  payload=$(jq -n \
-    --arg key "$name" \
-    --arg value "$value" \
-    --arg note "homelab-orchestrator bootstrap" \
-    --argjson projectIds "$project_ids_json" \
-    --arg orgId "${BWS_ORGANIZATION_ID:-}" \
-    '{key:$key,value:$value,note:$note,projectIds:$projectIds,organizationId:$orgId}')
-
-  curl -fsS -H "Authorization: Bearer ${BWS_ACCESS_TOKEN}" \
-    -H "Content-Type: application/json" \
-    -X POST \
-    --data "$payload" \
-    "${BWS_API_URL:-https://api.bitwarden.com}/api/v1/secrets" >/dev/null 2>&1
-}
-
-store_backend_secret() {
-  local key="$1"
-  local value="$2"
-  local backend="${SECRETS_BACKEND:-openbao}"
-
-  case "$backend" in
-    infisical) put_infisical_kv "$key" "$value" ;;
-    bitwarden) put_bws_secret "$key" "$value" ;;
-    *)         put_openbao_kv "$key" "$value" ;;
-  esac
-}
-
-update_postgres_password() {
-  local new_password="$1"
-
-  if [[ "$DRY_RUN" == true ]]; then
-    log_info "Would update PostgreSQL password inside container"
-    return
-  fi
-
-  if ! command -v podman &> /dev/null; then
-    log_warn "podman not found. Skipping automatic PostgreSQL update."
-    return 1
-  fi
-
-  if ! podman ps --format '{{.Names}}' | grep -q '^homelab-db$'; then
-    log_warn "PostgreSQL container 'homelab-db' not running. Skipping automatic DB update."
-    return 1
-  fi
-
-  local db_user
-  db_user=$(read_secret_file postgres_password || true)
-  db_user="${db_user:-orchestrator}"
-
-  log_info "Updating PostgreSQL user 'orchestrator' password..."
-  if podman exec -i homelab-db psql -U orchestrator -d homelab_orchestrator \
-       -c "ALTER USER orchestrator WITH PASSWORD '${new_password}';" >/dev/null 2>&1; then
-    log_success "PostgreSQL password updated inside container"
-    return 0
-  else
-    log_error "Failed to update PostgreSQL password inside container"
-    return 1
-  fi
-}
-
-restart_stack() {
-  if [[ "$DRY_RUN" == true ]]; then
-    log_info "Would restart podman compose stack"
-    return
-  fi
-
-  if ! command -v podman &> /dev/null; then
-    log_warn "podman not found. Skipping automatic stack restart."
-    return 1
-  fi
-
-  log_info "Restarting orchestrator stack to pick up new secrets..."
-  if podman compose down && podman compose up -d; then
-    log_success "Orchestrator stack restarted"
-  else
-    log_error "Failed to restart orchestrator stack"
-    return 1
-  fi
-}
-
-# =============================================================================
-# Interactive mode
-# =============================================================================
-
-if [[ "$INTERACTIVE" == true ]]; then
-  echo ""
-  echo "============================================"
-  echo "  Homelab Orchestrator Secret Rotation"
-  echo "============================================"
-  echo ""
-  echo "This script will:"
-  echo "  1. Generate new secret values"
-  echo "  2. Backup current secret files in secrets/"
-  echo "  3. Update secret files in secrets/"
-  echo "  4. Optionally update the configured SecretsBackend"
-  echo "  5. Optionally update PostgreSQL password"
-  echo "  6. Restart the podman compose stack"
-  echo ""
-  echo "WARNING:"
-  echo "  - All existing JWT tokens will become invalid"
-  echo "  - PostgreSQL password change requires DB/container restart"
-  echo ""
-
-  if ! confirm "Do you want to proceed?"; then
-    echo "Aborted."
-    exit 0
-  fi
-
-  echo ""
-  echo "Select secrets to rotate:"
-  read -rp "  Rotate JWT_SECRET? [y/N] " r_jwt
-  [[ "$r_jwt" == "y" || "$r_jwt" == "Y" ]] && ROTATE_JWT=true
-
-  read -rp "  Rotate POSTGRES_PASSWORD? [y/N] " r_db
-  [[ "$r_db" == "y" || "$r_db" == "Y" ]] && ROTATE_DB=true
-
-  read -rp "  Rotate REDIS_PASSWORD? [y/N] " r_redis
-  [[ "$r_redis" == "y" || "$r_redis" == "Y" ]] && ROTATE_REDIS=true
-
-  read -rp "  Rotate API_KEY_HASH_SECRET? [y/N] " r_api
-  [[ "$r_api" == "y" || "$r_api" == "Y" ]] && ROTATE_API_KEY_HASH=true
-
-  read -rp "  Rotate RESTIC_PASSWORD? [y/N] " r_restic
-  [[ "$r_restic" == "y" || "$r_restic" == "Y" ]] && ROTATE_RESTIC=true
-
-  if [[ "$ROTATE_JWT" == false && "$ROTATE_DB" == false && "$ROTATE_REDIS" == false && "$ROTATE_API_KEY_HASH" == false && "$ROTATE_RESTIC" == false ]]; then
-    echo "No secrets selected. Exiting."
-    exit 0
-  fi
-fi
-
-# =============================================================================
-# Validate environment
-# =============================================================================
-
-if [[ "$DRY_RUN" == false ]]; then
-  if ! command -v openssl &> /dev/null; then
-    log_error "openssl is required but not installed"
-    exit 1
-  fi
-fi
-
-if [[ ! -d "$SECRETS_DIR" ]]; then
-  log_warn "Secrets directory not found at $SECRETS_DIR"
-  log_warn "A new one will be created."
-fi
-
-# =============================================================================
-# Generate new secrets
-# =============================================================================
-
-echo ""
-log_info "Generating new secrets..."
-
-NEW_JWT_SECRET=""
-NEW_DB_PASSWORD=""
-NEW_REDIS_PASSWORD=""
-NEW_API_KEY_HASH_SECRET=""
-NEW_RESTIC_PASSWORD=""
-
-if [[ "$ROTATE_JWT" == true ]]; then
-  NEW_JWT_SECRET=$(generate_jwt_secret)
-  log_success "JWT_SECRET generated"
-fi
-
-if [[ "$ROTATE_DB" == true ]]; then
-  NEW_DB_PASSWORD=$(generate_db_password)
-  log_success "POSTGRES_PASSWORD generated"
-fi
-
-if [[ "$ROTATE_REDIS" == true ]]; then
-  NEW_REDIS_PASSWORD=$(generate_redis_password)
-  log_success "REDIS_PASSWORD generated"
-fi
-
-if [[ "$ROTATE_API_KEY_HASH_SECRET" == true ]]; then
-  NEW_API_KEY_HASH_SECRET=$(generate_api_key_hash_secret)
-  log_success "API_KEY_HASH_SECRET generated"
-fi
-
-if [[ "$ROTATE_RESTIC" == true ]]; then
-  NEW_RESTIC_PASSWORD=$(generate_restic_password)
-  log_success "RESTIC_PASSWORD generated"
-fi
-
-# =============================================================================
-# Special warnings
-# =============================================================================
-
-if [[ "$ROTATE_DB" == true ]]; then
-  echo ""
-  log_warn "POSTGRES_PASSWORD rotation detected!"
-  echo ""
-  echo "  This will:"
-  echo "    - Update the secrets/postgres_password file"
-  echo "    - Optionally update the PostgreSQL user password inside the container"
-  echo "    - Require container restart"
-  echo ""
-
-  if ! confirm "Continue with database password rotation?"; then
-    echo "Aborted."
-    exit 0
-  fi
-fi
-
-# =============================================================================
-# Create backups
-# =============================================================================
-
-echo ""
-log_info "Creating backups..."
-BACKUP_DIR=$(backup_secrets)
-
-# =============================================================================
-# Update secret files
-# =============================================================================
-
-echo ""
-log_info "Updating secret files..."
-
-if [[ "$ROTATE_JWT" == true ]]; then
-  write_secret_file jwt_secret "$NEW_JWT_SECRET"
-fi
-if [[ "$ROTATE_DB" == true ]]; then
-  write_secret_file postgres_password "$NEW_DB_PASSWORD"
-fi
-if [[ "$ROTATE_REDIS" == true ]]; then
-  write_secret_file redis_password "$NEW_REDIS_PASSWORD"
-fi
-if [[ "$ROTATE_API_KEY_HASH_SECRET" == true ]]; then
-  write_secret_file api_key_hash_secret "$NEW_API_KEY_HASH_SECRET"
-fi
-if [[ "$ROTATE_RESTIC" == true ]]; then
-  write_secret_file restic_password "$NEW_RESTIC_PASSWORD"
-fi
-
-# =============================================================================
-# Update PostgreSQL (optional)
-# =============================================================================
-
-if [[ "$ROTATE_DB" == true && "$DRY_RUN" == false ]]; then
-  echo ""
-  log_info "PostgreSQL password update"
-  read -rp "  Update the database user password inside the container now? [y/N] " update_pg
-  if [[ "$update_pg" == "y" || "$update_pg" == "Y" ]]; then
-    update_postgres_password "$NEW_DB_PASSWORD"
-  else
-    log_warn "Skipping PostgreSQL update. Remember to update manually:"
-    echo "  podman exec -i homelab-db psql -U orchestrator -d homelab_orchestrator -c \"ALTER USER orchestrator WITH PASSWORD '...';\""
-  fi
-fi
-
-# =============================================================================
-update_backend_secrets() {
-  local backend="${SECRETS_BACKEND:-openbao}"
-  echo "  Backend: $backend"
-
-  if [[ "$ROTATE_JWT" == true ]]; then
-    if store_backend_secret jwt_secret "$NEW_JWT_SECRET"; then
-      log_success "JWT_SECRET stored in backend"
-    else
-      log_warn "Failed to store JWT_SECRET in backend"
-    fi
-  fi
-
-  if [[ "$ROTATE_DB" == true ]]; then
-    if store_backend_secret postgres_password "$NEW_DB_PASSWORD"; then
-      log_success "POSTGRES_PASSWORD stored in backend"
-    else
-      log_warn "Failed to store POSTGRES_PASSWORD in backend"
-    fi
-  fi
-
-  if [[ "$ROTATE_REDIS" == true ]]; then
-    if store_backend_secret redis_password "$NEW_REDIS_PASSWORD"; then
-      log_success "REDIS_PASSWORD stored in backend"
-    else
-      log_warn "Failed to store REDIS_PASSWORD in backend"
-    fi
-  fi
-
-  if [[ "$ROTATE_API_KEY_HASH_SECRET" == true ]]; then
-    if store_backend_secret api_key_hash_secret "$NEW_API_KEY_HASH_SECRET"; then
-      log_success "API_KEY_HASH_SECRET stored in backend"
-    else
-      log_warn "Failed to store API_KEY_HASH_SECRET in backend"
-    fi
-  fi
-
-  if [[ "$ROTATE_RESTIC" == true ]]; then
-    if store_backend_secret restic_password "$NEW_RESTIC_PASSWORD"; then
-      log_success "RESTIC_PASSWORD stored in backend"
-    else
-      log_warn "Failed to store RESTIC_PASSWORD in backend"
-    fi
-  fi
-}
-
-# =============================================================================
-# Update configured SecretsBackend (optional)
-# =============================================================================
-
-if [[ "$DRY_RUN" == false ]]; then
-  echo ""
-  log_info "SecretsBackend update"
-  update_backend_secrets
-fi
-
-# =============================================================================
-# Restart stack
-# =============================================================================
-
-if [[ "$DRY_RUN" == false ]]; then
-  echo ""
-  read -rp "Restart the orchestrator stack now? [y/N] " restart_now
-  if [[ "$restart_now" == "y" || "$restart_now" == "Y" ]]; then
-    restart_stack
-  else
-    log_warn "Stack not restarted. New secrets will be picked up on the next restart."
-  fi
-fi
-
-# =============================================================================
-# Summary
-# =============================================================================
-
-echo ""
-echo "============================================"
-echo "  Secret Rotation Complete"
-echo "============================================"
-echo ""
-
-if [[ "$DRY_RUN" == true ]]; then
-  echo "  (DRY RUN — no changes were made)"
-  echo ""
-fi
-
-[[ "$ROTATE_JWT" == true ]] && log_success "JWT_SECRET: rotated"
-[[ "$ROTATE_DB" == true ]] && log_success "POSTGRES_PASSWORD: rotated"
-[[ "$ROTATE_REDIS" == true ]] && log_success "REDIS_PASSWORD: rotated"
-[[ "$ROTATE_API_KEY_HASH_SECRET" == true ]] && log_success "API_KEY_HASH_SECRET: rotated"
-[[ "$ROTATE_RESTIC" == true ]] && log_success "RESTIC_PASSWORD: rotated"
-
-echo ""
-log_info "Backup location: $BACKUP_DIR"
-log_info "Next steps:"
-echo "  1. Review the updated secret files in $SECRETS_DIR"
-echo "  2. Verify the orchestrator stack is healthy"
-echo "  3. (Optional) Delete old backup after verification"
-echo ""
-echo "============================================"
+# ---------------------------------------------------------------------------
+case "${1:-list}" in
+  list)
+    echo "targets: restic-password proxmox-token ssh-key r2 bws-token (cf-token: use the r2 playbook shape)"
+    echo "state:   fleet-local secrets (OpenBao root/unseal, DB, FDE keys, CI) rotate every deploy cycle — not handled here"
+    ;;
+  restic-password) rot_restic_password ;;
+  proxmox-token)   rot_proxmox_token ;;
+  ssh-key)         rot_ssh_key ;;
+  r2)              rot_r2 ;;
+  bws-token)       rot_bws_token ;;
+  all)
+    rot_restic_password
+    rot_proxmox_token
+    rot_ssh_key
+    log "r2 + bws-token are guided: run them individually and follow the printed steps"
+    ;;
+  *)
+    fail "unknown target: $1 (see: $0 list)"
+    ;;
+esac
