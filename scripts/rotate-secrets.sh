@@ -208,7 +208,8 @@ rot_proxmox_token() {
 
   log "generate: pveum token regenerate (this REVOKES the old secret immediately)"
   if ! $DRY_RUN; then
-    ssh_pm "pveum user token regenerate deploy@pve TerraformDeploy --format json" > "$tmp/regen.json" \
+    # PVE has no 'token regenerate' subcommand — regeneration is a modify flag
+    ssh_pm "pveum user token modify deploy@pve TerraformDeploy --regenerate true --format json" > "$tmp/regen.json" \
       || fail "regenerate failed — old token status unknown; verify: pveum user token list deploy@pve"
     new_secret="$(python3 -c "import json;print(json.load(open('$tmp/regen.json'))['value'])")"
     [[ -n "$new_secret" ]] || fail "could not parse the new token secret"
