@@ -177,14 +177,15 @@ rot_restic_password() {
   fi
   log "revoke: removing every repo key except the NEW one"
   if ! $DRY_RUN; then
-    RESTIC_PASSWORD="$new_pw" restic -r "$repo" key list --json 2>/dev/null | python3 -c "
-import json, subprocess, sys
+    # password travels via the environment (never argv, never a printed
+    # structure — a traceback must never contain it); PATH is inherited
+    RESTIC_PASSWORD="$new_pw" restic -r "$repo" key list --json 2>/dev/null | RESTIC_PASSWORD="$new_pw" python3 -c "
+import json, os, subprocess, sys
 keys = json.load(sys.stdin)
 keep = max(keys, key=lambda k: k.get('created', ''))['id']
 for k in keys:
     if k['id'] != keep:
-        subprocess.run(['restic', '-r', '$repo', 'key', 'remove', k['id']],
-                       env={'RESTIC_PASSWORD': '$new_pw', 'PATH': '/usr/bin:/bin'}, check=True)
+        subprocess.run(['restic', '-r', '$repo', 'key', 'remove', k['id']], check=True)
         print(f'[rotate] revoked old key id {k[\"id\"][:8]}', file=sys.stderr)
 " || fail "key removal incomplete — inspect: restic -r <repo> key list"
   fi
