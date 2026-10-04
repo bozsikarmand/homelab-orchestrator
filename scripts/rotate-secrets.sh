@@ -313,15 +313,22 @@ except Exception: pass" 2>/dev/null); [ -n "$ip" ] && echo "$ip"; done')
 rot_r2() {
   local repo
   repo="$(python3 -c "import json;print(json.load(open('$DEPLOY_CONFIG'))['gitlab_ce']['restic_repository'])")"
-  log "preflight: R2 reachable with the CURRENT pair (restic read)"
+  log "preflight: R2 reachable with the CURRENT credentials (restic read)"
+  [[ -s "$SECRETS_DIR/r2-access-key-id" && -s "$SECRETS_DIR/r2-secret-access-key" ]] \
+    || fail "missing R2 credentials in $SECRETS_DIR (run scripts/bws-secrets.sh fetch)"
+  local cur_id cur_secret
+  cur_id="$(cat "$SECRETS_DIR/r2-access-key-id")"
+  cur_secret="$(cat "$SECRETS_DIR/r2-secret-access-key")"
   RESTIC_PASSWORD="$(cat "$SECRETS_DIR/gitlab-ce-restic-password")" \
-    AWS_ACCESS_KEY_ID="$(cat "$SECRETS_DIR/r2-access-key-id")" \
-    AWS_SECRET_ACCESS_KEY="$(cat "$SECRETS_DIR/r2-secret-access-key")" \
-    restic -r "$repo" cat config >/dev/null || fail "current R2 pair rejected"
+    AWS_ACCESS_KEY_ID="$cur_id" AWS_SECRET_ACCESS_KEY="$cur_secret" \
+    restic -r "$repo" cat config >/dev/null || fail "current R2 credentials rejected — aborting before any change"
 
-  # automated path: a token-manager CF token (scoped: API Tokens Edit on the
-  # account) stored in BWS as homelab-cf-token-manager. It clones the OLD
-  # token's policies into the replacement and revokes the old one by id.
+  # Automated rotation via the Roll Token endpoint (Cloudflare-documented):
+  #   PUT /accounts/{id}/tokens/{token_id}/value -> new token value;
+  #   S3 Secret Access Key = SHA-256 hex of the token value (verified
+  #   empirically 2026-10-04 — the raw value produces signature mismatches).
+  # Rolling keeps the token ID (the S3 Access Key ID) STABLE — only the
+  # secret changes, and the old secret is invalidated atomically.
   local mgr_token="" mgr_id=""
   bws_bin
   mgr_id="$(BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret list "$BWS_PROJECT_ID" 2>/dev/null | python3 -c "
@@ -335,12 +342,9 @@ except Exception:
   if [[ -n "$mgr_id" ]]; then
     for attempt in 1 2 3; do
       mgr_token="$(BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret get "$mgr_id" 2>/dev/null | python3 -c "import sys,json
-try:
-    print(json.load(sys.stdin).get('value',''))
-except Exception:
-    pass" || true)"
+try: print(json.load(sys.stdin).get('value',''))
+except Exception: pass" || true)"
       [[ -n "$mgr_token" ]] && break
-      log "manager token fetch empty (attempt $attempt/3), retrying in 5s"
       sleep 5
     done
   fi
@@ -348,16 +352,53 @@ except Exception:
 
   local tmp; tmp="$(mktemp -d)"; chmod 700 "$tmp"
 
-  log "guided path:"
-  log "  1. CF dashboard -> Manage R2 -> Manage R2 API Tokens -> Create"
-  log "     (Object Read & Write on the homelab-gitlab-backup bucket; any name)"
-  log "  2. store the new pair in BWS as STAGING items (web UI or 'bws secret create'):"
-  log "       homelab-r2-access-key-id-staging      = <Access Key ID>"
-  log "       homelab-r2-secret-access-key-staging  = <Secret Access Key>"
-  log "  3. re-run: $0 r2   (the staging items are consumed and deleted on success)"
+  if [[ -n "$mgr_token" ]]; then
+    log "automated path: rolling the token $cur_id (id stays, secret rotates)"
+    local roll_json new_value new_secret
+    if ! $DRY_RUN; then
+      curl -fsS --max-time 20 -X PUT -H "Authorization: Bearer $mgr_token" \
+        "https://api.cloudflare.com/client/v4/accounts/$(python3 -c "import json;print(json.load(open('$DEPLOY_CONFIG'))['gitlab_ce']['restic_repository'].split('.')[0].removeprefix('s3:https://'))")/tokens/$cur_id/value" > "$tmp/roll.json" \
+        || fail "roll failed — old credentials untouched"
+      new_value="$(python3 -c "import json;print(json.load(open('$tmp/roll.json'))['result'])")"
+      [[ -n "$new_value" ]] || fail "no value in the roll response — inspect the token state manually"
+      new_secret="$(printf '%s' "$new_value" | sha256sum | cut -d' ' -f1)"
+      log "new secret derived: $(mask "$new_secret")"
+      printf '%s' "$new_secret" > "$tmp/ks"
+    else
+      new_secret="$cur_secret"; printf '%s' "$cur_secret" > "$tmp/ks"
+    fi
+    log "verify: new secret against the repo (retry up to 3 min for edge propagation)"
+    local verified=0
+    for attempt in $(seq 1 18); do
+      if RESTIC_PASSWORD="$(cat "$SECRETS_DIR/gitlab-ce-restic-password")" \
+        AWS_ACCESS_KEY_ID="$cur_id" AWS_SECRET_ACCESS_KEY="$new_secret" \
+        restic -r "$repo" cat config >/dev/null 2>&1; then
+        verified=1; break
+      fi
+      sleep 10
+    done
+    [[ "$verified" == 1 ]] || fail "new secret rejected after 3 min — MANUAL: roll again in the dashboard; the stored secret is still the old (valid) one everywhere"
+    log "distribute: BWS + local secret file (access key id unchanged)"
+    if ! $DRY_RUN; then
+      bws_put "homelab-r2-secret-access-key" "$tmp/ks"
+      (umask 077; cp "$tmp/ks" "$SECRETS_DIR/r2-secret-access-key")
+    fi
+    log "post-verify: repo readable with the new secret only"
+    $DRY_RUN || RESTIC_PASSWORD="$(cat "$SECRETS_DIR/gitlab-ce-restic-password")" \
+      AWS_ACCESS_KEY_ID="$cur_id" AWS_SECRET_ACCESS_KEY="$new_secret" \
+      restic -r "$repo" snapshots --latest 1 >/dev/null \
+      || fail "post-verify failed"
+    rm -rf "$tmp"
+    log "DONE r2 (fully automated; the old secret was invalidated by the roll)"
+    return 0
+  fi
+
+  log "no manager token (BWS: homelab-cf-token-manager) — guided path:"
+  log "  CF dashboard -> Manage R2 -> Manage R2 API Tokens -> Create"
+  log "  (Object Read & Write on the bucket; name it homelab-r2-restic)"
+  log "  then: R2_ACCESS_KEY=... R2_SECRET=... $0 r2  (or configure the manager)"
   local ka="${R2_ACCESS_KEY:-}" ks="${R2_SECRET:-}"
   if [[ -z "$ka" || -z "$ks" ]]; then
-    # BWS staging input (preferred — no argv/env exposure)
     local sid_id sid_sec
     sid_id="$(bws_secret_id homelab-r2-access-key-id-staging 2>/dev/null || true)"
     sid_sec="$(bws_secret_id homelab-r2-secret-access-key-staging 2>/dev/null || true)"
@@ -371,13 +412,12 @@ except Exception: pass" || true)"
     fi
   fi
   if [[ -z "$ka" || -z "$ks" ]]; then
-    log "no new pair supplied (env or BWS staging) — stopping after preflight (nothing changed)"
+    log "no new pair supplied — stopping after preflight (nothing changed)"
     rm -rf "$tmp"; return 0
   fi
-  local staged="${sid_id:-}"
   printf '%s' "$ka" > "$tmp/ka"; printf '%s' "$ks" > "$tmp/ks"
-  log "verify: new pair against the repo (retry up to 3 min for edge propagation)"
-  verified=0
+  log "verify: new pair against the repo (retry up to 3 min)"
+  local verified=0
   for attempt in $(seq 1 18); do
     if RESTIC_PASSWORD="$(cat "$SECRETS_DIR/gitlab-ce-restic-password")" \
       AWS_ACCESS_KEY_ID="$ka" AWS_SECRET_ACCESS_KEY="$ks" \
@@ -387,46 +427,15 @@ except Exception: pass" || true)"
     sleep 10
   done
   [[ "$verified" == 1 ]] || fail "new R2 pair rejected — nothing distributed, old token untouched"
-  # capture the OLD token id BEFORE distribution overwrites the local file —
-  # the old Access Key IS the token id, the only unambiguous identifier
-  local old_access_id=""
-  old_access_id="$(cat "$SECRETS_DIR/r2-access-key-id")"
   log "distribute: BWS + local files"
   if ! $DRY_RUN; then
     bws_put "homelab-r2-access-key-id" "$tmp/ka"
     bws_put "homelab-r2-secret-access-key" "$tmp/ks"
     (umask 077; cp "$tmp/ka" "$SECRETS_DIR/r2-access-key-id"; cp "$tmp/ks" "$SECRETS_DIR/r2-secret-access-key")
   fi
-  # automated revocation via the manager token (deletion works even though
-  # programmatic token CREATION produces non-functional R2 S3 credentials —
-  # verified empirically 2026-10-04)
-  if [[ -n "$mgr_token" ]]; then
-    local account_id old_id
-    account_id="$(python3 -c "import json;print(json.load(open('$DEPLOY_CONFIG'))['gitlab_ce']['restic_repository'].split('.')[0].removeprefix('s3:https://'))")"
-    old_id="$old_access_id"
-    if [[ -n "$old_id" ]]; then
-      $DRY_RUN || curl -fsS --max-time 20 -X DELETE -H "Authorization: Bearer $mgr_token" \
-        "https://api.cloudflare.com/client/v4/accounts/$account_id/tokens/$old_id" >/dev/null \
-        || fail "old token revocation FAILED — revoke $old_id in the dashboard NOW"
-      log "revoked the old token via the manager"
-      new_id="$(cat "$SECRETS_DIR/r2-access-key-id")"
-      curl -fsS --max-time 20 -X PUT -H "Authorization: Bearer $mgr_token" -H "Content-Type: application/json" \
-        -d '{"name":"homelab-r2-restic"}' \
-        "https://api.cloudflare.com/client/v4/accounts/$account_id/tokens/$new_id" >/dev/null 2>&1 \
-        && log "new token renamed to the convention name" || log "WARN: rename failed — cosmetic only"
-    else
-      log "WARN: old token not found by name — revoke it in the dashboard manually"
-    fi
-  else
-    log "revoke: CF dashboard -> delete the OLD R2 token (no manager token configured)"
-  fi
-  if [[ -n "${staged:-}" ]]; then
-    for sid in ${sid_id:-} ${sid_sec:-}; do
-      BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$BWS_BIN" secret delete "$sid" >/dev/null 2>&1 && log "staging item deleted" || true
-    done
-  fi
+  log "revoke: delete the OLD R2 token in the dashboard (or via the manager once configured)"
   rm -rf "$tmp"
-  log "DONE r2"
+  log "DONE r2 (guided)"
 }
 
 rot_bws_token() {
