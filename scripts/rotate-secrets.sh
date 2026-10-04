@@ -166,7 +166,7 @@ rot_restic_password() {
 
   if ! $DRY_RUN; then
     log "verify: adding the NEW key to the repo (old key still valid)"
-    RESTIC_PASSWORD="$old_pw" restic -r "$repo" key add "$tmp/new-pw" >/dev/null
+    RESTIC_PASSWORD="$old_pw" restic -r "$repo" key add --new-password-file "$tmp/new-pw" >/dev/null
     RESTIC_PASSWORD="$new_pw" restic -r "$repo" cat config >/dev/null \
       || fail "NEW key failed after add — repo state: BOTH keys valid; remove the new one: restic key list / key remove"
   fi
@@ -222,12 +222,12 @@ rot_proxmox_token() {
 
   log "distribute: deploy-config pm_api_token_secret"
   $DRY_RUN || { printf '%s' "$new_secret" > "$tmp/secret"; cfg_set pm_api_token_secret "$tmp/secret"; }
-  log "distribute: OpenBao orchestrator/platform/proxmox_token_secret (when the vault is up)"
+  log "distribute: OpenBao orchestrator/infra/proxmox_token_secret (when the vault is up)"
   if ! $DRY_RUN; then
     printf '%s' "$new_secret" > "$tmp/secret"
     if ! "$REPO_ROOT/scripts/vault-write.sh" platform/proxmox_token_secret "$tmp/secret" 2>/dev/null; then
       log "WARN: OpenBao not reachable — store it there before the next deploy:"
-      log "      scripts/vault-write.sh platform/proxmox_token_secret <file>"
+      log "      scripts/vault-write.sh infra/proxmox_token_secret <file>"
     fi
   fi
   log "post-verify: API call with the config-resident secret"
