@@ -190,7 +190,7 @@ for k in keys:
 " || fail "key removal incomplete — inspect: restic -r <repo> key list"
   fi
   log "post-verify: repo readable with the NEW key only"
-  $DRY_RUN || RESTIC_PASSWORD="$new_pw" restic -r "$repo" snapshots --last 1 >/dev/null \
+  $DRY_RUN || RESTIC_PASSWORD="$new_pw" restic -r "$repo" snapshots --latest 1 >/dev/null \
     || fail "post-verify failed — investigate before the next backup run"
   rm -rf "$tmp"
   log "DONE restic-password"
