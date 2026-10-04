@@ -368,6 +368,10 @@ except Exception:
     sleep 10
   done
   [[ "$verified" == 1 ]] || fail "new R2 pair rejected — nothing distributed, old token untouched"
+  # capture the OLD token id BEFORE distribution overwrites the local file —
+  # the old Access Key IS the token id, the only unambiguous identifier
+  local old_access_id=""
+  old_access_id="$(cat "$SECRETS_DIR/r2-access-key-id")"
   log "distribute: BWS + local files"
   if ! $DRY_RUN; then
     bws_put "homelab-r2-access-key-id" "$tmp/ka"
@@ -380,17 +384,17 @@ except Exception:
   if [[ -n "$mgr_token" ]]; then
     local account_id old_id
     account_id="$(python3 -c "import json;print(json.load(open('$DEPLOY_CONFIG'))['gitlab_ce']['restic_repository'].split('.')[0].removeprefix('s3:https://'))")"
-    old_id=$(curl -fsS --max-time 20 -H "Authorization: Bearer $mgr_token" \
-      "https://api.cloudflare.com/client/v4/accounts/$account_id/tokens?per_page=50" | python3 -c "
-import sys, json
-for tok in json.load(sys.stdin).get('result', []):
-    if tok.get('name','') == 'homelab-r2-restic':
-        print(tok['id']); break" || true)
+    old_id="$old_access_id"
     if [[ -n "$old_id" ]]; then
       $DRY_RUN || curl -fsS --max-time 20 -X DELETE -H "Authorization: Bearer $mgr_token" \
         "https://api.cloudflare.com/client/v4/accounts/$account_id/tokens/$old_id" >/dev/null \
         || fail "old token revocation FAILED — revoke $old_id in the dashboard NOW"
-      log "revoked the old token (homelab-r2-restic) via the manager"
+      log "revoked the old token via the manager"
+      new_id="$(cat "$SECRETS_DIR/r2-access-key-id")"
+      curl -fsS --max-time 20 -X PUT -H "Authorization: Bearer $mgr_token" -H "Content-Type: application/json" \
+        -d '{"name":"homelab-r2-restic"}' \
+        "https://api.cloudflare.com/client/v4/accounts/$account_id/tokens/$new_id" >/dev/null 2>&1 \
+        && log "new token renamed to the convention name" || log "WARN: rename failed — cosmetic only"
     else
       log "WARN: old token not found by name — revoke it in the dashboard manually"
     fi
