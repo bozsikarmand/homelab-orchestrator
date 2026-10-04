@@ -185,6 +185,17 @@ if [[ "$FROM_BACKEND" == true ]]; then
         fi
         curl -fsS $ca_arg -H "X-Vault-Token: ${OPENBAO_TOKEN}" "$url" 2>/dev/null | jq -r '.data.data.value // empty'
       }
+      # infrastructure subtree (security-follow-ups #3)
+      fetch_kv_infra() {
+        local key="$1"
+        local infra_path="${OPENBAO_PATH%/platform}/infra"
+        local url="${OPENBAO_URL%/}/v1/${OPENBAO_MOUNT}/data/${infra_path}/${key}"
+        local ca_arg=""
+        if [[ -n "$OPENBAO_CA_CERT" && -f "$OPENBAO_CA_CERT" ]]; then
+          ca_arg="--cacert $OPENBAO_CA_CERT"
+        fi
+        curl -fsS $ca_arg -H "X-Vault-Token: ${OPENBAO_TOKEN}" "$url" 2>/dev/null | jq -r '.data.data.value // empty'
+      }
       ;;
 
     infisical)
@@ -243,9 +254,9 @@ if [[ "$FROM_BACKEND" == true ]]; then
       ;;
   esac
 
-  [[ -z "$PVE_TOKEN_ID" ]]      && PVE_TOKEN_ID=$(fetch_kv proxmox_token_id)
-  [[ -z "$PVE_TOKEN_SECRET" ]]  && PVE_TOKEN_SECRET=$(fetch_kv proxmox_token_secret)
-  [[ -z "$CF_API_TOKEN" ]]      && CF_API_TOKEN=$(fetch_kv cloudflare_api_token)
+  [[ -z "$PVE_TOKEN_ID" ]]      && PVE_TOKEN_ID=$(fetch_kv_infra proxmox_token_id)
+  [[ -z "$PVE_TOKEN_SECRET" ]]  && PVE_TOKEN_SECRET=$(fetch_kv_infra proxmox_token_secret)
+  [[ -z "$CF_API_TOKEN" ]]      && CF_API_TOKEN=$(fetch_kv_infra cloudflare_api_token)
   [[ -z "$ADMIN_PASSWORD" ]]    && ADMIN_PASSWORD=$(fetch_kv orchestrator_admin_password)
   [[ -z "$ADMIN_EMAIL" ]]       && ADMIN_EMAIL=$(fetch_kv orchestrator_admin_email)
   [[ -z "$ORG_NAME" ]]          && ORG_NAME=$(fetch_kv orchestrator_org_name)

@@ -121,6 +121,18 @@ except Exception:
     pass"
 }
 
+# infrastructure subtree (security-follow-ups #3): root-only reads, the
+# scoped reader must never see these
+bao_secret_infra() {
+  bao GET "/secret/data/orchestrator/infra/${1}" \
+    | python3 -c "import sys,json
+try:
+    d=json.load(sys.stdin)['data']['data']
+    print(list(d.values())[0])
+except Exception:
+    pass"
+}
+
 ROOT_TOKEN="$(run_on "$OPENBAO_IP" 'jq -r .root_token /home/deploy/.openbao/init-output.json')"
 [[ -n "$ROOT_TOKEN" && "$ROOT_TOKEN" != "null" ]] || fail "Could not read OpenBao root token"
 
@@ -164,7 +176,7 @@ fi
 # ---------------------------------------------------------------------------
 # Step 2: secrets.openbao SystemConfig
 # ---------------------------------------------------------------------------
-DB_PASSWORD="$(bao_secret orchestrator_db_password)"
+DB_PASSWORD="$(bao_secret_infra orchestrator_db_password)"
 [[ -n "$DB_PASSWORD" ]] || fail "orchestrator_db_password missing in OpenBao"
 
 PSQL="podman exec homelab-api env PGPASSWORD='$DB_PASSWORD' psql -h $POSTGRES_IP -p $POSTGRES_PORT -U orchestrator -d orchestrator"
@@ -210,7 +222,7 @@ log "Orchestrator /health/ready: $READY"
 # credentials): the master bootstrap admin is removed by Keycloak 26 once
 # a permanent admin exists, and realm users cannot pass the realm's
 # mandatory OTP via direct grant.
-KC_CLIENT_SECRET="$(bao_secret keycloak_admin_client_secret)"
+KC_CLIENT_SECRET="$(bao_secret_infra keycloak_admin_client_secret)"
 [[ -n "$KC_CLIENT_SECRET" ]] || fail "keycloak_admin_client_secret missing in OpenBao"
 
 # Realm admin temp password: generate once, keep it in OpenBao.

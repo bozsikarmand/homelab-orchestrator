@@ -381,7 +381,7 @@ except Exception:
 
   d=$(mktemp -d); chmod 700 "$d"
   polf="$d/pol.json"; userf="$d/user.json"
-  jq -n '{policy: "path \"secret/data/orchestrator/*\" { capabilities = [\"read\"] }"}' > "$polf"
+  jq -n '{policy: "path \"secret/data/orchestrator/platform/*\" { capabilities = [\"read\"] }"}' > "$polf"
   jq -n --arg pw "$pw" '{password: $pw, token_policies: ["homelab-reader"], token_ttl: "1h"}' > "$userf"
 
   # Enable the userpass mount if missing — configure-openbao.sh attempts
@@ -421,6 +421,22 @@ put_kv() {
     -X POST \
     --data "$payload" \
     "${OPENBAO_URL}/v1/secret/data/orchestrator/platform/${key}" >/dev/null 2>&1
+}
+
+# Infrastructure subtree (security-follow-ups #3): root/break-glass only, the
+# scoped userpass reader must never see these. OpenBao-only split — the other
+# backends keep their flat layout.
+put_kv_infra() {
+  local key="$1"
+  local value="$2"
+  local payload
+  payload=$(jq -n --arg value "$value" '{data:{value:$value}}')
+  curl -fsS --cacert "$OPENBAO_CA" \
+    -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -X POST \
+    --data "$payload" \
+    "${OPENBAO_URL}/v1/secret/data/orchestrator/infra/${key}" >/dev/null 2>&1
 }
 
 to_backend_name() {
@@ -477,11 +493,29 @@ store_secret() {
   esac
 }
 
+store_secret_infra() {
+  local key="$1"
+  local value="$2"
+  case "$SECRETS_BACKEND" in
+    infisical) put_infisical_kv "$key" "$value" ;;
+    bitwarden) put_bws_secret "$key" "$value" ;;
+    *)         put_kv_infra "$key" "$value" ;;
+  esac
+}
+
 get_kv() {
   local key="$1"
   curl -fsS --cacert "$OPENBAO_CA" \
     -H "X-Vault-Token: ${ROOT_TOKEN}" \
     "${OPENBAO_URL}/v1/secret/data/orchestrator/platform/${key}" 2>/dev/null | \
+    jq -r '.data.data.value // empty'
+}
+
+get_kv_infra() {
+  local key="$1"
+  curl -fsS --cacert "$OPENBAO_CA" \
+    -H "X-Vault-Token: ${ROOT_TOKEN}" \
+    "${OPENBAO_URL}/v1/secret/data/orchestrator/infra/${key}" 2>/dev/null | \
     jq -r '.data.data.value // empty'
 }
 
@@ -502,6 +536,15 @@ fetch_secret() {
   esac
 }
 
+fetch_secret_infra() {
+  local key="$1"
+  case "$SECRETS_BACKEND" in
+    infisical) fetch_secret "$key" ;;
+    bitwarden) fetch_secret "$key" ;;
+    *) get_kv_infra "$key" ;;
+  esac
+}
+
 ensure_secret() {
   local var_name="$1"
   local key="$2"
@@ -515,6 +558,23 @@ ensure_secret() {
     value=$(eval "$default_cmd")
     printf -v "$var_name" '%s' "$value"
     store_secret "$key" "$value"
+    echo "Generated new secret: ${key}"
+  fi
+}
+
+ensure_secret_infra() {
+  local var_name="$1"
+  local key="$2"
+  local default_cmd="$3"
+  local existing value
+  existing=$(fetch_secret_infra "$key" 2>/dev/null || true)
+  if [[ -n "$existing" ]]; then
+    printf -v "$var_name" '%s' "$existing"
+    echo "Reusing existing secret: ${key}"
+  else
+    value=$(eval "$default_cmd")
+    printf -v "$var_name" '%s' "$value"
+    store_secret_infra "$key" "$value"
     echo "Generated new secret: ${key}"
   fi
 }
@@ -537,7 +597,7 @@ gitlab_selfhost_target() {
 selfhost_gitlab_bootstrap() {
   gitlab_selfhost_target || return 0
   local admin_pw
-  admin_pw=$(fetch_secret gitlab_ce_admin_password 2>/dev/null || true)
+  admin_pw=$(fetch_secret_infra gitlab_ce_admin_password 2>/dev/null || true)
   if [[ -z "$admin_pw" ]]; then
     log_warn "Self-hosted GitLab target but gitlab_ce_admin_password unavailable — skipping runner bootstrap"
     return 0
@@ -562,8 +622,8 @@ selfhost_gitlab_bootstrap() {
   # creates NEW runner entries — delete the old ones after the mint so the
   # GitLab UI does not accumulate dead runners (was a manual step).
   local old_rt old_rt2
-  old_rt=$(fetch_secret gitlab_runner_token 2>/dev/null || true)
-  old_rt2=$(fetch_secret gitlab_runner_build_token 2>/dev/null || true)
+  old_rt=$(fetch_secret_infra gitlab_runner_token 2>/dev/null || true)
+  old_rt2=$(fetch_secret_infra gitlab_runner_build_token 2>/dev/null || true)
 
   log_info "Self-hosted GitLab bootstrap on ${GITLAB_RUNNER_URL}: group '${ggroup}', user '${guser}', runner token"
 
@@ -819,12 +879,12 @@ REMOTE_EOF
     log_error "Self-hosted GitLab bootstrap incomplete: $(grep -v '=' <<<"$out" | tail -2)"
     return 1
   fi
-  store_secret "gitlab_user_${guser}_password" "$user_pw"
-  store_secret gitlab_runner_group_token "$gtoken"
-  store_secret gitlab_runner_build_token "$rtoken2"
+  store_secret_infra "gitlab_user_${guser}_password" "$user_pw"
+  store_secret_infra gitlab_runner_group_token "$gtoken"
+  store_secret_infra gitlab_runner_build_token "$rtoken2"
   regpull=$(awk -F= '/^REGPULL=/{print $2}' <<<"$out" | tail -1)
   if [[ -n "$regpull" ]]; then
-    store_secret registry_pull_credentials "$regpull"
+    store_secret_infra registry_pull_credentials "$regpull"
   else
     log_warn "gitlab-bootstrap: REGPULL missing — deploy registry pulls will fail"
   fi
@@ -860,8 +920,8 @@ RB
   # every bootstrap. Rotation: delete cosign_private_key/cosign_password
   # from the vault and re-run; replace security/cosign.pub in the repo in
   # the same commit.
-  cosign_key=$(fetch_secret cosign_private_key 2>/dev/null || true)
-  cosign_pw=$(fetch_secret cosign_password 2>/dev/null || true)
+  cosign_key=$(fetch_secret_infra cosign_private_key 2>/dev/null || true)
+  cosign_pw=$(fetch_secret_infra cosign_password 2>/dev/null || true)
   if [[ -z "$cosign_key" || -z "$cosign_pw" ]]; then
     log_info "gitlab-bootstrap: no cosign keypair in the vault — generating one"
     if [[ ! -x /tmp/opencode/cosign ]]; then
@@ -872,8 +932,8 @@ RB
     cosign_pw=$(openssl rand -base64 24 | tr -dc 'a-zA-Z0-9' | head -c 32)
     (cd /tmp/opencode && rm -f cosign.key cosign.pub && COSIGN_PASSWORD="$cosign_pw" ./cosign generate-key-pair)
     cosign_key=$(cat /tmp/opencode/cosign.key)
-    store_secret cosign_private_key "$cosign_key"
-    store_secret cosign_password "$cosign_pw"
+    store_secret_infra cosign_private_key "$cosign_key"
+    store_secret_infra cosign_password "$cosign_pw"
     log_warn "gitlab-bootstrap: NEW cosign keypair generated — commit /tmp/opencode/cosign.pub as security/cosign.pub (rotation), then remove the temp files"
   fi
   cosign_rb=$(mktemp)
@@ -916,26 +976,26 @@ ensure_secret LICENSE_SECRET license_secret "openssl rand -base64 32"
 ensure_secret POSTGRES_PASSWORD postgres_password "openssl rand -base64 32"
 ensure_secret REDIS_PASSWORD redis_password "openssl rand -base64 32"
 ensure_secret RESTIC_PASSWORD restic_password "openssl rand -base64 32"
-ensure_secret POSTGRESQL_HA_SUPERUSER_PASSWORD postgresql_ha_superuser_password "openssl rand -base64 32"
-ensure_secret POSTGRESQL_HA_REPL_PASSWORD postgresql_ha_repl_password "openssl rand -base64 32"
-ensure_secret POSTGRESQL_HA_ADMIN_PASSWORD postgresql_ha_admin_password "openssl rand -base64 32"
-ensure_secret KEYCLOAK_DB_PASSWORD keycloak_db_password "openssl rand -base64 32"
-ensure_secret ORCHESTRATOR_DB_PASSWORD orchestrator_db_password "openssl rand -base64 32"
-ensure_secret GRAFANA_ADMIN_PASSWORD grafana_admin_password "openssl rand -base64 24"
-ensure_secret STEP_CA_PASSWORD step_ca_password "openssl rand -base64 32"
-ensure_secret STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl rand -base64 32"
-ensure_secret POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
-ensure_secret POWERDNS_API_KEY powerdns_api_key "openssl rand -base64 32"
-ensure_secret ARGOCD_ADMIN_PASSWORD argocd_admin_password "openssl rand -base64 24"
+ensure_secret_infra POSTGRESQL_HA_SUPERUSER_PASSWORD postgresql_ha_superuser_password "openssl rand -base64 32"
+ensure_secret_infra POSTGRESQL_HA_REPL_PASSWORD postgresql_ha_repl_password "openssl rand -base64 32"
+ensure_secret_infra POSTGRESQL_HA_ADMIN_PASSWORD postgresql_ha_admin_password "openssl rand -base64 32"
+ensure_secret_infra KEYCLOAK_DB_PASSWORD keycloak_db_password "openssl rand -base64 32"
+ensure_secret_infra ORCHESTRATOR_DB_PASSWORD orchestrator_db_password "openssl rand -base64 32"
+ensure_secret_infra GRAFANA_ADMIN_PASSWORD grafana_admin_password "openssl rand -base64 24"
+ensure_secret_infra STEP_CA_PASSWORD step_ca_password "openssl rand -base64 32"
+ensure_secret_infra STEP_CA_PROVISIONER_PASSWORD step_ca_provisioner_password "openssl rand -base64 32"
+ensure_secret_infra POWERDNS_DB_PASSWORD powerdns_db_password "openssl rand -base64 32"
+ensure_secret_infra POWERDNS_API_KEY powerdns_api_key "openssl rand -base64 32"
+ensure_secret_infra ARGOCD_ADMIN_PASSWORD argocd_admin_password "openssl rand -base64 24"
 # The Ceph demo entrypoint interpolates this secret into sed expressions with
 # '/' delimiters; base64 output can contain '/' (and '+') which breaks sed and
 # kills the demo container on startup. Strip those characters.
-ensure_secret CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32 | tr -d '/+'"
+ensure_secret_infra CEPH_RGW_PASSWORD ceph_rgw_password "openssl rand -base64 32 | tr -d '/+'"
 SMTP_PASS=""
 MAXMIND_LICENSE_KEY=""
 
-ensure_secret VPN_WSTUNNEL_PREFIX vpn_wstunnel_prefix "openssl rand -hex 32"
-ensure_secret VPN_WG_EASY_UI_PASSWORD vpn_wg_easy_ui_password "openssl rand -base64 24"
+ensure_secret_infra VPN_WSTUNNEL_PREFIX vpn_wstunnel_prefix "openssl rand -hex 32"
+ensure_secret_infra VPN_WG_EASY_UI_PASSWORD vpn_wg_easy_ui_password "openssl rand -base64 24"
 
 # Bootstrap credentials for setup-orchestrator.sh (optional one-click config)
 ORCHESTRATOR_ADMIN_NAME="${ORCHESTRATOR_ADMIN_NAME:-Admin}"
@@ -947,7 +1007,7 @@ ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
 # Tokens and identifiers are not generated; store/update them each run.
 store_secret proxmox_token_id "$PM_API_TOKEN_ID"
 store_secret proxmox_token_secret "$PM_API_TOKEN_SECRET"
-store_secret cloudflare_api_token "${CF_API_TOKEN:-}"
+store_secret_infra cloudflare_api_token "${CF_API_TOKEN:-}"
 # Optional transactional email (Resend): keeps the API key across redeploys so
 # post-deploy can wire SMTP automatically. Config key: smtp_api_key.
 if [[ -n "${SMTP_API_KEY:-}" ]]; then
@@ -1217,8 +1277,8 @@ fi
 # ---------------------------------------------------------------------------
 if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   log_info "=== Deploying GitLab CE (source-of-truth git server) ==="
-  ensure_secret GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password "openssl rand -base64 24"
-  ensure_secret GITLAB_CE_KEYCLOAK_CLIENT_SECRET gitlab_ce_keycloak_client_secret "openssl rand -base64 32"
+  ensure_secret_infra GITLAB_CE_ADMIN_PASSWORD gitlab_ce_admin_password "openssl rand -base64 24"
+  ensure_secret_infra GITLAB_CE_KEYCLOAK_CLIENT_SECRET gitlab_ce_keycloak_client_secret "openssl rand -base64 32"
   # Diagnostic: lengths only, never the values. An empty secret here means
   # the failure is upstream of terraform, not in the module plumbing.
   log_info "gitlab-ce secrets loaded (admin pw len=${#GITLAB_CE_ADMIN_PASSWORD}, keycloak secret len=${#GITLAB_CE_KEYCLOAK_CLIENT_SECRET})"
@@ -1236,13 +1296,13 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
   # direct-grant login without OTP fails with invalid_grant. Deploy-time
   # kcadm uses the homelab-deploy-admin SERVICE ACCOUNT (client credentials
   # grant bypasses OTP). The client is created by configure-keycloak.
-  KEYCLOAK_CLIENT_SECRET=$(fetch_secret keycloak_admin_client_secret 2>/dev/null || true)
+  KEYCLOAK_CLIENT_SECRET=$(fetch_secret_infra keycloak_admin_client_secret 2>/dev/null || true)
   if [[ -n "$KEYCLOAK_CLIENT_SECRET" ]]; then
     # Read-only diagnostics on SA login failure: probe WHY it was rejected
     # (client missing from the realm? secret drifted from the vault value?)
     # and log the findings before failing. Never mutates state here — a drift
     # must be fixed at the layer that introduced it, not masked.
-    KEYCLOAK_ADMIN_PW=$(fetch_secret keycloak_admin_password 2>/dev/null || true)
+    KEYCLOAK_ADMIN_PW=$(fetch_secret_infra keycloak_admin_password 2>/dev/null || true)
     kc_script_b64=$(
       export KC_CLIENT_SECRET="$KEYCLOAK_CLIENT_SECRET" \
              KC_SECRET="$GITLAB_CE_KEYCLOAK_CLIENT_SECRET" \
@@ -1628,8 +1688,8 @@ else
   # cosign-verify them (api: signature + SLSA attestation; web: signature),
   # then digest-pull on the target VM. What CI tested is what runs.
   log_info "Resolving CI image digests from the last green main pipeline..."
-  REG_CREDS=$(get_kv registry_pull_credentials)
-  GT=$(get_kv gitlab_runner_group_token)
+  REG_CREDS=$(get_kv_infra registry_pull_credentials)
+  GT=$(get_kv_infra gitlab_runner_group_token)
   [[ -n "$REG_CREDS" && -n "$GT" ]] || { log_error "registry_pull_credentials / gitlab_runner_group_token missing from openbao"; exit 1; }
   GITLAB_API="${GITLAB_RUNNER_URL:-http://${GITLAB_CE_IP}:8080}/api/v4"
   ORCH_PROJ_ENC=$(python3 -c "import urllib.parse;print(urllib.parse.quote('homelab/homelab-orchestrator',safe=''))")
@@ -1771,7 +1831,7 @@ export TF_VAR_orchestrator_admin_password="${ORCHESTRATOR_ADMIN_PASSWORD}"
 # rejects the login with unauthorized_client (curl --data-urlencode with the
 # same secret works; verified 2026-09-24). Same bug class as the admin
 # password below, which is alnum-only for the same reason.
-ensure_secret KEYCLOAK_ADMIN_CLIENT_SECRET keycloak_admin_client_secret "openssl rand -base64 24 | tr '+/' '-_'"
+ensure_secret_infra KEYCLOAK_ADMIN_CLIENT_SECRET keycloak_admin_client_secret "openssl rand -base64 24 | tr '+/' '-_'"
 export TF_VAR_keycloak_admin_client_secret="${KEYCLOAK_ADMIN_CLIENT_SECRET}"
 export TF_VAR_software_version="$(jq -r '.["keycloak"] // ""' "$REPO_ROOT/packages/services/versions.json")"
 if [[ -z "$TF_VAR_software_version" || "$TF_VAR_software_version" == "latest" || "$TF_VAR_software_version" == "null" ]]; then
@@ -1798,8 +1858,8 @@ if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   KEYCLOAK_ADMIN_PASSWORD=$(terraform output -raw admin_password 2>/dev/null || echo "")
   KEYCLOAK_DB_PASSWORD=$(terraform output -raw db_password 2>/dev/null || echo "")
   if [[ -n "$KEYCLOAK_ADMIN_PASSWORD" && -n "$KEYCLOAK_DB_PASSWORD" ]]; then
-    store_secret keycloak_admin_password "$KEYCLOAK_ADMIN_PASSWORD"
-    store_secret keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
+    store_secret_infra keycloak_admin_password "$KEYCLOAK_ADMIN_PASSWORD"
+    store_secret_infra keycloak_db_password "$KEYCLOAK_DB_PASSWORD"
     log_info "Keycloak secrets stored in ${SECRETS_BACKEND}"
   else
     log_warn "Could not retrieve Keycloak generated passwords from Terraform outputs"
@@ -2054,7 +2114,7 @@ fi
 # namespace (homelab-core, -orchestrator, -docs, future repos); a project
 # runner is bound to one repo only.
 # ---------------------------------------------------------------------------
-if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; } || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; } || gitlab_selfhost_target; }; then
+if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret_infra gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; } || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; } || gitlab_selfhost_target; }; then
   # The general runner must carry the `ci` tag: every non-build CI job is
   # tagged [homelab,podman,ci] so it can never land on the build runner
   # (subset tag matching would otherwise schedule validate jobs there).
@@ -2082,7 +2142,7 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
     store_secret gitlab_runner_token "$GITLAB_RUNNER_TOKEN"
     echo "Stored gitlab_runner_token in ${SECRETS_BACKEND}"
   else
-    GITLAB_RUNNER_TOKEN=$(fetch_secret gitlab_runner_token 2>/dev/null || true)
+    GITLAB_RUNNER_TOKEN=$(fetch_secret_infra gitlab_runner_token 2>/dev/null || true)
     if [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]]; then
       echo "Reusing gitlab_runner_token from ${SECRETS_BACKEND}"
     fi
@@ -2203,7 +2263,7 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]];
     GITLAB_RUNNER_BUILD_TOKEN=$(cat "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-build-token")
   fi
   if [[ -z "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
-    GITLAB_RUNNER_BUILD_TOKEN=$(fetch_secret gitlab_runner_build_token 2>/dev/null || true)
+    GITLAB_RUNNER_BUILD_TOKEN=$(fetch_secret_infra gitlab_runner_build_token 2>/dev/null || true)
     if [[ -n "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
       echo "Reusing gitlab_runner_build_token from ${SECRETS_BACKEND}"
     fi

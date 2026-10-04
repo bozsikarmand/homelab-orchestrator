@@ -81,18 +81,34 @@ they get dedicated VMs. Stateful-workspace caveats for the chain run are
 documented in the runbook FDE section (OpenBao reseed from BWS, GitLab
 restic restore, PostgreSQL PITR, Step-CA root rotation).
 
-## 3. OpenBao reader scope split
+## 3. OpenBao reader scope split — IMPLEMENTED 2026-10-04
 
 The scoped userpass reader (`homelab-reader`, used by scripts/vault-read.sh)
-can read the ENTIRE `secret/data/orchestrator/*` path — including
-infrastructure secrets it has no business touching (step_ca_provisioner
-_password, registry_pull_credentials, postgres passwords):
+could read the ENTIRE `secret/data/orchestrator/*` path — including
+infrastructure secrets it has no business touching. Implemented:
 
-- Split paths: `orchestrator/platform/*` (reader-allowed) vs
-  `orchestrator/infra/*` (root/break-glass only).
-- Update `ensure_openbao_reader` in deploy-from-bootstrap.sh to attach a
-  policy limited to the platform subtree; move infra keys at the same
-  commit (get_kv/put_kv callers take the new path).
+- `orchestrator/platform/*` (reader-allowed) vs `orchestrator/infra/*`
+  (root/break-glass only).
+- `ensure_openbao_reader` in deploy-from-bootstrap.sh now attaches a policy
+  limited to the platform subtree.
+- All infra-class keys moved: DB/service passwords, step-ca credentials,
+  gitlab/runner/cosign/registry credentials, VPN secrets, provider tokens
+  (`ensure_secret_infra`/`store_secret_infra`/`fetch_secret_infra`/
+  `get_kv_infra`; callers updated across deploy-from-bootstrap,
+  post-deploy, setup-orchestrator).
+- Bonus find while here: the orchestrator's AppRole policy granted CRUD on
+  the ENTIRE `secret/*` tree — pinned to `orchestrator/platform/*` in
+  provisioner-openbao's configure-openbao.sh (the app only touches the
+  platform subtree; docker-entrypoint + external rotation verified).
+- Infra READS go through the new scripts/vault-read-root.sh (root token
+  over ssh); fde-keys.sh migrated. scripts/vault-read.sh keeps its contract
+  (platform default, `infra` subtree arg retained for break-glass use with
+  the root token).
+
+Live verification is part of the next deploy (the vault rebuilds every
+cycle; keys land directly at their new paths): check
+`vault-read.sh grafana_admin_password` (reader OK) and that
+`vault-read.sh fde/argocd infra` 403s for the reader.
 
 ## 4. Cosign keyless needs self-hosted Fulcio/Rekor
 
