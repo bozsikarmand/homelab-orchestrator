@@ -1005,8 +1005,8 @@ ensure_secret ORCHESTRATOR_ADMIN_PASSWORD orchestrator_admin_password "openssl r
 ORCHESTRATOR_ENABLE_BACKUPS="${ORCHESTRATOR_ENABLE_BACKUPS:-false}"
 
 # Tokens and identifiers are not generated; store/update them each run.
-store_secret proxmox_token_id "$PM_API_TOKEN_ID"
-store_secret proxmox_token_secret "$PM_API_TOKEN_SECRET"
+store_secret_infra proxmox_token_id "$PM_API_TOKEN_ID"
+store_secret_infra proxmox_token_secret "$PM_API_TOKEN_SECRET"
 store_secret_infra cloudflare_api_token "${CF_API_TOKEN:-}"
 # Optional transactional email (Resend): keeps the API key across redeploys so
 # post-deploy can wire SMTP automatically. Config key: smtp_api_key.
@@ -2191,7 +2191,7 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]
         "${GITLAB_RUNNER_URL:-https://gitlab.com}/api/v4/${runner_scope}/runners" 2>/dev/null || true)
       GITLAB_RUNNER_BUILD_TOKEN=$(jq -r '.token // empty' <<< "$build_runner_resp" 2>/dev/null || true)
       if [[ -n "${GITLAB_RUNNER_BUILD_TOKEN:-}" ]]; then
-        store_secret gitlab_runner_build_token "$GITLAB_RUNNER_BUILD_TOKEN"
+        store_secret_infra gitlab_runner_build_token "$GITLAB_RUNNER_BUILD_TOKEN"
         echo "Created build runner via the GitLab API and stored gitlab_runner_build_token in ${SECRETS_BACKEND}"
       else
         log_warn "GitLab API build-runner creation failed — the build runner VM will be skipped"
