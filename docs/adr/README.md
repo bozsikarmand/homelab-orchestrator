@@ -4,13 +4,14 @@ This directory records significant architectural decisions made in the Homelab O
 
 ## Decision log
 
-| ID      | Title                   | Status   | Date       | Superseded by |
-| ------- | ----------------------- | -------- | ---------- | ------------- |
-| ADR-001 | Authentication model    | Accepted | 2026-08-15 | —             |
-| ADR-002 | Secret storage          | Accepted | 2026-08-15 | —             |
-| ADR-003 | Multi-tenancy           | Accepted | 2026-08-15 | —             |
-| ADR-004 | Deployment architecture | Accepted | 2026-08-15 | —             |
-| ADR-005 | Per-VM disk encryption  | Accepted | 2026-09-30 | —             |
+| ID      | Title                                  | Status   | Date       | Superseded by |
+| ------- | -------------------------------------- | -------- | ---------- | ------------- |
+| ADR-001 | Authentication model                   | Accepted | 2026-08-15 | —             |
+| ADR-002 | Secret storage                         | Accepted | 2026-08-15 | —             |
+| ADR-003 | Multi-tenancy                          | Accepted | 2026-08-15 | —             |
+| ADR-004 | Deployment architecture                | Accepted | 2026-08-15 | —             |
+| ADR-005 | Per-VM disk encryption                 | Accepted | 2026-09-30 | —             |
+| ADR-006 | Instance provisioning secret bootstrap | Proposed | 2026-10-04 | —             |
 
 ## How to add a new ADR
 
