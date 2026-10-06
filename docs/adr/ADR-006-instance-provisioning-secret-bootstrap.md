@@ -51,22 +51,33 @@ Tenant and instance secrets live only in the instance's own vault.
 Any design that routes instance secrets through vendor cloud storage is
 rejected by default.
 
-**Profile A — hosted instances (our infrastructure).** Provisioning is
-programmatic against the BWS API: a `provision-instance.sh <customer>`
-pipeline creates a per-instance BWS project and items via the API (the
-`fde-keys.sh push` path already creates BWS items programmatically — the
-pattern exists), generates the instance bootstrap secrets, seeds the
-instance, and hands the workstation a scoped token. Human clicking: zero.
-Rotation stays operator-side via the existing rotators, parameterized per
-project.
+**Backend matrix — support breadth is a feature, not debt.** The
+`SECRETS_BACKEND` dispatch (`openbao | infisical | bitwarden`) is a
+supported matrix and stays that way: no backend is deprecated, and new
+backends can join behind the same `store_secret`/`fetch_secret` contract.
+The operator (hosted) or the customer (on-prem) picks whichever backend
+fits their trust model — cloud BWS for zero-infra cold start, self-hosted
+Infisical or OpenBao for full OSS sovereignty. The homelab's own choice
+(BWS + OpenBao) is one point in the matrix, not the default the product
+imposes.
 
-**Profile B — on-prem instances (customer infrastructure).** BWS-free
-sealed bootstrap. The instance generates all of its secrets locally at
-first boot; the provisioning workstation receives them over a one-time
-channel that involves no third party — a per-customer age/sops file, or a
-first-boot attested output consumed over the customer's own admin channel.
-After bootstrap, the instance's OpenBao is the only store, and the
-workstation keeps only break-glass material.
+**Profile A — hosted instances (our infrastructure).** Provisioning is
+programmatic against the chosen operator backend's API: a
+`provision-instance.sh <customer>` pipeline creates the per-instance
+project/items via the API (the `fde-keys.sh push` path already creates
+items programmatically — the pattern exists), generates the instance
+bootstrap secrets, seeds the instance, and hands the workstation a scoped
+token. Human clicking: zero. Rotation stays operator-side via the existing
+rotators, parameterized per project.
+
+**Profile B — on-prem instances (customer infrastructure).** Third-party-
+free sealed bootstrap (the customer's chosen backend may be self-hosted or
+absent). The instance generates all of its secrets locally at first boot;
+the provisioning workstation receives them over a one-time channel that
+involves no external party — a per-customer age/sops file, or a first-boot
+attested output consumed over the customer's own admin channel. After
+bootstrap, the instance's own store is authoritative, and the workstation
+keeps only break-glass material.
 
 **Reusable pattern.** Every new secret class (per-instance, per-tenant,
 integration) implements the rotate-secrets lifecycle: preflight the old
@@ -77,12 +88,13 @@ distribute, revoke, post-verify. No new ad-hoc secret plumbing.
 
 - **Build list** (separate MRs when each lands): the `provision-instance`
   pipeline (Profile A), the sealed-bootstrap variant (Profile B), and
-  per-instance parameterization of the existing rotators (BWS project as a
-  parameter). Per-instance FDE-key escrow rides the existing
+  per-instance parameterization of the existing rotators (backend +
+  project as parameters). Per-instance FDE-key escrow rides the existing
   `orchestrator/infra/fde/*` convention, namespaced per instance.
-- **The homelab operator flow is untouched.** ADR-005's tooling, tonight's
-  rotators, and the two-person BWS project remain exactly as they are; they
-  are the reference implementation, not the product.
+- **The homelab operator flow is untouched.** ADR-005's tooling, the
+  rotators, and the two-person BWS project remain exactly as they are —
+  one supported point in the backend matrix, serving as the reference
+  implementation, not the product's imposed default.
 - **Compliance posture:** per-instance isolation plus Profile B gives a
   clean answer for data-residency and EU AI Act conversations — the hosted
   profile has a documented boundary, the on-prem profile has zero external
