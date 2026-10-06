@@ -246,9 +246,9 @@ variable "apex_rest_public_user_password" {
 # ---------------------------------------------------------------------------
 
 variable "ords_version" {
-  description = "ORDS version"
+  description = "ORDS version (full build, e.g. 26.3.0.272.1811)"
   type        = string
-  default     = "26.1.1"
+  default     = "26.3.0.272.1811"
 }
 
 variable "ords_public_user_password" {
@@ -261,7 +261,7 @@ variable "ords_public_user_password" {
 variable "tomcat_version" {
   description = "Apache Tomcat version (must be 9.x)"
   type        = string
-  default     = "9.0.118"
+  default     = "9.0.122"
 }
 
 # ---------------------------------------------------------------------------

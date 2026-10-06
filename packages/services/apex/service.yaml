@@ -168,8 +168,10 @@ variables:
     required: false
     label: 'APEX Version'
     description: 'Oracle APEX version to install'
-    default: '26.1'
+    default: '26.2'
     options:
+      - value: '26.2'
+        label: 'Oracle APEX 26.2 (latest)'
       - value: '26.1'
         label: 'Oracle APEX 26.1 (with AI / APEXlang support)'
       - value: '24.2'
