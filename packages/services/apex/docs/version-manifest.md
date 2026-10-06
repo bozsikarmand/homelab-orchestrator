@@ -280,3 +280,21 @@ Verified 2026-10-05 against the vendor artifacts.
 - vavr-match-0.10.2.jar
 - xdb-23.26.2.0.0.jar
 - xmlparserv2_sans_jaxp_services-23.26.2.0.0.jar
+
+## Custom-schema Java jars (install-custom-schema.sh, DB JVM)
+
+Loaded via `loadjava` into the Oracle DB JVM for the LIB packages
+(crypto, password policy, geoip). Bytecode must match the DB JVM:
+19c = Java 8, 21c/23ai = Java 11, 26ai = Java 17+.
+
+| Artifact                                                          | Pinned | Latest (Maven Central, 2026-10-05)                                              |
+| ----------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------- |
+| org.bouncycastle:bcprov/bcutil/bcpkix/bcmail/bcpg/bctls-jdk15to18 | 1.86   | 1.86                                                                            |
+| org.cryptacular:cryptacular                                       | 1.3.0  | 1.3.0 (Java 8 bytecode)                                                         |
+| org.passay:passay                                                 | 2.0.0  | 2.0.0                                                                           |
+| com.maxmind.db:maxmind-db (26ai JVM)                              | 4.2.0  | 4.2.0 (Java 17)                                                                 |
+| com.maxmind.db:maxmind-db (19c/21c/23ai JVM)                      | 2.1.0  | 2.1.0 (Java 8 — 4.x is Java 17 bytecode, would fail at invocation on JVM <= 11) |
+| com.sonofab1rd:univocity-parsers                                  | 2.10.2 | 2.10.2                                                                          |
+| com.blueconic:browscap-java                                       | 1.5.1  | 1.5.1                                                                           |
+| org.slf4j:slf4j-api / slf4j-nop                                   | 2.0.20 | 2.0.20 (2.1.x is alpha)                                                         |
+| com.password4j:password4j                                         | 1.8.4  | 1.8.4                                                                           |

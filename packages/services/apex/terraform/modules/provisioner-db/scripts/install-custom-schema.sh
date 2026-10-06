@@ -106,31 +106,36 @@ log_info "  Migration dir: $MIGRATION_DIR"
 
 ################################################################################
 # Java JAR dependencies
-# maxmind-db: Oracle 19c JVM is Java 8 → use 2.1.0; 21c+ JVM supports Java 11+ → use 4.0.2
+# maxmind-db bytecode vs the DB JVM:
+#   19c JVM = Java 8; 21c/23ai JVM = Java 11; 26ai JVM = Java 17+
+#   maxmind-db 2.1.0 = Java 8 bytecode (loads everywhere)
+#   maxmind-db 4.0.2/4.2.0 = Java 17 bytecode (ONLY the 26ai JVM can invoke it;
+#   loadjava accepts them on older JVMs but the class fails at invocation —
+#   latent runtime bug, fixed here by matching bytecode to the JVM)
 ################################################################################
 ORACLE_VERSION="${ORACLE_VERSION:-}"
-if [[ "$ORACLE_VERSION" == "19c" ]]; then
-    MAXMIND_DB_VERSION="2.1.0"
-    log_info "Oracle 19c detected — using maxmind-db $MAXMIND_DB_VERSION (Java 8 compatible)"
+if [[ "$ORACLE_VERSION" == "26ai" ]]; then
+    MAXMIND_DB_VERSION="4.2.0"
+    log_info "Oracle 26ai detected (JVM 17+) — using maxmind-db $MAXMIND_DB_VERSION"
 else
-    MAXMIND_DB_VERSION="4.0.2"
-    log_info "Oracle $ORACLE_VERSION detected — using maxmind-db $MAXMIND_DB_VERSION"
+    MAXMIND_DB_VERSION="2.1.0"
+    log_info "Oracle ${ORACLE_VERSION:-unknown} (JVM <= 11) — using maxmind-db $MAXMIND_DB_VERSION (Java 8 bytecode)"
 fi
 
 JAR_FILES=(
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.83/bcprov-jdk15to18-1.83.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk15to18/1.83/bcutil-jdk15to18-1.83.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk15to18/1.83/bcpkix-jdk15to18-1.83.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcmail-jdk15to18/1.83/bcmail-jdk15to18-1.83.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bcpg-jdk15to18/1.83/bcpg-jdk15to18-1.83.jar"
-    "https://repo1.maven.org/maven2/org/bouncycastle/bctls-jdk15to18/1.83/bctls-jdk15to18-1.83.jar"
-    "https://repo1.maven.org/maven2/org/cryptacular/cryptacular/1.2.7/cryptacular-1.2.7.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.86/bcprov-jdk15to18-1.86.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk15to18/1.86/bcutil-jdk15to18-1.86.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk15to18/1.86/bcpkix-jdk15to18-1.86.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcmail-jdk15to18/1.86/bcmail-jdk15to18-1.86.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcpg-jdk15to18/1.86/bcpg-jdk15to18-1.86.jar"
+    "https://repo1.maven.org/maven2/org/bouncycastle/bctls-jdk15to18/1.86/bctls-jdk15to18-1.86.jar"
+    "https://repo1.maven.org/maven2/org/cryptacular/cryptacular/1.3.0/cryptacular-1.3.0.jar"
     "https://repo1.maven.org/maven2/org/passay/passay/2.0.0/passay-2.0.0.jar"
     "https://repo1.maven.org/maven2/com/maxmind/db/maxmind-db/${MAXMIND_DB_VERSION}/maxmind-db-${MAXMIND_DB_VERSION}.jar"
     "https://repo1.maven.org/maven2/com/sonofab1rd/univocity-parsers/2.10.2/univocity-parsers-2.10.2.jar"
     "https://repo1.maven.org/maven2/com/blueconic/browscap-java/1.5.1/browscap-java-1.5.1.jar"
-    "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar"
-    "https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/2.0.17/slf4j-nop-2.0.17.jar"
+    "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar"
+    "https://repo1.maven.org/maven2/org/slf4j/slf4j-nop/2.0.20/slf4j-nop-2.0.20.jar"
     "https://repo1.maven.org/maven2/com/password4j/password4j/1.8.4/password4j-1.8.4.jar"
 )
 
