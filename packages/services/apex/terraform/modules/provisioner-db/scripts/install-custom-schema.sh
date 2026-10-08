@@ -113,13 +113,21 @@ log_info "  Migration dir: $MIGRATION_DIR"
 #   loadjava accepts them on older JVMs but the class fails at invocation —
 #   latent runtime bug, fixed here by matching bytecode to the JVM)
 ################################################################################
+# Two pins, matching bytecode to the DB JVM (loadjava accepts anything, the
+# class only fails at invocation — so this must be right):
+#   19c (JVM 8)          -> 2.1.0 (Java 8 bytecode)
+#   21c/23ai/26ai (11+)  -> 3.2.0 (Java 11 bytecode, 2025-05; runs on 17+ too —
+#                           the 4.x line is Java 17 bytecode with breaking API
+#                           changes, bought nothing we need: dbs stay <2GB and
+#                           come from MaxMind, so the 4.x decoder hardening
+#                           is not worth a third pin)
 ORACLE_VERSION="${ORACLE_VERSION:-}"
-if [[ "$ORACLE_VERSION" == "26ai" ]]; then
-    MAXMIND_DB_VERSION="4.2.0"
-    log_info "Oracle 26ai detected (JVM 17+) — using maxmind-db $MAXMIND_DB_VERSION"
-else
+if [[ "$ORACLE_VERSION" == "19c" ]]; then
     MAXMIND_DB_VERSION="2.1.0"
-    log_info "Oracle ${ORACLE_VERSION:-unknown} (JVM <= 11) — using maxmind-db $MAXMIND_DB_VERSION (Java 8 bytecode)"
+    log_info "Oracle 19c (JVM 8) — maxmind-db $MAXMIND_DB_VERSION"
+else
+    MAXMIND_DB_VERSION="3.2.0"
+    log_info "Oracle ${ORACLE_VERSION:-unknown} (JVM 11+) — maxmind-db $MAXMIND_DB_VERSION"
 fi
 
 JAR_FILES=(
