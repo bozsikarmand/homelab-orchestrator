@@ -49,6 +49,33 @@ variables:
 # ---------------------------------------------------------------------------
 # Stage: validate
 # ---------------------------------------------------------------------------
+# Bitwarden Secrets Manager injection (bitwarden.com/help/gitlab-integration).
+# With BWS_ACCESS_TOKEN set (masked+protected CI var, machine account scoped
+# read-only to the CI project), the signing keypair and clone credentials
+# live in BWS and rotate centrally via scripts/rotate-secrets.sh — CI picks
+# up new values on the next run with no variable edits. Without the token
+# the existing CI variables keep working (backward compatible).
+.bws-inject: &bws-inject |-
+  if [ -n "${BWS_ACCESS_TOKEN:-}" ]; then
+    BWS_VER="2.1.0"
+    curl -fsSLo /tmp/bws.zip "https://github.com/bitwarden/sdk-sm/releases/download/bws-v${BWS_VER}/bws-x86_64-unknown-linux-gnu-${BWS_VER}.zip"
+    unzip -qo /tmp/bws.zip -d /usr/local/bin && rm -f /tmp/bws.zip && chmod +x /usr/local/bin/bws
+    (command -v jq >/dev/null 2>&1) || apk add --no-cache jq >/dev/null 2>&1 || true
+    bws_env() {
+      id=$(bws secret list -o json | jq -r --arg k "$1" '.[] | select(.key == $k) | .id' | head -1)
+      if [ -n "$id" ]; then
+        val="$(bws secret get "$id" -o tsv)"
+        export "$2=$val"
+        echo "bws: injected $1 -> $2 (length ${#val})"
+      else
+        echo "bws: $1 not found — keeping the existing CI variable"
+      fi
+    }
+    bws_env homelab-ci-cosign-private-key COSIGN_PRIVATE_KEY
+    bws_env homelab-ci-cosign-password COSIGN_PASSWORD
+    bws_env homelab-ci-core-clone-credentials CORE_CLONE_CREDENTIALS
+  fi
+
 lint:
   stage: validate
   <<: *node-setup
@@ -96,6 +123,7 @@ supply-chain-pinning:
     # per-cycle admin PAT (api scope) — stored as the masked
     # CORE_CLONE_CREDENTIALS variable as root:<PAT>. Internal host comes
     # from HL_INTERNAL_GITLAB, also set by the bootstrap.
+    - *bws-inject
     - rm -rf ../homelab-core
     - git clone --depth 1 "http://${CORE_CLONE_CREDENTIALS:?set by deploy bootstrap}@${HL_INTERNAL_GITLAB:?set by deploy bootstrap}/homelab/homelab-core.git" ../homelab-core
     - node scripts/verify-pinning.mjs
@@ -232,6 +260,7 @@ build-web:
 # ---------------------------------------------------------------------------
 # Stage: container
 # ---------------------------------------------------------------------------
+
 .container-build: &container-build
   stage: container
   # docker:27
@@ -262,6 +291,7 @@ build-web:
     # built image stays in the build cache and `docker push` finds nothing.
     DOCKER_BUILDKIT: '1'
   before_script:
+    - *bws-inject
     # Reclaim host podman storage before building when per-commit images
     # have piled up (fails the build late with "no space left on device"
     # otherwise — see scripts/ci-storage-guard.sh).
