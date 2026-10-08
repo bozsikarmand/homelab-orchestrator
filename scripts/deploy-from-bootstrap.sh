@@ -848,6 +848,11 @@ if [[ -n "$ORCH_ID" ]]; then
   fi
   [[ "$code" == "201" || "$code" == "200" ]] \
     && echo "CLONE-CRED ok" \
+  # Mirror to Bitwarden Secrets Manager so CI can consume it via the
+  # .bws-inject step (.gitlab-ci.yml) — masked CI variables are unreadable
+  # via the GitLab API, so BWS must be fed at creation time.
+  put_bws_secret "homelab-ci-core-clone-credentials" "root:$T" >/dev/null 2>&1 \
+    && echo "CLONE-CRED-BWS ok" || echo "CLONE-CRED-BWS skip (BWS not configured)" \
     || echo "CLONE-CRED WARN ($code) — pinning clone will fail until set"
 fi
 REMOTE_EOF
@@ -934,6 +939,9 @@ RB
     cosign_key=$(cat /tmp/opencode/cosign.key)
     store_secret_infra cosign_private_key "$cosign_key"
     store_secret_infra cosign_password "$cosign_pw"
+    # BWS mirror for the CI injection (.gitlab-ci.yml .bws-inject)
+    put_bws_secret "homelab-ci-cosign-private-key" "$cosign_key" >/dev/null 2>&1 || true
+    put_bws_secret "homelab-ci-cosign-password" "$cosign_pw" >/dev/null 2>&1 || true
     log_warn "gitlab-bootstrap: NEW cosign keypair generated — commit /tmp/opencode/cosign.pub as security/cosign.pub (rotation), then remove the temp files"
   fi
   cosign_rb=$(mktemp)
