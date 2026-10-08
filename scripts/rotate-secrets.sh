@@ -545,10 +545,14 @@ case "${1:-list}" in
   r2)              rot_r2 ;;
   bws-token)       rot_bws_token ;;
   all)
+    # ssh-key is LAST: the earlier rotations ssh to the Proxmox host with the
+    # current terraform-deploy key; the key rotation itself handles the
+    # switchover safely.
     rot_restic_password
     rot_proxmox_token
+    rot_r2
+    rot_bws_token
     rot_ssh_key
-    log "r2 + bws-token are guided: run them individually and follow the printed steps"
     ;;
   *)
     fail "unknown target: $1 (see: $0 list)"
