@@ -106,29 +106,14 @@ log_info "  Migration dir: $MIGRATION_DIR"
 
 ################################################################################
 # Java JAR dependencies
-# maxmind-db bytecode vs the DB JVM:
-#   19c JVM = Java 8; 21c/23ai JVM = Java 11; 26ai JVM = Java 17+
-#   maxmind-db 2.1.0 = Java 8 bytecode (loads everywhere)
-#   maxmind-db 4.0.2/4.2.0 = Java 17 bytecode (ONLY the 26ai JVM can invoke it;
-#   loadjava accepts them on older JVMs but the class fails at invocation —
-#   latent runtime bug, fixed here by matching bytecode to the JVM)
+# maxmind-db: unified on 2.1.0 (2022-10) — Java 8 bytecode runs on every DB
+# JVM (19c=8, 21c/23ai=11, 26ai=17). The mmdb binary format is stable, so it
+# reads current GeoLite2 files; the 3.x/4.x fixes (db iteration, >2GB support,
+# decoder hardening) are not used by our point-lookup wrapper. One pin beats
+# a bytecode matrix.
 ################################################################################
-# Two pins, matching bytecode to the DB JVM (loadjava accepts anything, the
-# class only fails at invocation — so this must be right):
-#   19c (JVM 8)          -> 2.1.0 (Java 8 bytecode)
-#   21c/23ai/26ai (11+)  -> 3.2.0 (Java 11 bytecode, 2025-05; runs on 17+ too —
-#                           the 4.x line is Java 17 bytecode with breaking API
-#                           changes, bought nothing we need: dbs stay <2GB and
-#                           come from MaxMind, so the 4.x decoder hardening
-#                           is not worth a third pin)
-ORACLE_VERSION="${ORACLE_VERSION:-}"
-if [[ "$ORACLE_VERSION" == "19c" ]]; then
-    MAXMIND_DB_VERSION="2.1.0"
-    log_info "Oracle 19c (JVM 8) — maxmind-db $MAXMIND_DB_VERSION"
-else
-    MAXMIND_DB_VERSION="3.2.0"
-    log_info "Oracle ${ORACLE_VERSION:-unknown} (JVM 11+) — maxmind-db $MAXMIND_DB_VERSION"
-fi
+MAXMIND_DB_VERSION="2.1.0"
+log_info "maxmind-db $MAXMIND_DB_VERSION (Java 8 bytecode, runs on every DB JVM)"
 
 JAR_FILES=(
     "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.86/bcprov-jdk15to18-1.86.jar"

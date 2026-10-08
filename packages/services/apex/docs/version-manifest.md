@@ -287,14 +287,13 @@ Loaded via `loadjava` into the Oracle DB JVM for the LIB packages
 (crypto, password policy, geoip). Bytecode must match the DB JVM:
 19c = Java 8, 21c/23ai = Java 11, 26ai = Java 17+.
 
-| Artifact                                                          | Pinned | Latest (Maven Central, 2026-10-05) |
-| ----------------------------------------------------------------- | ------ | ---------------------------------- |
-| org.bouncycastle:bcprov/bcutil/bcpkix/bcmail/bcpg/bctls-jdk15to18 | 1.86   | 1.86                               |
-| org.cryptacular:cryptacular                                       | 1.3.0  | 1.3.0 (Java 8 bytecode)            |
-| org.passay:passay                                                 | 2.0.0  | 2.0.0                              |
-| com.maxmind.db:maxmind-db (19c JVM 8)                             | 2.1.0  | 2.1.0 (Java 8 bytecode)            |
-| com.maxmind.db:maxmind-db (21c/23ai/26ai JVM 11+)                 | 3.2.0  | 3.2.0 (Java 11 bytecode, 2025-05)  |
-| com.sonofab1rd:univocity-parsers                                  | 2.10.2 | 2.10.2                             |
-| com.blueconic:browscap-java                                       | 1.5.1  | 1.5.1                              |
-| org.slf4j:slf4j-api / slf4j-nop                                   | 2.0.20 | 2.0.20 (2.1.x is alpha)            |
-| com.password4j:password4j                                         | 1.8.4  | 1.8.4                              |
+| Artifact                                                          | Pinned | Latest (Maven Central, 2026-10-05)                                             |
+| ----------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------ |
+| org.bouncycastle:bcprov/bcutil/bcpkix/bcmail/bcpg/bctls-jdk15to18 | 1.86   | 1.86                                                                           |
+| org.cryptacular:cryptacular                                       | 1.3.0  | 1.3.0 (Java 8 bytecode)                                                        |
+| org.passay:passay                                                 | 2.0.0  | 2.0.0                                                                          |
+| com.maxmind.db:maxmind-db (all DB JVMs)                           | 2.1.0  | 2.1.0 (Java 8 bytecode — runs on JVM 8/11/17; unified pin, mmdb format stable) |
+| com.sonofab1rd:univocity-parsers                                  | 2.10.2 | 2.10.2                                                                         |
+| com.blueconic:browscap-java                                       | 1.5.1  | 1.5.1                                                                          |
+| org.slf4j:slf4j-api / slf4j-nop                                   | 2.0.20 | 2.0.20 (2.1.x is alpha)                                                        |
+| com.password4j:password4j                                         | 1.8.4  | 1.8.4                                                                          |
