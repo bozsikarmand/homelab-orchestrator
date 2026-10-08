@@ -87,10 +87,13 @@ distribute, revoke, post-verify. No new ad-hoc secret plumbing.
 ## Consequences
 
 - **Build list** (separate MRs when each lands): the `provision-instance`
-  pipeline (Profile A), the sealed-bootstrap variant (Profile B), and
-  per-instance parameterization of the existing rotators (backend +
-  project as parameters). Per-instance FDE-key escrow rides the existing
-  `orchestrator/infra/fde/*` convention, namespaced per instance.
+  pipeline (Profile A) — its BWS leg is declarative via the
+  `bitwarden/bitwarden-secrets` Terraform provider (per-customer project +
+  secrets as resources, offboarding = `terraform destroy`); the
+  sealed-bootstrap variant (Profile B), and per-instance parameterization of
+  the existing rotators (backend + project as parameters). Per-instance
+  FDE-key escrow rides the existing `orchestrator/infra/fde/*` convention,
+  namespaced per instance.
 - **The homelab operator flow is untouched.** ADR-005's tooling, the
   rotators, and the two-person BWS project remain exactly as they are —
   one supported point in the backend matrix, serving as the reference
