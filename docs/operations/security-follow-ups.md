@@ -144,3 +144,13 @@ entries), or get the issuer allowlisted. Note the CF Access apps bypassing
 - Runner clones bypass CF Access via `clone_url`; three CI waves of
   first-real-run fixes (bash/git on alpine, musl toolchain, yaml
   colon-space, e2e setup idempotency).
+
+## 5. Mirror read credential on the runner VM (opened 2026-10-09)
+
+`scripts/mirror-sync.sh` runs from cron on a runner VM (untrusted CI jobs
+share that host class) and reads the PRIMARY GitLab over SSH. It must use a
+dedicated READ-ONLY deploy key (`homelab-mirror`) on the internal GitLab —
+not a write key, never the operator's. Post-deploy verification: check which
+key the cron uses on the runner VM; if not read-only-dedicated, create the
+deploy key via the GitLab API, install it on the runner VM, repoint the cron,
+and add the key to the BWS round-trip (machine key).
