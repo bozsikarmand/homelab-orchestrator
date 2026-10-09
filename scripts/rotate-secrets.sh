@@ -225,6 +225,18 @@ rot_proxmox_token() {
 
   log "distribute: deploy-config pm_api_token_secret"
   $DRY_RUN || { printf '%s' "$new_secret" > "$tmp/secret"; cfg_set pm_api_token_secret "$tmp/secret"; }
+  # the BWS copy of the deploy config must follow immediately — it is the
+  # cold-start recovery path for a dead workstation (scripts/bws-secrets.sh
+  # fetch on a fresh machine), so a stale copy would resurrect the OLD token
+  if ! $DRY_RUN && [[ -s "$DEPLOY_CONFIG" && -n "$BWS_ACCESS_TOKEN" ]]; then
+    if command -v bws >/dev/null 2>&1; then
+      id=$(bws_secret_id "homelab-deploy-config" 2>/dev/null || true)
+      if [[ -n "$id" ]]; then
+        BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" bws secret edit "$id" --value="$(cat "$DEPLOY_CONFIG")" >/dev/null 2>&1 \
+          && log "BWS deploy-config copy updated" || log "WARN: BWS deploy-config update failed — run scripts/bws-secrets.sh push"
+      fi
+    fi
+  fi
   log "distribute: OpenBao orchestrator/infra/proxmox_token_secret (when the vault is up)"
   if ! $DRY_RUN; then
     printf '%s' "$new_secret" > "$tmp/secret"
