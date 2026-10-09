@@ -48,7 +48,7 @@ sync_one() {
       exit 1
     fi
 
-    if ! git -C "$dir" push --mirror "git@github.com:${dst}.git" >/dev/null 2>&1; then
+    if ! git -C "$dir" push --mirror "git@github-mirror:${dst}.git" >/dev/null 2>&1; then
       echo "$LOG_PREFIX [FAIL] $name: push to GitHub ($dst) — check the deploy key and branch protection"
       exit 1
     fi
