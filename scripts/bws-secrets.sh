@@ -81,6 +81,8 @@ FILES=(
   "homelab-deploy-config:$DEPLOY_CONFIG:600"
   "homelab-ssh-homeserver:$HOME/.ssh/homeserver:600"
   "homelab-ssh-terraform-deploy:$HOME/.ssh/terraform-deploy:600"
+  "homelab-ssh-github-auth:$HOME/.ssh/github-auth:600"
+  "homelab-ssh-gitlab-auth:$HOME/.ssh/gitlab-auth:600"
   "homelab-ssh-gitlab-deploy-key:$HOME/.ssh/gitlab-deploy-key:600"
   "homelab-cf-tunnel-token:$SECRETS_DIR/cf-tunnel-token:600"
   "homelab-gitlab-runner-token:$SECRETS_DIR/gitlab-runner-token:600"
