@@ -82,6 +82,7 @@ FILES=(
   "homelab-ssh-homeserver:$HOME/.ssh/homeserver:600"
   "homelab-ssh-terraform-deploy:$HOME/.ssh/terraform-deploy:600"
   "homelab-ssh-github-mirror-deploy:$HOME/.ssh/github-mirror-deploy:600"
+  "homelab-ssh-gitlab-homelab:$HOME/.ssh/gitlab-homelab:600"
   # Personal MAIN identity keys (github-auth, gitlab-auth) deliberately stay
   # OFF the BWS round-trip: a leaked BWS/machine token must never open the
   # operator's personal GitHub/GitLab accounts, and human-login re-issuance
