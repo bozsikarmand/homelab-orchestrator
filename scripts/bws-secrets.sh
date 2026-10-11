@@ -43,6 +43,7 @@ if [[ -s "$BWS_ENV_FILE" ]]; then
 fi
 
 CMD="${1:?usage: bws-secrets.sh push|fetch}"
+shift || true
 BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:?BWS_ACCESS_TOKEN is required (scripts/bws-setup.sh writes bws.env)}"
 BWS_PROJECT_ID="${BWS_PROJECT_ID:?BWS_PROJECT_ID is required (scripts/bws-setup.sh writes bws.env)}"
 DEPLOY_CONFIG="${DEPLOY_CONFIG:-$HOME/.config/homelab/deploy-config.json}"
