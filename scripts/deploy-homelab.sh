@@ -1437,7 +1437,16 @@ STATE_BACKUP_REPO="${STATE_BACKUP_REPO:-$HOME/.local/state/homelab/state-backup.
 
 backup_workspace_states() {
   command -v restic >/dev/null 2>&1 || return 0
-  local pw_file="$SECRETS_DIR/state-backup-password"
+  # Persistent location: /tmp dies on reboot, and a regenerated random
+  # password can never open the existing repo — every snapshot then fails
+  # (observed 2026-10-11: "State snapshot failed" spam through a whole run).
+  local pw_dir="$HOME/.local/state/homelab"
+  local pw_file="$pw_dir/state-backup-password"
+  local legacy_pw_file="$SECRETS_DIR/state-backup-password"
+  mkdir -p "$pw_dir"; chmod 700 "$pw_dir"
+  if [[ ! -s "$pw_file" && -s "$legacy_pw_file" ]]; then
+    (umask 077; cp "$legacy_pw_file" "$pw_file") || true
+  fi
   if [[ ! -s "$pw_file" ]]; then
     (umask 077; openssl rand -base64 32 | tr -dc 'a-zA-Z0-9' | head -c 32 > "$pw_file") || return 0
   fi
@@ -1449,6 +1458,12 @@ backup_workspace_states() {
        /home/deploy/state-backup/ 2>/dev/null || true' >/dev/null 2>&1 || { rm -rf "$tmp"; return 0; }
   bootstrap_rsync "bootstrap:/home/deploy/state-backup/" "$tmp/" >/dev/null 2>&1 || { rm -rf "$tmp"; return 0; }
   if [[ ! -f "$STATE_BACKUP_REPO/config" ]]; then
+    RESTIC_PASSWORD=$(cat "$pw_file") restic init -r "$STATE_BACKUP_REPO" >/dev/null 2>&1
+  fi
+  # an existing repo we cannot open (password lost to a /tmp wipe) is
+  # orphaned — archive it and start fresh rather than failing every snapshot
+  if ! RESTIC_PASSWORD=$(cat "$pw_file") restic -r "$STATE_BACKUP_REPO" cat config >/dev/null 2>&1; then
+    mv "$STATE_BACKUP_REPO" "$STATE_BACKUP_REPO.orphaned-$(date +%F)" 2>/dev/null || true
     RESTIC_PASSWORD=$(cat "$pw_file") restic init -r "$STATE_BACKUP_REPO" >/dev/null 2>&1
   fi
   RESTIC_PASSWORD=$(cat "$pw_file") restic -r "$STATE_BACKUP_REPO" backup "$tmp" \
