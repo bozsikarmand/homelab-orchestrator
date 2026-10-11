@@ -467,8 +467,14 @@ rot_bws_token() {
     bw_tok=$(curl -fsS --max-time 20 -X POST "https://identity.bitwarden.com/connect/token" \
       -d "grant_type=client_credentials&scope=api.organization" \
       -u "$(python3 -c "import json;print(json.load(open('$orgfile'))['client_id'])"):$(python3 -c "import json;print(json.load(open('$orgfile'))['client_secret'])")" \
-      | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])") \
-      || fail "org API authentication failed — check $orgfile"
+      | python3 -c "import sys,json
+try: print(json.load(sys.stdin)['access_token'])
+except Exception: pass" 2>/dev/null || true)
+    if [[ -z "$bw_tok" ]]; then
+      log "WARN: org API authentication failed (missing/placeholder $orgfile) — falling back to the guided path"
+    fi
+  fi
+  if [[ -n "${bw_tok:-}" ]]; then
     local org_id sa_name
     org_id="$(python3 -c "import json;print(json.load(open('$orgfile'))['organization_id'])")"
     sa_name="$(python3 -c "import json;print(json.load(open('$orgfile')).get('service_account_name','homelab-reader'))")"
@@ -519,6 +525,7 @@ for t in json.load(sys.stdin):
     log "DONE bws-token (fully automated)"
     return 0
   fi
+  # (falls through to the guided path when no usable org API key)
 
   log "guided path: Bitwarden web -> Secrets Manager -> machine account -> new access token"
   log "        for automation create ~/.config/homelab/bw-org-api.json (600):"
@@ -559,12 +566,21 @@ case "${1:-list}" in
   all)
     # ssh-key is LAST: the earlier rotations ssh to the Proxmox host with the
     # current terraform-deploy key; the key rotation itself handles the
-    # switchover safely.
-    rot_restic_password
-    rot_proxmox_token
-    rot_r2
-    rot_bws_token
-    rot_ssh_key
+    # switchover safely. Each step is isolated — a failure is collected and
+    # the loop continues, so one blocked rotation (e.g. bws-token without a
+    # configured org API key) never aborts the rest.
+    failed=()
+    for fn in rot_restic_password rot_proxmox_token rot_r2 rot_bws_token rot_ssh_key; do
+      if "$fn"; then
+        log "=== $fn: OK"
+      else
+        log "=== $fn: FAILED (collected — fix and re-run just this one)"
+        failed+=("$fn")
+      fi
+    done
+    if [[ ${#failed[@]} -gt 0 ]]; then
+      fail "rotations failed: ${failed[*]}"
+    fi
     ;;
   *)
     fail "unknown target: $1 (see: $0 list)"
