@@ -1763,8 +1763,19 @@ else
   # cosign-verify them (api: signature + SLSA attestation; web: signature),
   # then digest-pull on the target VM. What CI tested is what runs.
   log_info "Resolving CI image digests from the last green main pipeline..."
-  REG_CREDS=$(get_kv_infra registry_pull_credentials)
-  GT=$(get_kv_infra gitlab_runner_group_token)
+  # Mint-on-demand: on a fresh cycle the OpenBao infra subtree has no
+  # registry credentials yet — selfhost_gitlab_bootstrap (in the runner
+  # phase, AFTER this one) is what mints and stores them. Without this the
+  # 404 from get_kv_infra killed the whole chain silently via set -e +
+  # pipefail (curl 22, stderr dev-nulled into the assignment).
+  REG_CREDS=$(get_kv_infra registry_pull_credentials || true)
+  GT=$(get_kv_infra gitlab_runner_group_token || true)
+  if [[ -z "$REG_CREDS" || -z "$GT" ]]; then
+    log_warn "registry credentials not in openbao yet (fresh cycle) — minting via selfhost_gitlab_bootstrap"
+    selfhost_gitlab_bootstrap || true
+    REG_CREDS=$(get_kv_infra registry_pull_credentials || true)
+    GT=$(get_kv_infra gitlab_runner_group_token || true)
+  fi
   [[ -n "$REG_CREDS" && -n "$GT" ]] || { log_error "registry_pull_credentials / gitlab_runner_group_token missing from openbao"; exit 1; }
   GITLAB_API="${GITLAB_RUNNER_URL:-http://${GITLAB_CE_IP}:8080}/api/v4"
   ORCH_PROJ_ENC=$(python3 -c "import urllib.parse;print(urllib.parse.quote('homelab/homelab-orchestrator',safe=''))")
