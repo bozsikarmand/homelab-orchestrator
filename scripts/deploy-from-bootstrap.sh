@@ -140,6 +140,22 @@ terraform_run() {
   fi
 }
 
+# rsync to a freshly-booted VM can fail transiently (sshd still warming up
+# after cloud-init, MaxStartups throttling) — with set -e that used to kill
+# the whole multi-hour chain silently. Retry a few times before giving up.
+rsync_retry() {
+  local attempt
+  for attempt in 1 2 3 4; do
+    if rsync "$@"; then
+      return 0
+    fi
+    log_warn "rsync attempt ${attempt}/4 failed — retrying in 15s"
+    sleep 15
+  done
+  log_error "rsync failed after 4 attempts"
+  return 1
+}
+
 run_on() {
   local host="$1"
   shift
@@ -1526,7 +1542,7 @@ run_on "$ORCHESTRATOR_IP" 'mkdir -p /home/deploy/Projects && sudo chown -R deplo
 
 # Copy the orchestrator repository and homelab-core to the orchestrator VM.
 log_info "Copying orchestrator repository to orchestrator VM..."
-rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
+rsync_retry -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
   --exclude='.git' \
   --exclude='node_modules' \
   --exclude='.terraform' \
@@ -1535,7 +1551,7 @@ rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHos
   /home/deploy/Projects/homelab-orchestrator/ "deploy@${ORCHESTRATOR_IP}:/home/deploy/Projects/homelab-orchestrator/"
 
 log_info "Copying homelab-core repository to orchestrator VM..."
-rsync -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
+rsync_retry -az -e "ssh -i /home/deploy/.ssh/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
   --exclude='.git' \
   --exclude='.terraform' \
   --exclude='*.tfstate*' \
