@@ -51,6 +51,7 @@ codebase production-quality. The docs are the source of truth: read
 ## Known invariants (learned the hard way — do not regress)
 
 - **Deploy chain launch**: run `deploy-from-bootstrap.sh` as a systemd **user** unit (`systemd-run --user`, linger enabled) — plain `nohup` children die with the ssh session's logind scope, and system-level units run in an SELinux context where `rsync_t` cannot exec ssh (repo-copy rsyncs fail with IPC code 14).
+- **Phases run as tiered parallel batches** (foundation → git-stack → consumers), one log per phase under `/home/deploy/phase-logs-*/`. A failed phase aborts later tiers and points at its log file — tail those, not the main log, when debugging.
 - **Fresh cycle orchestrator images**: the self-hosted GitLab has no green pipeline yet, so the chain auto-falls back to LOCAL_BUILD (loud WARN). Re-deploy after the first green pipeline to restore digest pinning + provenance; provenance failures are a hard gate, never a fallback.
 - **VM memory floor**: 1024 MB VMs OOM-kill cloud-final's dnf at first boot (wireguard/traefik hit this; now 2048 MB). Keep new workspaces at ≥2048.
 

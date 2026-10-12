@@ -340,6 +340,7 @@ ssh -i /home/deploy/.ssh/homeserver \
 # ---------------------------------------------------------------------------
 # 1. OpenBao (conditional)
 # ---------------------------------------------------------------------------
+phase_openbao() {
 if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   log_info "=== Deploying OpenBao ==="
   cd "$TERRAFORM_DIR/workspaces/openbao"
@@ -593,6 +594,8 @@ ensure_secret_infra() {
     store_secret_infra "$key" "$value"
     echo "Generated new secret: ${key}"
   fi
+}
+
 }
 
 # ---------------------------------------------------------------------------
@@ -989,6 +992,10 @@ RB
 }
 
 
+# OpenBao must be up before any secret reads (the platform-secrets section
+# below and every phase batch).
+phase_openbao || exit 1
+
 # ---------------------------------------------------------------------------
 # 2. Platform secrets
 # ---------------------------------------------------------------------------
@@ -1053,6 +1060,7 @@ fi
 # ---------------------------------------------------------------------------
 # 3. PostgreSQL HA
 # ---------------------------------------------------------------------------
+phase_postgresql_ha() {
 log_info "=== Deploying PostgreSQL HA ==="
 cd "$TERRAFORM_DIR/workspaces/postgresql-ha"
 update_workspace_env postgresql-ha
@@ -1098,9 +1106,12 @@ if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   fi
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 4. Redis Cluster
 # ---------------------------------------------------------------------------
+phase_redis() {
 if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
   log_info "=== Deploying Redis Cluster ==="
   REDIS_PASSWORD="${REDIS_PASSWORD}"
@@ -1201,9 +1212,12 @@ else
   log_info "Skipping Redis Cluster (--skip-redis-cluster)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 5. Monitoring
 # ---------------------------------------------------------------------------
+phase_monitoring() {
 if [[ "$SKIP_MONITORING" != "true" ]]; then
   log_info "=== Deploying Monitoring ==="
   cd "$TERRAFORM_DIR/workspaces/monitoring"
@@ -1234,9 +1248,12 @@ else
   log_info "Skipping Monitoring (--skip-monitoring)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 6. Step-CA
 # ---------------------------------------------------------------------------
+phase_step_ca() {
 if [[ "$SKIP_STEP_CA" != "true" ]]; then
   log_info "=== Deploying Step-CA ==="
   cd "$TERRAFORM_DIR/workspaces/step-ca"
@@ -1268,9 +1285,12 @@ else
   log_info "Skipping Step-CA (--skip-step-ca)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 7. PowerDNS
 # ---------------------------------------------------------------------------
+phase_powerdns() {
 if [[ "$SKIP_POWERDNS" != "true" ]]; then
   log_info "=== Deploying PowerDNS ==="
   cd "$TERRAFORM_DIR/workspaces/powerdns"
@@ -1307,6 +1327,8 @@ else
 fi
 
 
+}
+
 # ---------------------------------------------------------------------------
 # Registry TLS for the LAN-facing registry name. The docker CLI in CI job
 # containers only falls back to plain HTTP for localhost, so CI pushes need
@@ -1319,6 +1341,7 @@ fi
 # name only resolves to the CF Access edge, which job containers cannot
 # pass), and Go clients fail TLS on an IP whose cert has no IP SAN
 # (first-real-run failure of the container jobs, 2026-09-30).
+phase_gitlab_ce() {
 issue_registry_cert() {
   [[ "$SKIP_STEP_CA" == "true" || "$SKIP_GITLAB_CE" == "true" ]] && return 0
   local reg_name="registry.gitlab.${DOMAIN}"
@@ -1516,9 +1539,12 @@ else
   log_info "Skipping GitLab CE (--skip-gitlab-ce)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 8. Orchestrator
 # ---------------------------------------------------------------------------
+phase_orchestrator() {
 log_info "=== Deploying Orchestrator ==="
 cd "$TERRAFORM_DIR/workspaces/orchestrator"
 update_workspace_env orchestrator
@@ -1907,9 +1933,12 @@ log_info "Opening orchestrator web port ${WEB_PORT} in firewall..."
   run_on "$ORCHESTRATOR_IP" "sudo dnf install -y firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --permanent --add-port=${WEB_PORT}/tcp && sudo firewall-cmd --reload"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 9. Keycloak
 # ---------------------------------------------------------------------------
+phase_keycloak() {
 log_info "=== Deploying Keycloak ==="
 cd "$TERRAFORM_DIR/workspaces/keycloak"
 update_workspace_env keycloak
@@ -1970,9 +1999,12 @@ if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   fi
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 10. WireGuard VPN
 # ---------------------------------------------------------------------------
+phase_wireguard() {
 if [[ "$SKIP_WIREGUARD" != "true" ]]; then
   log_info "=== Deploying WireGuard VPN ==="
   cd "$TERRAFORM_DIR/workspaces/wireguard"
@@ -2004,9 +2036,12 @@ else
   log_info "Skipping WireGuard VPN (--skip-wireguard)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 11. Traefik
 # ---------------------------------------------------------------------------
+phase_traefik() {
 log_info "=== Deploying Traefik ==="
 cd "$TERRAFORM_DIR/workspaces/traefik"
 update_workspace_env traefik
@@ -2025,9 +2060,12 @@ if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
   wait_for_ssh "$TRAEFIK_IP"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 12. Edge (Cloudflare Tunnel)
 # ---------------------------------------------------------------------------
+phase_edge() {
 if [[ "$SKIP_EDGE" != "true" ]]; then
   if [[ -z "${TF_VAR_cloudflare_tunnel_token:-}" ]]; then
     log_warn "Cloudflare Tunnel token is not set; skipping Edge deployment"
@@ -2062,9 +2100,12 @@ else
   log_info "Skipping Cloudflare Edge (--skip-edge)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 13. ArgoCD
 # ---------------------------------------------------------------------------
+phase_argocd() {
 if [[ "$SKIP_ARGOCD" != "true" ]]; then
   log_info "=== Deploying ArgoCD ==="
   cd "$TERRAFORM_DIR/workspaces/argocd"
@@ -2107,9 +2148,12 @@ else
   log_info "Skipping ArgoCD (--skip-argocd)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 14. Ceph RGW
 # ---------------------------------------------------------------------------
+phase_ceph_rgw() {
 if [[ "$SKIP_CEPH_RGW" != "true" ]]; then
   log_info "=== Deploying Ceph RGW ==="
   cd "$TERRAFORM_DIR/workspaces/ceph-rgw"
@@ -2142,9 +2186,12 @@ fi
 
 
 
+}
+
 # ---------------------------------------------------------------------------
 # 14b. Infisical (optional, opt-in)
 # ---------------------------------------------------------------------------
+phase_infisical() {
 if [[ "$SKIP_INFISICAL" != "true" ]]; then
   log_info "=== Deploying Infisical ==="
   cd "$TERRAFORM_DIR/workspaces/infisical"
@@ -2178,6 +2225,8 @@ else
   log_info "Skipping Infisical (enable with --with-infisical)"
 fi
 
+}
+
 # ---------------------------------------------------------------------------
 # 14c. GitLab Runner (optional, deploys when a runner token can be resolved)
 # Token precedence: deploy config (gitlab_runner.token) -> token file ->
@@ -2187,6 +2236,7 @@ fi
 # namespace (homelab-core, -orchestrator, -docs, future repos); a project
 # runner is bound to one repo only.
 # ---------------------------------------------------------------------------
+phase_gitlab_runner() {
 if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && { [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]] || [[ -f "${SECRETS_DIR:-/tmp/opencode}/gitlab-runner-token" ]] || [[ -n "$(fetch_secret_infra gitlab_runner_token 2>/dev/null || true)" ]] || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_GROUP_ID:-}" ]]; } || { [[ -n "${GITLAB_RUNNER_API_TOKEN:-}" && -n "${GITLAB_RUNNER_PROJECT_ID:-}" ]]; } || gitlab_selfhost_target; }; then
   # The general runner must carry the `ci` tag: every non-build CI job is
   # tagged [homelab,podman,ci] so it can never land on the build runner
@@ -2380,6 +2430,56 @@ if [[ "$SKIP_GITLAB_RUNNER" != "true" ]] && [[ -n "${GITLAB_RUNNER_TOKEN:-}" ]];
     fi
   fi
   fi  # build runner token resolved
+fi
+
+}
+
+# ---------------------------------------------------------------------------
+# Phase execution plan
+#
+# Independent phases run in parallel batches (per-phase logs keep the output
+# debuggable — this is what saved us during the 2026-10-12 bring-up). Tier
+# dependencies:
+#   foundation: needs OpenBao (secrets) only
+#   git-stack:  GitLab CE + Traefik need step-ca from the foundation tier
+#   consumers:  orchestrator needs GitLab (creds/pipeline) + PostgreSQL/Redis;
+#               the GitLab runners register against the GitLab CE tier
+# Concurrent terraform inits share the plugin cache; terraform serializes on
+# its cache lock, warm caches make this a non-issue in practice.
+# ---------------------------------------------------------------------------
+PHASE_LOG_DIR="/home/deploy/phase-logs-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$PHASE_LOG_DIR"
+
+run_phase_batch() {
+  local batch_name="$1"; shift
+  local -a phases=("$@")
+  local -a pids=()
+  local i ph
+  log_info "=== Phase batch '${batch_name}': ${#phases[@]} phases in parallel (logs: ${PHASE_LOG_DIR}) ==="
+  for ph in "${phases[@]}"; do
+    ( "phase_${ph}" ) > "${PHASE_LOG_DIR}/${ph}.log" 2>&1 &
+    pids+=($!)
+    log_info "[${batch_name}] ${ph} started (log: ${PHASE_LOG_DIR}/${ph}.log)"
+  done
+  local fail=0
+  for i in "${!pids[@]}"; do
+    if ! wait "${pids[$i]}"; then
+      log_error "[${batch_name}] phase '${phases[$i]}' FAILED — full log: ${PHASE_LOG_DIR}/${phases[$i]}.log"
+      fail=1
+    fi
+  done
+  [[ "$fail" -eq 0 ]] && log_info "=== Phase batch '${batch_name}' complete ==="
+  return "$fail"
+}
+
+if [[ "$TERRAFORM_ACTION" == "apply" ]]; then  run_phase_batch foundation postgresql_ha redis monitoring step_ca powerdns wireguard argocd ceph_rgw edge keycloak infisical || exit 1
+  run_phase_batch git-stack gitlab_ce traefik || exit 1
+  run_phase_batch consumers orchestrator gitlab_runner || exit 1
+else
+  # plan mode stays sequential: per-phase plans read better than interleaved
+  for ph in postgresql_ha redis monitoring step_ca powerdns wireguard argocd ceph_rgw edge keycloak infisical gitlab_ce traefik orchestrator gitlab_runner; do
+    "phase_${ph}" || exit 1
+  done
 fi
 
 # ---------------------------------------------------------------------------
