@@ -1103,11 +1103,17 @@ if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
     log_info "Deploying Redis Cluster node ${node_name} (${node_ip})..."
 
     # Each node needs its own Terraform state; reuse the generic workspace
-    # by copying it to a per-node directory.
+    # by copying it to a per-node directory. Idempotent: on a re-run
+    # (interrupted-cycle resume) an existing per-node state is KEPT — wiping
+    # it would reinstall an already-encrypted node for no benefit (observed
+    # 2026-10-12: a resume reinstalled all three nodes and mixed cluster
+    # states, breaking the formation).
     NODE_WS_DIR="$TERRAFORM_DIR/workspaces/redis-cluster-${node_name}"
-    rm -rf "$NODE_WS_DIR"
-    cp -r "$TERRAFORM_DIR/workspaces/redis-cluster" "$NODE_WS_DIR"
-    rm -rf "$NODE_WS_DIR/.terraform" "$NODE_WS_DIR/terraform.tfstate" "$NODE_WS_DIR/terraform.tfstate.backup" 2>/dev/null || true
+    if [[ ! -f "$NODE_WS_DIR/terraform.tfstate" ]]; then
+      rm -rf "$NODE_WS_DIR"
+      cp -r "$TERRAFORM_DIR/workspaces/redis-cluster" "$NODE_WS_DIR"
+      rm -rf "$NODE_WS_DIR/.terraform" "$NODE_WS_DIR/terraform.tfstate" "$NODE_WS_DIR/terraform.tfstate.backup" 2>/dev/null || true
+    fi
 
     cd "$NODE_WS_DIR"
     update_workspace_env "redis-cluster-${node_name}"
@@ -1159,8 +1165,12 @@ if [[ "$SKIP_REDIS_CLUSTER" != "true" ]]; then
       echo "printf '%s\n' yes yes | redis-cli --cluster create \"\${MASTER_NODES[@]}\" \"\${REPLICA_NODES[@]}\" --cluster-replicas 1 -a \"\$REDIS_PASSWORD\""
     } > "$CLUSTER_CREATE_SCRIPT"
     chmod +x "$CLUSTER_CREATE_SCRIPT"
-    scp_to "$REDIS_FIRST_NODE" "$CLUSTER_CREATE_SCRIPT" "/tmp/create-redis-cluster.sh"
-    run_on "$REDIS_FIRST_NODE" "bash /tmp/create-redis-cluster.sh"
+    if run_on "$REDIS_FIRST_NODE" "redis-cli -a $(printf '%q' "$REDIS_PASSWORD") --no-auth-warning cluster info 2>/dev/null | grep -q 'cluster_state:ok'"; then
+      log_info "Redis Cluster already formed — skipping"
+    else
+      scp_to "$REDIS_FIRST_NODE" "$CLUSTER_CREATE_SCRIPT" "/tmp/create-redis-cluster.sh"
+      run_on "$REDIS_FIRST_NODE" "bash /tmp/create-redis-cluster.sh"
+    fi
     rm -f "$CLUSTER_CREATE_SCRIPT"
 
     log_info "Waiting for Redis Cluster to become healthy..."
