@@ -1745,23 +1745,16 @@ elif [[ "$FREE_GB" =~ ^[0-9]+$ ]]; then
   log_info "${FREE_GB}GB free on orchestrator root"
 fi
 
-if [[ "$LOCAL_BUILD" == "true" ]]; then
-  log_info "LOCAL_BUILD: building orchestrator images on the target VM from source"
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest localhost/homelab-orchestrator_web:latest 2>/dev/null || true"
-  log_info "Building orchestrator API image (this may take several minutes)..."
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
-  log_info "Building orchestrator web image..."
-  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/web/Dockerfile -t localhost/homelab-orchestrator_web:latest ."
-  # Every --no-cache build orphans the previous image's layers. Without a
-  # prune the VM disk fills up over successive deploys (observed: 288
-  # dangling images, 23.5 GB, build failed with "no space left on device").
-  log_info "Pruning dangling build images..."
-  run_on "$ORCHESTRATOR_IP" "podman image prune -f"
-else
-  # Real-CI flow: consume the exact artifacts the pipeline built. Resolve
-  # the digests from the last green main pipeline's dotenv artifacts,
-  # cosign-verify them (api: signature + SLSA attestation; web: signature),
-  # then digest-pull on the target VM. What CI tested is what runs.
+# Real-CI flow: consume the exact artifacts the pipeline built. Resolve
+# the digests from the last green main pipeline's dotenv artifacts,
+# cosign-verify them (api: signature + SLSA attestation; web: signature),
+# then digest-pull on the target VM. What CI tested is what runs.
+#
+# Resolution failures (no creds, no green pipeline, no digests, pull error)
+# return 1 so the caller can fall back to LOCAL_BUILD on a fresh cycle.
+# Provenance-verification failures are a SECURITY GATE: they exit the whole
+# chain and must never degrade into a local build.
+deploy_ci_pinned_images() {
   log_info "Resolving CI image digests from the last green main pipeline..."
   # Mint-on-demand: on a fresh cycle the OpenBao infra subtree has no
   # registry credentials yet — selfhost_gitlab_bootstrap (in the runner
@@ -1776,21 +1769,21 @@ else
     REG_CREDS=$(get_kv_infra registry_pull_credentials || true)
     GT=$(get_kv_infra gitlab_runner_group_token || true)
   fi
-  [[ -n "$REG_CREDS" && -n "$GT" ]] || { log_error "registry_pull_credentials / gitlab_runner_group_token missing from openbao"; exit 1; }
+  [[ -n "$REG_CREDS" && -n "$GT" ]] || { log_error "registry_pull_credentials / gitlab_runner_group_token missing from openbao"; return 1; }
   GITLAB_API="${GITLAB_RUNNER_URL:-http://${GITLAB_CE_IP}:8080}/api/v4"
   ORCH_PROJ_ENC=$(python3 -c "import urllib.parse;print(urllib.parse.quote('homelab/homelab-orchestrator',safe=''))")
   PIPE_ID=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/pipelines?ref=main&status=success&per_page=1" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")')
-  [[ -n "$PIPE_ID" ]] || { log_error "no successful main pipeline found"; exit 1; }
+  [[ -n "$PIPE_ID" ]] || { log_error "no successful main pipeline found"; return 1; }
   JOBS_JSON=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/pipelines/$PIPE_ID/jobs?per_page=100&scope[]=success")
   API_JOB=$(printf '%s' "$JOBS_JSON" | python3 -c 'import sys,json;print(next((str(j["id"]) for j in json.load(sys.stdin) if j["name"]=="container-api"),""))')
   WEB_JOB=$(printf '%s' "$JOBS_JSON" | python3 -c 'import sys,json;print(next((str(j["id"]) for j in json.load(sys.stdin) if j["name"]=="container-web"),""))')
-  [[ -n "$API_JOB" && -n "$WEB_JOB" ]] || { log_error "container-api/container-web job not found in pipeline $PIPE_ID"; exit 1; }
+  [[ -n "$API_JOB" && -n "$WEB_JOB" ]] || { log_error "container-api/container-web job not found in pipeline $PIPE_ID"; return 1; }
   API_IMAGE_DIGEST=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/jobs/$API_JOB/artifacts/image-digests.env" | awk -F= '/^API_IMAGE_DIGEST=/{print $2}' | tr -d '[:space:]')
   WEB_IMAGE_DIGEST=$(curl -fsS --max-time 15 -H "PRIVATE-TOKEN: $GT" "$GITLAB_API/projects/$ORCH_PROJ_ENC/jobs/$WEB_JOB/artifacts/image-digests.env" | awk -F= '/^WEB_IMAGE_DIGEST=/{print $2}' | tr -d '[:space:]')
-  [[ "$API_IMAGE_DIGEST" == sha256:* && "$WEB_IMAGE_DIGEST" == sha256:* ]] || { log_error "image digests missing in pipeline $PIPE_ID artifacts"; exit 1; }
+  [[ "$API_IMAGE_DIGEST" == sha256:* && "$WEB_IMAGE_DIGEST" == sha256:* ]] || { log_error "image digests missing in pipeline $PIPE_ID artifacts"; return 1; }
   REGISTRY_INTERNAL="registry.gitlab.${DOMAIN}:5050"
   CA_ROOT=$(get_kv step_ca_root_crt)
-  [[ -n "$CA_ROOT" ]] || { log_error "step_ca_root_crt missing from openbao"; exit 1; }
+  [[ -n "$CA_ROOT" ]] || { log_error "step_ca_root_crt missing from openbao"; return 1; }
   # LAN name resolution + step-ca trust on every consumer (VMs resolve via
   # public DNS, so the internal registry name needs a hosts entry).
   distribute_registry_ca() {
@@ -1804,9 +1797,11 @@ else
   distribute_registry_ca "$GITLAB_RUNNER_BUILD_IP"
   log_info "Verifying image provenance (cosign, static repo key security/cosign.pub)..."
   CA_FILE=$(mktemp); chmod 600 "$CA_FILE"; printf '%s' "$CA_ROOT" > "$CA_FILE"
-  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" "$REPO_ROOT/scripts/verify-image-provenance.sh" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST"
+  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" "$REPO_ROOT/scripts/verify-image-provenance.sh" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST" \
+    || { rm -f "$CA_FILE"; log_error "image provenance verification FAILED (api) — security gate, aborting (no local-build fallback)"; exit 1; }
   COSIGN_BIN="${COSIGN_BIN:-/tmp/opencode/cosign}"
-  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" COSIGN_PUBLIC_KEY="$REPO_ROOT/security/cosign.pub" "$COSIGN_BIN" verify --key "$REPO_ROOT/security/cosign.pub" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST"
+  REGISTRY_USER="${REG_CREDS%%:*}" REGISTRY_PASSWORD="${REG_CREDS#*:}" SSL_CERT_FILE="$CA_FILE" COSIGN_PUBLIC_KEY="$REPO_ROOT/security/cosign.pub" "$COSIGN_BIN" verify --key "$REPO_ROOT/security/cosign.pub" "$REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST" \
+    || { rm -f "$CA_FILE"; log_error "image provenance verification FAILED (web) — security gate, aborting (no local-build fallback)"; exit 1; }
   rm -f "$CA_FILE"
   log_info "Pulling digest-pinned images on the orchestrator VM..."
   run_on "$ORCHESTRATOR_IP" 'umask 077; cat > /tmp/.regcred' < <(printf '%s' "$REG_CREDS")
@@ -1814,9 +1809,32 @@ else
     && podman pull $REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST \\
     && podman pull $REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST \\
     && podman tag $REGISTRY_INTERNAL/homelab/homelab-orchestrator/api@$API_IMAGE_DIGEST localhost/homelab-orchestrator_api:latest \\
-    && podman tag $REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST localhost/homelab-orchestrator_web:latest"
+    && podman tag $REGISTRY_INTERNAL/homelab/homelab-orchestrator/web@$WEB_IMAGE_DIGEST localhost/homelab-orchestrator_web:latest" \
+    || return 1
   run_on "$ORCHESTRATOR_IP" "podman rmi -f localhost/orchestrator_api:latest 2>/dev/null || true"
   log_info "CI-verified images pulled: api@$API_IMAGE_DIGEST web@$WEB_IMAGE_DIGEST (pipeline $PIPE_ID)"
+}
+
+if [[ "$LOCAL_BUILD" != "true" ]]; then
+  if ! deploy_ci_pinned_images; then
+    log_warn "CI image flow unavailable (fresh cycle / no green self-hosted pipeline yet) — falling back to LOCAL_BUILD"
+    log_warn "digest pinning + provenance verification return once a green main pipeline exists; re-deploy then to consume CI images"
+    LOCAL_BUILD=true
+  fi
+fi
+
+if [[ "$LOCAL_BUILD" == "true" ]]; then
+  log_info "LOCAL_BUILD: building orchestrator images on the target VM from source"
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman rmi -f localhost/homelab-orchestrator_api:latest localhost/orchestrator_api:latest localhost/homelab-orchestrator_web:latest 2>/dev/null || true"
+  log_info "Building orchestrator API image (this may take several minutes)..."
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/api/Dockerfile -t localhost/homelab-orchestrator_api:latest ."
+  log_info "Building orchestrator web image..."
+  run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && BUILDAH_FORMAT=docker podman build --no-cache -f apps/web/Dockerfile -t localhost/homelab-orchestrator_web:latest ."
+  # Every --no-cache build orphans the previous image's layers. Without a
+  # prune the VM disk fills up over successive deploys (observed: 288
+  # dangling images, 23.5 GB, build failed with "no space left on device").
+  log_info "Pruning dangling build images..."
+  run_on "$ORCHESTRATOR_IP" "podman image prune -f"
 fi
 log_info "Stopping old orchestrator containers..."
 run_on "$ORCHESTRATOR_IP" "cd ${ORCHESTRATOR_REPO} && podman stop homelab-web homelab-api homelab-db homelab-redis 2>/dev/null || true"
