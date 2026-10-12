@@ -1405,8 +1405,6 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
     log_warn "Keycloak admin password unavailable — skipping OIDC client setup (GitLab installs without SSO)"
   fi
 
-  issue_registry_cert
-
   cd "$TERRAFORM_DIR/workspaces/gitlab-ce"
   update_workspace_env gitlab-ce
   # shellcheck source=/dev/null
@@ -1449,6 +1447,7 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$GITLAB_CE_IP"
+    issue_registry_cert
 
     log_info "Waiting for GitLab CE to become healthy (first boot runs migrations, this takes minutes)..."
     if run_on "$GITLAB_CE_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080/users/sign_in >/dev/null 2>&1; then echo healthy; exit 0; fi; sleep 10; done; echo timeout; exit 1'"; then
