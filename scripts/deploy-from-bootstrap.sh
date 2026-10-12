@@ -13,8 +13,10 @@ export TF_CLI_ARGS="-no-color"
 export TERM=dumb
 # Use a local plugin cache so Terraform does not have to re-download providers
 # for every workspace (GitHub downloads time out from this VM).
-export TF_PLUGIN_CACHE_DIR="/home/deploy/.terraform.d/plugin-cache"
-mkdir -p "$TF_PLUGIN_CACHE_DIR"
+export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-/home/deploy/.terraform.d/plugin-cache}"
+if [[ "${DRY_RUN:-false}" != "true" ]]; then
+  mkdir -p "$TF_PLUGIN_CACHE_DIR"
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -297,12 +299,12 @@ while [[ $# -gt 0 ]]; do
     --skip-edge)          SKIP_EDGE=true ;;
     --with-infisical)     SKIP_INFISICAL=false ;;
     --skip-gitlab-runner) SKIP_GITLAB_RUNNER=true ;;
-    --plan|--dry-run)     TERRAFORM_ACTION=plan ;;
-    # Build the orchestrator api/web images ON the target VM from source
+    --plan|--dry-run)     TERRAFORM_ACTION=plan ;;    # Build the orchestrator api/web images ON the target VM from source
     # instead of pulling digest-pinned, cosign-verified CI images from the
     # internal registry. Escape hatch for bootstrap-style recoveries where
     # the registry/pipeline is unavailable.
     --local-build)        LOCAL_BUILD=true ;;
+    --dry-run-chain)      DRY_RUN=true ;;
     --help)               ;; # handled above
     *) log_warn "Unknown argument: $1" ;;
   esac
@@ -331,11 +333,13 @@ PM_HOST="${PM_API_URL#https://}"
 PM_HOST="${PM_HOST%%:*}"
 PM_HOST="${PM_HOST%%/*}"
 log_info "Authorizing deploy key on Proxmox host..."
+if [[ "${DRY_RUN:-false}" != "true" ]]; then
 ssh -i /home/deploy/.ssh/homeserver \
     -o StrictHostKeyChecking=accept-new \
     -o UserKnownHostsFile=/dev/null \
     "root@${PM_HOST}" \
     "grep -qF '$(cat /home/deploy/.ssh/id_rsa.pub)' /root/.ssh/authorized_keys 2>/dev/null || echo '$(cat /home/deploy/.ssh/id_rsa.pub)' >> /root/.ssh/authorized_keys"
+fi
 
 # ---------------------------------------------------------------------------
 # 1. OpenBao (conditional)
@@ -426,6 +430,7 @@ if [[ "$SECRETS_BACKEND" == "openbao" ]]; then
   chmod 600 "$OPENBAO_CA"
   ensure_openbao_reader
 fi
+}
 
 put_kv() {
   local key="$1"
@@ -594,8 +599,6 @@ ensure_secret_infra() {
     store_secret_infra "$key" "$value"
     echo "Generated new secret: ${key}"
   fi
-}
-
 }
 
 # ---------------------------------------------------------------------------
@@ -991,6 +994,35 @@ RB
   log_info "Self-hosted GitLab bootstrap complete (group token + runner tokens minted, user password in ${SECRETS_BACKEND})"
 }
 
+
+# ---------------------------------------------------------------------------
+# DRY_RUN: exercise the full chain logic (phase DAG, conditionals, the
+# CI->LOCAL_BUILD fallback, ordering) without touching infrastructure.
+# Stubs every remote op: terraform, ssh, rsync, scp. Empty outputs fall
+# through the existing fallbacks. Used by scripts/check-deploy-chain.sh and
+# CI — never set this on a real deploy.
+# ---------------------------------------------------------------------------
+if [[ "${DRY_RUN:-false}" == "true" ]]; then
+  log_warn "DRY_RUN=true — terraform/ssh/rsync/scp calls are stubbed; no infrastructure is touched"
+  terraform_init() { echo "[dry-run] terraform init (${PWD})"; }
+  terraform_run() { echo "[dry-run] terraform ${TERRAFORM_ACTION} (${PWD}) $*"; }
+  run_on() { echo "[dry-run] run_on $*"; return 0; }
+  ssh() { echo "[dry-run] ssh $*"; return 0; }
+  scp() { echo "[dry-run] scp $*"; return 0; }
+  rsync() { echo "[dry-run] rsync $*"; return 0; }
+  # The vault is unreachable in a dry run: reads return empty (exercising the
+  # fresh-cycle code paths — mint-on-demand, LOCAL_BUILD fallback) and writes
+  # are swallowed.
+  get_kv() { echo ""; return 0; }
+  get_kv_infra() { echo ""; return 0; }
+  fetch_secret() { echo ""; return 0; }
+  fetch_secret_infra() { echo ""; return 0; }
+  put_kv() { return 0; }
+  put_kv_infra() { return 0; }
+  store_secret() { return 0; }
+  store_secret_infra() { return 0; }
+  put_bws_secret() { return 0; }
+fi
 
 # OpenBao must be up before any secret reads (the platform-secrets section
 # below and every phase batch).
@@ -2437,18 +2469,39 @@ fi
 # ---------------------------------------------------------------------------
 # Phase execution plan
 #
-# Independent phases run in parallel batches (per-phase logs keep the output
-# debuggable — this is what saved us during the 2026-10-12 bring-up). Tier
-# dependencies:
-#   foundation: needs OpenBao (secrets) only
-#   git-stack:  GitLab CE + Traefik need step-ca from the foundation tier
-#   consumers:  orchestrator needs GitLab (creds/pipeline) + PostgreSQL/Redis;
-#               the GitLab runners register against the GitLab CE tier
+# Declarative phase DAG: "name:dep1 dep2" (empty deps = foundation tier).
+# Tiers are computed by topological leveling each run, so independent phases
+# execute in parallel batches (per-phase logs keep the output debuggable —
+# this is what saved us during the 2026-10-12 bring-up). Cross-tier deps:
+#   - gitlab_ce/traefik need step_ca (registry/cert signing)
+#   - orchestrator needs gitlab_ce (registry creds/pipeline) + postgresql_ha
+#     and redis (external datastores)
+#   - gitlab_runner registers against gitlab_ce
 # Concurrent terraform inits share the plugin cache; terraform serializes on
 # its cache lock, warm caches make this a non-issue in practice.
+# scripts/check-deploy-chain.sh asserts this DAG stays in sync with the
+# phase functions and that the dry-run completes.
 # ---------------------------------------------------------------------------
-PHASE_LOG_DIR="/home/deploy/phase-logs-$(date +%Y%m%d-%H%M%S)"
+PHASE_LOG_DIR="${DEPLOY_PHASE_LOG_DIR:-/home/deploy}/phase-logs-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$PHASE_LOG_DIR"
+
+PHASE_DAG=(
+  "postgresql_ha:"
+  "redis:"
+  "monitoring:"
+  "step_ca:"
+  "powerdns:"
+  "wireguard:"
+  "argocd:"
+  "ceph_rgw:"
+  "edge:"
+  "keycloak:"
+  "infisical:"
+  "gitlab_ce:step_ca"
+  "traefik:step_ca"
+  "orchestrator:gitlab_ce postgresql_ha redis"
+  "gitlab_runner:gitlab_ce"
+)
 
 run_phase_batch() {
   local batch_name="$1"; shift
@@ -2472,15 +2525,61 @@ run_phase_batch() {
   return "$fail"
 }
 
-if [[ "$TERRAFORM_ACTION" == "apply" ]]; then  run_phase_batch foundation postgresql_ha redis monitoring step_ca powerdns wireguard argocd ceph_rgw edge keycloak infisical || exit 1
-  run_phase_batch git-stack gitlab_ce traefik || exit 1
-  run_phase_batch consumers orchestrator gitlab_runner || exit 1
-else
-  # plan mode stays sequential: per-phase plans read better than interleaved
-  for ph in postgresql_ha redis monitoring step_ca powerdns wireguard argocd ceph_rgw edge keycloak infisical gitlab_ce traefik orchestrator gitlab_runner; do
-    "phase_${ph}" || exit 1
+# Kahn-style leveling: schedule every phase whose deps are all scheduled,
+# one tier per iteration. Prints one tier per line (space-separated phases).
+# Returns non-zero on a cycle or an unknown dependency.
+compute_phase_tiers() {
+  local -A scheduled=()
+  local -a remaining=("${PHASE_DAG[@]}")
+  local -a tier deparr
+  local entry name deps d all_met i
+  while [[ "${#remaining[@]}" -gt 0 ]]; do
+    tier=()
+    for entry in "${remaining[@]}"; do
+      name="${entry%%:*}"
+      deps="${entry#*:}"
+      deparr=()
+      read -ra deparr <<< "$deps"
+      all_met=true
+      for d in "${deparr[@]}"; do
+        [[ -n "${scheduled[$d]:-}" ]] || all_met=false
+      done
+      $all_met && tier+=("$name")
+    done
+    [[ "${#tier[@]}" -eq 0 ]] && return 1
+    for name in "${tier[@]}"; do
+      scheduled[$name]=1
+      for i in "${!remaining[@]}"; do
+        [[ "${remaining[$i]%%:*}" == "$name" ]] && unset "remaining[$i]"
+      done
+    done
+    remaining=("${remaining[@]}")
+    printf '%s\n' "${tier[*]}"
   done
-fi
+  return 0
+}
+
+execute_phase_plan() {
+  local tiers_text tier n=0 entry name
+  if [[ "$TERRAFORM_ACTION" != "apply" ]]; then
+    # plan mode stays sequential: per-phase plans read better than interleaved
+    for entry in "${PHASE_DAG[@]}"; do
+      name="${entry%%:*}"
+      "phase_${name}" || return 1
+    done
+    return 0
+  fi
+  tiers_text=$(compute_phase_tiers) || { log_error "phase DAG has a cycle or an unknown dependency"; return 1; }
+  while IFS= read -r tier; do
+    [[ -z "$tier" ]] && continue
+    n=$((n + 1))
+    # shellcheck disable=SC2086
+    run_phase_batch "tier-${n}" $tier || return 1
+  done <<< "$tiers_text"
+  return 0
+}
+
+execute_phase_plan || exit 1
 
 # ---------------------------------------------------------------------------
 # 15. Optional orchestrator auto-configuration

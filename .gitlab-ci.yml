@@ -93,6 +93,16 @@ script-lint:
     - apk add --no-cache bash
     - scripts/ci-script-lint.sh
 
+# Structural guards for the deploy chain: DAG consistency, memory floor, and
+# an end-to-end DRY_RUN (every remote op stubbed) so fresh-cycle failure
+# modes surface in CI instead of on the next full deploy.
+deploy-chain-check:
+  stage: validate
+  image: alpine:3.21
+  script:
+    - apk add --no-cache bash curl jq openssl python3
+    - scripts/check-deploy-chain.sh
+
 typecheck:
   stage: validate
   <<: *node-setup

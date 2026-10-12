@@ -13,11 +13,14 @@ report() {
 }
 
 # --- 1. syntax: every shell script must parse -------------------------------
+# homelab-core is scanned too when checked out next to this repo (dev machine
+# and the bootstrap); in CI it is not cloned, so this silently no-ops there.
 while IFS= read -r f; do
   if ! bash -n "$f" 2>/dev/null; then
     report FAIL "syntax error: $f"
   fi
-done < <(find scripts infrastructure/terraform -name '*.sh' -type f 2>/dev/null)
+done < <(find scripts infrastructure/terraform ../homelab-core/infrastructure \
+  -name '*.sh' -type f 2>/dev/null)
 
 # --- 2. swallowed critical commands ------------------------------------------
 # `|| true` (or `|| :`) right after a command whose failure must be loud.
