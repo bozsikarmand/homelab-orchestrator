@@ -55,6 +55,12 @@ module "gitlab_ce_vm" {
   fde_recovery_passphrase = random_password.fde_recovery.result
 }
 
+variable "registry_certs_dir" {
+  description = "Bootstrap-side registry cert dir (deploy-from-bootstrap exports it before the apply)"
+  type        = string
+  default     = ""
+}
+
 module "provisioner_gitlab_ce" {
   source     = "../../../../../homelab-core/infrastructure/terraform/modules/provisioner-gitlab-ce"
   depends_on = [module.gitlab_ce_vm]
@@ -86,7 +92,9 @@ module "provisioner_gitlab_ce" {
   restic_password          = var.restic_password
   restic_aws_access_key_id = var.restic_aws_access_key_id
   restic_aws_secret_access_key = var.restic_aws_secret_access_key
+  registry_certs_dir = var.registry_certs_dir
 }
+
 
 output "vm_ip" {
   value = module.gitlab_ce_vm.ip_address

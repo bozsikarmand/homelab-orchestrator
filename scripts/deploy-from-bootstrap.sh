@@ -1306,21 +1306,29 @@ fi
 issue_registry_cert() {
   [[ "$SKIP_STEP_CA" == "true" || "$SKIP_GITLAB_CE" == "true" ]] && return 0
   local reg_name="registry.gitlab.${DOMAIN}"
-  local cert_dir="/opt/gitlab-ce/config/registry-certs"
-  if run_on "$GITLAB_CE_IP" "sudo test -s $cert_dir/registry.crt" 2>/dev/null; then
-    log_info "Registry TLS cert already present"
+  # Bootstrap-side issuance: the install provisions nginx with these certs,
+  # so they must exist BEFORE the workspace apply — generating on the GitLab
+  # VM is impossible (the VM is created by that same apply). Key+CSR local,
+  # signed by step-ca over ssh; the workspace pushes the files via its
+  # registry_certs_dir file provisioner.
+  local cert_dir="/home/deploy/gitlab-registry-certs"
+  mkdir -p "$cert_dir"; chmod 700 "$cert_dir"
+  if [[ -s "$cert_dir/registry.crt" && -s "$cert_dir/registry.key" ]]; then
+    log_info "Registry TLS cert already present ($cert_dir)"
     return 0
   fi
-  log_info "Issuing registry TLS cert for $reg_name (step-ca)..."
-  run_on "$GITLAB_CE_IP" "sudo bash -c 'umask 077; mkdir -p $cert_dir; openssl genrsa -out $cert_dir/registry.key 2048 >/dev/null 2>&1; printf "%s\n" "[req]" "distinguished_name = dn" "req_extensions = ext" "prompt = no" "[dn]" "CN = $reg_name" "O = Homelab" "C = HU" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth" > /tmp/registry.cnf; openssl req -new -key $cert_dir/registry.key -out /tmp/registry.csr -config /tmp/registry.cnf' && sudo cat /tmp/registry.csr" > /tmp/registry.csr.$$ || { log_error "registry CSR generation failed"; return 1; }
-  run_on "$STEP_CA_IP" 'umask 077; cat > /tmp/registry.csr' < /tmp/registry.csr.$$ || { rm -f /tmp/registry.csr.$$; log_error "CSR transfer to step-ca failed"; return 1; }
-  rm -f /tmp/registry.csr.$$
-  run_on "$STEP_CA_IP" "sudo bash -c 'openssl x509 -req -in /tmp/registry.csr -CA /opt/step-ca/certs/intermediate_ca.crt -CAkey /opt/step-ca/secrets/intermediate_ca_key -passin file:/opt/step-ca/secrets/password -CAcreateserial -out /tmp/registry.crt -days 730 -extensions ext -extfile <(printf "%s\n" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth")' && cat /tmp/registry.crt" > /tmp/registry.crt.$$ || { log_error "registry cert signing failed"; return 1; }
+  log_info "Issuing registry TLS cert for $reg_name (step-ca, bootstrap-side)..."
+  ( umask 077
+    openssl genrsa -out "$cert_dir/registry.key" 2048 >/dev/null 2>&1
+    printf '%s\n' "[req]" "distinguished_name = dn" "req_extensions = ext" "prompt = no" "[dn]" "CN = $reg_name" "O = Homelab" "C = HU" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth" > "$cert_dir/registry.cnf"
+    openssl req -new -key "$cert_dir/registry.key" -out "$cert_dir/registry.csr" -config "$cert_dir/registry.cnf" )
+  run_on "$STEP_CA_IP" 'umask 077; cat > /tmp/registry.csr' < "$cert_dir/registry.csr" || { rm -rf "$cert_dir"; log_error "CSR transfer to step-ca failed"; return 1; }
+  run_on "$STEP_CA_IP" "sudo bash -c 'openssl x509 -req -in /tmp/registry.csr -CA /opt/step-ca/certs/intermediate_ca.crt -CAkey /opt/step-ca/secrets/intermediate_ca_key -passin file:/opt/step-ca/secrets/password -CAcreateserial -out /tmp/registry.crt -days 730 -extensions ext -extfile <(printf "%s\n" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth")' && cat /tmp/registry.crt" > "$cert_dir/registry.crt" || { rm -rf "$cert_dir"; log_error "registry cert signing failed"; return 1; }
   # chain: leaf + intermediate, so LAN clients verify with only the root
-  run_on "$STEP_CA_IP" 'sudo cat /opt/step-ca/certs/intermediate_ca.crt' >> /tmp/registry.crt.$$
-  run_on "$GITLAB_CE_IP" 'umask 077; cat > /tmp/registry.chain' < /tmp/registry.crt.$$ || { rm -f /tmp/registry.crt.$$; log_error "cert transfer failed"; return 1; }
-  rm -f /tmp/registry.crt.$$
-  run_on "$GITLAB_CE_IP" "sudo cp /tmp/registry.chain $cert_dir/registry.crt && sudo chmod 600 $cert_dir/registry.key && rm -f /tmp/registry.chain /tmp/registry.csr /tmp/registry.cnf" && log_info "Registry TLS cert installed"
+  run_on "$STEP_CA_IP" 'sudo cat /opt/step-ca/certs/intermediate_ca.crt' >> "$cert_dir/registry.crt"
+  rm -f "$cert_dir/registry.csr" "$cert_dir/registry.cnf"
+  chmod 600 "$cert_dir/registry.key"
+  log_info "Registry TLS cert issued into $cert_dir"
 }
 
 # 7a. GitLab CE (source-of-truth git server)
@@ -1415,6 +1423,9 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
     log_warn "Keycloak admin password unavailable — skipping OIDC client setup (GitLab installs without SSO)"
   fi
 
+  issue_registry_cert
+  export TF_VAR_registry_certs_dir="/home/deploy/gitlab-registry-certs"
+
   cd "$TERRAFORM_DIR/workspaces/gitlab-ce"
   update_workspace_env gitlab-ce
   # shellcheck source=/dev/null
@@ -1457,7 +1468,6 @@ if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
 
   if [[ "$TERRAFORM_ACTION" == "apply" ]]; then
     wait_for_ssh "$GITLAB_CE_IP"
-    issue_registry_cert
 
     log_info "Waiting for GitLab CE to become healthy (first boot runs migrations, this takes minutes)..."
     if run_on "$GITLAB_CE_IP" "bash -c 'for i in {1..120}; do if curl -fsS http://localhost:8080/users/sign_in >/dev/null 2>&1; then echo healthy; exit 0; fi; sleep 10; done; echo timeout; exit 1'"; then
