@@ -16,7 +16,7 @@ set -uo pipefail
 
 MIRROR_ROOT="${MIRROR_ROOT:-/var/lib/repo-mirrors}"
 REPOS_FILE="${REPOS_FILE:-/etc/homelab/mirror-repos.conf}"
-LOCK_DIR="${LOCK_DIR:-/var/lib/repo-mirrors/.locks}"
+LOCK_DIR="${LOCK_DIR:-${MIRROR_ROOT}/.locks}"
 LOG_PREFIX="$(date '+%F %T')"
 
 mkdir -p "$MIRROR_ROOT" "$LOCK_DIR"

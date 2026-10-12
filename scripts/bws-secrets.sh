@@ -84,6 +84,10 @@ FILES=(
   "homelab-ssh-terraform-deploy:$HOME/.ssh/terraform-deploy:600"
   "homelab-ssh-github-mirror-deploy:$HOME/.ssh/github-mirror-deploy:600"
   "homelab-ssh-gitlab-homelab:$HOME/.ssh/gitlab-homelab:600"
+  # Read-only deploy key used by scripts/mirror-sync.sh on the runner VM to
+  # READ from the internal GitLab (security-follow-ups #5): dedicated,
+  # read_repository only, never the operator's key.
+  "homelab-ssh-homelab-mirror:$HOME/.ssh/homelab-mirror:600"
   # Personal MAIN identity keys (github-auth, gitlab-auth) deliberately stay
   # OFF the BWS round-trip: a leaked BWS/machine token must never open the
   # operator's personal GitHub/GitLab accounts, and human-login re-issuance
