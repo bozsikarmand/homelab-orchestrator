@@ -20,7 +20,7 @@ module "wireguard_vm" {
   cloud_init_ssh_keys   = var.ssh_public_keys
   cloud_init_user_data  = module.cloud_init_wireguard.user_data
   cpu_cores             = 1
-  memory_mb             = 1024
+  memory_mb             = 2048
   disk_size             = "40G"
   cloud_image_datastore = var.cloud_image_datastore
   cloud_init_datastore  = var.cloud_init_datastore
