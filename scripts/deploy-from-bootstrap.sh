@@ -1281,6 +1281,38 @@ else
 fi
 
 
+# ---------------------------------------------------------------------------
+# Registry TLS for the LAN-facing registry name. The docker CLI in CI job
+# containers only falls back to plain HTTP for localhost, so CI pushes need
+# a real cert; step-ca (deployed earlier in this run) signs it. Runs BEFORE
+# the gitlab-ce workspace: install-gitlab-ce.sh references the cert paths in
+# gitlab.rb, so the files must exist before its reconfigure. The CA private
+# key never leaves the step-ca VM; only the CSR crosses.
+# The SAN carries BOTH the public DNS name and the internal IP: CI jobs reach
+# the registry as 192.168.100.116:5050 (HL_INTERNAL_REGISTRY — the public
+# name only resolves to the CF Access edge, which job containers cannot
+# pass), and Go clients fail TLS on an IP whose cert has no IP SAN
+# (first-real-run failure of the container jobs, 2026-09-30).
+issue_registry_cert() {
+  [[ "$SKIP_STEP_CA" == "true" || "$SKIP_GITLAB_CE" == "true" ]] && return 0
+  local reg_name="registry.gitlab.${DOMAIN}"
+  local cert_dir="/opt/gitlab-ce/config/registry-certs"
+  if run_on "$GITLAB_CE_IP" "sudo test -s $cert_dir/registry.crt" 2>/dev/null; then
+    log_info "Registry TLS cert already present"
+    return 0
+  fi
+  log_info "Issuing registry TLS cert for $reg_name (step-ca)..."
+  run_on "$GITLAB_CE_IP" "sudo bash -c 'umask 077; mkdir -p $cert_dir; openssl genrsa -out $cert_dir/registry.key 2048 >/dev/null 2>&1; printf "%s\n" "[req]" "distinguished_name = dn" "req_extensions = ext" "prompt = no" "[dn]" "CN = $reg_name" "O = Homelab" "C = HU" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth" > /tmp/registry.cnf; openssl req -new -key $cert_dir/registry.key -out /tmp/registry.csr -config /tmp/registry.cnf' && sudo cat /tmp/registry.csr" > /tmp/registry.csr.$$ || { log_error "registry CSR generation failed"; return 1; }
+  run_on "$STEP_CA_IP" 'umask 077; cat > /tmp/registry.csr' < /tmp/registry.csr.$$ || { rm -f /tmp/registry.csr.$$; log_error "CSR transfer to step-ca failed"; return 1; }
+  rm -f /tmp/registry.csr.$$
+  run_on "$STEP_CA_IP" "sudo bash -c 'openssl x509 -req -in /tmp/registry.csr -CA /opt/step-ca/certs/intermediate_ca.crt -CAkey /opt/step-ca/secrets/intermediate_ca_key -passin file:/opt/step-ca/secrets/password -CAcreateserial -out /tmp/registry.crt -days 730 -extensions ext -extfile <(printf "%s\n" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth")' && cat /tmp/registry.crt" > /tmp/registry.crt.$$ || { log_error "registry cert signing failed"; return 1; }
+  # chain: leaf + intermediate, so LAN clients verify with only the root
+  run_on "$STEP_CA_IP" 'sudo cat /opt/step-ca/certs/intermediate_ca.crt' >> /tmp/registry.crt.$$
+  run_on "$GITLAB_CE_IP" 'umask 077; cat > /tmp/registry.chain' < /tmp/registry.crt.$$ || { rm -f /tmp/registry.crt.$$; log_error "cert transfer failed"; return 1; }
+  rm -f /tmp/registry.crt.$$
+  run_on "$GITLAB_CE_IP" "sudo cp /tmp/registry.chain $cert_dir/registry.crt && sudo chmod 600 $cert_dir/registry.key && rm -f /tmp/registry.chain /tmp/registry.csr /tmp/registry.cnf" && log_info "Registry TLS cert installed"
+}
+
 # 7a. GitLab CE (source-of-truth git server)
 # ---------------------------------------------------------------------------
 if [[ "$SKIP_GITLAB_CE" != "true" ]]; then
@@ -2044,37 +2076,6 @@ else
   log_info "Skipping Ceph RGW (--skip-ceph-rgw)"
 fi
 
-# ---------------------------------------------------------------------------
-# Registry TLS for the LAN-facing registry name. The docker CLI in CI job
-# containers only falls back to plain HTTP for localhost, so CI pushes need
-# a real cert; step-ca (deployed earlier in this run) signs it. Runs BEFORE
-# the gitlab-ce workspace: install-gitlab-ce.sh references the cert paths in
-# gitlab.rb, so the files must exist before its reconfigure. The CA private
-# key never leaves the step-ca VM; only the CSR crosses.
-# The SAN carries BOTH the public DNS name and the internal IP: CI jobs reach
-# the registry as 192.168.100.116:5050 (HL_INTERNAL_REGISTRY — the public
-# name only resolves to the CF Access edge, which job containers cannot
-# pass), and Go clients fail TLS on an IP whose cert has no IP SAN
-# (first-real-run failure of the container jobs, 2026-09-30).
-issue_registry_cert() {
-  [[ "$SKIP_STEP_CA" == "true" || "$SKIP_GITLAB_CE" == "true" ]] && return 0
-  local reg_name="registry.gitlab.${DOMAIN}"
-  local cert_dir="/opt/gitlab-ce/config/registry-certs"
-  if run_on "$GITLAB_CE_IP" "sudo test -s $cert_dir/registry.crt" 2>/dev/null; then
-    log_info "Registry TLS cert already present"
-    return 0
-  fi
-  log_info "Issuing registry TLS cert for $reg_name (step-ca)..."
-  run_on "$GITLAB_CE_IP" "sudo bash -c 'umask 077; mkdir -p $cert_dir; openssl genrsa -out $cert_dir/registry.key 2048 >/dev/null 2>&1; printf "%s\n" "[req]" "distinguished_name = dn" "req_extensions = ext" "prompt = no" "[dn]" "CN = $reg_name" "O = Homelab" "C = HU" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth" > /tmp/registry.cnf; openssl req -new -key $cert_dir/registry.key -out /tmp/registry.csr -config /tmp/registry.cnf' && sudo cat /tmp/registry.csr" > /tmp/registry.csr.$$ || { log_error "registry CSR generation failed"; return 1; }
-  run_on "$STEP_CA_IP" 'umask 077; cat > /tmp/registry.csr' < /tmp/registry.csr.$$ || { rm -f /tmp/registry.csr.$$; log_error "CSR transfer to step-ca failed"; return 1; }
-  rm -f /tmp/registry.csr.$$
-  run_on "$STEP_CA_IP" "sudo bash -c 'openssl x509 -req -in /tmp/registry.csr -CA /opt/step-ca/certs/intermediate_ca.crt -CAkey /opt/step-ca/secrets/intermediate_ca_key -passin file:/opt/step-ca/secrets/password -CAcreateserial -out /tmp/registry.crt -days 730 -extensions ext -extfile <(printf "%s\n" "[ext]" "subjectAltName = DNS:$reg_name,IP:$GITLAB_CE_IP" "keyUsage = digitalSignature, keyEncipherment" "extendedKeyUsage = serverAuth")' && cat /tmp/registry.crt" > /tmp/registry.crt.$$ || { log_error "registry cert signing failed"; return 1; }
-  # chain: leaf + intermediate, so LAN clients verify with only the root
-  run_on "$STEP_CA_IP" 'sudo cat /opt/step-ca/certs/intermediate_ca.crt' >> /tmp/registry.crt.$$
-  run_on "$GITLAB_CE_IP" 'umask 077; cat > /tmp/registry.chain' < /tmp/registry.crt.$$ || { rm -f /tmp/registry.crt.$$; log_error "cert transfer failed"; return 1; }
-  rm -f /tmp/registry.crt.$$
-  run_on "$GITLAB_CE_IP" "sudo cp /tmp/registry.chain $cert_dir/registry.crt && sudo chmod 600 $cert_dir/registry.key && rm -f /tmp/registry.chain /tmp/registry.csr /tmp/registry.cnf" && log_info "Registry TLS cert installed"
-}
 
 
 # ---------------------------------------------------------------------------
