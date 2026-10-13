@@ -52,8 +52,9 @@ remain the live origin until every phase below is verified.
 
 3. **Mirrors on** —
    - local → gitlab.com: per-project **Remote mirrors** (push mirror) in the
-     local GitLab project settings; auth with a gitlab.com project access
-     token (write_repository) stored server-side.
+     local GitLab project settings; auth with a gitlab.com **deploy token**
+     (write_repository) stored server-side. Wired by
+     `scripts/setup-gitlabcom-mirrors.sh` (idempotent).
    - local → GitHub: `scripts/mirror-sync.sh` from cron on the runner VM
      (SSH deploy keys, write, one per GitHub repo; `/etc/homelab/mirror-repos.conf`
      maps `local-group/repo → github-org/repo`).
