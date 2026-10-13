@@ -145,12 +145,29 @@ entries), or get the issuer allowlisted. Note the CF Access apps bypassing
   first-real-run fixes (bash/git on alpine, musl toolchain, yaml
   colon-space, e2e setup idempotency).
 
-## 5. Mirror read credential on the runner VM (opened 2026-10-09)
+## 5. Mirror read credential on the runner VM — IMPLEMENTED (GitLab side) 2026-10-12
 
 `scripts/mirror-sync.sh` runs from cron on a runner VM (untrusted CI jobs
 share that host class) and reads the PRIMARY GitLab over SSH. It must use a
 dedicated READ-ONLY deploy key (`homelab-mirror`) on the internal GitLab —
-not a write key, never the operator's. Post-deploy verification: check which
-key the cron uses on the runner VM; if not read-only-dedicated, create the
-deploy key via the GitLab API, install it on the runner VM, repoint the cron,
-and add the key to the BWS round-trip (machine key).
+not a write key, never the operator's.
+
+Done 2026-10-12: dedicated `homelab-mirror` ed25519 keypair generated,
+registered as a `read_repository` deploy key (`can_push=false`) on
+`homelab/homelab-core` + `homelab/homelab-orchestrator`, installed on the
+general runner VM (115) at `/home/deploy/.ssh/homelab-mirror` with an ssh
+`Host gitlab-mirror` alias, cron every 15 min as the deploy user
+(`REPOS_FILE=/home/deploy/mirror/mirror-repos.conf`,
+`MIRROR_ROOT=/home/deploy/repo-mirrors`). The private key is in the BWS
+round-trip (`homelab-ssh-homelab-mirror` in `scripts/bws-secrets.sh`).
+Verified: GitLab auth answers "Server accepts key".
+
+Pending operator step (GitHub side, not a security gap): the
+`github-mirror-deploy` WRITE deploy key is no longer registered on the
+GitHub repos, so the push leg fails until the public key is re-added to
+`bozsikarmand/homelab-core` and `bozsikarmand/homelab-orchestrator`
+(Settings → Deploy keys, allow write access). The current public key is at
+`~/.ssh/github-mirror-deploy.pub` on the workstation (open the file to copy
+it — never paste key material from chat history; the pair was rotated on
+2026-10-12 after the previous public half landed in the transcript). The
+cron self-heals on the next tick once the key lands.

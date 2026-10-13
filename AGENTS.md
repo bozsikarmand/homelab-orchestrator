@@ -27,6 +27,11 @@ codebase production-quality. The docs are the source of truth: read
   chat, logs, or command output — not even truncated. Length/hash/≤4-char
   prefixes only. A partial leak of a high-entropy secret is still a leak:
   rotate, don't truncate-trust.
+- Never print key material of ANY kind into chat/history — public keys
+  included. Fingerprints (sha256) are the only acceptable identifier. Key
+  content travels in files (chmod 600) or clipboard-by-file; the human opens
+  the file. (Rule learned 2026-10-13 after a deploy-key PUBLIC half was
+  pasted into the transcript and a repo doc.)
 - Move secrets in files (`chmod 600`), stdin, or rsync — never on command
   lines.
 - If a secret leaks anyway: say so immediately and rotate (new → distribute →
