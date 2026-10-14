@@ -692,7 +692,7 @@ as
     select u.email_address, u.id into l_email, l_user_id
     from lib_token t
     join lib_users u on t.user_id = u.id
-    where t.token = p_token
+    where t.token = rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(p_token), dbms_crypto.hash_sh256))
       and t.is_active = true
       and t.expires_on > systimestamp
       and t.action = 'EMAIL_MFA';

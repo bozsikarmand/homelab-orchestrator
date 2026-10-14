@@ -1048,7 +1048,10 @@ as
     update lib_token
     set apex_session_id = p_apex_session_id
       , short_code      = l_short_code
-    where user_id = p_user_id and token = l_token and is_active = true;
+    where user_id = p_user_id
+      -- lib_token stores the SHA-256 hash of the raw token (see generate_token)
+      and token = rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(l_token), dbms_crypto.hash_sh256))
+      and is_active = true;
 
     -- Get user email and locale
     select email_address, nvl(locale, 'hu') into l_email, l_locale
@@ -1078,7 +1081,7 @@ as
     -- Find valid token
     select user_id, apex_session_id into l_user_id, l_session_id
     from lib_token
-    where token = p_token
+    where token = rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(p_token), dbms_crypto.hash_sh256))
       and is_active = true
       and expires_on > systimestamp
       and action = 'EMAIL_MFA';
@@ -1086,7 +1089,7 @@ as
     -- Invalidate the token
     update lib_token
     set is_active = false, used_at = systimestamp
-    where token = p_token;
+    where token = rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(p_token), dbms_crypto.hash_sh256));
 
     -- Mark session as MFA-verified
     mark_session_mfa_verified(l_session_id);
