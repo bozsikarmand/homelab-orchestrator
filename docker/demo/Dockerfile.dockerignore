@@ -1,0 +1,23 @@
+# Build-context filter for docker/demo/Dockerfile only (BuildKit picks up
+# <Dockerfile>.dockerignore). Unlike the root .dockerignore it keeps the whole
+# workspace (scripts, packages/cli, e2e stubs) so the lockfile install works.
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+.git
+.mcp.json
+.claude
+.env
+.env.*
+!.env.example
+!.env.dev.example
+secrets/*
+**/*.tfvars
+**/*.tfstate
+**/*.tfstate.*
+**/.terraform
+*.log
+*.zip

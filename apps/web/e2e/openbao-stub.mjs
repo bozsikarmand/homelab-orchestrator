@@ -14,8 +14,9 @@
 // the e2e-tests CI job (and by docker/demo/api-start.sh in the demo stack)
 // before the API starts.
 //
-// STUB_HOST / STUB_PORT override the bind address: the reviewer demo stack
-// (docker-compose.demo.yml) runs this stub in its own container on 0.0.0.0.
+// STUB_HOST / STUB_PORT override the bind address (default loopback), e.g.
+// to run the stub in its own container. The reviewer demo stack
+// (docker/demo/start.sh) uses the defaults, like the CI job.
 import http from 'node:http';
 import { URL } from 'node:url';
 

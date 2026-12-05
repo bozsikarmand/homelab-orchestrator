@@ -1,0 +1,71 @@
+# Reviewer demo stack: runs the orchestrator locally with NO real
+# infrastructure. Proxmox and OpenBao are replaced by the e2e stubs, the
+# setup wizard is completed by scripts/demo-seed.mjs, and all values below are
+# demo-only placeholders (not credentials).
+#
+#   docker compose -f docker-compose.demo.yml up -d --build
+#   open http://localhost:18080   (log in as demo@example.com)
+#   docker compose -f docker-compose.demo.yml down -v
+#
+# Host ports are bound to 127.0.0.1 and can be changed with DEMO_WEB_PORT and
+# DEMO_API_PORT. Set DEMO_SEED=false to click through the setup wizard
+# yourself (provider endpoint: http://127.0.0.1:18006, any token values).
+#
+# For day-to-day development against a live source tree use
+# docker-compose.dev.yml instead; for production, docker-compose.yml.
+name: homelab-demo
+
+services:
+  postgres:
+    # postgres:16-alpine
+    image: postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
+    environment:
+      POSTGRES_USER: orchestrator
+      POSTGRES_PASSWORD: demo-only-not-a-secret
+      POSTGRES_DB: homelab_demo
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U orchestrator -d homelab_demo']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    # redis:7-alpine
+    image: redis:7-alpine@sha256:9702d01c1f10c3ea9f48211b4362e44f154ff02d063e6f7268eba804059f53bf
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  orchestrator:
+    image: homelab-orchestrator-demo:local
+    build:
+      context: .
+      dockerfile: docker/demo/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://orchestrator:demo-only-not-a-secret@postgres:5432/homelab_demo
+      REDIS_URL: redis://redis:6379
+      # Demo-only placeholders, >= 32 chars so the startup checks pass.
+      JWT_SECRET: demo-only-jwt-secret-not-for-production-use
+      API_KEY_HASH_SECRET: demo-only-api-key-hash-secret-not-for-production
+      RESTIC_PASSWORD: demo-only-restic-password-not-for-production
+      CORS_ORIGIN: http://localhost:${DEMO_WEB_PORT:-18080}
+      ORCHESTRATOR_PUBLIC_URL: http://localhost:${DEMO_WEB_PORT:-18080}
+      DEMO_SEED: ${DEMO_SEED:-true}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-demo@example.com}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-demo-reviewer-only-2026}
+    ports:
+      - '127.0.0.1:${DEMO_WEB_PORT:-18080}:8080'
+      - '127.0.0.1:${DEMO_API_PORT:-13001}:3001'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/health/live || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
