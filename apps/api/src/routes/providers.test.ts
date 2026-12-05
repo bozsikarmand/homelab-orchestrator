@@ -122,12 +122,14 @@ describe('POST /api/providers (F-P8-007)', () => {
       disconnect: vi.fn(),
     });
 
-    const res = await request(app).post('/providers').send({
-      orgId: 'org-1',
-      type: 'PROXMOX',
-      name: 'pve',
-      credentials: { endpoint: 'https://pve:8006', tokenId: 'x', tokenSecret: 'y' },
-    });
+    const res = await request(app)
+      .post('/providers')
+      .send({
+        orgId: 'org-1',
+        type: 'PROXMOX',
+        name: 'pve',
+        credentials: { endpoint: 'https://pve:8006', tokenId: 'x', tokenSecret: 'y' },
+      });
 
     expect(res.status).toBe(201);
     expect(mockProviderRepo.create).toHaveBeenCalledWith(
@@ -147,12 +149,14 @@ describe('POST /api/providers (F-P8-007)', () => {
       disconnect: vi.fn(),
     });
 
-    const res = await request(app).post('/providers').send({
-      orgId: 'org-1',
-      type: 'PROXMOX',
-      name: 'pve-down',
-      credentials: { endpoint: 'https://pve:8006' },
-    });
+    const res = await request(app)
+      .post('/providers')
+      .send({
+        orgId: 'org-1',
+        type: 'PROXMOX',
+        name: 'pve-down',
+        credentials: { endpoint: 'https://pve:8006' },
+      });
 
     expect(res.status).toBe(201);
     expect(mockProviderRepo.create).toHaveBeenCalledWith(

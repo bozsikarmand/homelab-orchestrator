@@ -24,7 +24,10 @@ function getAllowedProviderRegions(): string[] {
     .filter(Boolean);
 }
 
-const credentialsSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
+const credentialsSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean(), z.null()])
+);
 
 /**
  * Proxmox node-scoped API calls (storage pools, VM ID allocation, deploys)
@@ -39,7 +42,9 @@ async function ensureDefaultNode(
   if (type !== 'PROXMOX' || credentials.defaultNode) return credentials;
   const infra = createProvider(type, credentials);
   try {
-    const nodes = await (infra as { listNodes?: () => Promise<Array<{ name?: string }>> }).listNodes?.();
+    const nodes = await (
+      infra as { listNodes?: () => Promise<Array<{ name?: string }>> }
+    ).listNodes?.();
     const first = nodes?.[0]?.name;
     if (first) return { ...credentials, defaultNode: String(first) };
   } catch {
