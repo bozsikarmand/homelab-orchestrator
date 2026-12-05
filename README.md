@@ -97,9 +97,24 @@ git clone https://github.com/bozsikarmand/homelab-core.git ../homelab-core
 scripts/tofu-validate.sh       # needs OpenTofu (or TOFU=terraform)
 ```
 
-**Playwright e2e** against the stubs: see the `e2e` job in
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml), which runs the same
-steps as the GitLab `e2e-tests` job on a stock Ubuntu runner.
+**Playwright e2e** against the stubs. The specs expect a fresh install, so
+start the demo without the seed step, then run Playwright (here in its
+official container, which avoids installing browsers on the host):
+
+```bash
+pnpm demo:down; DEMO_SEED=false pnpm demo:up
+# wait until the log shows "DEMO_SEED=false"
+docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD:/work" -w /work/apps/web -e CI=true \
+  -e E2E_BASE_URL=http://localhost:18080 -e E2E_API_URL=http://localhost:13001 \
+  mcr.microsoft.com/playwright:v1.55.1-noble ./node_modules/.bin/playwright test
+pnpm demo:down
+```
+
+Expected: 10 passed, 2 skipped (the login tests skip while the wizard is
+open; the MFA spec completes setup itself). The `e2e` job in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the same specs
+without Docker, like the GitLab `e2e-tests` job.
 
 ### What requires real infrastructure
 
