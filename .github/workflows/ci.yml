@@ -103,7 +103,7 @@ jobs:
       - run: pnpm --filter @homelab/api exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 
   e2e:
-    runs-on: ubuntu-24.04  # Playwright 1.55 has no Ubuntu 26.04 build yet
+    runs-on: ubuntu-24.04 # Playwright 1.55 has no Ubuntu 26.04 build yet
     services:
       postgres:
         image: postgres:16-alpine
