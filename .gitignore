@@ -61,3 +61,6 @@ secrets/*
 !secrets/.gitkeep
 .terraform/
 audit/
+
+# Local-only Claude Code notes
+CLAUDE.local.md
