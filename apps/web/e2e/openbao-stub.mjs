@@ -11,7 +11,11 @@
 //   POST /v1/transit/encrypt/:key            -> ciphertext = stub:<b64>
 //   POST /v1/transit/decrypt/:key            -> plaintext back
 // The secrets.openbao SystemConfig row pointing here is inserted by
-// e2e/seed-openbao-config.mjs before the API starts.
+// the e2e-tests CI job (and by docker/demo/api-start.sh in the demo stack)
+// before the API starts.
+//
+// STUB_HOST / STUB_PORT override the bind address: the reviewer demo stack
+// (docker-compose.demo.yml) runs this stub in its own container on 0.0.0.0.
 import http from 'node:http';
 import { URL } from 'node:url';
 
@@ -45,4 +49,4 @@ http
     }
     respond(404, { errors: ['unknown stub path'] });
   })
-  .listen(18200, '127.0.0.1');
+  .listen(Number(process.env.STUB_PORT || 18200), process.env.STUB_HOST || '127.0.0.1');

@@ -4,6 +4,9 @@
 // connect and the whole MFA spec failed in setup (first real self-hosted
 // e2e run, 2026-09-30). Plain HTTP — the test config points here with
 // insecureTls, which only matters for TLS.
+//
+// STUB_HOST / STUB_PORT override the bind address: the reviewer demo stack
+// (docker-compose.demo.yml) runs this stub in its own container on 0.0.0.0.
 import http from 'node:http';
 
 http
@@ -15,4 +18,4 @@ http
     }
     res.end(JSON.stringify({ data: [] }));
   })
-  .listen(18006, '127.0.0.1');
+  .listen(Number(process.env.STUB_PORT || 18006), process.env.STUB_HOST || '127.0.0.1');
