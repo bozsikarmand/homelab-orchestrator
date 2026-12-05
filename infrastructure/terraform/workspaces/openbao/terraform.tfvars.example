@@ -1,0 +1,21 @@
+proxmox_node   = "pve"
+storage_pool   = "vm"
+network_bridge = "vmbr1"
+gateway        = "192.0.2.1"
+
+ssh_public_keys = [
+  "ssh-ed25519 AAAA...replace-with-your-public-key you@example.com"
+]
+
+vm_id      = 101
+ip_address = "192.0.2.101/24"
+
+openbao_enable_tls             = true
+openbao_enable_ui              = true
+openbao_storage_backend        = "file"
+openbao_enable_database_engine = true
+openbao_enable_audit_log       = true
+
+software_version = "2.4.4"
+
+orchestrator_public_url = "https://orchestrator.example.com"

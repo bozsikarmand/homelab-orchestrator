@@ -1,0 +1,4 @@
+proxmox_node   = "pve"
+storage_pool   = "vm"
+network_bridge = "vmbr1"
+gateway        = "192.0.2.1"

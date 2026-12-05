@@ -1,0 +1,17 @@
+proxmox_node      = "pve"
+storage_pool      = "vm"
+file_storage_pool = "local"
+network_bridge = "vmbr1"
+dns_servers    = ["192.0.2.1", "192.0.2.8"]
+gateway        = "192.0.2.1"
+domain         = "example.com"
+
+bootstrap_vm_id      = 199
+bootstrap_hostname   = "homelab-bootstrap"
+bootstrap_ip         = "192.0.2.199/24"
+
+ssh_public_keys = [
+  "ssh-ed25519 AAAA...replace-with-your-public-key you@example.com"
+]
+
+proxmox_insecure = true

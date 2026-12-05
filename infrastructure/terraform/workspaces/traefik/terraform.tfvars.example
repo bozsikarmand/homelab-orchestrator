@@ -1,0 +1,20 @@
+proxmox_node   = "pve"
+storage_pool   = "vm"
+network_bridge = "vmbr1"
+gateway        = "192.0.2.1"
+
+ssh_public_keys = [
+  "ssh-ed25519 AAAA...replace-with-your-public-key you@example.com"
+]
+
+vm_id      = 103
+ip_address = "192.0.2.103/24"
+
+orchestrator_api_url    = "http://192.0.2.150:3003"
+orchestrator_public_url = "https://orchestrator.example.com"
+
+traefik_enable_dashboard    = true
+traefik_dashboard_auth_mode = "cf_access"
+traefik_enable_cloudflare   = true
+
+software_version = "3.6.11"
