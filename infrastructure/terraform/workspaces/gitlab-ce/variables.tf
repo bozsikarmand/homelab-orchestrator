@@ -177,9 +177,9 @@ variable "backup_retention_days" {
 }
 
 variable "restic_repository" {
-  type    = string
-  default = ""
-  sensitive   = true
+  type      = string
+  default   = ""
+  sensitive = true
 }
 
 variable "restic_password" {
@@ -189,9 +189,9 @@ variable "restic_password" {
 }
 
 variable "restic_aws_access_key_id" {
-  type    = string
-  default = ""
-  sensitive   = true
+  type      = string
+  default   = ""
+  sensitive = true
 }
 
 variable "restic_aws_secret_access_key" {
