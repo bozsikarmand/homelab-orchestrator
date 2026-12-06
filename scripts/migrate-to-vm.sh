@@ -41,8 +41,8 @@ VM_USER="deploy"
 CLOUD_IMAGE_URL="https://yum.oracle.com/templates/OracleLinux/OL9/u6/x86_64/OL9U6_x86_64-kvm-b265.qcow2"
 CLOUD_IMAGE_FILE="OL9U6_x86_64-kvm-b265.img"
 
-ORCHESTRATOR_REPO="git@gitlab.com:bozsikarmand/homelab-orchestrator.git"
-HOMELAB_CORE_REPO="git@gitlab.com:bozsikarmand/homelab-core.git"
+ORCHESTRATOR_REPO="git@gitlab.com:homelab3964716/homelab-orchestrator.git"
+HOMELAB_CORE_REPO="git@gitlab.com:homelab3964716/homelab-core.git"
 
 TRAEFIK_VM="192.168.100.110"
 DUMP_FILE="/tmp/orchestrator-dump.sql"
